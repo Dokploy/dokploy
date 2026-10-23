@@ -1534,6 +1534,13 @@
       "when": 1797516137327,
       "tag": "0218_git_provider_repository_exclusions",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797841395570,
+      "tag": "0219_default_domain_https",
+      "breakpoints": true
     }
   ]
 }
