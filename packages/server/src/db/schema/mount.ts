@@ -3,6 +3,13 @@ import { pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+
+import { type ServiceType, serviceType } from "./shared";
+
+export { type ServiceType, serviceType };
+
+export const mountType = pgEnum("mountType", ["bind", "volume", "file"]);
+
 import { applications } from "./application";
 import { compose } from "./compose";
 import { libsql } from "./libsql";
@@ -11,21 +18,6 @@ import { mongo } from "./mongo";
 import { mysql } from "./mysql";
 import { postgres } from "./postgres";
 import { redis } from "./redis";
-
-export const serviceType = pgEnum("serviceType", [
-	"application",
-	"postgres",
-	"mysql",
-	"mariadb",
-	"mongo",
-	"redis",
-	"compose",
-	"libsql",
-]);
-
-export type ServiceType = (typeof serviceType.enumValues)[number];
-
-export const mountType = pgEnum("mountType", ["bind", "volume", "file"]);
 
 export const mounts = pgTable("mount", {
 	mountId: text("mountId")
