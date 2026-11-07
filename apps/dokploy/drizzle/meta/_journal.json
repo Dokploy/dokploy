@@ -1464,6 +1464,13 @@
       "when": 1796023094784,
       "tag": "0208_black_johnny_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796045616787,
+      "tag": "0209_lethal_electro",
+      "breakpoints": true
     }
   ]
 }
