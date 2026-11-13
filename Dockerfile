@@ -27,7 +27,9 @@ FROM base AS dokploy
 WORKDIR /app
 ENV NODE_ENV=production
 
-RUN apt-get update && apt-get install -y tini curl unzip zip apache2-utils iproute2 rsync git-lfs && git lfs install && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y tini curl unzip zip apache2-utils iproute2 rsync git-lfs \
+	&& apt-get install -y --only-upgrade apache2-utils \
+	&& git lfs install && rm -rf /var/lib/apt/lists/*
 
 # Dokploy drives the host's Docker through the mounted socket: the CLI and its plugins are enough, no engine.
 RUN install -m 0755 -d /etc/apt/keyrings \
