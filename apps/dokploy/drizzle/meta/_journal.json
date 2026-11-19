@@ -1604,6 +1604,13 @@
       "when": 1798194426675,
       "tag": "0228_vault_onepassword",
       "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1798245366946,
+      "tag": "0229_nosy_golden_guardian",
+      "breakpoints": true
     }
   ]
 }

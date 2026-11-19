@@ -30,6 +30,7 @@ import {
 	removePreviewDeployment,
 	removeService,
 	removeTraefikConfig,
+	sanitizeDomainForOutput,
 	startService,
 	startServiceRemote,
 	stopService,
@@ -327,6 +328,7 @@ export const applicationRouter = createTRPCRouter({
 			const canDeploy = await hasPermission(ctx, { deployment: ["create"] });
 			return {
 				...application,
+				domains: application.domains.map(sanitizeDomainForOutput),
 				password: canEdit ? application.password : null,
 				refreshToken: canDeploy ? application.refreshToken : null,
 				hasGitProviderAccess,
@@ -427,7 +429,10 @@ export const applicationRouter = createTRPCRouter({
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});
-			return application;
+			return {
+				...application,
+				domains: application.domains.map(sanitizeDomainForOutput),
+			};
 		}),
 
 	stop: protectedProcedure

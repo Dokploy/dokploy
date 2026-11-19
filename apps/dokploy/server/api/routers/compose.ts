@@ -31,6 +31,7 @@ import {
 	removeComposeDirectory,
 	removeDeploymentsByComposeId,
 	removeDomainById,
+	sanitizeDomainForOutput,
 	startCompose,
 	stopCompose,
 	updateCompose,
@@ -205,6 +206,7 @@ export const composeRouter = createTRPCRouter({
 			const canDeploy = await hasPermission(ctx, { deployment: ["create"] });
 			return {
 				...compose,
+				domains: compose.domains.map(sanitizeDomainForOutput),
 				refreshToken: canDeploy ? compose.refreshToken : null,
 				hasGitProviderAccess,
 				unauthorizedProvider,
