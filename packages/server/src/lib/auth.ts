@@ -235,6 +235,9 @@ const createBetterAuth = () =>
 			"/organization/delete",
 			"/organization/update-member-role",
 			"/organization/invite-member",
+			// Only check membership and return invitation ids, which are sign-up tokens.
+			"/organization/list-invitations",
+			"/organization/get-full-organization",
 			"/api-key/create",
 			"/api-key/update",
 			"/scim/generate-token",
