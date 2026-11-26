@@ -7,7 +7,10 @@ import {
 	updateDeployment,
 	updateDeploymentStatus,
 } from "@dokploy/server/services/deployment";
-import { findScheduleById } from "@dokploy/server/services/schedule";
+import {
+	assertScheduleTarget,
+	findScheduleById,
+} from "@dokploy/server/services/schedule";
 import { scheduledJobs, scheduleJob as scheduleJobNode } from "node-schedule";
 import { quote } from "shell-quote";
 import { getComposeContainer, getServiceContainer } from "../docker/utils";
@@ -38,6 +41,7 @@ export const removeScheduleJob = (scheduleId: string) => {
 };
 
 export const runCommand = async (scheduleId: string) => {
+	const schedule = await findScheduleById(scheduleId);
 	const {
 		application,
 		command,
@@ -47,7 +51,7 @@ export const runCommand = async (scheduleId: string) => {
 		serviceName,
 		appName,
 		serverId,
-	} = await findScheduleById(scheduleId);
+	} = schedule;
 
 	const deployment = await createDeploymentSchedule({
 		scheduleId,
@@ -56,6 +60,8 @@ export const runCommand = async (scheduleId: string) => {
 	});
 
 	try {
+		// Rows stored before create/update validated the target can carry extra ids.
+		assertScheduleTarget(schedule);
 		if (scheduleType === "application" || scheduleType === "compose") {
 			let containerId = "";
 			let serverId = "";
