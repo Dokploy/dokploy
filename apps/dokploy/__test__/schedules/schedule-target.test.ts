@@ -11,6 +11,7 @@ vi.mock("@dokploy/server/services/permission", () => ({
 	checkPermission: vi.fn(),
 	checkServicePermissionAndAccess: vi.fn((_ctx: unknown, id: string) => {
 		state.checkedServices.push(id);
+		if (id === "foreign-app") throw new Error("no access to this service");
 	}),
 	findMemberByUserId: vi.fn(),
 }));
@@ -136,6 +137,18 @@ describe("schedule.update target", () => {
 			}),
 		).rejects.toThrow("cannot be changed");
 		expect(state.updated).toHaveLength(0);
+	});
+
+	it("checks access before revealing whether the target matches", async () => {
+		state.schedule = { ...state.schedule, applicationId: "foreign-app" };
+		await expect(
+			caller.update({
+				...base,
+				scheduleId: "schedule-1",
+				scheduleType: "application",
+				applicationId: "guessed-app",
+			}),
+		).rejects.toThrow("no access to this service");
 	});
 
 	it("accepts the same target the UI sends and keeps the stored ids", async () => {

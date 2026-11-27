@@ -23,7 +23,7 @@ import {
 } from "@dokploy/server/services/schedule";
 import { findServerById } from "@dokploy/server/services/server";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import { assertScheduledJobLimit } from "@/server/api/utils/plan-limits";
@@ -101,18 +101,6 @@ export const scheduleRouter = createTRPCRouter({
 				composeId: existingSchedule.composeId,
 				serverId: existingSchedule.serverId,
 			};
-			if (
-				(Object.keys(target) as (keyof typeof target)[]).some(
-					(key) =>
-						input[key] !== undefined && (input[key] || null) !== target[key],
-				)
-			) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "The target of a schedule cannot be changed",
-				});
-			}
-
 			await assertHostScheduleAccess(
 				ctx,
 				existingSchedule.scheduleType,
@@ -126,6 +114,17 @@ export const scheduleRouter = createTRPCRouter({
 				});
 			} else {
 				await checkPermission(ctx, { schedule: ["update"] });
+			}
+			if (
+				(Object.keys(target) as (keyof typeof target)[]).some(
+					(key) =>
+						input[key] !== undefined && (input[key] || null) !== target[key],
+				)
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "The target of a schedule cannot be changed",
+				});
 			}
 			const updatedSchedule = await updateSchedule({ ...input, ...target });
 
@@ -248,18 +247,9 @@ export const scheduleRouter = createTRPCRouter({
 				}
 			}
 			const where = {
-				application: and(
-					eq(schedules.applicationId, input.id),
-					eq(schedules.scheduleType, "application"),
-				),
-				compose: and(
-					eq(schedules.composeId, input.id),
-					eq(schedules.scheduleType, "compose"),
-				),
-				server: and(
-					eq(schedules.serverId, input.id),
-					eq(schedules.scheduleType, "server"),
-				),
+				application: eq(schedules.applicationId, input.id),
+				compose: eq(schedules.composeId, input.id),
+				server: eq(schedules.serverId, input.id),
 				"dokploy-server": eq(
 					schedules.organizationId,
 					ctx.session.activeOrganizationId,

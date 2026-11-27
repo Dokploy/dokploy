@@ -82,7 +82,7 @@ export const assertScheduleTarget = (input: ScheduleTarget) => {
 			message:
 				scheduleType === "dokploy-server"
 					? "A dokploy-server schedule cannot target a service or server"
-					: `A ${scheduleType} schedule must target exactly one ${scheduleType}`,
+					: `This ${scheduleType} schedule must target exactly one ${scheduleType}`,
 		});
 	}
 };

@@ -30,7 +30,11 @@ export const scheduleJob = (schedule: Schedule) => {
 			rule: cronExpression,
 		},
 		async () => {
-			await runCommand(scheduleId);
+			try {
+				await runCommand(scheduleId);
+			} catch (error) {
+				console.error(`Schedule ${scheduleId} failed:`, error);
+			}
 		},
 	);
 };
@@ -52,6 +56,8 @@ export const runCommand = async (scheduleId: string) => {
 		appName,
 		serverId,
 	} = schedule;
+	// Rows stored before create/update validated the target can carry extra ids.
+	assertScheduleTarget(schedule);
 
 	const deployment = await createDeploymentSchedule({
 		scheduleId,
@@ -60,8 +66,6 @@ export const runCommand = async (scheduleId: string) => {
 	});
 
 	try {
-		// Rows stored before create/update validated the target can carry extra ids.
-		assertScheduleTarget(schedule);
 		if (scheduleType === "application" || scheduleType === "compose") {
 			let containerId = "";
 			let serverId = "";
