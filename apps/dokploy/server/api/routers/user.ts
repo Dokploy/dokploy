@@ -33,9 +33,17 @@ import {
 	apiFindOneToken,
 	apikey,
 	apiUpdateUser,
+	applications,
+	compose,
 	invitation,
+	libsql,
+	mariadb,
 	member,
+	mongo,
+	mysql,
 	organization,
+	postgres,
+	redis,
 	session,
 	user,
 } from "@dokploy/server/db/schema";
@@ -52,7 +60,7 @@ import {
 } from "@dokploy/server/services/sensitive-action";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import { apiKeyNameSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
@@ -217,6 +225,7 @@ export const userRouter = createTRPCRouter({
 						serversQuantity: true,
 						isEnterpriseCloud: true,
 						sendInvoiceNotifications: true,
+						pinnedServices: true,
 					},
 					with: {
 						apiKeys: {
@@ -1046,4 +1055,230 @@ export const userRouter = createTRPCRouter({
 
 			return { isBookmarked: !isBookmarked };
 		}),
+
+	toggleServicePin: protectedProcedure
+		.input(
+			z.object({
+				serviceType: z.enum([
+					"application",
+					"compose",
+					"postgres",
+					"mysql",
+					"mongo",
+					"redis",
+					"mariadb",
+					"libsql",
+				]),
+				serviceId: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			const result = await db.query.user.findFirst({
+				where: eq(user.id, ctx.user.id),
+				columns: { pinnedServices: true },
+			});
+
+			const current = result?.pinnedServices ?? [];
+			const entry = `${input.serviceType}:${input.serviceId}`;
+			const isPinned = current.includes(entry);
+
+			const updated = isPinned
+				? current.filter((id) => id !== entry)
+				: [...current, entry];
+
+			await db
+				.update(user)
+				.set({ pinnedServices: updated })
+				.where(eq(user.id, ctx.user.id));
+
+			return { isPinned: !isPinned };
+		}),
+
+	getPinnedServices: protectedProcedure.query(async ({ ctx }) => {
+		const result = await db.query.user.findFirst({
+			where: eq(user.id, ctx.user.id),
+			columns: { pinnedServices: true },
+		});
+
+		const pins = (result?.pinnedServices ?? [])
+			.map((pin) => {
+				const colonIdx = pin.indexOf(":");
+				if (colonIdx === -1) return null;
+				return { type: pin.slice(0, colonIdx), id: pin.slice(colonIdx + 1) };
+			})
+			.filter((p): p is { type: string; id: string } => p !== null);
+
+		if (pins.length === 0) return [];
+
+		const byType: Record<string, string[]> = {};
+		for (const pin of pins) {
+			(byType[pin.type] ??= []).push(pin.id);
+		}
+
+		type PinnedService = {
+			type: string;
+			id: string;
+			name: string;
+			status: string;
+			projectName: string;
+			environmentName: string;
+			serverName: string;
+			href: string;
+		};
+
+		const resolved: PinnedService[] = [];
+
+		const buildHref = (
+			type: string,
+			id: string,
+			projectId: string,
+			envId: string,
+		) =>
+			`/dashboard/project/${projectId}/environment/${envId}/services/${type}/${id}`;
+
+		if (byType.application?.length) {
+			const rows = await db.query.applications.findMany({
+				where: inArray(applications.applicationId, byType.application),
+				columns: {
+					applicationId: true,
+					name: true,
+					applicationStatus: true,
+				},
+				with: {
+					environment: {
+						columns: { environmentId: true, name: true },
+						with: { project: { columns: { projectId: true, name: true } } },
+					},
+					server: { columns: { name: true } },
+				},
+			});
+			for (const row of rows) {
+				resolved.push({
+					type: "application",
+					id: row.applicationId,
+					name: row.name,
+					status: row.applicationStatus ?? "idle",
+					projectName: row.environment?.project?.name ?? "",
+					environmentName: row.environment?.name ?? "",
+					serverName: row.server?.name ?? "Dokploy",
+					href: buildHref(
+						"application",
+						row.applicationId,
+						row.environment?.project?.projectId ?? "",
+						row.environment?.environmentId ?? "",
+					),
+				});
+			}
+		}
+
+		if (byType.compose?.length) {
+			const rows = await db.query.compose.findMany({
+				where: inArray(compose.composeId, byType.compose),
+				columns: { composeId: true, name: true, composeStatus: true },
+				with: {
+					environment: {
+						columns: { environmentId: true, name: true },
+						with: { project: { columns: { projectId: true, name: true } } },
+					},
+					server: { columns: { name: true } },
+				},
+			});
+			for (const row of rows) {
+				resolved.push({
+					type: "compose",
+					id: row.composeId,
+					name: row.name,
+					status: row.composeStatus ?? "idle",
+					projectName: row.environment?.project?.name ?? "",
+					environmentName: row.environment?.name ?? "",
+					serverName: row.server?.name ?? "Dokploy",
+					href: buildHref(
+						"compose",
+						row.composeId,
+						row.environment?.project?.projectId ?? "",
+						row.environment?.environmentId ?? "",
+					),
+				});
+			}
+		}
+
+		const dbServiceTypes = [
+			{
+				key: "postgres",
+				table: postgres,
+				idCol: postgres.postgresId,
+				getId: (r: { postgresId: string }) => r.postgresId,
+			},
+			{
+				key: "mysql",
+				table: mysql,
+				idCol: mysql.mysqlId,
+				getId: (r: { mysqlId: string }) => r.mysqlId,
+			},
+			{
+				key: "mongo",
+				table: mongo,
+				idCol: mongo.mongoId,
+				getId: (r: { mongoId: string }) => r.mongoId,
+			},
+			{
+				key: "redis",
+				table: redis,
+				idCol: redis.redisId,
+				getId: (r: { redisId: string }) => r.redisId,
+			},
+			{
+				key: "mariadb",
+				table: mariadb,
+				idCol: mariadb.mariadbId,
+				getId: (r: { mariadbId: string }) => r.mariadbId,
+			},
+			{
+				key: "libsql",
+				table: libsql,
+				idCol: libsql.libsqlId,
+				getId: (r: { libsqlId: string }) => r.libsqlId,
+			},
+		] as const;
+
+		for (const svc of dbServiceTypes) {
+			if (!byType[svc.key]?.length) continue;
+			const ids = byType[svc.key] as string[];
+			const rows = await (db.query as any)[svc.key].findMany({
+				where: inArray(svc.idCol as any, ids),
+				columns: {
+					[`${svc.key}Id`]: true,
+					name: true,
+					applicationStatus: true,
+				},
+				with: {
+					environment: {
+						columns: { environmentId: true, name: true },
+						with: { project: { columns: { projectId: true, name: true } } },
+					},
+					server: { columns: { name: true } },
+				},
+			});
+			for (const row of rows) {
+				const id = svc.getId(row as any);
+				resolved.push({
+					type: svc.key,
+					id,
+					name: (row as any).name,
+					status: (row as any).applicationStatus ?? "idle",
+					projectName: (row as any).environment?.project?.name ?? "",
+					environmentName: (row as any).environment?.name ?? "",
+					serverName: (row as any).server?.name ?? "Dokploy",
+					href: buildHref(
+						svc.key,
+						id,
+						(row as any).environment?.project?.projectId ?? "",
+						(row as any).environment?.environmentId ?? "",
+					),
+				});
+			}
+		}
+
+		return resolved;
+	}),
 });

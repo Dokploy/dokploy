@@ -77,6 +77,9 @@ export const user = pgTable("user", {
 	bookmarkedTemplates: text("bookmarkedTemplates")
 		.array()
 		.default(sql`ARRAY[]::text[]`),
+	pinnedServices: text("pinnedServices")
+		.array()
+		.default(sql`ARRAY[]::text[]`),
 	onboardingCompletedAt: timestamp("onboardingCompletedAt"),
 	onboardingStep: text("onboardingStep"),
 	onboardingReturnEmails: integer("onboardingReturnEmails")

@@ -1,5 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Server, SquareStack } from "lucide-react";
+import { ArrowRight, ExternalLink, Pin, Server, SquareStack } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -122,6 +122,14 @@ export const ShowHome = () => {
 			refetchInterval: 10000,
 		},
 	);
+	const { data: pinnedServices } = api.user.getPinnedServices.useQuery(
+		undefined,
+		{ refetchInterval: 15000 },
+	);
+	const utils = api.useUtils();
+	const { mutate: togglePin } = api.user.toggleServicePin.useMutation({
+		onSuccess: () => utils.user.getPinnedServices.invalidate(),
+	});
 
 	const firstName = auth?.user?.firstName?.trim();
 
@@ -232,6 +240,78 @@ export const ShowHome = () => {
 							]}
 						/>
 					</div>
+
+					{(pinnedServices?.length ?? 0) > 0 && (
+						<div className="rounded-xl border bg-background">
+							<div className="flex items-center gap-2 px-5 py-4 border-b">
+								<Pin className="size-4 text-muted-foreground" />
+								<h2 className="text-sm font-semibold">Pinned</h2>
+							</div>
+							<ul className="divide-y">
+								{pinnedServices?.map((svc) => (
+									<li key={`${svc.type}:${svc.id}`}>
+										<div className="flex items-center gap-4 px-5 py-4 hover:bg-muted/40 transition-colors">
+											<span
+												className={`size-2 rounded-full shrink-0 ${statusDotClass[svc.status as DeploymentStatus] ?? statusDotClass.idle}`}
+												aria-hidden
+											/>
+											<Link
+												href={svc.href}
+												className="flex flex-col min-w-0 flex-1"
+											>
+												<span className="text-sm truncate">{svc.name}</span>
+												<span className="text-xs text-muted-foreground truncate">
+													{svc.projectName} · {svc.environmentName}
+												</span>
+											</Link>
+											<span className="text-xs text-muted-foreground w-36 hidden lg:flex items-center justify-end gap-1.5 truncate">
+												<Server className="size-3 shrink-0" />
+												<span className="truncate">{svc.serverName}</span>
+											</span>
+											<div className="flex items-center gap-3">
+												<Link
+													href={`${svc.href}?tab=logs`}
+													className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+												>
+													logs →
+												</Link>
+												<Link
+													href={svc.href}
+													target="_blank"
+													rel="noopener noreferrer"
+													className="text-muted-foreground hover:text-foreground transition-colors"
+													aria-label="Open in new tab"
+												>
+													<ExternalLink className="size-3.5" />
+												</Link>
+												<button
+													type="button"
+													onClick={() =>
+														togglePin({
+															serviceType: svc.type as
+																| "application"
+																| "compose"
+																| "postgres"
+																| "mysql"
+																| "mongo"
+																| "redis"
+																| "mariadb"
+																| "libsql",
+															serviceId: svc.id,
+														})
+													}
+													className="text-muted-foreground hover:text-foreground transition-colors"
+													aria-label="Unpin service"
+												>
+													<Pin className="size-3.5 fill-current" />
+												</button>
+											</div>
+										</div>
+									</li>
+								))}
+							</ul>
+						</div>
+					)}
 
 					<div className="rounded-xl border bg-background">
 						<div className="flex items-center justify-between px-5 py-4 border-b">

@@ -1,7 +1,7 @@
 import { validateRequest } from "@dokploy/server/lib/auth";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import copy from "copy-to-clipboard";
-import { HelpCircle, ServerOff } from "lucide-react";
+import { HelpCircle, Pin, ServerOff } from "lucide-react";
 import type {
 	GetServerSidePropsContext,
 	InferGetServerSidePropsType,
@@ -98,6 +98,14 @@ const Service = (
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+
+	const utils = api.useUtils();
+	const { mutate: togglePin } = api.user.toggleServicePin.useMutation({
+		onSuccess: () => utils.user.get.invalidate(),
+	});
+	const isPinned =
+		auth?.user?.pinnedServices?.includes(`application:${applicationId}`) ??
+		false;
 
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId: data?.environment?.project?.projectId || "",
@@ -209,6 +217,21 @@ const Service = (
 									{permissions?.service.delete && (
 										<DeleteService id={applicationId} type="application" />
 									)}
+									<button
+										type="button"
+										onClick={() =>
+											togglePin({
+												serviceType: "application",
+												serviceId: applicationId,
+											})
+										}
+										className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground h-9 px-3 text-muted-foreground"
+										aria-label={isPinned ? "Unpin service" : "Pin service"}
+									>
+										<Pin
+											className={`size-4 ${isPinned ? "fill-current" : ""}`}
+										/>
+									</button>
 								</div>
 							</div>
 						</CardHeader>

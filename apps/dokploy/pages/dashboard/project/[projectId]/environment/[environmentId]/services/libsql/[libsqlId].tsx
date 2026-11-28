@@ -1,7 +1,7 @@
 import { validateRequest } from "@dokploy/server/lib/auth";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import copy from "copy-to-clipboard";
-import { HelpCircle, ServerOff } from "lucide-react";
+import { HelpCircle, Pin, ServerOff } from "lucide-react";
 import type {
 	GetServerSidePropsContext,
 	InferGetServerSidePropsType,
@@ -62,6 +62,13 @@ const Libsql = (
 	const [tab, setSab] = useState<TabState>(activeTab);
 	const { data } = api.libsql.one.useQuery({ libsqlId });
 	const { data: auth } = api.user.get.useQuery();
+
+	const utils = api.useUtils();
+	const { mutate: togglePin } = api.user.toggleServicePin.useMutation({
+		onSuccess: () => utils.user.get.invalidate(),
+	});
+	const isPinned =
+		auth?.user?.pinnedServices?.includes(`libsql:${libsqlId}`) ?? false;
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
@@ -160,6 +167,21 @@ const Libsql = (
 									{(auth?.role === "owner" || auth?.canDeleteServices) && (
 										<DeleteService id={libsqlId} type="libsql" />
 									)}
+									<button
+										type="button"
+										onClick={() =>
+											togglePin({
+												serviceType: "libsql",
+												serviceId: libsqlId,
+											})
+										}
+										className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground h-9 px-3 text-muted-foreground"
+										aria-label={isPinned ? "Unpin service" : "Pin service"}
+									>
+										<Pin
+											className={`size-4 ${isPinned ? "fill-current" : ""}`}
+										/>
+									</button>
 								</div>
 							</div>
 						</CardHeader>
