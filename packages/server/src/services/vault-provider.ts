@@ -1,6 +1,7 @@
 import { db } from "@dokploy/server/db";
 import {
 	type apiCreateVaultProvider,
+	environments,
 	projects,
 	type VaultProviderAssignment,
 	type VaultProviderConfig,
@@ -8,13 +9,12 @@ import {
 } from "@dokploy/server/db/schema";
 import { getVaultClient } from "@dokploy/server/utils/vault";
 import { TRPCError } from "@trpc/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 
 export type VaultProvider = typeof vaultProvider.$inferSelect;
 
 export const VAULT_SECRET_MASK = "********";
-const VAULT_ASSIGNMENT_LOCK_SEED = 1_447_122_252;
 
 const SENSITIVE_FIELDS: Record<VaultProviderConfig["providerType"], string[]> =
 	{
@@ -45,7 +45,10 @@ export const mergeVaultProviderConfig = (
 	existing: VaultProviderConfig,
 ): VaultProviderConfig => {
 	const merged: Record<string, unknown> = { ...incoming };
-	for (const field of SENSITIVE_FIELDS[incoming.providerType]) {
+	const previous = existing as Record<string, unknown>;
+	const sensitive = SENSITIVE_FIELDS[incoming.providerType];
+	let restored = false;
+	for (const field of sensitive) {
 		if (merged[field] === VAULT_SECRET_MASK) {
 			if (incoming.providerType !== existing.providerType) {
 				throw new TRPCError({
@@ -54,7 +57,24 @@ export const mergeVaultProviderConfig = (
 						"Credentials must be re-entered when changing the provider type",
 				});
 			}
-			merged[field] = (existing as Record<string, unknown>)[field];
+			merged[field] = previous[field];
+			restored = true;
+		}
+	}
+	if (restored) {
+		const keys = new Set([...Object.keys(merged), ...Object.keys(previous)]);
+		for (const key of keys) {
+			if (sensitive.includes(key)) continue;
+			if (
+				JSON.stringify(merged[key] ?? null) !==
+				JSON.stringify(previous[key] ?? null)
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Credentials must be re-entered when changing the connection settings",
+				});
+			}
 		}
 	}
 	return merged as VaultProviderConfig;
@@ -64,131 +84,108 @@ const isUniqueNameViolation = (error: unknown) =>
 	error instanceof Error &&
 	error.message.includes("vault_provider_org_name_idx");
 
-type VaultAssignmentTransaction = Parameters<
-	Parameters<typeof db.transaction>[0]
->[0];
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-type ProjectAssignmentScope = {
+type AssignmentScope = {
 	projectId: string;
 	environments: { environmentId: string }[];
-};
-
-export const lockVaultAssignmentScope = async (
-	tx: VaultAssignmentTransaction,
-	organizationId: string,
-) => {
-	await tx.execute(
-		sql`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId}, ${VAULT_ASSIGNMENT_LOCK_SEED}))`,
-	);
-};
+}[];
 
 export const sanitizeVaultAssignments = (
 	assignments: VaultProviderAssignment[],
-	projects: ProjectAssignmentScope[],
+	scope: AssignmentScope,
 ) => {
-	const projectsById = new Map(
-		projects.map((project) => [project.projectId, project]),
-	);
-
+	const projectsById = new Map(scope.map((p) => [p.projectId, p]));
 	return assignments.flatMap((assignment) => {
 		const project = projectsById.get(assignment.projectId);
 		if (!project) return [];
-
-		const environmentIds = new Set(
-			project.environments.map((environment) => environment.environmentId),
+		const liveIds = new Set(project.environments.map((e) => e.environmentId));
+		const environmentIds = assignment.environmentIds.filter((id) =>
+			liveIds.has(id),
 		);
-		const liveEnvironmentIds = assignment.environmentIds.filter(
-			(environmentId) => environmentIds.has(environmentId),
-		);
-		// An empty list means "all environments", so an assignment whose scoped
-		// environments are all gone must be dropped rather than widened.
-		if (assignment.environmentIds.length > 0 && liveEnvironmentIds.length === 0)
-			return [];
-		return [{ ...assignment, environmentIds: liveEnvironmentIds }];
+		const lostAllScopedEnvironments =
+			assignment.environmentIds.length > 0 && environmentIds.length === 0;
+		return lostAllScopedEnvironments ? [] : [{ ...assignment, environmentIds }];
 	});
 };
 
-const lockVaultAssignments = async (
-	tx: VaultAssignmentTransaction,
+const findAssignmentScope = (
+	executor: Transaction | typeof db,
 	organizationId: string,
 ) =>
-	await tx
-		.select({
-			vaultProviderId: vaultProvider.vaultProviderId,
-			assignments: vaultProvider.assignments,
-		})
-		.from(vaultProvider)
-		.where(eq(vaultProvider.organizationId, organizationId))
-		.for("update");
+	executor.query.projects.findMany({
+		where: eq(projects.organizationId, organizationId),
+		columns: { projectId: true },
+		with: { environments: { columns: { environmentId: true } } },
+	});
 
-const saveVaultAssignments = async (
-	tx: VaultAssignmentTransaction,
-	vaultProviderId: string,
+export const pruneVaultAssignments = async (
+	tx: Transaction,
+	organizationId: string,
+) => {
+	const [providers, scope] = await Promise.all([
+		tx.query.vaultProvider.findMany({
+			where: eq(vaultProvider.organizationId, organizationId),
+			columns: { vaultProviderId: true, assignments: true },
+		}),
+		findAssignmentScope(tx, organizationId),
+	]);
+	for (const provider of providers) {
+		const assignments = sanitizeVaultAssignments(provider.assignments, scope);
+		if (JSON.stringify(assignments) === JSON.stringify(provider.assignments))
+			continue;
+		await tx
+			.update(vaultProvider)
+			.set({ assignments })
+			.where(eq(vaultProvider.vaultProviderId, provider.vaultProviderId));
+	}
+};
+
+const lockAssignmentScope = async (
+	tx: Transaction,
 	assignments: VaultProviderAssignment[],
-) => {
-	await tx
-		.update(vaultProvider)
-		.set({ assignments })
-		.where(eq(vaultProvider.vaultProviderId, vaultProviderId))
-		.returning({ vaultProviderId: vaultProvider.vaultProviderId });
-};
-
-export const removeProjectFromVaultAssignments = async (
-	tx: VaultAssignmentTransaction,
 	organizationId: string,
-	projectId: string,
-) => {
-	const providers = await lockVaultAssignments(tx, organizationId);
-	for (const provider of providers) {
-		const assignments = provider.assignments.filter(
-			(assignment) => assignment.projectId !== projectId,
-		);
-		if (assignments.length !== provider.assignments.length) {
-			await saveVaultAssignments(tx, provider.vaultProviderId, assignments);
-		}
-	}
-};
-
-export const removeEnvironmentFromVaultAssignments = async (
-	tx: VaultAssignmentTransaction,
-	organizationId: string,
-	environmentId: string,
-) => {
-	const providers = await lockVaultAssignments(tx, organizationId);
-	for (const provider of providers) {
-		let changed = false;
-		const assignments = provider.assignments.flatMap((assignment) => {
-			if (!assignment.environmentIds.includes(environmentId))
-				return [assignment];
-			changed = true;
-			const environmentIds = assignment.environmentIds.filter(
-				(id) => id !== environmentId,
-			);
-			// Dropping the last scoped environment must not turn the assignment
-			// into an "all environments" one (empty list).
-			return environmentIds.length > 0
-				? [{ ...assignment, environmentIds }]
-				: [];
-		});
-		if (changed) {
-			await saveVaultAssignments(tx, provider.vaultProviderId, assignments);
-		}
-	}
+): Promise<AssignmentScope> => {
+	const projectIds = [...new Set(assignments.map((a) => a.projectId))];
+	if (projectIds.length === 0) return [];
+	const lockedProjects = await tx
+		.select({ projectId: projects.projectId })
+		.from(projects)
+		.where(
+			and(
+				eq(projects.organizationId, organizationId),
+				inArray(projects.projectId, projectIds),
+			),
+		)
+		.for("key share");
+	if (lockedProjects.length === 0) return [];
+	const lockedEnvironments = await tx
+		.select({
+			environmentId: environments.environmentId,
+			projectId: environments.projectId,
+		})
+		.from(environments)
+		.where(
+			inArray(
+				environments.projectId,
+				lockedProjects.map((p) => p.projectId),
+			),
+		)
+		.for("key share");
+	return lockedProjects.map(({ projectId }) => ({
+		projectId,
+		environments: lockedEnvironments.filter((e) => e.projectId === projectId),
+	}));
 };
 
 const validateAssignments = async (
-	tx: VaultAssignmentTransaction,
+	tx: Transaction,
 	assignments: VaultProviderAssignment[],
 	organizationId: string,
 ) => {
-	const orgProjects = await tx.query.projects.findMany({
-		where: eq(projects.organizationId, organizationId),
-		with: { environments: true },
-	});
+	const scope = await lockAssignmentScope(tx, assignments, organizationId);
 	for (const assignment of assignments) {
-		const project = orgProjects.find(
-			(p) => p.projectId === assignment.projectId,
-		);
+		const project = scope.find((p) => p.projectId === assignment.projectId);
 		if (!project) {
 			throw new TRPCError({
 				code: "BAD_REQUEST",
@@ -215,10 +212,9 @@ export const createVaultProvider = async (
 	organizationId: string,
 ) => {
 	try {
-		return await db.transaction(async (tx) => {
-			await lockVaultAssignmentScope(tx, organizationId);
+		const newProvider = await db.transaction(async (tx) => {
 			await validateAssignments(tx, input.assignments, organizationId);
-			const newProvider = await tx
+			return await tx
 				.insert(vaultProvider)
 				.values({
 					name: input.name,
@@ -229,15 +225,15 @@ export const createVaultProvider = async (
 				})
 				.returning()
 				.then((value) => value[0]);
-
-			if (!newProvider) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Error creating the vault provider",
-				});
-			}
-			return newProvider;
 		});
+
+		if (!newProvider) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error creating the vault provider",
+			});
+		}
+		return newProvider;
 	} catch (error) {
 		if (isUniqueNameViolation(error)) {
 			throw new TRPCError({
@@ -273,35 +269,26 @@ export const findVaultProviderInOrganization = async (
 			message: "You are not allowed to access this vault provider",
 		});
 	}
-	const orgProjects = await db.query.projects.findMany({
-		where: eq(projects.organizationId, organizationId),
-		columns: { projectId: true },
-		with: { environments: { columns: { environmentId: true } } },
-	});
+	const scope = await findAssignmentScope(db, organizationId);
 	return {
 		...provider,
-		assignments: sanitizeVaultAssignments(provider.assignments, orgProjects),
+		assignments: sanitizeVaultAssignments(provider.assignments, scope),
 	};
 };
 
 export const findVaultProvidersByOrganizationId = async (
 	organizationId: string,
 ) => {
-	const [providers, orgProjects] = await Promise.all([
+	const [providers, scope] = await Promise.all([
 		db.query.vaultProvider.findMany({
 			where: eq(vaultProvider.organizationId, organizationId),
 			orderBy: (providers, { asc }) => [asc(providers.name)],
 		}),
-		db.query.projects.findMany({
-			where: eq(projects.organizationId, organizationId),
-			columns: { projectId: true },
-			with: { environments: { columns: { environmentId: true } } },
-		}),
+		findAssignmentScope(db, organizationId),
 	]);
-
 	return providers.map((provider) => ({
 		...provider,
-		assignments: sanitizeVaultAssignments(provider.assignments, orgProjects),
+		assignments: sanitizeVaultAssignments(provider.assignments, scope),
 	}));
 };
 
@@ -311,23 +298,13 @@ export const updateVaultProvider = async (
 	config: VaultProviderConfig,
 	assignments: VaultProviderAssignment[],
 ) => {
-	const provider = await findVaultProviderById(vaultProviderId);
+	const existing = await findVaultProviderById(vaultProviderId);
+	const mergedConfig = mergeVaultProviderConfig(config, existing.config);
 
 	try {
-		return await db.transaction(async (tx) => {
-			await lockVaultAssignmentScope(tx, provider.organizationId);
-			const existing = await tx.query.vaultProvider.findFirst({
-				where: eq(vaultProvider.vaultProviderId, vaultProviderId),
-			});
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Vault provider not found",
-				});
-			}
-			const mergedConfig = mergeVaultProviderConfig(config, existing.config);
+		const updated = await db.transaction(async (tx) => {
 			await validateAssignments(tx, assignments, existing.organizationId);
-			const updated = await tx
+			return await tx
 				.update(vaultProvider)
 				.set({
 					name,
@@ -338,15 +315,15 @@ export const updateVaultProvider = async (
 				.where(eq(vaultProvider.vaultProviderId, vaultProviderId))
 				.returning()
 				.then((res) => res[0]);
-
-			if (!updated) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Error updating the vault provider",
-				});
-			}
-			return updated;
 		});
+
+		if (!updated) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error updating the vault provider",
+			});
+		}
+		return updated;
 	} catch (error) {
 		if (isUniqueNameViolation(error)) {
 			throw new TRPCError({

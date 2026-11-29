@@ -8,10 +8,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
 import type { z } from "zod";
-import {
-	lockVaultAssignmentScope,
-	removeEnvironmentFromVaultAssignments,
-} from "./vault-provider";
+import { pruneVaultAssignments } from "./vault-provider";
 
 export type Environment = typeof environments.$inferSelect;
 
@@ -300,29 +297,17 @@ export const deleteEnvironment = async (environmentId: string) => {
 		});
 	}
 	return await db.transaction(async (tx) => {
-		const project = await tx.query.projects.findFirst({
-			where: eq(projects.projectId, currentEnvironment.projectId),
-			columns: { organizationId: true },
-		});
-		if (!project) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "Project not found",
-			});
-		}
-
-		await lockVaultAssignmentScope(tx, project.organizationId);
-		await removeEnvironmentFromVaultAssignments(
-			tx,
-			project.organizationId,
-			environmentId,
-		);
-
-		return await tx
+		const deletedEnvironment = await tx
 			.delete(environments)
 			.where(eq(environments.environmentId, environmentId))
 			.returning()
 			.then((value) => value[0]);
+		const project = await tx.query.projects.findFirst({
+			where: eq(projects.projectId, currentEnvironment.projectId),
+			columns: { organizationId: true },
+		});
+		if (project) await pruneVaultAssignments(tx, project.organizationId);
+		return deletedEnvironment;
 	});
 };
 
