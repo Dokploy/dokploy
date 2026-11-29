@@ -257,6 +257,13 @@ export const adminProcedure = auditedProcedure.use(({ ctx, next }) => {
 	});
 });
 
+export const ownerProcedure = adminProcedure.use(({ ctx, next }) => {
+	if (ctx.user.role !== "owner") {
+		throw new TRPCError({ code: "UNAUTHORIZED" });
+	}
+	return next();
+});
+
 /**
  * Requires admin/owner role AND enterprise enabled with a license key in DB.
  * Does NOT call the license server on every request; full validation (haveValidLicenseKey)

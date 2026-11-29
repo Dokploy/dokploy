@@ -50,6 +50,7 @@ export const ShowServers = () => {
 	const { data: canCreateMoreServers } =
 		api.stripe.canCreateMoreServers.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: auth } = api.user.get.useQuery();
 
 	return (
 		<div className="w-full">
@@ -352,7 +353,7 @@ export const ShowServers = () => {
 
 																	<div className="flex-1" />
 
-																	{permissions?.server.delete &&
+																	{auth?.role === "owner" &&
 																		server.isCloudServer && (
 																			<Tooltip>
 																				<TooltipTrigger asChild>

@@ -36,10 +36,10 @@ import {
 	previewCloudServerUpgrade,
 	upgradeCloudServer,
 } from "@/server/utils/cloud-server-billing";
-import { adminProcedure, createTRPCRouter } from "../../trpc";
+import { createTRPCRouter, ownerProcedure } from "../../trpc";
 
 export const cloudServerRouter = createTRPCRouter({
-	getPlans: adminProcedure.query(async () => {
+	getPlans: ownerProcedure.query(async () => {
 		if (!IS_CLOUD) {
 			throw new TRPCError({
 				code: "BAD_REQUEST",
@@ -49,7 +49,7 @@ export const cloudServerRouter = createTRPCRouter({
 		return DOKPLOY_PLANS;
 	}),
 
-	getDataCenters: adminProcedure.query(async () => {
+	getDataCenters: ownerProcedure.query(async () => {
 		if (!IS_CLOUD) {
 			throw new TRPCError({
 				code: "BAD_REQUEST",
@@ -59,7 +59,7 @@ export const cloudServerRouter = createTRPCRouter({
 		return getDigitalOceanRegions();
 	}),
 
-	list: adminProcedure.query(async ({ ctx }) => {
+	list: ownerProcedure.query(async ({ ctx }) => {
 		if (!IS_CLOUD) return [];
 		const servers = await findCloudServersByOrg(
 			ctx.session.activeOrganizationId,
@@ -74,12 +74,12 @@ export const cloudServerRouter = createTRPCRouter({
 		});
 	}),
 
-	creditBalance: adminProcedure.query(async ({ ctx }) => {
+	creditBalance: ownerProcedure.query(async ({ ctx }) => {
 		if (!IS_CLOUD) return 0;
 		return getCloudServerCreditCents(ctx.user.ownerId);
 	}),
 
-	one: adminProcedure
+	one: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -92,7 +92,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return record;
 		}),
 
-	purchase: adminProcedure
+	purchase: ownerProcedure
 		.input(apiCreateCloudServer)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -129,7 +129,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return { url: session.url };
 		}),
 
-	delete: adminProcedure
+	delete: ownerProcedure
 		.input(apiDeleteCloudServer)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -184,7 +184,7 @@ export const cloudServerRouter = createTRPCRouter({
 			});
 		}),
 
-	reconnect: adminProcedure
+	reconnect: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -244,7 +244,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return findCloudServerById(input.cloudServerId);
 		}),
 
-	vmInfo: adminProcedure
+	vmInfo: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -257,7 +257,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return getCloudServerVmInfo(record);
 		}),
 
-	powerAction: adminProcedure
+	powerAction: ownerProcedure
 		.input(apiCloudServerPowerAction)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -270,7 +270,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return runCloudServerPowerAction(record, input.action);
 		}),
 
-	powerActionStatus: adminProcedure
+	powerActionStatus: ownerProcedure
 		.input(apiFindCloudServerAction)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -283,7 +283,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return getCloudServerPowerAction(record, input.actionId);
 		}),
 
-	upgradeOptions: adminProcedure
+	upgradeOptions: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -296,7 +296,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return getUpgradeOptions(record);
 		}),
 
-	upgradePreview: adminProcedure
+	upgradePreview: ownerProcedure
 		.input(apiUpgradeCloudServer)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -309,7 +309,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return previewCloudServerUpgrade(record, input.plan);
 		}),
 
-	upgrade: adminProcedure
+	upgrade: ownerProcedure
 		.input(apiUpgradeCloudServer.extend({ prorationDate: z.number().int() }))
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -323,7 +323,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return { ok: true };
 		}),
 
-	firewall: adminProcedure
+	firewall: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.query(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -336,7 +336,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return getCloudServerFirewall(record);
 		}),
 
-	updateFirewall: adminProcedure
+	updateFirewall: ownerProcedure
 		.input(apiUpdateCloudServerFirewall)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
@@ -349,7 +349,7 @@ export const cloudServerRouter = createTRPCRouter({
 			return updateCloudServerFirewall(record, input.rules);
 		}),
 
-	disableFirewall: adminProcedure
+	disableFirewall: ownerProcedure
 		.input(apiFindOneCloudServer)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {

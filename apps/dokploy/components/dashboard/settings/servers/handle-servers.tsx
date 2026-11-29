@@ -86,6 +86,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 
 	const isCloudServer = !!data?.isCloudServer;
 	const { data: sshKeys } = api.sshKey.all.useQuery();
+	const { data: auth } = api.user.get.useQuery();
 	const { mutateAsync, error, isPending, isError } = serverId
 		? api.server.update.useMutation()
 		: api.server.create.useMutation();
@@ -243,12 +244,14 @@ export const HandleServers = ({ serverId, children }: Props) => {
 						<AlertBlock type="info">
 							This is a Cloud Server, so its IP, port, username and SSH key are
 							managed by Dokploy Cloud.{" "}
-							<Link
-								href="/dashboard/settings/cloud-servers"
-								className="underline"
-							>
-								Manage it in Billing → Cloud Servers
-							</Link>
+							{auth?.role === "owner" && (
+								<Link
+									href="/dashboard/settings/cloud-servers"
+									className="underline"
+								>
+									Manage it in Billing → Cloud Servers
+								</Link>
+							)}
 						</AlertBlock>
 					)}
 					<FormField
