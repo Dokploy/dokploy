@@ -99,14 +99,11 @@ const sanitizeAssignments = async (
 		const environmentIds = new Set(
 			project.environments.map((e) => e.environmentId),
 		);
-		return [
-			{
-				projectId: assignment.projectId,
-				environmentIds: assignment.environmentIds.filter((id) =>
-					environmentIds.has(id),
-				),
-			},
-		];
+		const kept = assignment.environmentIds.filter((id) =>
+			environmentIds.has(id),
+		);
+		if (assignment.environmentIds.length > 0 && kept.length === 0) return [];
+		return [{ projectId: assignment.projectId, environmentIds: kept }];
 	});
 };
 
