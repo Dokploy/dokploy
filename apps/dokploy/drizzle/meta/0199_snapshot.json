@@ -1,5 +1,5 @@
 {
-  "id": "3d90f727-a0cc-4c95-bf6b-edc526529a55",
+  "id": "aba72797-8e4e-4a74-a5c5-cd5d1d19365a",
   "prevId": "4c5cd64c-f0fa-4b62-9a8e-504f2f435212",
   "version": "7",
   "dialect": "postgresql",
@@ -1346,12 +1346,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
-        },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "autoDeploy": {
           "name": "autoDeploy",
@@ -2716,12 +2710,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
-        },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "composeStatus": {
           "name": "composeStatus",
@@ -8950,7 +8938,7 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false,
-          "default": "'{\"appName\":null,\"appDescription\":null,\"logoUrl\":null,\"faviconUrl\":null,\"customCss\":null,\"loginLogoUrl\":null,\"supportUrl\":null,\"docsUrl\":null,\"errorPageTitle\":null,\"errorPageDescription\":null,\"footerText\":null,\"ogImageUrl\":null}'::jsonb"
+          "default": "'{\"appName\":null,\"appDescription\":null,\"logoUrl\":null,\"faviconUrl\":null,\"customCss\":null,\"loginLogoUrl\":null,\"supportUrl\":null,\"docsUrl\":null,\"errorPageTitle\":null,\"errorPageDescription\":null,\"footerText\":null,\"ogImageUrl\":null,\"passwordResetGuide\":null,\"supportEmail\":null,\"logoLightUrl\":null,\"loginLogoLightUrl\":null,\"faviconLightUrl\":null,\"dualModeBranding\":false}'::jsonb"
         },
         "remoteServersOnly": {
           "name": "remoteServersOnly",
