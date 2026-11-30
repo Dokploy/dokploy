@@ -482,10 +482,10 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			// No resourceId: the invitation id is the sign-up token.
 			await audit(ctx, {
 				action: "create",
 				resourceType: "organization",
-				resourceId: created?.id,
 				resourceName: email,
 				metadata: { type: "inviteMember", role: input.role },
 			});
@@ -528,7 +528,6 @@ export const organizationRouter = createTRPCRouter({
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "organization",
-				resourceId: input.invitationId,
 				resourceName: invitationResult.email,
 				metadata: { type: "removeInvitation" },
 			});
