@@ -6,6 +6,7 @@ import WebSocket from "ws";
 const mockSpawn = vi.hoisted(() => vi.fn());
 vi.mock("node-pty", () => ({ spawn: mockSpawn }));
 vi.mock("@dokploy/server", () => ({
+	isAuditStreamEnabled: () => false,
 	IS_CLOUD: false,
 	findServerById: vi.fn(),
 	validateRequest: vi.fn(async () => ({
