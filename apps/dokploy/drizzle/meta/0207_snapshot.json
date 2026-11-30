@@ -1,5 +1,5 @@
 {
-  "id": "9b03486b-735b-482c-ab73-e97d81cb99ef",
+  "id": "414c13e9-e943-4fb8-be78-d561590f6769",
   "prevId": "307a1dc2-9dde-419f-9f3c-85b28b0e1965",
   "version": "7",
   "dialect": "postgresql",
@@ -635,6 +635,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "require_sensitive_action_verification": {
+          "name": "require_sensitive_action_verification",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "owner_id": {
           "name": "owner_id",
@@ -1710,12 +1717,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "githubId": {
           "name": "githubId",
           "type": "text",
@@ -2324,7 +2325,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -2774,12 +2775,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "createdAt": {
           "name": "createdAt",
@@ -3591,12 +3586,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "isDefault": {
           "name": "isDefault",
           "type": "boolean",
@@ -4322,12 +4311,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -4576,12 +4559,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -4834,12 +4811,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -5327,12 +5298,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -6685,12 +6650,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -6923,12 +6882,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -7203,12 +7156,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -8120,6 +8067,12 @@
         "active_organization_id": {
           "name": "active_organization_id",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sensitive_verified_at": {
+          "name": "sensitive_verified_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         }

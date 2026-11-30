@@ -1454,8 +1454,15 @@
     {
       "idx": 207,
       "version": "7",
-      "when": 1795458076133,
-      "tag": "0207_project_assignments",
+      "when": 1795484082013,
+      "tag": "0207_sensitive_action_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1796005552278,
+      "tag": "0208_project_assignments",
       "breakpoints": true
     }
   ]

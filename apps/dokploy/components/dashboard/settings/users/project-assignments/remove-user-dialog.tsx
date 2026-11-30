@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { withSensitiveVerification } from "@/lib/sensitive-action";
 import { matchesSearch, pluralize } from "@/lib/utils";
 import { api } from "@/utils/api";
 import { ResourceActions } from "./resource-actions";
@@ -82,9 +83,11 @@ export const RemoveUserDialog = ({
 		setIsRemoving(true);
 		try {
 			if (isCloud) {
-				const { error } = await authClient.organization.removeMember({
-					memberIdOrEmail: memberId,
-				});
+				const { error } = await withSensitiveVerification(() =>
+					authClient.organization.removeMember({
+						memberIdOrEmail: memberId,
+					}),
+				);
 				if (error) throw new Error(error.message || "Error unlinking user");
 			} else {
 				await removeUser.mutateAsync({ userId });
