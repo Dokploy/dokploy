@@ -11,12 +11,7 @@ import { PlanScreen } from "./plan-screen";
 import { ProviderScreen } from "./provider-screen";
 import { trackOnboarding } from "./track";
 
-const STEPS = [
-	"Choose a plan",
-	"Get a server",
-	"Connect it",
-	"Ship something",
-];
+const STEPS = ["Choose a plan", "Get a server", "Connect it", "Ship something"];
 const STEP_INDEX: Record<OnboardingScreen, number> = {
 	plan: 0,
 	path: 1,
