@@ -28,6 +28,7 @@ import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -65,7 +66,7 @@ const Redis = (
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
 	const utils = api.useUtils();
-	const { mutate: togglePin } = api.user.toggleServicePin.useMutation({
+	const { mutate: togglePin, isPending: pinPending } = api.user.toggleServicePin.useMutation({
 		onSuccess: () => utils.user.get.invalidate(),
 	});
 	const isPinned =
@@ -180,21 +181,31 @@ const Redis = (
 									{permissions?.service.delete && (
 										<DeleteService id={redisId} type="redis" />
 									)}
-									<button
-										type="button"
-										onClick={() =>
-											togglePin({
-												serviceType: "redis",
-												serviceId: redisId,
-											})
-										}
-										className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground h-9 px-3 text-muted-foreground"
-										aria-label={isPinned ? "Unpin service" : "Pin service"}
-									>
-										<Pin
-											className={`size-4 ${isPinned ? "fill-current" : ""}`}
-										/>
-									</button>
+									<TooltipProvider delayDuration={0}>
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<Button
+													variant="ghost"
+													size="icon"
+													isLoading={pinPending}
+													onClick={() =>
+														togglePin({
+															serviceType: "redis",
+															serviceId: redisId,
+														})
+													}
+													aria-label={isPinned ? "Unpin service" : "Pin service"}
+												>
+													<Pin
+														className={`size-4 ${isPinned ? "fill-current text-primary" : ""}`}
+													/>
+												</Button>
+											</TooltipTrigger>
+											<TooltipContent side="bottom">
+												{isPinned ? "Unpin service" : "Pin service"}
+											</TooltipContent>
+										</Tooltip>
+									</TooltipProvider>
 								</div>
 							</div>
 						</CardHeader>

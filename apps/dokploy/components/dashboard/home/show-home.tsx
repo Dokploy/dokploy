@@ -1,7 +1,15 @@
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, ExternalLink, Pin, Server, SquareStack } from "lucide-react";
+import { ArrowRight, CircuitBoard, GlobeIcon, Pin, Server, SquareStack } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
+import {
+	LibsqlIcon,
+	MariadbIcon,
+	MongodbIcon,
+	MysqlIcon,
+	PostgresqlIcon,
+	RedisIcon,
+} from "@/components/icons/data-tools-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api } from "@/utils/api";
@@ -13,6 +21,20 @@ const statusDotClass: Record<string, string> = {
 	running: "bg-amber-500",
 	error: "bg-red-500",
 	idle: "bg-muted-foreground/40",
+};
+
+const SERVICE_TYPE_META: Record<
+	string,
+	{ label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+	application: { label: "Application", icon: GlobeIcon },
+	compose: { label: "Compose", icon: CircuitBoard },
+	postgres: { label: "PostgreSQL", icon: PostgresqlIcon },
+	mysql: { label: "MySQL", icon: MysqlIcon },
+	mongo: { label: "MongoDB", icon: MongodbIcon },
+	redis: { label: "Redis", icon: RedisIcon },
+	mariadb: { label: "MariaDB", icon: MariadbIcon },
+	libsql: { label: "Libsql", icon: LibsqlIcon },
 };
 
 function getServiceInfo(d: any) {
@@ -110,8 +132,8 @@ function StatusListCard({
 }
 
 export const ShowHome = () => {
-	const { data: auth } = api.user.get.useQuery();
 	const { data: homeStats } = api.project.homeStats.useQuery();
+	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
@@ -127,9 +149,10 @@ export const ShowHome = () => {
 		{ refetchInterval: 15000 },
 	);
 	const utils = api.useUtils();
-	const { mutate: togglePin } = api.user.toggleServicePin.useMutation({
-		onSuccess: () => utils.user.getPinnedServices.invalidate(),
-	});
+	const { mutate: togglePin, isPending: pinPending } =
+		api.user.toggleServicePin.useMutation({
+			onSuccess: () => utils.user.getPinnedServices.invalidate(),
+		});
 
 	const firstName = auth?.user?.firstName?.trim();
 
@@ -241,51 +264,50 @@ export const ShowHome = () => {
 						/>
 					</div>
 
-					{(pinnedServices?.length ?? 0) > 0 && (
-						<div className="rounded-xl border bg-background">
-							<div className="flex items-center gap-2 px-5 py-4 border-b">
-								<Pin className="size-4 text-muted-foreground" />
-								<h2 className="text-sm font-semibold">Pinned</h2>
+					<div className="rounded-xl border bg-background">
+						<div className="flex items-center gap-2 px-5 py-4 border-b">
+							<Pin className="size-4 text-muted-foreground" />
+							<h2 className="text-sm font-semibold">Pinned</h2>
+						</div>
+						{(pinnedServices?.length ?? 0) === 0 ? (
+							<div className="min-h-[120px] flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground p-10">
+								<Pin className="size-6 opacity-30" />
+								<span>No pinned services yet.</span>
+								<span className="text-xs">
+									Pin any service from its page header for quick access.
+								</span>
 							</div>
+						) : (
 							<ul className="divide-y">
-								{pinnedServices?.map((svc) => (
-									<li key={`${svc.type}:${svc.id}`}>
-										<div className="flex items-center gap-4 px-5 py-4 hover:bg-muted/40 transition-colors">
-											<span
-												className={`size-2 rounded-full shrink-0 ${statusDotClass[svc.status as DeploymentStatus] ?? statusDotClass.idle}`}
-												aria-hidden
-											/>
-											<Link
-												href={svc.href}
-												className="flex flex-col min-w-0 flex-1"
-											>
-												<span className="text-sm truncate">{svc.name}</span>
-												<span className="text-xs text-muted-foreground truncate">
-													{svc.projectName} · {svc.environmentName}
-												</span>
-											</Link>
-											<span className="text-xs text-muted-foreground w-36 hidden lg:flex items-center justify-end gap-1.5 truncate">
-												<Server className="size-3 shrink-0" />
-												<span className="truncate">{svc.serverName}</span>
-											</span>
-											<div className="flex items-center gap-3">
-												{canReadLogs && (
-													<Link
-														href={`${svc.href}?tab=logs`}
-														className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-													>
-														logs →
-													</Link>
+								{pinnedServices?.map((svc) => {
+									const meta = SERVICE_TYPE_META[svc.type];
+									const TypeIcon = meta?.icon;
+									return (
+										<li
+											key={`${svc.type}:${svc.id}`}
+											className="flex items-center group hover:bg-muted/40 transition-colors"
+										>
+											<div className="flex flex-1 min-w-0 items-center gap-3 px-5 py-4">
+												{TypeIcon && (
+													<TypeIcon className="size-4 text-muted-foreground shrink-0" />
 												)}
+												<span
+													className={`size-2 rounded-full shrink-0 ${statusDotClass[svc.status as DeploymentStatus] ?? statusDotClass.idle}`}
+													aria-hidden
+												/>
 												<Link
 													href={svc.href}
-													target="_blank"
-													rel="noopener noreferrer"
-													className="text-muted-foreground hover:text-foreground transition-colors"
-													aria-label="Open in new tab"
+													className="flex flex-col min-w-0 flex-1"
 												>
-													<ExternalLink className="size-3.5" />
+													<span className="text-sm truncate">{svc.name}</span>
+													<span className="text-xs text-muted-foreground truncate">
+														{svc.projectName} · {svc.environmentName}
+													</span>
 												</Link>
+												<span className="text-xs text-muted-foreground w-36 hidden lg:flex items-center justify-end gap-1.5 truncate">
+													<Server className="size-3 shrink-0" />
+													<span className="truncate">{svc.serverName}</span>
+												</span>
 												<button
 													type="button"
 													onClick={() =>
@@ -302,18 +324,27 @@ export const ShowHome = () => {
 															serviceId: svc.id,
 														})
 													}
-													className="text-muted-foreground hover:text-foreground transition-colors"
+													disabled={pinPending}
+													className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
 													aria-label="Unpin service"
 												>
 													<Pin className="size-3.5 fill-current" />
 												</button>
 											</div>
-										</div>
-									</li>
-								))}
+											{canReadLogs && (
+												<Link
+													href={`${svc.href}?tab=logs`}
+													className="py-4 pl-4 pr-5 text-xs text-muted-foreground hover:text-foreground transition-colors shrink-0"
+												>
+													logs →
+												</Link>
+											)}
+										</li>
+									);
+								})}
 							</ul>
-						</div>
-					)}
+						)}
+					</div>
 
 					<div className="rounded-xl border bg-background">
 						<div className="flex items-center justify-between px-5 py-4 border-b">
