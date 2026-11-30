@@ -1,5 +1,6 @@
 "use client";
 
+import { isFreeDomain } from "@dokploy/server/utils/free-domain";
 import {
 	Copy,
 	Dices,
@@ -295,7 +296,7 @@ export const ForwardAuthServers = () => {
 													}
 													className="font-mono text-sm"
 												/>
-												{f?.host && !f.host.includes("sslip.io") && (
+												{f?.host && !isFreeDomain(f.host) && (
 													<DnsHelperModal
 														domain={{
 															host: f.host,

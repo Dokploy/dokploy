@@ -563,7 +563,8 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 																? "Remote Servers -> Server -> Edit Server -> Update IP Address"
 																: "Web Server -> Server -> Update Server IP"}
 														</Link>{" "}
-														to make your {domainProvider} domain work.
+														to make your {getFreeDomainProvider(field.value)}{" "}
+														domain work.
 													</AlertBlock>
 												)}
 											{isGeneratedFreeDomain && (
