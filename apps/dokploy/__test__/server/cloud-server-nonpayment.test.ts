@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
 	measured: [] as { previous: unknown; current: unknown }[],
 	updateCloudServer: vi.fn(),
 	terminateCloudServer: vi.fn(),
-	resumeCloudServer: vi.fn(),
+	markCloudServerPaid: vi.fn(),
 	sendDeleted: vi.fn(),
-	sendReactivated: vi.fn(),
+	sendPaymentReceived: vi.fn(),
+	sendDeletionReminder: vi.fn(),
+	claim: vi.fn(),
 	sendBandwidth: vi.fn(),
 }));
 
@@ -20,11 +22,13 @@ vi.mock("@dokploy/server/services/cloud-server", () => ({
 	recordCloudServersBandwidth: async () => mocks.measured,
 	updateCloudServer: mocks.updateCloudServer,
 	terminateCloudServer: mocks.terminateCloudServer,
-	resumeCloudServer: mocks.resumeCloudServer,
+	claimCloudServerPaymentReminder: mocks.claim,
+	markCloudServerPaid: mocks.markCloudServerPaid,
 }));
 vi.mock("@/server/utils/cloud-server-notifications", () => ({
 	sendCloudServerDeletedEmail: mocks.sendDeleted,
-	sendCloudServerReactivatedEmail: mocks.sendReactivated,
+	sendCloudServerPaymentReceivedEmail: mocks.sendPaymentReceived,
+	sendCloudServerDeletionReminderEmail: mocks.sendDeletionReminder,
 	sendCloudServerBandwidthEmail: mocks.sendBandwidth,
 }));
 vi.mock("@/server/utils/billing", () => ({
@@ -38,6 +42,7 @@ const {
 	handleCloudServerEvent,
 	recordBandwidthAndWarn,
 	removeUnpaidCloudServers,
+	sendCloudServerDeletionReminders,
 } = await import("@/server/utils/cloud-server-billing");
 
 const NOW = "2026-11-24T10:00:00.000Z";
@@ -48,7 +53,7 @@ const cancel = vi.fn();
 const pay = vi.fn();
 const stripe = {
 	subscriptions: { retrieve, update, cancel },
-	invoices: { pay },
+	invoices: { pay, list: () => [] },
 } as unknown as Stripe;
 
 const server = (overrides: Record<string, unknown> = {}) => ({
@@ -83,7 +88,10 @@ describe("cloud server non-payment", () => {
 		mocks.found = null;
 		mocks.measured = [];
 		mocks.sendDeleted.mockResolvedValue(undefined);
-		mocks.sendReactivated.mockResolvedValue(undefined);
+		mocks.sendPaymentReceived.mockResolvedValue(undefined);
+		mocks.sendDeletionReminder.mockResolvedValue(undefined);
+		mocks.markCloudServerPaid.mockResolvedValue(true);
+		mocks.claim.mockResolvedValue(true);
 		mocks.sendBandwidth.mockResolvedValue(undefined);
 		cancel.mockResolvedValue({});
 	});
@@ -122,14 +130,14 @@ describe("cloud server non-payment", () => {
 		expect(cancel).not.toHaveBeenCalled();
 	});
 
-	it("resumes a paid server whose webhook was missed instead of deleting it", async () => {
+	it("keeps a paid server whose webhook was missed instead of deleting it", async () => {
 		retrieve.mockResolvedValue({ ...unpaid(), status: "active" });
 
 		await removeUnpaidCloudServers();
 
 		expect(pay).not.toHaveBeenCalled();
-		expect(mocks.resumeCloudServer).toHaveBeenCalledWith(mocks.suspended[0]);
-		expect(mocks.sendReactivated).toHaveBeenCalled();
+		expect(mocks.markCloudServerPaid).toHaveBeenCalledWith(mocks.suspended[0]);
+		expect(mocks.sendPaymentReceived).toHaveBeenCalled();
 		expect(mocks.terminateCloudServer).not.toHaveBeenCalled();
 	});
 
@@ -176,7 +184,7 @@ describe("cloud server non-payment", () => {
 		expect(cancel).not.toHaveBeenCalled();
 	});
 
-	it("powers the server back on and emails when the payment arrives", async () => {
+	it("clears the unpaid state and emails when the payment arrives", async () => {
 		mocks.found = server();
 
 		await handleCloudServerEvent(stripe, {
@@ -184,20 +192,51 @@ describe("cloud server non-payment", () => {
 			data: { object: { id: "sub_1", status: "active" } },
 		} as unknown as Stripe.Event);
 
-		expect(mocks.resumeCloudServer).toHaveBeenCalledWith(mocks.found);
-		expect(mocks.sendReactivated).toHaveBeenCalledWith(mocks.found);
+		expect(mocks.markCloudServerPaid).toHaveBeenCalledWith(mocks.found);
+		expect(mocks.sendPaymentReceived).toHaveBeenCalledWith(mocks.found);
 	});
 
-	it("does not email on updates of a server that was never suspended", async () => {
+	it("does not email on updates of a server that was paid", async () => {
 		mocks.found = server({ status: "ready" });
+		mocks.markCloudServerPaid.mockResolvedValue(false);
 
 		await handleCloudServerEvent(stripe, {
 			type: "customer.subscription.updated",
 			data: { object: { id: "sub_1", status: "active" } },
 		} as unknown as Stripe.Event);
 
-		expect(mocks.resumeCloudServer).not.toHaveBeenCalled();
-		expect(mocks.sendReactivated).not.toHaveBeenCalled();
+		expect(mocks.sendPaymentReceived).not.toHaveBeenCalled();
+	});
+
+	it("sends the final notice one day after the payment failed, with the deletion date", async () => {
+		mocks.suspended = [server({ suspendedAt: "2026-11-23T08:00:00.000Z" })];
+
+		await sendCloudServerDeletionReminders();
+
+		expect(mocks.claim).toHaveBeenCalledWith(
+			"cs-1",
+			new Date("2026-11-24T08:00:00.000Z"),
+		);
+		expect(mocks.sendDeletionReminder).toHaveBeenCalledWith(
+			mocks.suspended[0],
+			new Date("2026-11-25T08:00:00.000Z"),
+		);
+	});
+
+	it("does not send the final notice twice", async () => {
+		mocks.suspended = [server({ suspendedAt: "2026-11-23T08:00:00.000Z" })];
+		mocks.claim.mockResolvedValue(false);
+
+		await sendCloudServerDeletionReminders();
+
+		expect(mocks.sendDeletionReminder).not.toHaveBeenCalled();
+	});
+
+	it("skips the final notice when the server is already due for deletion", async () => {
+		await sendCloudServerDeletionReminders();
+
+		expect(mocks.claim).not.toHaveBeenCalled();
+		expect(mocks.sendDeletionReminder).not.toHaveBeenCalled();
 	});
 
 	it("warns once when the transfer crosses 80% and again at 100%", async () => {

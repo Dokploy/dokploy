@@ -41,6 +41,7 @@ const stripe = {
 	subscriptions: { retrieve, cancel },
 	refunds: { create: refund },
 	customers: { createBalanceTransaction: returnCredit },
+	invoices: { list: () => [] },
 } as unknown as Stripe;
 
 const checkoutCompleted = (metadata: Record<string, string>) =>

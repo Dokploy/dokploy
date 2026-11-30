@@ -14,14 +14,14 @@ import {
 	findCloudServersProvisioningBefore,
 	findReadyCloudServers,
 	findSuspendedCloudServersBefore,
+	markCloudServerPaid,
+	markCloudServerUnpaid,
 	powerOnCloudServerVm,
 	provisionCloudServer,
 	recordCloudServerBandwidth,
 	recordCloudServersBandwidth,
 	releaseProviderResources,
 	resizeCloudServerVm,
-	resumeCloudServer,
-	suspendCloudServer,
 	terminateCloudServer,
 	updateCloudServer,
 } from "@dokploy/server/services/cloud-server";
@@ -45,14 +45,15 @@ import {
 import {
 	sendCloudServerBandwidthEmail,
 	sendCloudServerDeletedEmail,
+	sendCloudServerDeletionReminderEmail,
 	sendCloudServerPaymentFailedEmail,
-	sendCloudServerReactivatedEmail,
+	sendCloudServerPaymentReceivedEmail,
 	sendCloudServerRenewalEmail,
 } from "@/server/utils/cloud-server-notifications";
 import { WEBSITE_URL } from "@/server/utils/stripe";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const SUSPENSION_GRACE_DAYS = 2;
+const UNPAID_GRACE_DAYS = 2;
 const RENEWAL_REMINDER_DAYS = [1, 3, 7];
 const BANDWIDTH_WARNING_PERCENTS = [100, 80];
 const CHECKOUT_EXPIRATION_MINUTES = 30;
@@ -141,6 +142,16 @@ export const createCloudServerCheckout = async (params: {
 	});
 };
 
+// Cancelling leaves an unpaid renewal open, and the customer would owe money for a server that no longer exists.
+const voidOpenInvoices = async (stripe: Stripe, subscriptionId: string) => {
+	for await (const invoice of stripe.invoices.list({
+		subscription: subscriptionId,
+		status: "open",
+	})) {
+		await stripe.invoices.voidInvoice(invoice.id);
+	}
+};
+
 export const cancelCloudServerSubscription = async (
 	subscriptionId: string,
 	options: { creditUnusedTime?: boolean } = {},
@@ -173,6 +184,7 @@ export const cancelCloudServerSubscription = async (
 		prorate: credit,
 		expand: ["latest_invoice"],
 	});
+	await voidOpenInvoices(stripe, subscriptionId);
 	if (!credit) return;
 
 	const invoice = cancelled.latest_invoice as Stripe.Invoice;
@@ -329,9 +341,10 @@ const logEmailError = (record: CloudServer) => (err: unknown) =>
 	);
 
 const reactivateCloudServer = async (record: CloudServer) => {
-	if (record.status !== "suspended") return;
-	await resumeCloudServer(record);
-	await sendCloudServerReactivatedEmail(record).catch(logEmailError(record));
+	if (!(await markCloudServerPaid(record))) return;
+	await sendCloudServerPaymentReceivedEmail(record).catch(
+		logEmailError(record),
+	);
 };
 
 const handleSubscriptionUpdated = async (subscription: Stripe.Subscription) => {
@@ -339,11 +352,10 @@ const handleSubscriptionUpdated = async (subscription: Stripe.Subscription) => {
 	if (!record) return;
 
 	if (subscription.status === "past_due" || subscription.status === "unpaid") {
-		if (record.status !== "ready") return;
-		await suspendCloudServer(record);
+		if (!(await markCloudServerUnpaid(record))) return;
 		await sendCloudServerPaymentFailedEmail(
 			record,
-			new Date(Date.now() + SUSPENSION_GRACE_DAYS * DAY_MS),
+			new Date(Date.now() + UNPAID_GRACE_DAYS * DAY_MS),
 		).catch(logEmailError(record));
 	} else if (subscription.status === "active") {
 		await reactivateCloudServer(record);
@@ -368,6 +380,7 @@ const handleSubscriptionDeleted = async (subscription: Stripe.Subscription) => {
 		throw new Error(`Cloud server ${record.cloudServerId} is busy`);
 	}
 
+	await voidOpenInvoices(getStripeClient(), subscription.id);
 	await updateCloudServer(record.cloudServerId, { status: "terminating" });
 	await terminateCloudServer(record.cloudServerId);
 	await sendCloudServerDeletedEmail(record).catch(logEmailError(record));
@@ -768,7 +781,7 @@ const collectUnpaidInvoice = async (stripe: Stripe, record: CloudServer) => {
 		{ expand: ["latest_invoice", "customer"] },
 	);
 	if (subscription.status === "active") {
-		// The webhook that resumes the server never arrived.
+		// The webhook that marks the server as paid never arrived.
 		await reactivateCloudServer(record);
 		return true;
 	}
@@ -788,7 +801,7 @@ const collectUnpaidInvoice = async (stripe: Stripe, record: CloudServer) => {
 	}
 
 	try {
-		// Paying moves the subscription back to active, and that webhook resumes the server.
+		// Paying moves the subscription back to active, and that webhook marks the server as paid.
 		return (await stripe.invoices.pay(invoice.id)).status === "paid";
 	} catch (err) {
 		if (err instanceof Stripe.errors.StripeCardError) return false;
@@ -798,7 +811,7 @@ const collectUnpaidInvoice = async (stripe: Stripe, record: CloudServer) => {
 
 export const removeUnpaidCloudServers = async () => {
 	const stripe = getStripeClient();
-	const cutoff = new Date(Date.now() - SUSPENSION_GRACE_DAYS * DAY_MS);
+	const cutoff = new Date(Date.now() - UNPAID_GRACE_DAYS * DAY_MS);
 
 	for (const record of await findSuspendedCloudServersBefore(cutoff)) {
 		try {
@@ -823,6 +836,38 @@ export const removeUnpaidCloudServers = async () => {
 			);
 			// Only suspended servers are picked up by the next run.
 			await updateCloudServer(record.cloudServerId, { status: "suspended" });
+		}
+	}
+};
+
+export const sendCloudServerDeletionReminders = async () => {
+	const now = Date.now();
+	for (const record of await findSuspendedCloudServersBefore(
+		new Date(now - DAY_MS),
+	)) {
+		const unpaidSince = new Date(record.suspendedAt!).getTime();
+		const deletesAt = new Date(unpaidSince + UNPAID_GRACE_DAYS * DAY_MS);
+		if (deletesAt.getTime() <= now) continue;
+
+		try {
+			const claimed = await claimCloudServerPaymentReminder(
+				record.cloudServerId,
+				new Date(unpaidSince + DAY_MS),
+			);
+			if (!claimed) continue;
+			try {
+				await sendCloudServerDeletionReminderEmail(record, deletesAt);
+			} catch (err) {
+				await updateCloudServer(record.cloudServerId, {
+					paymentReminderAt: record.paymentReminderAt,
+				});
+				throw err;
+			}
+		} catch (err) {
+			console.error(
+				`[cloud-server] failed to send the deletion reminder of ${record.cloudServerId}:`,
+				err,
+			);
 		}
 	}
 };
@@ -865,11 +910,14 @@ export const initCloudServerCrons = () => {
 		),
 	);
 
-	scheduleJob("cloud-server-suspension-cleanup", "0 * * * *", () =>
-		removeUnpaidCloudServers().catch((err) =>
+	scheduleJob("cloud-server-suspension-cleanup", "0 * * * *", async () => {
+		await sendCloudServerDeletionReminders().catch((err) =>
+			console.error("[cloud-server] failed to send deletion reminders:", err),
+		);
+		await removeUnpaidCloudServers().catch((err) =>
 			console.error("[cloud-server] failed to remove unpaid servers:", err),
-		),
-	);
+		);
+	});
 
 	scheduleJob("cloud-server-interrupted-provisioning", "*/10 * * * *", () =>
 		failInterruptedProvisioning().catch((err) =>

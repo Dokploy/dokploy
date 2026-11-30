@@ -130,7 +130,7 @@ const STATUS_MAP: Record<
 		variant: "destructive",
 	},
 	suspended: {
-		label: "Suspended",
+		label: "Payment failed",
 		icon: <AlertCircle className="size-3" />,
 		variant: "destructive",
 	},
@@ -212,7 +212,7 @@ function PlanSpecs({
 	);
 }
 
-const SUSPENSION_GRACE_DAYS = 2;
+const UNPAID_GRACE_DAYS = 2;
 const EXTRA_BANDWIDTH_PRICE = "$0.03";
 
 function formatPrice(priceCents: number) {
@@ -1247,10 +1247,9 @@ function CloudServerRow({
 								)}
 							{s.status === "suspended" && s.suspendedAt && (
 								<p className="text-xs text-destructive">
-									Payment failed. The server is powered off and will be deleted
-									on{" "}
+									Payment failed. The server and all its data will be deleted on{" "}
 									{format(
-										addDays(new Date(s.suspendedAt), SUSPENSION_GRACE_DAYS),
+										addDays(new Date(s.suspendedAt), UNPAID_GRACE_DAYS),
 										"MMM d, yyyy",
 									)}{" "}
 									unless the payment is completed.
@@ -1282,27 +1281,30 @@ function CloudServerRow({
 							Update payment
 						</Button>
 					)}
-					{s.status === "ready" && !s.serverId && (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={onReconnect}
-									disabled={isReconnecting}
-								>
-									{isReconnecting ? (
-										<Loader2 className="size-3.5 mr-1.5 animate-spin" />
-									) : (
-										<RefreshCw className="size-3.5 mr-1.5" />
-									)}
-									Reconnect
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent>Link this server to Dokploy again</TooltipContent>
-						</Tooltip>
-					)}
-					{s.status === "ready" && s.server && (
+					{(s.status === "ready" || s.status === "suspended") &&
+						!s.serverId && (
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={onReconnect}
+										disabled={isReconnecting}
+									>
+										{isReconnecting ? (
+											<Loader2 className="size-3.5 mr-1.5 animate-spin" />
+										) : (
+											<RefreshCw className="size-3.5 mr-1.5" />
+										)}
+										Reconnect
+									</Button>
+								</TooltipTrigger>
+								<TooltipContent>
+									Link this server to Dokploy again
+								</TooltipContent>
+							</Tooltip>
+						)}
+					{(s.status === "ready" || s.status === "suspended") && s.server && (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<Button variant="outline" size="sm" asChild>

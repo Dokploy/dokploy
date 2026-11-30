@@ -51,7 +51,7 @@ export const sendCloudServerRenewalEmail = (
 		title: "Update your payment method",
 		message: `your cloud server ${record.hostname} renews on ${format(renewsAt, "MMM dd, yyyy")} and its payment method is missing or expires before that date.`,
 		warning:
-			"If the renewal payment fails, the server is powered off and then deleted.",
+			"If the renewal payment fails, the server and all its data are deleted 2 days later.",
 		payment: true,
 	});
 
@@ -62,16 +62,28 @@ export const sendCloudServerPaymentFailedEmail = (
 	sendNotice(record, {
 		subject: `Action required: payment failed for ${record.hostname}`,
 		title: "Payment failed",
-		message: `we could not charge the payment for your cloud server ${record.hostname}, so it has been powered off.`,
+		message: `we could not charge the payment for your cloud server ${record.hostname}. The server keeps running for now.`,
 		warning: `The server and all its data will be deleted on ${format(deletesAt, "MMM dd, yyyy")} unless the payment is completed.`,
 		payment: true,
 	});
 
-export const sendCloudServerReactivatedEmail = (record: CloudServer) =>
+export const sendCloudServerDeletionReminderEmail = (
+	record: CloudServer,
+	deletesAt: Date,
+) =>
 	sendNotice(record, {
-		subject: `Your cloud server ${record.hostname} is back online`,
+		subject: `Final notice: ${record.hostname} will be deleted tomorrow`,
+		title: "Your server will be deleted tomorrow",
+		message: `the payment for your cloud server ${record.hostname} is still pending.`,
+		warning: `The server and all its data will be deleted on ${format(deletesAt, "MMM dd, yyyy")} unless the payment is completed.`,
+		payment: true,
+	});
+
+export const sendCloudServerPaymentReceivedEmail = (record: CloudServer) =>
+	sendNotice(record, {
+		subject: `Payment received for ${record.hostname}`,
 		title: "Payment received",
-		message: `we received your payment and your cloud server ${record.hostname} has been powered back on.`,
+		message: `we received your payment for your cloud server ${record.hostname}. It will not be deleted.`,
 	});
 
 export const sendCloudServerDeletedEmail = (record: CloudServer) =>

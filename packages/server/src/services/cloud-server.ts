@@ -558,29 +558,37 @@ export const terminateCloudServer = async (
 	await deleteCloudServer(cloudServerId);
 };
 
-export const suspendCloudServer = async (record: CloudServer) => {
-	if (record.status !== "ready") return;
-	if (record.providerVmId) {
-		await runDigitalOceanDropletAction(record.providerVmId, "power_off");
-	}
-	await setLinkedServerStatus(record, "inactive");
-	await updateCloudServer(record.cloudServerId, {
+// Stripe can deliver the same event twice at once: only the update that changes the status sends the email.
+const moveCloudServerStatus = async (
+	record: CloudServer,
+	from: CloudServer["status"],
+	data: Partial<typeof cloudServer.$inferInsert>,
+) => {
+	const moved = await db
+		.update(cloudServer)
+		.set({ ...data, updatedAt: new Date().toISOString() })
+		.where(
+			and(
+				eq(cloudServer.cloudServerId, record.cloudServerId),
+				eq(cloudServer.status, from),
+			),
+		)
+		.returning();
+	return moved.length > 0;
+};
+
+// The server keeps running while unpaid, it is only deleted once the grace period ends.
+export const markCloudServerUnpaid = (record: CloudServer) =>
+	moveCloudServerStatus(record, "ready", {
 		status: "suspended",
 		suspendedAt: new Date().toISOString(),
 	});
-};
 
-export const resumeCloudServer = async (record: CloudServer) => {
-	if (record.status !== "suspended") return;
-	if (record.providerVmId) {
-		await runDigitalOceanDropletAction(record.providerVmId, "power_on");
-	}
-	await setLinkedServerStatus(record, "active");
-	await updateCloudServer(record.cloudServerId, {
+export const markCloudServerPaid = (record: CloudServer) =>
+	moveCloudServerStatus(record, "suspended", {
 		status: "ready",
 		suspendedAt: null,
 	});
-};
 
 const waitForDropletAction = async (
 	dropletId: string,

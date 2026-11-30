@@ -200,8 +200,7 @@ export const cloudServerRouter = createTRPCRouter({
 					message: "Server is already linked",
 				});
 			}
-			// A suspended server must stay disconnected until it is paid.
-			if (record.status !== "ready") {
+			if (record.status !== "ready" && record.status !== "suspended") {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Server is not ready",

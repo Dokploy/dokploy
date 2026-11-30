@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 	found: null as Record<string, unknown> | null,
 	claim: vi.fn(),
 	updateCloudServer: vi.fn(),
-	suspendCloudServer: vi.fn(),
+	markCloudServerUnpaid: vi.fn(),
 	sendRenewal: vi.fn(),
 	sendFailed: vi.fn(),
 	retrieve: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock("@dokploy/server/services/cloud-server", () => ({
 	findCloudServerBySubscriptionId: async () => mocks.found,
 	claimCloudServerPaymentReminder: mocks.claim,
 	updateCloudServer: mocks.updateCloudServer,
-	suspendCloudServer: mocks.suspendCloudServer,
+	markCloudServerUnpaid: mocks.markCloudServerUnpaid,
 }));
 vi.mock("@/server/utils/cloud-server-notifications", () => ({
 	sendCloudServerRenewalEmail: mocks.sendRenewal,
@@ -164,24 +164,26 @@ describe("cloud server payment reminders", () => {
 		});
 	});
 
-	it("emails the day the payment fails with the deletion date, once", async () => {
+	it("keeps the server running and emails the deletion date the day the payment fails, once", async () => {
 		const pastDue = {
 			type: "customer.subscription.updated",
 			data: { object: { id: "sub_1", status: "past_due" } },
 		} as unknown as Stripe.Event;
 		mocks.sendFailed.mockResolvedValue(undefined);
+		mocks.markCloudServerUnpaid.mockResolvedValue(true);
 
 		mocks.found = server();
 		await handleCloudServerEvent(stripe, pastDue);
-		expect(mocks.suspendCloudServer).toHaveBeenCalledTimes(1);
+		expect(mocks.markCloudServerUnpaid).toHaveBeenCalledTimes(1);
 		expect(mocks.sendFailed).toHaveBeenCalledWith(
 			mocks.found,
 			new Date("2026-11-26T10:00:00.000Z"),
 		);
 
 		mocks.found = server({ status: "suspended" });
+		mocks.markCloudServerUnpaid.mockResolvedValue(false);
 		await handleCloudServerEvent(stripe, pastDue);
-		expect(mocks.suspendCloudServer).toHaveBeenCalledTimes(1);
+		expect(mocks.markCloudServerUnpaid).toHaveBeenCalledTimes(2);
 		expect(mocks.sendFailed).toHaveBeenCalledTimes(1);
 	});
 });

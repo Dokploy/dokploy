@@ -26,10 +26,16 @@ const retrieve = vi.fn();
 const cancel = vi.fn();
 const createInvoiceItem = vi.fn();
 const finalizeInvoice = vi.fn();
+const openInvoices: { id: string }[] = [];
+const voidInvoice = vi.fn();
 const stripe = {
 	subscriptions: { retrieve, cancel },
 	invoiceItems: { create: createInvoiceItem },
-	invoices: { finalizeInvoice },
+	invoices: {
+		finalizeInvoice,
+		voidInvoice,
+		list: () => openInvoices,
+	},
 } as unknown as Stripe;
 
 const NOW = "2026-11-24T10:00:00.000Z";
@@ -129,6 +135,19 @@ describe("cloud server cancellation credit", () => {
 			expand: ["latest_invoice"],
 		});
 		expect(finalizeInvoice).not.toHaveBeenCalled();
+	});
+
+	it("voids the unpaid renewal so the customer owes nothing for a deleted server", async () => {
+		retrieve.mockResolvedValue({
+			status: "past_due",
+			latest_invoice: { status: "open" },
+		});
+		openInvoices.push({ id: "in_open" });
+
+		await cancelCloudServerSubscription("sub_1");
+
+		expect(voidInvoice).toHaveBeenCalledWith("in_open");
+		openInvoices.length = 0;
 	});
 
 	it("gives no credit when Dokploy removes the server for non-payment", async () => {
