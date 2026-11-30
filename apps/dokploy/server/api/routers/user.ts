@@ -35,6 +35,7 @@ import {
 	apiUpdateUser,
 	applications,
 	compose,
+	environments,
 	invitation,
 	libsql,
 	mariadb,
@@ -43,6 +44,7 @@ import {
 	mysql,
 	organization,
 	postgres,
+	projects,
 	redis,
 	session,
 	user,
@@ -60,7 +62,7 @@ import {
 } from "@dokploy/server/services/sensitive-action";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, asc, desc, eq, gt, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { apiKeyNameSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
@@ -1073,25 +1075,67 @@ export const userRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			const result = await db.query.user.findFirst({
-				where: eq(user.id, ctx.user.id),
-				columns: { pinnedServices: true },
-			});
+			const serviceTableMap = {
+				application: { table: applications, idCol: applications.applicationId },
+				compose: { table: compose, idCol: compose.composeId },
+				postgres: { table: postgres, idCol: postgres.postgresId },
+				mysql: { table: mysql, idCol: mysql.mysqlId },
+				mongo: { table: mongo, idCol: mongo.mongoId },
+				redis: { table: redis, idCol: redis.redisId },
+				mariadb: { table: mariadb, idCol: mariadb.mariadbId },
+				libsql: { table: libsql, idCol: libsql.libsqlId },
+			} as const;
 
-			const current = result?.pinnedServices ?? [];
+			const { table, idCol } = serviceTableMap[input.serviceType];
+			const [orgRow] = await db
+				.select({ organizationId: projects.organizationId })
+				.from(table)
+				.innerJoin(
+					environments,
+					eq((table as any).environmentId, environments.environmentId),
+				)
+				.innerJoin(projects, eq(environments.projectId, projects.projectId))
+				.where(eq(idCol as any, input.serviceId))
+				.limit(1);
+
+			if (orgRow?.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({ code: "NOT_FOUND", message: "Service not found" });
+			}
+
 			const entry = `${input.serviceType}:${input.serviceId}`;
-			const isPinned = current.includes(entry);
 
-			const updated = isPinned
-				? current.filter((id) => id !== entry)
-				: [...current, entry];
+			// Atomically remove if present; if the WHERE matched, entry was pinned.
+			const removed = await db
+				.update(user)
+				.set({
+					pinnedServices: sql`array_remove("pinnedServices", ${entry}::text)`,
+				})
+				.where(
+					and(
+						eq(user.id, ctx.user.id),
+						sql`${entry}::text = ANY("pinnedServices")`,
+					),
+				)
+				.returning({ id: user.id });
 
+			if (removed.length > 0) {
+				return { isPinned: false };
+			}
+
+			// Not present — append only if still absent (guards against concurrent pin).
 			await db
 				.update(user)
-				.set({ pinnedServices: updated })
-				.where(eq(user.id, ctx.user.id));
+				.set({
+					pinnedServices: sql`array_append("pinnedServices", ${entry}::text)`,
+				})
+				.where(
+					and(
+						eq(user.id, ctx.user.id),
+						sql`NOT (${entry}::text = ANY("pinnedServices"))`,
+					),
+				);
 
-			return { isPinned: !isPinned };
+			return { isPinned: true };
 		}),
 
 	getPinnedServices: protectedProcedure.query(async ({ ctx }) => {
@@ -1147,12 +1191,21 @@ export const userRouter = createTRPCRouter({
 				with: {
 					environment: {
 						columns: { environmentId: true, name: true },
-						with: { project: { columns: { projectId: true, name: true } } },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
 					},
 					server: { columns: { name: true } },
 				},
 			});
 			for (const row of rows) {
+				if (
+					row.environment?.project?.organizationId !==
+					ctx.session.activeOrganizationId
+				)
+					continue;
 				resolved.push({
 					type: "application",
 					id: row.applicationId,
@@ -1178,12 +1231,21 @@ export const userRouter = createTRPCRouter({
 				with: {
 					environment: {
 						columns: { environmentId: true, name: true },
-						with: { project: { columns: { projectId: true, name: true } } },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
 					},
 					server: { columns: { name: true } },
 				},
 			});
 			for (const row of rows) {
+				if (
+					row.environment?.project?.organizationId !==
+					ctx.session.activeOrganizationId
+				)
+					continue;
 				resolved.push({
 					type: "compose",
 					id: row.composeId,
@@ -1254,12 +1316,21 @@ export const userRouter = createTRPCRouter({
 				with: {
 					environment: {
 						columns: { environmentId: true, name: true },
-						with: { project: { columns: { projectId: true, name: true } } },
+						with: {
+							project: {
+								columns: { projectId: true, name: true, organizationId: true },
+							},
+						},
 					},
 					server: { columns: { name: true } },
 				},
 			});
 			for (const row of rows) {
+				if (
+					(row as any).environment?.project?.organizationId !==
+					ctx.session.activeOrganizationId
+				)
+					continue;
 				const id = svc.getId(row as any);
 				resolved.push({
 					type: svc.key,

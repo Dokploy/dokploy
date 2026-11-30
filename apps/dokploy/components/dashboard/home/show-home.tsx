@@ -269,12 +269,14 @@ export const ShowHome = () => {
 												<span className="truncate">{svc.serverName}</span>
 											</span>
 											<div className="flex items-center gap-3">
-												<Link
-													href={`${svc.href}?tab=logs`}
-													className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-												>
-													logs →
-												</Link>
+												{canReadLogs && (
+													<Link
+														href={`${svc.href}?tab=logs`}
+														className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+													>
+														logs →
+													</Link>
+												)}
 												<Link
 													href={svc.href}
 													target="_blank"
