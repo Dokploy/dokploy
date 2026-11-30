@@ -10,7 +10,12 @@ import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
-import { setupLocalServerSSHKey } from "./utils";
+import {
+	auditWssConnection,
+	parseResizeMessage,
+	parseTerminalSize,
+	setupLocalServerSSHKey,
+} from "./utils";
 
 const COMMAND_TO_ALLOW_LOCAL_ACCESS = `
 # ----------------------------------------
@@ -88,7 +93,12 @@ export const setupTerminalWebSocketServer = (
 	wssTerm.on("connection", async (ws, req) => {
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const serverId = url.searchParams.get("serverId");
+		const { cols, rows } = parseTerminalSize(
+			url.searchParams.get("cols"),
+			url.searchParams.get("rows"),
+		);
 		const { user, session } = await validateRequest(req);
+		auditWssConnection(ws, req, { user, session });
 		if (!user || !session || !serverId) {
 			ws.close();
 			return;
@@ -179,7 +189,10 @@ export const setupTerminalWebSocketServer = (
 			};
 		}
 
+		if (ws.readyState !== ws.OPEN) return;
+
 		const conn = new Client();
+		ws.once("close", () => conn.destroy());
 		let _stdout = "";
 		let _stderr = "";
 
@@ -190,13 +203,19 @@ export const setupTerminalWebSocketServer = (
 				// Clear terminal content once connected
 				ws.send("\x1bc");
 
-				conn.shell({}, (err, stream) => {
-					if (err) throw err;
+				conn.shell({ cols, rows }, (err, stream) => {
+					if (err) {
+						ws.send(`SSH shell error: ${err.message}`);
+						ws.close();
+						conn.end();
+						return;
+					}
 
 					stream
 						.on("close", (code: number, _signal: string) => {
 							ws.send(`\nContainer closed with code: ${code}\n`);
 							conn.end();
+							ws.close();
 						})
 						.on("data", (data: string) => {
 							_stdout += data.toString();
@@ -216,16 +235,18 @@ export const setupTerminalWebSocketServer = (
 							} else {
 								command = message;
 							}
-							stream.write(command.toString());
+							const text = command.toString();
+							const resize = parseResizeMessage(text);
+							if (resize) {
+								stream.setWindow(resize.rows, resize.cols, 0, 0);
+								return;
+							}
+							stream.write(text);
 						} catch (error) {
 							// @ts-ignore
 							const errorMessage = error?.message as unknown as string;
 							ws.send(errorMessage);
 						}
-					});
-
-					ws.on("close", () => {
-						stream.end();
 					});
 				});
 			})

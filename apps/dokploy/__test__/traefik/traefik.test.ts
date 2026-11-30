@@ -48,6 +48,10 @@ const baseApp: ApplicationNested = {
 	previewPath: "/",
 	previewPort: 3000,
 	previewLimit: 0,
+	previewForwardAuthEnabled: false,
+	ssoAllowedEmails: null,
+	ssoAllowedGroups: null,
+	ssoAllowedEmailDomains: null,
 	previewCustomCertResolver: null,
 	previewWildcard: "",
 	environmentId: "",
@@ -128,6 +132,7 @@ const baseApp: ApplicationNested = {
 	username: null,
 	dockerContextPath: null,
 	stopGracePeriodSwarm: null,
+	shmSize: null,
 	ulimitsSwarm: null,
 };
 
@@ -151,6 +156,7 @@ const baseDomain: Domain = {
 	stripPath: false,
 	middlewares: null,
 	forwardAuthEnabled: false,
+	enabled: true,
 };
 
 const baseRedirect: Redirect = {

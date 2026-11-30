@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+	AlertTriangle,
 	ArrowUpDown,
 	CheckCircle2,
 	ExternalLink,
@@ -14,6 +15,7 @@ import Link from "next/link";
 import { DialogAction } from "@/components/shared/dialog-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
 	Tooltip,
 	TooltipContent,
@@ -35,7 +37,9 @@ interface ColumnsProps {
 	validationStates: ValidationStates;
 	handleValidateDomain: (host: string) => Promise<void>;
 	handleDeleteDomain: (domainId: string) => Promise<void>;
+	handleToggleEnable: (domainId: string) => Promise<void>;
 	isDeleting: boolean;
+	isToggling: boolean;
 	serverIp?: string;
 	canCreateDomain: boolean;
 	canDeleteDomain: boolean;
@@ -47,7 +51,9 @@ export const createColumns = ({
 	validationStates,
 	handleValidateDomain,
 	handleDeleteDomain,
+	handleToggleEnable,
 	isDeleting,
+	isToggling,
 	serverIp,
 	canCreateDomain,
 	canDeleteDomain,
@@ -175,11 +181,13 @@ export const createColumns = ({
 									<Badge
 										variant="outline"
 										className={
-											validationState?.isValid
-												? "bg-green-500/10 text-green-500 cursor-pointer"
-												: validationState?.error
-													? "bg-red-500/10 text-red-500 cursor-pointer"
-													: "bg-yellow-500/10 text-yellow-500 cursor-pointer"
+											validationState?.ipMismatch
+												? "bg-yellow-500/10 text-yellow-500 cursor-pointer"
+												: validationState?.isValid
+													? "bg-green-500/10 text-green-500 cursor-pointer"
+													: validationState?.error
+														? "bg-red-500/10 text-red-500 cursor-pointer"
+														: "bg-yellow-500/10 text-yellow-500 cursor-pointer"
 										}
 										onClick={() => handleValidateDomain(domain.host)}
 									>
@@ -187,6 +195,11 @@ export const createColumns = ({
 											<>
 												<Loader2 className="size-3 mr-1 animate-spin" />
 												Checking...
+											</>
+										) : validationState?.ipMismatch ? (
+											<>
+												<AlertTriangle className="size-3 mr-1" />
+												IP mismatch
 											</>
 										) : validationState?.isValid ? (
 											<>
@@ -246,6 +259,42 @@ export const createColumns = ({
 				<div className="text-sm text-muted-foreground">
 					{new Date(createdAt).toLocaleDateString()}
 				</div>
+			);
+		},
+	},
+	{
+		id: "status",
+		header: "Status",
+		cell: ({ row }) => {
+			const domain = row.original;
+			if (!canCreateDomain) {
+				return (
+					<Badge variant={domain.enabled ? "outline" : "secondary"}>
+						{domain.enabled ? "Enabled" : "Disabled"}
+					</Badge>
+				);
+			}
+			return (
+				<TooltipProvider>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<div className="flex items-center">
+								<Switch
+									checked={domain.enabled}
+									onCheckedChange={() => handleToggleEnable(domain.domainId)}
+									disabled={isToggling}
+								/>
+							</div>
+						</TooltipTrigger>
+						<TooltipContent>
+							<p>
+								{domain.enabled
+									? "Domain is active. Toggle to disable routing without deleting it."
+									: "Domain is disabled and not routed. Toggle to enable it again."}
+							</p>
+						</TooltipContent>
+					</Tooltip>
+				</TooltipProvider>
 			);
 		},
 	},

@@ -1,5 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
+	ChevronRight,
+	Globe,
 	Loader2,
 	PlusIcon,
 	ShieldCheck,
@@ -40,12 +42,21 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/utils/api";
 
 /** Labels and descriptions for each resource */
@@ -162,6 +173,31 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 	auditLog: {
 		label: "Audit Logs",
 		description: "View the audit log of actions performed in the organization",
+	},
+	vaultProvider: {
+		label: "Secrets Providers",
+		description:
+			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase) and where their secrets can be referenced",
+	},
+	dnsProvider: {
+		label: "DNS Providers",
+		description:
+			"Manage DNS providers (Cloudflare, AWS Route53) and create, update, or delete their DNS records",
+	},
+	sandbox: {
+		label: "Sandboxes",
+		description:
+			"Create ephemeral sandbox containers, run commands and manage files inside them",
+	},
+	telemetryProvider: {
+		label: "Logs & Metrics",
+		description:
+			"Manage the providers (Grafana Loki, Prometheus, Datadog, New Relic, etc.) that container logs and metrics are shipped to",
+	},
+	ai: {
+		label: "AI Settings",
+		description:
+			"Manage AI providers, models, and use AI features (log analysis, suggestions)",
 	},
 };
 
@@ -311,6 +347,10 @@ const ACTION_META: Record<
 			label: "Delete",
 			description: "Remove servers from the organization",
 		},
+		terminal: {
+			label: "Terminal",
+			description: "Open an SSH root shell on remote servers",
+		},
 	},
 	registry: {
 		read: { label: "Read", description: "View configured Docker registries" },
@@ -419,6 +459,90 @@ const ACTION_META: Record<
 	auditLog: {
 		read: { label: "Read", description: "View the audit log history" },
 	},
+	vaultProvider: {
+		read: {
+			label: "Read",
+			description: "View providers and secret names for env autocomplete",
+		},
+		create: {
+			label: "Create",
+			description: "Connect new secret providers and test their connection",
+		},
+		update: {
+			label: "Update",
+			description:
+				"Edit provider credentials and project/environment assignments",
+		},
+		delete: { label: "Delete", description: "Remove secret providers" },
+	},
+	dnsProvider: {
+		read: {
+			label: "Read",
+			description: "View configured DNS providers and their zones/records",
+		},
+		create: {
+			label: "Create",
+			description:
+				"Connect new DNS providers, test their connection, and create records",
+		},
+		update: {
+			label: "Update",
+			description: "Edit provider credentials and update existing records",
+		},
+		delete: {
+			label: "Delete",
+			description: "Remove DNS providers and delete their records",
+		},
+	},
+	sandbox: {
+		read: {
+			label: "Read",
+			description: "View sandboxes, their files and details",
+		},
+		create: {
+			label: "Create",
+			description:
+				"Create sandboxes, run commands, write files, extend timeouts and kill them",
+		},
+		delete: {
+			label: "Delete",
+			description: "Delete sandbox records and their containers",
+		},
+	},
+	telemetryProvider: {
+		read: {
+			label: "Read",
+			description: "View configured logs and metrics providers",
+		},
+		create: {
+			label: "Create",
+			description:
+				"Add new providers, test their connection and deploy the Vector agent",
+		},
+		delete: {
+			label: "Delete",
+			description: "Remove logs and metrics providers",
+		},
+	},
+	ai: {
+		read: {
+			label: "Read",
+			description:
+				"View AI providers and use AI features (log analysis, suggestions)",
+		},
+		create: {
+			label: "Create",
+			description: "Add new AI provider configurations",
+		},
+		update: {
+			label: "Update",
+			description: "Edit AI provider settings and custom providers",
+		},
+		delete: {
+			label: "Delete",
+			description: "Remove AI provider configurations",
+		},
+	},
 };
 
 /** Resources that should be hidden from the custom role editor (better-auth internals) */
@@ -517,7 +641,7 @@ const ROLE_PRESETS: {
 			envVars: ["read", "write"],
 			projectEnvVars: ["read", "write"],
 			environmentEnvVars: ["read", "write"],
-			server: ["read", "create", "delete"],
+			server: ["read", "create", "delete", "terminal"],
 			registry: ["read", "create", "delete"],
 			certificate: ["read", "create", "delete"],
 			backup: ["read", "create", "delete", "restore"],
@@ -530,6 +654,7 @@ const ROLE_PRESETS: {
 			logs: ["read"],
 			monitoring: ["read"],
 			auditLog: ["read"],
+			ai: ["read", "create", "update", "delete"],
 		},
 	},
 ];
@@ -580,16 +705,23 @@ export const ManageCustomRoles = () => {
 interface HandleCustomRoleProps {
 	roleName?: string;
 	initialPermissions?: Record<string, string[]>;
+	initialAllowedDomains?: string[];
+	initialRequireHttps?: boolean;
 	onSuccess: () => void;
 }
 
 function HandleCustomRole({
 	roleName,
 	initialPermissions,
+	initialAllowedDomains,
+	initialRequireHttps,
 	onSuccess,
 }: HandleCustomRoleProps) {
 	const [open, setOpen] = useState(false);
 	const [permissions, setPermissions] = useState<Record<string, string[]>>({});
+	const [allowedDomainsText, setAllowedDomainsText] = useState("");
+	const [requireHttps, setRequireHttps] = useState(false);
+	const [domainsOpen, setDomainsOpen] = useState(false);
 	const { data: statements } = api.customRole.getStatements.useQuery();
 	const isEdit = !!roleName;
 
@@ -601,6 +733,9 @@ function HandleCustomRole({
 	useEffect(() => {
 		if (open) {
 			setPermissions(initialPermissions ? { ...initialPermissions } : {});
+			setAllowedDomainsText((initialAllowedDomains ?? []).join("\n"));
+			setRequireHttps(initialRequireHttps ?? false);
+			setDomainsOpen(!!initialAllowedDomains?.length);
 			form.reset({ roleName: isEdit ? (roleName ?? "") : "" });
 		}
 	}, [open]);
@@ -629,7 +764,20 @@ function HandleCustomRole({
 		});
 	};
 
+	const allowedDomains = [
+		...new Set(
+			allowedDomainsText
+				.split("\n")
+				.map((d) => d.trim().toLowerCase())
+				.filter(Boolean),
+		),
+	];
+
 	const handleSubmit = async (data: CreateRoleSchema) => {
+		const domainRestriction = {
+			allowedDomains,
+			requireHttps: allowedDomains.length > 0 && requireHttps,
+		};
 		try {
 			if (isEdit) {
 				const newName = data.roleName !== roleName ? data.roleName : undefined;
@@ -637,10 +785,15 @@ function HandleCustomRole({
 					roleName: roleName!,
 					newRoleName: newName,
 					permissions,
+					...domainRestriction,
 				});
 				toast.success(`Role "${newName ?? roleName}" updated`);
 			} else {
-				await createRole({ roleName: data.roleName, permissions });
+				await createRole({
+					roleName: data.roleName,
+					permissions,
+					...domainRestriction,
+				});
 				toast.success(`Role "${data.roleName}" created`);
 			}
 			if (!isEdit) {
@@ -740,6 +893,66 @@ function HandleCustomRole({
 						</div>
 					</div>
 				)}
+				<div className="rounded-lg border">
+					<button
+						type="button"
+						className="flex w-full items-center gap-2 p-4 text-left text-sm font-medium"
+						onClick={() => setDomainsOpen((v) => !v)}
+					>
+						<ChevronRight
+							className={`size-4 text-muted-foreground transition-transform ${domainsOpen ? "rotate-90" : ""}`}
+						/>
+						<Globe className="size-4 text-muted-foreground" />
+						Domain restrictions
+						{allowedDomains.length > 0 && (
+							<span className="text-xs font-normal text-muted-foreground">
+								({allowedDomains.length})
+							</span>
+						)}
+					</button>
+					{domainsOpen && (
+						<div className="space-y-3 px-4 pb-4">
+							<div className="space-y-1">
+								<Label htmlFor="allowed-domains">Allowed domains</Label>
+								<p className="text-xs text-muted-foreground">
+									Members can only use one-level subdomains under these
+									wildcards (e.g. <code>*.lab.example.com</code> allows{" "}
+									<code>app.lab.example.com</code>). One per line. Leave empty
+									for no restriction.
+								</p>
+							</div>
+							<Textarea
+								id="allowed-domains"
+								placeholder="*.lab.example.com"
+								className="font-mono text-sm"
+								rows={3}
+								value={allowedDomainsText}
+								onChange={(e) => setAllowedDomainsText(e.target.value)}
+							/>
+							<div className="flex items-center justify-between gap-4">
+								<div className="space-y-0.5">
+									<Label htmlFor="require-https">Require HTTPS</Label>
+									<p className="text-xs text-muted-foreground">
+										Domains created by these members must have HTTPS enabled.
+									</p>
+								</div>
+								<Switch
+									id="require-https"
+									checked={allowedDomains.length > 0 && requireHttps}
+									disabled={allowedDomains.length === 0}
+									onCheckedChange={setRequireHttps}
+								/>
+							</div>
+							{allowedDomains.length > 0 && (
+								<p className="text-xs text-muted-foreground">
+									Traefik labels inside compose files are not validated. Roles
+									with allowed domains cannot write Traefik files, use the
+									server terminal or set Traefik labels.
+								</p>
+							)}
+						</div>
+					)}
+				</div>
 				<PermissionEditor
 					resources={visibleResources}
 					permissions={permissions}
@@ -758,6 +971,78 @@ function HandleCustomRole({
 		</Dialog>
 	);
 }
+
+const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
+	const utils = api.useUtils();
+	const { data: auth } = api.user.get.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { mutateAsync: updateOrganization, isPending: isUpdating } =
+		api.organization.update.useMutation();
+	const [selectedRole, setSelectedRole] = useState<string>();
+
+	if (auth?.role !== "owner" || !activeOrganization) {
+		return null;
+	}
+
+	const currentRole = activeOrganization.defaultRole ?? "member";
+	const value = selectedRole ?? currentRole;
+
+	const onSave = async () => {
+		await updateOrganization({
+			organizationId: activeOrganization.id,
+			name: activeOrganization.name,
+			logo: activeOrganization.logo ?? undefined,
+			defaultRole: value,
+		})
+			.then(() => {
+				toast.success("Default role updated");
+				utils.organization.active.invalidate();
+			})
+			.catch((error) => {
+				toast.error(
+					error instanceof Error
+						? error.message
+						: "Error updating default role",
+				);
+			});
+	};
+
+	return (
+		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border bg-muted/20 p-4">
+			<div className="space-y-0.5">
+				<p className="text-sm font-medium">Default role for new members</p>
+				<p className="text-xs text-muted-foreground">
+					Assigned automatically to users joining through SSO and preselected
+					when creating invitations.
+				</p>
+			</div>
+			<div className="flex items-center gap-2">
+				<Select value={value} onValueChange={setSelectedRole}>
+					<SelectTrigger className="w-40">
+						<SelectValue placeholder="Select a role" />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="member">Member</SelectItem>
+						<SelectItem value="admin">Admin</SelectItem>
+						{customRoles.map((role) => (
+							<SelectItem key={role} value={role}>
+								{role}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+				<Button
+					size="sm"
+					isLoading={isUpdating}
+					disabled={value === currentRole}
+					onClick={onSave}
+				>
+					Save
+				</Button>
+			</div>
+		</div>
+	);
+};
 
 const CustomRolesContent = () => {
 	const {
@@ -800,6 +1085,9 @@ const CustomRolesContent = () => {
 
 	return (
 		<div className="space-y-4">
+			<DefaultRoleSection
+				customRoles={customRoles?.map((role) => role.role) ?? []}
+			/>
 			<div className="flex justify-end">
 				<HandleCustomRole onSuccess={refetch} />
 			</div>
@@ -858,6 +1146,8 @@ const CustomRolesContent = () => {
 										<HandleCustomRole
 											roleName={role.role}
 											initialPermissions={role.permissions}
+											initialAllowedDomains={role.allowedDomains}
+											initialRequireHttps={role.requireHttps}
 											onSuccess={refetch}
 										/>
 										<DialogAction

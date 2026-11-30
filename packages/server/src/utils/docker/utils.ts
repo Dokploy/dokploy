@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { docker, paths } from "@dokploy/server/constants";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Compose } from "@dokploy/server/services/compose";
 import type { ContainerInfo, ResourceRequirements } from "dockerode";
 import { parse } from "dotenv";
@@ -16,6 +17,7 @@ import type { RedisNested } from "../databases/redis";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { spawnAsync } from "../process/spawnAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
+import { normalizeSwarmHealthCheck } from "./health-check";
 
 interface RegistryAuth {
 	username: string;
@@ -153,19 +155,29 @@ export const getContainerByName = (name: string): Promise<ContainerInfo> => {
  */
 export const dockerSafeExec = (exec: string) => `
 CHECK_INTERVAL=10
+MAX_WAIT=300
+WAITED=0
 
 echo "Preparing for execution..."
 
 while true; do
-    PROCESSES=$(ps aux | grep -E "^.*docker [A-Za-z]" | grep -v grep)
+    PROCESSES=$(ps -eo args | awk '$1 ~ /(^|\\/)docker$/')
+    # Swarm pulls don't show up in ps (moby/moby#53321)
+    PULLING=$(docker node ps self --filter desired-state=running --filter desired-state=ready --format '{{.CurrentState}}' 2>/dev/null | grep '^Preparing')
 
-    if [ -z "$PROCESSES" ]; then
+    if [ -z "$PROCESSES" ] && [ -z "$PULLING" ]; then
         echo "Docker is idle. Starting execution..."
         break
-    else
-        echo "Docker is busy. Will check again in $CHECK_INTERVAL seconds..."
-        sleep $CHECK_INTERVAL
     fi
+
+    if [ "$WAITED" -ge "$MAX_WAIT" ]; then
+        echo "Docker still busy after \${MAX_WAIT}s, proceeding anyway." >&2
+        break
+    fi
+
+    echo "Docker is busy. Will check again in $CHECK_INTERVAL seconds..."
+    sleep $CHECK_INTERVAL
+    WAITED=$((WAITED + CHECK_INTERVAL))
 done
 
 ${exec}
@@ -173,12 +185,21 @@ ${exec}
 echo "Execution completed."
 `;
 
+// A stopped Traefik must stay startable; keeping its container also keeps its image from `image prune --all`.
+const skipIfTraefikStopped = (command: string) => `
+if docker container inspect --format '{{.State.Running}}' dokploy-traefik dokploy-traefik-previous dokploy-traefik-next 2>/dev/null | grep -q false; then
+    echo "Skipping '${command}': dokploy-traefik is stopped"
+else
+    ${command}
+fi
+`;
+
 const cleanupCommands = {
-	containers: "docker container prune --force",
+	containers: skipIfTraefikStopped("docker container prune --force"),
 	images: "docker image prune --all --force",
 	volumes: "docker volume prune --all --force",
 	builders: "docker builder prune --all --force",
-	system: "docker system prune --all --force",
+	system: skipIfTraefikStopped("docker system prune --all --force"),
 };
 
 export const cleanupContainers = async (serverId?: string) => {
@@ -283,9 +304,13 @@ const parseSizeToBytes = (size: string): number => {
 	return value * (multipliers[unit] || 0);
 };
 
-export const getDockerDiskUsage = async (): Promise<DockerDiskUsageItem[]> => {
+export const getDockerDiskUsage = async (
+	serverId?: string,
+): Promise<DockerDiskUsageItem[]> => {
 	const command = "docker system df --format '{{json .}}'";
-	const { stdout } = await execAsync(command);
+	const { stdout } = serverId
+		? await execAsyncRemote(serverId, command)
+		: await execAsync(command);
 
 	const lines = stdout.trim().split("\n").filter(Boolean);
 	return lines.map((line) => {
@@ -299,6 +324,49 @@ export const getDockerDiskUsage = async (): Promise<DockerDiskUsageItem[]> => {
 			sizeBytes: parseSizeToBytes(data.Size),
 		};
 	});
+};
+
+export interface DockerBuildCacheItem {
+	id: string;
+	type: string;
+	description: string;
+	size: string;
+	sizeBytes: number;
+	createdSince: string;
+	lastUsedSince: string;
+	usageCount: number;
+	shared: boolean;
+	inUse: boolean;
+}
+
+export const getBuildCache = async (
+	serverId?: string,
+): Promise<DockerBuildCacheItem[]> => {
+	try {
+		const command = "docker system df -v --format '{{json .}}'";
+		const { stdout } = serverId
+			? await execAsyncRemote(serverId, command)
+			: await execAsync(command);
+
+		const diskUsage = JSON.parse(stdout.trim());
+		return ((diskUsage?.BuildCache ?? []) as Record<string, string>[]).map(
+			(entry) => ({
+				id: entry.ID ?? "",
+				type: entry.CacheType ?? "",
+				description: entry.Description ?? "",
+				size: entry.Size ?? "",
+				sizeBytes: parseSizeToBytes(entry.Size ?? ""),
+				createdSince: entry.CreatedSince ?? "",
+				lastUsedSince: entry.LastUsedSince ?? "",
+				usageCount: Number.parseInt(entry.UsageCount ?? "0", 10) || 0,
+				shared: entry.Shared === "true",
+				inUse: entry.InUse === "true",
+			}),
+		);
+	} catch (error) {
+		console.error(error);
+		return [];
+	}
 };
 
 /**
@@ -323,7 +391,12 @@ export const cleanupAll = async (serverId?: string) => {
 			} else {
 				await execAsync(dockerSafeExec(command));
 			}
-		} catch {}
+		} catch (error) {
+			console.error(
+				`Docker cleanup: "${key}" failed${serverId ? ` on server ${serverId}` : ""}`,
+				error,
+			);
+		}
 	}
 };
 
@@ -401,6 +474,19 @@ export const prepareEnvironmentVariables = (
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
 ) => {
+	for (const source of [serviceEnv, projectEnv, environmentEnv]) {
+		if (source?.includes("${{vault.")) {
+			throw new Error(
+				"Unresolved vault reference: call withResolvedVaultRefs() on the entity before preparing environment variables",
+			);
+		}
+		// Undecryptable columns arrive as ciphertext that dotenv drops; compose prepends lines, so check each.
+		if (source?.split("\n").some((line) => isEncrypted(line.trim()))) {
+			throw new Error(
+				"Environment variables could not be decrypted. BETTER_AUTH_SECRET or ENCRYPTION_KEY changed after they were saved; restore the previous secret or re-enter the variables.",
+			);
+		}
+	}
 	const projectVars = parse(projectEnv ?? "");
 	const environmentVars = parse(environmentEnv ?? "");
 	const serviceVars = parse(serviceEnv ?? "");
@@ -481,7 +567,7 @@ export const prepareEnvironmentVariablesForFile = (
 		const escapedValue = value
 			.replace(/\\/g, "\\\\")
 			.replace(/"/g, '\\"')
-			.replace(/\$/g, "\\$");
+			.replace(/\$(?!\{[A-Za-z_][A-Za-z0-9_]*(?::?[-+?][^{}]*)?\})/g, "\\$");
 		return `${key}="${escapedValue}"`;
 	});
 };
@@ -530,6 +616,38 @@ export const generateVolumeMounts = (mounts: ApplicationNested["mounts"]) => {
 		}));
 };
 
+export const generateShmMount = (
+	shmSize: string | null | undefined,
+	existingMounts: ReadonlyArray<{ Target?: string }>,
+) => {
+	if (!shmSize) {
+		return [];
+	}
+	if (!/^[1-9]\d*$/.test(shmSize)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+
+	const sizeBytes = Number(shmSize);
+	if (!Number.isSafeInteger(sizeBytes)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+	if (existingMounts.some((mount) => mount.Target === "/dev/shm")) {
+		return [];
+	}
+
+	return [
+		{
+			Target: "/dev/shm",
+			Source: "",
+			Type: "tmpfs" as const,
+			TmpfsOptions: {
+				SizeBytes: sizeBytes,
+				Mode: 0o1777,
+			},
+		},
+	];
+};
+
 type Resources = {
 	memoryLimit: string | null;
 	memoryReservation: string | null;
@@ -575,10 +693,11 @@ export const generateConfigContainer = (
 	} = application;
 
 	const haveMounts = mounts && mounts.length > 0;
+	const normalizedHealthCheck = normalizeSwarmHealthCheck(healthCheckSwarm);
 
 	return {
-		...(healthCheckSwarm && {
-			HealthCheck: healthCheckSwarm,
+		...(normalizedHealthCheck && {
+			HealthCheck: normalizedHealthCheck,
 		}),
 		...(restartPolicySwarm && {
 			RestartPolicy: restartPolicySwarm,
@@ -696,13 +815,58 @@ export const generateFileMounts = (
 		});
 };
 
+export const isValidMountFilePath = (filePath: string) => {
+	const relative = path.relative("/base", path.join("/base", filePath));
+	return (
+		!!relative && relative !== ".." && !relative.startsWith(`..${path.sep}`)
+	);
+};
+
+const resolveMountFilePath = (outputPath: string, filePath: string) => {
+	if (!isValidMountFilePath(filePath)) {
+		throw new Error(`Invalid file path: ${filePath}`);
+	}
+	return path.join(outputPath, filePath);
+};
+
+// The lexical path check can't see symlinks planted inside the directory by a container or a repository.
+export const assertNoSymlinkEscape = (basePath: string, fullPath: string) => {
+	const target = path.resolve(fullPath);
+	let existingDirectory = path.dirname(target);
+	while (!fs.existsSync(existingDirectory)) {
+		existingDirectory = path.dirname(existingDirectory);
+	}
+	const realBase = fs.realpathSync(basePath);
+	const realDirectory = fs.realpathSync(existingDirectory);
+	if (
+		!`${realDirectory}${path.sep}`.startsWith(`${realBase}${path.sep}`) ||
+		fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()
+	) {
+		throw new Error(`Path escapes its base directory: ${fullPath}`);
+	}
+};
+
+export const getSymlinkEscapeGuard = (basePath: string, fullPath: string) => {
+	const target = path.resolve(fullPath);
+	return `
+	existing_dir=${quote([path.dirname(target)])};
+	while [ ! -e "$existing_dir" ]; do existing_dir="$(dirname "$existing_dir")"; done;
+	real_dir="$(cd "$existing_dir" && pwd -P)";
+	real_base="$(cd ${quote([basePath])} && pwd -P)";
+	case "$real_dir/" in "$real_base/"*) ;; *) echo "Path escapes its base directory" >&2; exit 1;; esac;
+	if [ -L ${quote([target])} ]; then echo "Path escapes its base directory" >&2; exit 1; fi;
+`;
+};
+
 export const createFile = async (
 	outputPath: string,
 	filePath: string,
 	content: string,
 ) => {
 	try {
-		const fullPath = path.join(outputPath, filePath);
+		const fullPath = resolveMountFilePath(outputPath, filePath);
+		fs.mkdirSync(outputPath, { recursive: true });
+		assertNoSymlinkEscape(outputPath, fullPath);
 		if (fullPath.endsWith(path.sep) || filePath.endsWith("/")) {
 			fs.mkdirSync(fullPath, { recursive: true });
 			return;
@@ -710,6 +874,10 @@ export const createFile = async (
 
 		const directory = path.dirname(fullPath);
 		fs.mkdirSync(directory, { recursive: true });
+		// Docker creates missing bind sources as empty directories if the stack was deployed before the mount existed
+		if (fs.statSync(fullPath, { throwIfNoEntry: false })?.isDirectory()) {
+			fs.rmdirSync(fullPath);
+		}
 		fs.writeFileSync(fullPath, content || "");
 	} catch (error) {
 		throw error;
@@ -723,15 +891,20 @@ export const getCreateFileCommand = (
 	filePath: string,
 	content: string,
 ) => {
-	const fullPath = path.join(outputPath, filePath);
+	const fullPath = resolveMountFilePath(outputPath, filePath);
+	const guard = `
+		mkdir -p ${quote([outputPath])};
+		${getSymlinkEscapeGuard(outputPath, fullPath)}`;
 	if (fullPath.endsWith(path.sep) || filePath.endsWith("/")) {
-		return `mkdir -p ${quote([fullPath])};`;
+		return `${guard}
+		mkdir -p ${quote([fullPath])};`;
 	}
 
 	const directory = path.dirname(fullPath);
 	const encodedContent = encodeBase64(content);
-	return `
+	return `${guard}
 		mkdir -p ${quote([directory])};
+		if [ -d ${quote([fullPath])} ]; then rmdir ${quote([fullPath])}; fi;
 		echo "${encodedContent}" | base64 -d > ${quote([fullPath])};
 	`;
 };
@@ -864,6 +1037,57 @@ const getSwarmServiceContainerId = async (
 		return runningTask?.Status?.ContainerStatus?.ContainerID ?? null;
 	} catch {
 		return null;
+	}
+};
+
+export class ServiceConvergenceError extends Error {}
+
+export const waitForSwarmServiceConvergence = async (
+	appName: string,
+	serverId?: string | null,
+	options?: { timeoutMs?: number; intervalMs?: number },
+): Promise<void> => {
+	const timeoutMs = options?.timeoutMs ?? 45_000;
+	const intervalMs = options?.intervalMs ?? 2_000;
+	const remoteDocker = await getRemoteDocker(serverId);
+	const service = remoteDocker.getService(appName);
+	const deadline = Date.now() + timeoutMs;
+
+	let lastState = "unknown";
+	while (true) {
+		const info = await service.inspect();
+		const desiredTasksCount = info.Spec?.Mode?.Replicated?.Replicas ?? 1;
+
+		const tasks = await remoteDocker.listTasks({
+			filters: JSON.stringify({ service: [appName] }),
+		});
+		const currentTasks = tasks.filter(
+			(task) => task.DesiredState === "running",
+		);
+		const runningTasksCount = currentTasks.filter(
+			(task) => task.Status?.State === "running",
+		).length;
+
+		if (runningTasksCount >= desiredTasksCount) {
+			return;
+		}
+
+		const failedTask = currentTasks.find((task) =>
+			["failed", "rejected"].includes(task.Status?.State ?? ""),
+		);
+		lastState =
+			failedTask?.Status?.Err ??
+			failedTask?.Status?.State ??
+			currentTasks[0]?.Status?.State ??
+			lastState;
+
+		if (Date.now() >= deadline) {
+			throw new ServiceConvergenceError(
+				`Service ${appName} did not converge within ${timeoutMs}ms: ${runningTasksCount}/${desiredTasksCount} tasks running (last state: ${lastState})`,
+			);
+		}
+
+		await new Promise((resolve) => setTimeout(resolve, intervalMs));
 	}
 };
 

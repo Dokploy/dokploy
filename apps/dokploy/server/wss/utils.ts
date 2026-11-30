@@ -1,7 +1,16 @@
 import fs from "node:fs";
+import type { IncomingMessage } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { execAsync, IS_CLOUD, paths } from "@dokploy/server";
+import {
+	emitAuditEvent,
+	execAsync,
+	IS_CLOUD,
+	paths,
+	redactAuditValue,
+	requestAuditFields,
+} from "@dokploy/server";
+import type { WebSocket } from "ws";
 
 /**
  * Validates that the container ID matches Docker's expected format.
@@ -63,6 +72,48 @@ export const isValidShell = (shell: string): boolean => {
 	return allowedShells.includes(shell);
 };
 
+/**
+ * Clamps cols/rows read from the client's initial connection query params
+ * to a sane range, falling back to the standard 80x24 default.
+ */
+export const parseTerminalSize = (
+	colsParam: string | null,
+	rowsParam: string | null,
+) => {
+	const cols = Number(colsParam);
+	const rows = Number(rowsParam);
+	return {
+		cols: Number.isInteger(cols) && cols > 0 && cols <= 1000 ? cols : 80,
+		rows: Number.isInteger(rows) && rows > 0 && rows <= 1000 ? rows : 24,
+	};
+};
+
+/**
+ * Terminal input and resize control messages share the same websocket
+ * channel. Resize messages are JSON envelopes; regular keystrokes never
+ * start with "{", so this distinguishes them without an extra channel.
+ */
+export const parseResizeMessage = (data: string) => {
+	if (!data.startsWith("{")) return null;
+	try {
+		const parsed = JSON.parse(data);
+		if (
+			parsed?.type === "resize" &&
+			Number.isInteger(parsed.cols) &&
+			Number.isInteger(parsed.rows) &&
+			parsed.cols > 0 &&
+			parsed.cols <= 1000 &&
+			parsed.rows > 0 &&
+			parsed.rows <= 1000
+		) {
+			return { cols: parsed.cols, rows: parsed.rows };
+		}
+	} catch {
+		return null;
+	}
+	return null;
+};
+
 export const getShell = () => {
 	if (IS_CLOUD) {
 		return "NO_AVAILABLE";
@@ -93,4 +144,42 @@ export const setupLocalServerSSHKey = async () => {
 	const privateKey = fs.readFileSync(sshKeyPath, "utf8");
 
 	return privateKey;
+};
+
+// 1000 normal, 1001 going away, 1005 closed without a status code.
+const NORMAL_CLOSE_CODES = new Set([1000, 1001, 1005]);
+
+export const auditWssConnection = (
+	ws: WebSocket,
+	req: IncomingMessage,
+	auth: {
+		user?: Parameters<typeof requestAuditFields>[2];
+		session?: Parameters<typeof requestAuditFields>[1];
+	},
+) => {
+	if (!IS_CLOUD) return;
+	const url = new URL(req.url || "", "http://localhost");
+	const fields = {
+		source: "wss" as const,
+		path: url.pathname,
+		type: "websocket",
+		input: redactAuditValue(Object.fromEntries(url.searchParams)),
+		...requestAuditFields(req, auth.session, auth.user),
+	};
+	const startedAt = Date.now();
+	emitAuditEvent({ ...fields, action: "open" });
+	const emitClose = (code: number) =>
+		emitAuditEvent({
+			...fields,
+			action: "close",
+			ok: Boolean(auth.user) && NORMAL_CLOSE_CODES.has(code),
+			errorCode: String(code),
+			durationMs: Date.now() - startedAt,
+		});
+	// The client may have hung up while the request was being validated.
+	if (ws.readyState >= ws.CLOSING) {
+		emitClose(1006);
+		return;
+	}
+	ws.once("close", emitClose);
 };
