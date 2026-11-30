@@ -11,10 +11,8 @@ import {
 	initSchedules,
 	initVolumeBackupsCronJobs,
 	reloadTraefikDynamicConfig,
-	restoreInterruptedTraefik,
 	sendDokployRestartNotifications,
 	setupDirectories,
-	startTraefikAfterFailedBoot,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
@@ -70,12 +68,6 @@ void app.prepare().then(async () => {
 		if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
 			createDefaultMiddlewares();
 			await initializeNetwork();
-			await restoreInterruptedTraefik().catch((error) => {
-				console.error("Failed to restore Traefik:", error);
-			});
-			await startTraefikAfterFailedBoot().catch((error) => {
-				console.error("Failed to start Traefik:", error);
-			});
 			reloadTraefikDynamicConfig();
 			await initCronJobs();
 			await initSchedules();
