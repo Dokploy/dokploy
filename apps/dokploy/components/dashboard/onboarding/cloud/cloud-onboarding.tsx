@@ -12,18 +12,17 @@ import { ProviderScreen } from "./provider-screen";
 import { trackOnboarding } from "./track";
 
 const STEPS = [
-	"Create account",
 	"Choose a plan",
 	"Get a server",
 	"Connect it",
 	"Ship something",
 ];
 const STEP_INDEX: Record<OnboardingScreen, number> = {
-	plan: 1,
-	path: 2,
-	provider: 2,
-	connect: 3,
-	deploy: 4,
+	plan: 0,
+	path: 1,
+	provider: 1,
+	connect: 2,
+	deploy: 3,
 };
 
 const parseStep = (step: string | null | undefined) => {
