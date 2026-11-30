@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type MockCreateServiceOptions = {
 	TaskTemplate?: {
+		LogDriver?: { Name: string; Options?: Record<string, string> };
 		ContainerSpec?: {
 			HealthCheck?: {
 				Test?: string[];
@@ -84,6 +85,7 @@ const createApplication = (
 		stopGracePeriodSwarm: 0,
 		shmSize: null,
 		ulimitsSwarm: null,
+		logDriverSwarm: null,
 		serverId: "server-id",
 		...overrides,
 	}) as unknown as ApplicationNested;
@@ -204,6 +206,38 @@ describe("mechanizeDockerContainer", () => {
 		}
 		const [settings] = call;
 		expect(settings.TaskTemplate?.ContainerSpec).not.toHaveProperty("Ulimits");
+	});
+
+	it("passes LogDriver to TaskTemplate when logDriverSwarm is defined", async () => {
+		const logDriver = {
+			Name: "json-file",
+			Options: { "max-size": "10m", "max-file": "3" },
+		};
+		const application = createApplication({ logDriverSwarm: logDriver });
+
+		await mechanizeDockerContainer(application);
+
+		const call = createServiceMock.mock.calls[0];
+		if (!call) {
+			throw new Error("createServiceMock should have been called once");
+		}
+		const [settings] = call;
+		expect(settings.TaskTemplate?.LogDriver).toEqual(logDriver);
+	});
+
+	it("omits LogDriver when logDriverSwarm has no driver name", async () => {
+		const application = createApplication({
+			logDriverSwarm: { Options: { "max-size": "10m" } },
+		});
+
+		await mechanizeDockerContainer(application);
+
+		const call = createServiceMock.mock.calls[0];
+		if (!call) {
+			throw new Error("createServiceMock should have been called once");
+		}
+		const [settings] = call;
+		expect(settings.TaskTemplate).not.toHaveProperty("LogDriver");
 	});
 
 	it("normalizes pasted health check JSON before creating a service", async () => {

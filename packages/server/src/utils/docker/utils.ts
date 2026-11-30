@@ -689,6 +689,7 @@ export const generateConfigContainer = (
 		mounts,
 		stopGracePeriodSwarm,
 		endpointSpecSwarm,
+		logDriverSwarm,
 		ulimitsSwarm,
 	} = application;
 
@@ -766,6 +767,12 @@ export const generateConfigContainer = (
 			ulimitsSwarm.length > 0 && {
 				Ulimits: ulimitsSwarm,
 			}),
+		...(logDriverSwarm?.Name && {
+			LogDriver: {
+				Name: logDriverSwarm.Name,
+				...(logDriverSwarm.Options && { Options: logDriverSwarm.Options }),
+			},
+		}),
 	};
 };
 
