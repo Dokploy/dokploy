@@ -70,7 +70,6 @@ import {
 	readServerSetupLog,
 } from "@/server/utils/connect-server";
 import { applyDockerCleanupSchedule } from "@/server/utils/docker-cleanup";
-import { canConnectFirstServer } from "@/server/utils/first-server";
 
 // Users without server.read only get what the server pickers render
 const toServerOptions = async (
@@ -141,10 +140,7 @@ export const serverRouter = createTRPCRouter({
 		.input(apiGenerateConnectCommand)
 		.mutation(async ({ ctx, input }) => {
 			const onboarding = IS_CLOUD && input.onboarding;
-			const allowed = onboarding
-				? await canConnectFirstServer(ctx.user.ownerId)
-				: await canOwnerCreateMoreServers(ctx.user.ownerId);
-			if (!allowed) {
+			if (!(await canOwnerCreateMoreServers(ctx.user.ownerId))) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "You cannot create more servers",

@@ -21,7 +21,6 @@ export type TemplateProps = {
 	body: string;
 	fix: string[];
 	returnUrl: string;
-	trialNotStarted: boolean;
 };
 
 export const ServerSetupFailedEmail = ({
@@ -34,7 +33,6 @@ export const ServerSetupFailedEmail = ({
 		"Run the same command again.",
 	],
 	returnUrl = "https://app.dokploy.com/dashboard/home",
-	trialNotStarted = true,
 }: TemplateProps) => {
 	return (
 		<Html>
@@ -91,15 +89,6 @@ export const ServerSetupFailedEmail = ({
 									Back to server setup
 								</Button>
 							</Section>
-
-							{trialNotStarted && (
-								<Section className="bg-[#f0fdf4] border border-solid border-[#bbf7d0] rounded-lg px-[20px] py-[16px]">
-									<Text className="text-[#166534] text-[13px] leading-[20px] m-0">
-										Your 7-day trial hasn't started. It starts when your server
-										connects.
-									</Text>
-								</Section>
-							)}
 
 							<Hr className="border-[#e4e4e7] my-[24px]" />
 

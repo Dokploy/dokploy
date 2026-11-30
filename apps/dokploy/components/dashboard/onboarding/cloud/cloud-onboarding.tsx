@@ -13,16 +13,17 @@ import { trackOnboarding } from "./track";
 
 const STEPS = [
 	"Create account",
+	"Choose a plan",
 	"Get a server",
 	"Connect it",
 	"Ship something",
 ];
 const STEP_INDEX: Record<OnboardingScreen, number> = {
-	path: 1,
 	plan: 1,
-	provider: 1,
-	connect: 2,
-	deploy: 3,
+	path: 2,
+	provider: 2,
+	connect: 3,
+	deploy: 4,
 };
 
 const parseStep = (step: string | null | undefined) => {
@@ -60,9 +61,11 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 
 	const { data: billing } = api.stripe.getBillingStatus.useQuery();
 
-	// Back from checkout the saved step is still the plan screen.
 	useEffect(() => {
-		if (billing?.hasActiveAccess && screen === "plan") {
+		if (!billing) return;
+		if (!billing.hasActiveAccess && screen !== "plan") {
+			setScreen("plan");
+		} else if (billing.hasActiveAccess && screen === "plan") {
 			setScreen("path");
 		}
 	}, [billing?.hasActiveAccess]);
@@ -114,14 +117,9 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 						setScreen("provider");
 					}}
 					onSkip={skip}
-					onPayNow={() => {
-						trackOnboarding("onboarding_plan_choice", { choice: "pay_now" });
-						setScreen("plan");
-					}}
-					canStartTrial={billing?.hasActiveAccess === false}
 				/>
 			)}
-			{screen === "plan" && <PlanScreen onBack={() => setScreen("path")} />}
+			{screen === "plan" && <PlanScreen />}
 			{screen === "provider" && (
 				<ProviderScreen
 					provider={provider}

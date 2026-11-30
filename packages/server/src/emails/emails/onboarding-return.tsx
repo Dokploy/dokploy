@@ -107,14 +107,6 @@ export const OnboardingReturnEmail = ({
 								))}
 							</Section>
 
-							<Section className="bg-[#f0fdf4] border border-solid border-[#bbf7d0] rounded-lg px-[20px] py-[16px]">
-								<Text className="text-[#166534] text-[13px] leading-[20px] m-0">
-									<strong>Your trial hasn't started yet.</strong> Your 7 free
-									days begin when your first server connects, so there's no
-									rush.
-								</Text>
-							</Section>
-
 							<Hr className="border-[#e4e4e7] my-[24px]" />
 
 							<Text className="text-[#a1a1aa] text-[12px] leading-[18px] m-0">

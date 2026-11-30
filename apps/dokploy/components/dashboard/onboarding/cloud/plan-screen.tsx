@@ -9,7 +9,7 @@ import {
 } from "@/components/dashboard/settings/billing/show-billing";
 import { Button } from "@/components/ui/button";
 import { api } from "@/utils/api";
-import { BackLink, ScreenHeading } from "./screen-heading";
+import { ScreenHeading } from "./screen-heading";
 import { trackOnboarding } from "./track";
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
@@ -53,11 +53,7 @@ const PLANS: {
 	},
 ];
 
-interface Props {
-	onBack: () => void;
-}
-
-export const PlanScreen = ({ onBack }: Props) => {
+export const PlanScreen = () => {
 	const [loading, setLoading] = useState<Tier | null>(null);
 	const { data: products } = api.stripe.getProducts.useQuery();
 	const { mutateAsync: createCheckoutSession } =
@@ -67,7 +63,7 @@ export const PlanScreen = ({ onBack }: Props) => {
 		const productId =
 			tier === "hobby" ? products?.hobbyProductId : products?.startupProductId;
 		if (!productId) return;
-		trackOnboarding("plan_chosen", { plan: tier, source: "pay_now" });
+		trackOnboarding("plan_chosen", { plan: tier, source: "onboarding" });
 		setLoading(tier);
 		try {
 			const stripe = await stripePromise;
@@ -87,12 +83,9 @@ export const PlanScreen = ({ onBack }: Props) => {
 
 	return (
 		<section className="flex flex-col gap-10">
-			<div className="flex flex-col gap-6">
-				<BackLink onClick={onBack} />
-				<ScreenHeading eyebrow="Billing" title="Pick your plan.">
-					Subscribe now and skip the trial. You can change plans at any time.
-				</ScreenHeading>
-			</div>
+			<ScreenHeading eyebrow="Billing" title="Pick your plan.">
+				Choose a plan to start deploying. You can change plans at any time.
+			</ScreenHeading>
 
 			<div className="grid grid-cols-1 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2">
 				{PLANS.map((plan) => {
