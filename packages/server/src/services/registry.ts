@@ -1,5 +1,6 @@
 import { db } from "@dokploy/server/db";
 import { type apiCreateRegistry, registry } from "@dokploy/server/db/schema";
+import { ExecError } from "@dokploy/server/utils/process/ExecError";
 import {
 	execAsync,
 	execAsyncRemote,
@@ -54,12 +55,39 @@ export async function dockerLogin(
 	}
 }
 
+export const loginOrganizationRegistries = async (
+	organizationId: string,
+	serverId: string | null,
+	logPath: string,
+) => {
+	const registries = await findAllRegistryByOrganizationId(organizationId);
+	registries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	for (const registry of registries) {
+		try {
+			await dockerLogin(
+				registry.registryUrl,
+				registry.username,
+				registry.password,
+				serverId,
+			);
+		} catch (error) {
+			const warning = `echo ${shEscape(`⚠️ Could not log in to registry ${registry.registryName}: ${(error as Error).message}`)} >> ${shEscape(logPath)}`;
+			await (serverId
+				? execAsyncRemote(serverId, warning)
+				: execAsync(warning)
+			).catch(() => {});
+		}
+	}
+};
+
 function sanitizeRegistryError(
 	error: unknown,
 	password: string | null | undefined,
 ): string {
-	const message =
+	const base =
 		error instanceof Error ? error.message : "Error with registry login";
+	const stderr = error instanceof ExecError ? error.stderr?.trim() : "";
+	const message = stderr ? `${base}. Stderr: ${stderr}` : base;
 	if (!password) return message;
 	return message.split(password).join("***");
 }
