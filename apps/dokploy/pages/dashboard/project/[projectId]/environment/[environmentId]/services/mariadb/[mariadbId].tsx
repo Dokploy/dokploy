@@ -1,7 +1,7 @@
 import { validateRequest } from "@dokploy/server/lib/auth";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import copy from "copy-to-clipboard";
-import { HelpCircle, ServerOff } from "lucide-react";
+import { HelpCircle, Pin, ServerOff } from "lucide-react";
 import type {
 	GetServerSidePropsContext,
 	InferGetServerSidePropsType,
@@ -29,6 +29,7 @@ import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
 import { StatusTooltip } from "@/components/shared/status-tooltip";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -64,6 +65,13 @@ const Mariadb = (
 	const { data } = api.mariadb.one.useQuery({ mariadbId });
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+
+	const utils = api.useUtils();
+	const { mutate: togglePin, isPending: pinPending } = api.user.toggleServicePin.useMutation({
+		onSuccess: () => utils.user.get.invalidate(),
+	});
+	const isPinned =
+		auth?.user?.pinnedServices?.includes(`mariadb:${mariadbId}`) ?? false;
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
@@ -174,6 +182,31 @@ const Mariadb = (
 									{permissions?.service.delete && (
 										<DeleteService id={mariadbId} type="mariadb" />
 									)}
+										<TooltipProvider delayDuration={0}>
+											<Tooltip>
+												<TooltipTrigger asChild>
+													<Button
+														variant="ghost"
+														size="icon"
+														isLoading={pinPending}
+														onClick={() =>
+															togglePin({
+																serviceType: "mariadb",
+																serviceId: mariadbId,
+															})
+														}
+														aria-label={isPinned ? "Unpin service" : "Pin service"}
+													>
+														<Pin
+															className={`size-4 ${isPinned ? "fill-current text-primary" : ""}`}
+														/>
+													</Button>
+												</TooltipTrigger>
+												<TooltipContent side="bottom">
+													{isPinned ? "Unpin service" : "Pin service"}
+												</TooltipContent>
+											</Tooltip>
+										</TooltipProvider>
 								</div>
 							</div>
 						</CardHeader>
