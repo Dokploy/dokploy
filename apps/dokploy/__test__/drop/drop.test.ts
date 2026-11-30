@@ -142,6 +142,7 @@ const baseApp: ApplicationNested = {
 	publishDirectory: null,
 	isStaticSpa: null,
 	redirects: [],
+	middlewares: [],
 	refreshToken: "",
 	registry: null,
 	registryId: null,

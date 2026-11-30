@@ -22,6 +22,7 @@ import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
+import { middlewareRouter } from "./routers/middleware";
 import { mongoRouter } from "./routers/mongo";
 import { mountRouter } from "./routers/mount";
 import { mysqlRouter } from "./routers/mysql";
@@ -102,6 +103,7 @@ export const appRouter = createTRPCRouter({
 	previewDeployment: previewDeploymentRouter,
 	project: projectRouter,
 	redirects: redirectsRouter,
+	middleware: middlewareRouter,
 	redis: redisRouter,
 	registry: registryRouter,
 	security: securityRouter,

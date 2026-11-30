@@ -19,6 +19,7 @@ import { environments } from "./environment";
 import { gitea } from "./gitea";
 import { github } from "./github";
 import { gitlab } from "./gitlab";
+import { middlewares } from "./middleware";
 import { mounts } from "./mount";
 import { patch } from "./patch";
 import { ports } from "./port";
@@ -59,8 +60,8 @@ import {
 	BUILD_TOKEN_REGEX,
 	encryptedText,
 	generateAppName,
-	optionalShmSizeSchema,
 	isSafeBuildPath,
+	optionalShmSizeSchema,
 } from "./utils";
 
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
@@ -269,6 +270,7 @@ export const applicationsRelations = relations(
 		domains: many(domains),
 		mounts: many(mounts),
 		redirects: many(redirects),
+		middlewares: many(middlewares),
 		security: many(security),
 		ports: many(ports),
 		registry: one(registry, {
