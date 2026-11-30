@@ -100,6 +100,7 @@ export const findApplicationById = async (applicationId: string) => {
 			deployments: true,
 			mounts: true,
 			redirects: true,
+			middlewares: true,
 			security: true,
 			ports: true,
 			gitlab: {

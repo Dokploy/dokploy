@@ -83,6 +83,7 @@ export type AuditResourceType =
 	| "session"
 	| "port"
 	| "redirect"
+	| "middleware"
 	| "security"
 	| "schedule"
 	| "backup"

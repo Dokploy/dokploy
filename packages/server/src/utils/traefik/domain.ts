@@ -10,6 +10,7 @@ import {
 	writeTraefikConfig,
 	writeTraefikConfigRemote,
 } from "./application";
+import { applyCustomMiddlewares } from "./custom-middleware";
 import type { FileConfig, HttpRouter } from "./file-types";
 import {
 	createForwardAuthMiddleware,
@@ -74,6 +75,11 @@ const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 	}
 
 	config.http.services[serviceName] = createServiceConfig(appName, domain);
+
+	// Preview apps write to their own file, parent middlewares don't apply.
+	if (domain.domainType !== "preview") {
+		applyCustomMiddlewares(config, appName, app.middlewares ?? []);
+	}
 
 	await createPathMiddlewares(app, domain);
 	await createForwardAuthMiddleware(app, domain);

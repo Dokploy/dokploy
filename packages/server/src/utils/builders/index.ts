@@ -37,6 +37,7 @@ export type ApplicationNested = InferResultType<
 		mounts: true;
 		security: true;
 		redirects: true;
+		middlewares: true;
 		ports: true;
 		registry: { columns: { password: false } };
 		buildRegistry: { columns: { password: false } };
