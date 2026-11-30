@@ -127,7 +127,7 @@ describe("hetznerClient.listRecords", () => {
 				type: "TXT",
 				name: "www.example.com",
 				content: 'hello "world" again',
-				ttl: 300,
+				ttl: 1,
 			},
 		]);
 		expect(call(0)[0]).toContain("/zones/example.com/rrsets?page=1");
@@ -189,10 +189,63 @@ describe("hetznerClient.upsertRecord", () => {
 			content: longValue,
 		});
 
-		const escaped = longValue.replaceAll('"', '\\"');
+		const escapeQuotes = (chunk: string) => chunk.replaceAll('"', '\\"');
 		expect(bodyOf(1).records).toEqual([
-			{ value: `"${escaped.slice(0, 255)}" "${escaped.slice(255)}"` },
+			{
+				value: `"${escapeQuotes(longValue.slice(0, 255))}" "${escapeQuotes(longValue.slice(255))}"`,
+			},
 		]);
+	});
+
+	it("never splits an escape sequence across chunks", async () => {
+		mockFetch
+			.mockResolvedValueOnce(hzError("not_found", "rrset not found", 404))
+			.mockResolvedValueOnce(actionResponse());
+
+		await hetznerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com",
+			content: `${"a".repeat(254)}"b`,
+		});
+
+		expect(bodyOf(1).records).toEqual([
+			{ value: `"${"a".repeat(254)}\\"" "b"` },
+		]);
+	});
+
+	it("escapes backslashes so they survive a round trip", async () => {
+		mockFetch
+			.mockResolvedValueOnce(hzError("not_found", "rrset not found", 404))
+			.mockResolvedValueOnce(actionResponse());
+
+		await hetznerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com",
+			content: "a\\b",
+		});
+
+		const [{ value }] = bodyOf(1).records;
+		expect(value).toBe('"a\\\\b"');
+
+		mockFetch.mockResolvedValueOnce(
+			hzPage(
+				"rrsets",
+				[
+					{
+						id: "@/TXT",
+						name: "@",
+						type: "TXT",
+						ttl: null,
+						records: [{ value }],
+					},
+				],
+				null,
+			),
+		);
+		const [record] = await hetznerClient.listRecords(config, "example.com");
+		expect(record?.content).toBe("a\\b");
 	});
 
 	it("only appends values the RRSet does not already have", async () => {
@@ -288,6 +341,77 @@ describe("hetznerClient.updateRecord", () => {
 		});
 		expect(call(1)[0]).toContain("/rrsets/app/A");
 		expect(call(1)[1].method).toBe("DELETE");
+	});
+
+	it("deletes the old RRSet first when switching to CNAME on the same name", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				jsonResponse({
+					rrset: {
+						id: "app/A",
+						name: "app",
+						type: "A",
+						ttl: 300,
+						records: [{ value: "1.2.3.4" }],
+					},
+				}),
+			)
+			.mockResolvedValueOnce(actionResponse())
+			.mockResolvedValueOnce(jsonResponse({ rrset: {} }, true, 201));
+
+		const result = await hetznerClient.updateRecord(
+			config,
+			"example.com",
+			"app/A",
+			{
+				type: "CNAME",
+				name: "app.example.com",
+				content: "target.example.net.",
+			},
+		);
+
+		expect(result).toEqual({ id: "app/CNAME" });
+		expect(call(1)[0]).toContain("/rrsets/app/A");
+		expect(call(1)[1].method).toBe("DELETE");
+		expect(bodyOf(2)).toEqual({
+			name: "app",
+			type: "CNAME",
+			ttl: null,
+			records: [{ value: "target.example.net." }],
+		});
+	});
+
+	it("restores the old RRSet when the CNAME replacement fails", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				jsonResponse({
+					rrset: {
+						id: "app/CNAME",
+						name: "app",
+						type: "CNAME",
+						ttl: 600,
+						records: [{ value: "target.example.net.", comment: "" }],
+					},
+				}),
+			)
+			.mockResolvedValueOnce(actionResponse())
+			.mockResolvedValueOnce(hzError("invalid_input", "invalid value", 422))
+			.mockResolvedValueOnce(jsonResponse({ rrset: {} }, true, 201));
+
+		await expect(
+			hetznerClient.updateRecord(config, "example.com", "app/CNAME", {
+				type: "A",
+				name: "app.example.com",
+				content: "not-an-ip",
+			}),
+		).rejects.toThrow("invalid value");
+
+		expect(bodyOf(3)).toEqual({
+			name: "app",
+			type: "CNAME",
+			ttl: 600,
+			records: [{ value: "target.example.net." }],
+		});
 	});
 });
 

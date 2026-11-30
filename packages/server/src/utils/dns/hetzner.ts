@@ -29,9 +29,9 @@ interface HetznerRRSet {
 
 const HETZNER_API = "https://api.hetzner.cloud/v1";
 
-// RRSets without their own TTL inherit the zone default, which the list endpoint
-// does not repeat on every RRSet.
-const DEFAULT_TTL = 300;
+// RRSets without their own TTL inherit the zone default. Dokploy shows TTL 1 as
+// "Auto" and sends no TTL back when it is left empty, which keeps it inherited.
+const INHERITED_TTL = 1;
 
 const PER_PAGE = 50;
 
@@ -132,15 +132,17 @@ const isQuoted = (value: string) =>
 	value.length >= 2 && value.startsWith('"') && value.endsWith('"');
 
 // Hetzner expects TXT values as quoted strings of at most 255 characters,
-// separated by spaces. Mirrors FormatTXTRecord in hcloud-go's zoneutil.
+// separated by spaces. Mirrors FormatTXTRecord in hcloud-go's zoneutil. The
+// value is chunked before escaping so that an escape sequence never ends up
+// split across two chunks.
 const formatTxtValue = (value: string) => {
 	if (isQuoted(value)) {
 		return value;
 	}
-	const escaped = value.replaceAll('"', '\\"');
 	const chunks: string[] = [];
-	for (let i = 0; i < escaped.length; i += TXT_CHUNK_SIZE) {
-		chunks.push(`"${escaped.slice(i, i + TXT_CHUNK_SIZE)}"`);
+	for (let i = 0; i < value.length; i += TXT_CHUNK_SIZE) {
+		const chunk = value.slice(i, i + TXT_CHUNK_SIZE);
+		chunks.push(`"${chunk.replace(/["\\]/g, "\\$&")}"`);
 	}
 	return chunks.join(" ");
 };
@@ -238,7 +240,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 			content: rrset.records
 				.map((record) => unquoteValue(rrset.type, record.value))
 				.join("\n"),
-			ttl: rrset.ttl ?? DEFAULT_TTL,
+			ttl: rrset.ttl ?? INHERITED_TTL,
 		}));
 	},
 
@@ -283,15 +285,48 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 			return { id: recordId };
 		}
 
-		await hzFetch(config, `/zones/${encodeURIComponent(zoneId)}/rrsets`, {
-			method: "POST",
-			body: JSON.stringify({
-				name,
-				type: record.type,
-				ttl: record.ttl ?? null,
-				records,
-			}),
-		});
+		const createRRSet = (rrset: {
+			name: string;
+			type: string;
+			ttl: number | null;
+			records: { value: string }[];
+		}) =>
+			hzFetch(config, `/zones/${encodeURIComponent(zoneId)}/rrsets`, {
+				method: "POST",
+				body: JSON.stringify(rrset),
+			});
+		const replacement = {
+			name,
+			type: record.type,
+			ttl: record.ttl ?? null,
+			records,
+		};
+
+		// A CNAME cannot coexist with other records of the same name, so the old
+		// RRSet has to go first. If the replacement is rejected, the old one is
+		// restored so the record is not lost.
+		if (oldName === name && (oldType === "CNAME" || record.type === "CNAME")) {
+			const previous = await findRRSet(config, zoneId, oldName, oldType);
+			await hzFetch(config, rrsetPath(zoneId, oldName, oldType), {
+				method: "DELETE",
+			});
+			try {
+				await createRRSet(replacement);
+			} catch (error) {
+				if (previous) {
+					await createRRSet({
+						name: previous.name,
+						type: previous.type,
+						ttl: previous.ttl,
+						records: previous.records.map(({ value }) => ({ value })),
+					}).catch(() => {});
+				}
+				throw error;
+			}
+			return { id: buildRecordId(name, record.type) };
+		}
+
+		await createRRSet(replacement);
 		await hzFetch(config, rrsetPath(zoneId, oldName, oldType), {
 			method: "DELETE",
 		});
