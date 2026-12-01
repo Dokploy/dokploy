@@ -122,6 +122,7 @@
 		"node-schedule": "2.1.1",
 		"nodemailer": "10.1.4",
 		"octokit": "3.1.2",
+		"openapi-fetch": "0.17.0",
 		"pino": "9.4.0",
 		"pino-pretty": "11.2.2",
 		"postgres": "3.4.4",
