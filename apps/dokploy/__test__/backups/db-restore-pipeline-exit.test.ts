@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { getRestoreCommand } from "@dokploy/server/utils/restore/utils";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const exec = vi.hoisted(() => ({
 	execAsync: vi.fn(async () => ({ stdout: "", stderr: "" })),
@@ -91,6 +91,12 @@ describe("database restore exit status", () => {
 });
 
 describe("database restore shell", () => {
+	// Each restore makes exactly one call, so clearing keeps one engine's assertion from being
+	// satisfied by the other engine's call.
+	beforeEach(() => {
+		exec.execAsync.mockClear();
+	});
+
 	const destination = {
 		bucket: "bucket",
 		accessKey: "key",
