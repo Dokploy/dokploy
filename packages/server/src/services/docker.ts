@@ -5,6 +5,15 @@ import {
 } from "@dokploy/server/utils/process/execAsync";
 import { quote } from "shell-quote";
 
+// Every docker format line ends with the error field, so Docker prints the empty
+// error of a healthy task as "Error: " and nothing after it. The section is
+// trimmed before it is split, which drops that trailing space on the last line
+// only, and then `replace("Error: ", "")` no longer matches: the label stayed
+// and the Containers tab rendered a healthy task as "Running 42 seconds ago
+// (Error:)".
+const parseErrorField = (part: string | undefined): string =>
+	part?.replace(/^Error:\s*/, "").trim() ?? "";
+
 export const getContainers = async (serverId?: string | null) => {
 	try {
 		const command =
@@ -212,7 +221,7 @@ const getStackTaskContainers = async (appName: string, serverId?: string) => {
 			const currentState = parts[3]
 				? parts[3].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[4] ? parts[4].replace("Error: ", "").trim() : "";
+			const error = parseErrorField(parts[4]);
 			const containerId = containerIdByTask.get(taskId) ?? "";
 
 			containers.push({
@@ -278,7 +287,7 @@ export const getStackContainersByAppName = async (
 			const currentState = parts[4]
 				? parts[4].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[5] ? parts[5].replace("Error: ", "").trim() : "";
+			const error = parseErrorField(parts[5]);
 			return {
 				containerId,
 				name,
@@ -344,7 +353,7 @@ export const getServiceContainersByAppName = async (
 			const currentState = parts[4]
 				? parts[4].replace("CurrentState: ", "").trim()
 				: "";
-			const error = parts[5] ? parts[5].replace("Error: ", "").trim() : "";
+			const error = parseErrorField(parts[5]);
 			return {
 				containerId,
 				name,
