@@ -72,6 +72,21 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
 		return;
 	}
 
+	// @dokploy/trpc-openapi compares the header with === "application/json" in
+	// getBody, so a charset parameter skips parsing and the input validator sees
+	// an empty body. Keep the parameters off for the two media types it parses.
+	const contentType = req.headers["content-type"];
+	if (contentType) {
+		const [rawMediaType] = contentType.split(";");
+		const mediaType = rawMediaType?.trim().toLowerCase();
+		if (
+			mediaType === "application/json" ||
+			mediaType === "application/x-www-form-urlencoded"
+		) {
+			req.headers["content-type"] = mediaType;
+		}
+	}
+
 	// @ts-ignore
 	return createOpenApiNextHandler({
 		router: appRouter,
