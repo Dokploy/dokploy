@@ -65,20 +65,29 @@ const getCloudServerId = (metadata?: Stripe.Metadata | null) =>
 		? (metadata.cloudServerId ?? null)
 		: null;
 
-const getOrCreateStripeCustomer = async (ownerId: string, stripe: Stripe) => {
+const getCheckoutCustomer = async (
+	ownerId: string,
+	stripe: Stripe,
+): Promise<
+	Pick<
+		Stripe.Checkout.SessionCreateParams,
+		"customer" | "customer_email" | "customer_update"
+	>
+> => {
 	const owner = await findUserById(ownerId);
 
 	if (owner.stripeCustomerId) {
 		const customer = await stripe.customers.retrieve(owner.stripeCustomerId);
-		if (!customer.deleted) return owner.stripeCustomerId;
+		if (!customer.deleted) {
+			return {
+				customer: owner.stripeCustomerId,
+				customer_update: { name: "auto", address: "auto" },
+			};
+		}
 	}
 
-	const customer = await stripe.customers.create({
-		email: owner.email,
-		metadata: { adminId: owner.id },
-	});
-	await updateUser(owner.id, { stripeCustomerId: customer.id });
-	return customer.id;
+	// Stripe creates the customer when the checkout is paid, so abandoned checkouts leave nothing behind.
+	return { customer_email: owner.email };
 };
 
 const PLAN_PRODUCT_ENV: Record<string, string> = {
@@ -104,7 +113,7 @@ export const createCloudServerCheckout = async (params: {
 	fromOnboarding?: boolean;
 }) => {
 	const stripe = getStripeClient();
-	const customer = await getOrCreateStripeCustomer(params.ownerId, stripe);
+	const customer = await getCheckoutCustomer(params.ownerId, stripe);
 	const { plan } = params;
 	// The order only lives here until it is paid, the server record is created from it afterwards.
 	const metadata = {
@@ -119,8 +128,7 @@ export const createCloudServerCheckout = async (params: {
 		mode: "subscription",
 		// Bank debits complete the checkout before the money arrives, and the server would start unpaid.
 		payment_method_types: ["card", "link"],
-		customer,
-		customer_update: { name: "auto", address: "auto" },
+		...customer,
 		line_items: [
 			{
 				quantity: 1,
@@ -303,17 +311,23 @@ const handleCheckoutCompleted = async (
 	const subscriptionId = session.subscription as string;
 	const { cloudServerId, organizationId, zone } = session.metadata ?? {};
 	const plan = DOKPLOY_PLANS.find((p) => p.id === session.metadata?.plan);
+	const organization = organizationId
+		? await findOrganizationById(organizationId)
+		: undefined;
 
-	if (
-		!cloudServerId ||
-		!organizationId ||
-		!zone ||
-		!plan ||
-		!(await findOrganizationById(organizationId))
-	) {
+	if (!cloudServerId || !organizationId || !zone || !plan || !organization) {
 		// Paid for an order that can no longer be fulfilled, there is nothing to provision.
 		await refundAndCancelSubscription(stripe, subscriptionId);
 		return;
+	}
+
+	if (
+		session.customer &&
+		session.customer !== organization.owner.stripeCustomerId
+	) {
+		await updateUser(organization.owner.id, {
+			stripeCustomerId: session.customer as string,
+		});
 	}
 
 	const record = await createCloudServer({
