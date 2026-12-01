@@ -26,6 +26,7 @@ const providerLabels: Record<string, string> = {
 	porkbun: "Porkbun",
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
+	hostinger: "Hostinger",
 };
 
 export const ShowDnsProviders = () => {
@@ -65,8 +66,8 @@ export const ShowDnsProviders = () => {
 									No DNS providers connected
 								</span>
 								<span className="max-w-sm text-center text-sm text-muted-foreground">
-									Add Cloudflare or Route53 credentials to manage domain records
-									without leaving Dokploy.
+									Add Cloudflare, Route53, or Hostinger credentials to manage
+									domain records without leaving Dokploy.
 								</span>
 							</div>
 						) : (

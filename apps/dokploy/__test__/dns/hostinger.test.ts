@@ -1,0 +1,527 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockFetch = vi.fn();
+global.fetch = mockFetch as typeof fetch;
+
+import { getDnsClient } from "@dokploy/server/utils/dns";
+import { hostingerClient } from "@dokploy/server/utils/dns/hostinger";
+
+const jsonResponse = (body: unknown, ok = true, status = 200) =>
+	({
+		ok,
+		status,
+		json: async () => body,
+	}) as Response;
+
+const config = {
+	providerType: "hostinger" as const,
+	apiToken: "ht-test-token",
+};
+
+beforeEach(() => {
+	mockFetch.mockReset();
+});
+
+describe("getDnsClient('hostinger')", () => {
+	it("resolves to the Hostinger client", () => {
+		expect(getDnsClient("hostinger")).toBe(hostingerClient);
+	});
+});
+
+describe("hostingerClient.listZones", () => {
+	it("lists only active domains with a non-null name", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse([
+				{
+					id: 1,
+					domain: "active.example.com",
+					status: "active",
+					type: "domain",
+				},
+				{
+					id: 2,
+					domain: "pending.example.com",
+					status: "pending_setup",
+					type: "domain",
+				},
+				{ id: 3, domain: null, status: "active", type: "free_domain" },
+				{
+					id: 4,
+					domain: "expired.example.com",
+					status: "expired",
+					type: "domain",
+				},
+			]),
+		);
+
+		const zones = await hostingerClient.listZones(config);
+
+		expect(zones).toEqual([
+			{ id: "active.example.com", name: "active.example.com" },
+		]);
+		const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(url).toBe(
+			"https://developers.hostinger.com/api/domains/v1/portfolio",
+		);
+		expect(init.headers).toMatchObject({
+			Authorization: "Bearer ht-test-token",
+		});
+	});
+});
+
+describe("hostingerClient.listRecords", () => {
+	it("joins multi-value sets, uses synthetic ids, and expands relative names", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse([
+				{
+					name: "@",
+					type: "A",
+					ttl: 14400,
+					records: [
+						{ content: "1.2.3.4", is_disabled: false },
+						{ content: "5.6.7.8", is_disabled: false },
+					],
+				},
+				{
+					name: "www",
+					type: "CNAME",
+					ttl: 3600,
+					records: [{ content: "example.com.", is_disabled: false }],
+				},
+				{
+					name: "@",
+					type: "MX",
+					ttl: 14400,
+					records: [{ content: "10 mail.example.com.", is_disabled: false }],
+				},
+			]),
+		);
+
+		const records = await hostingerClient.listRecords(config, "example.com");
+
+		expect(records).toEqual([
+			{
+				id: "A:example.com",
+				type: "A",
+				name: "example.com",
+				content: "1.2.3.4\n5.6.7.8",
+				ttl: 14400,
+			},
+			{
+				id: "CNAME:www.example.com",
+				type: "CNAME",
+				name: "www.example.com",
+				content: "example.com",
+				ttl: 3600,
+			},
+			{
+				id: "MX:example.com",
+				type: "MX",
+				name: "example.com",
+				content: "10 mail.example.com",
+				ttl: 14400,
+			},
+		]);
+	});
+
+	it("keeps trailing dots on TXT values while stripping them from CNAME targets", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse([
+				{
+					name: "@",
+					type: "TXT",
+					ttl: 14400,
+					records: [{ content: "ends-with-dot.", is_disabled: false }],
+				},
+				{
+					name: "www",
+					type: "CNAME",
+					ttl: 14400,
+					records: [{ content: "cdn.example.net.", is_disabled: false }],
+				},
+			]),
+		);
+
+		const records = await hostingerClient.listRecords(config, "example.com");
+		expect(records).toEqual([
+			{
+				id: "TXT:example.com",
+				type: "TXT",
+				name: "example.com",
+				content: "ends-with-dot.",
+				ttl: 14400,
+			},
+			{
+				id: "CNAME:www.example.com",
+				type: "CNAME",
+				name: "www.example.com",
+				content: "cdn.example.net",
+				ttl: 14400,
+			},
+		]);
+	});
+
+	it("omits ALIAS, SOA, and disabled contents", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse([
+				{
+					name: "@",
+					type: "ALIAS",
+					ttl: 14400,
+					records: [{ content: "lb.example.net.", is_disabled: false }],
+				},
+				{
+					name: "@",
+					type: "SOA",
+					ttl: 14400,
+					records: [{ content: "ns1.example.com.", is_disabled: false }],
+				},
+				{
+					name: "www",
+					type: "A",
+					ttl: 14400,
+					records: [
+						{ content: "1.1.1.1", is_disabled: true },
+						{ content: "2.2.2.2", is_disabled: false },
+					],
+				},
+			]),
+		);
+
+		const records = await hostingerClient.listRecords(config, "example.com");
+
+		expect(records).toEqual([
+			{
+				id: "A:www.example.com",
+				type: "A",
+				name: "www.example.com",
+				content: "2.2.2.2",
+				ttl: 14400,
+			},
+		]);
+	});
+});
+
+describe("hostingerClient.upsertRecord", () => {
+	it("GETs existing sets then PUTs relative names for apex and subdomain", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		const apex = await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "A",
+			name: "example.com",
+			content: "1.2.3.4\n5.6.7.8",
+			ttl: 14400,
+		});
+		expect(apex).toEqual({ id: "A:example.com" });
+
+		const [listUrl, listInit] = mockFetch.mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(listUrl).toContain("/api/dns/v1/zones/example.com");
+		expect(listInit.method).toBeUndefined();
+
+		let [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "@",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "1.2.3.4" }, { content: "5.6.7.8" }],
+				},
+			],
+		});
+
+		mockFetch.mockClear();
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		const sub = await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "A",
+			name: "app.example.com",
+			content: "9.9.9.9",
+		});
+		expect(sub).toEqual({ id: "A:app.example.com" });
+
+		[, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "app",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "9.9.9.9" }],
+				},
+			],
+		});
+	});
+
+	it("merges a new value into an existing name+type set instead of replacing it", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				jsonResponse([
+					{
+						name: "www",
+						type: "A",
+						ttl: 14400,
+						records: [
+							{ content: "1.1.1.1", is_disabled: false },
+							{ content: "2.2.2.2", is_disabled: true },
+						],
+					},
+				]),
+			)
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "A",
+			name: "www.example.com",
+			content: "3.3.3.3",
+		});
+
+		const [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "www",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "1.1.1.1" }, { content: "3.3.3.3" }],
+				},
+			],
+		});
+	});
+
+	it("accepts @ and trailing-dot FQDNs as apex", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "@",
+			content: "v=spf1 ~all",
+		});
+
+		let [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string).zone[0].name).toBe("@");
+
+		mockFetch.mockClear();
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com.",
+			content: "v=spf1 ~all",
+		});
+
+		[, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string).zone[0].name).toBe("@");
+	});
+
+	it("preserves a trailing dot on TXT content", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com",
+			content: "ends-with-dot.",
+		});
+
+		const [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string).zone[0].records).toEqual([
+			{ content: "ends-with-dot." },
+		]);
+	});
+
+	it("sends MX priority inside content in zone-file form", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "MX",
+			name: "example.com",
+			content: "10 mail.example.com",
+		});
+
+		const [, init] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(JSON.parse(init.body as string).zone[0]).toEqual({
+			name: "@",
+			type: "MX",
+			ttl: 14400,
+			records: [{ content: "10 mail.example.com" }],
+		});
+	});
+});
+
+describe("hostingerClient.updateRecord", () => {
+	it("only overwrites when name/type identity did not change", async () => {
+		mockFetch.mockResolvedValue(jsonResponse({ message: "Request accepted" }));
+
+		const result = await hostingerClient.updateRecord(
+			config,
+			"example.com",
+			"A:app.example.com",
+			{
+				type: "A",
+				name: "app.example.com",
+				content: "9.9.9.9",
+			},
+		);
+
+		expect(result).toEqual({ id: "A:app.example.com" });
+		expect(mockFetch).toHaveBeenCalledTimes(1);
+		const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(url).toContain("/api/dns/v1/zones/example.com");
+		expect(init.method).toBe("PUT");
+	});
+
+	it("PUTs the new set before deleting the old one on rename", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		const result = await hostingerClient.updateRecord(
+			config,
+			"example.com",
+			"A:old.example.com",
+			{
+				type: "A",
+				name: "new.example.com",
+				content: "1.1.1.1",
+			},
+		);
+
+		expect(result).toEqual({ id: "A:new.example.com" });
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+
+		const [, putInit] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(putInit.method).toBe("PUT");
+		expect(JSON.parse(putInit.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "new",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "1.1.1.1" }],
+				},
+			],
+		});
+
+		const [, deleteInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(deleteInit.method).toBe("DELETE");
+		expect(JSON.parse(deleteInit.body as string)).toEqual({
+			filters: [{ name: "old", type: "A" }],
+		});
+	});
+
+	it("PUTs then deletes when the type changes", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.updateRecord(
+			config,
+			"example.com",
+			"A:www.example.com",
+			{
+				type: "CNAME",
+				name: "www.example.com",
+				content: "cdn.example.net",
+			},
+		);
+
+		const [, putInit] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(putInit.method).toBe("PUT");
+		expect(JSON.parse(putInit.body as string).zone[0]).toMatchObject({
+			name: "www",
+			type: "CNAME",
+			records: [{ content: "cdn.example.net" }],
+		});
+
+		const [, deleteInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(deleteInit.method).toBe("DELETE");
+		expect(JSON.parse(deleteInit.body as string)).toEqual({
+			filters: [{ name: "www", type: "A" }],
+		});
+	});
+});
+
+describe("hostingerClient.deleteRecord", () => {
+	it("deletes by relative name and type from the synthetic id", async () => {
+		mockFetch.mockResolvedValue(jsonResponse({ message: "Request accepted" }));
+
+		await hostingerClient.deleteRecord(
+			config,
+			"example.com",
+			"A:app.example.com",
+		);
+
+		const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(url).toBe(
+			"https://developers.hostinger.com/api/dns/v1/zones/example.com",
+		);
+		expect(init.method).toBe("DELETE");
+		expect(JSON.parse(init.body as string)).toEqual({
+			filters: [{ name: "app", type: "A" }],
+		});
+	});
+
+	it("rejects an invalid synthetic id", async () => {
+		await expect(
+			hostingerClient.deleteRecord(config, "example.com", "not-valid"),
+		).rejects.toThrow("Invalid Hostinger record id");
+	});
+});
+
+describe("hostingerClient.testConnection", () => {
+	it("succeeds when the portfolio call works", async () => {
+		mockFetch.mockResolvedValue(jsonResponse([]));
+		await expect(
+			hostingerClient.testConnection(config),
+		).resolves.toBeUndefined();
+	});
+
+	it("surfaces Hostinger's error message on an invalid token", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse({ message: "Unauthenticated." }, false, 401),
+		);
+		await expect(hostingerClient.testConnection(config)).rejects.toThrow(
+			/Hostinger:.*Unauthenticated/,
+		);
+	});
+});
+
+describe("hostingerClient auth header", () => {
+	it("sends the bearer token on every request", async () => {
+		mockFetch.mockResolvedValue(jsonResponse([]));
+		await hostingerClient.testConnection({
+			providerType: "hostinger",
+			apiToken: "secret-token",
+		});
+		const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+		expect(init.headers).toMatchObject({
+			Authorization: "Bearer secret-token",
+		});
+	});
+});

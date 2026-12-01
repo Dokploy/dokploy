@@ -50,6 +50,18 @@ describe("maskDnsProviderConfig", () => {
 
 		expect(masked).toEqual({ providerType: "cloudflare", apiToken: "" });
 	});
+
+	it("masks the apiToken for a hostinger config", () => {
+		const masked = maskDnsProviderConfig({
+			providerType: "hostinger",
+			apiToken: "ht-real-token",
+		});
+
+		expect(masked).toEqual({
+			providerType: "hostinger",
+			apiToken: DNS_SECRET_MASK,
+		});
+	});
 });
 
 describe("mergeDnsProviderConfig", () => {
@@ -112,5 +124,18 @@ describe("mergeDnsProviderConfig", () => {
 			accessKeyId: "AKIA_NEW",
 			secretAccessKey: "old-secret",
 		});
+	});
+
+	it("restores the hostinger apiToken when the incoming config is still masked", () => {
+		const existing = {
+			providerType: "hostinger" as const,
+			apiToken: "ht-real-token",
+		};
+		const incoming = {
+			providerType: "hostinger" as const,
+			apiToken: DNS_SECRET_MASK,
+		};
+
+		expect(mergeDnsProviderConfig(incoming, existing)).toEqual(existing);
 	});
 });
