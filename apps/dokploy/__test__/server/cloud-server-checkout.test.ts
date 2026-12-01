@@ -2,7 +2,10 @@ import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-	organization: { id: "org-1" } as { id: string } | undefined,
+	organization: { id: "org-1", owner: { id: "user-1" } } as
+		| { id: string; owner: { id: string; stripeCustomerId?: string } }
+		| undefined,
+	updateUser: vi.fn(),
 	createCloudServer: vi.fn(),
 	provisionCloudServer: vi.fn(),
 	updateCloudServer: vi.fn(),
@@ -10,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@dokploy/server", () => ({
 	findOrganizationById: async () => mocks.organization,
+	updateUser: mocks.updateUser,
 }));
 vi.mock("@dokploy/server/services/cloud-server", () => ({
 	buildCloudServerHostname: () => "acme-x7k2p9",
@@ -44,11 +48,14 @@ const stripe = {
 	invoices: { list: () => [] },
 } as unknown as Stripe;
 
-const checkoutCompleted = (metadata: Record<string, string>) =>
+const checkoutCompleted = (
+	metadata: Record<string, string>,
+	customer?: string,
+) =>
 	({
 		type: "checkout.session.completed",
 		data: {
-			object: { id: "cs_1", subscription: "sub_1", metadata },
+			object: { id: "cs_1", subscription: "sub_1", metadata, customer },
 		},
 	}) as unknown as Stripe.Event;
 
@@ -69,7 +76,8 @@ describe("cloud server checkout", () => {
 		mocks.updateCloudServer.mockReset();
 		mocks.provisionCloudServer.mockReset();
 		mocks.provisionCloudServer.mockResolvedValue(undefined);
-		mocks.organization = { id: "org-1" };
+		mocks.updateUser.mockReset();
+		mocks.organization = { id: "org-1", owner: { id: "user-1" } };
 		retrieve.mockResolvedValue({
 			status: "active",
 			latest_invoice: {
@@ -193,6 +201,25 @@ describe("cloud server checkout", () => {
 			expect.objectContaining({ amount: -3999, currency: "usd" }),
 			expect.anything(),
 		);
+	});
+
+	it("saves the customer Stripe created when the order was paid", async () => {
+		await handleCloudServerEvent(stripe, checkoutCompleted(order, "cus_new"));
+
+		expect(mocks.updateUser).toHaveBeenCalledWith("user-1", {
+			stripeCustomerId: "cus_new",
+		});
+	});
+
+	it("keeps the customer the owner already had", async () => {
+		mocks.organization = {
+			id: "org-1",
+			owner: { id: "user-1", stripeCustomerId: "cus_1" },
+		};
+
+		await handleCloudServerEvent(stripe, checkoutCompleted(order, "cus_1"));
+
+		expect(mocks.updateUser).not.toHaveBeenCalled();
 	});
 
 	it("leaves other checkouts to the plan logic", async () => {
