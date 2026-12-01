@@ -5,7 +5,9 @@ import { Client } from "ssh2";
 import { WebSocketServer } from "ws";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
+import { hasPlanOverWss } from "./plan";
 import {
+	auditWssConnection,
 	getShell,
 	isValidContainerId,
 	isValidSearch,
@@ -44,7 +46,19 @@ export const setupDockerContainerLogsWebSocketServer = (
 		const serverId = url.searchParams.get("serverId");
 		const runType = url.searchParams.get("runType");
 		const serviceId = url.searchParams.get("serviceId");
+		// the browser can leave while the checks below run, so listen first
+		let closed = false;
+		let stopLogs = () => {};
+		ws.once("close", () => {
+			closed = true;
+			stopLogs();
+		});
 		const { user, session } = await validateRequest(req);
+		auditWssConnection(ws, req, { user, session });
+		if (!(await hasPlanOverWss(user, session))) {
+			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
 
 		if (!containerId) {
 			ws.close(4000, "containerId no provided");
@@ -94,6 +108,8 @@ export const setupDockerContainerLogsWebSocketServer = (
 			return;
 		}
 
+		if (closed) return;
+
 		// Set up keep-alive ping mechanism to prevent timeout
 		// Send ping every 45 seconds to keep connection alive
 		const pingInterval = setInterval(() => {
@@ -101,9 +117,11 @@ export const setupDockerContainerLogsWebSocketServer = (
 				ws.ping();
 			}
 		}, 45000); // 45 seconds
+		stopLogs = () => clearInterval(pingInterval);
 		try {
 			if (serverId) {
 				const server = await findServerById(serverId);
+				if (closed) return;
 
 				if (server.organizationId !== session.activeOrganizationId) {
 					ws.close();
@@ -158,10 +176,10 @@ export const setupDockerContainerLogsWebSocketServer = (
 						username: server.username,
 						privateKey: server.sshKey?.privateKey,
 					});
-				ws.on("close", () => {
+				stopLogs = () => {
 					clearInterval(pingInterval);
 					client.end();
-				});
+				};
 			} else {
 				if (IS_CLOUD) {
 					ws.send("This feature is not available in the cloud version.");
@@ -189,10 +207,10 @@ export const setupDockerContainerLogsWebSocketServer = (
 				ptyProcess.onData((data) => {
 					ws.send(data);
 				});
-				ws.on("close", () => {
+				stopLogs = () => {
 					clearInterval(pingInterval);
 					ptyProcess.kill();
-				});
+				};
 				ws.on("message", (message) => {
 					try {
 						let command: string | Buffer[] | Buffer | ArrayBuffer;
@@ -203,14 +221,14 @@ export const setupDockerContainerLogsWebSocketServer = (
 						}
 						ptyProcess.write(command.toString());
 					} catch (error) {
-						// @ts-ignore
+						// @ts-expect-error
 						const errorMessage = error?.message as unknown as string;
 						ws.send(errorMessage);
 					}
 				});
 			}
 		} catch (error) {
-			// @ts-ignore
+			// @ts-expect-error
 			const errorMessage = error?.message as unknown as string;
 
 			ws.send(errorMessage);

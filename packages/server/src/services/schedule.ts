@@ -57,6 +57,36 @@ export const assertHostScheduleAccess = async (
 	}
 };
 
+type ScheduleTarget = Pick<
+	Partial<Schedule>,
+	"scheduleType" | "applicationId" | "composeId" | "serverId"
+>;
+
+export const getScheduleServiceId = (schedule: ScheduleTarget) => {
+	if (schedule.scheduleType === "application") return schedule.applicationId;
+	if (schedule.scheduleType === "compose") return schedule.composeId;
+	return null;
+};
+
+// runCommand picks its target from scheduleType, so any other id on the row
+// would be stored unchecked.
+export const assertScheduleTarget = (input: ScheduleTarget) => {
+	const scheduleType = input.scheduleType ?? "application";
+	const named = (["application", "compose", "server"] as const).filter(
+		(type) => input[`${type}Id`],
+	);
+	const expected = scheduleType === "dokploy-server" ? [] : [scheduleType];
+	if (named.join() !== expected.join()) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				scheduleType === "dokploy-server"
+					? "A dokploy-server schedule cannot target a service or server"
+					: `This ${scheduleType} schedule must target exactly one ${scheduleType}`,
+		});
+	}
+};
+
 export const createSchedule = async (
 	input: z.infer<typeof createScheduleSchema>,
 ) => {

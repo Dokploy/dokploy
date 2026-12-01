@@ -6,17 +6,9 @@ interface Props {
 	onHaveServer: () => void;
 	onNeedServer: () => void;
 	onSkip: () => void;
-	onPayNow: () => void;
-	canStartTrial: boolean;
 }
 
-export const PathScreen = ({
-	onHaveServer,
-	onNeedServer,
-	onSkip,
-	onPayNow,
-	canStartTrial,
-}: Props) => (
+export const PathScreen = ({ onHaveServer, onNeedServer, onSkip }: Props) => (
 	<section className="flex flex-col gap-10">
 		<ScreenHeading
 			eyebrow="Infrastructure"
@@ -36,22 +28,9 @@ export const PathScreen = ({
 				</Button>
 				<p className="text-sm text-muted-foreground">
 					You can explore the dashboard. Nothing can be deployed until a server
-					is connected
-					{canStartTrial ? ", and your trial won't start until then." : "."}
+					is connected.
 				</p>
 			</div>
-			{canStartTrial && (
-				<p className="text-sm text-muted-foreground">
-					Already decided?{" "}
-					<button
-						type="button"
-						onClick={onPayNow}
-						className="font-medium text-foreground underline underline-offset-4"
-					>
-						Pay now and skip the trial
-					</button>
-				</p>
-			)}
 		</div>
 	</section>
 );

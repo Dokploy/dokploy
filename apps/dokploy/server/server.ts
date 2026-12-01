@@ -10,14 +10,14 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
-	restoreInterruptedTraefik,
+	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
-	startTraefikAfterFailedBoot,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
 import packageInfo from "../package.json";
+import { auditHttpRequest } from "./utils/http-audit";
 import { initInactiveAccountsJob } from "./utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "./utils/onboarding-emails";
 import { setupDockerContainerLogsWebSocketServer } from "./wss/docker-container-logs";
@@ -48,6 +48,7 @@ void app.prepare().then(async () => {
 	try {
 		console.log("Running DokployVersion: ", packageInfo.version);
 		const server = http.createServer((req, res) => {
+			auditHttpRequest(req, res);
 			handle(req, res);
 		});
 
@@ -67,12 +68,7 @@ void app.prepare().then(async () => {
 		if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
 			createDefaultMiddlewares();
 			await initializeNetwork();
-			await restoreInterruptedTraefik().catch((error) => {
-				console.error("Failed to restore Traefik:", error);
-			});
-			await startTraefikAfterFailedBoot().catch((error) => {
-				console.error("Failed to start Traefik:", error);
-			});
+			reloadTraefikDynamicConfig();
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();
@@ -83,6 +79,13 @@ void app.prepare().then(async () => {
 		if (IS_CLOUD) {
 			initOnboardingEmailJobs();
 			initInactiveAccountsJob();
+		}
+
+		if (IS_CLOUD) {
+			const { initCloudServerCrons } = await import(
+				"./utils/cloud-server-billing"
+			);
+			initCloudServerCrons();
 		}
 
 		if (!IS_CLOUD) {

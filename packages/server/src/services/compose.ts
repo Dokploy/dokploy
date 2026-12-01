@@ -48,6 +48,7 @@ import {
 } from "./deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import { validUniqueServerAppName } from "./project";
+import { loginOrganizationRegistries } from "./registry";
 
 export type Compose = typeof compose.$inferSelect;
 
@@ -302,6 +303,11 @@ export const deployCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(entity);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
@@ -418,6 +424,11 @@ export const rebuildCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(compose);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;

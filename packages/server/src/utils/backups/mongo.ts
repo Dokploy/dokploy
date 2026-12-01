@@ -25,7 +25,11 @@ export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(backup.customName, "bson.gz");
+	const backupFileName = getBackupFileName(
+		backup.customName,
+		"bson.gz",
+		backup.appName,
+	);
 	const bucketDestination = `${appName}/${normalizeS3Path(prefix)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
