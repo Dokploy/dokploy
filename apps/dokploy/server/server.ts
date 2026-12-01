@@ -98,7 +98,6 @@ const started = app.prepare().then(async () => {
 	}
 });
 
-// Next.js only logs unhandled rejections, so a failed start would hang until the healthcheck kills it
 started.catch((error) => {
 	console.error("Failed to start the Dokploy server", error);
 	process.exit(1);
