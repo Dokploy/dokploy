@@ -44,7 +44,7 @@ if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
 
 const app = next({ dev, turbopack: process.env.TURBOPACK === "1" });
 const handle = app.getRequestHandler();
-void app.prepare().then(async () => {
+const started = app.prepare().then(async () => {
 	try {
 		console.log("Running DokployVersion: ", packageInfo.version);
 		const server = http.createServer((req, res) => {
@@ -96,4 +96,10 @@ void app.prepare().then(async () => {
 	} catch (e) {
 		console.error("Main Server Error", e);
 	}
+});
+
+// Next.js only logs unhandled rejections, so a failed start would hang until the healthcheck kills it
+started.catch((error) => {
+	console.error("Failed to start the Dokploy server", error);
+	process.exit(1);
 });
