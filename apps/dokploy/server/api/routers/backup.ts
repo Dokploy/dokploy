@@ -657,15 +657,23 @@ export const backupRouter = createTRPCRouter({
 			const queue: string[] = [];
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
-			const assertBackupFileInService = (...folders: string[]) => {
-				const parts = input.backupFile.split("/");
+			const assertBackupFileInService = (
+				backups: { prefix: string }[],
+				...folders: string[]
+			) => {
+				const dir = input.backupFile.slice(
+					0,
+					input.backupFile.lastIndexOf("/") + 1,
+				);
+				const prefixes = ["", ...backups.map((b) => normalizeS3Path(b.prefix))];
 				if (
-					parts.includes("..") ||
-					// <service>/<file> or <prefix>/<service>/<file>
-					!folders.some(
-						(folder) =>
-							input.backupFile.startsWith(`${folder}/`) ||
-							parts.at(-2) === folder,
+					input.backupFile.split("/").includes("..") ||
+					// <service>/, <prefix>/<service>/ or the older <service>/<prefix>/
+					!folders.some((folder) =>
+						prefixes.some(
+							(prefix) =>
+								dir === `${prefix}${folder}/` || dir === `${folder}/${prefix}`,
+						),
 					)
 				) {
 					throw new TRPCError({
@@ -678,23 +686,23 @@ export const backupRouter = createTRPCRouter({
 				if (input.backupType === "database") {
 					if (input.databaseType === "postgres") {
 						const postgres = await findPostgresById(input.databaseId);
-						assertBackupFileInService(postgres.appName);
+						assertBackupFileInService(postgres.backups, postgres.appName);
 						await restorePostgresBackup(postgres, destination, input, onLog);
 					} else if (input.databaseType === "mysql") {
 						const mysql = await findMySqlById(input.databaseId);
-						assertBackupFileInService(mysql.appName);
+						assertBackupFileInService(mysql.backups, mysql.appName);
 						await restoreMySqlBackup(mysql, destination, input, onLog);
 					} else if (input.databaseType === "mariadb") {
 						const mariadb = await findMariadbById(input.databaseId);
-						assertBackupFileInService(mariadb.appName);
+						assertBackupFileInService(mariadb.backups, mariadb.appName);
 						await restoreMariadbBackup(mariadb, destination, input, onLog);
 					} else if (input.databaseType === "mongo") {
 						const mongo = await findMongoById(input.databaseId);
-						assertBackupFileInService(mongo.appName);
+						assertBackupFileInService(mongo.backups, mongo.appName);
 						await restoreMongoBackup(mongo, destination, input, onLog);
 					} else if (input.databaseType === "libsql") {
 						const libsql = await findLibsqlById(input.databaseId);
-						assertBackupFileInService(libsql.appName);
+						assertBackupFileInService(libsql.backups, libsql.appName);
 						await restoreLibsqlBackup(libsql, destination, input, onLog);
 					} else if (input.databaseType === "web-server") {
 						await restoreWebServerBackup(destination, input.backupFile, onLog);
@@ -703,6 +711,7 @@ export const backupRouter = createTRPCRouter({
 					const compose = await findComposeById(input.databaseId);
 					const serviceName = input.metadata?.serviceName;
 					assertBackupFileInService(
+						compose.backups,
 						compose.appName,
 						...(serviceName ? [`${compose.appName}_${serviceName}`] : []),
 					);

@@ -47,9 +47,11 @@ vi.mock("@dokploy/server/utils/backups/compose", () => ({
 	runComposeBackup: vi.fn(),
 }));
 
-vi.mock("@dokploy/server/utils/backups/utils", () => ({
+vi.mock("@dokploy/server/utils/backups/utils", async (importOriginal) => ({
 	getS3Credentials: vi.fn(),
-	normalizeS3Path: vi.fn(),
+	normalizeS3Path: (
+		await importOriginal<typeof import("@dokploy/server/utils/backups/utils")>()
+	).normalizeS3Path,
 }));
 
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
@@ -136,6 +138,7 @@ describe("backup endpoints scope destinations to the active organization", () =>
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
+			backups: [],
 		});
 	});
 
@@ -219,6 +222,7 @@ describe("restore access by role", () => {
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
+			backups: [{ prefix: "dokploy/server1" }],
 		});
 	});
 
@@ -259,23 +263,30 @@ describe("restore access by role", () => {
 		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
 	});
 
-	it("restores a backup stored under a custom prefix", async () => {
+	it.each([
+		"dokploy/server1/app/2024.sql.gz",
+		"app/dokploy/server1/2024.sql.gz",
+	])("restores its own backup from %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
 			...restoreInput,
 			destinationId: "dest-a",
-			backupFile: "dokploy/server1/app/2024.sql.gz",
+			backupFile,
 		});
 		await drain(stream);
 		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
 	});
 
-	it("rejects another service's backup under the same prefix", async () => {
+	it.each([
+		"dokploy/server1/other-app/2024.sql.gz",
+		"other-app/app/2024.sql.gz",
+		"app/other-app/2024.sql.gz",
+	])("rejects another service's backup at %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
 			...restoreInput,
 			destinationId: "dest-a",
-			backupFile: "dokploy/server1/other-app/2024.sql.gz",
+			backupFile,
 		});
 		const logs: string[] = [];
 		for await (const log of stream as AsyncIterable<string>) logs.push(log);
