@@ -266,7 +266,7 @@ const findDomainServerId = async (domainId: string) => {
 };
 
 const isTraefikRunning = async (serverId: string | null) => {
-	const command = `docker ps -q --filter status=running --filter name=^${TRAEFIK}`;
+	const command = `docker ps -q --filter status=running --filter name=^${TRAEFIK}$`;
 	const { stdout } = serverId
 		? await execAsyncRemote(serverId, command)
 		: await execAsync(command);
