@@ -36,6 +36,8 @@ import {
 	HealthCheckSwarmSchema,
 	type LabelsSwarm,
 	LabelsSwarmSchema,
+	type LogDriverSwarm,
+	LogDriverSwarmSchema,
 	type NetworkSwarm,
 	NetworkSwarmSchema,
 	type PlacementSwarm,
@@ -198,6 +200,7 @@ export const applications = pgTable("application", {
 	networkSwarm: json("networkSwarm").$type<NetworkSwarm[]>(),
 	stopGracePeriodSwarm: bigint("stopGracePeriodSwarm", { mode: "number" }),
 	endpointSpecSwarm: json("endpointSpecSwarm").$type<EndpointSpecSwarm>(),
+	logDriverSwarm: json("logDriverSwarm").$type<LogDriverSwarm>(),
 	ulimitsSwarm: json("ulimitsSwarm").$type<UlimitsSwarm>(),
 	//
 	replicas: integer("replicas").default(1).notNull(),
@@ -407,6 +410,7 @@ const createSchema = createInsertSchema(applications, {
 	cleanCache: z.boolean().optional(),
 	stopGracePeriodSwarm: z.number().nullable(),
 	endpointSpecSwarm: EndpointSpecSwarmSchema.nullable(),
+	logDriverSwarm: LogDriverSwarmSchema.nullable(),
 	ulimitsSwarm: UlimitsSwarmSchema.nullable(),
 	enableSubmodules: z.boolean().optional(),
 	icon: z

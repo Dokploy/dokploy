@@ -1,6 +1,7 @@
 export { EndpointSpecForm } from "./endpoint-spec-form";
 export { HealthCheckForm } from "./health-check-form";
 export { LabelsForm } from "./labels-form";
+export { LogDriverForm } from "./log-driver-form";
 export { ModeForm } from "./mode-form";
 export { NetworkForm } from "./network-form";
 export { PlacementForm } from "./placement-form";

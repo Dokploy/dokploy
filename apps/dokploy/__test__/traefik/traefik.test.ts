@@ -27,6 +27,7 @@ const baseApp: ApplicationNested = {
 	cleanCache: false,
 	applicationStatus: "done",
 	endpointSpecSwarm: null,
+	logDriverSwarm: null,
 	appName: "",
 	autoDeploy: true,
 	enableSubmodules: false,
