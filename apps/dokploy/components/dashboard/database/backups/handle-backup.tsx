@@ -628,8 +628,8 @@ export const HandleBackup = ({
 												<Input placeholder={"dokploy/"} {...field} />
 											</FormControl>
 											<FormDescription>
-												Use if you want to back up in a specific path of your
-												destination/bucket
+												Path in your bucket where backups are stored. Each
+												service gets its own folder inside it.
 											</FormDescription>
 
 											<FormMessage />

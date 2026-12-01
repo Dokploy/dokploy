@@ -12,15 +12,15 @@ import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
 	getBackupFileName,
+	getBackupFolder,
 	getS3Credentials,
-	normalizeS3Path,
 } from "./utils";
 
 export const runPostgresBackup = async (
 	postgres: Postgres,
 	backup: BackupSchedule,
 ) => {
-	const { name, environmentId, appName } = postgres;
+	const { name, environmentId } = postgres;
 	const environment = await findEnvironmentById(environmentId);
 	const project = await findProjectById(environment.projectId);
 	const destination = await findDestinationByIdForOrganization(
@@ -33,13 +33,12 @@ export const runPostgresBackup = async (
 		title: "Initializing Backup",
 		description: "Initializing Backup",
 	});
-	const { prefix } = backup;
 	const backupFileName = getBackupFileName(
 		backup.customName,
 		"sql.gz",
 		backup.appName,
 	);
-	const bucketDestination = `${appName}/${normalizeS3Path(prefix)}${backupFileName}`;
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneFlags = getS3Credentials(destination);
 		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
