@@ -15,14 +15,49 @@ import {
 	parseTerminalSize,
 } from "./utils";
 
-const primeAttachLogs = (containerId: string, tail: string): Promise<string> =>
+const ATTACH_LOG_TIMEOUT_MS = 5000;
+
+export const primeAttachLogs = (
+	containerId: string,
+	tail: string,
+	signal: AbortSignal,
+	timeoutMs = ATTACH_LOG_TIMEOUT_MS,
+): Promise<string> =>
 	new Promise((resolve) => {
-		execFile(
+		if (signal.aborted) {
+			resolve("");
+			return;
+		}
+		let settled = false;
+		let child: ReturnType<typeof execFile> | undefined;
+		const finish = (output: string) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			signal.removeEventListener("abort", onAbort);
+			resolve(output);
+		};
+		const onAbort = () => {
+			child?.kill?.();
+			finish("");
+		};
+		const timer = setTimeout(() => {
+			child?.kill?.();
+			finish("");
+		}, timeoutMs);
+		signal.addEventListener("abort", onAbort, { once: true });
+
+		child = execFile(
 			"docker",
 			["logs", "--tail", tail, containerId],
-			{ encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
+			{
+				encoding: "utf8",
+				maxBuffer: 2 * 1024 * 1024,
+				timeout: timeoutMs,
+				signal,
+			},
 			(_err, stdout, stderr) => {
-				resolve(`${stdout || ""}${stderr || ""}`);
+				finish(`${stdout || ""}${stderr || ""}`);
 			},
 		);
 	});
@@ -210,14 +245,20 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					return;
 				}
 				let closed = false;
+				const attachLogAbort = new AbortController();
 				let ptyProcess: ReturnType<typeof spawn> | null = null;
 				ws.once("close", () => {
 					closed = true;
+					attachLogAbort.abort();
 					ptyProcess?.kill();
 				});
 
 				if (isAttach && Number.parseInt(tail, 10) > 0) {
-					const recentLogs = await primeAttachLogs(containerId, tail);
+					const recentLogs = await primeAttachLogs(
+						containerId,
+						tail,
+						attachLogAbort.signal,
+					);
 					if (closed || ws.readyState !== ws.OPEN) {
 						return;
 					}

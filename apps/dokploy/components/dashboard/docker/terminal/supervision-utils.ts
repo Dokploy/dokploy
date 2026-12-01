@@ -1,5 +1,7 @@
 export type TerminalConnectionWay = "bash" | "sh" | "attach";
 
+export const CRASH_LOOP_WINDOW_MS = 60_000;
+
 export interface ContainerInspectSummary {
 	status: string;
 	running: boolean;
@@ -11,6 +13,7 @@ export interface ContainerInspectSummary {
 	openStdin: boolean | null;
 	tty: boolean | null;
 	crashLooping: boolean;
+	startedAtMs: number | null;
 }
 
 export const resolveDefaultTerminalWay = (
@@ -22,6 +25,26 @@ export const resolveDefaultTerminalWay = (
 		return "attach";
 	}
 	return "bash";
+};
+
+/**
+ * Returns milliseconds remaining until a running container's crash-loop grace
+ * window clears, or null if time passing alone will not change crashLooping.
+ */
+export const getCrashLoopExpiryDelayMs = (
+	supervision: ContainerInspectSummary | null | undefined,
+	nowMs = Date.now(),
+): number | null => {
+	if (
+		!supervision?.running ||
+		supervision.restarting ||
+		supervision.restartCount < 3 ||
+		supervision.startedAtMs === null
+	) {
+		return null;
+	}
+	const remaining = CRASH_LOOP_WINDOW_MS - (nowMs - supervision.startedAtMs);
+	return remaining > 0 ? remaining : null;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -55,12 +78,14 @@ export const deriveSupervisionState = (
 			? inspect.RestartCount
 			: 0;
 	const exitCode = typeof state.ExitCode === "number" ? state.ExitCode : null;
-	const startedMs =
+	const parsedStart =
 		typeof state.StartedAt === "string"
 			? Date.parse(state.StartedAt)
 			: Number.NaN;
-	const uptimeSeconds =
-		running && startedMs > 0 ? Math.max(0, (nowMs - startedMs) / 1000) : 0;
+	const startedAtMs =
+		Number.isFinite(parsedStart) && parsedStart > 0 ? parsedStart : null;
+	const uptimeMs =
+		running && startedAtMs !== null ? Math.max(0, nowMs - startedAtMs) : 0;
 
 	return {
 		status,
@@ -74,6 +99,8 @@ export const deriveSupervisionState = (
 		openStdin: typeof config.OpenStdin === "boolean" ? config.OpenStdin : null,
 		tty: typeof config.Tty === "boolean" ? config.Tty : null,
 		crashLooping:
-			restarting || (restartCount >= 3 && (!running || uptimeSeconds < 60)),
+			restarting ||
+			(restartCount >= 3 && (!running || uptimeMs < CRASH_LOOP_WINDOW_MS)),
+		startedAtMs,
 	};
 };

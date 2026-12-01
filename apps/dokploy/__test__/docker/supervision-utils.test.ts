@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	deriveSupervisionState,
+	getCrashLoopExpiryDelayMs,
 	resolveDefaultTerminalWay,
 } from "@/components/dashboard/docker/terminal/supervision-utils";
 
@@ -36,6 +37,7 @@ describe("deriveSupervisionState", () => {
 			openStdin: true,
 			tty: true,
 			crashLooping: false,
+			startedAtMs: Date.parse("2026-11-30T11:50:00.000Z"),
 		});
 	});
 
@@ -144,5 +146,35 @@ describe("deriveSupervisionState", () => {
 		expect(resolveDefaultTerminalWay(interactive)).toBe("attach");
 		expect(resolveDefaultTerminalWay(standard)).toBe("bash");
 		expect(resolveDefaultTerminalWay(null)).toBe("bash");
+	});
+
+	it("computes remaining delay until crash-loop window clears", () => {
+		const recent = deriveSupervisionState(
+			{
+				RestartCount: 3,
+				State: {
+					Status: "running",
+					Running: true,
+					Restarting: false,
+					StartedAt: "2026-11-30T11:59:30.000Z",
+				},
+			},
+			now,
+		);
+		expect(getCrashLoopExpiryDelayMs(recent, now)).toBe(30_000);
+		expect(getCrashLoopExpiryDelayMs(recent, now + 30_000)).toBeNull();
+
+		const lowRestarts = deriveSupervisionState(
+			{
+				RestartCount: 2,
+				State: {
+					Status: "running",
+					Running: true,
+					StartedAt: "2026-11-30T11:59:30.000Z",
+				},
+			},
+			now,
+		);
+		expect(getCrashLoopExpiryDelayMs(lowRestarts, now)).toBeNull();
 	});
 });
