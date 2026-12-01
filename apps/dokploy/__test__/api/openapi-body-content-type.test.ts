@@ -1,9 +1,11 @@
+import { Readable } from "node:stream";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	validateRequest: vi.fn(),
 	openApiHandler: vi.fn(),
+	parsedBody: undefined as unknown,
 }));
 
 vi.mock("@dokploy/server", () => ({
@@ -14,13 +16,18 @@ vi.mock("@dokploy/server", () => ({
 	validateRequest: mocks.validateRequest,
 }));
 
-vi.mock("@dokploy/trpc-openapi", () => ({
-	createOpenApiNextHandler: vi.fn(() => mocks.openApiHandler),
-}));
+vi.mock("@dokploy/trpc-openapi", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@dokploy/trpc-openapi")>();
+	return {
+		...actual,
+		createOpenApiNextHandler: vi.fn(() => mocks.openApiHandler),
+	};
+});
 
 vi.mock("@/server/api/root", () => ({ appRouter: {} }));
 vi.mock("@/server/api/trpc", () => ({ createTRPCContext: vi.fn() }));
 
+import { getBody } from "@dokploy/trpc-openapi";
 import handler from "@/pages/api/[...trpc]";
 
 const createRequest = (headers: Record<string, string> = {}) =>
@@ -29,6 +36,18 @@ const createRequest = (headers: Record<string, string> = {}) =>
 		method: "POST",
 		headers,
 	}) as unknown as NextApiRequest;
+
+const createStreamingRequest = (contentType: string, payload: string) => {
+	const stream = Readable.from([Buffer.from(payload)]);
+	return Object.assign(stream, {
+		url: "/api/application.stop",
+		method: "POST",
+		headers: {
+			"content-type": contentType,
+			"content-length": String(Buffer.byteLength(payload)),
+		},
+	}) as unknown as NextApiRequest;
+};
 
 const createResponse = () => {
 	const res = {
@@ -54,6 +73,7 @@ const contentTypeForwardedOnLastCall = () => {
 describe("OpenAPI body content type", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.parsedBody = undefined;
 		mocks.validateRequest.mockResolvedValue({ session: {}, user: {} });
 	});
 
@@ -105,5 +125,36 @@ describe("OpenAPI body content type", () => {
 	it("does not add a content type when the request has none", async () => {
 		await handler(createRequest(), createResponse());
 		expect(contentTypeForwardedOnLastCall()).toBeUndefined();
+	});
+});
+
+describe("body parsing with a charset parameter", () => {
+	const payload = JSON.stringify({ applicationId: "app-1" });
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.parsedBody = undefined;
+		mocks.validateRequest.mockResolvedValue({ session: {}, user: {} });
+	});
+
+	it("getBody drops the body while the charset parameter is present", async () => {
+		const body = await getBody(
+			createStreamingRequest("application/json; charset=utf-8", payload),
+		);
+
+		expect(body).toBeUndefined();
+	});
+
+	it("the handler hands a request to the parser that still yields the body", async () => {
+		mocks.openApiHandler.mockImplementation(async (req: NextApiRequest) => {
+			mocks.parsedBody = await getBody(req);
+		});
+
+		await handler(
+			createStreamingRequest("application/json; charset=utf-8", payload),
+			createResponse(),
+		);
+
+		expect(mocks.parsedBody).toEqual({ applicationId: "app-1" });
 	});
 });
