@@ -143,6 +143,14 @@ export const hasActiveCloudServers = async (organizationId: string) => {
 	return !!record;
 };
 
+export const hasCloudServers = async (organizationId: string) => {
+	const record = await db.query.cloudServer.findFirst({
+		where: eq(cloudServer.organizationId, organizationId),
+		columns: { cloudServerId: true },
+	});
+	return !!record;
+};
+
 export const findCloudServerByServerId = async (serverId: string) => {
 	return db.query.cloudServer.findFirst({
 		where: eq(cloudServer.serverId, serverId),
@@ -299,12 +307,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const randomSuffix = customAlphabet("abcdefghijklmnopqrstuvwxyz0123456789", 6);
 
-// DO only accepts letters, digits, dashes and periods in droplet, firewall and VPC names.
 const organizationNamePrefix = (organizationId: string) =>
 	`dokploy-${organizationId.replace(/[^a-zA-Z0-9-]/g, "-")}`;
 
-export const buildCloudServerHostname = (organizationId: string) =>
-	`${organizationNamePrefix(organizationId)}-${randomSuffix()}`;
+export const buildCloudServerHostname = (zone: string, planId: string) =>
+	`dokploy-${zone}-${planId}-${randomSuffix()}`;
 
 const createOrgVpc = async (organizationId: string, zone: string) => {
 	await ensureDigitalOceanDefaultVpc(zone);
@@ -314,8 +321,6 @@ const createOrgVpc = async (organizationId: string, zone: string) => {
 	});
 };
 
-// Purchases take turns here: DO gives VPCs created at the same moment the same range and
-// rejects all but one, and two servers of one organization would each create their own VPC.
 const assignOrgVpc = (
 	cloudServerId: string,
 	organizationId: string,

@@ -90,6 +90,14 @@ export const findServersByUserId = async (userId: string) => {
 	return servers;
 };
 
+export const hasServers = async (organizationId: string) => {
+	const record = await db.query.server.findFirst({
+		where: eq(server.organizationId, organizationId),
+		columns: { serverId: true },
+	});
+	return !!record;
+};
+
 export const findPlanServersByUserId = async (userId: string) => {
 	const orgs = await db.query.organization.findMany({
 		where: eq(organization.ownerId, userId),

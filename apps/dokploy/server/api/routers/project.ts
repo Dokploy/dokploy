@@ -73,7 +73,7 @@ import {
 	projects,
 	redis,
 } from "@/server/db/schema";
-import { getBillingStatus } from "@/server/utils/billing";
+import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
 
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -695,6 +695,12 @@ export const projectRouter = createTRPCRouter({
 				(isFreshAccount || isMidOnboarding),
 			onboardingStep: currentUser.onboardingStep,
 			projectCount,
+			requiresPlan: !(await hasPlanAccess(
+				ctx.user.ownerId,
+				ctx.session.activeOrganizationId,
+			)),
+			canManageBilling: isOwner || ctx.user.role === "admin",
+			isOwner,
 			...billingStatus,
 		};
 	}),

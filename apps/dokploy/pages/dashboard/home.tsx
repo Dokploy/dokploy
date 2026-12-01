@@ -37,9 +37,9 @@ const Home = () => {
 
 	useEffect(() => {
 		if (showWizard === null && data) {
-			const show = isOnboardingActive() || data.shouldShowOnboarding;
-			setShowWizard(show);
-			if (show) markOnboardingActive();
+			const onboarding = isOnboardingActive() || data.shouldShowOnboarding;
+			setShowWizard(onboarding || data.requiresPlan);
+			if (onboarding) markOnboardingActive();
 		}
 	}, [data, showWizard]);
 
@@ -49,7 +49,9 @@ const Home = () => {
 			? router.query.onboarding
 			: null;
 	useEffect(() => {
-		if (!linkedStep || !needsServer || !data) return;
+		// Back from a cloud server checkout the server already exists while it is set up.
+		if (!linkedStep || !data || (!needsServer && linkedStep !== "cloud"))
+			return;
 		setWizardStep(
 			isOnboardingScreen(linkedStep)
 				? linkedStep

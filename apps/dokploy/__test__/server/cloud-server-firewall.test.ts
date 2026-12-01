@@ -279,8 +279,8 @@ describe("cloud server firewall", () => {
 	describe("hostname", () => {
 		it("only uses characters DO accepts in firewall and droplet names", () => {
 			for (let i = 0; i < 2000; i++) {
-				expect(buildCloudServerHostname("N7cQ83ecdyLqC-wO_kkdm")).toMatch(
-					/^dokploy-N7cQ83ecdyLqC-wO-kkdm-[a-z0-9]{6}$/,
+				expect(buildCloudServerHostname("nyc3", "starter")).toMatch(
+					/^dokploy-nyc3-starter-[a-z0-9]{6}$/,
 				);
 			}
 		});

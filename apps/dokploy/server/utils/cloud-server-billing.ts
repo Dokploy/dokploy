@@ -101,6 +101,7 @@ export const createCloudServerCheckout = async (params: {
 	plan: DokployPlan;
 	zone: string;
 	regionName: string;
+	fromOnboarding?: boolean;
 }) => {
 	const stripe = getStripeClient();
 	const customer = await getOrCreateStripeCustomer(params.ownerId, stripe);
@@ -137,8 +138,12 @@ export const createCloudServerCheckout = async (params: {
 		tax_id_collection: { enabled: true },
 		expires_at:
 			Math.floor(Date.now() / 1000) + CHECKOUT_EXPIRATION_MINUTES * 60,
-		success_url: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=success`,
-		cancel_url: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=cancelled`,
+		success_url: params.fromOnboarding
+			? `${WEBSITE_URL}/dashboard/home?onboarding=cloud`
+			: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=success`,
+		cancel_url: params.fromOnboarding
+			? `${WEBSITE_URL}/dashboard/home?onboarding=plan`
+			: `${WEBSITE_URL}/dashboard/settings/cloud-servers?checkout=cancelled`,
 	});
 };
 
@@ -316,7 +321,7 @@ const handleCheckoutCompleted = async (
 		organizationId,
 		plan: plan.id,
 		zone,
-		hostname: buildCloudServerHostname(organizationId),
+		hostname: buildCloudServerHostname(zone, plan.id),
 		status: "provisioning",
 		stripeSubscriptionId: subscriptionId,
 		stripeCheckoutSessionId: session.id,

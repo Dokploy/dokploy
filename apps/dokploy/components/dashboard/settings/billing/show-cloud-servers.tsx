@@ -152,7 +152,7 @@ const REGION_FLAGS: Record<string, FlagComponent> = {
 	US,
 };
 
-function RegionLabel({
+export function RegionLabel({
 	countryCode,
 	name,
 }: {
@@ -213,7 +213,7 @@ function PlanSpecs({
 }
 
 const UNPAID_GRACE_DAYS = 2;
-const EXTRA_BANDWIDTH_PRICE = "$0.03";
+export const EXTRA_BANDWIDTH_PRICE = "$0.03";
 
 function formatPrice(priceCents: number) {
 	return `$${(priceCents / 100).toFixed(2)}/mo`;

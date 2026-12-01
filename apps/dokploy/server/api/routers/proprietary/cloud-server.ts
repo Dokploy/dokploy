@@ -93,7 +93,11 @@ export const cloudServerRouter = createTRPCRouter({
 		}),
 
 	purchase: ownerProcedure
-		.input(apiCreateCloudServer)
+		.input(
+			apiCreateCloudServer.extend({
+				fromOnboarding: z.boolean().default(false),
+			}),
+		)
 		.mutation(async ({ input, ctx }) => {
 			if (!IS_CLOUD) {
 				throw new TRPCError({
@@ -124,6 +128,7 @@ export const cloudServerRouter = createTRPCRouter({
 				plan,
 				zone: input.zone,
 				regionName: region.description,
+				fromOnboarding: input.fromOnboarding,
 			});
 			if (!session.url) throw new Error("Stripe did not return a URL");
 			return { url: session.url };
