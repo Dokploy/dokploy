@@ -1,4 +1,3 @@
-import { OpenPanelComponent } from "@openpanel/nextjs";
 import { useRouter } from "next/router";
 import Script from "next/script";
 import posthog from "posthog-js";
@@ -7,7 +6,7 @@ import { GTM_ID, pushToDataLayer } from "@/lib/analytics";
 import { api } from "@/utils/api";
 
 /**
- * Loads Google Tag Manager, the HubSpot marketing tag, and OpenPanel
+ * Loads Google Tag Manager, the HubSpot marketing tag, and PostHog
  * product analytics on the cloud version only, and translates tracking
  * query params appended by the auth/billing flows (?signup=...,
  * ?subscription=new) into dataLayer events.
@@ -44,14 +43,6 @@ export const Analytics = () => {
 	return (
 		<>
 			<PostHogTracking />
-			<OpenPanelComponent
-				apiUrl="https://openpanel.dokploy.com/api"
-				clientId="bf5a178b-7f28-4461-bf47-d63feff15922"
-				trackScreenViews={true}
-				trackOutgoingLinks={true}
-				trackAttributes={true}
-				globalProperties={{ site: "app" }}
-			/>
 			<Script id="analytics-init" strategy="afterInteractive">
 				{`
 					window.hsConversationsSettings = { loadImmediately: false };

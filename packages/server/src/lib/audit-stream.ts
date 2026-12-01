@@ -31,10 +31,11 @@ export interface AuditStreamEvent {
 }
 
 // Cloud only: these lines are shipped from the container stdout to ClickHouse by Vector.
-export const isAuditStreamEnabled = () => IS_CLOUD;
+export const isAuditStreamEnabled = () =>
+	IS_CLOUD && process.env.DISABLE_AUDIT_STREAM !== "true";
 
 export const emitAuditEvent = (event: AuditStreamEvent) => {
-	if (!IS_CLOUD) return;
+	if (!isAuditStreamEnabled()) return;
 	try {
 		process.stdout.write(
 			`${JSON.stringify({

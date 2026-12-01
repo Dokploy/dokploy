@@ -118,6 +118,7 @@ export type OnboardingScreen =
 	| "plan"
 	| "provider"
 	| "connect"
+	| "cloud"
 	| "deploy";
 
 export const isOnboardingScreen = (
@@ -127,4 +128,5 @@ export const isOnboardingScreen = (
 	value === "plan" ||
 	value === "provider" ||
 	value === "connect" ||
+	value === "cloud" ||
 	value === "deploy";
