@@ -121,6 +121,7 @@ export const createCloudServerCheckout = async (params: {
 		payment_method_types: ["card", "link"],
 		customer,
 		customer_update: { name: "auto", address: "auto" },
+		allow_promotion_codes: true,
 		line_items: [
 			{
 				quantity: 1,
