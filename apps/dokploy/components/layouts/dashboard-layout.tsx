@@ -7,6 +7,11 @@ import { ImpersonationBar } from "../dashboard/impersonation/impersonation-bar";
 import { useHubSpotChat } from "../shared/analytics";
 import Page from "./side";
 
+const PAGES_WITHOUT_PLAN = [
+	"/dashboard/settings/billing",
+	"/dashboard/settings/profile",
+];
+
 interface Props {
 	children: React.ReactNode;
 	metaName?: string;
@@ -31,7 +36,9 @@ export const DashboardLayout = ({ children, metaName }: Props) => {
 	const { data: onboardingStatus } = api.project.onboardingStatus.useQuery();
 	const shouldRedirectToOnboarding =
 		router.pathname !== "/dashboard/home" &&
-		onboardingStatus?.shouldShowOnboarding === true;
+		!PAGES_WITHOUT_PLAN.includes(router.pathname) &&
+		(onboardingStatus?.shouldShowOnboarding === true ||
+			onboardingStatus?.requiresPlan === true);
 
 	useEffect(() => {
 		if (shouldRedirectToOnboarding) {
