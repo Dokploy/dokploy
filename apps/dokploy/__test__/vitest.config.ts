@@ -2,10 +2,21 @@ import path from "node:path";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { defineConfig } from "vitest/config";
 
+// *.real.test.ts run Docker, git and builders for real and take minutes, so they get their own command.
+const realTests = "**/*.real.test.ts";
+const onlyRealTests = process.env.VITEST_REAL === "true";
+
 export default defineConfig({
 	test: {
-		include: ["__test__/**/*.test.ts"], // Incluir solo los archivos de test en el directorio __test__
-		exclude: ["**/node_modules/**", "**/dist/**", "**/.docker/**"],
+		include: onlyRealTests
+			? [`__test__/${realTests}`]
+			: ["__test__/**/*.test.ts"],
+		exclude: [
+			"**/node_modules/**",
+			"**/dist/**",
+			"**/.docker/**",
+			...(onlyRealTests ? [] : [realTests]),
+		],
 		pool: "forks",
 		setupFiles: [path.resolve(__dirname, "setup.ts")],
 	},
