@@ -50,6 +50,15 @@ export const restoreWebServerBackup = async (
 				`cd ${quote([tempDir])} && unzip ${quote([backupFile])} > /dev/null 2>&1`,
 			);
 
+			// The install directory is wiped below, so make sure the archive really
+			// has a filesystem before touching it.
+			const { stdout: hasFilesystem } = await execAsync(
+				`ls -d ${quote([`${tempDir}/filesystem`])} 2>/dev/null || true`,
+			);
+			if (!hasFilesystem.trim()) {
+				throw new Error("Backup does not contain a filesystem directory");
+			}
+
 			// Restore filesystem first
 			emit("Restoring filesystem...");
 			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
