@@ -405,18 +405,22 @@ const removeLocalhostRouter = (configFilePath: string) => {
 	try {
 		const config = parse(readFileSync(configFilePath, "utf8")) as FileConfig;
 		const routers = config?.http?.routers;
-		if (
-			!isDeepStrictEqual(routers?.[LOCALHOST_ROUTER_NAME], LOCALHOST_ROUTER)
-		) {
-			return;
-		}
-		delete routers?.[LOCALHOST_ROUTER_NAME];
+		const hasDefault = isDeepStrictEqual(
+			routers?.[LOCALHOST_ROUTER_NAME],
+			LOCALHOST_ROUTER,
+		);
+		if (hasDefault) delete routers?.[LOCALHOST_ROUTER_NAME];
 		// Traefik rejects an empty `routers: {}` and stops loading every file.
-		if (config.http && Object.keys(routers ?? {}).length === 0) {
-			delete config.http.routers;
-		}
+		// Also repairs installs where a previous release already wrote it.
+		const isEmpty = !!routers && Object.keys(routers).length === 0;
+		if (!hasDefault && !isEmpty) return;
+		if (isEmpty) delete config.http?.routers;
 		writeFileSync(configFilePath, stringify(config), "utf8");
-		console.log("Removed the default dokploy.docker.localhost router");
+		console.log(
+			hasDefault
+				? "Removed the default dokploy.docker.localhost router"
+				: "Removed an empty routers map from dokploy.yml",
+		);
 	} catch (error) {
 		console.error(
 			`Could not check ${configFilePath} for the default router`,
