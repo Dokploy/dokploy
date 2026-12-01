@@ -369,6 +369,9 @@ importers:
       octokit:
         specifier: 3.1.2
         version: 3.1.2
+      openapi-fetch:
+        specifier: 0.17.0
+        version: 0.17.0
       pino:
         specifier: 9.4.0
         version: 9.4.0
