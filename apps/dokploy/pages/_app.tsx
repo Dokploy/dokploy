@@ -1,4 +1,5 @@
 import "@/styles/globals.css";
+import "@/lib/patch-dom-for-translation";
 
 import type { NextPage } from "next";
 import type { AppProps } from "next/app";
@@ -8,6 +9,7 @@ import NextTopLoader from "nextjs-toploader";
 import type { ReactElement, ReactNode } from "react";
 import { SearchCommand } from "@/components/dashboard/search-command";
 import { Analytics } from "@/components/shared/analytics";
+import { SensitiveActionDialog } from "@/components/shared/sensitive-action-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api } from "@/utils/api";
@@ -50,6 +52,7 @@ const MyApp = ({
 					<Analytics />
 					<Toaster richColors />
 					<SearchCommand />
+					<SensitiveActionDialog />
 					{getLayout(<Component {...pageProps} />)}
 				</ThemeProvider>
 			</TooltipProvider>

@@ -6,6 +6,7 @@ import {
 	organization,
 	server,
 } from "@dokploy/server/db/schema";
+import { isNotCloudServer } from "@dokploy/server/services/cloud-server";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { TRPCError } from "@trpc/server";
@@ -87,6 +88,25 @@ export const findServersByUserId = async (userId: string) => {
 	const servers = orgs.flatMap((org) => org.servers);
 
 	return servers;
+};
+
+export const hasServers = async (organizationId: string) => {
+	const record = await db.query.server.findFirst({
+		where: eq(server.organizationId, organizationId),
+		columns: { serverId: true },
+	});
+	return !!record;
+};
+
+export const findPlanServersByUserId = async (userId: string) => {
+	const orgs = await db.query.organization.findMany({
+		where: eq(organization.ownerId, userId),
+		with: {
+			servers: { where: isNotCloudServer() },
+		},
+	});
+
+	return orgs.flatMap((org) => org.servers);
 };
 
 export const findServersByOrganizationForVectorAgent = async (
@@ -274,6 +294,20 @@ export const updateServerById = async (
 export const getAllServers = async () => {
 	const servers = await db.query.server.findMany();
 	return servers;
+};
+
+export const findServerInOrganization = async (
+	serverId: string,
+	organizationId: string,
+) => {
+	const currentServer = await findServerById(serverId);
+	if (currentServer.organizationId !== organizationId) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You are not authorized to access this server",
+		});
+	}
+	return currentServer;
 };
 
 export const getAccessibleServerIds = async (session: {

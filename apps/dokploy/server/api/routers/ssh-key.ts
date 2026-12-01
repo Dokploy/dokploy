@@ -6,11 +6,14 @@ import {
 	updateSSHKeyById,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cloudServer } from "@dokploy/server/db/schema/cloud-server";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -25,6 +28,7 @@ import {
 
 export const sshRouter = createTRPCRouter({
 	create: withPermission("sshKeys", "create")
+		.use(requireSensitiveVerification)
 		.input(apiCreateSshKey)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -46,6 +50,7 @@ export const sshRouter = createTRPCRouter({
 			}
 		}),
 	remove: withPermission("sshKeys", "delete")
+		.use(requireSensitiveVerification)
 		.input(apiRemoveSshKey)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -54,6 +59,17 @@ export const sshRouter = createTRPCRouter({
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not allowed to delete this SSH key",
+					});
+				}
+
+				const linkedCloudServer = await db.query.cloudServer.findFirst({
+					where: eq(cloudServer.sshKeyId, input.sshKeyId),
+				});
+				if (linkedCloudServer) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"This SSH key is used by a cloud server and cannot be deleted.",
 					});
 				}
 
@@ -79,7 +95,11 @@ export const sshRouter = createTRPCRouter({
 					message: "You are not allowed to access this SSH key",
 				});
 			}
-			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+			// encryptedText falls back to the ciphertext when decryption fails
+			if (
+				(ctx.user.role !== "owner" && ctx.user.role !== "admin") ||
+				isEncrypted(sshKey.privateKey)
+			) {
 				return { ...sshKey, privateKey: "" };
 			}
 			return sshKey;
@@ -107,6 +127,7 @@ export const sshRouter = createTRPCRouter({
 			return await generateSSHKey(input.type);
 		}),
 	update: withPermission("sshKeys", "create")
+		.use(requireSensitiveVerification)
 		.input(apiUpdateSshKey)
 		.mutation(async ({ input, ctx }) => {
 			try {
