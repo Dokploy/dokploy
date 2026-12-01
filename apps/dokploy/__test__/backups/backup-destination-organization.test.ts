@@ -258,4 +258,30 @@ describe("restore access by role", () => {
 		await drain(stream);
 		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
 	});
+
+	it("restores a backup stored under a custom prefix", async () => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile: "dokploy/server1/app/2024.sql.gz",
+		});
+		await drain(stream);
+		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
+	});
+
+	it("rejects another service's backup under the same prefix", async () => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile: "dokploy/server1/other-app/2024.sql.gz",
+		});
+		const logs: string[] = [];
+		for await (const log of stream as AsyncIterable<string>) logs.push(log);
+		expect(logs).toContain(
+			"Error: Backup file does not belong to this service",
+		);
+		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
+	});
 });

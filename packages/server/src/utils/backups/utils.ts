@@ -339,5 +339,6 @@ const getServiceAppName = (backup: BackupSchedule) => {
 	);
 };
 
+// the prefix is the top folder, each service keeps its own folder inside it
 export const getBackupFolder = (backup: BackupSchedule) =>
-	`${getServiceAppName(backup)}/${normalizeS3Path(backup.prefix)}`;
+	`${normalizeS3Path(backup.prefix)}${getServiceAppName(backup)}/`;

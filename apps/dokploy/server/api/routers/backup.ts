@@ -658,9 +658,15 @@ export const backupRouter = createTRPCRouter({
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
 			const assertBackupFileInService = (...folders: string[]) => {
+				const parts = input.backupFile.split("/");
 				if (
-					input.backupFile.split("/").includes("..") ||
-					!folders.some((folder) => input.backupFile.startsWith(`${folder}/`))
+					parts.includes("..") ||
+					// <service>/<file> or <prefix>/<service>/<file>
+					!folders.some(
+						(folder) =>
+							input.backupFile.startsWith(`${folder}/`) ||
+							parts.at(-2) === folder,
+					)
 				) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",

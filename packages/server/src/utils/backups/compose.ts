@@ -12,18 +12,18 @@ import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
 	getBackupFileName,
+	getBackupFolder,
 	getS3Credentials,
-	normalizeS3Path,
 } from "./utils";
 
 export const runComposeBackup = async (
 	compose: Compose,
 	backup: BackupSchedule,
 ) => {
-	const { environmentId, name, appName } = compose;
+	const { environmentId, name } = compose;
 	const environment = await findEnvironmentById(environmentId);
 	const project = await findProjectById(environment.projectId);
-	const { prefix, databaseType, serviceName } = backup;
+	const { databaseType } = backup;
 	const destination = await findDestinationByIdForOrganization(
 		backup.destinationId,
 		project.organizationId,
@@ -33,8 +33,7 @@ export const runComposeBackup = async (
 		databaseType === "mongo" ? "bson.gz" : "sql.gz",
 		backup.appName,
 	);
-	const s3AppName = serviceName ? `${appName}_${serviceName}` : appName;
-	const bucketDestination = `${s3AppName}/${normalizeS3Path(prefix)}${backupFileName}`;
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "Compose Backup",
