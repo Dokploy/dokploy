@@ -50,6 +50,7 @@ vi.mock("@dokploy/server/db", () => {
 
 vi.mock("@dokploy/server/utils/process/execAsync", async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
+	execAsync: vi.fn(async () => ({ stdout: "", stderr: "" })),
 	execAsyncRemote: vi.fn(async (_serverId: string, command: string) => {
 		if (state.failRemote(command)) {
 			throw new Error("connect ECONNREFUSED");
