@@ -63,6 +63,10 @@ const started = app.prepare().then(async () => {
 			setupDockerStatsMonitoringSocketServer(server);
 		}
 
+		server.on("error", (error) => {
+			console.error("Dokploy server error", error);
+			process.exit(1);
+		});
 		server.listen(PORT, HOST);
 		console.log(`Server Started on: http://${HOST}:${PORT}`);
 		if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
