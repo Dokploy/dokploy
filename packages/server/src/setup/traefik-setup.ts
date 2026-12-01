@@ -411,6 +411,10 @@ const removeLocalhostRouter = (configFilePath: string) => {
 			return;
 		}
 		delete routers?.[LOCALHOST_ROUTER_NAME];
+		// Traefik rejects an empty `routers: {}` and stops loading every file.
+		if (config.http && Object.keys(routers ?? {}).length === 0) {
+			delete config.http.routers;
+		}
 		writeFileSync(configFilePath, stringify(config), "utf8");
 		console.log("Removed the default dokploy.docker.localhost router");
 	} catch (error) {
@@ -438,9 +442,10 @@ export const createDefaultServerTraefikConfig = () => {
 	const serviceURLDefault = `http://${appName}:${process.env.PORT || 3000}`;
 	const config: FileConfig = {
 		http: {
-			routers: isProduction
+			// No `routers: {}` in production: Traefik rejects an empty map.
+			...(isProduction
 				? {}
-				: { [LOCALHOST_ROUTER_NAME]: { ...LOCALHOST_ROUTER } },
+				: { routers: { [LOCALHOST_ROUTER_NAME]: { ...LOCALHOST_ROUTER } } }),
 			services: {
 				[`${appName}-service-app`]: {
 					loadBalancer: {
