@@ -47,11 +47,9 @@ vi.mock("@dokploy/server/utils/backups/compose", () => ({
 	runComposeBackup: vi.fn(),
 }));
 
-vi.mock("@dokploy/server/utils/backups/utils", async (importOriginal) => ({
+vi.mock("@dokploy/server/utils/backups/utils", () => ({
 	getS3Credentials: vi.fn(),
-	normalizeS3Path: (
-		await importOriginal<typeof import("@dokploy/server/utils/backups/utils")>()
-	).normalizeS3Path,
+	normalizeS3Path: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
@@ -222,7 +220,7 @@ describe("restore access by role", () => {
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
-			backups: [{ prefix: "dokploy/server1" }],
+			backups: [{ appName: "backup-a1" }],
 		});
 	});
 
@@ -264,8 +262,10 @@ describe("restore access by role", () => {
 	});
 
 	it.each([
-		"dokploy/server1/app/2024.sql.gz",
+		"dokploy/server1/app/backup-a1-2024.sql.gz",
+		"old-prefix/app/backup-a1-2024.sql.gz",
 		"app/dokploy/server1/2024.sql.gz",
+		"app/backup-deleted-2024.sql.gz",
 	])("restores its own backup from %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -278,9 +278,9 @@ describe("restore access by role", () => {
 	});
 
 	it.each([
-		"dokploy/server1/other-app/2024.sql.gz",
+		"dokploy/server1/other-app/backup-b1-2024.sql.gz",
 		"other-app/app/2024.sql.gz",
-		"app/other-app/2024.sql.gz",
+		"app/other-app/backup-b1-2024.sql.gz",
 	])("rejects another service's backup at %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({

@@ -658,22 +658,21 @@ export const backupRouter = createTRPCRouter({
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
 			const assertBackupFileInService = (
-				backups: { prefix: string }[],
+				backups: { appName: string }[],
 				...folders: string[]
 			) => {
-				const dir = input.backupFile.slice(
-					0,
-					input.backupFile.lastIndexOf("/") + 1,
-				);
-				const prefixes = ["", ...backups.map((b) => normalizeS3Path(b.prefix))];
+				const name = input.backupFile.split("/").at(-1) ?? "";
 				if (
 					input.backupFile.split("/").includes("..") ||
-					// <service>/, <prefix>/<service>/ or the older <service>/<prefix>/
-					!folders.some((folder) =>
-						prefixes.some(
-							(prefix) =>
-								dir === `${prefix}${folder}/` || dir === `${folder}/${prefix}`,
-						),
+					// new files start with their backup's appName, older ones sit in <service>/
+					!(
+						backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+						folders.some(
+							(folder) =>
+								input.backupFile.startsWith(`${folder}/`) &&
+								(input.backupFile === `${folder}/${name}` ||
+									!name.startsWith("backup-")),
+						)
 					)
 				) {
 					throw new TRPCError({
