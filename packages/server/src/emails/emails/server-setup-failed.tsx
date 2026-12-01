@@ -21,7 +21,6 @@ export type TemplateProps = {
 	body: string;
 	fix: string[];
 	returnUrl: string;
-	trialNotStarted: boolean;
 };
 
 export const ServerSetupFailedEmail = ({
@@ -34,7 +33,6 @@ export const ServerSetupFailedEmail = ({
 		"Run the same command again.",
 	],
 	returnUrl = "https://app.dokploy.com/dashboard/home",
-	trialNotStarted = true,
 }: TemplateProps) => {
 	return (
 		<Html>
@@ -45,7 +43,7 @@ export const ServerSetupFailedEmail = ({
 					<Container className="my-[40px] mx-auto max-w-[520px]">
 						<Section className="bg-[#09090b] rounded-t-xl px-[40px] py-[32px] text-center">
 							<Img
-								src="https://raw.githubusercontent.com/Dokploy/website/refs/heads/main/apps/docs/public/logo-dokploy-blackpng.png"
+								src="https://raw.githubusercontent.com/Dokploy/website/1305b14577d1516a79a2d121e54dc7406a6785d5/apps/docs/public/logo-dokploy-blackpng.png"
 								width="190"
 								height="120"
 								alt="Dokploy"
@@ -91,15 +89,6 @@ export const ServerSetupFailedEmail = ({
 									Back to server setup
 								</Button>
 							</Section>
-
-							{trialNotStarted && (
-								<Section className="bg-[#f0fdf4] border border-solid border-[#bbf7d0] rounded-lg px-[20px] py-[16px]">
-									<Text className="text-[#166534] text-[13px] leading-[20px] m-0">
-										Your 7-day trial hasn't started. It starts when your server
-										connects.
-									</Text>
-								</Section>
-							)}
 
 							<Hr className="border-[#e4e4e7] my-[24px]" />
 

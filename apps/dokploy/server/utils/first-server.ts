@@ -1,8 +1,4 @@
-import {
-	captureEvent,
-	findServersByUserId,
-	findUserById,
-} from "@dokploy/server";
+import { captureEvent } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import ServerSetupFailedEmail from "@dokploy/server/emails/emails/server-setup-failed";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
@@ -11,11 +7,7 @@ import { and, eq, lt, or, sql } from "drizzle-orm";
 import { Client } from "ssh2";
 import { CONNECT_FAILURES, type ConnectFailKind } from "@/lib/onboarding";
 import { user } from "@/server/db/schema";
-import {
-	getBillingStatus,
-	startTrial,
-	TRIAL_DURATION_DAYS,
-} from "@/server/utils/billing";
+import { canOwnerCreateMoreServers } from "@/server/utils/connect-server";
 import { WEBSITE_URL } from "@/server/utils/stripe";
 
 // Below the advertised 2 GB / 30 GB because providers report less than the
@@ -106,44 +98,6 @@ export const checkServerRequirements = async (
 	return null;
 };
 
-// The trial starts here, when the first server is reachable, instead of at
-// signup. Returns false when the account has no free server slot.
-export const ensureServerSlot = async (
-	ownerId: string,
-	organizationId: string,
-) => {
-	const owner = await findUserById(ownerId);
-	const servers = await findServersByUserId(owner.id);
-	if (servers.length < owner.serversQuantity) return true;
-
-	const billingStatus = await getBillingStatus(owner.id);
-	if (billingStatus.hasActiveAccess || billingStatus.hasUsedTrial) {
-		return false;
-	}
-
-	await startTrial(owner.id, "hobby");
-	void captureEvent({
-		distinctId: owner.id,
-		event: "trial_started",
-		organizationId,
-		properties: {
-			tier: "hobby",
-			trial_days: TRIAL_DURATION_DAYS,
-			source: "server_connected",
-			$set: { billing_status: "trialing", plan_tier: "hobby" },
-		},
-	});
-	return true;
-};
-
-export const canConnectFirstServer = async (ownerId: string) => {
-	const owner = await findUserById(ownerId);
-	const servers = await findServersByUserId(owner.id);
-	if (servers.length < owner.serversQuantity) return true;
-	const billingStatus = await getBillingStatus(owner.id);
-	return !billingStatus.hasActiveAccess && !billingStatus.hasUsedTrial;
-};
-
 // Runs while the connect command waits on the server, so a failure is printed
 // in that terminal and stored for the onboarding screen to show.
 export const prepareFirstServer = async ({
@@ -159,7 +113,7 @@ export const prepareFirstServer = async ({
 }): Promise<ConnectFailKind | null> => {
 	const kind =
 		(await checkServerRequirements(target)) ??
-		((await ensureServerSlot(ownerId, organizationId)) ? null : "limit");
+		((await canOwnerCreateMoreServers(ownerId)) ? null : "limit");
 	await db
 		.update(user)
 		.set({ serverConnectFailure: kind })
@@ -179,7 +133,7 @@ export const prepareFirstServer = async ({
 		organizationId,
 		properties: { kind },
 	});
-	await sendServerSetupFailedEmail(userId, ownerId, kind).catch((error) => {
+	await sendServerSetupFailedEmail(userId, kind).catch((error) => {
 		console.error("Failed to send the server setup email:", error);
 	});
 	return kind;
@@ -187,7 +141,6 @@ export const prepareFirstServer = async ({
 
 export const sendServerSetupFailedEmail = async (
 	userId: string,
-	ownerId: string,
 	kind: ConnectFailKind,
 ) => {
 	const [recipient] = await db
@@ -208,7 +161,6 @@ export const sendServerSetupFailedEmail = async (
 		.returning({ email: user.email, firstName: user.firstName });
 	if (!recipient) return;
 
-	const owner = await findUserById(ownerId);
 	const failure = CONNECT_FAILURES[kind];
 	const html = await render(
 		ServerSetupFailedEmail({
@@ -217,7 +169,6 @@ export const sendServerSetupFailedEmail = async (
 			body: failure.body,
 			fix: failure.fix,
 			returnUrl: `${WEBSITE_URL}/dashboard/home?onboarding=connect`,
-			trialNotStarted: !owner.stripeSubscriptionId,
 		}),
 	);
 	await sendEmail({
