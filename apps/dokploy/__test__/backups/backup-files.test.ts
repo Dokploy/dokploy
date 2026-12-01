@@ -184,7 +184,7 @@ describe("listBackupFilesByBackupId", () => {
 		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
 		expect(serverId).toBe("server-1");
 		expect(command.replace(/\\/g, "")).toContain(
-			"--use-server-modtime --include *.{sql.gz,bson.gz} :s3:bucket/pg-app/db/",
+			"--use-server-modtime --include {web-*,[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*}.{sql.gz,bson.gz} :s3:bucket/pg-app/db/",
 		);
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 	});
