@@ -54,6 +54,7 @@ import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import {
 	emitAuditEvent,
+	isAuditStreamEnabled,
 	redactAuditValue,
 	requestNetworkFields,
 } from "./audit-stream";
@@ -169,7 +170,7 @@ type AuthHookContext = Parameters<typeof getSessionFromCtx>[0];
 // Only HTTP calls: server-side auth.api calls (getSession, verifyApiKey) have no request.
 const auditAuthRequest = async (ctx: AuthHookContext, outcome: unknown) => {
 	const method = ctx.request?.method;
-	if (!IS_CLOUD || !method) return;
+	if (!isAuditStreamEnabled() || !method) return;
 	if (
 		method === "GET" &&
 		!SENSITIVE_AUTH_GET_PATHS.some((path) => ctx.path.startsWith(path))
