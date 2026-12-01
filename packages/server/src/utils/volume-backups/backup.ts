@@ -84,9 +84,15 @@ export const backupVolume = async (
 	const rcloneCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([`${volumeBackupPath}/${backupFileName}`, rcloneDestination])}`;
 
 	// GNU tar exits 1 when a file changes while being read, which is expected on a live volume
+	// docker run -v auto-creates a missing volume, which would tar an empty
+	// directory and report success, so the volume has to exist first.
 	const backupCommand = `
 	set -e
 	echo "Volume name: ${volumeName}"
+	if ! docker volume inspect ${quote([volumeName])} >/dev/null 2>&1; then
+		echo "Volume ${volumeName} does not exist on this server"
+		exit 1
+	fi
 	echo "Backup file name: ${backupFileName}"
 	echo "Turning off volume backup: ${turnOff ? "Yes" : "No"}"
 	echo "Starting volume backup" 
