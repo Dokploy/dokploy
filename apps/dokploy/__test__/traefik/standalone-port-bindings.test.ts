@@ -46,4 +46,17 @@ describe("applyAdditionalPortBindings", () => {
 			{ HostPort: "8085" },
 		]);
 	});
+
+	it("does not append a published port that is already bound", () => {
+		const exposedPorts: Record<string, {}> = { "8080/tcp": {} };
+		const portBindings: Record<string, Array<{ HostPort: string }>> = {
+			"8080/tcp": [{ HostPort: "8080" }],
+		};
+
+		applyAdditionalPortBindings(exposedPorts, portBindings, [
+			{ targetPort: 8080, publishedPort: 8080, protocol: "tcp" },
+		]);
+
+		expect(portBindings["8080/tcp"]).toEqual([{ HostPort: "8080" }]);
+	});
 });

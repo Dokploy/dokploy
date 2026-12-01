@@ -27,6 +27,7 @@ const baseApp: ApplicationNested = {
 	cleanCache: false,
 	applicationStatus: "done",
 	endpointSpecSwarm: null,
+	logDriverSwarm: null,
 	appName: "",
 	autoDeploy: true,
 	enableSubmodules: false,
@@ -48,6 +49,10 @@ const baseApp: ApplicationNested = {
 	previewPath: "/",
 	previewPort: 3000,
 	previewLimit: 0,
+	previewForwardAuthEnabled: false,
+	ssoAllowedEmails: null,
+	ssoAllowedGroups: null,
+	ssoAllowedEmailDomains: null,
 	previewCustomCertResolver: null,
 	previewWildcard: "",
 	environmentId: "",
@@ -128,6 +133,7 @@ const baseApp: ApplicationNested = {
 	username: null,
 	dockerContextPath: null,
 	stopGracePeriodSwarm: null,
+	shmSize: null,
 	ulimitsSwarm: null,
 };
 

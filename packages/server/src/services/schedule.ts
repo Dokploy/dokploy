@@ -1,6 +1,7 @@
 import path from "node:path";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
 import { IS_CLOUD, paths } from "../constants";
 import { db } from "../db";
@@ -53,6 +54,36 @@ export const assertHostScheduleAccess = async (
 				message: "You don't have access to this server.",
 			});
 		}
+	}
+};
+
+type ScheduleTarget = Pick<
+	Partial<Schedule>,
+	"scheduleType" | "applicationId" | "composeId" | "serverId"
+>;
+
+export const getScheduleServiceId = (schedule: ScheduleTarget) => {
+	if (schedule.scheduleType === "application") return schedule.applicationId;
+	if (schedule.scheduleType === "compose") return schedule.composeId;
+	return null;
+};
+
+// runCommand picks its target from scheduleType, so any other id on the row
+// would be stored unchecked.
+export const assertScheduleTarget = (input: ScheduleTarget) => {
+	const scheduleType = input.scheduleType ?? "application";
+	const named = (["application", "compose", "server"] as const).filter(
+		(type) => input[`${type}Id`],
+	);
+	const expected = scheduleType === "dokploy-server" ? [] : [scheduleType];
+	if (named.join() !== expected.join()) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				scheduleType === "dokploy-server"
+					? "A dokploy-server schedule cannot target a service or server"
+					: `This ${scheduleType} schedule must target exactly one ${scheduleType}`,
+		});
 	}
 };
 
@@ -147,7 +178,7 @@ export const deleteSchedule = async (scheduleId: string) => {
 	const { SCHEDULES_PATH } = paths(!!serverId);
 
 	const fullPath = path.join(SCHEDULES_PATH, schedule?.appName || "");
-	const command = `rm -rf ${fullPath}`;
+	const command = `rm -rf ${quote([fullPath])}`;
 	if (serverId) {
 		await execAsyncRemote(serverId, command);
 	} else {
@@ -203,12 +234,14 @@ const handleScript = async (schedule: Schedule) => {
 ${schedule?.script || ""}`;
 
 	const encodedContent = encodeBase64(scriptWithPid);
+	const dir = quote([fullPath]);
+	const file = quote([path.join(fullPath, "script.sh")]);
 	const script = `
-	 	 mkdir -p ${fullPath}
-	 	 rm -f ${fullPath}/script.sh
-		 touch ${fullPath}/script.sh
-		 chmod +x ${fullPath}/script.sh
-		 echo "${encodedContent}" | base64 -d > ${fullPath}/script.sh
+	 	 mkdir -p ${dir}
+	 	 rm -f ${file}
+		 touch ${file}
+		 chmod +x ${file}
+		 echo "${encodedContent}" | base64 -d > ${file}
 	`;
 
 	if (schedule?.scheduleType === "dokploy-server") {

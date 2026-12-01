@@ -4,7 +4,7 @@ import {
 	createSecurityBlockedComment,
 	findGithubById,
 	findPreviewDeploymentByApplicationId,
-	findPreviewDeploymentsByPullRequestId,
+	findPreviewDeploymentsByPullRequestIdForGithub,
 	IS_CLOUD,
 	removePreviewDeployment,
 	shouldDeploy,
@@ -17,6 +17,7 @@ import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
+import { partitionPreviewApps } from "@/utils/preview-deployment";
 import {
 	extractCommitMessage,
 	extractHash,
@@ -32,6 +33,19 @@ export const config = {
 			sizeLimit: "25mb",
 		},
 	},
+};
+
+const previewLocks = new Map<string, Promise<unknown>>();
+
+const withPreviewLock = async <T>(key: string, task: () => Promise<T>) => {
+	const previous = previewLocks.get(key) ?? Promise.resolve();
+	const current = previous.catch(() => {}).then(task);
+	previewLocks.set(key, current);
+	try {
+		return await current;
+	} finally {
+		if (previewLocks.get(key) === current) previewLocks.delete(key);
+	}
 };
 
 export default async function handler(
@@ -351,7 +365,10 @@ export default async function handler(
 
 		if (action === "closed") {
 			const previewDeploymentResult =
-				await findPreviewDeploymentsByPullRequestId(prId);
+				await findPreviewDeploymentsByPullRequestIdForGithub(
+					prId,
+					githubResult.githubId,
+				);
 
 			if (previewDeploymentResult.length > 0) {
 				for (const previewDeployment of previewDeploymentResult) {
@@ -388,6 +405,11 @@ export default async function handler(
 			const owner = getGithubRepositoryOwner(githubBody);
 			const prAuthor = githubBody?.pull_request?.user?.login;
 
+			const prNumber = githubBody?.pull_request?.number;
+			const prTitle = githubBody?.pull_request?.title;
+			const prURL = githubBody?.pull_request?.html_url;
+			const prBranch = githubBody?.pull_request?.head?.ref;
+
 			// Validate PR author information is present
 			if (!prAuthor) {
 				console.warn(
@@ -413,129 +435,115 @@ export default async function handler(
 				},
 			});
 
-			// SECURITY: Check collaborator permissions per application setting
-			const secureApps: typeof apps = [];
-			const blockedApps: string[] = [];
-			let userPermission: string | null = null;
-
-			for (const app of apps) {
-				// If the app requires collaborator permissions, verify them
-				if (app.previewRequireCollaboratorPermissions !== false) {
-					try {
+			const { authorizedApps, blockedAppNames, authorPermission } =
+				await partitionPreviewApps({
+					apps,
+					pullRequestLabels: githubBody?.pull_request?.labels,
+					owner,
+					repository,
+					prAuthor,
+					prNumber,
+					action,
+					resolveAuthorPermission: async () => {
 						const githubProvider = await findGithubById(githubResult.githubId);
-						const { hasWriteAccess, permission } =
-							await checkUserRepositoryPermissions(
-								githubProvider,
-								owner,
-								repository,
-								prAuthor,
-							);
-
-						userPermission = permission; // Store permission for comment
-
-						if (!hasWriteAccess) {
-							console.warn(
-								`🚨 SECURITY: Blocked preview deployment for ${app.name} from unauthorized user ${prAuthor} on ${owner}/${repository}. Permission: ${permission || "none"}`,
-							);
-							blockedApps.push(app.name);
-							continue;
-						}
-
-						console.log(
-							`✅ SECURITY: Preview deployment authorized for ${app.name} from user ${prAuthor} on ${owner}/${repository}. Permission: ${permission}`,
+						return checkUserRepositoryPermissions(
+							githubProvider,
+							owner,
+							repository,
+							prAuthor,
 						);
-					} catch (error) {
-						console.error(
-							`Error validating PR author permissions for ${app.name}:`,
-							error,
-						);
-						blockedApps.push(app.name);
-						continue; // Skip this app on error
-					}
-				} else {
-					console.warn(
-						`⚠️  SECURITY: Preview deployment for ${app.name} allows deployment from any PR author (security check disabled)`,
-					);
-				}
-				secureApps.push(app);
-			}
-
-			const prBranch = githubBody?.pull_request?.head?.ref;
-
-			const prNumber = githubBody?.pull_request?.number;
-			const prTitle = githubBody?.pull_request?.title;
-			const prURL = githubBody?.pull_request?.html_url;
+					},
+				});
 
 			// Create security notification comment if any apps were blocked
-			if (blockedApps.length > 0) {
+			if (blockedAppNames.length > 0) {
 				await createSecurityBlockedComment({
 					owner,
 					repository,
 					prNumber: Number.parseInt(prNumber),
 					prAuthor,
-					permission: userPermission,
+					permission: authorPermission,
 					githubId: githubResult.githubId,
 				});
 			}
 
-			for (const app of secureApps) {
-				// check for labels
-				if (app?.previewLabels && app?.previewLabels?.length > 0) {
-					let hasLabel = false;
-					const labels = githubBody?.pull_request?.labels;
-					for (const label of labels) {
-						if (app?.previewLabels?.includes(label.name)) {
-							hasLabel = true;
-							break;
+			for (const app of authorizedApps) {
+				// GitHub sends one delivery per label on top of `opened`, all within
+				// the same second; serializing per (app, PR) keeps the find-then-create
+				// below from creating one preview per delivery.
+				await withPreviewLock(`${app.applicationId}:${prId}`, async () => {
+					const previewDeploymentResult =
+						await findPreviewDeploymentByApplicationId(app.applicationId, prId);
+
+					// Only a new head rebuilds; a late `opened` lost the race to a `labeled`.
+					if (
+						previewDeploymentResult &&
+						action !== "synchronize" &&
+						action !== "reopened"
+					) {
+						return;
+					}
+
+					let previewDeploymentId =
+						previewDeploymentResult?.previewDeploymentId || "";
+
+					if (!previewDeploymentResult && shouldCreateDeployment) {
+						// The limit only applies to new previews, existing ones must
+						// still be redeployed when the pull request is updated.
+						const previewLimit = app?.previewLimit ?? 3;
+						if ((app?.previewDeployments?.length ?? 0) >= previewLimit) {
+							console.warn(
+								`⚠️ Preview deployment limit (${previewLimit}) reached for ${app.name}, skipping preview for pull request #${prNumber}`,
+							);
+							return;
 						}
+						const previewDeployment = await createPreviewDeployment({
+							applicationId: app.applicationId as string,
+							branch: prBranch,
+							pullRequestId: prId,
+							pullRequestNumber: prNumber,
+							pullRequestTitle: prTitle,
+							pullRequestURL: prURL,
+						}).catch(async (error) => {
+							// The row is saved before the domain; drop it so a retry can recreate it.
+							await findPreviewDeploymentByApplicationId(
+								app.applicationId,
+								prId,
+							)
+								.then(
+									(partial) =>
+										partial &&
+										removePreviewDeployment(partial.previewDeploymentId),
+								)
+								.catch((cleanupError) =>
+									console.error(
+										"Failed to clean up partial preview deployment:",
+										cleanupError,
+									),
+								);
+							throw error;
+						});
+						previewDeploymentId = previewDeployment.previewDeploymentId;
 					}
-					if (!hasLabel) continue;
-				}
 
-				const previewDeploymentResult =
-					await findPreviewDeploymentByApplicationId(app.applicationId, prId);
+					if (!previewDeploymentId) return;
 
-				let previewDeploymentId =
-					previewDeploymentResult?.previewDeploymentId || "";
-
-				if (!previewDeploymentResult && shouldCreateDeployment) {
-					// The limit only applies to new previews, existing ones must
-					// still be redeployed when the pull request is updated.
-					const previewLimit = app?.previewLimit ?? 3;
-					if ((app?.previewDeployments?.length ?? 0) >= previewLimit) {
-						console.warn(
-							`⚠️ Preview deployment limit (${previewLimit}) reached for ${app.name}, skipping preview for pull request #${prNumber}`,
-						);
-						continue;
-					}
-					const previewDeployment = await createPreviewDeployment({
+					const jobData: DeploymentJob = {
 						applicationId: app.applicationId as string,
-						branch: prBranch,
-						pullRequestId: prId,
-						pullRequestNumber: prNumber,
-						pullRequestTitle: prTitle,
-						pullRequestURL: prURL,
-					});
-					previewDeploymentId = previewDeployment.previewDeploymentId;
-				}
+						titleLog: "Preview Deployment",
+						descriptionLog: `Hash: ${deploymentHash}`,
+						type: "deploy",
+						applicationType: "application-preview",
+						server: !!app.serverId,
+						serverId: app.serverId ?? undefined,
+						previewDeploymentId,
+					};
 
-				const jobData: DeploymentJob = {
-					applicationId: app.applicationId as string,
-					titleLog: "Preview Deployment",
-					descriptionLog: `Hash: ${deploymentHash}`,
-					type: "deploy",
-					applicationType: "application-preview",
-					server: !!app.serverId,
-					serverId: app.serverId ?? undefined,
-					previewDeploymentId,
-				};
-
-				if (previewDeploymentId) {
 					if (IS_CLOUD && app.serverId) {
 						deploy(jobData).catch((error) => {
 							console.error("Background deployment failed:", error);
 						});
-						continue;
+						return;
 					}
 					await myQueue.add(
 						"deployments",
@@ -545,7 +553,7 @@ export default async function handler(
 							removeOnFail: true,
 						},
 					);
-				}
+				});
 			}
 			return res.status(200).json({ message: "Apps Deployed" });
 		}
