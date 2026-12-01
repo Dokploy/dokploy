@@ -1,12 +1,32 @@
-import { Terminal } from "@xterm/xterm";
-import React, { useEffect, useRef } from "react";
-import { FitAddon } from "xterm-addon-fit";
-import "@xterm/xterm/css/xterm.css";
 import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
+import { Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import { Info, Loader2 } from "lucide-react";
 import { useTheme } from "next-themes";
+import type React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FitAddon } from "xterm-addon-fit";
+import { AlertBlock } from "@/components/shared/alert-block";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { fixMacOsAltKeys } from "@/lib/terminal-keyboard";
+import { api } from "@/utils/api";
+import {
+	ContainerLifecycleActions,
+	ContainerStatusBadges,
+} from "./container-supervision-bar";
+import {
+	deriveSupervisionState,
+	resolveDefaultTerminalWay,
+	type TerminalConnectionWay,
+} from "./supervision-utils";
 
 interface Props {
 	id: string;
@@ -25,11 +45,53 @@ export const DockerTerminal: React.FC<Props> = ({
 	serverId,
 	serviceId,
 }) => {
-	const termRef = useRef(null);
-	const [activeWay, setActiveWay] = React.useState<string | undefined>("bash");
+	const termRef = useRef<HTMLDivElement>(null);
+	const [selectedWay, setSelectedWay] = useState<TerminalConnectionWay | null>(
+		null,
+	);
+	const [reconnectKey, setReconnectKey] = useState(0);
 	const { resolvedTheme } = useTheme();
+	const hasContainer =
+		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
+
 	useEffect(() => {
-		if (!containerId || containerId === PLACEHOLDER_CONTAINER_ID) {
+		setSelectedWay(null);
+	}, [containerId]);
+
+	const {
+		data: inspectData,
+		isPending: inspectPending,
+		isError: inspectError,
+		refetch,
+	} = api.docker.getConfig.useQuery(
+		{
+			containerId: containerId || "",
+			serverId: serverId || undefined,
+		},
+		{
+			enabled: hasContainer,
+			refetchInterval: 15000,
+			retry: false,
+		},
+	);
+
+	const supervision = useMemo(
+		() => deriveSupervisionState(inspectData),
+		[inspectData],
+	);
+
+	const isInspectPending =
+		hasContainer &&
+		inspectPending &&
+		inspectData === undefined &&
+		!inspectError;
+
+	const effectiveWay: TerminalConnectionWay | null = isInspectPending
+		? selectedWay
+		: (selectedWay ?? resolveDefaultTerminalWay(supervision));
+
+	useEffect(() => {
+		if (!hasContainer || !containerId || !effectiveWay) {
 			return;
 		}
 
@@ -44,7 +106,7 @@ export const DockerTerminal: React.FC<Props> = ({
 		// (xtermjs/xterm.js#5011) where a deferred internal callback outlives
 		// term.dispose() and reads renderer state that's already gone.
 		const frame = requestAnimationFrame(() => {
-			if (cancelled) return;
+			if (cancelled || !termRef.current) return;
 
 			const container = document.getElementById(id);
 			if (container) {
@@ -64,13 +126,13 @@ export const DockerTerminal: React.FC<Props> = ({
 			const clipboardAddon = new ClipboardAddon();
 			term.loadAddon(clipboardAddon);
 			fixMacOsAltKeys(term);
-			// @ts-expect-error
 			term.open(termRef.current);
 			term.loadAddon(addonFit);
 			addonFit.fit();
 
 			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-			const wsUrl = `${protocol}//${window.location.host}/docker-container-terminal?containerId=${containerId}&activeWay=${activeWay}&cols=${term.cols}&rows=${term.rows}${serverId ? `&serverId=${serverId}` : ""}${serviceId ? `&serviceId=${serviceId}` : ""}`;
+			const attachParam = effectiveWay === "attach" ? "&tail=100" : "";
+			const wsUrl = `${protocol}//${window.location.host}/docker-container-terminal?containerId=${containerId}&activeWay=${effectiveWay}${attachParam}&cols=${term.cols}&rows=${term.rows}${serverId ? `&serverId=${serverId}` : ""}${serviceId ? `&serviceId=${serviceId}` : ""}`;
 
 			ws = new WebSocket(wsUrl);
 			const addonAttach = new AttachAddon(ws);
@@ -84,9 +146,7 @@ export const DockerTerminal: React.FC<Props> = ({
 			term.onResize(({ cols, rows }) => sendResize(cols, rows));
 
 			resizeObserver = new ResizeObserver(() => addonFit.fit());
-			if (termRef.current) {
-				resizeObserver.observe(termRef.current);
-			}
+			resizeObserver.observe(termRef.current);
 		});
 
 		return () => {
@@ -96,29 +156,95 @@ export const DockerTerminal: React.FC<Props> = ({
 			ws?.close();
 			term?.dispose();
 		};
-	}, [containerId, activeWay, id]);
-
-	const hasContainer =
-		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
+	}, [
+		containerId,
+		effectiveWay,
+		id,
+		reconnectKey,
+		hasContainer,
+		serverId,
+		serviceId,
+		resolvedTheme,
+	]);
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			{hasContainer && (
-				<div className="flex flex-col gap-2  mt-4">
-					<span>
-						Select way to connect to <b>{containerId}</b>
-					</span>
-					<Tabs value={activeWay} onValueChange={setActiveWay}>
-						<TabsList>
-							<TabsTrigger value="bash">Bash</TabsTrigger>
-							<TabsTrigger value="sh">/bin/sh</TabsTrigger>
-						</TabsList>
-					</Tabs>
+				<div className="flex flex-col gap-3">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-sm text-muted-foreground">
+							Select way to connect to{" "}
+							<code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+								{containerId}
+							</code>
+						</span>
+						{supervision && <ContainerStatusBadges supervision={supervision} />}
+					</div>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<div className="flex items-center gap-2">
+							<Tabs
+								value={effectiveWay ?? "bash"}
+								onValueChange={(value) =>
+									setSelectedWay(value as TerminalConnectionWay)
+								}
+							>
+								<TabsList>
+									<TabsTrigger value="bash">Bash</TabsTrigger>
+									<TabsTrigger value="sh">/bin/sh</TabsTrigger>
+									<TabsTrigger value="attach">Attach</TabsTrigger>
+								</TabsList>
+							</Tabs>
+							{effectiveWay === "attach" && (
+								<TooltipProvider delayDuration={0}>
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon-sm"
+												className="text-muted-foreground"
+												aria-label="Attach mode details"
+											>
+												<Info className="size-4" />
+											</Button>
+										</TooltipTrigger>
+										<TooltipContent side="right">
+											Attaches directly to the container&apos;s main process.
+											Closing this window only detaches and will not stop the
+											container.
+										</TooltipContent>
+									</Tooltip>
+								</TooltipProvider>
+							)}
+						</div>
+						{supervision && containerId && (
+							<ContainerLifecycleActions
+								containerId={containerId}
+								serverId={serverId}
+								supervision={supervision}
+								onRefetch={refetch}
+								onReconnect={() => setReconnectKey((prev) => prev + 1)}
+							/>
+						)}
+					</div>
+					{effectiveWay === "attach" && supervision?.openStdin === false && (
+						<AlertBlock type="warning">
+							This container was started without stdin open (
+							<code>stdin_open: true</code>). Output will stream, but typed
+							commands won&apos;t be received.
+						</AlertBlock>
+					)}
 				</div>
 			)}
 			{hasContainer ? (
-				<div className="w-full h-[420px] rounded-lg p-2 bg-transparent border">
-					<div id={id} ref={termRef} className="h-full" />
+				<div className="relative w-full h-[420px] rounded-lg border bg-[#fafafa] dark:bg-[#050506] p-2">
+					{isInspectPending && !selectedWay ? (
+						<div className="flex h-full items-center justify-center text-muted-foreground">
+							<Loader2 className="size-5 animate-spin" />
+						</div>
+					) : (
+						<div id={id} ref={termRef} className="h-full" />
+					)}
 				</div>
 			) : (
 				<div className="flex h-[420px] w-full items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
