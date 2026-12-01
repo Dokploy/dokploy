@@ -51,7 +51,10 @@ vi.mock("ssh2", async () => {
 	return { Client: MockClient };
 });
 
-import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
+import {
+	primeAttachLogs,
+	setupDockerContainerTerminalWebSocketServer,
+} from "@/server/wss/docker-container-terminal";
 
 let server: http.Server;
 let base: string;
@@ -121,7 +124,12 @@ describe("docker container terminal websocket", () => {
 		expect(mockExecFile).toHaveBeenCalledWith(
 			"docker",
 			["logs", "--tail", "100", "mc-server"],
-			{ encoding: "utf8", maxBuffer: 2 * 1024 * 1024 },
+			expect.objectContaining({
+				encoding: "utf8",
+				maxBuffer: 2 * 1024 * 1024,
+				timeout: 5000,
+				signal: expect.any(AbortSignal),
+			}),
 			expect.any(Function),
 		);
 		expect(mockSpawn).toHaveBeenCalledWith(
@@ -189,5 +197,37 @@ describe("docker container terminal websocket", () => {
 			).code,
 		).toBe(4003);
 		expect(mockSpawn).not.toHaveBeenCalled();
+	});
+
+	it("cancels stalled log priming when websocket closes", async () => {
+		const killChild = vi.fn();
+		mockExecFile.mockImplementationOnce(() => ({ kill: killChild }));
+
+		const ws = new WebSocket(
+			`${base}?containerId=mc-server&activeWay=attach&tail=100`,
+		);
+		await new Promise<void>((resolve) => ws.once("open", () => resolve()));
+		await new Promise((r) => setTimeout(r, 20));
+		ws.close();
+		await new Promise((r) => setTimeout(r, 30));
+
+		expect(killChild).toHaveBeenCalled();
+		expect(mockSpawn).not.toHaveBeenCalled();
+	});
+
+	it("resolves primeAttachLogs on timeout and kills stalled child", async () => {
+		const killChild = vi.fn();
+		mockExecFile.mockImplementationOnce(() => ({ kill: killChild }));
+
+		const controller = new AbortController();
+		const output = await primeAttachLogs(
+			"mc-server",
+			"100",
+			controller.signal,
+			25,
+		);
+
+		expect(output).toBe("");
+		expect(killChild).toHaveBeenCalled();
 	});
 });

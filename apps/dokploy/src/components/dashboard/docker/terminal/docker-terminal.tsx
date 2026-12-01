@@ -24,6 +24,7 @@ import {
 } from "./container-supervision-bar";
 import {
 	deriveSupervisionState,
+	getCrashLoopExpiryDelayMs,
 	resolveDefaultTerminalWay,
 	type TerminalConnectionWay,
 } from "./supervision-utils";
@@ -60,6 +61,7 @@ export const DockerTerminal: React.FC<Props> = ({
 
 	const {
 		data: inspectData,
+		dataUpdatedAt,
 		isPending: inspectPending,
 		isError: inspectError,
 		refetch,
@@ -67,6 +69,7 @@ export const DockerTerminal: React.FC<Props> = ({
 		{
 			containerId: containerId || "",
 			serverId: serverId || undefined,
+			serviceId: serviceId || undefined,
 		},
 		{
 			enabled: hasContainer,
@@ -75,10 +78,25 @@ export const DockerTerminal: React.FC<Props> = ({
 		},
 	);
 
+	const [nowMs, setNowMs] = useState(() => Date.now());
+
+	useEffect(() => {
+		if (dataUpdatedAt > 0) {
+			setNowMs(dataUpdatedAt);
+		}
+	}, [dataUpdatedAt]);
+
 	const supervision = useMemo(
-		() => deriveSupervisionState(inspectData),
-		[inspectData],
+		() => deriveSupervisionState(inspectData, nowMs),
+		[inspectData, nowMs],
 	);
+
+	useEffect(() => {
+		const delay = getCrashLoopExpiryDelayMs(supervision, nowMs);
+		if (delay === null) return;
+		const timer = setTimeout(() => setNowMs(Date.now()), delay + 50);
+		return () => clearTimeout(timer);
+	}, [supervision, nowMs]);
 
 	const isInspectPending =
 		hasContainer &&
@@ -221,6 +239,7 @@ export const DockerTerminal: React.FC<Props> = ({
 							<ContainerLifecycleActions
 								containerId={containerId}
 								serverId={serverId}
+								serviceId={serviceId}
 								supervision={supervision}
 								onRefetch={refetch}
 								onReconnect={() => setReconnectKey((prev) => prev + 1)}

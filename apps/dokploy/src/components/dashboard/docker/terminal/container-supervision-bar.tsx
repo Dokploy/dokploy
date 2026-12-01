@@ -49,6 +49,7 @@ export const ContainerStatusBadges = ({ supervision }: StatusProps) => {
 interface ActionsProps {
 	containerId: string;
 	serverId?: string;
+	serviceId?: string;
 	supervision: ContainerInspectSummary;
 	onRefetch: () => Promise<unknown>;
 	onReconnect: () => void;
@@ -57,6 +58,7 @@ interface ActionsProps {
 export const ContainerLifecycleActions = ({
 	containerId,
 	serverId,
+	serviceId,
 	supervision,
 	onRefetch,
 	onReconnect,
@@ -81,6 +83,7 @@ export const ContainerLifecycleActions = ({
 			await mutation.mutateAsync({
 				containerId,
 				serverId: serverId || undefined,
+				serviceId: serviceId || undefined,
 			});
 			const pastTense = action === "stop" ? "stopped" : `${action}ed`;
 			toast.success(`Container ${pastTense} successfully`);
