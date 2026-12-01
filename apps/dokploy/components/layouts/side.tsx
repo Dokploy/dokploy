@@ -7,6 +7,7 @@ import {
 	BlocksIcon,
 	BookIcon,
 	BotIcon,
+	Box,
 	Boxes,
 	ChevronRight,
 	ChevronsUpDown,
@@ -102,6 +103,7 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import type { AppRouter } from "@/server/api/root";
 import { api } from "@/utils/api";
+import { NoServerBanner } from "../dashboard/billing/no-server-banner";
 import { TrialBanner } from "../dashboard/billing/trial-banner";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
 import { DialogAction } from "../shared/dialog-action";
@@ -204,6 +206,13 @@ const MENU: Menu = {
 			url: "/dashboard/schedules",
 			icon: Clock,
 			isEnabled: ({ permissions }) => !!permissions?.organization.update,
+		},
+		{
+			isSingle: true,
+			title: "Sandboxes",
+			url: "/dashboard/sandboxes",
+			icon: Box,
+			isEnabled: ({ permissions }) => !!permissions?.sandbox.read,
 		},
 		{
 			isSingle: true,
@@ -606,6 +615,11 @@ function SidebarLogo() {
 
 	const { data: invitations, refetch: refetchInvitations } =
 		api.user.getInvitations.useQuery();
+	const { data: ownershipTransfer } = api.ownershipTransfer.incoming.useQuery(
+		undefined,
+		{ enabled: isCloud === false },
+	);
+	const pendingCount = (invitations?.length ?? 0) + (ownershipTransfer ? 1 : 0);
 
 	const [_activeTeam, setActiveTeam] = useState<
 		typeof activeOrganization | null
@@ -628,9 +642,9 @@ function SidebarLogo() {
 					className={cn("relative", buttonClassName)}
 				>
 					<Bell className="size-4" />
-					{invitations && invitations.length > 0 && (
+					{pendingCount > 0 && (
 						<span className="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full bg-blue-500 text-xs text-white">
-							{invitations.length}
+							{pendingCount}
 						</span>
 					)}
 				</Button>
@@ -638,6 +652,23 @@ function SidebarLogo() {
 			<DropdownMenuContent align="start" side={"right"} className="w-80">
 				<DropdownMenuLabel>Pending Invitations</DropdownMenuLabel>
 				<div className="flex flex-col gap-2">
+					{ownershipTransfer && (
+						<DropdownMenuItem
+							asChild
+							className="flex flex-col items-start gap-1 p-3"
+						>
+							<Link href="/ownership-transfer">
+								<div className="font-medium">Instance ownership transfer</div>
+								<div className="text-xs text-muted-foreground break-words">
+									From: {ownershipTransfer.fromUser.email}
+								</div>
+								<div className="text-xs text-muted-foreground">
+									Expires:{" "}
+									{new Date(ownershipTransfer.expiresAt).toLocaleString()}
+								</div>
+							</Link>
+						</DropdownMenuItem>
+					)}
 					{invitations && invitations.length > 0 ? (
 						invitations.map((invitation) => (
 							<div key={invitation.id} className="flex flex-col gap-2">
@@ -682,9 +713,9 @@ function SidebarLogo() {
 								</DialogAction>
 							</div>
 						))
-					) : (
+					) : pendingCount === 0 ? (
 						<DropdownMenuItem disabled>No pending invitations</DropdownMenuItem>
-					)}
+					) : null}
 				</div>
 			</DropdownMenuContent>
 		</DropdownMenu>
@@ -879,9 +910,7 @@ function SidebarLogo() {
 												})}
 											</CommandGroup>
 										</CommandList>
-										{(user?.role === "owner" ||
-											user?.role === "admin" ||
-											isCloud) && (
+										{(isCloud || user?.isInstanceOwner) && (
 											<div className="border-t p-1">
 												<AddOrganization />
 											</div>
@@ -1227,6 +1256,7 @@ export default function Page({ children }: Props) {
 			</Sidebar>
 			<SidebarInset>
 				{isCloud === true && <TrialBanner />}
+				{isCloud === true && <NoServerBanner />}
 				{!includesProjects && (
 					<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
 						<div className="flex items-center justify-between w-full px-4">

@@ -1,3 +1,7 @@
+import {
+	BUILD_TOKEN_REGEX,
+	isSafeBuildPath,
+} from "@dokploy/server/db/schema/utils";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import type { InferResultType } from "@dokploy/server/types/with";
@@ -9,9 +13,11 @@ import {
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
+	generateShmMount,
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
 } from "../docker/utils";
+import { sleep } from "../process/execAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
 import { withResolvedVaultRefs } from "../vault";
 import { getDockerCommand } from "./docker-file";
@@ -40,11 +46,42 @@ export type ApplicationNested = InferResultType<
 	}
 >;
 
+const assertSafeBuildFields = (application: ApplicationNested) => {
+	const paths = {
+		buildPath: application.buildPath,
+		gitlabBuildPath: application.gitlabBuildPath,
+		giteaBuildPath: application.giteaBuildPath,
+		bitbucketBuildPath: application.bitbucketBuildPath,
+		customGitBuildPath: application.customGitBuildPath,
+		dropBuildPath: application.dropBuildPath,
+		dockerfile: application.dockerfile,
+		dockerContextPath: application.dockerContextPath,
+		publishDirectory: application.publishDirectory,
+	};
+	const tokens = {
+		dockerBuildStage: application.dockerBuildStage,
+		railpackVersion: application.railpackVersion,
+		herokuVersion: application.herokuVersion,
+	};
+	const invalid = [
+		...Object.entries(paths).filter(([, v]) => v && !isSafeBuildPath(v)),
+		...Object.entries(tokens).filter(
+			([, v]) => v && !BUILD_TOKEN_REGEX.test(v),
+		),
+	].map(([field]) => field);
+	if (invalid.length > 0) {
+		throw new Error(
+			`Invalid build settings (${invalid.join(", ")}). Update them and deploy again.`,
+		);
+	}
+};
+
 export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	let command = "";
 
 	if (application.sourceType !== "docker") {
+		assertSafeBuildFields(application);
 		const { buildType } = application;
 		switch (buildType) {
 			case "nixpacks":
@@ -91,6 +128,7 @@ export const mechanizeDockerContainer = async (
 		memoryLimit,
 		memoryReservation,
 		cpuReservation,
+		shmSize,
 		command,
 		args,
 		ports,
@@ -118,6 +156,7 @@ export const mechanizeDockerContainer = async (
 		StopGracePeriod,
 		EndpointSpec,
 		Ulimits,
+		LogDriver,
 	} = generateConfigContainer(application);
 
 	const bindsMount = generateBindMounts(mounts);
@@ -140,7 +179,16 @@ export const mechanizeDockerContainer = async (
 				HealthCheck,
 				Image: image,
 				Env: envVariables,
-				Mounts: [...volumesMount, ...bindsMount, ...filesMount],
+				Mounts: [
+					...volumesMount,
+					...bindsMount,
+					...filesMount,
+					...generateShmMount(shmSize, [
+						...volumesMount,
+						...bindsMount,
+						...filesMount,
+					]),
+				],
 				...(StopGracePeriod !== null &&
 					StopGracePeriod !== undefined && { StopGracePeriod }),
 				...(command && {
@@ -164,6 +212,7 @@ export const mechanizeDockerContainer = async (
 					}),
 				},
 			},
+			...(LogDriver && { LogDriver }),
 			Networks: resolvedNetworks,
 			RestartPolicy,
 			Placement,
@@ -186,9 +235,11 @@ export const mechanizeDockerContainer = async (
 		UpdateConfig,
 	};
 
+	let forceUpdate = 0;
 	try {
 		const service = docker.getService(appName);
 		const inspect = await service.inspect();
+		forceUpdate = inspect.Spec.TaskTemplate.ForceUpdate + 1;
 
 		await service.update({
 			version: Number.parseInt(inspect.Version.Index),
@@ -199,7 +250,7 @@ export const mechanizeDockerContainer = async (
 			Labels: inspect.Spec?.Labels ?? {},
 			TaskTemplate: {
 				...settings.TaskTemplate,
-				ForceUpdate: inspect.Spec.TaskTemplate.ForceUpdate + 1,
+				ForceUpdate: forceUpdate,
 			},
 		});
 	} catch (error) {
@@ -209,6 +260,35 @@ export const mechanizeDockerContainer = async (
 		} else {
 			await docker.createService(settings);
 		}
+	}
+
+	// Swarm only reports a task it can't place (e.g. insufficient resources) on the task itself.
+	const deadline = Date.now() + 3000;
+	while (Date.now() < deadline) {
+		const tasks = await docker.listTasks({
+			filters: JSON.stringify({
+				service: [appName],
+				"desired-state": ["running"],
+			}),
+		});
+		const newTasks = tasks.filter(
+			(task) => (task.Spec?.ForceUpdate ?? 0) === forceUpdate,
+		);
+		const unscheduled = newTasks.find(
+			(task) => task.Status?.State === "pending" && task.Status?.Err,
+		);
+		if (unscheduled) {
+			throw new Error(
+				`Swarm could not start the new version: ${unscheduled.Status.Err}. Lower the memory/CPU reservation or free resources on the server.`,
+			);
+		}
+		const scheduled =
+			newTasks.length > 0 &&
+			newTasks.every(
+				(task) => !["new", "allocated", "pending"].includes(task.Status?.State),
+			);
+		if (scheduled) return;
+		await sleep(300);
 	}
 };
 

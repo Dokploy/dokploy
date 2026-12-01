@@ -1,15 +1,21 @@
 import { buffer } from "node:stream/consumers";
-import { findUserById, type Server } from "@dokploy/server";
+import {
+	captureEvent,
+	findUserById,
+	isNotCloudServer,
+	type Server,
+	stableEventUuid,
+} from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { and, asc, eq } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
 import Stripe from "stripe";
 import { organization, server, user } from "@/server/db/schema";
+import { handleCloudServerEvent } from "@/server/utils/cloud-server-billing";
 import {
 	sendInvoiceEmail,
 	sendPaymentFailedEmail,
 } from "@/server/utils/stripe-notifications";
-import { sendTrialExpiringEmail } from "@/server/utils/trial-notifications";
 
 const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET!;
 
@@ -69,6 +75,7 @@ export default async function handler(
 		"customer.subscription.created",
 		"customer.subscription.deleted",
 		"customer.subscription.updated",
+		"invoice.created",
 		"invoice.payment_succeeded",
 		"invoice.payment_failed",
 		"customer.deleted",
@@ -80,6 +87,15 @@ export default async function handler(
 		return res.status(400).send("Webhook Error: Invalid Event Type");
 	}
 
+	if (await handleCloudServerEvent(stripe, event)) {
+		return res.status(200).json({ received: true });
+	}
+
+	const analyticsEventId = {
+		uuid: stableEventUuid(event.id),
+		timestamp: new Date(event.created * 1000),
+	};
+
 	switch (event.type) {
 		case "checkout.session.completed": {
 			const session = event.data.object as Stripe.Checkout.Session;
@@ -88,6 +104,9 @@ export default async function handler(
 			const subscription = await stripe.subscriptions.retrieve(
 				session.subscription as string,
 			);
+			if (hasEnded(subscription)) {
+				break;
+			}
 			const serversQuantity = getSubscriptionServersQuantity(
 				subscription?.items?.data ?? [],
 			);
@@ -108,18 +127,33 @@ export default async function handler(
 			if (admin.isEnterpriseCloud) {
 				break;
 			}
+			await captureEvent({
+				distinctId: admin.id,
+				...analyticsEventId,
+				event: "subscription_activated",
+				properties: {
+					source: "checkout",
+					servers_quantity: serversQuantity,
+					$set: { billing_status: "active" },
+				},
+			});
 			const newServersQuantity = admin.serversQuantity;
 			await updateServersBasedOnQuantity(admin.id, newServersQuantity);
 			break;
 		}
-		case "customer.subscription.trial_will_end": {
-			const trialingSubscription = event.data.object as Stripe.Subscription;
-
-			await sendTrialExpiringEmail(stripe, trialingSubscription, event.created);
-			break;
-		}
 		case "customer.subscription.created": {
 			const newSubscription = event.data.object as Stripe.Subscription;
+
+			const subscription = await stripe.subscriptions.retrieve(
+				newSubscription.id,
+			);
+			// A late event of an older subscription must not replace the current one.
+			if (
+				subscription.status !== "active" &&
+				subscription.status !== "trialing"
+			) {
+				break;
+			}
 
 			await db
 				.update(user)
@@ -141,19 +175,6 @@ export default async function handler(
 		case "customer.subscription.deleted": {
 			const newSubscription = event.data.object as Stripe.Subscription;
 
-			await db
-				.update(user)
-				.set({
-					stripeSubscriptionId: null,
-					serversQuantity: 0,
-				})
-				.where(
-					and(
-						eq(user.stripeCustomerId, newSubscription.customer as string),
-						eq(user.isEnterpriseCloud, false),
-					),
-				);
-
 			const admin = await findUserByStripeCustomerId(
 				newSubscription.customer as string,
 			);
@@ -162,6 +183,46 @@ export default async function handler(
 			// the subscription; nothing left to disable.
 			if (!admin || admin.isEnterpriseCloud) {
 				break;
+			}
+
+			if (isReplacedSubscription(admin, newSubscription.id)) {
+				break;
+			}
+
+			await db
+				.update(user)
+				.set({
+					stripeSubscriptionId: null,
+					serversQuantity: 0,
+				})
+				.where(eq(user.id, admin.id));
+
+			// Paying through checkout cancels the leftover trial subscription;
+			// that is a conversion, not a lost trial.
+			const otherActive = await stripe.subscriptions
+				.list({
+					customer: newSubscription.customer as string,
+					status: "active",
+					limit: 1,
+				})
+				.catch(() => null);
+			if (otherActive?.data.length === 0) {
+				const endedDuringTrial =
+					!!newSubscription.trial_end &&
+					(newSubscription.ended_at ?? event.created) <=
+						newSubscription.trial_end;
+				await captureEvent({
+					distinctId: admin.id,
+					...analyticsEventId,
+					event: endedDuringTrial ? "trial_ended" : "subscription_canceled",
+					properties: {
+						cancellation_reason:
+							newSubscription.cancellation_details?.reason ?? null,
+						cancellation_feedback:
+							newSubscription.cancellation_details?.feedback ?? null,
+						$set: { billing_status: "canceled" },
+					},
+				});
 			}
 
 			await disableServers(admin.id);
@@ -178,8 +239,29 @@ export default async function handler(
 				return res.status(400).send("Webhook Error: Admin not found");
 			}
 
-			if (admin.isEnterpriseCloud) {
+			if (
+				admin.isEnterpriseCloud ||
+				isReplacedSubscription(admin, newSubscription.id)
+			) {
 				break;
+			}
+
+			const previousStatus = (
+				event.data.previous_attributes as Partial<Stripe.Subscription>
+			)?.status;
+			if (
+				previousStatus === "trialing" &&
+				newSubscription.status === "active"
+			) {
+				await captureEvent({
+					distinctId: admin.id,
+					...analyticsEventId,
+					event: "subscription_activated",
+					properties: {
+						source: "trial_converted",
+						$set: { billing_status: "active" },
+					},
+				});
 			}
 
 			if (
@@ -191,13 +273,8 @@ export default async function handler(
 				);
 				await db
 					.update(user)
-					.set({ serversQuantity })
-					.where(
-						and(
-							eq(user.stripeCustomerId, newSubscription.customer as string),
-							eq(user.isEnterpriseCloud, false),
-						),
-					);
+					.set({ serversQuantity, stripeSubscriptionId: newSubscription.id })
+					.where(eq(user.id, admin.id));
 
 				await updateServersBasedOnQuantity(admin.id, serversQuantity);
 			} else {
@@ -205,12 +282,7 @@ export default async function handler(
 				await db
 					.update(user)
 					.set({ serversQuantity: 0 })
-					.where(
-						and(
-							eq(user.stripeCustomerId, newSubscription.customer as string),
-							eq(user.isEnterpriseCloud, false),
-						),
-					);
+					.where(eq(user.id, admin.id));
 			}
 
 			break;
@@ -240,22 +312,22 @@ export default async function handler(
 				return res.status(400).send("Webhook Error: Admin not found");
 			}
 
+			if (
+				admin.isEnterpriseCloud ||
+				isReplacedSubscription(admin, subscription.id)
+			) {
+				break;
+			}
+
 			const serversQuantity = getSubscriptionServersQuantity(
 				subscription?.items?.data ?? [],
 			);
+			// Restores an id cleared by an old subscription's deletion.
 			await db
 				.update(user)
-				.set({ serversQuantity })
-				.where(
-					and(
-						eq(user.stripeCustomerId, subscription.customer as string),
-						eq(user.isEnterpriseCloud, false),
-					),
-				);
+				.set({ serversQuantity, stripeSubscriptionId: subscription.id })
+				.where(eq(user.id, admin.id));
 
-			if (admin.isEnterpriseCloud) {
-				break;
-			}
 			await updateServersBasedOnQuantity(admin.id, serversQuantity);
 
 			if (admin.sendInvoiceNotifications) {
@@ -282,7 +354,10 @@ export default async function handler(
 					return res.status(400).send("Webhook Error: Admin not found");
 				}
 
-				if (admin.isEnterpriseCloud) {
+				if (
+					admin.isEnterpriseCloud ||
+					isReplacedSubscription(admin, subscription.id)
+				) {
 					break;
 				}
 
@@ -295,12 +370,7 @@ export default async function handler(
 					.set({
 						serversQuantity: 0,
 					})
-					.where(
-						and(
-							eq(user.stripeCustomerId, newInvoice.customer as string),
-							eq(user.isEnterpriseCloud, false),
-						),
-					);
+					.where(eq(user.id, admin.id));
 
 				await disableServers(admin.id);
 			}
@@ -351,7 +421,7 @@ const disableServers = async (userId: string) => {
 			.set({
 				serverStatus: "inactive",
 			})
-			.where(eq(server.organizationId, org.id));
+			.where(and(eq(server.organizationId, org.id), isNotCloudServer()));
 	}
 };
 
@@ -361,6 +431,20 @@ const findUserByStripeCustomerId = async (stripeCustomerId: string) => {
 	});
 	return userResult;
 };
+
+// Late events of an ended subscription must not make it current again.
+const hasEnded = (subscription: Stripe.Subscription) =>
+	subscription.status === "canceled" ||
+	subscription.status === "incomplete_expired" ||
+	subscription.status === "unpaid";
+
+// A customer can hold several subscriptions; only the one stored on the
+// owner may change their plan and servers.
+const isReplacedSubscription = (
+	admin: { stripeSubscriptionId: string | null },
+	subscriptionId: string,
+) =>
+	!!admin.stripeSubscriptionId && admin.stripeSubscriptionId !== subscriptionId;
 
 const getInvoiceSubscriptionId = (invoice: Stripe.Invoice): string | null => {
 	const subscription = invoice.subscription;
@@ -390,7 +474,7 @@ export const findServersByUserIdSorted = async (userId: string) => {
 	const servers: Server[] = [];
 	for (const org of organizations) {
 		const serversByOrg = await db.query.server.findMany({
-			where: eq(server.organizationId, org.id),
+			where: and(eq(server.organizationId, org.id), isNotCloudServer()),
 			orderBy: asc(server.createdAt),
 		});
 		servers.push(...serversByOrg);
