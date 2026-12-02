@@ -164,12 +164,19 @@ export const runVolumeBackup = async (volumeBackupId: string) => {
 			VOLUME_BACKUPS_PATH,
 			volumeBackup.appName,
 		);
-		// delete all the .tar files
-		const command = `rm -rf ${quote([volumeBackupPath])}/*.tar`;
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
+		// Removing the leftover archive is best effort. The server that just
+		// failed the backup is often the one that is unreachable, so a failed
+		// cleanup must not skip the status update below.
+		try {
+			// delete all the .tar files
+			const command = `rm -rf ${quote([volumeBackupPath])}/*.tar`;
+			if (serverId) {
+				await execAsyncRemote(serverId, command);
+			} else {
+				await execAsync(command);
+			}
+		} catch (cleanupError) {
+			console.error("Volume backup cleanup error", cleanupError);
 		}
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 
