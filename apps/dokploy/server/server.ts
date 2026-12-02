@@ -10,6 +10,7 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	keepTraefikServiceConnected,
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
@@ -73,6 +74,9 @@ const started = app.prepare().then(async () => {
 			createDefaultMiddlewares();
 			await initializeNetwork();
 			reloadTraefikDynamicConfig();
+			keepTraefikServiceConnected().catch((error) =>
+				console.error("Failed to watch the Traefik service", error),
+			);
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();

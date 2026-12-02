@@ -7,6 +7,7 @@ import {
 import { and, eq } from "drizzle-orm";
 
 import semver from "semver";
+import { docker } from "../constants";
 import { db } from "../db";
 import { compose } from "../db/schema";
 import {
@@ -666,4 +667,23 @@ export const reconnectServicesToTraefik = async (serverId?: string) => {
 	} else {
 		await execAsync(commands);
 	}
+};
+
+// Swarm starts every new Traefik task with only the networks in its spec, so isolated networks are connected again
+export const keepTraefikServiceConnected = async () => {
+	if ((await getDockerResourceType("dokploy-traefik")) !== "service") return;
+
+	const reconnect = () =>
+		reconnectServicesToTraefik().catch((error) =>
+			console.error("Failed to reconnect isolated networks to Traefik", error),
+		);
+	const events = await docker.getEvents({
+		filters: {
+			type: ["container"],
+			event: ["start"],
+			label: ["com.docker.swarm.service.name=dokploy-traefik"],
+		},
+	});
+	events.on("data", reconnect);
+	await reconnect();
 };
