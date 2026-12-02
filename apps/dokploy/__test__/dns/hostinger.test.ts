@@ -67,6 +67,28 @@ describe("hostingerClient.listZones", () => {
 			Authorization: "Bearer ht-test-token",
 		});
 	});
+
+	it("dedupes the same active domain returned more than once", async () => {
+		mockFetch.mockResolvedValue(
+			jsonResponse([
+				{ id: 1, domain: "example.com", status: "active", type: "domain" },
+				{
+					id: 2,
+					domain: "Example.com",
+					status: "active",
+					type: "domain_transfer",
+				},
+				{ id: 3, domain: "other.com", status: "active", type: "domain" },
+			]),
+		);
+
+		const zones = await hostingerClient.listZones(config);
+
+		expect(zones).toEqual([
+			{ id: "example.com", name: "example.com" },
+			{ id: "other.com", name: "other.com" },
+		]);
+	});
 });
 
 describe("hostingerClient.listRecords", () => {
@@ -161,7 +183,7 @@ describe("hostingerClient.listRecords", () => {
 		]);
 	});
 
-	it("omits ALIAS, SOA, and disabled contents", async () => {
+	it("omits ALIAS, SOA, NS, and disabled contents", async () => {
 		mockFetch.mockResolvedValue(
 			jsonResponse([
 				{
@@ -175,6 +197,12 @@ describe("hostingerClient.listRecords", () => {
 					type: "SOA",
 					ttl: 14400,
 					records: [{ content: "ns1.example.com.", is_disabled: false }],
+				},
+				{
+					name: "@",
+					type: "NS",
+					ttl: 14400,
+					records: [{ content: "ns1.hostinger.com.", is_disabled: false }],
 				},
 				{
 					name: "www",
@@ -349,6 +377,18 @@ describe("hostingerClient.upsertRecord", () => {
 		expect(JSON.parse(init.body as string).zone[0].records).toEqual([
 			{ content: "ends-with-dot." },
 		]);
+	});
+
+	it("rejects unsupported types without calling Hostinger", async () => {
+		await expect(
+			hostingerClient.upsertRecord(config, {
+				zoneId: "example.com",
+				type: "PTR",
+				name: "1",
+				content: "host.example.com",
+			}),
+		).rejects.toThrow(/Hostinger: PTR records are not supported/);
+		expect(mockFetch).not.toHaveBeenCalled();
 	});
 
 	it("sends MX priority inside content in zone-file form", async () => {

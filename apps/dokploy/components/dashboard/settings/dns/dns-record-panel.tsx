@@ -40,6 +40,16 @@ export const DNS_RECORD_TYPES = [
 
 type RecordType = (typeof DNS_RECORD_TYPES)[number];
 
+const HOSTINGER_RECORD_TYPES: RecordType[] = [
+	"A",
+	"AAAA",
+	"CNAME",
+	"MX",
+	"TXT",
+	"SRV",
+	"CAA",
+];
+
 export const PROXIABLE_TYPES: readonly string[] = ["A", "AAAA", "CNAME"];
 
 const valueFields: Record<
@@ -177,6 +187,10 @@ export const DnsRecordPanel = ({
 	const supportsMultipleValues =
 		provider?.providerType === "route53" ||
 		provider?.providerType === "hostinger";
+	const availableRecordTypes =
+		provider?.providerType === "hostinger"
+			? HOSTINGER_RECORD_TYPES
+			: DNS_RECORD_TYPES;
 	const usesAutomaticTtl = canProxy && proxied;
 
 	const onSubmit = async (data: DnsRecordForm) => {
@@ -240,7 +254,7 @@ export const DnsRecordPanel = ({
 										</SelectTrigger>
 									</FormControl>
 									<SelectContent>
-										{DNS_RECORD_TYPES.map((recordType) => (
+										{availableRecordTypes.map((recordType) => (
 											<SelectItem key={recordType} value={recordType}>
 												{recordType}
 											</SelectItem>

@@ -6,8 +6,24 @@ type HostingerConfig = z.infer<typeof hostingerDnsConfigSchema>;
 
 const HOSTINGER_API = "https://developers.hostinger.com";
 const DEFAULT_TTL = 14400;
-const HIDDEN_TYPES = new Set(["ALIAS", "SOA"]);
+const EDITABLE_TYPES = new Set([
+	"A",
+	"AAAA",
+	"CNAME",
+	"MX",
+	"TXT",
+	"SRV",
+	"CAA",
+]);
 const HOSTNAME_CONTENT_TYPES = new Set(["CNAME", "MX", "NS", "SRV", "PTR"]);
+
+const assertEditableType = (type: string) => {
+	if (!EDITABLE_TYPES.has(type.toUpperCase())) {
+		throw new Error(
+			`Hostinger: ${type} records are not supported in Dokploy. Supported types: ${[...EDITABLE_TYPES].join(", ")} (ALIAS is Hostinger-managed at the apex)`,
+		);
+	}
+};
 
 interface HostingerDomain {
 	id: number;
@@ -157,6 +173,7 @@ const putRecordSet = async (
 		ttl?: number;
 	},
 ) => {
+	assertEditableType(record.type);
 	const relative = toRelativeName(record.name, zoneId);
 	await hostingerFetch(
 		config,
@@ -209,17 +226,25 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 			config,
 			"/api/domains/v1/portfolio",
 		);
-		return domains
-			.filter(
-				(domain) =>
-					typeof domain.domain === "string" &&
-					domain.domain.length > 0 &&
-					domain.status === "active",
-			)
-			.map((domain) => ({
-				id: domain.domain as string,
-				name: domain.domain as string,
-			}));
+		const seen = new Set<string>();
+		const zones: { id: string; name: string }[] = [];
+		for (const domain of domains) {
+			if (
+				typeof domain.domain !== "string" ||
+				domain.domain.length === 0 ||
+				domain.status !== "active"
+			) {
+				continue;
+			}
+			const name = domain.domain.trim();
+			const key = name.toLowerCase();
+			if (seen.has(key)) {
+				continue;
+			}
+			seen.add(key);
+			zones.push({ id: name, name });
+		}
+		return zones;
 	},
 
 	async listRecords(config, zoneId) {
@@ -227,7 +252,7 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 
 		return sets.flatMap((set) => {
 			const type = set.type?.toUpperCase();
-			if (!type || HIDDEN_TYPES.has(type)) {
+			if (!type || !EDITABLE_TYPES.has(type)) {
 				return [];
 			}
 			const contents = (set.records ?? [])
@@ -251,6 +276,7 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 	},
 
 	async upsertRecord(config, record) {
+		assertEditableType(record.type);
 		const relative = toRelativeName(record.name, record.zoneId);
 		const incoming = splitContents(record.type, record.content);
 		const sets = await listZoneSets(config, record.zoneId);
