@@ -5,6 +5,8 @@ import {
 	createApplication,
 	createDomain,
 	deleteAllMiddlewares,
+	disableHighAvailability,
+	enableHighAvailability,
 	findApplicationById,
 	findEnvironmentById,
 	findPreviewDeploymentsByApplicationId,
@@ -14,6 +16,7 @@ import {
 	getApplicationStats,
 	getContainerLogs,
 	getForwardAuthSettings,
+	getHighAvailabilityStatus,
 	getWebServerSettings,
 	IS_CLOUD,
 	mechanizeDockerContainer,
@@ -962,6 +965,50 @@ export const applicationRouter = createTRPCRouter({
 				resourceName: application.appName,
 			});
 		}),
+	highAvailabilityStatus: protectedProcedure
+		.input(
+			apiFindOneApplication.extend({ workersOnly: z.boolean().optional() }),
+		)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["read"],
+			});
+			return getHighAvailabilityStatus(input.applicationId, input.workersOnly);
+		}),
+
+	setHighAvailability: protectedProcedure
+		.input(
+			apiFindOneApplication.extend({
+				enabled: z.boolean(),
+				workersOnly: z.boolean().default(false),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["create"],
+			});
+			if (input.enabled) {
+				try {
+					await enableHighAvailability(input.applicationId, input.workersOnly);
+				} catch (error) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: error instanceof Error ? error.message : String(error),
+					});
+				}
+			} else {
+				await disableHighAvailability(input.applicationId);
+			}
+			const application = await findApplicationById(input.applicationId);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "service",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return true;
+		}),
+
 	readTraefikConfig: protectedProcedure
 		.input(apiFindOneApplication)
 		.query(async ({ input, ctx }) => {
