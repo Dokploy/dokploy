@@ -47,3 +47,4 @@ yarn-error.log*
 
 .playwright-*
 .credentials
+/.pnpm-store
