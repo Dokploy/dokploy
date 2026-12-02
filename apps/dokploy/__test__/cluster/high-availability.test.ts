@@ -1,5 +1,6 @@
 import {
 	getHighAvailabilityChecks,
+	getHighAvailabilityHealth,
 	type HighAvailabilityApplication,
 	type HighAvailabilityNode,
 } from "@dokploy/server/services/high-availability";
@@ -125,5 +126,50 @@ describe("getHighAvailabilityChecks", () => {
 				),
 			),
 		).toEqual([]);
+	});
+});
+
+describe("getHighAvailabilityHealth", () => {
+	const running = (node: string) => ({ node, state: "running" });
+
+	it("is healthy when every replica runs on its own node", () => {
+		expect(
+			getHighAvailabilityHealth(2, [running("a"), running("b")], 2),
+		).toEqual({ running: 2, degraded: null, canRebalance: false });
+	});
+
+	it("is degraded when fewer replicas than desired are running", () => {
+		const health = getHighAvailabilityHealth(
+			2,
+			[running("a"), { node: "b", state: "starting" }],
+			2,
+		);
+		expect(health.running).toBe(1);
+		expect(health.degraded).toContain("1 of 2 replicas running");
+	});
+
+	it("is degraded when replicas stack on one node while others are available", () => {
+		const health = getHighAvailabilityHealth(
+			2,
+			[running("a"), running("a")],
+			2,
+		);
+		expect(health.degraded).toContain("Rebalance");
+	});
+
+	it("is degraded without rebalance when only one node is available", () => {
+		const health = getHighAvailabilityHealth(
+			2,
+			[running("a"), running("a")],
+			1,
+		);
+		expect(health.degraded).toContain("only 1 node(s) are available");
+		expect(health.canRebalance).toBe(false);
+	});
+
+	it("only expects as many nodes as running replicas", () => {
+		expect(
+			getHighAvailabilityHealth(2, [running("a"), running("b")], 3).degraded,
+		).toBeNull();
 	});
 });

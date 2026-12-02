@@ -1,4 +1,5 @@
 import type { PlacementSwarm } from "../db/schema/shared";
+import { getAuthConfig } from "../utils/builders";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { findApplicationById, updateApplication } from "./application";
 import type { DockerNode } from "./cluster";
@@ -37,6 +38,50 @@ const hasSpreadByNode = (placement: PlacementSwarm | null) =>
 const hasWorkersOnly = (placement: PlacementSwarm | null) =>
 	!!placement?.Constraints?.some(isWorkersOnlyConstraint);
 
+const countEligibleNodes = (
+	nodes: HighAvailabilityNode[],
+	workersOnly: boolean,
+) =>
+	nodes.filter(
+		(n) =>
+			n.Status.State === "ready" &&
+			n.Spec.Availability === "active" &&
+			(!workersOnly || n.Spec.Role === "worker"),
+	).length;
+
+export type HighAvailabilityReplica = { node: string; state: string };
+
+export const getHighAvailabilityHealth = (
+	desired: number,
+	replicas: HighAvailabilityReplica[],
+	eligibleNodes: number,
+) => {
+	const running = replicas.filter((r) => r.state === "running");
+	const usedNodes = new Set(running.map((r) => r.node)).size;
+	const expectedNodes = Math.min(running.length, eligibleNodes);
+	const canRebalance = usedNodes < expectedNodes;
+	const result = (degraded: string | null) => ({
+		running: running.length,
+		degraded,
+		canRebalance,
+	});
+
+	if (running.length < desired) {
+		return result(`${running.length} of ${desired} replicas running.`);
+	}
+	if (canRebalance) {
+		return result(
+			`Replicas run on ${usedNodes} node(s) while ${eligibleNodes} are available, usually after a node went down and came back. Rebalance to spread them again.`,
+		);
+	}
+	if (running.length > 1 && usedNodes < 2) {
+		return result(
+			`All replicas run on 1 node because only ${eligibleNodes} node(s) are available. If that node goes down, the application goes down too.`,
+		);
+	}
+	return result(null);
+};
+
 export const getHighAvailabilityChecks = (
 	application: HighAvailabilityApplication,
 	nodes: HighAvailabilityNode[],
@@ -49,12 +94,7 @@ export const getHighAvailabilityChecks = (
 	const healthTest = application.healthCheckSwarm?.Test ?? [];
 	const hasHealthCheck = healthTest.length > 0 && healthTest[0] !== "NONE";
 	const hostPorts = application.ports.some((p) => p.publishMode === "host");
-	const eligibleNodes = nodes.filter(
-		(n) =>
-			n.Status.State === "ready" &&
-			n.Spec.Availability === "active" &&
-			(!workersOnly || n.Spec.Role === "worker"),
-	).length;
+	const eligibleNodes = countEligibleNodes(nodes, workersOnly);
 	const nodeKind = workersOnly ? "worker node" : "node";
 
 	return [
@@ -117,15 +157,75 @@ export const getHighAvailabilityStatus = async (
 		workersOnly ?? currentWorkersOnly,
 	);
 
+	const enabled =
+		application.replicas >= 2 && hasSpreadByNode(application.placementSwarm);
+
 	return {
-		enabled:
-			application.replicas >= 2 && hasSpreadByNode(application.placementSwarm),
+		enabled,
 		workersOnly: currentWorkersOnly,
 		replicas: application.replicas,
 		nodes: nodes.length,
 		canEnable: checks.every((c) => c.ok),
 		checks,
 	};
+};
+
+export const getHighAvailabilityReplicas = async (applicationId: string) => {
+	const application = await findApplicationById(applicationId);
+	const nodes = await listNodes(application.serverId);
+	const tasks = await listReplicas(
+		application.serverId,
+		application.appName,
+		nodes,
+	);
+
+	return {
+		tasks,
+		health: getHighAvailabilityHealth(
+			application.replicas,
+			tasks,
+			countEligibleNodes(nodes, hasWorkersOnly(application.placementSwarm)),
+		),
+	};
+};
+
+const listReplicas = async (
+	serverId: string | null,
+	appName: string,
+	nodes: DockerNode[],
+): Promise<HighAvailabilityReplica[]> => {
+	const docker = await getRemoteDocker(serverId);
+	const tasks = await docker
+		.listTasks({
+			filters: JSON.stringify({
+				service: [appName],
+				"desired-state": ["running"],
+			}),
+		})
+		.catch(() => []);
+	const hostnames = new Map(nodes.map((n) => [n.ID, n.Description.Hostname]));
+
+	return tasks.map((t) => ({
+		node: hostnames.get(t.NodeID) ?? t.NodeID ?? "unassigned",
+		state: t.Status?.State ?? "unknown",
+	}));
+};
+
+export const rebalanceHighAvailability = async (applicationId: string) => {
+	const application = await findApplicationById(applicationId);
+	const docker = await getRemoteDocker(application.serverId);
+	const service = docker.getService(application.appName);
+	const inspect = await service.inspect();
+
+	await service.update({
+		version: Number(inspect.Version.Index),
+		authconfig: await getAuthConfig(application),
+		...inspect.Spec,
+		TaskTemplate: {
+			...inspect.Spec.TaskTemplate,
+			ForceUpdate: Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1,
+		},
+	});
 };
 
 export const enableHighAvailability = async (
