@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import {
 } from "../validations/destination";
 import { organization } from "./account";
 import { backups } from "./backups";
+import { encryptedText } from "./utils";
 
 export const destinations = pgTable("destination", {
 	destinationId: text("destinationId")
@@ -23,6 +24,8 @@ export const destinations = pgTable("destination", {
 	region: text("region").notNull(),
 	endpoint: text("endpoint").notNull(),
 	additionalFlags: text("additionalFlags").array(),
+	encryptionEnabled: boolean("encryptionEnabled").notNull().default(false),
+	encryptionKey: encryptedText("encryptionKey"),
 	organizationId: text("organizationId")
 		.notNull()
 		.references(() => organization.id, { onDelete: "cascade" }),
@@ -54,6 +57,15 @@ const createSchema = createInsertSchema(destinations, {
 		.default([]),
 });
 
+const encryptionFields = {
+	encryptionEnabled: z.boolean().optional(),
+	encryptionKey: z
+		.string()
+		.min(16, "The encryption key must be at least 16 characters")
+		.refine((key) => !key.startsWith("enc:v1:"), "Invalid encryption key")
+		.optional(),
+};
+
 export const apiCreateDestination = createSchema
 	.pick({
 		name: true,
@@ -68,6 +80,7 @@ export const apiCreateDestination = createSchema
 	.required()
 	.extend({
 		serverId: z.string().optional(),
+		...encryptionFields,
 	});
 
 export const apiFindOneDestination = z.object({
@@ -95,4 +108,5 @@ export const apiUpdateDestination = createSchema
 	.required()
 	.extend({
 		serverId: z.string().optional(),
+		...encryptionFields,
 	});

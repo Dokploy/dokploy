@@ -33,7 +33,7 @@ export interface RcloneFile {
 	};
 }
 
-const BACKUP_FILE_NAME = /^[^/.][^/]*\.(sql\.gz|bson\.gz|zip)$/;
+const BACKUP_FILE_NAME = /^[^/.][^/]*\.(sql\.gz|bson\.gz|zip)(\.bin)?$/;
 
 export const getBackupServerId = (backup: BackupSchedule) =>
 	backup.postgres?.serverId ??

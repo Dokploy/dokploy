@@ -1,7 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
 import debounce from "lodash/debounce";
-import { CheckIcon, ChevronsUpDown, Copy, RotateCcw } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Copy, Lock, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -330,6 +330,9 @@ export const RestoreVolumeBackups = ({
 																	<div className="flex w-full flex-col gap-1">
 																		<div className="flex w-full justify-between">
 																			<span className="font-medium">
+																				{file.Path.endsWith(".bin") && (
+																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
+																				)}
 																				{file.Path}
 																			</span>
 
