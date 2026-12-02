@@ -669,7 +669,6 @@ export const reconnectServicesToTraefik = async (serverId?: string) => {
 	}
 };
 
-// Swarm starts every new Traefik task with only the networks in its spec, so isolated networks are connected again
 export const keepTraefikServiceConnected = async () => {
 	if ((await getDockerResourceType("dokploy-traefik")) !== "service") return;
 
