@@ -65,10 +65,12 @@ export const SearchCommand = () => {
 	});
 
 	React.useEffect(() => {
+		// Ctrl+K deletes to the end of the line in macOS text fields and editors
+		const isMac = /Mac/.test(navigator.platform);
 		const down = (e: KeyboardEvent) => {
 			if (
-				(e.code === "KeyK" || e.code === "KeyJ") &&
-				(e.metaKey || e.ctrlKey)
+				(e.code === "KeyK" && (isMac ? e.metaKey : e.ctrlKey)) ||
+				(e.code === "KeyJ" && (e.metaKey || e.ctrlKey))
 			) {
 				e.preventDefault();
 				setOpen((open) => !open);
