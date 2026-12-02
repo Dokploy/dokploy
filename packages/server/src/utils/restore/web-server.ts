@@ -51,11 +51,13 @@ export const restoreWebServerBackup = async (
 			);
 
 			// The install directory is wiped below, so make sure the archive really
-			// has a filesystem before touching it.
-			const { stdout: hasFilesystem } = await execAsync(
-				`ls -d ${quote([`${tempDir}/filesystem`])} 2>/dev/null || true`,
+			// has something to copy back. A plain `ls -d` also accepts a regular
+			// file called filesystem, and an empty directory would wipe the install
+			// directory and copy nothing over it.
+			const { stdout: filesystemEntry } = await execAsync(
+				`find ${quote([`${tempDir}/filesystem`])} -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true`,
 			);
-			if (!hasFilesystem.trim()) {
+			if (!filesystemEntry.trim()) {
 				throw new Error("Backup does not contain a filesystem directory");
 			}
 
