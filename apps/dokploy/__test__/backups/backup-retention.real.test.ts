@@ -17,7 +17,7 @@ import {
 	getRcloneFlags,
 	getUploadRemote,
 } from "@dokploy/server/utils/backups/utils";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const dockerAvailable = (() => {
 	try {
@@ -81,10 +81,12 @@ const backup = (appName: string, customName: string | null, keep: number) =>
 	}) as never;
 
 describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
+	beforeAll(() => {
+		state.dir = mkdtempSync(path.join(os.tmpdir(), "retention-"));
+	});
 	afterAll(() => rmSync(state.dir, { recursive: true, force: true }));
 
 	it("only rotates each backup's own files in a shared folder", async () => {
-		state.dir = mkdtempSync(path.join(os.tmpdir(), "retention-"));
 		const folder = path.join(state.dir, "pg-app");
 		mkdirSync(path.join(folder, "weekly"), { recursive: true });
 		const put = (name: string, day: number) => {
