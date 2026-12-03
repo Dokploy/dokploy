@@ -1,31 +1,35 @@
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { db } from "@dokploy/server/db";
+import type { Domain } from "@dokploy/server/services/domain";
+import type { ApplicationNested } from "@dokploy/server/utils/builders";
 import { ExecError } from "@dokploy/server/utils/process/ExecError";
-import { WriteFileRemoteError } from "@dokploy/server/utils/process/execAsync";
 import {
 	loadOrCreateConfigRemote,
 	writeTraefikConfig,
 	writeTraefikConfigRemote,
 } from "@dokploy/server/utils/traefik/application";
+import { removeDomain } from "@dokploy/server/utils/traefik/domain";
+import { createForwardAuthMiddleware } from "@dokploy/server/utils/traefik/forward-auth";
+import {
+	createPathMiddlewares,
+	loadRemoteMiddlewares,
+} from "@dokploy/server/utils/traefik/middleware";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stringify } from "yaml";
 
 const mocks = vi.hoisted(() => ({
 	execAsyncRemote: vi.fn(),
 	writeFileRemote: vi.fn(),
 }));
 
-vi.mock("@dokploy/server/utils/process/execAsync", async (importOriginal) => {
-	const actual =
-		await importOriginal<
-			typeof import("@dokploy/server/utils/process/execAsync")
-		>();
-	return {
-		...actual,
-		execAsyncRemote: mocks.execAsyncRemote,
-		writeFileRemote: mocks.writeFileRemote,
-	};
-});
+vi.mock("@dokploy/server/utils/process/execAsync", () => ({
+	execAsync: vi.fn(),
+	execAsyncRemote: mocks.execAsyncRemote,
+	writeFileRemote: mocks.writeFileRemote,
+}));
 
 describe("traefik config error propagation", () => {
 	let cwd: string;
@@ -53,11 +57,7 @@ describe("traefik config error propagation", () => {
 	});
 
 	it("propagates remote write failures from writeTraefikConfigRemote", async () => {
-		const remoteError = new WriteFileRemoteError("SSH connection error", {
-			remotePath: "/etc/dokploy/traefik/dynamic/my-app.yml",
-			serverId: "server-1",
-			originalError: new Error("ECONNREFUSED"),
-		});
+		const remoteError = new Error("SSH connection error");
 		mocks.writeFileRemote.mockRejectedValue(remoteError);
 		const consoleErrorSpy = vi
 			.spyOn(console, "error")
@@ -81,31 +81,111 @@ describe("traefik config error propagation", () => {
 		consoleErrorSpy.mockRestore();
 	});
 
-	it("returns an empty config when loadOrCreateConfigRemote encounters a missing file", async () => {
-		mocks.execAsyncRemote.mockRejectedValue(
-			new ExecError("Remote command failed with exit code 1", {
-				command: "cat '/etc/dokploy/traefik/dynamic/missing-app.yml'",
-				exitCode: 1,
-				stderr:
-					"cat: /etc/dokploy/traefik/dynamic/missing-app.yml: No such file or directory",
-				serverId: "server-1",
-			}),
-		);
+	describe("remote reads", () => {
+		let remoteDir: string;
+		// Runs the real remote command against a local folder, like the server would.
+		const runOnServer = async (_serverId: string, command: string) => ({
+			stdout: execSync(
+				command.replaceAll("/etc/dokploy/traefik/dynamic", remoteDir),
+				{ encoding: "utf8", env: { ...process.env, LANG: "de_DE.UTF-8" } },
+			),
+			stderr: "",
+		});
+		const sshDown = new ExecError("SSH connection error: connect ETIMEDOUT", {
+			command: "cat",
+			serverId: "server-1",
+		});
 
-		const config = await loadOrCreateConfigRemote("server-1", "missing-app");
-		expect(config).toEqual({ http: { routers: {}, services: {} } });
-	});
+		beforeEach(() => {
+			remoteDir = fs.mkdtempSync(path.join(os.tmpdir(), "dokploy-remote-"));
+			mocks.execAsyncRemote.mockImplementation(runOnServer);
+		});
 
-	it("propagates SSH errors from loadOrCreateConfigRemote instead of returning empty config", async () => {
-		mocks.execAsyncRemote.mockRejectedValue(
-			new ExecError("SSH connection error: connect ETIMEDOUT", {
-				command: "cat '/etc/dokploy/traefik/dynamic/my-app.yml'",
-				serverId: "server-1",
-			}),
-		);
+		afterEach(() => {
+			fs.rmSync(remoteDir, { recursive: true, force: true });
+		});
 
-		await expect(
-			loadOrCreateConfigRemote("server-1", "my-app"),
-		).rejects.toThrow("SSH connection error");
+		it("returns an empty app config when the file does not exist yet", async () => {
+			await expect(
+				loadOrCreateConfigRemote("server-1", "missing-app"),
+			).resolves.toEqual({ http: { routers: {}, services: {} } });
+		});
+
+		it("reads an existing app config", async () => {
+			fs.writeFileSync(
+				path.join(remoteDir, "my-app.yml"),
+				stringify(sampleConfig),
+			);
+			await expect(
+				loadOrCreateConfigRemote("server-1", "my-app"),
+			).resolves.toEqual(sampleConfig);
+		});
+
+		it("returns empty middlewares when middlewares.yml does not exist", async () => {
+			await expect(loadRemoteMiddlewares("server-1")).resolves.toEqual({
+				http: { middlewares: {} },
+			});
+		});
+
+		it("fails instead of returning an empty config when the read fails", async () => {
+			mocks.execAsyncRemote.mockRejectedValue(sshDown);
+			await expect(
+				loadOrCreateConfigRemote("server-1", "my-app"),
+			).rejects.toThrow("SSH connection error");
+			await expect(loadRemoteMiddlewares("server-1")).rejects.toThrow(
+				"SSH connection error",
+			);
+		});
+
+		it("keeps the app config when a domain is removed during a failed read", async () => {
+			mocks.execAsyncRemote.mockRejectedValue(sshDown);
+			const app = { appName: "my-app", serverId: "server-1" };
+
+			await expect(
+				removeDomain(app as unknown as ApplicationNested, 1),
+			).rejects.toThrow("SSH connection error");
+
+			expect(mocks.execAsyncRemote).toHaveBeenCalledTimes(1);
+			expect(mocks.writeFileRemote).not.toHaveBeenCalled();
+		});
+
+		it("keeps other apps' middlewares when a path middleware is added during a failed read", async () => {
+			mocks.execAsyncRemote.mockRejectedValue(sshDown);
+			const app = { appName: "my-app", serverId: "server-1" };
+			const domain = {
+				uniqueConfigKey: 1,
+				internalPath: "/api",
+				stripPath: false,
+				path: "/",
+			};
+
+			await expect(
+				createPathMiddlewares(
+					app as unknown as ApplicationNested,
+					domain as unknown as Domain,
+				),
+			).rejects.toThrow("SSH connection error");
+
+			expect(mocks.writeFileRemote).not.toHaveBeenCalled();
+		});
+
+		it("keeps other apps' middlewares when SSO is turned on during a failed read", async () => {
+			mocks.execAsyncRemote.mockRejectedValue(sshDown);
+			vi.mocked(db.query.forwardAuthSettings.findFirst).mockResolvedValueOnce({
+				authDomain: "auth.example.com",
+				https: true,
+			} as never);
+			const app = { appName: "my-app", serverId: "server-1" };
+			const domain = { uniqueConfigKey: 1, forwardAuthEnabled: true };
+
+			await expect(
+				createForwardAuthMiddleware(
+					app as unknown as ApplicationNested,
+					domain as unknown as Domain,
+				),
+			).rejects.toThrow("SSH connection error");
+
+			expect(mocks.writeFileRemote).not.toHaveBeenCalled();
+		});
 	});
 });

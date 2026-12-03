@@ -5,7 +5,6 @@ import type { Domain } from "@dokploy/server/services/domain";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
 import {
-	ExecError,
 	execAsync,
 	execAsyncRemote,
 	writeFileRemote,
@@ -122,36 +121,24 @@ export const loadOrCreateConfig = (appName: string): FileConfig => {
 	return { http: { routers: {}, services: {} } };
 };
 
-const isMissingRemoteFileError = (error: unknown): boolean =>
-	error instanceof ExecError &&
-	error.exitCode === 1 &&
-	/no such file or directory/i.test(error.stderr ?? "");
-
 export const loadOrCreateConfigRemote = async (
 	serverId: string,
 	appName: string,
 ) => {
 	const { DYNAMIC_TRAEFIK_PATH } = paths(true);
 	const fileConfig: FileConfig = { http: { routers: {}, services: {} } };
-	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
-	try {
-		const { stdout } = await execAsyncRemote(
-			serverId,
-			`cat ${quote([configPath])}`,
-		);
+	const configPath = quote([path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`)]);
+	const { stdout } = await execAsyncRemote(
+		serverId,
+		`if [ -e ${configPath} ]; then cat ${configPath}; fi`,
+	);
 
-		if (!stdout) return fileConfig;
+	if (!stdout) return fileConfig;
 
-		const parsedConfig = (parse(stdout) as FileConfig) || {
-			http: { routers: {}, services: {} },
-		};
-		return parsedConfig;
-	} catch (error) {
-		if (isMissingRemoteFileError(error)) {
-			return fileConfig;
-		}
-		throw error;
-	}
+	const parsedConfig = (parse(stdout) as FileConfig) || {
+		http: { routers: {}, services: {} },
+	};
+	return parsedConfig;
 };
 
 export const readConfig = (appName: string) => {

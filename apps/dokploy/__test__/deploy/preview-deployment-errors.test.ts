@@ -9,10 +9,8 @@ const mocks = vi.hoisted(() => ({
 	createDomain: vi.fn(),
 	manageDomain: vi.fn(),
 	createRedirectMiddleware: vi.fn(),
-	removeTraefikConfig: vi.fn(),
 	insertReturning: vi.fn(),
 	updateWhere: vi.fn(),
-	deleteWhere: vi.fn(),
 	organizationFindFirst: vi.fn(),
 	applicationFindFirst: vi.fn(),
 	getWebServerSettings: vi.fn(),
@@ -50,9 +48,6 @@ vi.mock("@dokploy/server/db", () => ({
 			set: vi.fn(() => ({
 				where: mocks.updateWhere,
 			})),
-		})),
-		delete: vi.fn(() => ({
-			where: mocks.deleteWhere,
 		})),
 	},
 }));
@@ -99,7 +94,7 @@ vi.mock("@dokploy/server/utils/traefik/redirect", () => ({
 }));
 
 vi.mock("@dokploy/server/utils/traefik/application", () => ({
-	removeTraefikConfig: mocks.removeTraefikConfig,
+	removeTraefikConfig: vi.fn(),
 }));
 
 const { createPreviewDeployment } = await import(
@@ -107,7 +102,7 @@ const { createPreviewDeployment } = await import(
 );
 const { createRedirect } = await import("@dokploy/server/services/redirect");
 
-describe("createPreviewDeployment rollback on Traefik write failure", () => {
+describe("Traefik write failures", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mocks.findApplicationById.mockResolvedValue({
@@ -147,29 +142,27 @@ describe("createPreviewDeployment rollback on Traefik write failure", () => {
 			domainId: "domain-1",
 			uniqueConfigKey: 1,
 		});
-		mocks.removeTraefikConfig.mockResolvedValue(undefined);
-		mocks.deleteWhere.mockResolvedValue(undefined);
 		mocks.updateWhere.mockResolvedValue(undefined);
 	});
 
-	it("deletes orphaned domain and preview rows and marks the PR comment as error when manageDomain throws", async () => {
+	const preview = {
+		applicationId: "app-1",
+		branch: "feat/test",
+		pullRequestId: "123",
+		pullRequestNumber: "42",
+		pullRequestTitle: "Add test feature",
+		pullRequestURL: "https://github.com/acme/web/pull/42",
+	};
+
+	it("marks the PR comment as error and rethrows when manageDomain throws", async () => {
 		mocks.manageDomain.mockRejectedValue(
 			new Error("Failed to write remote traefik config"),
 		);
 
-		await expect(
-			createPreviewDeployment({
-				applicationId: "app-1",
-				branch: "feat/test",
-				pullRequestId: "123",
-				pullRequestNumber: "42",
-				pullRequestTitle: "Add test feature",
-				pullRequestURL: "https://github.com/acme/web/pull/42",
-			}),
-		).rejects.toThrow("Failed to write remote traefik config");
+		await expect(createPreviewDeployment(preview)).rejects.toThrow(
+			"Failed to write remote traefik config",
+		);
 
-		expect(mocks.removeTraefikConfig).toHaveBeenCalledOnce();
-		expect(mocks.deleteWhere).toHaveBeenCalledTimes(2);
 		expect(mocks.updateComment).toHaveBeenCalledWith(
 			expect.objectContaining({
 				comment_id: 999,
@@ -177,6 +170,32 @@ describe("createPreviewDeployment rollback on Traefik write failure", () => {
 			}),
 		);
 		expect(mocks.updateWhere).not.toHaveBeenCalled();
+	});
+
+	it("keeps the original error when the comment update fails too", async () => {
+		mocks.manageDomain.mockRejectedValue(
+			new Error("Failed to write remote traefik config"),
+		);
+		mocks.updateComment.mockRejectedValue(new Error("GitHub is down"));
+		const consoleErrorSpy = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+
+		await expect(createPreviewDeployment(preview)).rejects.toThrow(
+			"Failed to write remote traefik config",
+		);
+
+		consoleErrorSpy.mockRestore();
+	});
+
+	it("leaves the comment alone when the preview is created", async () => {
+		mocks.manageDomain.mockResolvedValue(undefined);
+
+		await expect(createPreviewDeployment(preview)).resolves.toEqual({
+			previewDeploymentId: "preview-1",
+		});
+
+		expect(mocks.updateComment).not.toHaveBeenCalled();
 	});
 
 	it("awaits createRedirectMiddleware inside createRedirect transaction so write failures reject and roll back", async () => {

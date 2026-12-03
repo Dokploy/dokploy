@@ -3,7 +3,6 @@ import {
 	type apiCreatePreviewDeployment,
 	applications,
 	deployments,
-	domains,
 	organization,
 	previewDeployments,
 } from "@dokploy/server/db/schema";
@@ -192,13 +191,9 @@ export const createPreviewDeployment = async (
 	const issue = await octokit.rest.issues.createComment({
 		owner: application?.owner || "",
 		repo: application?.repository || "",
-		issue_number: Number.parseInt(schema.pullRequestNumber, 10),
+		issue_number: Number.parseInt(schema.pullRequestNumber),
 		body: `### Dokploy Preview Deployment\n\n${runningComment}`,
 	});
-
-	let previewDeploymentId: string | undefined;
-	let createdDomainId: string | undefined;
-	let forwardAuthCleanupKey: number | undefined;
 
 	try {
 		const previewDeployment = await db
@@ -217,7 +212,6 @@ export const createPreviewDeployment = async (
 				message: "Error creating the preview deployment",
 			});
 		}
-		previewDeploymentId = previewDeployment.previewDeploymentId;
 
 		const newDomain = await createDomain({
 			host: generateDomain,
@@ -230,10 +224,6 @@ export const createPreviewDeployment = async (
 			previewDeploymentId: previewDeployment.previewDeploymentId,
 			forwardAuthEnabled: application.previewForwardAuthEnabled,
 		});
-		createdDomainId = newDomain.domainId;
-		if (newDomain.forwardAuthEnabled) {
-			forwardAuthCleanupKey = newDomain.uniqueConfigKey;
-		}
 
 		application.appName = appName;
 
@@ -274,9 +264,6 @@ export const createPreviewDeployment = async (
 			);
 			Object.assign(application, current);
 			if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
-				if (current.previewForwardAuthEnabled) {
-					forwardAuthCleanupKey = newDomain.uniqueConfigKey;
-				}
 				await applyPreviewForwardAuth(
 					application,
 					newDomain.domainId,
@@ -289,46 +276,17 @@ export const createPreviewDeployment = async (
 
 		return previewDeployment;
 	} catch (error) {
-		if (createdDomainId) {
-			try {
-				if (forwardAuthCleanupKey !== undefined) {
-					await removeForwardAuthMiddleware(application, forwardAuthCleanupKey);
-				}
-				await removeTraefikConfig(appName, application.serverId);
-				await db.delete(domains).where(eq(domains.domainId, createdDomainId));
-			} catch (cleanupError) {
-				console.error("Failed to clean up preview domain:", cleanupError);
-			}
-		}
-
-		if (previewDeploymentId) {
-			try {
-				await db
-					.delete(previewDeployments)
-					.where(
-						eq(previewDeployments.previewDeploymentId, previewDeploymentId),
-					);
-			} catch (cleanupError) {
-				console.error("Failed to clean up preview deployment:", cleanupError);
-			}
-		}
-
-		try {
-			const errorComment = getIssueComment(
-				application.name,
-				"error",
-				previewUrl,
-			);
-			await octokit.rest.issues.updateComment({
+		const errorComment = getIssueComment(application.name, "error", previewUrl);
+		await octokit.rest.issues
+			.updateComment({
 				owner: application?.owner || "",
 				repo: application?.repository || "",
 				comment_id: issue.data.id,
 				body: `### Dokploy Preview Deployment\n\n${errorComment}`,
-			});
-		} catch (commentError) {
-			console.error("Failed to update preview comment on error:", commentError);
-		}
-
+			})
+			.catch((commentError) =>
+				console.error("Failed to update preview comment:", commentError),
+			);
 		throw error;
 	}
 };
