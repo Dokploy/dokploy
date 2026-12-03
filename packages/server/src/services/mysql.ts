@@ -74,6 +74,7 @@ export const findMySqlById = async (mysqlId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,

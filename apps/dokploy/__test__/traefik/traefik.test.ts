@@ -27,6 +27,7 @@ const baseApp: ApplicationNested = {
 	cleanCache: false,
 	applicationStatus: "done",
 	endpointSpecSwarm: null,
+	logDriverSwarm: null,
 	appName: "",
 	autoDeploy: true,
 	enableSubmodules: false,
@@ -132,6 +133,7 @@ const baseApp: ApplicationNested = {
 	username: null,
 	dockerContextPath: null,
 	stopGracePeriodSwarm: null,
+	shmSize: null,
 	ulimitsSwarm: null,
 };
 

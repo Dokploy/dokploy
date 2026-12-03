@@ -1429,6 +1429,62 @@
       "when": 1795014351724,
       "tag": "0203_cooing_prodigy",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1795181712783,
+      "tag": "0204_inactive_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 205,
+      "version": "7",
+      "when": 1795204006204,
+      "tag": "0205_charming_lord_tyger",
+      "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1795454625158,
+      "tag": "0206_instance_ownership_transfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1795484082013,
+      "tag": "0207_sensitive_action_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1796023094784,
+      "tag": "0208_black_johnny_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796055664689,
+      "tag": "0209_fine_gideon",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1796111724040,
+      "tag": "0210_swarm_log_driver",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1796225454372,
+      "tag": "0211_backup_encryption",
+      "breakpoints": true
     }
   ]
 }

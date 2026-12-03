@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { GithubIcon } from "@/components/icons/data-tools-icons";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { warnSkippedDomains } from "@/components/shared/skipped-domains-toast";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -35,6 +36,7 @@ import {
 	CommandGroup,
 	CommandInput,
 	CommandItem,
+	CommandList,
 } from "@/components/ui/command";
 import {
 	Dialog,
@@ -260,7 +262,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 												</span>
 											)}
 											<CommandEmpty>No tags found.</CommandEmpty>
-											<ScrollArea className="h-96">
+											<CommandList className="max-h-96">
 												<CommandGroup>
 													{tags?.map((tag) => (
 														<CommandItem
@@ -288,7 +290,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 														</CommandItem>
 													))}
 												</CommandGroup>
-											</ScrollArea>
+											</CommandList>
 										</Command>
 									</PopoverContent>
 								</Popover>
@@ -622,12 +624,13 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 																});
 																toast.promise(promise, {
 																	loading: "Setting up...",
-																	success: () => {
+																	success: ({ skippedDomains }) => {
 																		// Invalidate the project query to refresh the environment data
 																		utils.environment.one.invalidate({
 																			environmentId,
 																		});
 																		setOpen(false);
+																		warnSkippedDomains(skippedDomains);
 																		return `${template.name} template created successfully`;
 																	},
 																	error: () => {
