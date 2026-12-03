@@ -540,9 +540,18 @@ describe("hostingerClient.updateRecord", () => {
 		});
 	});
 
-	it("PUTs then deletes when the type changes", async () => {
+	it("deletes the old A set before creating a CNAME at the same name", async () => {
 		mockFetch
-			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(
+				jsonResponse([
+					{
+						name: "www",
+						type: "A",
+						ttl: 3600,
+						records: [{ content: "1.1.1.1", is_disabled: false }],
+					},
+				]),
+			)
 			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }))
 			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
 
@@ -557,19 +566,89 @@ describe("hostingerClient.updateRecord", () => {
 			},
 		);
 
-		const [, putInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(mockFetch).toHaveBeenCalledTimes(3);
+		const [, deleteInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(deleteInit.method).toBe("DELETE");
+		expect(JSON.parse(deleteInit.body as string)).toEqual({
+			filters: [{ name: "www", type: "A" }],
+		});
+
+		const [, putInit] = mockFetch.mock.calls[2] as [string, RequestInit];
 		expect(putInit.method).toBe("PUT");
 		expect(JSON.parse(putInit.body as string).zone[0]).toMatchObject({
 			name: "www",
 			type: "CNAME",
 			records: [{ content: "cdn.example.net" }],
 		});
+	});
 
-		const [, deleteInit] = mockFetch.mock.calls[2] as [string, RequestInit];
-		expect(deleteInit.method).toBe("DELETE");
-		expect(JSON.parse(deleteInit.body as string)).toEqual({
-			filters: [{ name: "www", type: "A" }],
+	it("restores the old set when creating the CNAME replacement fails", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				jsonResponse([
+					{
+						name: "www",
+						type: "A",
+						ttl: 3600,
+						records: [{ content: "1.1.1.1", is_disabled: false }],
+					},
+				]),
+			)
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }))
+			.mockResolvedValueOnce(
+				jsonResponse({ message: "CNAME conflict" }, false, 422),
+			)
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		await expect(
+			hostingerClient.updateRecord(config, "example.com", "A:www.example.com", {
+				type: "CNAME",
+				name: "www.example.com",
+				content: "cdn.example.net",
+			}),
+		).rejects.toThrow(/CNAME conflict/);
+
+		expect(mockFetch).toHaveBeenCalledTimes(4);
+		const [, restoreInit] = mockFetch.mock.calls[3] as [string, RequestInit];
+		expect(restoreInit.method).toBe("PUT");
+		expect(JSON.parse(restoreInit.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "www",
+					type: "A",
+					ttl: 3600,
+					records: [{ content: "1.1.1.1" }],
+				},
+			],
 		});
+	});
+
+	it("reports manual recovery when the replacement and the restore both fail", async () => {
+		mockFetch
+			.mockResolvedValueOnce(
+				jsonResponse([
+					{
+						name: "www",
+						type: "A",
+						ttl: 3600,
+						records: [{ content: "1.1.1.1", is_disabled: false }],
+					},
+				]),
+			)
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }))
+			.mockResolvedValueOnce(
+				jsonResponse({ message: "CNAME conflict" }, false, 422),
+			)
+			.mockResolvedValueOnce(jsonResponse({ message: "Down" }, false, 500));
+
+		await expect(
+			hostingerClient.updateRecord(config, "example.com", "A:www.example.com", {
+				type: "CNAME",
+				name: "www.example.com",
+				content: "cdn.example.net",
+			}),
+		).rejects.toThrow(/could not restore the original A record/);
 	});
 });
 

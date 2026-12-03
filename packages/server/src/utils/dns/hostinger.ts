@@ -301,17 +301,59 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 			toRelativeName(oldName, zoneId) === toRelativeName(record.name, zoneId);
 
 		const sets = await listZoneSets(config, zoneId);
-		assertNoDisabledValues(
-			findRecordSet(sets, oldType, toRelativeName(oldName, zoneId)),
+		const oldSet = findRecordSet(
+			sets,
 			oldType,
-			oldName,
+			toRelativeName(oldName, zoneId),
 		);
+		assertNoDisabledValues(oldSet, oldType, oldName);
 		if (!sameIdentity) {
 			assertNoDisabledValues(
 				findRecordSet(sets, record.type, toRelativeName(nextName, zoneId)),
 				record.type,
 				nextName,
 			);
+		}
+
+		const isSameName =
+			toRelativeName(oldName, zoneId) ===
+			toRelativeName(record.name, zoneId);
+		const isConflictingTypeChange =
+			!sameIdentity &&
+			isSameName &&
+			(oldType.toUpperCase() === "CNAME" ||
+				record.type.toUpperCase() === "CNAME");
+
+		// A CNAME cannot coexist with another type at the same name, so the old
+		// set must go first. Restore it if the replacement cannot be created.
+		if (isConflictingTypeChange && oldSet) {
+			await deleteRecordSet(config, zoneId, oldType, oldName);
+			try {
+				return await putRecordSet(config, zoneId, {
+					...record,
+					name: nextName,
+				});
+			} catch (error) {
+				const originalContent = (oldSet.records ?? [])
+					.map((entry) => formatContent(oldType, entry.content))
+					.filter(Boolean)
+					.join("\n");
+				if (originalContent) {
+					try {
+						await putRecordSet(config, zoneId, {
+							type: oldType as typeof record.type,
+							name: oldName,
+							content: originalContent,
+							ttl: oldSet.ttl,
+						});
+					} catch {
+						throw new Error(
+							`Hostinger: could not create the ${record.type} record and could not restore the original ${oldType} record for "${oldName}", which has been deleted. Recreate it manually: ${oldType} ${oldName} -> ${originalContent}`,
+						);
+					}
+				}
+				throw error;
+			}
 		}
 
 		// Write the new set first so a failed PUT never leaves the zone without the old set.
