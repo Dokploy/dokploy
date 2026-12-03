@@ -1,4 +1,4 @@
-import type { DocumentProps } from "./api-fetch";
+import type { DocumentProps } from "./endpoints";
 
 interface MatchWithData {
 	loaderData?: unknown;

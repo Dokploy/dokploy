@@ -14,7 +14,8 @@ import { SensitiveActionDialog } from "@/components/shared/sensitive-action-dial
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ErrorPage from "@/pages/_error";
-import { type DocumentProps, fetchDocumentProps } from "~/lib/api-fetch";
+import { fetchDocumentProps } from "~/lib/api-fetch";
+import type { DocumentProps } from "~/lib/endpoints";
 import type { RouterContext } from "~/router";
 import appCss from "../styles.css?url";
 

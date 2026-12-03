@@ -1,15 +1,5 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
-import { DOCUMENT_PROPS_ENDPOINT } from "./endpoints";
-
-export interface DocumentProps {
-	appName: string | null;
-	appDescription: string | null;
-	ogImageUrl: string | null;
-	faviconHref: string | null;
-	faviconLightHref: string | null;
-	customCss: string | null;
-	baseUrl: string;
-}
+import { DOCUMENT_PROPS_ENDPOINT, type DocumentProps } from "./endpoints";
 
 const HOP_BY_HOP = new Set([
 	"connection",
@@ -21,8 +11,8 @@ const HOP_BY_HOP = new Set([
 ]);
 
 /**
- * fetch() against the API server. During SSR it goes over loopback with the
- * browser's headers (cookies included) and relays any Set-Cookie back.
+ * fetch() against the API server. During SSR in development (the API is another
+ * process) it goes over loopback with the browser's headers and relays any Set-Cookie back.
  */
 export const apiFetch = createIsomorphicFn()
 	.server(async (path: string, init?: RequestInit): Promise<Response> => {
@@ -52,6 +42,9 @@ export const apiFetch = createIsomorphicFn()
 
 /** What Next's _document.getInitialProps computed: the whitelabel branding. */
 export const fetchDocumentProps = async () => {
+	if (globalThis.__DOKPLOY_SSR_API) {
+		return globalThis.__DOKPLOY_SSR_API.documentProps();
+	}
 	const response = await apiFetch(DOCUMENT_PROPS_ENDPOINT);
 	if (!response.ok) {
 		throw new Error(`${DOCUMENT_PROPS_ENDPOINT} failed: ${response.status}`);

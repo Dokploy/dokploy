@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { DashboardLayout } from "@/components/layouts/dashboard-layout";
 
 export const Route = createFileRoute("/dashboard")({
-	ssr: "data-only",
+	ssr: false,
 	beforeLoad: async ({ context }) => {
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (!session) {

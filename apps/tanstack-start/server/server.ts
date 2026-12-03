@@ -1,4 +1,5 @@
 import "./env";
+import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -30,7 +31,10 @@ import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployme
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
 import packageInfo from "../package.json";
-import { DOCUMENT_PROPS_ENDPOINT } from "../src/lib/endpoints";
+import {
+	DOCUMENT_PROPS_ENDPOINT,
+	type DocumentProps,
+} from "../src/lib/endpoints";
 import { findNextRoute, sortByNextPrecedence } from "../src/lib/next-path";
 import { apiRoutes } from "./api-routes";
 import { type NextApiModule, runNextApiHandler } from "./next-compat";
@@ -75,14 +79,7 @@ const isLoopback = (req: http.IncomingMessage) => {
 	);
 };
 
-type DocumentData = {
-	appName: string | null;
-	appDescription: string | null;
-	ogImageUrl: string | null;
-	faviconHref: string | null;
-	faviconLightHref: string | null;
-	customCss: string | null;
-};
+type DocumentData = Omit<DocumentProps, "baseUrl">;
 
 declare global {
 	// Shared with the whitelabeling router, which clears it when branding changes.
@@ -90,17 +87,16 @@ declare global {
 }
 
 // Mirrors _document.getInitialProps, including its 1 minute cache.
-const handleDocumentProps = async (
+const getDocumentProps = async (
 	req: http.IncomingMessage,
-	res: http.ServerResponse,
-) => {
+): Promise<DocumentProps> => {
 	const host = req.headers.host || "localhost:3000";
 	const protocol = req.headers["x-forwarded-proto"] || "http";
 	const baseUrl = `${protocol}://${host}`;
 
 	const cache = globalThis.__SETTINGS_CACHE;
 	if (cache && cache.expiresAt > Date.now() && cache.data) {
-		return sendJson(res, 200, { ...cache.data, baseUrl });
+		return { ...cache.data, baseUrl };
 	}
 
 	const data: DocumentData = {
@@ -126,7 +122,7 @@ const handleDocumentProps = async (
 		}
 	} catch {}
 	globalThis.__SETTINGS_CACHE = { data, expiresAt: Date.now() + 60 * 1000 };
-	sendJson(res, 200, { ...data, baseUrl });
+	return { ...data, baseUrl };
 };
 
 const handleApi = async (
@@ -140,7 +136,7 @@ const handleApi = async (
 		req.headers.host = forwardedHost;
 	}
 	if (url.pathname === DOCUMENT_PROPS_ENDPOINT) {
-		return handleDocumentProps(req, res);
+		return sendJson(res, 200, await getDocumentProps(req));
 	}
 	const match = findNextRoute(sortedApiRoutes, url.pathname);
 	if (!match) {
@@ -165,6 +161,22 @@ const createUiHandler = async () => {
 		"../dist/server/server.js",
 	);
 	const serveStatic = createStaticHandler(clientDir);
+	const { appRouter } = await import("@/server/api/root");
+	const { createTRPCContext } = await import("@/server/api/trpc");
+	const ssrRequest = new AsyncLocalStorage<{
+		req: http.IncomingMessage;
+		res: http.ServerResponse;
+	}>();
+	const currentRequest = () => {
+		const store = ssrRequest.getStore();
+		if (!store) throw new Error("No request is being rendered");
+		return store;
+	};
+	globalThis.__DOKPLOY_SSR_API = {
+		router: appRouter,
+		createContext: () => createTRPCContext(currentRequest() as never),
+		documentProps: () => getDocumentProps(currentRequest().req),
+	};
 	const entry = await import(pathToFileURL(serverEntry).href);
 	const bridge = createStartBridge(entry.default);
 	return async (
@@ -182,7 +194,7 @@ const createUiHandler = async () => {
 			serveStatic(req, res, url);
 			return;
 		}
-		await bridge(req, res);
+		await ssrRequest.run({ req, res }, () => bridge(req, res));
 	};
 };
 
