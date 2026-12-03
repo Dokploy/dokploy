@@ -518,7 +518,10 @@ export default async function handler(
 					// below from creating one preview per delivery.
 					await withPreviewLock(`${app.applicationId}:${prId}`, async () => {
 						const previewDeploymentResult =
-							await findPreviewDeploymentByApplicationId(app.applicationId, prId);
+							await findPreviewDeploymentByApplicationId(
+								app.applicationId,
+								prId,
+							);
 
 						// Only a new head rebuilds; a late `opened` lost the race to a `labeled`.
 						if (
