@@ -140,7 +140,7 @@ export const ShowRequests = () => {
 											</Tooltip>
 										</TooltipProvider>
 									</div>
-									<div className="flex-1 flex flex-wrap gap-4">
+									<div className="flex-1 flex flex-wrap gap-4 sm:flex-nowrap">
 										<Input
 											id="cron"
 											placeholder="0 0 * * *"
