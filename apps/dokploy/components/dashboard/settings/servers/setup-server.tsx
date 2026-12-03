@@ -129,7 +129,7 @@ export const SetupServer = ({
 							configured.
 						</AlertBlock>
 
-						<Tabs defaultValue={defaultTab}>
+						<Tabs defaultValue={defaultTab} className="min-w-0">
 							<TabsList
 								className={cn(
 									"w-full md:grid md:w-[700px]",
