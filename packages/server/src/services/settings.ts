@@ -670,14 +670,21 @@ export const reconnectServicesToTraefik = async (serverId?: string) => {
 };
 
 export const keepTraefikServiceConnected = async () => {
-	if ((await getDockerResourceType("dokploy-traefik")) !== "service") return;
-
 	const reconnect = () =>
 		reconnectServicesToTraefik().catch((error) =>
 			console.error("Failed to reconnect isolated networks to Traefik", error),
 		);
 	const watch = async () => {
 		try {
+			const standalone = await docker
+				.getContainer("dokploy-traefik")
+				.inspect()
+				.then(
+					() => true,
+					() => false,
+				);
+			if (standalone) return;
+
 			const events = await docker.getEvents({
 				filters: {
 					type: ["container"],
