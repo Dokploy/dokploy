@@ -11,14 +11,21 @@ const node = (
 	overrides: {
 		state?: HighAvailabilityNode["Status"]["State"];
 		availability?: HighAvailabilityNode["Spec"]["Availability"];
+		hostname?: string;
+		labels?: Record<string, string>;
 	} = {},
 ) =>
 	({
+		ID: overrides.hostname ?? "",
 		Spec: {
 			Name: "",
-			Labels: {},
+			Labels: overrides.labels ?? {},
 			Role: role,
 			Availability: overrides.availability ?? "active",
+		},
+		Description: {
+			Hostname: overrides.hostname ?? "",
+			Platform: { OS: "linux", Architecture: "x86_64" },
 		},
 		Status: { State: overrides.state ?? "ready", Message: "", Addr: "" },
 	}) as HighAvailabilityNode;
@@ -33,6 +40,9 @@ const app = (
 		mounts: [],
 		ports: [],
 		healthCheckSwarm: { Test: ["CMD", "true"] },
+		modeSwarm: null,
+		endpointSpecSwarm: null,
+		placementSwarm: null,
 		...overrides,
 	}) as HighAvailabilityApplication;
 
@@ -100,6 +110,77 @@ describe("getHighAvailabilityChecks", () => {
 		expect(
 			failing(getHighAvailabilityChecks(app({ ports }), cluster, false)),
 		).toEqual(["hostPorts"]);
+	});
+
+	it("rejects global and job modes", () => {
+		expect(
+			failing(
+				getHighAvailabilityChecks(
+					app({ modeSwarm: { Global: {} } }),
+					cluster,
+					false,
+				),
+			),
+		).toEqual(["mode"]);
+		expect(
+			failing(
+				getHighAvailabilityChecks(
+					app({ modeSwarm: { Replicated: { Replicas: 1 } } }),
+					cluster,
+					false,
+				),
+			),
+		).toEqual([]);
+	});
+
+	it("checks endpoint spec ports, which default to host mode", () => {
+		const withSpec = (
+			Ports: NonNullable<
+				HighAvailabilityApplication["endpointSpecSwarm"]
+			>["Ports"],
+		) =>
+			failing(
+				getHighAvailabilityChecks(
+					app({
+						ports: [
+							{ publishMode: "host" },
+						] as HighAvailabilityApplication["ports"],
+						endpointSpecSwarm: { Ports },
+					}),
+					cluster,
+					false,
+				),
+			);
+		expect(withSpec([{ TargetPort: 80, PublishedPort: 8080 }])).toEqual([
+			"hostPorts",
+		]);
+		expect(
+			withSpec([
+				{ TargetPort: 80, PublishedPort: 8080, PublishMode: "ingress" },
+			]),
+		).toEqual([]);
+	});
+
+	it("counts only nodes that match the existing placement constraints", () => {
+		const nodes = [
+			node("manager", { hostname: "a", labels: { zone: "eu" } }),
+			node("worker", { hostname: "b", labels: { zone: "eu" } }),
+			node("worker", { hostname: "c", labels: { zone: "us" } }),
+		];
+		const check = (Constraints: string[], workersOnly = false) =>
+			failing(
+				getHighAvailabilityChecks(
+					app({ placementSwarm: { Constraints } }),
+					nodes,
+					workersOnly,
+				),
+			);
+		expect(check(["node.hostname == a"])).toEqual(["nodes"]);
+		expect(check(["node.labels.zone==eu"])).toEqual([]);
+		expect(check(["node.labels.zone==eu"], true)).toEqual(["nodes"]);
+		expect(check(["node.role==manager"], true)).toEqual(["nodes"]);
+		expect(check(["node.hostname!=c"])).toEqual([]);
+		expect(check(["engine.labels.disk==ssd"])).toEqual([]);
 	});
 
 	it("only counts ready and active nodes", () => {

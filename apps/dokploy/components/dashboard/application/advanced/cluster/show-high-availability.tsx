@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +33,15 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 		{ applicationId, workersOnly: workersOnlyDraft },
 		{ enabled: !!applicationId, placeholderData: (previous) => previous },
 	);
+	// The settings forms on this page only refresh application.one, so follow
+	// it to re-run the checks after a health check, port or mount changes.
+	const { dataUpdatedAt } = api.application.one.useQuery({ applicationId });
+	const lastUpdatedAt = useRef(dataUpdatedAt);
+	useEffect(() => {
+		if (dataUpdatedAt === lastUpdatedAt.current) return;
+		lastUpdatedAt.current = dataUpdatedAt;
+		refetch();
+	}, [dataUpdatedAt, refetch]);
 	const replicas = api.application.highAvailabilityReplicas.useQuery(
 		{ applicationId },
 		{ enabled: !!data?.enabled, refetchInterval: 10_000 },

@@ -17,12 +17,18 @@ export type HighAvailabilityApplication = Pick<
 	| "mounts"
 	| "healthCheckSwarm"
 	| "ports"
+	| "modeSwarm"
+	| "endpointSpecSwarm"
+	| "placementSwarm"
 >;
 
-export type HighAvailabilityNode = Pick<DockerNode, "Spec" | "Status">;
+export type HighAvailabilityNode = Pick<
+	DockerNode,
+	"ID" | "Spec" | "Description" | "Status"
+>;
 
 export type HighAvailabilityCheck = {
-	id: "stateless" | "image" | "nodes" | "healthcheck" | "hostPorts";
+	id: "stateless" | "image" | "mode" | "nodes" | "healthcheck" | "hostPorts";
 	ok: boolean;
 	message: string;
 };
@@ -38,16 +44,49 @@ const hasSpreadByNode = (placement: PlacementSwarm | null) =>
 const hasWorkersOnly = (placement: PlacementSwarm | null) =>
 	!!placement?.Constraints?.some(isWorkersOnlyConstraint);
 
+const nodeAttribute = (node: HighAvailabilityNode, key: string) => {
+	if (key === "node.id") return node.ID;
+	if (key === "node.hostname") return node.Description.Hostname;
+	if (key === "node.role") return node.Spec.Role;
+	if (key === "node.platform.os") return node.Description.Platform.OS;
+	if (key === "node.platform.arch")
+		return node.Description.Platform.Architecture;
+	if (key.startsWith("node.labels."))
+		return node.Spec.Labels?.[key.slice("node.labels.".length)] ?? "";
+	return undefined;
+};
+
+// Constraints on attributes we can't read from the node list (engine labels)
+// are treated as satisfied, so they never block enabling.
+const matchesConstraint = (node: HighAvailabilityNode, constraint: string) => {
+	const match = constraint.replace(/\s/g, "").match(/^(.+?)(==|!=)(.+)$/);
+	if (!match) return true;
+	const [, key = "", operator, value] = match;
+	const actual = nodeAttribute(node, key);
+	if (actual === undefined) return true;
+	return (actual === value) === (operator === "==");
+};
+
 const countEligibleNodes = (
 	nodes: HighAvailabilityNode[],
-	workersOnly: boolean,
+	constraints: string[],
 ) =>
 	nodes.filter(
 		(n) =>
 			n.Status.State === "ready" &&
 			n.Spec.Availability === "active" &&
-			(!workersOnly || n.Spec.Role === "worker"),
+			constraints.every((c) => matchesConstraint(n, c)),
 	).length;
+
+const otherConstraints = (placement: PlacementSwarm | null) =>
+	(placement?.Constraints ?? []).filter((c) => !isWorkersOnlyConstraint(c));
+
+const desiredReplicas = (
+	application: Pick<Application, "modeSwarm" | "replicas">,
+) =>
+	application.modeSwarm
+		? (application.modeSwarm.Replicated?.Replicas ?? 1)
+		: application.replicas;
 
 export type HighAvailabilityReplica = { node: string; state: string };
 
@@ -93,9 +132,22 @@ export const getHighAvailabilityChecks = (
 		!!application.buildRegistry;
 	const healthTest = application.healthCheckSwarm?.Test ?? [];
 	const hasHealthCheck = healthTest.length > 0 && healthTest[0] !== "NONE";
-	const hostPorts = application.ports.some((p) => p.publishMode === "host");
-	const eligibleNodes = countEligibleNodes(nodes, workersOnly);
+	const hostPorts = application.endpointSpecSwarm
+		? (application.endpointSpecSwarm.Ports ?? []).some(
+				(p) => (p.PublishMode || "host") === "host",
+			)
+		: application.ports.some((p) => p.publishMode === "host");
+	const replicatedMode =
+		!application.modeSwarm || !!application.modeSwarm.Replicated;
+	const constraints = otherConstraints(application.placementSwarm);
+	const eligibleNodes = countEligibleNodes(nodes, [
+		...constraints,
+		...(workersOnly ? [WORKERS_ONLY] : []),
+	]);
 	const nodeKind = workersOnly ? "worker node" : "node";
+	const matching = constraints.length
+		? " that match the placement constraints"
+		: "";
 
 	return [
 		{
@@ -114,12 +166,19 @@ export const getHighAvailabilityChecks = (
 				: "The image is built on this server only. Select a registry in Cluster Settings so other nodes can pull it.",
 		},
 		{
+			id: "mode",
+			ok: replicatedMode,
+			message: replicatedMode
+				? "Replicated mode."
+				: "Swarm Settings set a global or job mode. Switch the mode to replicated.",
+		},
+		{
 			id: "nodes",
 			ok: eligibleNodes >= 2,
 			message:
 				eligibleNodes >= 2
-					? `${eligibleNodes} ${nodeKind}s available.`
-					: `${eligibleNodes} ${nodeKind}(s) available, at least 2 are needed. Add ${workersOnly ? "workers" : "nodes"} to the swarm first.`,
+					? `${eligibleNodes} ${nodeKind}s available${matching}.`
+					: `${eligibleNodes} ${nodeKind}(s) available${matching}, at least 2 are needed. Add ${workersOnly ? "workers" : "nodes"} to the swarm or relax the placement constraints.`,
 		},
 		{
 			id: "healthcheck",
@@ -157,13 +216,13 @@ export const getHighAvailabilityStatus = async (
 		workersOnly ?? currentWorkersOnly,
 	);
 
-	const enabled =
-		application.replicas >= 2 && hasSpreadByNode(application.placementSwarm);
+	const replicas = desiredReplicas(application);
+	const enabled = replicas >= 2 && hasSpreadByNode(application.placementSwarm);
 
 	return {
 		enabled,
 		workersOnly: currentWorkersOnly,
-		replicas: application.replicas,
+		replicas,
 		nodes: nodes.length,
 		canEnable: checks.every((c) => c.ok),
 		checks,
@@ -182,9 +241,9 @@ export const getHighAvailabilityReplicas = async (applicationId: string) => {
 	return {
 		tasks,
 		health: getHighAvailabilityHealth(
-			application.replicas,
+			desiredReplicas(application),
 			tasks,
-			countEligibleNodes(nodes, hasWorkersOnly(application.placementSwarm)),
+			countEligibleNodes(nodes, application.placementSwarm?.Constraints ?? []),
 		),
 	};
 };
@@ -238,12 +297,12 @@ export const enableHighAvailability = async (
 
 	const application = await findApplicationById(applicationId);
 	const placement = application.placementSwarm ?? {};
-	const constraints = (placement.Constraints ?? []).filter(
-		(c) => !isWorkersOnlyConstraint(c),
-	);
+	const constraints = otherConstraints(placement);
 
+	// Clearing modeSwarm makes Docker use the replicas column again.
 	return updateApplication(applicationId, {
-		replicas: Math.max(application.replicas, 2),
+		replicas: Math.max(desiredReplicas(application), 2),
+		modeSwarm: null,
 		placementSwarm: {
 			...placement,
 			Constraints: workersOnly ? [...constraints, WORKERS_ONLY] : constraints,
@@ -277,9 +336,7 @@ export const disableHighAvailability = async (applicationId: string) => {
 	const preferences = (placement.Preferences ?? []).filter(
 		(p) => p.Spread?.SpreadDescriptor !== SPREAD_BY_NODE,
 	);
-	const constraints = (placement.Constraints ?? []).filter(
-		(c) => !isWorkersOnlyConstraint(c),
-	);
+	const constraints = otherConstraints(placement);
 	const { Preferences: _, Constraints: __, ...rest } = placement;
 	const nextPlacement = {
 		...rest,
@@ -289,6 +346,7 @@ export const disableHighAvailability = async (applicationId: string) => {
 
 	return updateApplication(applicationId, {
 		replicas: 1,
+		modeSwarm: null,
 		placementSwarm: Object.keys(nextPlacement).length ? nextPlacement : null,
 		updateConfigSwarm: application.updateConfigSwarm && {
 			...application.updateConfigSwarm,
