@@ -633,7 +633,7 @@ describe("GitHub app webhook preview deployments", () => {
 		expect(res.status).toHaveBeenCalledWith(200);
 	});
 
-	it("continues deploying remaining apps when createPreviewDeployment fails for one app", async () => {
+	it("deploys the other apps and still fails the delivery when one app fails", async () => {
 		mocks.applicationsFindMany.mockResolvedValue([
 			createApplication({
 				applicationId: "failing-app-id",
@@ -656,7 +656,9 @@ describe("GitHub app webhook preview deployments", () => {
 			.mockImplementation(() => undefined);
 		const res = createResponse();
 
-		await handler(createPullRequestRequest("opened"), res);
+		await expect(
+			handler(createPullRequestRequest("opened"), res),
+		).rejects.toThrow("SSH write failed");
 
 		expect(mocks.createPreviewDeployment).toHaveBeenCalledTimes(2);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
@@ -669,7 +671,7 @@ describe("GitHub app webhook preview deployments", () => {
 			}),
 			expect.anything(),
 		);
-		expect(res.status).toHaveBeenCalledWith(200);
+		expect(res.status).not.toHaveBeenCalledWith(200);
 		consoleErrorSpy.mockRestore();
 	});
 });

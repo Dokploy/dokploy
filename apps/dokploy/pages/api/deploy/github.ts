@@ -562,10 +562,7 @@ export default async function handler(
 					previewErrors.push(error);
 				});
 			}
-			if (
-				previewErrors.length &&
-				previewErrors.length === authorizedApps.length
-			) {
+			if (previewErrors.length > 0) {
 				throw previewErrors[0];
 			}
 			return res.status(200).json({ message: "Apps Deployed" });
