@@ -10,6 +10,7 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	keepTraefikServiceConnected,
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
@@ -73,6 +74,7 @@ const started = app.prepare().then(async () => {
 			createDefaultMiddlewares();
 			await initializeNetwork();
 			reloadTraefikDynamicConfig();
+			void keepTraefikServiceConnected();
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();
