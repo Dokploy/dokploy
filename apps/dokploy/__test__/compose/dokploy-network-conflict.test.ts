@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { getDokployNetworkConflictCommand } from "@dokploy/server/utils/docker/domain";
 import { describe, expect, it } from "vitest";
 
-// Rows as `docker ps --format` prints them: project/namespace, service, networks
 const row = (...fields: string[]) => fields.join("\t");
 
 const run = (command: string, rows: string[], dockerExit = 0) =>
@@ -76,7 +75,6 @@ describe("getDokployNetworkConflictCommand", () => {
 	});
 
 	it("stays quiet for apps that only share names off dokploy-network", () => {
-		// Typical templates: one public service plus a private db in each app.
 		const command = getDokployNetworkConflictCommand(
 			"app-a",
 			spec({ app: web, db: ["default"] }),

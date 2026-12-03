@@ -148,9 +148,6 @@ exit 1;
 	}
 };
 
-// Compose and stack services answer to their bare name on every network, so on the
-// shared dokploy-network Docker DNS can resolve a service name to another app's
-// container (#6028). Warn in the deploy log; never fail the deploy.
 const CONTAINER_FORMAT = String.raw`{{.Label "com.docker.compose.project"}}{{.Label "com.docker.stack.namespace"}}\t{{.Label "com.docker.compose.service"}}{{.Label "com.docker.swarm.service.name"}}\t{{.Networks}}`;
 
 const CONFLICT_AWK = String.raw`BEGIN { FS = "\t"; split(mine, m, " "); for (i in m) has[m[i]] = 1; k = split(mineOn, o, " "); for (i in o) isOn[o[i]] = 1 }
