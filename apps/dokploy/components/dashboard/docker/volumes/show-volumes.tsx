@@ -187,6 +187,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 		() => [
 			{
 				accessorKey: "Name",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => <SortableHeader column={column} title="Name" />,
 				cell: ({ row }) => (
 					<div
@@ -199,6 +200,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				accessorKey: "Driver",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => (
 					<SortableHeader column={column} title="Driver" />
 				),
@@ -208,6 +210,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				accessorKey: "Scope",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => (
 					<SortableHeader column={column} title="Scope" />
 				),
@@ -217,10 +220,8 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				id: "Size",
+				accessorFn: (row) => parseSize(sizeByName.get(row.Name) ?? undefined),
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
-				sortingFn: (a, b) =>
-					parseSize(sizeByName.get(a.original.Name) ?? undefined) -
-					parseSize(sizeByName.get(b.original.Name) ?? undefined),
 				cell: ({ row }) =>
 					isLoadingSizes ? (
 						<Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -232,6 +233,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 			},
 			{
 				accessorKey: "Mountpoint",
+				sortingFn: "alphanumeric",
 				header: ({ column }) => (
 					<SortableHeader column={column} title="Mountpoint" />
 				),
