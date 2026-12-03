@@ -1,0 +1,262 @@
+import "./env";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+	createDefaultMiddlewares,
+	createDefaultServerTraefikConfig,
+	createDefaultTraefikConfig,
+	getPublicWhitelabelingConfig,
+	IS_CLOUD,
+	initCancelDeployments,
+	initCronJobs,
+	initEnterpriseBackupCronJobs,
+	initializeNetwork,
+	initSchedules,
+	initVolumeBackupsCronJobs,
+	reloadTraefikDynamicConfig,
+	sendDokployRestartNotifications,
+	setupDirectories,
+} from "@dokploy/server";
+import { auditHttpRequest } from "@/server/utils/http-audit";
+import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
+import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
+import { setupDockerContainerLogsWebSocketServer } from "@/server/wss/docker-container-logs";
+import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
+import { setupDockerStatsMonitoringSocketServer } from "@/server/wss/docker-stats";
+import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
+import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
+import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
+import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
+import packageInfo from "../package.json";
+import { DOCUMENT_PROPS_ENDPOINT } from "../src/lib/endpoints";
+import { findNextRoute, sortByNextPrecedence } from "../src/lib/next-path";
+import { apiRoutes } from "./api-routes";
+import { type NextApiModule, runNextApiHandler } from "./next-compat";
+import { createStartBridge } from "./start-bridge";
+import { createStaticHandler } from "./static";
+
+const PORT = Number.parseInt(process.env.PORT || "3000", 10);
+const HOST = process.env.HOST || "0.0.0.0";
+const isProd = process.env.NODE_ENV === "production";
+
+const SECURITY_HEADERS: Record<string, string> = {
+	"X-Frame-Options": "DENY",
+	"Content-Security-Policy":
+		"frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+	"Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+	"X-Permitted-Cross-Domain-Policies": "none",
+	"Cross-Origin-Opener-Policy": "same-origin",
+	"X-Content-Type-Options": "nosniff",
+	"Referrer-Policy": "strict-origin-when-cross-origin",
+};
+
+if (isProd && !IS_CLOUD) {
+	setupDirectories();
+	createDefaultTraefikConfig();
+	createDefaultServerTraefikConfig();
+	console.log("✅ initialization complete");
+}
+
+const sortedApiRoutes = sortByNextPrecedence(apiRoutes);
+
+const sendJson = (res: http.ServerResponse, status: number, body: unknown) => {
+	res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+	res.end(JSON.stringify(body));
+};
+
+const isLoopback = (req: http.IncomingMessage) => {
+	const address = req.socket.remoteAddress ?? "";
+	return (
+		address === "127.0.0.1" ||
+		address === "::1" ||
+		address === "::ffff:127.0.0.1"
+	);
+};
+
+type DocumentData = {
+	appName: string | null;
+	appDescription: string | null;
+	ogImageUrl: string | null;
+	faviconHref: string | null;
+	faviconLightHref: string | null;
+	customCss: string | null;
+};
+
+declare global {
+	// Shared with the whitelabeling router, which clears it when branding changes.
+	var __SETTINGS_CACHE: { data: DocumentData; expiresAt: number } | null;
+}
+
+// Mirrors _document.getInitialProps, including its 1 minute cache.
+const handleDocumentProps = async (
+	req: http.IncomingMessage,
+	res: http.ServerResponse,
+) => {
+	const host = req.headers.host || "localhost:3000";
+	const protocol = req.headers["x-forwarded-proto"] || "http";
+	const baseUrl = `${protocol}://${host}`;
+
+	const cache = globalThis.__SETTINGS_CACHE;
+	if (cache && cache.expiresAt > Date.now() && cache.data) {
+		return sendJson(res, 200, { ...cache.data, baseUrl });
+	}
+
+	const data: DocumentData = {
+		appName: null,
+		appDescription: null,
+		ogImageUrl: null,
+		faviconHref: null,
+		faviconLightHref: null,
+		customCss: null,
+	};
+	try {
+		const config = await getPublicWhitelabelingConfig();
+		if (config) {
+			data.appName = config.appName;
+			data.appDescription = config.appDescription;
+			data.ogImageUrl = config.ogImageUrl;
+			// A raw "<" could close the <style> block; "\3C " is the same character to CSS.
+			data.customCss = config.customCss
+				? config.customCss.replace(/</g, "\\3C ")
+				: null;
+			data.faviconHref = config.faviconUrl || null;
+			data.faviconLightHref = config.faviconLightUrl || null;
+		}
+	} catch {}
+	globalThis.__SETTINGS_CACHE = { data, expiresAt: Date.now() + 60 * 1000 };
+	sendJson(res, 200, { ...data, baseUrl });
+};
+
+const handleApi = async (
+	req: http.IncomingMessage,
+	res: http.ServerResponse,
+	url: URL,
+) => {
+	// SSR requests reach us over loopback; restore the browser-facing host.
+	const forwardedHost = req.headers["x-forwarded-host"];
+	if (isLoopback(req) && typeof forwardedHost === "string") {
+		req.headers.host = forwardedHost;
+	}
+	if (url.pathname === DOCUMENT_PROPS_ENDPOINT) {
+		return handleDocumentProps(req, res);
+	}
+	const match = findNextRoute(sortedApiRoutes, url.pathname);
+	if (!match) {
+		return sendJson(res, 404, { error: "Not Found" });
+	}
+	const mod = (await match.route.load()) as NextApiModule;
+	return runNextApiHandler(mod, req, res, match.params);
+};
+
+const createUiHandler = async () => {
+	if (!isProd) {
+		return (_req: http.IncomingMessage, res: http.ServerResponse) => {
+			res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+			res.end(
+				"API-only in development: open the Vite dev server (http://localhost:5173).",
+			);
+		};
+	}
+	const clientDir = path.resolve(import.meta.dirname, "../dist/client");
+	const serverEntry = path.resolve(
+		import.meta.dirname,
+		"../dist/server/server.js",
+	);
+	const serveStatic = createStaticHandler(clientDir);
+	const entry = await import(pathToFileURL(serverEntry).href);
+	const bridge = createStartBridge(entry.default);
+	return async (
+		req: http.IncomingMessage,
+		res: http.ServerResponse,
+		url: URL,
+	) => {
+		const filePath = path.join(clientDir, decodeURIComponent(url.pathname));
+		if (
+			url.pathname !== "/" &&
+			filePath.startsWith(clientDir) &&
+			fs.existsSync(filePath) &&
+			fs.statSync(filePath).isFile()
+		) {
+			serveStatic(req, res, url);
+			return;
+		}
+		await bridge(req, res);
+	};
+};
+
+const main = async () => {
+	console.log("Running DokployVersion: ", packageInfo.version);
+	const handleUi = await createUiHandler();
+
+	const server = http.createServer(async (req, res) => {
+		auditHttpRequest(req, res);
+		for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+			res.setHeader(key, value);
+		}
+		try {
+			const url = new URL(req.url ?? "/", "http://localhost");
+			if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+				await handleApi(req, res, url);
+				return;
+			}
+			await handleUi(req, res, url);
+		} catch (error) {
+			console.error("Request error", error);
+			if (!res.headersSent) {
+				res.writeHead(500, { "content-type": "text/plain" });
+			}
+			res.end("Internal Server Error");
+		}
+	});
+
+	setupDrawerLogsWebSocketServer(server);
+	setupDeploymentLogsWebSocketServer(server);
+	setupDockerContainerLogsWebSocketServer(server);
+	setupDockerContainerTerminalWebSocketServer(server);
+	setupTerminalWebSocketServer(server);
+	setupSandboxExecWebSocketServer(server);
+	if (!IS_CLOUD) {
+		setupDockerStatsMonitoringSocketServer(server);
+	}
+
+	server.on("error", (error) => {
+		console.error("Dokploy server error", error);
+		process.exit(1);
+	});
+	server.listen(PORT, HOST);
+	console.log(`Server Started on: http://${HOST}:${PORT}`);
+
+	if (isProd && !IS_CLOUD) {
+		createDefaultMiddlewares();
+		await initializeNetwork();
+		reloadTraefikDynamicConfig();
+		await initCronJobs();
+		await initSchedules();
+		await initCancelDeployments();
+		await initVolumeBackupsCronJobs();
+		await sendDokployRestartNotifications();
+	}
+	await initEnterpriseBackupCronJobs();
+	if (IS_CLOUD) {
+		initOnboardingEmailJobs();
+		initInactiveAccountsJob();
+		const { initCloudServerCrons } = await import(
+			"@/server/utils/cloud-server-billing"
+		);
+		initCloudServerCrons();
+	}
+	if (!IS_CLOUD) {
+		console.log("Starting Deployment Worker");
+		const { startDeploymentWorker } = await import(
+			"@/server/queues/queueSetup"
+		);
+		await startDeploymentWorker();
+	}
+};
+
+main().catch((error) => {
+	console.error("Failed to start the Dokploy server", error);
+	process.exit(1);
+});

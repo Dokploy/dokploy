@@ -1,6 +1,7 @@
 packages:
   - "apps/api"
   - "apps/dokploy"
+  - "apps/tanstack-start"
   - "apps/schedules"
   - "packages/server"
 

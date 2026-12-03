@@ -1,0 +1,17 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";
+@import "../../dokploy/styles/globals.css";
+
+@source "../../dokploy/components";
+@source "../../dokploy/lib";
+@source "../../dokploy/utils";
+@source "../../dokploy/hooks";
+
+:root {
+	--font-inter: "Inter Variable", sans-serif;
+}
+
+.font-fraunces {
+	font-family: "Fraunces Variable", serif;
+}

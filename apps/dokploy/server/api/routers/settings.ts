@@ -24,6 +24,7 @@ import {
 	getUpdateData,
 	getWebServerSettings,
 	IS_CLOUD,
+	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
 	PANEL_PORT_RECOVERY_COMMAND,
@@ -1050,6 +1051,9 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	isAdminPresent: publicProcedure.query(async () => {
+		return await isAdminPresent();
 	}),
 	getPostHogConfig: publicProcedure.query(() => {
 		const key = getPostHogKey();
