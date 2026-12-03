@@ -211,7 +211,7 @@ const putRecordSet = async (
 		},
 	);
 	return {
-		id: buildRecordId(record.type, normalizeFqdn(record.name, zoneId)),
+		id: buildRecordId(record.type, toFqdn(relative, zoneId)),
 	};
 };
 
@@ -297,7 +297,8 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 		const { type: oldType, name: oldName } = parseRecordId(recordId);
 		const nextName = normalizeFqdn(record.name, zoneId);
 		const sameIdentity =
-			oldType === record.type && normalizeFqdn(oldName, zoneId) === nextName;
+			oldType.toUpperCase() === record.type.toUpperCase() &&
+			toRelativeName(oldName, zoneId) === toRelativeName(record.name, zoneId);
 
 		const sets = await listZoneSets(config, zoneId);
 		assertNoDisabledValues(

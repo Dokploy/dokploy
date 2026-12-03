@@ -419,6 +419,39 @@ describe("hostingerClient.updateRecord", () => {
 		expect(JSON.parse(init.body as string).overwrite).toBe(true);
 	});
 
+	it("treats editing www.example.com to the relative name www as the same record", async () => {
+		mockFetch
+			.mockResolvedValueOnce(jsonResponse([]))
+			.mockResolvedValueOnce(jsonResponse({ message: "Request accepted" }));
+
+		const result = await hostingerClient.updateRecord(
+			config,
+			"example.com",
+			"A:www.example.com",
+			{
+				type: "A",
+				name: "www",
+				content: "9.9.9.9",
+			},
+		);
+
+		expect(result).toEqual({ id: "A:www.example.com" });
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+		const [, putInit] = mockFetch.mock.calls[1] as [string, RequestInit];
+		expect(putInit.method).toBe("PUT");
+		expect(JSON.parse(putInit.body as string)).toEqual({
+			overwrite: true,
+			zone: [
+				{
+					name: "www",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "9.9.9.9" }],
+				},
+			],
+		});
+	});
+
 	it("blocks edits to a set that has disabled values", async () => {
 		mockFetch.mockResolvedValueOnce(
 			jsonResponse([
