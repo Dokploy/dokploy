@@ -29,7 +29,7 @@ const auditRejected = (
 	});
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
-	const result = await validateRequest(req);
+	const result = await validateRequest(req, res);
 
 	if ("rateLimited" in result && result.rateLimited) {
 		const { retryAfterSeconds } = result.rateLimited;

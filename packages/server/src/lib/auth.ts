@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { apiKey } from "@better-auth/api-key";
 import { passkey } from "@better-auth/passkey";
 import { scim } from "@better-auth/scim";
@@ -835,16 +835,22 @@ const validatedRequests = new WeakMap<
 	ReturnType<typeof resolveRequest>
 >();
 
-export const validateRequest = (request: IncomingMessage) => {
+export const validateRequest = (
+	request: IncomingMessage,
+	response?: ServerResponse,
+) => {
 	let result = validatedRequests.get(request);
 	if (!result) {
-		result = resolveRequest(request);
+		result = resolveRequest(request, response);
 		validatedRequests.set(request, result);
 	}
 	return result;
 };
 
-const resolveRequest = async (request: IncomingMessage) => {
+const resolveRequest = async (
+	request: IncomingMessage,
+	response?: ServerResponse,
+) => {
 	const apiKey = request.headers["x-api-key"] as string;
 	if (apiKey) {
 		try {
@@ -958,12 +964,19 @@ const resolveRequest = async (request: IncomingMessage) => {
 		}
 	}
 
-	// If no API key, proceed with normal session validation
-	const session = await api.getSession({
+	// A refresh extends the session in the database and sends a new cookie with
+	// the new expiry, so only refresh when that cookie can reach the browser.
+	const { headers: sessionHeaders, response: session } = await api.getSession({
 		headers: new Headers({
 			cookie: request.headers.cookie || "",
 		}),
+		query: { disableRefresh: !response },
+		returnHeaders: true,
 	});
+
+	for (const cookie of sessionHeaders.getSetCookie()) {
+		response?.appendHeader("Set-Cookie", cookie);
+	}
 
 	if (!session?.session || !session.user) {
 		return {
