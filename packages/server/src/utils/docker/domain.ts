@@ -135,7 +135,8 @@ exit 1;
 
 		const composeString = stringify(composeConverted, { lineWidth: 1000 });
 		const encodedContent = encodeBase64(composeString);
-		return `echo "${encodedContent}" | base64 -d > ${quote([path])};`;
+		return `echo "${encodedContent}" | base64 -d > ${quote([path])};
+${getDokployNetworkConflictCommand(compose.appName, composeConverted)}`;
 	} catch (error) {
 		const message =
 			error instanceof Error ? error.message : String(error ?? "");
@@ -146,6 +147,43 @@ exit 1;
 		`;
 	}
 };
+
+// Compose and stack services answer to their bare name on every network, so on the
+// shared dokploy-network Docker DNS can resolve a service name to another app's
+// container (#6028). Warn in the deploy log; never fail the deploy.
+const CONTAINER_FORMAT = String.raw`{{.Label "com.docker.compose.project"}}{{.Label "com.docker.stack.namespace"}}\t{{.Label "com.docker.compose.service"}}{{.Label "com.docker.swarm.service.name"}}\t{{.Networks}}`;
+
+const CONFLICT_AWK = String.raw`BEGIN { FS = "\t"; split(mine, m, " "); for (i in m) has[m[i]] = 1; k = split(mineOn, o, " "); for (i in o) isOn[o[i]] = 1 }
+$1 != "" && $1 != app {
+	s = $2
+	if (index(s, $1 "_") == 1) s = substr(s, length($1) + 2)
+	svc[$1, s] = 1
+	if (index("," $3 ",", ",dokploy-network,") && !svcOn[$1, s]++) onCount[$1]++
+}
+END {
+	for (key in svc) {
+		split(key, pk, SUBSEP); p = pk[1]; s = pk[2]
+		if (has[s] && !warned[s] && ((svcOn[p, s] && k - isOn[s] > 0) || (isOn[s] && onCount[p] - (svcOn[p, s] > 0) > 0))) {
+			warned[s] = 1
+			print "⚠️ Warning: another app on this server also has a service called \"" s "\" and both apps are on dokploy-network, so calls to \"" s "\" can reach the other app. Enable Isolated Deployment or rename the service."
+		}
+	}
+}`;
+
+export const getDokployNetworkConflictCommand = (
+	appName: string,
+	compose: ComposeSpecification,
+) => {
+	const services = Object.entries(compose.services ?? {});
+	const onNetwork = services
+		.filter(([, service]) => isOnNetwork(service, "dokploy-network"))
+		.map(([name]) => name);
+	if (onNetwork.length === 0) return "";
+
+	const mine = services.map(([name]) => name).join(" ");
+	return `docker ps --format '${CONTAINER_FORMAT}' 2>/dev/null | awk -v ${quote([`app=${appName}`])} -v ${quote([`mine=${mine}`])} -v ${quote([`mineOn=${onNetwork.join(" ")}`])} '${CONFLICT_AWK}' || true;`;
+};
+
 export const applyComposeFilePatch = async (
 	compose: Compose,
 ): Promise<ComposeSpecification | null> => {
@@ -462,17 +500,21 @@ export const applyServiceNetworks = async (
 	return injectedNetworkNames;
 };
 
+const isOnNetwork = (service: DefinitionsService | undefined, name: string) => {
+	const nets = service?.networks;
+	if (Array.isArray(nets)) return nets.includes(name);
+	if (nets && typeof nets === "object") return name in nets;
+	return false;
+};
+
 export const declareUsedNetworksInRoot = (
 	result: ComposeSpecification,
 	injectedNetworkNames: Set<string>,
 ) => {
 	const isUsed = (name: string) =>
-		Object.values(result.services ?? {}).some((service) => {
-			const nets = service?.networks;
-			if (Array.isArray(nets)) return nets.includes(name);
-			if (nets && typeof nets === "object") return name in nets;
-			return false;
-		});
+		Object.values(result.services ?? {}).some((service) =>
+			isOnNetwork(service, name),
+		);
 
 	if (isUsed("dokploy-network")) {
 		result.networks = addDokployNetworkToRoot(result.networks);
