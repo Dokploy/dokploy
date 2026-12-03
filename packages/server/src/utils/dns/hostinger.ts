@@ -308,11 +308,17 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 		);
 		assertNoDisabledValues(oldSet, oldType, oldName);
 		if (!sameIdentity) {
-			assertNoDisabledValues(
-				findRecordSet(sets, record.type, toRelativeName(nextName, zoneId)),
+			const destinationSet = findRecordSet(
+				sets,
 				record.type,
-				nextName,
+				toRelativeName(nextName, zoneId),
 			);
+			assertNoDisabledValues(destinationSet, record.type, nextName);
+			if ((destinationSet?.records?.length ?? 0) > 0) {
+				throw new Error(
+					`Hostinger: a ${record.type} record set already exists for "${nextName}". Edit that set directly, or choose a different name or type.`,
+				);
+			}
 		}
 
 		const isSameName =

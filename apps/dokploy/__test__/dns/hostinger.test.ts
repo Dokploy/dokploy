@@ -499,6 +499,28 @@ describe("hostingerClient.updateRecord", () => {
 		expect(mockFetch).toHaveBeenCalledTimes(1);
 	});
 
+	it("rejects a rename onto an existing destination set", async () => {
+		mockFetch.mockResolvedValueOnce(
+			jsonResponse([
+				{
+					name: "new",
+					type: "A",
+					ttl: 14400,
+					records: [{ content: "9.9.9.9", is_disabled: false }],
+				},
+			]),
+		);
+
+		await expect(
+			hostingerClient.updateRecord(config, "example.com", "A:old.example.com", {
+				type: "A",
+				name: "new.example.com",
+				content: "1.1.1.1",
+			}),
+		).rejects.toThrow(/already exists/);
+		expect(mockFetch).toHaveBeenCalledTimes(1);
+	});
+
 	it("PUTs the new set before deleting the old one on rename", async () => {
 		mockFetch
 			.mockResolvedValueOnce(jsonResponse([]))
