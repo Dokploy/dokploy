@@ -16,8 +16,12 @@ const container = (
 	swarmService = "",
 ) => [project, service, swarmService, networks].join("|");
 
-const swarmService = (namespace: string, name: string, networkIds: string) =>
-	[namespace, "", name, networkIds].join("|");
+const swarmService = (
+	namespace: string,
+	name: string,
+	networkIds: string,
+	replicas = "1",
+) => [namespace, "", name, networkIds, replicas].join("|");
 
 const run = (
 	containers: string[],
@@ -126,6 +130,16 @@ describe("getDokployNetworkConflictCommand", () => {
 			],
 		);
 		expect(out).toContain('service called "api"');
+	});
+
+	it("ignores stack services scaled to zero", () => {
+		const containers = [container("app-a", "app", `app-a_default,${on}`)];
+		const stack = (debugReplicas: string) => [
+			swarmService("app-b", "app-b_app", "netid1,"),
+			swarmService("app-b", "app-b_debug", "netid1,", debugReplicas),
+		];
+		expect(run(containers, stack("0"))).toBe("");
+		expect(run(containers, stack("1"))).toContain('service called "app"');
 	});
 
 	it("only strips the stack prefix from swarm service names", () => {

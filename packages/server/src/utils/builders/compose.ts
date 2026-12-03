@@ -78,13 +78,13 @@ Compose Type: ${composeType} ✅`;
 
 const CONTAINER_FORMAT = `{{.Label "com.docker.compose.project"}}{{.Label "com.docker.stack.namespace"}}|{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.swarm.service.name"}}|{{.Networks}}`;
 
-const SERVICE_FORMAT = `{{index .Spec.Labels "com.docker.stack.namespace"}}||{{.Spec.Name}}|{{range .Spec.TaskTemplate.Networks}}{{.Target}},{{end}}`;
+const SERVICE_FORMAT = `{{index .Spec.Labels "com.docker.stack.namespace"}}||{{.Spec.Name}}|{{range .Spec.TaskTemplate.Networks}}{{.Target}},{{end}}|{{if .Spec.Mode.Replicated}}{{.Spec.Mode.Replicated.Replicas}}{{end}}`;
 
 const CONFLICT_AWK = String.raw`BEGIN { FS = "|" }
 $1 != "" {
 	s = $2
 	if (s == "" && index($3, $1 "_") == 1) s = substr($3, length($1) + 2)
-	if (s == "") next
+	if (s == "" || $5 == "0") next
 	svc[$1, s] = 1
 	if ((index("," $4 ",", ",dokploy-network,") || (net != "" && index("," $4 ",", "," net ","))) && !svcOn[$1, s]++) onCount[$1]++
 }
