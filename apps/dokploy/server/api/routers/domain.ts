@@ -7,7 +7,7 @@ import {
 	findPreviewDeploymentById,
 	findServerById,
 	findServerInOrganization,
-	generateTraefikMeDomain,
+	generateFreeDomain,
 	getServerIpCandidates,
 	getWebServerSettings,
 	manageDomain,
@@ -21,6 +21,7 @@ import {
 	checkServicePermissionAndAccess,
 	getDomainRestriction,
 } from "@dokploy/server/services/permission";
+import { FREE_DOMAIN_PROVIDERS } from "@dokploy/server/utils/free-domain";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -110,7 +111,13 @@ export const domainRouter = createTRPCRouter({
 			return await findDomainsByComposeId(input.composeId);
 		}),
 	generateDomain: withPermission("domain", "create")
-		.input(z.object({ appName: z.string(), serverId: z.string().optional() }))
+		.input(
+			z.object({
+				appName: z.string(),
+				serverId: z.string().optional(),
+				domainProvider: z.enum(FREE_DOMAIN_PROVIDERS).optional(),
+			}),
+		)
 		.mutation(async ({ input, ctx }) => {
 			if (input.serverId) {
 				await findServerInOrganization(
@@ -118,10 +125,11 @@ export const domainRouter = createTRPCRouter({
 					ctx.session.activeOrganizationId,
 				);
 			}
-			return generateTraefikMeDomain(
+			return generateFreeDomain(
 				input.appName,
 				ctx.user.ownerId,
 				input.serverId,
+				input.domainProvider,
 			);
 		}),
 	restriction: protectedProcedure.query(({ ctx }) => getDomainRestriction(ctx)),

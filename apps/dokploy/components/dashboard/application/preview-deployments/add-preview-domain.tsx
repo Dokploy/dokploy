@@ -1,3 +1,4 @@
+import { isFreeDomain } from "@dokploy/server/utils/free-domain";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Dices } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -90,7 +91,7 @@ export const AddPreviewDomain = ({
 	});
 
 	const host = form.watch("host");
-	const isTraefikMeDomain = host?.includes("sslip.io") || false;
+	const isTraefikMeDomain = isFreeDomain(host);
 
 	useEffect(() => {
 		if (data) {
@@ -177,9 +178,10 @@ export const AddPreviewDomain = ({
 										<FormItem>
 											{isTraefikMeDomain && (
 												<AlertBlock type="info">
-													<strong>Note:</strong> sslip.io is a public HTTP
-													service and does not support SSL/HTTPS. HTTPS and
-													certificate options will not have any effect.
+													<strong>Note:</strong> sslip.io and traefik.me are
+													public HTTP services and do not support SSL/HTTPS.
+													HTTPS and certificate options will not have any
+													effect.
 												</AlertBlock>
 											)}
 											<FormLabel>Host</FormLabel>
