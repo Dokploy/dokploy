@@ -199,10 +199,15 @@ export const AdvancedEnvironmentSelector = ({
 		<>
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button variant="ghost" className="h-auto p-2 font-normal">
-						<div className="flex items-center gap-1">
+					<Button
+						variant="ghost"
+						className="h-auto min-w-0 shrink p-2 font-normal"
+					>
+						<div className="flex min-w-0 items-center gap-1">
 							<span className="text-muted-foreground">/</span>
-							<span>{currentEnv?.name || "Select Environment"}</span>
+							<span className="truncate">
+								{currentEnv?.name || "Select Environment"}
+							</span>
 							<ChevronDownIcon className="h-4 w-4 text-muted-foreground" />
 						</div>
 					</Button>

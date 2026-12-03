@@ -1046,9 +1046,9 @@ const EnvironmentPage = (
 				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
 					<div className="rounded-xl bg-background shadow-md">
 						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
-							<CardHeader className="p-0 min-w-0 max-w-full">
-								<CardTitle className="text-xl flex flex-row gap-2 items-center">
-									<FolderInput className="size-6 text-muted-foreground self-center" />
+							<CardHeader className="p-0 min-w-0 flex-1">
+								<CardTitle className="text-xl flex flex-row gap-2 items-center min-w-0">
+									<FolderInput className="size-6 shrink-0 text-muted-foreground self-center" />
 									<p className="text-base font-medium max-w-[110px] sm:max-w-[250px] truncate">
 										{currentEnvironment.project.name}
 									</p>
