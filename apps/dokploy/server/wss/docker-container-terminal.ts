@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import type http from "node:http";
 import { findServerById, IS_CLOUD, validateRequest } from "@dokploy/server";
 import { spawn } from "node-pty";
@@ -10,9 +11,57 @@ import {
 	auditWssConnection,
 	isValidContainerId,
 	isValidShell,
+	isValidTail,
 	parseResizeMessage,
 	parseTerminalSize,
 } from "./utils";
+
+const ATTACH_LOG_TIMEOUT_MS = 5000;
+
+export const primeAttachLogs = (
+	containerId: string,
+	tail: string,
+	signal: AbortSignal,
+	timeoutMs = ATTACH_LOG_TIMEOUT_MS,
+): Promise<string> =>
+	new Promise((resolve) => {
+		if (signal.aborted) {
+			resolve("");
+			return;
+		}
+		let settled = false;
+		let child: ReturnType<typeof execFile> | undefined;
+		const finish = (output: string) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			signal.removeEventListener("abort", onAbort);
+			resolve(output);
+		};
+		const onAbort = () => {
+			child?.kill?.();
+			finish("");
+		};
+		const timer = setTimeout(() => {
+			child?.kill?.();
+			finish("");
+		}, timeoutMs);
+		signal.addEventListener("abort", onAbort, { once: true });
+
+		child = execFile(
+			"docker",
+			["logs", "--tail", tail, containerId],
+			{
+				encoding: "utf8",
+				maxBuffer: 2 * 1024 * 1024,
+				timeout: timeoutMs,
+				signal,
+			},
+			(_err, stdout, stderr) => {
+				finish(`${stdout || ""}${stderr || ""}`);
+			},
+		);
+	});
 
 export const setupDockerContainerTerminalWebSocketServer = (
 	server: http.Server<typeof http.IncomingMessage, typeof http.ServerResponse>,
@@ -40,6 +89,7 @@ export const setupDockerContainerTerminalWebSocketServer = (
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const containerId = url.searchParams.get("containerId");
 		const activeWay = url.searchParams.get("activeWay");
+		const tail = url.searchParams.get("tail") ?? "100";
 		const serverId = url.searchParams.get("serverId");
 		const serviceId = url.searchParams.get("serviceId");
 		const { cols, rows } = parseTerminalSize(
@@ -64,14 +114,25 @@ export const setupDockerContainerTerminalWebSocketServer = (
 			return;
 		}
 
-		// Security: Validate shell to prevent command injection
-		if (activeWay && !isValidShell(activeWay)) {
+		const isAttach = activeWay === "attach";
+
+		if (isAttach) {
+			if (!isValidTail(tail)) {
+				ws.close(4000, "Invalid tail parameter");
+				return;
+			}
+		} else if (activeWay && !isValidShell(activeWay)) {
+			// Security: Validate shell to prevent command injection
 			ws.close(4000, "Invalid shell specified");
 			return;
 		}
 
 		// Default to 'sh' if no shell specified
 		const shell = activeWay || "sh";
+		const exitMessage = (code: number) =>
+			isAttach
+				? `\nDetached from container (code: ${code})\n`
+				: `\nContainer closed with code: ${code}\n`;
 
 		if (!user || !session) {
 			ws.close();
@@ -109,16 +170,16 @@ export const setupDockerContainerTerminalWebSocketServer = (
 				let _stderr = "";
 				conn
 					.once("ready", () => {
-						// Use array-style arguments to prevent shell injection
-						const dockerCommand = [
-							"docker",
-							"exec",
-							"-it",
-							"-w",
-							"/",
-							containerId,
-							shell,
-						].join(" ");
+						const tailCount = Number.parseInt(tail, 10);
+						// --sig-proxy=false ensures Ctrl+C / disconnect detaches without killing PID 1.
+						const attachCmd = `docker attach --sig-proxy=false ${containerId}`;
+						const dockerCommand = isAttach
+							? tailCount > 0
+								? `docker logs --tail ${tail} ${containerId} 2>&1; exec ${attachCmd}`
+								: attachCmd
+							: ["docker", "exec", "-it", "-w", "/", containerId, shell].join(
+									" ",
+								);
 						conn.exec(dockerCommand, { pty: { cols, rows } }, (err, stream) => {
 							if (err) {
 								console.error("SSH exec error:", err);
@@ -129,7 +190,9 @@ export const setupDockerContainerTerminalWebSocketServer = (
 
 							stream
 								.on("close", (code: number, _signal: string) => {
-									ws.send(`\nContainer closed with code: ${code}\n`);
+									if (ws.readyState === ws.OPEN) {
+										ws.send(exitMessage(code));
+									}
 									conn.end();
 									ws.close();
 								})
@@ -186,9 +249,38 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					ws.close();
 					return;
 				}
-				const ptyProcess = spawn(
+				let closed = false;
+				const attachLogAbort = new AbortController();
+				let ptyProcess: ReturnType<typeof spawn> | null = null;
+				ws.once("close", () => {
+					closed = true;
+					attachLogAbort.abort();
+					ptyProcess?.kill();
+				});
+
+				if (isAttach && Number.parseInt(tail, 10) > 0) {
+					const recentLogs = await primeAttachLogs(
+						containerId,
+						tail,
+						attachLogAbort.signal,
+					);
+					if (closed || ws.readyState !== ws.OPEN) {
+						return;
+					}
+					if (recentLogs) {
+						ws.send(recentLogs);
+					}
+				}
+
+				if (closed || ws.readyState !== ws.OPEN) {
+					return;
+				}
+
+				ptyProcess = spawn(
 					"docker",
-					["exec", "-it", "-w", "/", containerId, shell],
+					isAttach
+						? ["attach", "--sig-proxy=false", containerId]
+						: ["exec", "-it", "-w", "/", containerId, shell],
 					{ cols, rows },
 				);
 
@@ -196,11 +288,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					ws.send(data);
 				});
 				ptyProcess.onExit(({ exitCode }) => {
-					ws.send(`\nContainer closed with code: ${exitCode}\n`);
+					if (ws.readyState === ws.OPEN) {
+						ws.send(exitMessage(exitCode));
+					}
 					ws.close();
-				});
-				ws.on("close", () => {
-					ptyProcess.kill();
 				});
 				ws.on("message", (message) => {
 					try {
@@ -213,10 +304,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 						const text = command.toString();
 						const resize = parseResizeMessage(text);
 						if (resize) {
-							ptyProcess.resize(resize.cols, resize.rows);
+							ptyProcess?.resize(resize.cols, resize.rows);
 							return;
 						}
-						ptyProcess.write(text);
+						ptyProcess?.write(text);
 					} catch (error) {
 						// @ts-expect-error
 						const errorMessage = error?.message as unknown as string;

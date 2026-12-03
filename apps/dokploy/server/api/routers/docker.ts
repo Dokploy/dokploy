@@ -24,6 +24,7 @@ import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import { assertContainerAccess } from "@/server/api/utils/docker-access";
 import { uploadFileToContainerSchema } from "@/utils/schema";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
@@ -80,7 +81,7 @@ export const dockerRouter = createTRPCRouter({
 			);
 		}),
 
-	restartContainer: withPermission("docker", "read")
+	restartContainer: protectedProcedure
 		.input(
 			z.object({
 				containerId: z
@@ -88,16 +89,11 @@ export const dockerRouter = createTRPCRouter({
 					.min(1)
 					.regex(containerIdRegex, "Invalid container id."),
 				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertContainerAccess(ctx, { ...input, action: "lifecycle" });
 			await containerRestart(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "start",
@@ -107,7 +103,7 @@ export const dockerRouter = createTRPCRouter({
 			});
 		}),
 
-	startContainer: withPermission("docker", "read")
+	startContainer: protectedProcedure
 		.input(
 			z.object({
 				containerId: z
@@ -115,16 +111,11 @@ export const dockerRouter = createTRPCRouter({
 					.min(1)
 					.regex(containerIdRegex, "Invalid container id."),
 				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertContainerAccess(ctx, { ...input, action: "lifecycle" });
 			await containerStart(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "start",
@@ -134,7 +125,7 @@ export const dockerRouter = createTRPCRouter({
 			});
 		}),
 
-	stopContainer: withPermission("docker", "read")
+	stopContainer: protectedProcedure
 		.input(
 			z.object({
 				containerId: z
@@ -142,16 +133,11 @@ export const dockerRouter = createTRPCRouter({
 					.min(1)
 					.regex(containerIdRegex, "Invalid container id."),
 				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertContainerAccess(ctx, { ...input, action: "lifecycle" });
 			await containerStop(input.containerId, input.serverId);
 			await audit(ctx, {
 				action: "stop",
@@ -215,7 +201,7 @@ export const dockerRouter = createTRPCRouter({
 			});
 		}),
 
-	getConfig: withPermission("docker", "read")
+	getConfig: protectedProcedure
 		.input(
 			z.object({
 				containerId: z
@@ -223,16 +209,11 @@ export const dockerRouter = createTRPCRouter({
 					.min(1)
 					.regex(containerIdRegex, "Invalid container id."),
 				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
-			if (input.serverId) {
-				const server = await findServerById(input.serverId);
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
-					throw new TRPCError({ code: "UNAUTHORIZED" });
-				}
-			}
+			await assertContainerAccess(ctx, { ...input, action: "read" });
 			return await getConfig(input.containerId, input.serverId);
 		}),
 
