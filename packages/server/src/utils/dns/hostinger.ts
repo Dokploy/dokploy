@@ -163,6 +163,18 @@ const findRecordSet = (
 	});
 };
 
+const assertNoDisabledValues = (
+	set: HostingerRecordSet | undefined,
+	type: string,
+	name: string,
+) => {
+	if (set?.records?.some((entry) => entry.is_disabled)) {
+		throw new Error(
+			`Hostinger: the ${type} record set for "${name}" has disabled values that Dokploy cannot preserve. Enable or remove them in hPanel before editing this set in Dokploy.`,
+		);
+	}
+};
+
 const putRecordSet = async (
 	config: HostingerConfig,
 	zoneId: string,
@@ -172,6 +184,7 @@ const putRecordSet = async (
 		content: string;
 		ttl?: number;
 	},
+	overwrite = true,
 ) => {
 	assertEditableType(record.type);
 	const relative = toRelativeName(record.name, zoneId);
@@ -181,7 +194,7 @@ const putRecordSet = async (
 		{
 			method: "PUT",
 			body: JSON.stringify({
-				overwrite: true,
+				overwrite,
 				zone: [
 					{
 						name: relative,
@@ -277,20 +290,7 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 
 	async upsertRecord(config, record) {
 		assertEditableType(record.type);
-		const relative = toRelativeName(record.name, record.zoneId);
-		const incoming = splitContents(record.type, record.content);
-		const sets = await listZoneSets(config, record.zoneId);
-		const existing = findRecordSet(sets, record.type, relative);
-		const existingContents = (existing?.records ?? [])
-			.filter((entry) => !entry.is_disabled)
-			.map((entry) => formatContent(record.type, entry.content))
-			.filter(Boolean);
-		const merged = [...new Set([...existingContents, ...incoming])];
-
-		return await putRecordSet(config, record.zoneId, {
-			...record,
-			content: merged.join("\n"),
-		});
+		return await putRecordSet(config, record.zoneId, record, false);
 	},
 
 	async updateRecord(config, zoneId, recordId, record) {
@@ -298,6 +298,20 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 		const nextName = normalizeFqdn(record.name, zoneId);
 		const sameIdentity =
 			oldType === record.type && normalizeFqdn(oldName, zoneId) === nextName;
+
+		const sets = await listZoneSets(config, zoneId);
+		assertNoDisabledValues(
+			findRecordSet(sets, oldType, toRelativeName(oldName, zoneId)),
+			oldType,
+			oldName,
+		);
+		if (!sameIdentity) {
+			assertNoDisabledValues(
+				findRecordSet(sets, record.type, toRelativeName(nextName, zoneId)),
+				record.type,
+				nextName,
+			);
+		}
 
 		// Write the new set first so a failed PUT never leaves the zone without the old set.
 		const result = await putRecordSet(config, zoneId, {
