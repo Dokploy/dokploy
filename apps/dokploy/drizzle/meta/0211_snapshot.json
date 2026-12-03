@@ -9708,8 +9708,7 @@
         "route53",
         "porkbun",
         "infomaniak",
-        "ovh",
-        "hostinger"
+        "ovh"
       ]
     },
     "public.domainType": {
