@@ -1,124 +1,186 @@
 import { execFileSync } from "node:child_process";
-import { getDokployNetworkConflictCommand } from "@dokploy/server/utils/docker/domain";
-import { describe, expect, it } from "vitest";
+import {
+	getBuildComposeCommand,
+	getDokployNetworkConflictCommand,
+} from "@dokploy/server/utils/builders/compose";
+import { describe, expect, it, vi } from "vitest";
 
-const row = (...fields: string[]) => fields.join("\t");
+vi.mock("@dokploy/server/utils/docker/domain", () => ({
+	writeDomainsToCompose: vi.fn().mockResolvedValue(""),
+}));
 
-const run = (command: string, rows: string[], dockerExit = 0) =>
+const container = (
+	project: string,
+	service: string,
+	networks: string,
+	swarmService = "",
+) => [project, service, swarmService, networks].join("|");
+
+const swarmService = (namespace: string, name: string, networkIds: string) =>
+	[namespace, "", name, networkIds].join("|");
+
+const run = (
+	containers: string[],
+	services: string[] = [],
+	dockerFails = false,
+) =>
 	execFileSync(
 		"bash",
 		[
 			"-c",
-			`set -e; docker() { printf '%s\\n' "$ROWS"; return ${dockerExit}; }; ${command}`,
+			`set -e
+docker() {
+	${dockerFails ? "return 1" : ""}
+	case "$1 $2" in
+		"ps "*) printf '%s\\n' "$CONTAINERS" ;;
+		"service ls") [ -n "$SERVICES" ] && echo svc1 ;;
+		"service inspect") printf '%s\\n' "$SERVICES" ;;
+		"network inspect") echo netid1 ;;
+	esac
+}
+${getDokployNetworkConflictCommand("app-a")}`,
 		],
-		{ env: { ...process.env, ROWS: rows.join("\n") }, encoding: "utf8" },
+		{
+			env: {
+				...process.env,
+				CONTAINERS: containers.join("\n"),
+				SERVICES: services.join("\n"),
+			},
+			encoding: "utf8",
+		},
 	);
 
-const spec = (services: Record<string, string[]>) => ({
-	services: Object.fromEntries(
-		Object.entries(services).map(([name, networks]) => [
-			name,
-			{ image: "alpine", networks },
-		]),
-	),
-});
-
-const web = ["dokploy-network", "default"];
+const on = "dokploy-network";
+const lines = (out: string) => out.trim().split("\n").filter(Boolean);
 
 describe("getDokployNetworkConflictCommand", () => {
-	it("emits nothing when no service is on dokploy-network", () => {
-		expect(
-			getDokployNetworkConflictCommand("app-a", spec({ web: ["default"] })),
-		).toBe("");
-		expect(
-			getDokployNetworkConflictCommand("app-a", {
-				services: { web: { image: "nginx" } },
-			}),
-		).toBe("");
-	});
-
 	it("warns when another app's same-named service is on dokploy-network", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ web, api: web, worker: ["default"] }),
-		);
-		const out = run(command, [
-			row("app-b", "api", "app-b_default,dokploy-network"),
-			row("app-b", "web", "app-b_default,dokploy-network"),
+		const out = run([
+			container("app-a", "web", `app-a_default,${on}`),
+			container("app-a", "api", `app-a_default,${on}`),
+			container("app-a", "worker", "app-a_default"),
+			container("app-b", "api", `app-b_default,${on}`),
+			container("app-b", "web", `app-b_default,${on}`),
 		]);
 		expect(out).toContain('service called "api"');
 		expect(out).toContain('service called "web"');
-		expect(out.trim().split("\n")).toHaveLength(2);
+		expect(lines(out)).toHaveLength(2);
 	});
 
 	it("warns when our dokploy-network service can reach their db", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ web, db: ["default"] }),
-		);
-		const out = run(command, [
-			row("app-b", "db", "app-b_default,dokploy-network"),
+		const out = run([
+			container("app-a", "web", `app-a_default,${on}`),
+			container("app-a", "db", "app-a_default"),
+			container("app-b", "db", `app-b_default,${on}`),
 		]);
 		expect(out).toContain('service called "db"');
 	});
 
 	it("warns when their dokploy-network service can reach our service", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ api: web, worker: ["default"] }),
-		);
-		const out = run(command, [
-			row("app-b", "api", "app-b_default"),
-			row("app-b", "web", "app-b_default,dokploy-network"),
+		const out = run([
+			container("app-a", "api", `app-a_default,${on}`),
+			container("app-a", "worker", "app-a_default"),
+			container("app-b", "api", "app-b_default"),
+			container("app-b", "web", `app-b_default,${on}`),
 		]);
 		expect(out).toContain('service called "api"');
 	});
 
 	it("stays quiet for apps that only share names off dokploy-network", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ app: web, db: ["default"] }),
-		);
-		const out = run(command, [
-			row("app-b", "app", "app-b_default,dokploy-network"),
-			row("app-b", "app", "app-b_default,dokploy-network"),
-			row("app-b", "db", "app-b_default"),
+		const out = run([
+			container("app-a", "app", `app-a_default,${on}`),
+			container("app-a", "db", "app-a_default"),
+			container("app-b", "app", `app-b_default,${on}`),
+			container("app-b", "app", `app-b_default,${on}`),
+			container("app-b", "db", "app-b_default"),
 		]);
 		expect(out).toBe("");
 	});
 
-	it("ignores our own containers and containers outside compose or stacks", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ web, api: web }),
-		);
-		const out = run(command, [
-			row("app-a", "api", "app-a_default,dokploy-network"),
-			row("", "", "dokploy-network"),
+	it("ignores containers outside compose projects or stacks", () => {
+		const out = run([
+			container("app-a", "web", `app-a_default,${on}`),
+			container("app-a", "api", `app-a_default,${on}`),
+			container("", "", on, "api"),
 		]);
 		expect(out).toBe("");
 	});
 
-	it("matches stack services and warns once per service name", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ web, api: web }),
+	it("sees stack services running on other nodes", () => {
+		const out = run(
+			[
+				container("app-a", "client", `app-a_default,${on}`),
+				container("app-a", "api", "app-a_default"),
+			],
+			[swarmService("app-b", "app-b_api", "otherid,netid1,")],
 		);
-		const out = run(command, [
-			row("app-b", "app-b_api", "dokploy-network"),
-			row("app-c", "api", "app-c_default,dokploy-network"),
-		]);
-		expect(out).toContain(
-			'another app on this server also has a service called "api"',
-		);
-		expect(out.trim().split("\n")).toHaveLength(1);
+		expect(out).toContain('service called "api"');
 	});
 
-	it("never fails the deploy when docker ps fails", () => {
-		const command = getDokployNetworkConflictCommand(
-			"app-a",
-			spec({ web, api: web }),
+	it("checks our own stack services too", () => {
+		const out = run(
+			[container("app-b", "api", `app-b_default,${on}`)],
+			[
+				swarmService("app-a", "app-a_web", "netid1,"),
+				swarmService("app-a", "app-a_api", "otherid,"),
+			],
 		);
-		expect(run(command, [], 1)).toBe("");
+		expect(out).toContain('service called "api"');
+	});
+
+	it("only strips the stack prefix from swarm service names", () => {
+		const out = run([
+			container("app-a", "web", `app-a_default,${on}`),
+			container("app-a", "api", `app-a_default,${on}`),
+			container("app-b", "app-b_api", `app-b_default,${on}`),
+		]);
+		expect(out).toBe("");
+	});
+
+	it("warns once per service name", () => {
+		const out = run([
+			container("app-a", "web", `app-a_default,${on}`),
+			container("app-a", "api", `app-a_default,${on}`),
+			container("app-b", "api", `app-b_default,${on}`),
+			container("app-c", "api", `app-c_default,${on}`),
+		]);
+		expect(lines(out)).toHaveLength(1);
+	});
+
+	it("never fails the deploy when docker fails", () => {
+		expect(run([], [], true)).toBe("");
+	});
+});
+
+describe("getBuildComposeCommand dokploy-network check", () => {
+	const compose = {
+		appName: "app-a",
+		sourceType: "raw",
+		command: "",
+		composePath: "docker-compose.yml",
+		composeType: "docker-compose",
+		isolatedDeployment: false,
+		randomize: false,
+		suffix: "",
+		serverId: null,
+		env: "",
+		mounts: [],
+		domains: [],
+		environment: { project: { env: "" }, env: "" },
+	} as unknown as Parameters<typeof getBuildComposeCommand>[0];
+
+	it("runs after the deploy command", async () => {
+		const command = await getBuildComposeCommand(compose);
+		expect(command.indexOf("docker service inspect")).toBeGreaterThan(
+			command.indexOf('env -i PATH="$PATH"'),
+		);
+	});
+
+	it("is skipped for isolated deployments", async () => {
+		const command = await getBuildComposeCommand({
+			...compose,
+			isolatedDeployment: true,
+		});
+		expect(command).not.toContain("docker service inspect");
 	});
 });
