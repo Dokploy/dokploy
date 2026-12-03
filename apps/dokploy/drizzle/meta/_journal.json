@@ -1485,6 +1485,14 @@
       "when": 1796200000000,
       "tag": "0211_hostinger_dns_provider",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1796225454372,
+      "tag": "0211_backup_encryption",
+      "breakpoints": true
+      "breakpoints": true
     }
   ]
 }

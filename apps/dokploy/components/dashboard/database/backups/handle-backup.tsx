@@ -3,6 +3,7 @@ import {
 	CheckIcon,
 	ChevronsUpDown,
 	DatabaseZap,
+	Lock,
 	PenBoxIcon,
 	PlusIcon,
 	RefreshCw,
@@ -12,6 +13,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Command,
@@ -245,6 +247,10 @@ export const HandleBackup = ({
 		},
 		resolver: zodResolver(Schema),
 	});
+	const selectedDestinationId = form.watch("destinationId");
+	const selectedDestination = data?.find(
+		(destination) => destination.destinationId === selectedDestinationId,
+	);
 
 	const {
 		data: services,
@@ -418,7 +424,15 @@ export const HandleBackup = ({
 								name="destinationId"
 								render={({ field }) => (
 									<FormItem className="">
-										<FormLabel>Destination</FormLabel>
+										<FormLabel className="flex items-center gap-2">
+											Destination
+											{selectedDestination?.encryptionEnabled && (
+												<Badge variant="outline">
+													<Lock className="size-3" />
+													Encrypted
+												</Badge>
+											)}
+										</FormLabel>
 										<Popover>
 											<PopoverTrigger asChild>
 												<FormControl>
@@ -488,6 +502,14 @@ export const HandleBackup = ({
 									</FormItem>
 								)}
 							/>
+							{databaseType === "web-server" &&
+								selectedDestination?.encryptionEnabled && (
+									<AlertBlock type="info">
+										The encryption key is stored in the Dokploy database, which
+										is inside this backup. To restore it on a new installation,
+										create a destination with the key you saved outside Dokploy.
+									</AlertBlock>
+								)}
 							{backupType === "compose" && (
 								<div className="flex flex-row items-end w-full gap-4">
 									<FormField

@@ -1,5 +1,5 @@
 {
-  "id": "b7e4c1a0-9f2d-4a8b-8c3e-1d5f6a7b8c9d",
+  "id": "c6449541-2c96-4e3c-b2af-bdc73db58b3e",
   "prevId": "1c09532d-55e8-436a-97e5-ae38a8124689",
   "version": "7",
   "dialect": "postgresql",
@@ -3428,6 +3428,19 @@
         "additionalFlags": {
           "name": "additionalFlags",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encryptionEnabled": {
+          "name": "encryptionEnabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "encryptionKey": {
+          "name": "encryptionKey",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
