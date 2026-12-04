@@ -350,7 +350,9 @@ export const getBackupCommand = (
 		`Executing backup command: ${backup.databaseType} ${backup.backupType}`,
 	);
 
-	return `
+	// the script uses bash features (set -o pipefail, [[ ]]) and execAsyncRemote hands it to the
+	// SSH user's login shell, which can be dash and rejects them; run it under an explicit bash
+	const script = `
 	set -eo pipefail;
 	echo "[$(date)] Starting backup process..." >> ${logPath};
 	echo "[$(date)] Executing backup command..." >> ${logPath};
@@ -374,6 +376,8 @@ export const getBackupCommand = (
 	echo "[$(date)] ✅ Backup uploaded to S3 successfully" >> ${logPath};
 	echo "Backup done ✅" >> ${logPath};
 	`;
+
+	return `bash -c ${quote([script])}`;
 };
 
 const getServiceAppName = (backup: BackupSchedule) => {
