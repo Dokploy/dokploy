@@ -18,6 +18,9 @@ export default defineConfig({
 			...(onlyRealTests ? [] : [realTests]),
 		],
 		pool: "forks",
+		// Reloading node_modules for every file was most of the run time; setup.ts
+		// resets the module graph and env between files instead.
+		isolate: false,
 		setupFiles: [path.resolve(__dirname, "setup.ts")],
 	},
 	define: {
