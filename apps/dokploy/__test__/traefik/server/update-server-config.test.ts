@@ -190,7 +190,9 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		createDefaultServerTraefikConfig();
 
 		const config: FileConfig = loadOrCreateConfig("dokploy");
-		expect(config.http?.routers).toEqual({});
+		// Traefik rejects `routers: {}` ("cannot be a standalone element").
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
 	});
 
@@ -212,8 +214,28 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		createDefaultServerTraefikConfig();
 
 		const config: FileConfig = loadOrCreateConfig("dokploy");
-		expect(config.http?.routers?.["dokploy-router-app"]).toBeUndefined();
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
+	});
+
+	test("Repairs an existing empty routers map", () => {
+		writeExisting({});
+		createDefaultServerTraefikConfig();
+
+		const config: FileConfig = loadOrCreateConfig("dokploy");
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
+		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
+	});
+
+	test("Keeps other routers when removing the default one", () => {
+		const other = { ...defaultRouter, rule: "Host(`other.example.com`)" };
+		writeExisting({ "dokploy-router-app": defaultRouter, other });
+		createDefaultServerTraefikConfig();
+
+		const config: FileConfig = loadOrCreateConfig("dokploy");
+		expect(config.http?.routers).toEqual({ other });
 	});
 
 	test("Keeps a router with a panel domain", () => {
