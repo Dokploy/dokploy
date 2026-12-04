@@ -236,7 +236,9 @@ const createUiHandler = async () => {
 		"../dist/server/server.js",
 	);
 	const serveStatic = createStaticHandler(clientDir);
-	const entry = await import(/* @vite-ignore */ pathToFileURL(serverEntry).href);
+	const entry = await import(
+		/* @vite-ignore */ pathToFileURL(serverEntry).href
+	);
 	const bridge = createStartBridge(entry.default);
 	return async (
 		req: http.IncomingMessage,
