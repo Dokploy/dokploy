@@ -6,6 +6,7 @@ import {
 	ChevronsUpDown,
 	Copy,
 	DatabaseZap,
+	Lock,
 	RefreshCw,
 	RotateCcw,
 } from "lucide-react";
@@ -493,6 +494,9 @@ export const RestoreBackup = ({
 																	<div className="flex w-full flex-col gap-1">
 																		<div className="flex w-full items-start justify-between gap-2">
 																			<span className="min-w-0 flex-1 break-all font-medium">
+																				{file.Path.endsWith(".bin") && (
+																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
+																				)}
 																				{file.Path}
 																			</span>
 
