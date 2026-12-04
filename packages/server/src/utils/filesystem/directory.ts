@@ -5,26 +5,18 @@ import type { Application } from "@dokploy/server/services/application";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 
 export const recreateDirectory = async (pathFolder: string): Promise<void> => {
-	try {
-		await removeDirectoryIfExistsContent(pathFolder);
-		await fsPromises.mkdir(pathFolder, { recursive: true });
-	} catch (error) {
-		console.error(`Error recreating directory '${pathFolder}':`, error);
-	}
+	await removeDirectoryIfExistsContent(pathFolder);
+	await fsPromises.mkdir(pathFolder, { recursive: true });
 };
 
 export const recreateDirectoryRemote = async (
 	pathFolder: string,
 	serverId: string | null,
 ): Promise<void> => {
-	try {
-		await execAsyncRemote(
-			serverId,
-			`rm -rf ${pathFolder}; mkdir -p ${pathFolder}`,
-		);
-	} catch (error) {
-		console.error(`Error recreating directory '${pathFolder}':`, error);
-	}
+	await execAsyncRemote(
+		serverId,
+		`rm -rf ${pathFolder} && mkdir -p ${pathFolder}`,
+	);
 };
 
 export const removeDirectoryIfExistsContent = async (

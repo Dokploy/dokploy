@@ -56,8 +56,6 @@ export const serverSetup = async (
 
 	const fullPath = path.join(LOGS_PATH, slugifyName);
 
-	await recreateDirectory(fullPath);
-
 	const deployment = await createServerDeployment({
 		serverId: server.serverId,
 		title: "Setup Server",
@@ -74,6 +72,8 @@ export const serverSetup = async (
 	};
 
 	try {
+		await recreateDirectory(fullPath);
+
 		const isBuildServer = server.serverType === "build";
 		onData?.(
 			isBuildServer
