@@ -200,7 +200,9 @@ export const getMongoBackupCommand = (
 };
 
 export const getLibsqlBackupCommand = (database: string) => {
-	return `docker exec -e DB_NAME=${quote([database])} -i $CONTAINER_ID sh -c 'tar cf - -C /var/lib/sqld "$DB_NAME" | gzip'`;
+	// gzip exits 0 even when it compresses nothing, so piping into it turned a
+	// failed tar into a "successful" empty backup. tar -z reports the read error.
+	return `docker exec -e DB_NAME=${quote([database])} -i $CONTAINER_ID sh -c 'tar czf - -C /var/lib/sqld "$DB_NAME"'`;
 };
 
 export const getServiceContainerCommand = (appName: string) => {
