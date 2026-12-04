@@ -64,6 +64,7 @@ Compose Type: ${composeType} ✅`;
 		${compose.isolatedDeployment ? `docker network inspect ${compose.appName} >/dev/null 2>&1 || docker network create ${compose.composeType === "stack" ? "--driver overlay" : ""} --attachable ${compose.appName}` : ""}
 		env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${command.split(" ").join(" ")} 2>&1 || { echo "Error: ❌ Docker command failed"; exit 1; }
 		${compose.isolatedDeployment ? `docker network connect ${compose.appName} $(docker ps --filter "name=dokploy-traefik" -q) >/dev/null 2>&1` : ""}
+		${compose.isolatedDeployment ? "" : getDokployNetworkConflictCommand(compose.appName)}
 
 		echo "Docker Compose Deployed: ✅";
 	} || {
@@ -74,6 +75,32 @@ Compose Type: ${composeType} ✅`;
 
 	return bashCommand;
 };
+
+const CONTAINER_FORMAT = `{{.Label "com.docker.compose.project"}}{{.Label "com.docker.stack.namespace"}}|{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.swarm.service.name"}}|{{.Networks}}`;
+
+const SERVICE_FORMAT = `{{index .Spec.Labels "com.docker.stack.namespace"}}||{{.Spec.Name}}|{{range .Spec.TaskTemplate.Networks}}{{.Target}},{{end}}|{{if .Spec.Mode.Replicated}}{{.Spec.Mode.Replicated.Replicas}}{{end}}`;
+
+const CONFLICT_AWK = String.raw`BEGIN { FS = "|" }
+$1 != "" {
+	s = $2
+	if (s == "" && index($3, $1 "_") == 1) s = substr($3, length($1) + 2)
+	if (s == "" || $5 == "0") next
+	svc[$1, s] = 1
+	if ((index("," $4 ",", ",dokploy-network,") || (net != "" && index("," $4 ",", "," net ","))) && !svcOn[$1, s]++) onCount[$1]++
+}
+END {
+	for (key in svc) {
+		split(key, pk, SUBSEP); p = pk[1]; s = pk[2]
+		if (p == app || !((app, s) in svc) || warned[s]) continue
+		if ((svcOn[p, s] && onCount[app] - (svcOn[app, s] > 0) > 0) || (svcOn[app, s] && onCount[p] - (svcOn[p, s] > 0) > 0)) {
+			warned[s] = 1
+			print "⚠️ Warning: another app on dokploy-network also has a service called \"" s "\", so calls to \"" s "\" can reach the wrong app. Enable Isolated Deployment or rename the service."
+		}
+	}
+}`;
+
+export const getDokployNetworkConflictCommand = (appName: string) =>
+	`{ docker ps --format '${CONTAINER_FORMAT}'; docker service inspect --format '${SERVICE_FORMAT}' $(docker service ls -q); } 2>/dev/null | awk -v ${quote([`app=${appName}`])} -v net="$(docker network inspect --format '{{.Id}}' dokploy-network 2>/dev/null)" '${CONFLICT_AWK}' || true;`;
 
 // Shell control characters that must never appear in a user-provided compose
 // command: they would let it break out of the `docker ${command}` invocation

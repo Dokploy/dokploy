@@ -1,8 +1,6 @@
 import { captureEvent } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
-import ServerSetupFailedEmail from "@dokploy/server/emails/emails/server-setup-failed";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
-import { render } from "@react-email/components";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { Client } from "ssh2";
 import { CONNECT_FAILURES, type ConnectFailKind } from "@/lib/onboarding";
@@ -162,6 +160,10 @@ export const sendServerSetupFailedEmail = async (
 	if (!recipient) return;
 
 	const failure = CONNECT_FAILURES[kind];
+	const { render } = await import("@react-email/components");
+	const { default: ServerSetupFailedEmail } = await import(
+		"@dokploy/server/emails/emails/server-setup-failed"
+	);
 	const html = await render(
 		ServerSetupFailedEmail({
 			userName: recipient.firstName || "User",
