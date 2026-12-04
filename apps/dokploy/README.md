@@ -26,7 +26,7 @@ pnpm start   # migrations + single production process on :3000
 ## Notes
 
 - Dev and production are a single process on :3000. In dev, `server/server.ts` runs Vite in middleware mode for the UI and HMR.
-- `Dockerfile.tanstack` (repo root) builds the production image: `docker build -f Dockerfile.tanstack .`. Only the API server's externals (`dependencies` in `package.json`) are installed; everything else is bundled.
+- The root `Dockerfile` builds the production image: `docker build .`. Only the API server's externals (`dependencies` in `package.json`) are installed; everything else is bundled.
 
 ## Headless
 
