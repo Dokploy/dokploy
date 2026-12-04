@@ -59,6 +59,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useEffectiveServerIp } from "~/hooks/use-effective-server-ip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { createColumns } from "./columns";
@@ -122,7 +123,11 @@ export const ShowDomains = ({ id, type }: Props) => {
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 	const [rowSelection, setRowSelection] = useState({});
-	const { data: ip } = api.settings.getIp.useQuery();
+	const { ip } = useEffectiveServerIp({
+		remoteIp: application?.server?.ipAddress,
+		isRemote: Boolean(application?.serverId),
+		enabled: Boolean(application),
+	});
 
 	const {
 		data,

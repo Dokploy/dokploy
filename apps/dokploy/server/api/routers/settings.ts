@@ -786,6 +786,7 @@ export const settingsRouter = createTRPCRouter({
 		.input(
 			z.object({
 				serverIp: z.string(),
+				autoSyncServerIp: z.boolean().optional(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
@@ -794,6 +795,7 @@ export const settingsRouter = createTRPCRouter({
 			}
 			const settings = await updateWebServerSettings({
 				serverIp: input.serverIp,
+				autoSyncServerIp: input.autoSyncServerIp ?? false,
 			});
 			await audit(ctx, {
 				action: "update",

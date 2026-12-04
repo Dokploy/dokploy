@@ -20,6 +20,7 @@ import {
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
+	syncPublicServerIp,
 } from "@dokploy/server";
 import type { ViteDevServer } from "vite";
 import { auditHttpRequest } from "@/server/utils/http-audit";
@@ -318,6 +319,7 @@ const main = async () => {
 		await initializeNetwork();
 		reloadTraefikDynamicConfig();
 		void keepTraefikServiceConnected();
+		void syncPublicServerIp();
 		await initCronJobs();
 		await initSchedules();
 		await initCancelDeployments();

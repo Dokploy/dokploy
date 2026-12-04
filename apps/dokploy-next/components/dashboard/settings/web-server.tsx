@@ -1,5 +1,5 @@
 import copy from "copy-to-clipboard";
-import { CopyIcon, ServerIcon } from "lucide-react";
+import { CopyIcon, PencilIcon, ServerIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
 	Card,
@@ -14,6 +14,7 @@ import { ShowStorageActions } from "./servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "./servers/actions/show-traefik-actions";
 import { ToggleDockerCleanup } from "./servers/actions/toggle-docker-cleanup";
 import { UpdateServer } from "./web-server/update-server";
+import { UpdateServerIp } from "./web-server/update-server-ip";
 
 export const WebServer = () => {
 	const { data: webServerSettings } =
@@ -52,7 +53,7 @@ export const WebServer = () => {
 
 						<div className="flex items-center flex-wrap justify-between gap-4">
 							<span className="text-sm text-muted-foreground flex items-center gap-1.5">
-								Server IP: {webServerSettings?.serverIp}
+								Server IP: {webServerSettings?.serverIp || "Not set"}
 								{webServerSettings?.serverIp && (
 									<CopyIcon
 										className="size-3.5 cursor-pointer hover:text-foreground transition-colors"
@@ -62,6 +63,16 @@ export const WebServer = () => {
 										}}
 									/>
 								)}
+								<UpdateServerIp>
+									<button
+										type="button"
+										title="Update Server IP"
+										aria-label="Update Server IP"
+										className="cursor-pointer hover:text-foreground transition-colors"
+									>
+										<PencilIcon className="size-3.5" />
+									</button>
+								</UpdateServerIp>
 							</span>
 							<span className="text-sm text-muted-foreground">
 								Version: {dokployVersion}
