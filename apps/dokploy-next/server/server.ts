@@ -94,7 +94,9 @@ const started = app.prepare().then(async () => {
 
 		if (!IS_CLOUD) {
 			console.log("Starting Deployment Worker");
-			const { startDeploymentWorker } = await import("@/server/queues/queueSetup");
+			const { startDeploymentWorker } = await import(
+				"@/server/queues/queueSetup"
+			);
 			await startDeploymentWorker();
 		}
 	} catch (e) {

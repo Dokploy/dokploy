@@ -5,7 +5,6 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-
 // Next inlines NEXT_PUBLIC_* at build time; components read them via process.env.
 const nextPublicEnv = () => {
 	const env = loadEnv("production", import.meta.dirname, "NEXT_PUBLIC_");
