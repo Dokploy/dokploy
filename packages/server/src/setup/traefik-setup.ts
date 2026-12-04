@@ -112,6 +112,10 @@ const recreateStandaloneTraefik = async ({
 			RestartPolicy: {
 				Name: "always",
 			},
+			LogConfig: {
+				Type: "json-file",
+				Config: { "max-size": "50m", "max-file": "3" },
+			},
 			Binds: [
 				`${MAIN_TRAEFIK_PATH}/traefik.yml:/etc/traefik/traefik.yml`,
 				`${DYNAMIC_TRAEFIK_PATH}:/etc/dokploy/traefik/dynamic`,
