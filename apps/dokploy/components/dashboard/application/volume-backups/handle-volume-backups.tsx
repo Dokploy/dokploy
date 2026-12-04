@@ -1,10 +1,17 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { DatabaseZap, PenBoxIcon, PlusCircle, RefreshCw } from "lucide-react";
+import {
+	DatabaseZap,
+	Lock,
+	PenBoxIcon,
+	PlusCircle,
+	RefreshCw,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -134,6 +141,10 @@ export const HandleVolumeBackups = ({
 
 	const serviceTypeForm = volumeBackupType;
 	const { data: destinations } = api.destination.all.useQuery();
+	const selectedDestinationId = form.watch("destinationId");
+	const selectedDestination = destinations?.find(
+		(destination) => destination.destinationId === selectedDestinationId,
+	);
 	const { data: volumeBackup } = api.volumeBackups.one.useQuery(
 		{ volumeBackupId: volumeBackupId || "" },
 		{ enabled: !!volumeBackupId },
@@ -317,7 +328,15 @@ export const HandleVolumeBackups = ({
 							name="destinationId"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Destination</FormLabel>
+									<FormLabel className="flex items-center gap-2">
+										Destination
+										{selectedDestination?.encryptionEnabled && (
+											<Badge variant="outline">
+												<Lock className="size-3" />
+												Encrypted
+											</Badge>
+										)}
+									</FormLabel>
 									<Select
 										onValueChange={field.onChange}
 										defaultValue={field.value}
@@ -557,10 +576,11 @@ export const HandleVolumeBackups = ({
 								<FormItem>
 									<FormLabel>Backup Prefix</FormLabel>
 									<FormControl>
-										<Input placeholder="backup-" {...field} />
+										<Input placeholder="dokploy/" {...field} />
 									</FormControl>
 									<FormDescription>
-										Prefix for backup files (optional)
+										Path in your bucket where backups are stored. Each service
+										gets its own folder inside it.
 									</FormDescription>
 									<FormMessage />
 								</FormItem>

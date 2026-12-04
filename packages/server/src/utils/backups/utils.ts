@@ -1,3 +1,5 @@
+import { createCipheriv, randomBytes } from "node:crypto";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { logger } from "@dokploy/server/lib/logger";
 import type { BackupSchedule } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
@@ -68,6 +70,16 @@ export const getBackupFileName = (
 ) =>
 	`${[fixedPrefix, customName, getBackupTimestamp()].filter(Boolean).join("-")}.${extension}`;
 
+// files start with the backup's appName; older ones only with the timestamp or custom name
+export const getBackupFilesInclude = (backup: BackupSchedule) => {
+	if (backup.databaseType === "web-server") return "{*.zip,*.zip.bin}";
+	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*";
+	const legacy = backup.customName
+		? `${date},${backup.customName}-${date}`
+		: date;
+	return `{${backup.appName}-*,${legacy}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
+};
+
 export const normalizeS3Path = (prefix: string) => {
 	// Trim whitespace and remove leading/trailing slashes
 	const normalizedPrefix = prefix.trim().replace(/^\/+|\/+$/g, "");
@@ -96,6 +108,57 @@ export const getS3Credentials = (destination: Destination) => {
 	}
 
 	return rcloneFlags;
+};
+
+const RCLONE_OBSCURE_KEY = Buffer.from(
+	"9c935b48730a554d6bfd7c63c886a92bd390198eb8128afbf4de162b8b95f638",
+	"hex",
+);
+
+export const getRcloneFlags = (destination: Destination, remote: string) => {
+	if (!remote.startsWith(":crypt:")) return getS3Credentials(destination);
+	if (!destination.encryptionKey) {
+		throw new Error("The destination has no encryption key");
+	}
+	if (isEncrypted(destination.encryptionKey)) {
+		throw new Error("The destination encryption key could not be decrypted");
+	}
+	const iv = randomBytes(16);
+	const cipher = createCipheriv("aes-256-ctr", RCLONE_OBSCURE_KEY, iv);
+	const password = Buffer.concat([
+		iv,
+		cipher.update(destination.encryptionKey),
+		cipher.final(),
+	]).toString("base64url");
+	return [
+		...getS3Credentials(destination),
+		`--crypt-remote=${quote([`:s3:${destination.bucket}`])}`,
+		`--crypt-password=${quote([password])}`,
+		"--crypt-filename-encryption=off",
+	];
+};
+
+export const getUploadRemote = (
+	destination: Destination,
+	objectPath: string,
+) =>
+	destination.encryptionEnabled
+		? `:crypt:${objectPath}`
+		: `:s3:${destination.bucket}/${objectPath}`;
+
+export const getDownloadRemote = (
+	destination: Destination,
+	objectPath: string,
+) => {
+	if (!objectPath.endsWith(".bin")) {
+		return `:s3:${destination.bucket}/${objectPath}`;
+	}
+	if (!destination.encryptionKey) {
+		throw new Error(
+			"This backup is encrypted and the destination has no encryption key",
+		);
+	}
+	return `:crypt:${objectPath.replace(/\.bin$/, "")}`;
 };
 
 // User-controlled values (database name, user, password) are passed to the
@@ -329,5 +392,6 @@ const getServiceAppName = (backup: BackupSchedule) => {
 	);
 };
 
+// the prefix is the top folder, each service keeps its own folder inside it
 export const getBackupFolder = (backup: BackupSchedule) =>
-	`${getServiceAppName(backup)}/${normalizeS3Path(backup.prefix)}`;
+	`${normalizeS3Path(backup.prefix)}${getServiceAppName(backup)}/`;
