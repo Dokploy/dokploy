@@ -42,6 +42,7 @@ import { createStaticHandler } from "./static";
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
 const HOST = process.env.HOST || "0.0.0.0";
 const isProd = process.env.NODE_ENV === "production";
+const isHeadless = process.env.DOKPLOY_HEADLESS === "true";
 
 const SECURITY_HEADERS: Record<string, string> = {
 	"X-Frame-Options": "DENY",
@@ -195,21 +196,7 @@ const handleApi = async (
 	await (await load()).default(req, res, param);
 };
 
-const createUiHandler = async () => {
-	if (!isProd) {
-		return (_req: http.IncomingMessage, res: http.ServerResponse) => {
-			res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-			res.end(
-				"API-only in development: open the Vite dev server (http://localhost:5173).",
-			);
-		};
-	}
-	const clientDir = path.resolve(import.meta.dirname, "../dist/client");
-	const serverEntry = path.resolve(
-		import.meta.dirname,
-		"../dist/server/server.js",
-	);
-	const serveStatic = createStaticHandler(clientDir);
+const createUiHandler = async (server: http.Server) => {
 	const { appRouter } = await import("@/server/api/root");
 	const { createTRPCContext } = await import("@/server/api/trpc");
 	const ssrRequest = new AsyncLocalStorage<{
@@ -226,6 +213,24 @@ const createUiHandler = async () => {
 		createContext: () => createTRPCContext(currentRequest() as never),
 		documentProps: () => getDocumentProps(currentRequest().req),
 	};
+	if (!isProd) {
+		const { createServer } = await import("vite");
+		const appDir = path.resolve(import.meta.dirname, "..");
+		const vite = await createServer({
+			root: appDir,
+			configFile: path.join(appDir, "vite.config.ts"),
+			appType: "custom",
+			server: { middlewareMode: true, hmr: { server } },
+		});
+		return (req: http.IncomingMessage, res: http.ServerResponse) =>
+			ssrRequest.run({ req, res }, () => vite.middlewares(req, res));
+	}
+	const clientDir = path.resolve(import.meta.dirname, "../dist/client");
+	const serverEntry = path.resolve(
+		import.meta.dirname,
+		"../dist/server/server.js",
+	);
+	const serveStatic = createStaticHandler(clientDir);
 	const entry = await import(pathToFileURL(serverEntry).href);
 	const bridge = createStartBridge(entry.default);
 	return async (
@@ -249,7 +254,7 @@ const createUiHandler = async () => {
 
 const main = async () => {
 	console.log("Running DokployVersion: ", packageInfo.version);
-	const handleUi = await createUiHandler();
+	let handleUi: Awaited<ReturnType<typeof createUiHandler>>;
 
 	const server = http.createServer(async (req, res) => {
 		auditHttpRequest(req, res);
@@ -281,6 +286,13 @@ const main = async () => {
 	if (!IS_CLOUD) {
 		setupDockerStatsMonitoringSocketServer(server);
 	}
+	handleUi = isHeadless
+		? (_req: http.IncomingMessage, res: http.ServerResponse) =>
+				sendJson(res, 404, {
+					error: "Not Found",
+					message: "Dokploy is running headless: only /api is served.",
+				})
+		: await createUiHandler(server);
 
 	server.on("error", (error) => {
 		console.error("Dokploy server error", error);

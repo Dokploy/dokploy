@@ -5,9 +5,7 @@
 	"license": "Apache-2.0",
 	"type": "module",
 	"scripts": {
-		"dev": "concurrently -n api,ui -c blue,green \"pnpm dev:api\" \"pnpm dev:ui\"",
-		"dev:api": "tsx server/server.ts",
-		"dev:ui": "vite dev",
+		"dev": "tsx server/server.ts",
 		"build": "pnpm build:ui && pnpm build:server",
 		"build:ui": "NODE_ENV=production vite build",
 		"build:server": "tsx esbuild.config.ts",
@@ -161,7 +159,6 @@
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"cmdk": "^1.1.1",
-		"concurrently": "^9.2.1",
 		"copy-to-clipboard": "^3.3.3",
 		"country-flag-icons": "1.5.19",
 		"dompurify": "^3.4.17",

@@ -7,16 +7,6 @@ import { defineConfig, loadEnv } from "vite";
 
 const dokployApp = path.resolve(import.meta.dirname, "../dokploy");
 
-const wsPaths = [
-	"/drawer-logs",
-	"/docker-container-logs",
-	"/docker-container-terminal",
-	"/listen-deployment",
-	"/listen-docker-stats-monitoring",
-	"/terminal",
-	"/sandbox-exec",
-];
-
 // Next inlines NEXT_PUBLIC_* at build time; components read them via process.env.
 const nextPublicEnv = () => {
 	const env = {
@@ -48,7 +38,12 @@ const nextPublicEnv = () => {
 };
 
 export default defineConfig(({ command }) => ({
-	plugins: [tanstackStart(), react(), tailwindcss()],
+	plugins: [
+		// Dev runs Vite in middleware mode inside server/server.ts, where Start skips its SSR middleware by default.
+		tanstackStart({ vite: { installDevServerMiddleware: true } }),
+		react(),
+		tailwindcss(),
+	],
 	publicDir: path.join(dokployApp, "public"),
 	define: nextPublicEnv(),
 	// The production SSR bundle is self-contained, so the image only ships the API server's dependencies.
@@ -57,18 +52,5 @@ export default defineConfig(({ command }) => ({
 		// One QueryClient context for the router integration and the tRPC hooks.
 		dedupe: ["@tanstack/react-query", "@tanstack/query-core"],
 		tsconfigPaths: true,
-	},
-	server: {
-		port: 5173,
-		proxy: {
-			"/api": {
-				target: "http://localhost:3000",
-				// better-auth rejects requests whose Origin isn't a trusted origin (:3000).
-				headers: { origin: "http://localhost:3000" },
-			},
-			...Object.fromEntries(
-				wsPaths.map((p) => [p, { target: "ws://localhost:3000", ws: true }]),
-			),
-		},
 	},
 }));

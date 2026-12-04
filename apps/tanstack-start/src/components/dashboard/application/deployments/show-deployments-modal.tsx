@@ -20,7 +20,7 @@ interface Props {
 	children?: React.ReactNode;
 }
 
-export const formatDuration = (seconds: number) => {
+const formatDuration = (seconds: number) => {
 	if (seconds < 60) return `${seconds}s`;
 	const minutes = Math.floor(seconds / 60);
 	const remainingSeconds = seconds % 60;
