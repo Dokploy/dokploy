@@ -210,10 +210,11 @@ export const createPreviewDeployment = async (
 	const githubProvider = await findGithubById(application.githubId);
 	const octokit = authGithub(githubProvider);
 
+	const previewUrl = `${application.previewHttps ? "https" : "http"}://${generateDomain}`;
 	const runningComment = getIssueComment(
 		application.name,
 		"initializing",
-		`${application.previewHttps ? "https" : "http"}://${generateDomain}`,
+		previewUrl,
 	);
 
 	const issue = await octokit.rest.issues.createComment({
@@ -223,85 +224,100 @@ export const createPreviewDeployment = async (
 		body: `### Dokploy Preview Deployment\n\n${runningComment}`,
 	});
 
-	const previewDeployment = await db
-		.insert(previewDeployments)
-		.values({
-			...schema,
-			appName: appName,
-			pullRequestCommentId: `${issue.data.id}`,
-		})
-		.returning()
-		.then((value) => value[0]);
+	try {
+		const previewDeployment = await db
+			.insert(previewDeployments)
+			.values({
+				...schema,
+				appName: appName,
+				pullRequestCommentId: `${issue.data.id}`,
+			})
+			.returning()
+			.then((value) => value[0]);
 
-	if (!previewDeployment) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "Error creating the preview deployment",
-		});
-	}
-
-	const newDomain = await createDomain({
-		host: generateDomain,
-		path: application.previewPath,
-		port: application.previewPort,
-		https: application.previewHttps,
-		certificateType: application.previewCertificateType,
-		customCertResolver: application.previewCustomCertResolver,
-		domainType: "preview",
-		previewDeploymentId: previewDeployment.previewDeploymentId,
-		forwardAuthEnabled: application.previewForwardAuthEnabled,
-	});
-
-	application.appName = appName;
-
-	await manageDomain(application, newDomain);
-
-	await db
-		.update(previewDeployments)
-		.set({
-			domainId: newDomain.domainId,
-		})
-		.where(
-			eq(
-				previewDeployments.previewDeploymentId,
-				previewDeployment.previewDeploymentId,
-			),
-		);
-
-	// The SSO toggle and allowlist skip previews without a linked domain, so catch a change made while this one was being created.
-	const current = await db.query.applications.findFirst({
-		where: eq(applications.applicationId, schema.applicationId),
-		columns: {
-			previewForwardAuthEnabled: true,
-			ssoAllowedEmails: true,
-			ssoAllowedGroups: true,
-			ssoAllowedEmailDomains: true,
-		},
-	});
-	if (current) {
-		const allowlistChanged = (
-			[
-				"ssoAllowedEmails",
-				"ssoAllowedGroups",
-				"ssoAllowedEmailDomains",
-			] as const
-		).some(
-			(key) =>
-				JSON.stringify(current[key]) !== JSON.stringify(application[key]),
-		);
-		Object.assign(application, current);
-		if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
-			await applyPreviewForwardAuth(
-				application,
-				newDomain.domainId,
-				current.previewForwardAuthEnabled,
-			);
-		} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
-			await manageDomain(application, newDomain);
+		if (!previewDeployment) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error creating the preview deployment",
+			});
 		}
-	}
 
-	return previewDeployment;
+		const newDomain = await createDomain({
+			host: generateDomain,
+			path: application.previewPath,
+			port: application.previewPort,
+			https: application.previewHttps,
+			certificateType: application.previewCertificateType,
+			customCertResolver: application.previewCustomCertResolver,
+			domainType: "preview",
+			previewDeploymentId: previewDeployment.previewDeploymentId,
+			forwardAuthEnabled: application.previewForwardAuthEnabled,
+		});
+
+		application.appName = appName;
+
+		await manageDomain(application, newDomain);
+
+		await db
+			.update(previewDeployments)
+			.set({
+				domainId: newDomain.domainId,
+			})
+			.where(
+				eq(
+					previewDeployments.previewDeploymentId,
+					previewDeployment.previewDeploymentId,
+				),
+			);
+
+		// The SSO toggle and allowlist skip previews without a linked domain, so catch a change made while this one was being created.
+		const current = await db.query.applications.findFirst({
+			where: eq(applications.applicationId, schema.applicationId),
+			columns: {
+				previewForwardAuthEnabled: true,
+				ssoAllowedEmails: true,
+				ssoAllowedGroups: true,
+				ssoAllowedEmailDomains: true,
+			},
+		});
+		if (current) {
+			const allowlistChanged = (
+				[
+					"ssoAllowedEmails",
+					"ssoAllowedGroups",
+					"ssoAllowedEmailDomains",
+				] as const
+			).some(
+				(key) =>
+					JSON.stringify(current[key]) !== JSON.stringify(application[key]),
+			);
+			Object.assign(application, current);
+			if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
+				await applyPreviewForwardAuth(
+					application,
+					newDomain.domainId,
+					current.previewForwardAuthEnabled,
+				);
+			} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
+				await manageDomain(application, newDomain);
+			}
+		}
+
+		return previewDeployment;
+	} catch (error) {
+		const errorComment = getIssueComment(application.name, "error", previewUrl);
+		await octokit.rest.issues
+			.updateComment({
+				owner: application?.owner || "",
+				repo: application?.repository || "",
+				comment_id: issue.data.id,
+				body: `### Dokploy Preview Deployment\n\n${errorComment}`,
+			})
+			.catch((commentError) =>
+				console.error("Failed to update preview comment:", commentError),
+			);
+		throw error;
+	}
 };
 
 export const applyPreviewForwardAuth = async (
