@@ -86,6 +86,33 @@ describe("resolveEffectiveServerIp", () => {
 		).toBe("203.0.113.10");
 	});
 
+	test("preserves explicit public IP overrides when autoSync is disabled", () => {
+		expect(
+			resolveEffectiveServerIp({
+				storedIp: "198.51.100.2",
+				publicIp: "198.51.100.1",
+				autoSync: false,
+			}),
+		).toBe("198.51.100.2");
+
+		expect(
+			resolveEffectiveServerIp({
+				storedIp: "2001:4860:4860::8888",
+				publicIp: "203.0.113.99",
+				autoSync: false,
+			}),
+		).toBe("2001:4860:4860::8888");
+	});
+
+	test("does not downgrade an explicit public IPv6 address to an IPv4 address", () => {
+		expect(
+			resolveEffectiveServerIp({
+				storedIp: "2001:4860:4860::8888",
+				publicIp: "203.0.113.99",
+			}),
+		).toBe("2001:4860:4860::8888");
+	});
+
 	test("preserves intentionally configured private, VPN, loopback, or custom hostnames", () => {
 		for (const privateOrCustom of [
 			"192.168.1.50",

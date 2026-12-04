@@ -1,4 +1,7 @@
-import { resolveEffectiveServerIp } from "@dokploy/server/utils/server-ip";
+import {
+	isPublicRoutableIp,
+	resolveEffectiveServerIp,
+} from "@dokploy/server/utils/server-ip";
 import { api } from "@/utils/api";
 
 interface UseEffectiveServerIpOptions {
@@ -14,14 +17,22 @@ export const useEffectiveServerIp = ({
 }: UseEffectiveServerIpOptions = {}) => {
 	const shouldQueryLocal = enabled && !isRemote && !remoteIp;
 
-	const { data: storedIp, isLoading: isLoadingStoredIp } =
-		api.settings.getIp.useQuery(undefined, {
+	const { data: webServerSettings, isLoading: isLoadingSettings } =
+		api.settings.getWebServerSettings.useQuery(undefined, {
 			enabled: shouldQueryLocal,
 		});
 
+	const storedIp = webServerSettings?.serverIp?.trim() || "";
+	const autoSync = webServerSettings?.autoSyncServerIp ?? true;
+	const shouldFetchPublicIp =
+		shouldQueryLocal &&
+		!isLoadingSettings &&
+		webServerSettings !== null &&
+		(!storedIp || (autoSync && isPublicRoutableIp(storedIp)));
+
 	const { data: publicIp, isLoading: isLoadingPublicIp } =
 		api.server.publicIp.useQuery(undefined, {
-			enabled: shouldQueryLocal,
+			enabled: shouldFetchPublicIp,
 			staleTime: 60_000,
 		});
 
@@ -31,12 +42,14 @@ export const useEffectiveServerIp = ({
 				remoteIp,
 				storedIp,
 				publicIp,
+				autoSync,
 			});
 
 	const isLoading =
 		!enabled ||
 		(shouldQueryLocal &&
-			(isLoadingStoredIp || (!storedIp?.trim() && isLoadingPublicIp)));
+			(isLoadingSettings ||
+				(!storedIp && shouldFetchPublicIp && isLoadingPublicIp)));
 
 	return {
 		ip,

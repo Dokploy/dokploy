@@ -25,6 +25,7 @@ const baseSettings: WebServerSettings = {
 	certificateType: "none",
 	host: null,
 	serverIp: null,
+	autoSyncServerIp: true,
 	letsEncryptEmail: null,
 	sshPrivateKey: null,
 	enableDockerCleanup: false,

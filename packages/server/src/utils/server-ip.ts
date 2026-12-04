@@ -143,22 +143,32 @@ export const isPublicRoutableIp = (value: string): boolean => {
 	return false;
 };
 
+/**
+ * Returns `true` when `value` parses as a valid IPv6 literal.
+ */
+export const isIPv6Address = (value: string): boolean => {
+	const trimmed = value.trim();
+	return trimmed.length > 0 && parseIPv6(trimmed) !== null;
+};
+
 export interface ResolveServerIpOptions {
 	remoteIp?: string | null;
 	storedIp?: string | null;
 	publicIp?: string | null;
+	autoSync?: boolean;
 }
 
 /**
  * Resolves the effective server IP for external connection URLs and helpers.
- * Remote server IPs always take precedence; for the local panel server, an
- * up-to-date public IP overrides an empty or stale stored public IP while
- * intentionally configured private/VPN/custom addresses are preserved.
+ * Remote server IPs always take precedence; when auto-sync is enabled for a
+ * local panel server, a live public IP replaces an empty or stale stored public
+ * IP of compatible family while private/VPN/custom/explicit overrides are kept.
  */
 export const resolveEffectiveServerIp = ({
 	remoteIp,
 	storedIp,
 	publicIp,
+	autoSync = true,
 }: ResolveServerIpOptions): string => {
 	const remote = remoteIp?.trim();
 	if (remote) {
@@ -172,7 +182,11 @@ export const resolveEffectiveServerIp = ({
 		return livePublic;
 	}
 
-	if (!isPublicRoutableIp(stored)) {
+	if (!autoSync || !isPublicRoutableIp(stored)) {
+		return stored;
+	}
+
+	if (livePublic && isIPv6Address(stored) && !isIPv6Address(livePublic)) {
 		return stored;
 	}
 

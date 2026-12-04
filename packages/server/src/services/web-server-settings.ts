@@ -87,18 +87,48 @@ export const releaseWebServerAgent = async (organizationId: string) => {
 };
 
 export const syncPublicServerIp = async (): Promise<string | null> => {
-	const [settings, publicIp] = await Promise.all([
-		getWebServerSettings(),
-		getPublicIpWithFallback(),
-	]);
-	const currentStoredIp = settings?.serverIp?.trim() || "";
+	const settings = await getWebServerSettings();
+	if (!settings) {
+		return null;
+	}
+
+	const currentStoredIp = settings.serverIp?.trim() || "";
+	if (!settings.autoSyncServerIp) {
+		return currentStoredIp || null;
+	}
+
+	const publicIp = await getPublicIpWithFallback();
 	const nextIp = resolveEffectiveServerIp({
 		storedIp: currentStoredIp,
 		publicIp,
+		autoSync: settings.autoSyncServerIp,
 	});
 
 	if (nextIp && nextIp !== currentStoredIp) {
-		await updateWebServerSettings({ serverIp: nextIp });
+		const serverIpMatchesSnapshot =
+			settings.serverIp === null
+				? isNull(webServerSettings.serverIp)
+				: eq(webServerSettings.serverIp, settings.serverIp);
+
+		const [updated] = await db
+			.update(webServerSettings)
+			.set({
+				serverIp: nextIp,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(webServerSettings.id, settings.id),
+					eq(webServerSettings.autoSyncServerIp, true),
+					serverIpMatchesSnapshot,
+				),
+			)
+			.returning();
+
+		if (!updated) {
+			const latest = await getWebServerSettings();
+			return latest?.serverIp?.trim() || currentStoredIp || null;
+		}
 	}
 
 	return nextIp || null;
