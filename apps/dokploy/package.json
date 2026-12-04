@@ -5,7 +5,7 @@
 	"license": "Apache-2.0",
 	"type": "module",
 	"scripts": {
-		"dev": "tsx server/server.ts",
+		"dev": "node server/dev.mjs",
 		"build": "pnpm build:ui && pnpm build:server",
 		"build:ui": "NODE_ENV=production vite build",
 		"build:server": "tsx esbuild.config.ts",

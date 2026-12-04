@@ -1,27 +1,31 @@
 # syntax=docker/dockerfile:1
-FROM node:24.22.1-bookworm-slim AS base
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
-
-FROM base AS build
+FROM oven/bun:1.4.5-debian AS build
 WORKDIR /usr/src/app
 RUN apt-get update && apt-get install -y python3 make g++ git pkg-config libsecret-1-dev && rm -rf /var/lib/apt/lists/*
 
 COPY . .
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+# Bun migrates pnpm-lock.yaml; pnpm's allowlist of packages with install scripts becomes Bun's.
+RUN bun -e 'const p = await Bun.file("package.json").json(); p.trustedDependencies = p.pnpm.onlyBuiltDependencies; await Bun.write("package.json", JSON.stringify(p, null, 2));'
+RUN --mount=type=cache,id=bun,target=/root/.bun/install/cache bun install --linker hoisted
 
 ENV NODE_ENV=production
-RUN pnpm --filter=./apps/dokploy run build
+WORKDIR /usr/src/app/apps/dokploy
+RUN bun --bun vite build && bun esbuild.config.ts
 
 # Only the API server's externals are runtime dependencies; the UI and the SSR bundle are self-contained.
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm --filter=./apps/dokploy --prod deploy --legacy /prod/app
+WORKDIR /usr/src/app
+RUN --mount=type=cache,id=bun,target=/root/.bun/install/cache \
+    rm -rf node_modules apps/*/node_modules packages/*/node_modules \
+    && bun install --production --linker hoisted --filter ./apps/dokploy \
+    && mkdir -p /prod/app \
+    && cp -a node_modules /prod/app/node_modules \
+    && if [ -d apps/dokploy/node_modules ]; then cp -a apps/dokploy/node_modules/. /prod/app/node_modules/; fi \
+    && cp apps/dokploy/package.json /prod/app/package.json
 
-# Optional peers pnpm auto-installs for better-auth/drizzle adapters Dokploy never loads (Next, Prisma, SQLite, PGlite...).
-RUN cd /prod/app/node_modules/.pnpm && rm -rf \
-    next@* @next+* prisma@* @prisma+* effect@* typescript@* @typescript+* \
-    @electric-sql+pglite@* better-sqlite3@* sharp@* @img+* rolldown@* @rolldown+* drizzle-kit@*
+# Optional peers pulled in for better-auth/drizzle adapters Dokploy never loads (Next, Prisma, SQLite, PGlite...).
+RUN cd /prod/app/node_modules && rm -rf \
+    next @next prisma @prisma effect typescript @typescript \
+    @electric-sql/pglite better-sqlite3 sharp @img rolldown @rolldown drizzle-kit
 
 FROM oven/bun:1.4.5-debian AS dokploy
 WORKDIR /app

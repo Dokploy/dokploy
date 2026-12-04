@@ -20,6 +20,7 @@ import {
 	sendDokployRestartNotifications,
 	setupDirectories,
 } from "@dokploy/server";
+import type { ViteDevServer } from "vite";
 import { auditHttpRequest } from "@/server/utils/http-audit";
 import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
@@ -134,7 +135,18 @@ type DocumentData = Omit<DocumentProps, "baseUrl">;
 declare global {
 	// Shared with the whitelabeling router, which clears it when branding changes.
 	var __SETTINGS_CACHE: { data: DocumentData; expiresAt: number } | null;
+	// Set by server/dev.mjs, which loads this file through Vite.
+	var __DOKPLOY_DEV: { server: http.Server; vite: ViteDevServer } | undefined;
 }
+
+const getDevServer = () => {
+	if (!globalThis.__DOKPLOY_DEV) {
+		throw new Error(
+			"In development start Dokploy with `pnpm dev` (server/dev.mjs).",
+		);
+	}
+	return globalThis.__DOKPLOY_DEV;
+};
 
 // Mirrors _document.getInitialProps, including its 1 minute cache.
 const getDocumentProps = async (
@@ -196,7 +208,7 @@ const handleApi = async (
 	await (await load()).default(req, res, param);
 };
 
-const createUiHandler = async (server: http.Server) => {
+const createUiHandler = async () => {
 	const { appRouter } = await import("@/server/api/root");
 	const { createTRPCContext } = await import("@/server/api/trpc");
 	const ssrRequest = new AsyncLocalStorage<{
@@ -214,14 +226,7 @@ const createUiHandler = async (server: http.Server) => {
 		documentProps: () => getDocumentProps(currentRequest().req),
 	};
 	if (!isProd) {
-		const { createServer } = await import("vite");
-		const appDir = path.resolve(import.meta.dirname, "..");
-		const vite = await createServer({
-			root: appDir,
-			configFile: path.join(appDir, "vite.config.ts"),
-			appType: "custom",
-			server: { middlewareMode: true, hmr: { server } },
-		});
+		const { vite } = getDevServer();
 		return (req: http.IncomingMessage, res: http.ServerResponse) =>
 			ssrRequest.run({ req, res }, () => vite.middlewares(req, res));
 	}
@@ -231,7 +236,7 @@ const createUiHandler = async (server: http.Server) => {
 		"../dist/server/server.js",
 	);
 	const serveStatic = createStaticHandler(clientDir);
-	const entry = await import(pathToFileURL(serverEntry).href);
+	const entry = await import(/* @vite-ignore */ pathToFileURL(serverEntry).href);
 	const bridge = createStartBridge(entry.default);
 	return async (
 		req: http.IncomingMessage,
@@ -256,26 +261,30 @@ const main = async () => {
 	console.log("Running DokployVersion: ", packageInfo.version);
 	let handleUi: Awaited<ReturnType<typeof createUiHandler>>;
 
-	const server = http.createServer(async (req, res) => {
-		auditHttpRequest(req, res);
-		for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-			res.setHeader(key, value);
-		}
-		try {
-			const url = new URL(req.url ?? "/", "http://localhost");
-			if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-				await handleApi(req, res, url);
-				return;
+	const server = isProd ? http.createServer() : getDevServer().server;
+	server.on(
+		"request",
+		async (req: http.IncomingMessage, res: http.ServerResponse) => {
+			auditHttpRequest(req, res);
+			for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+				res.setHeader(key, value);
 			}
-			await handleUi(req, res, url);
-		} catch (error) {
-			console.error("Request error", error);
-			if (!res.headersSent) {
-				res.writeHead(500, { "content-type": "text/plain" });
+			try {
+				const url = new URL(req.url ?? "/", "http://localhost");
+				if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+					await handleApi(req, res, url);
+					return;
+				}
+				await handleUi(req, res, url);
+			} catch (error) {
+				console.error("Request error", error);
+				if (!res.headersSent) {
+					res.writeHead(500, { "content-type": "text/plain" });
+				}
+				res.end("Internal Server Error");
 			}
-			res.end("Internal Server Error");
-		}
-	});
+		},
+	);
 
 	setupDrawerLogsWebSocketServer(server);
 	setupDeploymentLogsWebSocketServer(server);
@@ -292,7 +301,7 @@ const main = async () => {
 					error: "Not Found",
 					message: "Dokploy is running headless: only /api is served.",
 				})
-		: await createUiHandler(server);
+		: await createUiHandler();
 
 	server.on("error", (error) => {
 		console.error("Dokploy server error", error);
