@@ -10,7 +10,9 @@ import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
+import { hasPlanOverWss } from "./plan";
 import {
+	auditWssConnection,
 	parseResizeMessage,
 	parseTerminalSize,
 	setupLocalServerSSHKey,
@@ -97,6 +99,11 @@ export const setupTerminalWebSocketServer = (
 			url.searchParams.get("rows"),
 		);
 		const { user, session } = await validateRequest(req);
+		auditWssConnection(ws, req, { user, session });
+		if (!(await hasPlanOverWss(user, session))) {
+			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
 		if (!user || !session || !serverId) {
 			ws.close();
 			return;

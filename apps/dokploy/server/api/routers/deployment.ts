@@ -13,6 +13,7 @@ import {
 	findScheduleById,
 	findVolumeBackupById,
 	getAccessibleServerIds,
+	getScheduleServiceId,
 	IS_CLOUD,
 	removeDeployment,
 	resolveServicePath,
@@ -155,7 +156,7 @@ export const deploymentRouter = createTRPCRouter({
 					schedule.scheduleType,
 					schedule.serverId,
 				);
-				const serviceId = schedule.applicationId || schedule.composeId;
+				const serviceId = getScheduleServiceId(schedule);
 				if (serviceId) {
 					await checkServicePermissionAndAccess(ctx, serviceId, {
 						deployment: ["read"],

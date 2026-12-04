@@ -5,6 +5,8 @@ import {
 	createApplication,
 	createDomain,
 	deleteAllMiddlewares,
+	disableHighAvailability,
+	enableHighAvailability,
 	findApplicationById,
 	findEnvironmentById,
 	findPreviewDeploymentsByApplicationId,
@@ -14,11 +16,14 @@ import {
 	getApplicationStats,
 	getContainerLogs,
 	getForwardAuthSettings,
+	getHighAvailabilityReplicas,
+	getHighAvailabilityStatus,
 	getWebServerSettings,
 	IS_CLOUD,
 	mechanizeDockerContainer,
 	readConfig,
 	readRemoteConfig,
+	rebalanceHighAvailability,
 	removeDeployments,
 	removeDirectoryCode,
 	removeMonitoringDirectory,
@@ -59,6 +64,7 @@ import { zfd } from "zod-form-data";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -357,6 +363,7 @@ export const applicationRouter = createTRPCRouter({
 		}),
 
 	delete: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(apiFindOneApplication)
 		.mutation(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.applicationId, "delete");
@@ -376,9 +383,7 @@ export const applicationRouter = createTRPCRouter({
 				await findPreviewDeploymentsByApplicationId(input.applicationId);
 
 			for (const previewDeployment of previewDeploymentsList) {
-				try {
-					await removePreviewDeployment(previewDeployment.previewDeploymentId);
-				} catch (_) {}
+				await removePreviewDeployment(previewDeployment.previewDeploymentId);
 			}
 
 			const result = await db
@@ -960,6 +965,76 @@ export const applicationRouter = createTRPCRouter({
 				resourceName: application.appName,
 			});
 		}),
+	highAvailabilityStatus: protectedProcedure
+		.input(
+			apiFindOneApplication.extend({ workersOnly: z.boolean().optional() }),
+		)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["read"],
+			});
+			return getHighAvailabilityStatus(input.applicationId, input.workersOnly);
+		}),
+
+	highAvailabilityReplicas: protectedProcedure
+		.input(apiFindOneApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["read"],
+			});
+			return getHighAvailabilityReplicas(input.applicationId);
+		}),
+
+	setHighAvailability: protectedProcedure
+		.input(
+			apiFindOneApplication.extend({
+				enabled: z.boolean(),
+				workersOnly: z.boolean().default(false),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["create"],
+			});
+			if (input.enabled) {
+				try {
+					await enableHighAvailability(input.applicationId, input.workersOnly);
+				} catch (error) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: error instanceof Error ? error.message : String(error),
+					});
+				}
+			} else {
+				await disableHighAvailability(input.applicationId);
+			}
+			const application = await findApplicationById(input.applicationId);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "service",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return true;
+		}),
+
+	rebalanceHighAvailability: protectedProcedure
+		.input(apiFindOneApplication)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				deployment: ["create"],
+			});
+			await rebalanceHighAvailability(input.applicationId);
+			const application = await findApplicationById(input.applicationId);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "service",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return true;
+		}),
+
 	readTraefikConfig: protectedProcedure
 		.input(apiFindOneApplication)
 		.query(async ({ input, ctx }) => {
@@ -1242,17 +1317,20 @@ export const applicationRouter = createTRPCRouter({
 				);
 			}
 
-			const { accessedServices } = await findMemberByUserId(
+			const member = await findMemberByUserId(
 				ctx.user.id,
 				ctx.session.activeOrganizationId,
 			);
-			if (accessedServices.length === 0) return { items: [], total: 0 };
-			baseConditions.push(
-				sql`${applications.applicationId} IN (${sql.join(
-					accessedServices.map((id) => sql`${id}`),
-					sql`, `,
-				)})`,
-			);
+			if (member.role !== "owner" && member.role !== "admin") {
+				if (member.accessedServices.length === 0)
+					return { items: [], total: 0 };
+				baseConditions.push(
+					sql`${applications.applicationId} IN (${sql.join(
+						member.accessedServices.map((id) => sql`${id}`),
+						sql`, `,
+					)})`,
+				);
+			}
 
 			const where = and(...baseConditions);
 

@@ -17,6 +17,7 @@ import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
+import { partitionPreviewApps } from "@/utils/preview-deployment";
 import {
 	extractCommitMessage,
 	extractHash,
@@ -369,16 +370,18 @@ export default async function handler(
 					githubResult.githubId,
 				);
 
-			if (previewDeploymentResult.length > 0) {
-				for (const previewDeployment of previewDeploymentResult) {
-					try {
-						await removePreviewDeployment(
-							previewDeployment.previewDeploymentId,
-						);
-					} catch (error) {
-						console.log(error);
-					}
+			let cleanupFailed = false;
+			for (const previewDeployment of previewDeploymentResult) {
+				try {
+					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+				} catch (error) {
+					cleanupFailed = true;
+					console.error("Error removing preview deployment:", error);
 				}
+			}
+			if (cleanupFailed) {
+				res.status(500).json({ message: "Error removing preview deployments" });
+				return;
 			}
 			res.status(200).json({ message: "Preview Deployment Closed" });
 			return;
@@ -403,6 +406,11 @@ export default async function handler(
 			const branch = githubBody?.pull_request?.base?.ref;
 			const owner = getGithubRepositoryOwner(githubBody);
 			const prAuthor = githubBody?.pull_request?.user?.login;
+
+			const prNumber = githubBody?.pull_request?.number;
+			const prTitle = githubBody?.pull_request?.title;
+			const prURL = githubBody?.pull_request?.html_url;
+			const prBranch = githubBody?.pull_request?.head?.ref;
 
 			// Validate PR author information is present
 			if (!prAuthor) {
@@ -429,85 +437,40 @@ export default async function handler(
 				},
 			});
 
-			// SECURITY: Check collaborator permissions per application setting
-			const secureApps: typeof apps = [];
-			const blockedApps: string[] = [];
-			let userPermission: string | null = null;
-
-			for (const app of apps) {
-				// If the app requires collaborator permissions, verify them
-				if (app.previewRequireCollaboratorPermissions !== false) {
-					try {
+			const { authorizedApps, blockedAppNames, authorPermission } =
+				await partitionPreviewApps({
+					apps,
+					pullRequestLabels: githubBody?.pull_request?.labels,
+					owner,
+					repository,
+					prAuthor,
+					prNumber,
+					action,
+					resolveAuthorPermission: async () => {
 						const githubProvider = await findGithubById(githubResult.githubId);
-						const { hasWriteAccess, permission } =
-							await checkUserRepositoryPermissions(
-								githubProvider,
-								owner,
-								repository,
-								prAuthor,
-							);
-
-						userPermission = permission; // Store permission for comment
-
-						if (!hasWriteAccess) {
-							console.warn(
-								`🚨 SECURITY: Blocked preview deployment for ${app.name} from unauthorized user ${prAuthor} on ${owner}/${repository}. Permission: ${permission || "none"}`,
-							);
-							blockedApps.push(app.name);
-							continue;
-						}
-
-						console.log(
-							`✅ SECURITY: Preview deployment authorized for ${app.name} from user ${prAuthor} on ${owner}/${repository}. Permission: ${permission}`,
+						return checkUserRepositoryPermissions(
+							githubProvider,
+							owner,
+							repository,
+							prAuthor,
 						);
-					} catch (error) {
-						console.error(
-							`Error validating PR author permissions for ${app.name}:`,
-							error,
-						);
-						blockedApps.push(app.name);
-						continue; // Skip this app on error
-					}
-				} else {
-					console.warn(
-						`⚠️  SECURITY: Preview deployment for ${app.name} allows deployment from any PR author (security check disabled)`,
-					);
-				}
-				secureApps.push(app);
-			}
-
-			const prBranch = githubBody?.pull_request?.head?.ref;
-
-			const prNumber = githubBody?.pull_request?.number;
-			const prTitle = githubBody?.pull_request?.title;
-			const prURL = githubBody?.pull_request?.html_url;
+					},
+				});
 
 			// Create security notification comment if any apps were blocked
-			if (blockedApps.length > 0) {
+			if (blockedAppNames.length > 0) {
 				await createSecurityBlockedComment({
 					owner,
 					repository,
 					prNumber: Number.parseInt(prNumber),
 					prAuthor,
-					permission: userPermission,
+					permission: authorPermission,
 					githubId: githubResult.githubId,
 				});
 			}
 
-			for (const app of secureApps) {
-				// check for labels
-				if (app?.previewLabels && app?.previewLabels?.length > 0) {
-					let hasLabel = false;
-					const labels = githubBody?.pull_request?.labels;
-					for (const label of labels) {
-						if (app?.previewLabels?.includes(label.name)) {
-							hasLabel = true;
-							break;
-						}
-					}
-					if (!hasLabel) continue;
-				}
-
+			const previewErrors: unknown[] = [];
+			for (const app of authorizedApps) {
 				// GitHub sends one delivery per label on top of `opened`, all within
 				// the same second; serializing per (app, PR) keeps the find-then-create
 				// below from creating one preview per delivery.
@@ -593,7 +556,16 @@ export default async function handler(
 							removeOnFail: true,
 						},
 					);
+				}).catch((error) => {
+					console.error(
+						`Error creating preview deployment for ${app.name}:`,
+						error,
+					);
+					previewErrors.push(error);
 				});
+			}
+			if (previewErrors.length > 0) {
+				throw previewErrors[0];
 			}
 			return res.status(200).json({ message: "Apps Deployed" });
 		}

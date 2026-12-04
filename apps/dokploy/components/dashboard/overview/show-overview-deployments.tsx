@@ -1,4 +1,4 @@
-import { Rocket } from "lucide-react";
+import { SquareStack } from "lucide-react";
 import { useRouter } from "next/router";
 import { useState } from "react";
 import { ShowDeploymentsTable } from "@/components/dashboard/deployments/show-deployments-table";
@@ -53,13 +53,13 @@ export const ShowOverviewDeployments = () => {
 	};
 
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl min-h-[45vh]">
+		<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl min-h-[45vh]">
 			<div className="rounded-xl bg-background shadow-md h-full">
 				<CardHeader>
 					<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 						<div>
 							<CardTitle className="text-xl font-bold flex items-center gap-2">
-								<Rocket className="size-5" />
+								<SquareStack className="size-5" />
 								Deployments
 							</CardTitle>
 							<CardDescription>
