@@ -10,6 +10,7 @@ import {
 import { quote } from "shell-quote";
 import { WebSocketServer } from "ws";
 import { canAccessDockerOverWss, isServiceContainerName } from "./authorize";
+import { hasPlanOverWss } from "./plan";
 import { findServiceAppName } from "./container-ownership";
 
 type AppType = "application" | "stack" | "docker-compose";
@@ -95,6 +96,10 @@ export const setupDockerStatsMonitoringSocketServer = (
 			| "docker-compose";
 		const serviceId = url.searchParams.get("serviceId");
 		const { user, session } = await validateRequest(req);
+		if (!(await hasPlanOverWss(user, session))) {
+			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
 
 		if (!appName) {
 			ws.close(4000, "appName no provided");

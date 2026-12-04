@@ -55,6 +55,7 @@ import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import {
 	emitAuditEvent,
+	isAuditStreamEnabled,
 	redactAuditValue,
 	requestNetworkFields,
 } from "./audit-stream";
@@ -170,7 +171,7 @@ type AuthHookContext = Parameters<typeof getSessionFromCtx>[0];
 // Only HTTP calls: server-side auth.api calls (getSession, verifyApiKey) have no request.
 const auditAuthRequest = async (ctx: AuthHookContext, outcome: unknown) => {
 	const method = ctx.request?.method;
-	if (!IS_CLOUD || !method) return;
+	if (!isAuditStreamEnabled() || !method) return;
 	if (
 		method === "GET" &&
 		!SENSITIVE_AUTH_GET_PATHS.some((path) => ctx.path.startsWith(path))
@@ -236,6 +237,9 @@ const createBetterAuth = () =>
 			"/organization/delete",
 			"/organization/update-member-role",
 			"/organization/invite-member",
+			// Only check membership and return invitation ids, which are sign-up tokens.
+			"/organization/list-invitations",
+			"/organization/get-full-organization",
 			"/api-key/create",
 			"/api-key/update",
 			"/scim/generate-token",

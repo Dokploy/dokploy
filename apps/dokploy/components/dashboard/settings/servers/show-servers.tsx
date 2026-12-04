@@ -14,6 +14,7 @@ import {
 	Trash2,
 	User,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,11 +50,12 @@ export const ShowServers = () => {
 	const { data: canCreateMoreServers } =
 		api.stripe.canCreateMoreServers.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: auth } = api.user.get.useQuery();
 
 	return (
 		<div className="w-full">
 			{query?.success && isCloud && <WelcomeSubscription />}
-			<Card className="h-full  p-2.5 rounded-xl  max-w-5xl mx-auto">
+			<Card className="h-full  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
@@ -75,7 +77,7 @@ export const ShowServers = () => {
 							</span>
 						)}
 					</CardHeader>
-					<CardContent className="space-y-2 py-8 border-t">
+					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
 								<span>Loading...</span>
@@ -242,6 +244,10 @@ export const ShowServers = () => {
 																				<TerminalModal
 																					serverId={server.serverId}
 																					asButton={true}
+																					defaultOpen={
+																						router.query.terminal ===
+																						server.serverId
+																					}
 																				>
 																					<TooltipTrigger asChild>
 																						<Button
@@ -347,27 +353,51 @@ export const ShowServers = () => {
 
 																	<div className="flex-1" />
 
-																	{permissions?.server.delete && (
-																		<Tooltip>
-																			<DeleteServerModal
-																				serverId={server.serverId}
-																				serverName={server.name}
-																			>
+																	{auth?.role === "owner" &&
+																		server.isCloudServer && (
+																			<Tooltip>
 																				<TooltipTrigger asChild>
 																					<Button
 																						variant="ghost"
 																						size="icon"
 																						className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
+																						asChild
 																					>
-																						<Trash2 className="h-4 w-4" />
+																						<Link href="/dashboard/settings/cloud-servers">
+																							<Trash2 className="h-4 w-4" />
+																						</Link>
 																					</Button>
 																				</TooltipTrigger>
-																			</DeleteServerModal>
-																			<TooltipContent>
-																				<p>Delete Server</p>
-																			</TooltipContent>
-																		</Tooltip>
-																	)}
+																				<TooltipContent>
+																					<p>
+																						Cloud Server: terminate it in
+																						Billing → Cloud Servers
+																					</p>
+																				</TooltipContent>
+																			</Tooltip>
+																		)}
+																	{permissions?.server.delete &&
+																		!server.isCloudServer && (
+																			<Tooltip>
+																				<DeleteServerModal
+																					serverId={server.serverId}
+																					serverName={server.name}
+																				>
+																					<TooltipTrigger asChild>
+																						<Button
+																							variant="ghost"
+																							size="icon"
+																							className="h-9 w-9 text-destructive hover:text-destructive hover:bg-destructive/10"
+																						>
+																							<Trash2 className="h-4 w-4" />
+																						</Button>
+																					</TooltipTrigger>
+																				</DeleteServerModal>
+																				<TooltipContent>
+																					<p>Delete Server</p>
+																				</TooltipContent>
+																			</Tooltip>
+																		)}
 																</TooltipProvider>
 															</div>
 														)}

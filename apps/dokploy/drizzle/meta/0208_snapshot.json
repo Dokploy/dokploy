@@ -1,5 +1,5 @@
 {
-  "id": "9d7b7121-2e76-4584-991a-12013416b3f7",
+  "id": "b7a3ba2e-76f2-4c98-83d0-a62b57e864f2",
   "prevId": "414c13e9-e943-4fb8-be78-d561590f6769",
   "version": "7",
   "dialect": "postgresql",
@@ -1302,6 +1302,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -1716,12 +1722,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "githubId": {
           "name": "githubId",
@@ -2331,7 +2331,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -2781,12 +2781,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "createdAt": {
           "name": "createdAt",
@@ -3598,12 +3592,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "isDefault": {
           "name": "isDefault",
           "type": "boolean",
@@ -4329,12 +4317,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -4485,6 +4467,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "externalPort": {
           "name": "externalPort",
           "type": "integer",
@@ -4583,12 +4571,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -4743,6 +4725,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "externalPort": {
           "name": "externalPort",
           "type": "integer",
@@ -4841,12 +4829,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -5236,6 +5218,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "externalPort": {
           "name": "externalPort",
           "type": "integer",
@@ -5334,12 +5322,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -6599,6 +6581,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "applicationStatus": {
           "name": "applicationStatus",
           "type": "applicationStatus",
@@ -6691,12 +6679,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -6930,12 +6912,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -7112,6 +7088,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "shmSize": {
+          "name": "shmSize",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "externalPort": {
           "name": "externalPort",
           "type": "integer",
@@ -7210,12 +7192,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "assignedTo": {
-          "name": "assignedTo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverId": {
           "name": "serverId",

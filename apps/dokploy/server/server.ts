@@ -10,11 +10,10 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	keepTraefikServiceConnected,
 	reloadTraefikDynamicConfig,
-	restoreInterruptedTraefik,
 	sendDokployRestartNotifications,
 	setupDirectories,
-	startTraefikAfterFailedBoot,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
@@ -46,7 +45,7 @@ if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
 
 const app = next({ dev, turbopack: process.env.TURBOPACK === "1" });
 const handle = app.getRequestHandler();
-void app.prepare().then(async () => {
+const started = app.prepare().then(async () => {
 	try {
 		console.log("Running DokployVersion: ", packageInfo.version);
 		const server = http.createServer((req, res) => {
@@ -65,18 +64,17 @@ void app.prepare().then(async () => {
 			setupDockerStatsMonitoringSocketServer(server);
 		}
 
+		server.on("error", (error) => {
+			console.error("Dokploy server error", error);
+			process.exit(1);
+		});
 		server.listen(PORT, HOST);
 		console.log(`Server Started on: http://${HOST}:${PORT}`);
 		if (process.env.NODE_ENV === "production" && !IS_CLOUD) {
 			createDefaultMiddlewares();
 			await initializeNetwork();
-			await restoreInterruptedTraefik().catch((error) => {
-				console.error("Failed to restore Traefik:", error);
-			});
-			await startTraefikAfterFailedBoot().catch((error) => {
-				console.error("Failed to start Traefik:", error);
-			});
 			reloadTraefikDynamicConfig();
+			void keepTraefikServiceConnected();
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();
@@ -89,6 +87,13 @@ void app.prepare().then(async () => {
 			initInactiveAccountsJob();
 		}
 
+		if (IS_CLOUD) {
+			const { initCloudServerCrons } = await import(
+				"./utils/cloud-server-billing"
+			);
+			initCloudServerCrons();
+		}
+
 		if (!IS_CLOUD) {
 			console.log("Starting Deployment Worker");
 			const { startDeploymentWorker } = await import("./queues/queueSetup");
@@ -97,4 +102,9 @@ void app.prepare().then(async () => {
 	} catch (e) {
 		console.error("Main Server Error", e);
 	}
+});
+
+started.catch((error) => {
+	console.error("Failed to start the Dokploy server", error);
+	process.exit(1);
 });

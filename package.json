@@ -11,6 +11,7 @@
 		"dokploy:build": "pnpm --filter=dokploy run build",
 		"dokploy:start": "pnpm --filter=dokploy run start",
 		"test": "pnpm --filter=dokploy run test",
+		"test:real": "pnpm --filter=dokploy run test:real",
 		"server:script": "pnpm --filter=server run switch:dev",
 		"server:dev": "pnpm --filter=server run dev",
 		"server:build": "pnpm --filter=server run build",
@@ -81,9 +82,11 @@
 			"undici@>=7.0.0 <8.0.0": ">=7.30.1 <8.0.0",
 			"body-parser@>=2.0.0 <3.0.0": ">=2.4.0 <3.0.0",
 			"qs": ">=6.16.1 <7.0.0",
-			"glob@>=9.0.0 <14.0.2": ">=14.0.2 <15.0.0",
-			"minimatch@>=9.0.0 <11.0.1": ">=11.0.1 <12.0.0",
-			"fast-xml-parser": ">=5.12.0 <6.0.0"
+			"glob@>=9.0.0 <14.0.6": ">=14.0.6 <15.0.0",
+			"minimatch@>=9.0.0 <11.0.8": ">=11.0.8 <12.0.0",
+			"fast-xml-parser": ">=5.12.1 <6.0.0",
+			"cross-spawn@>=7.0.0 <7.1.0": ">=7.1.0 <8.0.0",
+			"ws@>=8.0.0 <8.23.0": ">=8.23.0 <9.0.0"
 		},
 		"peerDependencyRules": {
 			"ignoreMissing": [

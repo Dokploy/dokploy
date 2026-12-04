@@ -265,7 +265,7 @@ export const userRouter = createTRPCRouter({
 						with: {
 							backups: {
 								with: {
-									destination: true,
+									destination: { columns: { encryptionKey: false } },
 									deployments: true,
 								},
 							},
@@ -1007,7 +1007,6 @@ export const userRouter = createTRPCRouter({
 			await audit(ctx, {
 				action: "create",
 				resourceType: "user",
-				resourceId: input.invitationId,
 				resourceName: currentInvitation?.email || "",
 				metadata: { type: "sendInvitation" },
 			});
