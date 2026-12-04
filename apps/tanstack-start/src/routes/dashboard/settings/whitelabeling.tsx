@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { EnterpriseFeatureGate } from "@/components/proprietary/enterprise-feature-gate";
-import { WhitelabelingSettings } from "@/components/proprietary/whitelabeling/whitelabeling-settings";
-import { Card } from "@/components/ui/card";
+import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
+import { WhitelabelingSettings } from "~/components/proprietary/whitelabeling/whitelabeling-settings";
+import { Card } from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/whitelabeling")({

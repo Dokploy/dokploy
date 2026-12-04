@@ -6,17 +6,17 @@ import {
 } from "@tanstack/react-router";
 import { ArrowLeft, Box, Skull, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { ExtendSandboxTimeout } from "@/components/dashboard/sandbox/extend-sandbox-timeout";
-import { SandboxConsole } from "@/components/dashboard/sandbox/sandbox-console";
-import { SandboxStatusBadge } from "@/components/dashboard/sandbox/sandbox-status-badge";
-import { formatExpiresIn } from "@/components/dashboard/sandbox/show-sandboxes";
-import { DateTooltip } from "@/components/shared/date-tooltip";
-import { DialogAction } from "@/components/shared/dialog-action";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { api } from "@/utils/api";
+import { ExtendSandboxTimeout } from "~/components/dashboard/sandbox/extend-sandbox-timeout";
+import { SandboxConsole } from "~/components/dashboard/sandbox/sandbox-console";
+import { SandboxStatusBadge } from "~/components/dashboard/sandbox/sandbox-status-badge";
+import { formatExpiresIn } from "~/components/dashboard/sandbox/show-sandboxes";
+import { DateTooltip } from "~/components/shared/date-tooltip";
+import { DialogAction } from "~/components/shared/dialog-action";
+import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/sandboxes/$sandboxId")({
 	loader: async ({ context, params }) => {

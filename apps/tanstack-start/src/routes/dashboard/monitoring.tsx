@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
-import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
-import { ShowPaidMonitoring } from "@/components/dashboard/monitoring/paid/servers/show-paid-monitoring";
-import { Card } from "@/components/ui/card";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { api } from "@/utils/api";
+import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import { ShowPaidMonitoring } from "~/components/dashboard/monitoring/paid/servers/show-paid-monitoring";
+import { Card } from "~/components/ui/card";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { api } from "~/utils/api";
 
 const BASE_URL = "http://localhost:3001/metrics";
 

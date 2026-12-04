@@ -1,8 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowTraefikSystem } from "@/components/dashboard/file-system/show-traefik-system";
-import { ServerFilter } from "@/components/shared/server-filter";
+import { ShowTraefikSystem } from "~/components/dashboard/file-system/show-traefik-system";
+import { ServerFilter } from "~/components/shared/server-filter";
 
 export const Route = createFileRoute("/dashboard/traefik")({
+	validateSearch: (search: Record<string, unknown>): { serverId?: string } => ({
+		serverId: typeof search.serverId === "string" ? search.serverId : undefined,
+	}),
 	beforeLoad: async ({ context }) => {
 		const permissions = await context.trpc.user.getPermissions
 			.fetch()

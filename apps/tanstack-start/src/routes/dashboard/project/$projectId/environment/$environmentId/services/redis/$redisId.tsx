@@ -7,40 +7,40 @@ import {
 import copy from "copy-to-clipboard";
 import { HelpCircle, ServerOff } from "lucide-react";
 import { toast } from "sonner";
-import { ShowEnvironment } from "@/components/dashboard/application/environment/show-environment";
-import { ShowDockerLogs } from "@/components/dashboard/application/logs/show";
-import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
-import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
-import { ShowExternalRedisCredentials } from "@/components/dashboard/redis/general/show-external-redis-credentials";
-import { ShowGeneralRedis } from "@/components/dashboard/redis/general/show-general-redis";
-import { ShowInternalRedisCredentials } from "@/components/dashboard/redis/general/show-internal-redis-credentials";
-import { UpdateRedis } from "@/components/dashboard/redis/update-redis";
-import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show-database-advanced-settings";
-import { TransferService } from "@/components/dashboard/shared/transfer-service";
-import { RedisIcon } from "@/components/icons/data-tools-icons";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
-import { Badge } from "@/components/ui/badge";
+import { ShowEnvironment } from "~/components/dashboard/application/environment/show-environment";
+import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
+import { DeleteService } from "~/components/dashboard/compose/delete-service";
+import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import { ContainerPaidMonitoring } from "~/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import { ShowExternalRedisCredentials } from "~/components/dashboard/redis/general/show-external-redis-credentials";
+import { ShowGeneralRedis } from "~/components/dashboard/redis/general/show-general-redis";
+import { ShowInternalRedisCredentials } from "~/components/dashboard/redis/general/show-internal-redis-credentials";
+import { UpdateRedis } from "~/components/dashboard/redis/update-redis";
+import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
+import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { RedisIcon } from "~/components/icons/data-tools-icons";
+import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
+import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { Badge } from "~/components/ui/badge";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "~/components/ui/card";
+import { Label } from "~/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { cn } from "@/lib/utils";
-import { api } from "@/utils/api";
+} from "~/components/ui/tooltip";
+import { UseKeyboardNav } from "~/hooks/use-keyboard-nav";
 import { pageTitle } from "~/lib/head";
+import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute(
 	"/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId",

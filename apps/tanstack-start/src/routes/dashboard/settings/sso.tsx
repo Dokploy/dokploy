@@ -1,16 +1,16 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ToggleEnforceSSO } from "@/components/dashboard/settings/servers/actions/toggle-enforce-sso";
-import { ToggleRemoteServersOnly } from "@/components/dashboard/settings/servers/actions/toggle-remote-servers-only";
-import { EnterpriseFeatureGate } from "@/components/proprietary/enterprise-feature-gate";
-import { ForwardAuthServers } from "@/components/proprietary/sso/forward-auth-servers";
-import { SSOSettings } from "@/components/proprietary/sso/sso-settings";
+import { ToggleEnforceSSO } from "~/components/dashboard/settings/servers/actions/toggle-enforce-sso";
+import { ToggleRemoteServersOnly } from "~/components/dashboard/settings/servers/actions/toggle-remote-servers-only";
+import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
+import { ForwardAuthServers } from "~/components/proprietary/sso/forward-auth-servers";
+import { SSOSettings } from "~/components/proprietary/sso/sso-settings";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
+} from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/sso")({

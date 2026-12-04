@@ -1,6 +1,6 @@
 # Dokploy on TanStack Start
 
-The Dokploy UI as native TanStack Start routes. Every page of `apps/dokploy/pages` has its own route file in `src/routes`. Shared components, hooks and the tRPC client are imported from `apps/dokploy` through the `@/*` alias.
+The Dokploy UI as native TanStack Start routes. Every page of `apps/dokploy/pages` has its own route file in `src/routes`. The UI (`src/components`, `src/hooks`, `src/lib`, `src/utils`) is a copy of `apps/dokploy`'s, migrated to TanStack Router (`Link`, `useNavigate`, `useParams`, `useSearch`), and is imported with `~/*`. The API, database and auth code still come from `apps/dokploy` (`@/*`) and `packages/server`.
 
 ## Commands
 
@@ -19,7 +19,8 @@ pnpm start   # migrations + single production process on :3000
   - `@tanstack/react-router-ssr-query` dehydrates that cache to the client after SSR (public pages).
 - Titles come from each route's `head()`. `pageTitle()` appends the whitelabel app name.
 - Route files never import server code. Server-only logic is reached through tRPC. The public pages are server-rendered: in production the API and the SSR handler share a process, so SSR calls the tRPC router directly (`globalThis.__DOKPLOY_SSR_API`, set by `server/server.ts`). In development the API is another process and SSR reaches it over loopback with the browser's cookies (`src/lib/api-fetch.ts`).
-- `src/shims/` still provides `next/link`, `next/router`, `next/navigation`, `next/head`, `next/dynamic`, `next/script`, `next/font/google`, `nextjs-toploader` and `@trpc/next`, because the shared components use them.
+- Search params a page reads must be declared in its route's `validateSearch`. TanStack parses them as JSON, so `?success=true` arrives as a boolean, not a string.
+- While both apps exist, a UI change made in `apps/dokploy` has to be copied here too.
 - `server/server.ts` is the Next-free HTTP server. It runs the `pages/api` handlers (`server/api-routes.ts`), the websockets, the crons and the deployment worker, plus the Start handler in production.
 
 ## Notes

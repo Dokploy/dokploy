@@ -1,6 +1,6 @@
 import { ClientOnly, createFileRoute, redirect } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { api } from "@/utils/api";
+import { api } from "~/utils/api";
 import "swagger-ui-react/swagger-ui.css";
 
 const SwaggerUI = lazy(() => import("swagger-ui-react"));

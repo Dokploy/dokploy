@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowDnsRecords } from "@/components/dashboard/settings/dns/show-dns-records";
+import { ShowDnsRecords } from "~/components/dashboard/settings/dns/show-dns-records";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute(

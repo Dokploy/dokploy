@@ -5,11 +5,9 @@ import { httpBatchLink, unstable_localLink } from "@trpc/client";
 import { createTRPCQueryUtils } from "@trpc/react-query";
 import superjson from "superjson";
 import type { AppRouter } from "@/server/api/root";
-import { api } from "@/utils/api";
 import { apiFetch } from "~/lib/api-fetch";
+import { api, links } from "~/utils/api";
 import { routeTree } from "./routeTree.gen";
-import { setRouterInstance } from "./shims/next-router";
-import { getTRPCNextConfig } from "./shims/trpc-next";
 
 export function getRouter() {
 	const queryClient = new QueryClient({
@@ -37,7 +35,7 @@ export function getRouter() {
 								}),
 					],
 				}
-			: getTRPCNextConfig().config(),
+			: { links },
 	);
 	const trpc = createTRPCQueryUtils({ queryClient, client: trpcClient });
 
@@ -53,10 +51,6 @@ export function getRouter() {
 		),
 	});
 	setupRouterSsrQueryIntegration({ router, queryClient });
-
-	if (typeof window !== "undefined") {
-		setRouterInstance(router);
-	}
 
 	return router;
 }

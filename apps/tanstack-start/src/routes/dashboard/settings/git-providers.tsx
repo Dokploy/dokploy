@@ -1,8 +1,17 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowGitProviders } from "@/components/dashboard/settings/git/show-git-providers";
+import { ShowGitProviders } from "~/components/dashboard/settings/git/show-git-providers";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/git-providers")({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { connected?: boolean; error?: string } => ({
+		connected:
+			search.connected === true || search.connected === "true"
+				? true
+				: undefined,
+		error: typeof search.error === "string" ? search.error : undefined,
+	}),
 	beforeLoad: async ({ context }) => {
 		const permissions = await context.trpc.user.getPermissions
 			.fetch()

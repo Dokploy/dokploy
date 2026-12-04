@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { TagManager } from "@/components/dashboard/settings/tags/tag-manager";
+import { TagManager } from "~/components/dashboard/settings/tags/tag-manager";
 
 export const Route = createFileRoute("/dashboard/settings/tags")({
 	beforeLoad: async ({ context }) => {

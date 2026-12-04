@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ShowSessions } from "@/components/dashboard/settings/sessions/show-sessions";
+import { ShowSessions } from "~/components/dashboard/settings/sessions/show-sessions";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/sessions")({

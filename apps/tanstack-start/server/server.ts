@@ -35,9 +35,7 @@ import {
 	DOCUMENT_PROPS_ENDPOINT,
 	type DocumentProps,
 } from "../src/lib/endpoints";
-import { findNextRoute, sortByNextPrecedence } from "../src/lib/next-path";
-import { apiRoutes } from "./api-routes";
-import { type NextApiModule, runNextApiHandler } from "./next-compat";
+import { sendJson } from "./http";
 import { createStartBridge } from "./start-bridge";
 import { createStaticHandler } from "./static";
 
@@ -63,11 +61,62 @@ if (isProd && !IS_CLOUD) {
 	console.log("✅ initialization complete");
 }
 
-const sortedApiRoutes = sortByNextPrecedence(apiRoutes);
+type ApiRoute = () => Promise<{
+	default: (
+		req: http.IncomingMessage,
+		res: http.ServerResponse,
+		param: string,
+	) => unknown;
+}>;
 
-const sendJson = (res: http.ServerResponse, status: number, body: unknown) => {
-	res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
-	res.end(JSON.stringify(body));
+const staticApiRoutes: Record<string, ApiRoute> = {
+	"/api/health": () => import("./routes/health"),
+	"/api/deploy/github": () => import("./routes/deploy/github"),
+	"/api/stripe/webhook": () => import("./routes/stripe/webhook"),
+	"/api/providers/github/setup": () =>
+		import("./routes/providers/github/setup"),
+	"/api/providers/github/webhook": () =>
+		import("./routes/providers/github/webhook"),
+	"/api/providers/gitlab/authorize": () =>
+		import("./routes/providers/gitlab/authorize"),
+	"/api/providers/gitlab/callback": () =>
+		import("./routes/providers/gitlab/callback"),
+	"/api/providers/gitea/authorize": () =>
+		import("./routes/providers/gitea/authorize"),
+	"/api/providers/gitea/callback": () =>
+		import("./routes/providers/gitea/callback"),
+};
+
+const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
+	const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+	const [, first, second, third] = segments;
+	const staticRoute = staticApiRoutes[`/${segments.join("/")}`];
+	if (staticRoute) return [staticRoute, ""];
+	if (first === "auth" && segments.length >= 3) {
+		return [() => import("./routes/auth"), ""];
+	}
+	if (first === "trpc" && second && segments.length === 3) {
+		return [() => import("./routes/trpc"), second];
+	}
+	if (
+		first === "deploy" &&
+		second === "compose" &&
+		third &&
+		segments.length === 4
+	) {
+		return [() => import("./routes/deploy/compose"), third];
+	}
+	if (first === "deploy" && second && segments.length === 3) {
+		return [() => import("./routes/deploy/refresh-token"), second];
+	}
+	if (first === "connect" && second && segments.length === 3) {
+		return [() => import("./routes/connect"), second];
+	}
+	// Everything else under /api is the OpenAPI REST surface.
+	if (segments.length >= 2) {
+		return [() => import("./routes/openapi"), segments.slice(1).join("/")];
+	}
+	return null;
 };
 
 const isLoopback = (req: http.IncomingMessage) => {
@@ -138,12 +187,12 @@ const handleApi = async (
 	if (url.pathname === DOCUMENT_PROPS_ENDPOINT) {
 		return sendJson(res, 200, await getDocumentProps(req));
 	}
-	const match = findNextRoute(sortedApiRoutes, url.pathname);
-	if (!match) {
+	const route = findApiRoute(url.pathname);
+	if (!route) {
 		return sendJson(res, 404, { error: "Not Found" });
 	}
-	const mod = (await match.route.load()) as NextApiModule;
-	return runNextApiHandler(mod, req, res, match.params);
+	const [load, param] = route;
+	await (await load()).default(req, res, param);
 };
 
 const createUiHandler = async () => {

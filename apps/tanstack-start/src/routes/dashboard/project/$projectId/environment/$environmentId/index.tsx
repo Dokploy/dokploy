@@ -19,16 +19,16 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AddAiAssistant } from "@/components/dashboard/project/add-ai-assistant";
-import { AddApplication } from "@/components/dashboard/project/add-application";
-import { AddCompose } from "@/components/dashboard/project/add-compose";
-import { AddDatabase } from "@/components/dashboard/project/add-database";
-import { AddImport } from "@/components/dashboard/project/add-import";
-import { AddTemplate } from "@/components/dashboard/project/add-template";
-import { AdvancedEnvironmentSelector } from "@/components/dashboard/project/advanced-environment-selector";
-import { DuplicateProject } from "@/components/dashboard/project/duplicate-project";
-import { EnvironmentVariables } from "@/components/dashboard/project/environment-variables";
-import { ProjectEnvironment } from "@/components/dashboard/projects/project-environment";
+import { AddAiAssistant } from "~/components/dashboard/project/add-ai-assistant";
+import { AddApplication } from "~/components/dashboard/project/add-application";
+import { AddCompose } from "~/components/dashboard/project/add-compose";
+import { AddDatabase } from "~/components/dashboard/project/add-database";
+import { AddImport } from "~/components/dashboard/project/add-import";
+import { AddTemplate } from "~/components/dashboard/project/add-template";
+import { AdvancedEnvironmentSelector } from "~/components/dashboard/project/advanced-environment-selector";
+import { DuplicateProject } from "~/components/dashboard/project/duplicate-project";
+import { EnvironmentVariables } from "~/components/dashboard/project/environment-variables";
+import { ProjectEnvironment } from "~/components/dashboard/projects/project-environment";
 import {
 	LibsqlIcon,
 	MariadbIcon,
@@ -36,14 +36,14 @@ import {
 	MysqlIcon,
 	PostgresqlIcon,
 	RedisIcon,
-} from "@/components/icons/data-tools-icons";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { DateTooltip } from "@/components/shared/date-tooltip";
-import { DialogAction } from "@/components/shared/dialog-action";
-import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
-import { Button } from "@/components/ui/button";
+} from "~/components/icons/data-tools-icons";
+import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
+import { AlertBlock } from "~/components/shared/alert-block";
+import { DateTooltip } from "~/components/shared/date-tooltip";
+import { DialogAction } from "~/components/shared/dialog-action";
+import { FocusShortcutInput } from "~/components/shared/focus-shortcut-input";
+import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { Button } from "~/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -51,8 +51,8 @@ import {
 	CardFooter,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
+} from "~/components/ui/card";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Command,
 	CommandEmpty,
@@ -60,7 +60,7 @@ import {
 	CommandInput,
 	CommandItem,
 	CommandList,
-} from "@/components/ui/command";
+} from "~/components/ui/command";
 import {
 	ContextMenu,
 	ContextMenuContent,
@@ -68,7 +68,7 @@ import {
 	ContextMenuLabel,
 	ContextMenuSeparator,
 	ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+} from "~/components/ui/context-menu";
 import {
 	Dialog,
 	DialogContent,
@@ -77,29 +77,29 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "@/components/ui/dialog";
+} from "~/components/ui/dialog";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+} from "~/components/ui/dropdown-menu";
 import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
-} from "@/components/ui/popover";
+} from "~/components/ui/popover";
 import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
-import { api, type RouterOutputs } from "@/utils/api";
+} from "~/components/ui/select";
 import { pageTitle } from "~/lib/head";
+import { cn } from "~/lib/utils";
+import { api, type RouterOutputs } from "~/utils/api";
 
 type Services = {
 	serverId?: string | null;

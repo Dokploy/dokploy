@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowBackups } from "@/components/dashboard/database/backups/show-backups";
-import { WebDomain } from "@/components/dashboard/settings/web-domain";
-import { WebServer } from "@/components/dashboard/settings/web-server";
-import { Card } from "@/components/ui/card";
-import { api } from "@/utils/api";
+import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
+import { WebDomain } from "~/components/dashboard/settings/web-domain";
+import { WebServer } from "~/components/dashboard/settings/web-server";
+import { Card } from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/settings/server")({
 	beforeLoad: async ({ context }) => {

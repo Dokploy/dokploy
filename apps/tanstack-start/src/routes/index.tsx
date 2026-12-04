@@ -10,21 +10,21 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
-import { SignInWithGithub } from "@/components/proprietary/auth/sign-in-with-github";
-import { SignInWithGoogle } from "@/components/proprietary/auth/sign-in-with-google";
-import { SignInWithSSO } from "@/components/proprietary/sso/sign-in-with-sso";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { Logo } from "@/components/shared/logo";
-import { Button } from "@/components/ui/button";
-import { CardContent, CardDescription } from "@/components/ui/card";
+import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
+import { SignInWithGithub } from "~/components/proprietary/auth/sign-in-with-github";
+import { SignInWithGoogle } from "~/components/proprietary/auth/sign-in-with-google";
+import { SignInWithSSO } from "~/components/proprietary/sso/sign-in-with-sso";
+import { AlertBlock } from "~/components/shared/alert-block";
+import { Logo } from "~/components/shared/logo";
+import { Button } from "~/components/ui/button";
+import { CardContent, CardDescription } from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-} from "@/components/ui/dialog";
+} from "~/components/ui/dialog";
 import {
 	Form,
 	FormControl,
@@ -32,13 +32,13 @@ import {
 	FormItem,
 	FormLabel,
 	FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { authClient } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
-import { api } from "@/utils/api";
-import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
+} from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import { authClient } from "~/lib/auth-client";
+import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
+import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
 const LoginSchema = z.object({
 	email: z.string().trim().email(),

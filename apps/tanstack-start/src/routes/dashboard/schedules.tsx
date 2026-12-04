@@ -1,9 +1,12 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowSchedules } from "@/components/dashboard/application/schedules/show-schedules";
-import { ServerFilter } from "@/components/shared/server-filter";
-import { Card } from "@/components/ui/card";
+import { ShowSchedules } from "~/components/dashboard/application/schedules/show-schedules";
+import { ServerFilter } from "~/components/shared/server-filter";
+import { Card } from "~/components/ui/card";
 
 export const Route = createFileRoute("/dashboard/schedules")({
+	validateSearch: (search: Record<string, unknown>): { serverId?: string } => ({
+		serverId: typeof search.serverId === "string" ? search.serverId : undefined,
+	}),
 	beforeLoad: async ({ context }) => {
 		const member = await context.trpc.user.get.fetch().catch(() => null);
 		if (!member || (member.role !== "owner" && member.role !== "admin")) {

@@ -1,15 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { BuildsConcurrency } from "@/components/dashboard/settings/servers/actions/builds-concurrency";
-import { AlertBlock } from "@/components/shared/alert-block";
+import { BuildsConcurrency } from "~/components/dashboard/settings/servers/actions/builds-concurrency";
+import { AlertBlock } from "~/components/shared/alert-block";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { api } from "@/utils/api";
+} from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/settings/deployments")({
 	beforeLoad: async ({ context }) => {

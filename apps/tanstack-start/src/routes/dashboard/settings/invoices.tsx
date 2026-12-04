@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowBillingInvoices } from "@/components/dashboard/settings/billing/show-billing-invoices";
+import { ShowBillingInvoices } from "~/components/dashboard/settings/billing/show-billing-invoices";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/invoices")({

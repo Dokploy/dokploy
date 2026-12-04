@@ -1,10 +1,10 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { ShowOverviewBackups } from "@/components/dashboard/overview/show-overview-backups";
-import { ShowOverviewDeployments } from "@/components/dashboard/overview/show-overview-deployments";
-import { ShowOverviewDomains } from "@/components/dashboard/overview/show-overview-domains";
-import { ShowOverviewServices } from "@/components/dashboard/overview/show-overview-services";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/utils/api";
+import { ShowOverviewBackups } from "~/components/dashboard/overview/show-overview-backups";
+import { ShowOverviewDeployments } from "~/components/dashboard/overview/show-overview-deployments";
+import { ShowOverviewDomains } from "~/components/dashboard/overview/show-overview-domains";
+import { ShowOverviewServices } from "~/components/dashboard/overview/show-overview-services";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { api } from "~/utils/api";
 
 const DEFAULT_TAB = "services";
 

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowNotifications } from "@/components/dashboard/settings/notifications/show-notifications";
+import { ShowNotifications } from "~/components/dashboard/settings/notifications/show-notifications";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/notifications")({

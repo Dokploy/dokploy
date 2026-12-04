@@ -13,11 +13,11 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { Logo } from "@/components/shared/logo";
-import { Button } from "@/components/ui/button";
-import { CardContent, CardDescription, CardTitle } from "@/components/ui/card";
+import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
+import { AlertBlock } from "~/components/shared/alert-block";
+import { Logo } from "~/components/shared/logo";
+import { Button } from "~/components/ui/button";
+import { CardContent, CardDescription, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -25,12 +25,12 @@ import {
 	FormItem,
 	FormLabel,
 	FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { pushToDataLayer } from "@/lib/analytics";
-import { authClient } from "@/lib/auth-client";
-import { api } from "@/utils/api";
-import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
+} from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
+import { pushToDataLayer } from "~/lib/analytics";
+import { authClient } from "~/lib/auth-client";
+import { api } from "~/utils/api";
+import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
 const registerSchema = z
 	.object({

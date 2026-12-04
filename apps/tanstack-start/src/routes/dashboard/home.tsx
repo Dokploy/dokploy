@@ -1,15 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ShowHome } from "@/components/dashboard/home/show-home";
-import { CloudOnboarding } from "@/components/dashboard/onboarding/cloud/cloud-onboarding";
+import { ShowHome } from "~/components/dashboard/home/show-home";
+import { CloudOnboarding } from "~/components/dashboard/onboarding/cloud/cloud-onboarding";
 import {
 	clearOnboardingActive,
 	isOnboardingActive,
 	markOnboardingActive,
-} from "@/components/dashboard/onboarding/onboarding-lock";
-import { OnboardingWizard } from "@/components/dashboard/onboarding/onboarding-wizard";
-import { isOnboardingScreen } from "@/lib/onboarding";
-import { api } from "@/utils/api";
+} from "~/components/dashboard/onboarding/onboarding-lock";
+import { OnboardingWizard } from "~/components/dashboard/onboarding/onboarding-wizard";
+import { isOnboardingScreen } from "~/lib/onboarding";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/home")({
 	validateSearch: (

@@ -6,12 +6,6 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
 const dokployApp = path.resolve(import.meta.dirname, "../dokploy");
-const serverPkg = path.resolve(
-	import.meta.dirname,
-	"../../packages/server/src",
-);
-const shim = (file: string) =>
-	path.resolve(import.meta.dirname, "src/shims", file);
 
 const wsPaths = [
 	"/drawer-logs",
@@ -44,9 +38,6 @@ const nextPublicEnv = () => {
 			}
 		}
 	};
-	for (const dir of ["components", "hooks", "lib", "utils"]) {
-		scan(path.join(dokployApp, dir));
-	}
 	scan(path.join(import.meta.dirname, "src"));
 	return Object.fromEntries(
 		[...referenced].map((key) => [
@@ -65,30 +56,7 @@ export default defineConfig(({ command }) => ({
 	resolve: {
 		// One QueryClient context for the router integration and the tRPC hooks.
 		dedupe: ["@tanstack/react-query", "@tanstack/query-core"],
-		alias: [
-			{ find: /^next\/link$/, replacement: shim("next-link.tsx") },
-			{ find: /^next\/router$/, replacement: shim("next-router.ts") },
-			{ find: /^next\/navigation$/, replacement: shim("next-navigation.ts") },
-			{ find: /^next\/head$/, replacement: shim("next-head.tsx") },
-			{ find: /^next\/dynamic$/, replacement: shim("next-dynamic.tsx") },
-			{ find: /^next\/script$/, replacement: shim("next-script.tsx") },
-			{
-				find: /^next\/font\/google$/,
-				replacement: shim("next-font-google.ts"),
-			},
-			{ find: /^nextjs-toploader$/, replacement: shim("toploader.tsx") },
-			{ find: /^@trpc\/next$/, replacement: shim("trpc-next.ts") },
-			{
-				find: /^~\//,
-				replacement: `${path.resolve(import.meta.dirname, "src")}/`,
-			},
-			{ find: /^@\//, replacement: `${dokployApp}/` },
-			{ find: /^@dokploy\/server\//, replacement: `${serverPkg}/` },
-			{
-				find: /^@dokploy\/server$/,
-				replacement: path.join(serverPkg, "index.ts"),
-			},
-		],
+		tsconfigPaths: true,
 	},
 	server: {
 		port: 5173,

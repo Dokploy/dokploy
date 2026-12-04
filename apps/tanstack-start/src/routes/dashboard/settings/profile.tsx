@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ShowApiKeys } from "@/components/dashboard/settings/api/show-api-keys";
-import { LinkingAccount } from "@/components/dashboard/settings/linking-account/linking-account";
-import { TransferOwnership } from "@/components/dashboard/settings/ownership/transfer-ownership";
-import { DeleteAccount } from "@/components/dashboard/settings/profile/delete-account";
-import { ProfileForm } from "@/components/dashboard/settings/profile/profile-form";
-import { api } from "@/utils/api";
+import { ShowApiKeys } from "~/components/dashboard/settings/api/show-api-keys";
+import { LinkingAccount } from "~/components/dashboard/settings/linking-account/linking-account";
+import { TransferOwnership } from "~/components/dashboard/settings/ownership/transfer-ownership";
+import { DeleteAccount } from "~/components/dashboard/settings/profile/delete-account";
+import { ProfileForm } from "~/components/dashboard/settings/profile/profile-form";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/settings/profile")({
 	loader: async ({ context }) => {

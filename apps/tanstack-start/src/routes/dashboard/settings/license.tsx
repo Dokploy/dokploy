@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LicenseKeySettings } from "@/components/proprietary/license-keys/license-key";
-import { Card } from "@/components/ui/card";
+import { LicenseKeySettings } from "~/components/proprietary/license-keys/license-key";
+import { Card } from "~/components/ui/card";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/license")({

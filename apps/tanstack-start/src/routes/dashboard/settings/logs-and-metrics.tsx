@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowServers } from "@/components/dashboard/settings/logs-and-metrics/show-servers";
-import { ShowTelemetryProviders } from "@/components/dashboard/settings/logs-and-metrics/show-telemetry-providers";
+import { ShowServers } from "~/components/dashboard/settings/logs-and-metrics/show-servers";
+import { ShowTelemetryProviders } from "~/components/dashboard/settings/logs-and-metrics/show-telemetry-providers";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/logs-and-metrics")({

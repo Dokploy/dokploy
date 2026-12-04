@@ -7,52 +7,52 @@ import {
 import copy from "copy-to-clipboard";
 import { HelpCircle, ServerOff } from "lucide-react";
 import { toast } from "sonner";
-import { ShowClusterSettings } from "@/components/dashboard/application/advanced/cluster/show-cluster-settings";
-import { AddCommand } from "@/components/dashboard/application/advanced/general/add-command";
-import { ShowPorts } from "@/components/dashboard/application/advanced/ports/show-port";
-import { ShowRedirects } from "@/components/dashboard/application/advanced/redirects/show-redirects";
-import { ShowSecurity } from "@/components/dashboard/application/advanced/security/show-security";
-import { ShowBuildServer } from "@/components/dashboard/application/advanced/show-build-server";
-import { ShowResources } from "@/components/dashboard/application/advanced/show-resources";
-import { ShowTraefikConfig } from "@/components/dashboard/application/advanced/traefik/show-traefik-config";
-import { ShowVolumes } from "@/components/dashboard/application/advanced/volumes/show-volumes";
-import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
-import { ShowDomains } from "@/components/dashboard/application/domains/show-domains";
-import { ShowEnvironment } from "@/components/dashboard/application/environment/show";
-import { ShowGeneralApplication } from "@/components/dashboard/application/general/show";
-import { ShowIconSettings } from "@/components/dashboard/application/icon/show-icon-settings";
-import { ShowDockerLogs } from "@/components/dashboard/application/logs/show";
-import { ShowPatches } from "@/components/dashboard/application/patches/show-patches";
-import { ShowPreviewDeployments } from "@/components/dashboard/application/preview-deployments/show-preview-deployments";
-import { ShowSchedules } from "@/components/dashboard/application/schedules/show-schedules";
-import { UpdateApplication } from "@/components/dashboard/application/update-application";
-import { ShowVolumeBackups } from "@/components/dashboard/application/volume-backups/show-volume-backups";
-import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
-import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
-import { AssignNetworks } from "@/components/dashboard/networks/assign-networks";
-import { TransferService } from "@/components/dashboard/shared/transfer-service";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
-import { Badge } from "@/components/ui/badge";
+import { ShowClusterSettings } from "~/components/dashboard/application/advanced/cluster/show-cluster-settings";
+import { AddCommand } from "~/components/dashboard/application/advanced/general/add-command";
+import { ShowPorts } from "~/components/dashboard/application/advanced/ports/show-port";
+import { ShowRedirects } from "~/components/dashboard/application/advanced/redirects/show-redirects";
+import { ShowSecurity } from "~/components/dashboard/application/advanced/security/show-security";
+import { ShowBuildServer } from "~/components/dashboard/application/advanced/show-build-server";
+import { ShowResources } from "~/components/dashboard/application/advanced/show-resources";
+import { ShowTraefikConfig } from "~/components/dashboard/application/advanced/traefik/show-traefik-config";
+import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
+import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
+import { ShowDomains } from "~/components/dashboard/application/domains/show-domains";
+import { ShowEnvironment } from "~/components/dashboard/application/environment/show";
+import { ShowGeneralApplication } from "~/components/dashboard/application/general/show";
+import { ShowIconSettings } from "~/components/dashboard/application/icon/show-icon-settings";
+import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
+import { ShowPatches } from "~/components/dashboard/application/patches/show-patches";
+import { ShowPreviewDeployments } from "~/components/dashboard/application/preview-deployments/show-preview-deployments";
+import { ShowSchedules } from "~/components/dashboard/application/schedules/show-schedules";
+import { UpdateApplication } from "~/components/dashboard/application/update-application";
+import { ShowVolumeBackups } from "~/components/dashboard/application/volume-backups/show-volume-backups";
+import { DeleteService } from "~/components/dashboard/compose/delete-service";
+import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import { ContainerPaidMonitoring } from "~/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import { AssignNetworks } from "~/components/dashboard/networks/assign-networks";
+import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
+import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { Badge } from "~/components/ui/badge";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "~/components/ui/card";
+import { Label } from "~/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { api } from "@/utils/api";
+} from "~/components/ui/tooltip";
+import { UseKeyboardNav } from "~/hooks/use-keyboard-nav";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute(
 	"/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId",

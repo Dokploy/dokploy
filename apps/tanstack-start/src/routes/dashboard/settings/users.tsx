@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { SecuritySettings } from "@/components/dashboard/settings/users/security-settings";
-import { ShowInvitations } from "@/components/dashboard/settings/users/show-invitations";
-import { ShowUsers } from "@/components/dashboard/settings/users/show-users";
-import { ManageCustomRoles } from "@/components/proprietary/roles/manage-custom-roles";
-import { api } from "@/utils/api";
+import { SecuritySettings } from "~/components/dashboard/settings/users/security-settings";
+import { ShowInvitations } from "~/components/dashboard/settings/users/show-invitations";
+import { ShowUsers } from "~/components/dashboard/settings/users/show-users";
+import { ManageCustomRoles } from "~/components/proprietary/roles/manage-custom-roles";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/settings/users")({
 	beforeLoad: async ({ context }) => {

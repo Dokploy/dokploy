@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AiForm } from "@/components/dashboard/settings/ai-form";
+import { AiForm } from "~/components/dashboard/settings/ai-form";
 
 export const Route = createFileRoute("/dashboard/settings/ai")({
 	beforeLoad: async ({ context }) => {

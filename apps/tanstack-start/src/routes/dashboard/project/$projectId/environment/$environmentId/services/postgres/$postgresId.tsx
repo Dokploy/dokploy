@@ -7,41 +7,41 @@ import {
 import copy from "copy-to-clipboard";
 import { HelpCircle, ServerOff } from "lucide-react";
 import { toast } from "sonner";
-import { ShowEnvironment } from "@/components/dashboard/application/environment/show-environment";
-import { ShowDockerLogs } from "@/components/dashboard/application/logs/show";
-import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ShowBackups } from "@/components/dashboard/database/backups/show-backups";
-import { ContainerFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-container-monitoring";
-import { ContainerPaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
-import { ShowExternalPostgresCredentials } from "@/components/dashboard/postgres/general/show-external-postgres-credentials";
-import { ShowGeneralPostgres } from "@/components/dashboard/postgres/general/show-general-postgres";
-import { ShowInternalPostgresCredentials } from "@/components/dashboard/postgres/general/show-internal-postgres-credentials";
-import { UpdatePostgres } from "@/components/dashboard/postgres/update-postgres";
-import { ShowDatabaseAdvancedSettings } from "@/components/dashboard/shared/show-database-advanced-settings";
-import { TransferService } from "@/components/dashboard/shared/transfer-service";
-import { PostgresqlIcon } from "@/components/icons/data-tools-icons";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
-import { Badge } from "@/components/ui/badge";
+import { ShowEnvironment } from "~/components/dashboard/application/environment/show-environment";
+import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
+import { DeleteService } from "~/components/dashboard/compose/delete-service";
+import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
+import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import { ContainerPaidMonitoring } from "~/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import { ShowExternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-external-postgres-credentials";
+import { ShowGeneralPostgres } from "~/components/dashboard/postgres/general/show-general-postgres";
+import { ShowInternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-internal-postgres-credentials";
+import { UpdatePostgres } from "~/components/dashboard/postgres/update-postgres";
+import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
+import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { PostgresqlIcon } from "~/components/icons/data-tools-icons";
+import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
+import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { Badge } from "~/components/ui/badge";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "~/components/ui/card";
+import { Label } from "~/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { cn } from "@/lib/utils";
-import { api } from "@/utils/api";
+} from "~/components/ui/tooltip";
+import { UseKeyboardNav } from "~/hooks/use-keyboard-nav";
 import { pageTitle } from "~/lib/head";
+import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute(
 	"/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId",

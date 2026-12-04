@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowDestinations } from "@/components/dashboard/settings/destination/show-destinations";
+import { ShowDestinations } from "~/components/dashboard/settings/destination/show-destinations";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/destinations")({

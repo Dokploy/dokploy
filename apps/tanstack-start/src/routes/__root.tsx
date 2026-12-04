@@ -1,19 +1,19 @@
-import "@/lib/patch-dom-for-translation";
+import "~/lib/patch-dom-for-translation";
 import {
 	createRootRouteWithContext,
 	HeadContent,
 	Outlet,
 	Scripts,
+	useRouterState,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import NextTopLoader from "nextjs-toploader";
 import type { ReactNode } from "react";
-import { SearchCommand } from "@/components/dashboard/search-command";
-import { Analytics } from "@/components/shared/analytics";
-import { SensitiveActionDialog } from "@/components/shared/sensitive-action-dialog";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import ErrorPage from "@/pages/_error";
+import { SearchCommand } from "~/components/dashboard/search-command";
+import { Analytics } from "~/components/shared/analytics";
+import { ErrorPage } from "~/components/shared/error-page";
+import { SensitiveActionDialog } from "~/components/shared/sensitive-action-dialog";
+import { Toaster } from "~/components/ui/sonner";
+import { TooltipProvider } from "~/components/ui/tooltip";
 import { fetchDocumentProps } from "~/lib/api-fetch";
 import type { DocumentProps } from "~/lib/endpoints";
 import type { RouterContext } from "~/router";
@@ -21,6 +21,14 @@ import appCss from "../styles.css?url";
 
 const DEFAULT_DESCRIPTION =
 	"The Open Source alternative to Netlify, Vercel, Heroku.";
+
+const NavigationProgress = () => {
+	const loading = useRouterState({ select: (s) => s.status === "pending" });
+	if (!loading) return null;
+	return (
+		<div className="fixed inset-x-0 top-0 z-[9999] h-[3px] animate-pulse bg-[hsl(var(--sidebar-ring))]" />
+	);
+};
 
 const Providers = ({ children }: { children: ReactNode }) => {
 	return (
@@ -31,7 +39,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 				enableSystem
 				disableTransitionOnChange
 			>
-				<NextTopLoader color="hsl(var(--sidebar-ring))" />
+				<NavigationProgress />
 				<Analytics />
 				<Toaster richColors />
 				<SearchCommand />
@@ -96,6 +104,14 @@ const documentHead = (props: DocumentProps | undefined) => {
 };
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { signup?: string; subscription?: string; tier?: string } => ({
+		signup: typeof search.signup === "string" ? search.signup : undefined,
+		subscription:
+			typeof search.subscription === "string" ? search.subscription : undefined,
+		tier: search.tier === undefined ? undefined : String(search.tier),
+	}),
 	loader: async () => {
 		try {
 			return await fetchDocumentProps();

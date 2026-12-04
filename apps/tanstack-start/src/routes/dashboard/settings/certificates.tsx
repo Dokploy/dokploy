@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowCertificates } from "@/components/dashboard/settings/certificates/show-certificates";
+import { ShowCertificates } from "~/components/dashboard/settings/certificates/show-certificates";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/certificates")({

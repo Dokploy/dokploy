@@ -5,15 +5,15 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { OnboardingLayout } from "@/components/layouts/onboarding-layout";
-import { AlertBlock } from "@/components/shared/alert-block";
-import { DialogAction } from "@/components/shared/dialog-action";
-import { Logo } from "@/components/shared/logo";
-import { ViewAllDialog } from "@/components/shared/view-all-dialog";
-import { Button } from "@/components/ui/button";
-import { CardDescription, CardTitle } from "@/components/ui/card";
-import { api } from "@/utils/api";
-import { useWhitelabelingPublic } from "@/utils/hooks/use-whitelabeling";
+import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
+import { AlertBlock } from "~/components/shared/alert-block";
+import { DialogAction } from "~/components/shared/dialog-action";
+import { Logo } from "~/components/shared/logo";
+import { ViewAllDialog } from "~/components/shared/view-all-dialog";
+import { Button } from "~/components/ui/button";
+import { CardDescription, CardTitle } from "~/components/ui/card";
+import { api } from "~/utils/api";
+import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
 export const Route = createFileRoute("/ownership-transfer")({
 	beforeLoad: async ({ context }) => {

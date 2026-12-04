@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { ShowAuditLogs } from "@/components/proprietary/audit-logs/show-audit-logs";
+import { ShowAuditLogs } from "~/components/proprietary/audit-logs/show-audit-logs";
 import { pageTitle } from "~/lib/head";
 
 export const Route = createFileRoute("/dashboard/settings/audit-logs")({

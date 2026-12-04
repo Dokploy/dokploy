@@ -7,50 +7,50 @@ import {
 import copy from "copy-to-clipboard";
 import { HelpCircle, ServerOff } from "lucide-react";
 import { toast } from "sonner";
-import { ShowImport } from "@/components/dashboard/application/advanced/import/show-import";
-import { ShowVolumes } from "@/components/dashboard/application/advanced/volumes/show-volumes";
-import { ShowDeployments } from "@/components/dashboard/application/deployments/show-deployments";
-import { ShowDomains } from "@/components/dashboard/application/domains/show-domains";
-import { ShowEnvironment } from "@/components/dashboard/application/environment/show-environment";
-import { ShowIconSettings } from "@/components/dashboard/application/icon/show-icon-settings";
-import { ShowPatches } from "@/components/dashboard/application/patches/show-patches";
-import { ShowSchedules } from "@/components/dashboard/application/schedules/show-schedules";
-import { ShowVolumeBackups } from "@/components/dashboard/application/volume-backups/show-volume-backups";
-import { AddCommandCompose } from "@/components/dashboard/compose/advanced/add-command";
-import { IsolatedDeploymentTab } from "@/components/dashboard/compose/advanced/add-isolation";
-import { FreshVolumes } from "@/components/dashboard/compose/advanced/fresh-volumes";
-import { ShowComposeContainers } from "@/components/dashboard/compose/containers/show-compose-containers";
-import { DeleteService } from "@/components/dashboard/compose/delete-service";
-import { ShowGeneralCompose } from "@/components/dashboard/compose/general/show";
-import { ShowDockerLogsCompose } from "@/components/dashboard/compose/logs/show";
-import { ShowDockerLogsStack } from "@/components/dashboard/compose/logs/show-stack";
-import { UpdateCompose } from "@/components/dashboard/compose/update-compose";
-import { ShowBackups } from "@/components/dashboard/database/backups/show-backups";
-import { ComposeFreeMonitoring } from "@/components/dashboard/monitoring/free/container/show-free-compose-monitoring";
-import { ComposePaidMonitoring } from "@/components/dashboard/monitoring/paid/container/show-paid-compose-monitoring";
-import { AssignComposeNetworks } from "@/components/dashboard/networks/assign-compose-networks";
-import { TransferService } from "@/components/dashboard/shared/transfer-service";
-import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
-import { StatusTooltip } from "@/components/shared/status-tooltip";
-import { Badge } from "@/components/ui/badge";
+import { ShowImport } from "~/components/dashboard/application/advanced/import/show-import";
+import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
+import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
+import { ShowDomains } from "~/components/dashboard/application/domains/show-domains";
+import { ShowEnvironment } from "~/components/dashboard/application/environment/show-environment";
+import { ShowIconSettings } from "~/components/dashboard/application/icon/show-icon-settings";
+import { ShowPatches } from "~/components/dashboard/application/patches/show-patches";
+import { ShowSchedules } from "~/components/dashboard/application/schedules/show-schedules";
+import { ShowVolumeBackups } from "~/components/dashboard/application/volume-backups/show-volume-backups";
+import { AddCommandCompose } from "~/components/dashboard/compose/advanced/add-command";
+import { IsolatedDeploymentTab } from "~/components/dashboard/compose/advanced/add-isolation";
+import { FreshVolumes } from "~/components/dashboard/compose/advanced/fresh-volumes";
+import { ShowComposeContainers } from "~/components/dashboard/compose/containers/show-compose-containers";
+import { DeleteService } from "~/components/dashboard/compose/delete-service";
+import { ShowGeneralCompose } from "~/components/dashboard/compose/general/show";
+import { ShowDockerLogsCompose } from "~/components/dashboard/compose/logs/show";
+import { ShowDockerLogsStack } from "~/components/dashboard/compose/logs/show-stack";
+import { UpdateCompose } from "~/components/dashboard/compose/update-compose";
+import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
+import { ComposeFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-compose-monitoring";
+import { ComposePaidMonitoring } from "~/components/dashboard/monitoring/paid/container/show-paid-compose-monitoring";
+import { AssignComposeNetworks } from "~/components/dashboard/networks/assign-compose-networks";
+import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
+import { StatusTooltip } from "~/components/shared/status-tooltip";
+import { Badge } from "~/components/ui/badge";
 import {
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-} from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "~/components/ui/card";
+import { Label } from "~/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { UseKeyboardNav } from "@/hooks/use-keyboard-nav";
-import { api } from "@/utils/api";
+} from "~/components/ui/tooltip";
+import { UseKeyboardNav } from "~/hooks/use-keyboard-nav";
 import { pageTitle } from "~/lib/head";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute(
 	"/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId",
