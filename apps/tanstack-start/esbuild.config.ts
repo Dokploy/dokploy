@@ -75,6 +75,9 @@ await esbuild.build({
 	bundle: true,
 	platform: "node",
 	format: "esm",
+	// Keeps dynamically imported modules (and their external deps) out of startup.
+	splitting: true,
+	chunkNames: "chunks/[name]-[hash]",
 	target: "node18",
 	outExtension: { ".js": ".mjs" },
 	// Bundled CommonJS dependencies call require() for Node builtins.
