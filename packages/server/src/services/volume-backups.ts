@@ -97,6 +97,7 @@ export const findVolumeBackupById = async (volumeBackupId: string) => {
 				columns: {
 					accessKey: false,
 					secretAccessKey: false,
+					encryptionKey: false,
 				},
 			},
 		},

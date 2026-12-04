@@ -6,7 +6,8 @@ import type { findVolumeBackupById } from "@dokploy/server/services/volume-backu
 import { quote } from "shell-quote";
 import {
 	getBackupTimestamp,
-	getS3Credentials,
+	getRcloneFlags,
+	getUploadRemote,
 	normalizeS3Path,
 } from "../backups/utils";
 
@@ -77,8 +78,8 @@ export const backupVolume = async (
 	const s3AppName = getVolumeServiceAppName(volumeBackup);
 	const backupFileName = `${volumeName}-${getBackupTimestamp()}.tar`;
 	const bucketDestination = `${normalizeS3Path(prefix || "")}${s3AppName}/${backupFileName}`;
-	const rcloneFlags = getS3Credentials(destination);
-	const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+	const rcloneDestination = getUploadRemote(destination, bucketDestination);
+	const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
 	const volumeBackupPath = path.join(VOLUME_BACKUPS_PATH, volumeBackup.appName);
 
 	const rcloneCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([`${volumeBackupPath}/${backupFileName}`, rcloneDestination])}`;
