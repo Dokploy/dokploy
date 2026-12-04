@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 	shouldDeploy: vi.fn(),
 	createPreviewDeployment: vi.fn(),
 	findPreviewDeploymentByApplicationId: vi.fn(),
+	findPreviewDeploymentsByPullRequestIdForGithub: vi.fn(),
 	removePreviewDeployment: vi.fn(),
 }));
 
@@ -76,7 +77,8 @@ vi.mock("@dokploy/server", () => ({
 	findGithubById: vi.fn(),
 	findPreviewDeploymentByApplicationId:
 		mocks.findPreviewDeploymentByApplicationId,
-	findPreviewDeploymentsByPullRequestId: vi.fn(),
+	findPreviewDeploymentsByPullRequestIdForGithub:
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub,
 	getBitbucketHeaders: vi.fn(() => ({})),
 	removePreviewDeployment: mocks.removePreviewDeployment,
 }));
@@ -430,6 +432,27 @@ describe("GitHub app webhook preview deployments", () => {
 		mocks.findPreviewDeploymentByApplicationId.mockResolvedValue(undefined);
 	});
 
+	it("reports failed close cleanup and still attempts the remaining previews", async () => {
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub.mockResolvedValue(
+			createPreviewDeployments(2),
+		);
+		mocks.removePreviewDeployment
+			.mockRejectedValueOnce(new Error("Docker unavailable"))
+			.mockResolvedValueOnce(undefined);
+
+		const response = createResponse();
+		await callHandler(createPullRequestRequest("closed"), response);
+
+		expect(mocks.removePreviewDeployment.mock.calls).toEqual([
+			["existing-preview-0"],
+			["existing-preview-1"],
+		]);
+		expect(response.status).toHaveBeenCalledWith(500);
+		expect(response.json).toHaveBeenCalledWith({
+			message: "Error removing preview deployments",
+		});
+	});
+
 	it("redeploys an existing preview even when the limit is reached", async () => {
 		mocks.applicationsFindMany.mockResolvedValue([
 			createApplication({
@@ -625,6 +648,48 @@ describe("GitHub app webhook preview deployments", () => {
 			}),
 		);
 		expect(res.status).toHaveBeenCalledWith(200);
+	});
+
+	it("deploys the other apps and still fails the delivery when one app fails", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([
+			createApplication({
+				applicationId: "failing-app-id",
+				name: "failing-app",
+				serverId: "remote-server-1",
+			}),
+			createApplication({
+				applicationId: "healthy-app-id",
+				name: "healthy-app",
+				serverId: null,
+			}),
+		]);
+		mocks.createPreviewDeployment
+			.mockRejectedValueOnce(new Error("SSH write failed"))
+			.mockResolvedValueOnce({
+				previewDeploymentId: "healthy-preview-id",
+			});
+		const consoleErrorSpy = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		const res = createResponse();
+
+		await expect(
+			callHandler(createPullRequestRequest("opened"), res),
+		).rejects.toThrow("SSH write failed");
+
+		expect(mocks.createPreviewDeployment).toHaveBeenCalledTimes(2);
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
+		expect(mocks.queueAdd).toHaveBeenCalledWith(
+			"deployments",
+			expect.objectContaining({
+				applicationId: "healthy-app-id",
+				applicationType: "application-preview",
+				previewDeploymentId: "healthy-preview-id",
+			}),
+			expect.anything(),
+		);
+		expect(res.status).not.toHaveBeenCalledWith(200);
+		consoleErrorSpy.mockRestore();
 	});
 });
 

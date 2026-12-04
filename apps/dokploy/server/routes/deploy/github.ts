@@ -368,16 +368,18 @@ export default async function handler(
 					githubResult.githubId,
 				);
 
-			if (previewDeploymentResult.length > 0) {
-				for (const previewDeployment of previewDeploymentResult) {
-					try {
-						await removePreviewDeployment(
-							previewDeployment.previewDeploymentId,
-						);
-					} catch (error) {
-						console.log(error);
-					}
+			let cleanupFailed = false;
+			for (const previewDeployment of previewDeploymentResult) {
+				try {
+					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+				} catch (error) {
+					cleanupFailed = true;
+					console.error("Error removing preview deployment:", error);
 				}
+			}
+			if (cleanupFailed) {
+				sendJson(res, 500, { message: "Error removing preview deployments" });
+				return;
 			}
 			sendJson(res, 200, { message: "Preview Deployment Closed" });
 			return;
@@ -465,6 +467,7 @@ export default async function handler(
 				});
 			}
 
+			const previewErrors: unknown[] = [];
 			for (const app of authorizedApps) {
 				// GitHub sends one delivery per label on top of `opened`, all within
 				// the same second; serializing per (app, PR) keeps the find-then-create
@@ -551,7 +554,16 @@ export default async function handler(
 							removeOnFail: true,
 						},
 					);
+				}).catch((error) => {
+					console.error(
+						`Error creating preview deployment for ${app.name}:`,
+						error,
+					);
+					previewErrors.push(error);
 				});
+			}
+			if (previewErrors.length > 0) {
+				throw previewErrors[0];
 			}
 			return sendJson(res, 200, { message: "Apps Deployed" });
 		}

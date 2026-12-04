@@ -21,6 +21,8 @@ export default defineConfig({
 		// Reloading node_modules for every file was most of the run time; setup.ts
 		// resets the module graph and env between files instead.
 		isolate: false,
+		// The first test of a file pays for importing @dokploy/server after resetModules.
+		testTimeout: 20_000,
 		setupFiles: [path.resolve(__dirname, "setup.ts")],
 	},
 	define: {

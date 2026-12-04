@@ -3,6 +3,7 @@ import { createServerSideHelpers } from "@trpc/react-query/server";
 import type { GetServerSidePropsContext } from "next";
 import type { ReactElement } from "react";
 import superjson from "superjson";
+import { ShowProjectAssignments } from "@/components/dashboard/settings/users/project-assignments/show-project-assignments";
 import { SecuritySettings } from "@/components/dashboard/settings/users/security-settings";
 import { ShowInvitations } from "@/components/dashboard/settings/users/show-invitations";
 import { ShowUsers } from "@/components/dashboard/settings/users/show-users";
@@ -22,6 +23,7 @@ const Page = () => {
 		<div className="flex flex-col gap-4 w-full">
 			<ShowUsers />
 			{canCreateMembers && <ShowInvitations />}
+			{isOwnerOrAdmin && <ShowProjectAssignments />}
 			{isOwnerOrAdmin && <ManageCustomRoles />}
 			{isOwner && <SecuritySettings />}
 		</div>

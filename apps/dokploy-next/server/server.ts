@@ -10,13 +10,13 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	keepTraefikServiceConnected,
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
-import packageInfo from "../package.json";
 import { auditHttpRequest } from "@/server/utils/http-audit";
 import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
@@ -27,6 +27,7 @@ import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
 import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
+import packageInfo from "../package.json";
 
 config({ path: ".env" });
 const PORT = Number.parseInt(process.env.PORT || "3000", 10);
@@ -73,6 +74,7 @@ const started = app.prepare().then(async () => {
 			createDefaultMiddlewares();
 			await initializeNetwork();
 			reloadTraefikDynamicConfig();
+			void keepTraefikServiceConnected();
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();
