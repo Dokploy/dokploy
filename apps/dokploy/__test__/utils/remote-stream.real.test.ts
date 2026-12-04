@@ -49,6 +49,16 @@ describe("pipeBetweenServers", () => {
 		).rejects.toThrow("target exited with code 3: boom");
 	}, 30_000);
 
+	it("finishes when the target fails after the source exited but before its output was read", async () => {
+		// The source shell exits at once, and a background job writes only after the target has failed.
+		await expect(
+			pipeBetweenServers({
+				source: { serverId: null, command: "(sleep 0.3; printf x) & exit 0" },
+				target: { serverId: null, command: "sleep 0.1; echo boom >&2; exit 3" },
+			}),
+		).rejects.toThrow("target exited with code 3: boom");
+	}, 30_000);
+
 	it("reports a source failure", async () => {
 		await expect(
 			pipeBetweenServers({
