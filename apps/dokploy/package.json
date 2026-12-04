@@ -8,7 +8,7 @@
 		"dev": "node server/dev.mjs",
 		"build": "pnpm build:ui && pnpm build:server",
 		"build:ui": "NODE_ENV=production vite build",
-		"build:server": "tsx esbuild.config.ts",
+		"build:server": "node esbuild.config.ts",
 		"start": "node -r dotenv/config dist-server/migration.mjs && NODE_ENV=production node -r dotenv/config dist-server/server.mjs",
 		"setup": "tsx -r dotenv/config setup.ts && sleep 5 && pnpm run migration:run",
 		"wait-for-postgres": "node -r dotenv/config dist-server/wait-for-postgres.mjs",
