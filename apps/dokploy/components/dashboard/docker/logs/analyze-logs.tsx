@@ -40,6 +40,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 	const [open, setOpen] = useState(false);
 	const [aiId, setAiId] = useState<string>("");
 	const [copied, setCopied] = useState(false);
+	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: providers } = api.ai.getEnabledProviders.useQuery(undefined, {
 		enabled: open,
 	});
@@ -50,6 +51,8 @@ export function AnalyzeLogs({ logs, context }: Props) {
 			});
 		},
 	});
+
+	if (!permissions?.ai.read) return null;
 
 	const handleAnalyze = () => {
 		if (!aiId || logs.length === 0) return;
@@ -94,7 +97,10 @@ export function AnalyzeLogs({ logs, context }: Props) {
 					AI
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-[550px] p-0" align="end">
+			<PopoverContent
+				className="w-[calc(100vw-2rem)] p-0 sm:w-[550px]"
+				align="end"
+			>
 				<div className="flex items-center justify-between border-b px-4 py-3">
 					<div className="flex items-center gap-2">
 						<Bot className="h-4 w-4" />

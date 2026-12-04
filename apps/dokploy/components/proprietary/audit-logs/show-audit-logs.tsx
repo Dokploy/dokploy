@@ -11,6 +11,7 @@ import {
 import { api } from "@/utils/api";
 import { columns } from "./columns";
 import { type AuditLogFilters, DataTable } from "./data-table";
+import type { AuditLogQueryFilters } from "./export-audit-logs";
 
 function AuditLogsContent() {
 	const [pageIndex, setPageIndex] = React.useState(0);
@@ -54,13 +55,17 @@ function AuditLogsContent() {
 		setPageIndex(0);
 	};
 
-	const { data, isLoading } = api.auditLog.all.useQuery({
+	const appliedFilters: AuditLogQueryFilters = {
 		userEmail: debouncedText.userEmail || undefined,
 		resourceName: debouncedText.resourceName || undefined,
 		action: filters.action || undefined,
 		resourceType: filters.resourceType || undefined,
 		from: filters.dateRange?.from,
 		to: filters.dateRange?.to,
+	};
+
+	const { data, isLoading } = api.auditLog.all.useQuery({
+		...appliedFilters,
 		limit: pageSize,
 		offset: pageIndex * pageSize,
 	});
@@ -70,9 +75,11 @@ function AuditLogsContent() {
 			columns={columns}
 			data={data?.logs ?? []}
 			total={data?.total ?? 0}
+			exportLimit={data?.exportLimit}
 			pageIndex={pageIndex}
 			pageSize={pageSize}
 			filters={filters}
+			appliedFilters={appliedFilters}
 			onPageChange={setPageIndex}
 			onPageSizeChange={handlePageSizeChange}
 			onFilterChange={handleFilterChange}
@@ -83,7 +90,7 @@ function AuditLogsContent() {
 
 export function ShowAuditLogs() {
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-6xl w-full mx-auto">
+		<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-6xl w-full mx-auto">
 			<div className="rounded-xl bg-background shadow-md ">
 				<EnterpriseFeatureGate
 					lockedProps={{
@@ -102,7 +109,7 @@ export function ShowAuditLogs() {
 							Track all actions performed by members in your organization.
 						</CardDescription>
 					</CardHeader>
-					<CardContent className="space-y-2 py-8 border-t">
+					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						<AuditLogsContent />
 					</CardContent>
 				</EnterpriseFeatureGate>

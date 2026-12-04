@@ -6,6 +6,7 @@ import {
 	ChevronsUpDown,
 	Copy,
 	DatabaseZap,
+	Lock,
 	RefreshCw,
 	RotateCcw,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import {
 	CommandGroup,
 	CommandInput,
 	CommandItem,
+	CommandList,
 } from "@/components/ui/command";
 import {
 	Dialog,
@@ -46,7 +48,6 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
 	Select,
 	SelectContent,
@@ -254,6 +255,7 @@ export const RestoreBackup = ({
 	const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
 	const [isDeploying, setIsDeploying] = useState(false);
+	const ensureVerified = api.sensitiveAction.ensureVerified.useMutation();
 
 	api.backup.restoreBackupWithLogs.useSubscription(
 		{
@@ -288,6 +290,12 @@ export const RestoreBackup = ({
 	const onSubmit = async (data: z.infer<typeof RestoreBackupSchema>) => {
 		if (backupType === "compose" && !data.databaseType) {
 			toast.error("Please select a database type");
+			return;
+		}
+		try {
+			await ensureVerified.mutateAsync();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Restore cancelled");
 			return;
 		}
 		setIsDeploying(true);
@@ -369,7 +377,7 @@ export const RestoreBackup = ({
 													className="h-9"
 												/>
 												<CommandEmpty>No destinations found.</CommandEmpty>
-												<ScrollArea className="h-64">
+												<CommandList className="max-h-64">
 													<CommandGroup>
 														{destinations.map((destination) => (
 															<CommandItem
@@ -394,7 +402,7 @@ export const RestoreBackup = ({
 															</CommandItem>
 														))}
 													</CommandGroup>
-												</ScrollArea>
+												</CommandList>
 											</Command>
 										</PopoverContent>
 									</Popover>
@@ -408,11 +416,11 @@ export const RestoreBackup = ({
 							name="backupFile"
 							render={({ field }) => (
 								<FormItem className="">
-									<FormLabel className="flex items-center justify-between">
-										Search Backup Files
+									<FormLabel className="flex items-center justify-between gap-2">
+										<span className="shrink-0">Search Backup Files</span>
 										{field.value && (
-											<Badge variant="outline" className="truncate">
-												{field.value}
+											<Badge variant="outline" className="min-w-0 max-w-[70%]">
+												<span className="min-w-0 truncate">{field.value}</span>
 												<Copy
 													className="ml-2 size-4 cursor-pointer"
 													onClick={(e) => {
@@ -435,14 +443,17 @@ export const RestoreBackup = ({
 														!field.value && "text-muted-foreground",
 													)}
 												>
-													<span className="truncate text-left flex-1 w-52">
+													<span className="min-w-0 flex-1 truncate text-left">
 														{field.value || "Search and select a backup file"}
 													</span>
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
-										<PopoverContent className="p-0" align="start">
+										<PopoverContent
+											className="w-[var(--radix-popover-trigger-width)] p-0"
+											align="start"
+										>
 											<Command>
 												<CommandInput
 													placeholder="Search backup files..."
@@ -463,8 +474,8 @@ export const RestoreBackup = ({
 														No backup files available
 													</div>
 												) : (
-													<ScrollArea className="h-64">
-														<CommandGroup className="w-96">
+													<CommandList className="max-h-64">
+														<CommandGroup className="w-full">
 															{files?.map((file) => (
 																<CommandItem
 																	value={file.Path}
@@ -481,14 +492,17 @@ export const RestoreBackup = ({
 																	}}
 																>
 																	<div className="flex w-full flex-col gap-1">
-																		<div className="flex w-full justify-between">
-																			<span className="font-medium">
+																		<div className="flex w-full items-start justify-between gap-2">
+																			<span className="min-w-0 flex-1 break-all font-medium">
+																				{file.Path.endsWith(".bin") && (
+																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
+																				)}
 																				{file.Path}
 																			</span>
 
 																			<CheckIcon
 																				className={cn(
-																					"ml-auto h-4 w-4",
+																					"mt-0.5 h-4 w-4 shrink-0",
 																					file.Path === field.value
 																						? "opacity-100"
 																						: "opacity-0",
@@ -512,7 +526,7 @@ export const RestoreBackup = ({
 																</CommandItem>
 															))}
 														</CommandGroup>
-													</ScrollArea>
+													</CommandList>
 												)}
 											</Command>
 										</PopoverContent>

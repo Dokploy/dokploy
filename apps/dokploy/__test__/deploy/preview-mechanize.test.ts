@@ -1,80 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApplicationNested } from "@dokploy/server/utils/builders";
+import { mechanizePreviewDockerContainer } from "@dokploy/server/utils/builders/preview";
+import { expect, it, vi } from "vitest";
 
-const findFirstPreview = vi.fn();
-const mechanizeDockerContainer = vi.fn();
-const removeService = vi.fn();
-
-vi.mock("@dokploy/server/db", () => ({
-	db: {
-		query: {
-			previewDeployments: {
-				findFirst: (...args: unknown[]) => findFirstPreview(...args),
-			},
-		},
-	},
+const { lock, mutate } = vi.hoisted(() => ({
+	lock: vi.fn(),
+	mutate: vi.fn(async () => true),
 }));
 
-vi.mock("@dokploy/server/db/schema", () => ({
-	previewDeployments: {},
+vi.mock("@dokploy/server/services/preview-deployment", () => ({
+	withPreviewDeploymentLock: lock,
 }));
 
 vi.mock("@dokploy/server/utils/builders", () => ({
-	mechanizeDockerContainer: (...args: unknown[]) =>
-		mechanizeDockerContainer(...args),
+	mechanizeDockerContainer: async (
+		_application: ApplicationNested,
+		withServiceMutation: (
+			mutate: () => Promise<boolean>,
+		) => Promise<boolean | undefined>,
+	) => {
+		if (!(await withServiceMutation(mutate))) return false;
+	},
 }));
-
-vi.mock("@dokploy/server/utils/docker/utils", () => ({
-	removeService: (...args: unknown[]) => removeService(...args),
-}));
-
-vi.mock("drizzle-orm", () => ({ eq: vi.fn() }));
-
-import type { ApplicationNested } from "@dokploy/server/utils/builders";
-import { mechanizePreviewDockerContainer } from "@dokploy/server/utils/builders/preview";
 
 const application = {
-	appName: "preview-app-abc123",
+	appName: "preview-app",
 	serverId: "server-1",
 } as ApplicationNested;
-const existing = { previewDeploymentId: "pd-1" };
 
-describe("mechanizePreviewDockerContainer", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-	});
+it("uses the preview lock for the Swarm mutation", async () => {
+	mutate.mockClear();
+	lock.mockImplementationOnce(async (_id, run) => run());
+	await expect(
+		mechanizePreviewDockerContainer(application, "pd-1"),
+	).resolves.toBe(true);
+	expect(lock).toHaveBeenLastCalledWith("pd-1", mutate);
+	expect(mutate).toHaveBeenCalledOnce();
+});
 
-	it("creates the service while the preview still exists", async () => {
-		findFirstPreview.mockResolvedValue(existing);
-
-		await expect(
-			mechanizePreviewDockerContainer(application, "pd-1"),
-		).resolves.toBe(true);
-		expect(mechanizeDockerContainer).toHaveBeenCalledWith(application);
-		expect(removeService).not.toHaveBeenCalled();
-	});
-
-	it("skips the service when the preview was removed during the build", async () => {
-		findFirstPreview.mockResolvedValue(undefined);
-
-		await expect(
-			mechanizePreviewDockerContainer(application, "pd-1"),
-		).resolves.toBe(false);
-		expect(mechanizeDockerContainer).not.toHaveBeenCalled();
-		expect(removeService).not.toHaveBeenCalled();
-	});
-
-	it("removes the service when the preview was removed while it was created", async () => {
-		findFirstPreview
-			.mockResolvedValueOnce(existing)
-			.mockResolvedValueOnce(undefined);
-
-		await expect(
-			mechanizePreviewDockerContainer(application, "pd-1"),
-		).resolves.toBe(false);
-		expect(mechanizeDockerContainer).toHaveBeenCalledWith(application);
-		expect(removeService).toHaveBeenCalledWith(
-			"preview-app-abc123",
-			"server-1",
-		);
-	});
+it("skips the mutation when the preview row is gone", async () => {
+	mutate.mockClear();
+	lock.mockResolvedValueOnce(undefined);
+	await expect(
+		mechanizePreviewDockerContainer(application, "pd-1"),
+	).resolves.toBe(false);
+	expect(mutate).not.toHaveBeenCalled();
 });

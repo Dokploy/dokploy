@@ -3,14 +3,15 @@ import {
 	docker,
 	execAsync,
 	getHostSystemStats,
-	getLastAdvancedStatsFile,
 	IS_CLOUD,
 	recordAdvancedStats,
 	validateRequest,
 } from "@dokploy/server";
 import { quote } from "shell-quote";
 import { WebSocketServer } from "ws";
-import { canAccessDockerOverWss } from "./authorize";
+import { canAccessDockerOverWss, isServiceContainerName } from "./authorize";
+import { hasPlanOverWss } from "./plan";
+import { findServiceAppName } from "./container-ownership";
 
 type AppType = "application" | "stack" | "docker-compose";
 
@@ -95,9 +96,21 @@ export const setupDockerStatsMonitoringSocketServer = (
 			| "docker-compose";
 		const serviceId = url.searchParams.get("serviceId");
 		const { user, session } = await validateRequest(req);
+		if (!(await hasPlanOverWss(user, session))) {
+			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
 
 		if (!appName) {
 			ws.close(4000, "appName no provided");
+			return;
+		}
+
+		if (
+			!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(appName) ||
+			appName.includes("..")
+		) {
+			ws.close(4000, "Invalid appName");
 			return;
 		}
 
@@ -110,14 +123,39 @@ export const setupDockerStatsMonitoringSocketServer = (
 			ws.close(4003, "Not authorized");
 			return;
 		}
+
+		// Service access only covers that service's containers, so pin the
+		// request to them instead of trusting appName.
+		const serviceAppName = serviceId
+			? await findServiceAppName(serviceId)
+			: null;
+		if (
+			serviceId &&
+			(!serviceAppName ||
+				!isServiceContainerName(appName, appType, serviceAppName))
+		) {
+			ws.close(4003, "Not authorized");
+			return;
+		}
+
+		// Client may have disconnected during the awaits; a later close handler would never fire.
+		if (ws.readyState !== ws.OPEN) {
+			return;
+		}
+
+		let isPolling = false;
+
 		const intervalId = setInterval(async () => {
+			if (isPolling || ws.readyState !== ws.OPEN) {
+				return;
+			}
+			isPolling = true;
 			try {
 				// Special case: when monitoring "dokploy", get host system stats instead of container stats
-				if (appName === "dokploy") {
+				if (appName === "dokploy" && !serviceId) {
 					const stat = await getHostSystemStats();
 
-					await recordAdvancedStats(stat, appName);
-					const data = await getLastAdvancedStatsFile(appName);
+					const data = await recordAdvancedStats(stat, appName);
 
 					ws.send(
 						JSON.stringify({
@@ -133,10 +171,18 @@ export const setupDockerStatsMonitoringSocketServer = (
 						label: [`com.docker.swarm.service.name=${appName}`],
 					}),
 					...(appType === "stack" && {
-						label: [`com.docker.swarm.task.name=${appName}`],
+						label: [
+							`com.docker.swarm.task.name=${appName}`,
+							...(serviceAppName
+								? [`com.docker.stack.namespace=${serviceAppName}`]
+								: []),
+						],
 					}),
 					...(appType === "docker-compose" && {
 						name: [appName],
+						...(serviceAppName && {
+							label: [`com.docker.compose.project=${serviceAppName}`],
+						}),
 					}),
 				};
 
@@ -164,8 +210,7 @@ export const setupDockerStatsMonitoringSocketServer = (
 				}
 				const stat = JSON.parse(stdout);
 
-				await recordAdvancedStats(stat, appName);
-				const data = await getLastAdvancedStatsFile(appName);
+				const data = await recordAdvancedStats(stat, appName);
 
 				ws.send(
 					JSON.stringify({
@@ -175,6 +220,8 @@ export const setupDockerStatsMonitoringSocketServer = (
 			} catch (error) {
 				// @ts-ignore
 				ws.close(4000, `Error: ${error.message}`);
+			} finally {
+				isPolling = false;
 			}
 		}, 1300);
 

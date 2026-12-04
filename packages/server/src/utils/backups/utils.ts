@@ -1,3 +1,5 @@
+import { createCipheriv, randomBytes } from "node:crypto";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { logger } from "@dokploy/server/lib/logger";
 import type { BackupSchedule } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
@@ -61,6 +63,23 @@ export const removeScheduleBackup = (backupId: string) => {
 export const getBackupTimestamp = () =>
 	new Date().toISOString().replace(/[:.]/g, "-");
 
+export const getBackupFileName = (
+	customName: string | null | undefined,
+	extension: string,
+	fixedPrefix?: string,
+) =>
+	`${[fixedPrefix, customName, getBackupTimestamp()].filter(Boolean).join("-")}.${extension}`;
+
+// files start with the backup's appName; older ones only with the timestamp or custom name
+export const getBackupFilesInclude = (backup: BackupSchedule) => {
+	if (backup.databaseType === "web-server") return "{*.zip,*.zip.bin}";
+	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*";
+	const legacy = backup.customName
+		? `${date},${backup.customName}-${date}`
+		: date;
+	return `{${backup.appName}-*,${legacy}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
+};
+
 export const normalizeS3Path = (prefix: string) => {
 	// Trim whitespace and remove leading/trailing slashes
 	const normalizedPrefix = prefix.trim().replace(/^\/+|\/+$/g, "");
@@ -91,6 +110,57 @@ export const getS3Credentials = (destination: Destination) => {
 	return rcloneFlags;
 };
 
+const RCLONE_OBSCURE_KEY = Buffer.from(
+	"9c935b48730a554d6bfd7c63c886a92bd390198eb8128afbf4de162b8b95f638",
+	"hex",
+);
+
+export const getRcloneFlags = (destination: Destination, remote: string) => {
+	if (!remote.startsWith(":crypt:")) return getS3Credentials(destination);
+	if (!destination.encryptionKey) {
+		throw new Error("The destination has no encryption key");
+	}
+	if (isEncrypted(destination.encryptionKey)) {
+		throw new Error("The destination encryption key could not be decrypted");
+	}
+	const iv = randomBytes(16);
+	const cipher = createCipheriv("aes-256-ctr", RCLONE_OBSCURE_KEY, iv);
+	const password = Buffer.concat([
+		iv,
+		cipher.update(destination.encryptionKey),
+		cipher.final(),
+	]).toString("base64url");
+	return [
+		...getS3Credentials(destination),
+		`--crypt-remote=${quote([`:s3:${destination.bucket}`])}`,
+		`--crypt-password=${quote([password])}`,
+		"--crypt-filename-encryption=off",
+	];
+};
+
+export const getUploadRemote = (
+	destination: Destination,
+	objectPath: string,
+) =>
+	destination.encryptionEnabled
+		? `:crypt:${objectPath}`
+		: `:s3:${destination.bucket}/${objectPath}`;
+
+export const getDownloadRemote = (
+	destination: Destination,
+	objectPath: string,
+) => {
+	if (!objectPath.endsWith(".bin")) {
+		return `:s3:${destination.bucket}/${objectPath}`;
+	}
+	if (!destination.encryptionKey) {
+		throw new Error(
+			"This backup is encrypted and the destination has no encryption key",
+		);
+	}
+	return `:crypt:${objectPath.replace(/\.bin$/, "")}`;
+};
+
 // User-controlled values (database name, user, password) are passed to the
 // container as environment variables via `docker exec -e VAR=<escaped>` and
 // referenced as "$VAR" inside the inner shell, so they never appear in the
@@ -115,7 +185,10 @@ export const getMysqlBackupCommand = (
 	database: string,
 	databasePassword: string,
 ) => {
-	return `docker exec -e DB_NAME=${quote([database])} -e DB_PASS=${quote([databasePassword])} -i $CONTAINER_ID bash -c 'set -o pipefail; mysqldump --default-character-set=utf8mb4 -u root --password="$DB_PASS" --single-transaction --no-tablespaces --quick "$DB_NAME" | gzip'`;
+	// A quote in the name breaks mysqldump --routines/--events; fall back to a plain dump.
+	const hasQuote = database.includes("'") || database.includes('"');
+	const storedObjects = hasQuote ? "" : " --routines --events";
+	return `docker exec -e DB_NAME=${quote([database])} -e DB_PASS=${quote([databasePassword])} -i $CONTAINER_ID bash -c 'set -o pipefail; mysqldump --default-character-set=utf8mb4 -u root --password="$DB_PASS" --single-transaction --no-tablespaces --quick${storedObjects} "$DB_NAME" | gzip'`;
 };
 
 export const getMongoBackupCommand = (
@@ -140,9 +213,9 @@ export const getComposeContainerCommand = (
 	composeType: "stack" | "docker-compose" | undefined,
 ) => {
 	if (composeType === "stack") {
-		return `docker ps -q --filter "status=running" --filter "label=com.docker.stack.namespace=${appName}" --filter "label=com.docker.swarm.service.name=${appName}_${serviceName}" | head -n 1`;
+		return `docker ps -q --filter "status=running" --filter ${quote([`label=com.docker.stack.namespace=${appName}`])} --filter ${quote([`label=com.docker.swarm.service.name=${appName}_${serviceName}`])} | head -n 1`;
 	}
-	return `docker ps -q --filter "status=running" --filter "label=com.docker.compose.project=${appName}" --filter "label=com.docker.compose.service=${serviceName}" | head -n 1`;
+	return `docker ps -q --filter "status=running" --filter ${quote([`label=com.docker.compose.project=${appName}`])} --filter ${quote([`label=com.docker.compose.service=${serviceName}`])} | head -n 1`;
 };
 
 const getContainerSearchCommand = (backup: BackupSchedule) => {
@@ -265,13 +338,12 @@ export const getBackupCommand = (
 ) => {
 	const containerSearch = getContainerSearchCommand(backup);
 	const backupCommand = generateBackupCommand(backup);
-	const rcloneCommand = `rclone rcat ${rcloneFlags.join(" ")} "${rcloneDestination}"`;
-	const rcloneDeleteCommand = `rclone deletefile ${rcloneFlags.join(" ")} "${rcloneDestination}"`;
+	const rcloneCommand = `rclone rcat ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
+	const rcloneDeleteCommand = `rclone deletefile ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
 
 	logger.info(
 		{
 			containerSearch,
-			backupCommand,
 			rcloneCommand: redactRcloneCredentials(rcloneCommand),
 			logPath,
 		},
@@ -303,3 +375,23 @@ export const getBackupCommand = (
 	echo "Backup done ✅" >> ${logPath};
 	`;
 };
+
+const getServiceAppName = (backup: BackupSchedule) => {
+	if (backup.compose?.appName) {
+		return backup.serviceName
+			? `${backup.compose.appName}_${backup.serviceName}`
+			: backup.compose.appName;
+	}
+	return (
+		backup.postgres?.appName ||
+		backup.mysql?.appName ||
+		backup.mariadb?.appName ||
+		backup.mongo?.appName ||
+		backup.libsql?.appName ||
+		backup.appName
+	);
+};
+
+// the prefix is the top folder, each service keeps its own folder inside it
+export const getBackupFolder = (backup: BackupSchedule) =>
+	`${normalizeS3Path(backup.prefix)}${getServiceAppName(backup)}/`;

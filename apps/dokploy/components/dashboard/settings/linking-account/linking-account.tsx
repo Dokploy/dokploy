@@ -12,6 +12,7 @@ import {
 	CardTitle,
 } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
+import { withSensitiveVerification } from "@/lib/sensitive-action";
 
 const LINKING_CALLBACK_URL = "/dashboard/settings/profile";
 
@@ -66,10 +67,12 @@ export function LinkingAccount() {
 	const handleLinkSocial = async (provider: SocialProvider) => {
 		setLinkingProvider(provider);
 		try {
-			const { error } = await authClient.linkSocial({
-				provider,
-				callbackURL: LINKING_CALLBACK_URL,
-			});
+			const { error } = await withSensitiveVerification(() =>
+				authClient.linkSocial({
+					provider,
+					callbackURL: LINKING_CALLBACK_URL,
+				}),
+			);
 			if (error) {
 				toast.error(error.message ?? "Failed to link account");
 				setLinkingProvider(null);
@@ -87,10 +90,12 @@ export function LinkingAccount() {
 	const handleUnlink = async (providerId: string, accountId?: string) => {
 		setUnlinkingProviderId(providerId);
 		try {
-			const { error } = await authClient.unlinkAccount({
-				providerId,
-				...(accountId && { accountId }),
-			});
+			const { error } = await withSensitiveVerification(() =>
+				authClient.unlinkAccount({
+					providerId,
+					...(accountId && { accountId }),
+				}),
+			);
 			if (error) {
 				toast.error(error.message ?? "Failed to unlink account");
 				return;
@@ -110,7 +115,7 @@ export function LinkingAccount() {
 	const canUnlink = accounts.length > 1;
 
 	return (
-		<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-6xl mx-auto w-full">
+		<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-6xl mx-auto w-full">
 			<div className="rounded-xl bg-background shadow-md">
 				<CardHeader>
 					<div className="flex flex-row gap-2 flex-wrap justify-between items-center">
@@ -125,7 +130,7 @@ export function LinkingAccount() {
 						</div>
 					</div>
 				</CardHeader>
-				<CardContent className="space-y-6 py-8 border-t">
+				<CardContent className="px-3 sm:px-6 space-y-6 py-8 border-t">
 					{/* Linked accounts */}
 					<div className="space-y-2">
 						<p className="text-sm font-medium">Linked accounts</p>

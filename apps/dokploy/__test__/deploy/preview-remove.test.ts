@@ -2,27 +2,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
 
-vi.mock("@dokploy/server/db", () => ({
-	db: {
-		query: {
-			previewDeployments: {
-				findFirst: vi.fn().mockResolvedValue({
-					previewDeploymentId: "pd-1",
-					applicationId: "app-1",
-					appName: "preview-app-abc123",
+vi.mock("@dokploy/server/db", () => {
+	const tx = {
+		select: () => ({
+			from: () => ({
+				where: () => ({
+					for: async () => [{ id: "pd-1" }],
 				}),
-			},
-		},
-		delete: () => ({
-			where: () => ({
-				returning: async () => {
-					calls.push("deleteRow");
-					return [];
-				},
 			}),
 		}),
-	},
-}));
+		delete: () => ({
+			where: async () => {
+				calls.push("deleteRow");
+			},
+		}),
+	};
+	return {
+		db: {
+			transaction: async (run: (tx: unknown) => Promise<unknown>) => run(tx),
+			query: {
+				previewDeployments: {
+					findFirst: vi.fn().mockResolvedValue({
+						previewDeploymentId: "pd-1",
+						applicationId: "app-1",
+						appName: "preview-app-abc123",
+					}),
+				},
+			},
+		},
+	};
+});
 
 vi.mock("@dokploy/server/services/application", () => ({
 	findApplicationById: vi.fn().mockResolvedValue({
@@ -38,10 +47,14 @@ vi.mock("@dokploy/server/services/deployment", () => ({
 	},
 }));
 
-vi.mock("@dokploy/server/utils/docker/utils", () => ({
-	removeService: async (appName: string) => {
-		calls.push(`removeService:${appName}`);
-	},
+vi.mock("@dokploy/server/utils/servers/remote-docker", () => ({
+	getRemoteDocker: async () => ({
+		getService: (appName: string) => ({
+			remove: async () => {
+				calls.push(`removeService:${appName}`);
+			},
+		}),
+	}),
 }));
 
 vi.mock("@dokploy/server/utils/filesystem/directory", () => ({
@@ -79,15 +92,15 @@ describe("removePreviewDeployment", () => {
 		calls.length = 0;
 	});
 
-	it("removes the Swarm service only after the preview row is deleted", async () => {
+	it("removes the Swarm service before deleting the preview row", async () => {
 		await removePreviewDeployment("pd-1");
 
 		expect(calls).toEqual([
+			"removeService:preview-app-abc123",
+			"deleteRow",
 			"removeDeployments",
 			"removeDirectoryCode",
 			"removeTraefikConfig",
-			"deleteRow",
-			"removeService:preview-app-abc123",
 		]);
 	});
 });

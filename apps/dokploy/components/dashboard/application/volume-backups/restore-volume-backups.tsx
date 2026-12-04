@@ -1,7 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
 import debounce from "lodash/debounce";
-import { CheckIcon, ChevronsUpDown, Copy, RotateCcw } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Copy, Lock, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
 	CommandGroup,
 	CommandInput,
 	CommandItem,
+	CommandList,
 } from "@/components/ui/command";
 import {
 	Dialog,
@@ -40,7 +41,6 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 import { formatBytes } from "../../database/backups/restore-backup";
@@ -113,6 +113,7 @@ export const RestoreVolumeBackups = ({
 	const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
 	const [isDeploying, setIsDeploying] = useState(false);
+	const ensureVerified = api.sensitiveAction.ensureVerified.useMutation();
 
 	api.volumeBackups.restoreVolumeBackupWithLogs.useSubscription(
 		{
@@ -144,6 +145,12 @@ export const RestoreVolumeBackups = ({
 	);
 
 	const onSubmit = async () => {
+		try {
+			await ensureVerified.mutateAsync();
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Restore cancelled");
+			return;
+		}
 		setIsDeploying(true);
 	};
 
@@ -209,7 +216,7 @@ export const RestoreVolumeBackups = ({
 													className="h-9"
 												/>
 												<CommandEmpty>No destinations found.</CommandEmpty>
-												<ScrollArea className="h-64">
+												<CommandList className="max-h-64">
 													<CommandGroup>
 														{destinations.map((destination) => (
 															<CommandItem
@@ -234,7 +241,7 @@ export const RestoreVolumeBackups = ({
 															</CommandItem>
 														))}
 													</CommandGroup>
-												</ScrollArea>
+												</CommandList>
 											</Command>
 										</PopoverContent>
 									</Popover>
@@ -303,7 +310,7 @@ export const RestoreVolumeBackups = ({
 														No backup files available
 													</div>
 												) : (
-													<ScrollArea className="h-64">
+													<CommandList className="max-h-64">
 														<CommandGroup className="w-96">
 															{files?.map((file) => (
 																<CommandItem
@@ -323,6 +330,9 @@ export const RestoreVolumeBackups = ({
 																	<div className="flex w-full flex-col gap-1">
 																		<div className="flex w-full justify-between">
 																			<span className="font-medium">
+																				{file.Path.endsWith(".bin") && (
+																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
+																				)}
 																				{file.Path}
 																			</span>
 
@@ -352,7 +362,7 @@ export const RestoreVolumeBackups = ({
 																</CommandItem>
 															))}
 														</CommandGroup>
-													</ScrollArea>
+													</CommandList>
 												)}
 											</Command>
 										</PopoverContent>

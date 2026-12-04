@@ -60,6 +60,9 @@ export const SearchCommand = () => {
 		enabled: !!session,
 	});
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
+		enabled: !!session,
+	});
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
@@ -86,7 +89,7 @@ export const SearchCommand = () => {
 						No projects added yet. Click on Create project.
 					</CommandEmpty>
 					<CommandGroup heading={"Projects"}>
-						<CommandList>
+						<>
 							{data?.map((project) => {
 								// Find default environment from accessible environments, or fall back to first accessible environment
 								const defaultEnvironment =
@@ -111,11 +114,11 @@ export const SearchCommand = () => {
 									</CommandItem>
 								);
 							})}
-						</CommandList>
+						</>
 					</CommandGroup>
 					<CommandSeparator />
 					<CommandGroup heading={"Services"}>
-						<CommandList>
+						<>
 							{data?.map((project) => {
 								const applications: SearchServices[] =
 									extractAllServicesFromProject(project);
@@ -161,7 +164,7 @@ export const SearchCommand = () => {
 									</CommandItem>
 								));
 							})}
-						</CommandList>
+						</>
 					</CommandGroup>
 					<CommandSeparator />
 					<CommandGroup heading={"Application"} hidden={true}>
@@ -183,14 +186,16 @@ export const SearchCommand = () => {
 						</CommandItem>
 						{!isCloud && (
 							<>
-								<CommandItem
-									onSelect={() => {
-										router.push("/dashboard/monitoring");
-										setOpen(false);
-									}}
-								>
-									Monitoring
-								</CommandItem>
+								{permissions?.monitoring.read && permissions?.docker.read && (
+									<CommandItem
+										onSelect={() => {
+											router.push("/dashboard/monitoring");
+											setOpen(false);
+										}}
+									>
+										Monitoring
+									</CommandItem>
+								)}
 								<CommandItem
 									onSelect={() => {
 										router.push("/dashboard/traefik");

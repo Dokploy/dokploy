@@ -1,6 +1,7 @@
 import { db } from "@dokploy/server/db";
 import {
 	type apiCreatePreviewDeployment,
+	applications,
 	deployments,
 	organization,
 	previewDeployments,
@@ -9,23 +10,22 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { generatePassword } from "../templates";
-import { removeService } from "../utils/docker/utils";
 import { removeDirectoryCode } from "../utils/filesystem/directory";
 import { authGithub } from "../utils/providers/github";
+import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { removeTraefikConfig } from "../utils/traefik/application";
-import { manageDomain } from "../utils/traefik/domain";
+import { manageDomain, removeDomain } from "../utils/traefik/domain";
+import { removeForwardAuthMiddleware } from "../utils/traefik/forward-auth";
 import { findApplicationById } from "./application";
 import { removeDeploymentsByPreviewDeploymentId } from "./deployment";
-import { createDomain } from "./domain";
+import { createDomain, findDomainById, updateDomainById } from "./domain";
 import { findGithubById, getIssueComment } from "./github";
 import { getWebServerSettings } from "./web-server-settings";
 
 export type PreviewDeployment = typeof previewDeployments.$inferSelect;
 
-export const findPreviewDeploymentById = async (
-	previewDeploymentId: string,
-) => {
-	const application = await db.query.previewDeployments.findFirst({
+const lookupPreviewDeployment = (previewDeploymentId: string) =>
+	db.query.previewDeployments.findFirst({
 		where: eq(previewDeployments.previewDeploymentId, previewDeploymentId),
 		with: {
 			domain: true,
@@ -33,10 +33,16 @@ export const findPreviewDeploymentById = async (
 				columns: {
 					applicationId: true,
 					serverId: true,
+					buildServerId: true,
 				},
 			},
 		},
 	});
+
+export const findPreviewDeploymentById = async (
+	previewDeploymentId: string,
+) => {
+	const application = await lookupPreviewDeployment(previewDeploymentId);
 	if (!application) {
 		throw new TRPCError({
 			code: "NOT_FOUND",
@@ -46,35 +52,84 @@ export const findPreviewDeploymentById = async (
 	return application;
 };
 
+type PreviewTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export const withPreviewDeploymentLock = <T>(
+	previewDeploymentId: string,
+	run: (tx: PreviewTransaction) => Promise<T>,
+) =>
+	db.transaction(async (tx) => {
+		const [preview] = await tx
+			.select({ id: previewDeployments.previewDeploymentId })
+			.from(previewDeployments)
+			.where(eq(previewDeployments.previewDeploymentId, previewDeploymentId))
+			.for("no key update");
+		if (preview) {
+			return run(tx);
+		}
+	});
+
 export const removePreviewDeployment = async (previewDeploymentId: string) => {
 	try {
-		const previewDeployment =
-			await findPreviewDeploymentById(previewDeploymentId);
-		const application = await findApplicationById(
-			previewDeployment.applicationId,
-		);
+		const preview = await lookupPreviewDeployment(previewDeploymentId);
+		if (!preview) return;
 
-		application.appName = previewDeployment.appName;
-		const cleanupOperations = [
-			async () =>
-				await removeDeploymentsByPreviewDeploymentId(
-					previewDeployment,
-					application?.serverId,
-				),
-			async () =>
-				await removeDirectoryCode(application?.appName, application?.serverId),
-			async () =>
-				await removeTraefikConfig(application?.appName, application?.serverId),
-			async () =>
-				await db
+		const application = await findApplicationById(preview.applicationId);
+		application.appName = preview.appName;
+		const docker = await getRemoteDocker(application.serverId);
+
+		const removed = await withPreviewDeploymentLock(
+			previewDeploymentId,
+			async (tx) => {
+				try {
+					await docker.getService(preview.appName).remove();
+				} catch (error) {
+					if (
+						typeof error !== "object" ||
+						error === null ||
+						!("statusCode" in error) ||
+						error.statusCode !== 404
+					) {
+						throw error;
+					}
+				}
+
+				await tx
 					.delete(previewDeployments)
 					.where(
 						eq(previewDeployments.previewDeploymentId, previewDeploymentId),
-					)
-					.returning(),
-			// Last, so a build finishing mid-teardown either gets removed here or sees the row gone
-			async () =>
-				await removeService(application?.appName, application?.serverId),
+					);
+				return true;
+			},
+		);
+		if (!removed) return;
+
+		const cleanupOperations = [
+			() =>
+				removeDeploymentsByPreviewDeploymentId(preview, application.serverId),
+			() => removeDirectoryCode(application.appName, application.serverId),
+			async () => {
+				if (preview.domain) {
+					await removeDomain(application, preview.domain.uniqueConfigKey);
+				}
+			},
+			() => removeTraefikConfig(application.appName, application.serverId),
+			async () => {
+				if (application.buildServerId) {
+					await removeDeploymentsByPreviewDeploymentId(
+						preview,
+						application.buildServerId,
+					);
+				}
+			},
+			async () => {
+				if (application.buildServerId) {
+					await removeDirectoryCode(
+						application.appName,
+						application.buildServerId,
+					);
+				}
+			},
 		];
 		for (const operation of cleanupOperations) {
 			try {
@@ -83,7 +138,7 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 				console.error(error);
 			}
 		}
-		return previewDeployment;
+		return preview;
 	} catch (error) {
 		const message =
 			error instanceof Error
@@ -194,6 +249,7 @@ export const createPreviewDeployment = async (
 		customCertResolver: application.previewCustomCertResolver,
 		domainType: "preview",
 		previewDeploymentId: previewDeployment.previewDeploymentId,
+		forwardAuthEnabled: application.previewForwardAuthEnabled,
 	});
 
 	application.appName = appName;
@@ -212,7 +268,53 @@ export const createPreviewDeployment = async (
 			),
 		);
 
+	// The SSO toggle and allowlist skip previews without a linked domain, so catch a change made while this one was being created.
+	const current = await db.query.applications.findFirst({
+		where: eq(applications.applicationId, schema.applicationId),
+		columns: {
+			previewForwardAuthEnabled: true,
+			ssoAllowedEmails: true,
+			ssoAllowedGroups: true,
+			ssoAllowedEmailDomains: true,
+		},
+	});
+	if (current) {
+		const allowlistChanged = (
+			[
+				"ssoAllowedEmails",
+				"ssoAllowedGroups",
+				"ssoAllowedEmailDomains",
+			] as const
+		).some(
+			(key) =>
+				JSON.stringify(current[key]) !== JSON.stringify(application[key]),
+		);
+		Object.assign(application, current);
+		if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
+			await applyPreviewForwardAuth(
+				application,
+				newDomain.domainId,
+				current.previewForwardAuthEnabled,
+			);
+		} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
+			await manageDomain(application, newDomain);
+		}
+	}
+
 	return previewDeployment;
+};
+
+export const applyPreviewForwardAuth = async (
+	previewApp: Awaited<ReturnType<typeof findApplicationById>>,
+	domainId: string,
+	enabled: boolean,
+) => {
+	await updateDomainById(domainId, { forwardAuthEnabled: enabled });
+	const domain = await findDomainById(domainId);
+	await manageDomain(previewApp, domain);
+	if (!enabled) {
+		await removeForwardAuthMiddleware(previewApp, domain.uniqueConfigKey);
+	}
 };
 
 export const findPreviewDeploymentsByPullRequestId = async (
@@ -223,6 +325,17 @@ export const findPreviewDeploymentsByPullRequestId = async (
 	});
 
 	return previewDeploymentResult;
+};
+
+export const findPreviewDeploymentsByPullRequestIdForGithub = async (
+	pullRequestId: string,
+	githubId: string,
+) => {
+	const rows = await db.query.previewDeployments.findMany({
+		where: eq(previewDeployments.pullRequestId, pullRequestId),
+		with: { application: { columns: { githubId: true } } },
+	});
+	return rows.filter((row) => row.application?.githubId === githubId);
 };
 
 export const findPreviewDeploymentByApplicationId = async (

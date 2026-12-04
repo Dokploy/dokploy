@@ -53,6 +53,8 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/utils/api";
 import { useDebounce } from "@/utils/hooks/use-debounce";
+import { ExportProject } from "../project/export-import/export-project";
+import { ImportProject } from "../project/export-import/import-project";
 import { HandleProject } from "./handle-project";
 import { ProjectEnvironment } from "./project-environment";
 
@@ -62,6 +64,7 @@ export const ShowProjects = () => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data, isPending } = api.project.all.useQuery();
 	const { data: auth } = api.user.get.useQuery();
+	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync } = api.project.remove.useMutation();
 	const { data: availableTags } = api.tag.all.useQuery();
@@ -204,9 +207,9 @@ export const ShowProjects = () => {
 				list={[{ name: "Projects", href: "/dashboard/projects" }]}
 			/>
 			<div className="w-full">
-				<Card className="h-full bg-sidebar p-2.5 rounded-xl  ">
+				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl  ">
 					<div className="rounded-xl bg-background shadow-md ">
-						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-6">
+						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
 							<CardHeader className="flex-1 p-0">
 								<CardTitle className="text-xl flex flex-row gap-2">
 									<FolderInput className="size-6 text-muted-foreground self-center" />
@@ -217,13 +220,14 @@ export const ShowProjects = () => {
 								</CardDescription>
 							</CardHeader>
 							{permissions?.project.create && (
-								<div className="">
+								<div className="flex gap-2">
+									{canTransfer && <ImportProject />}
 									<HandleProject />
 								</div>
 							)}
 						</div>
 
-						<CardContent className="space-y-2 py-8 border-t gap-4 flex flex-col min-h-[60vh]">
+						<CardContent className="space-y-2 px-3 sm:px-6 py-8 border-t gap-4 flex flex-col min-h-[60vh]">
 							{isPending ? (
 								<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[60vh]">
 									<span>Loading...</span>
@@ -237,6 +241,7 @@ export const ShowProjects = () => {
 												placeholder="Filter projects..."
 												value={searchQuery}
 												onChange={(e) => setSearchQuery(e.target.value)}
+												autoComplete="off"
 												className="pr-10"
 											/>
 
@@ -413,6 +418,18 @@ export const ShowProjects = () => {
 																					<HandleProject
 																						projectId={project.projectId}
 																					/>
+																				</div>
+																				<div
+																					onClick={(e) => e.stopPropagation()}
+																				>
+																					{canTransfer && (
+																						<ExportProject
+																							projectId={project.projectId}
+																							environments={
+																								project.environments
+																							}
+																						/>
+																					)}
 																				</div>
 
 																				<div

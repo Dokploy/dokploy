@@ -1,3 +1,7 @@
+import {
+	STRONG_PASSWORD_MESSAGE,
+	STRONG_PASSWORD_REGEX,
+} from "@dokploy/server/utils/password-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Loader2, Palette, User } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,9 +40,15 @@ import { ManagePasskeys } from "./manage-passkeys";
 const profileSchema = z.object({
 	email: z
 		.string()
+		.trim()
 		.email("Please enter a valid email address")
 		.min(1, "Email is required"),
-	password: z.string().nullable(),
+	password: z
+		.string()
+		.nullable()
+		.refine((val) => !val || STRONG_PASSWORD_REGEX.test(val), {
+			message: STRONG_PASSWORD_MESSAGE,
+		}),
 	currentPassword: z.string().nullable(),
 	image: z.string().optional(),
 	firstName: z.string().optional(),
@@ -144,13 +154,15 @@ export const ProfileForm = () => {
 				lastName: values.lastName || "",
 			});
 		} catch (error) {
-			toast.error("Error updating the profile");
+			toast.error("Error updating the profile", {
+				description: error instanceof Error ? error.message : undefined,
+			});
 		}
 	};
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar  p-2.5 rounded-xl  max-w-5xl mx-auto">
+			<Card className="h-full bg-sidebar  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
 					<CardHeader className="flex flex-row gap-2 flex-wrap justify-between items-center">
 						<div>
@@ -169,7 +181,7 @@ export const ProfileForm = () => {
 						</div>
 					</CardHeader>
 
-					<CardContent className="space-y-2 py-8 border-t">
+					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 						{isPending ? (
 							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[35vh]">
