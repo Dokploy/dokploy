@@ -130,6 +130,7 @@ export const compose = pgTable("compose", {
 				serviceName: string;
 				networkIds: string[];
 				detachDokployNetwork: boolean;
+				attachDokployNetwork?: boolean;
 			}>
 		>()
 		.default([]),
@@ -218,11 +219,18 @@ const createSchema = createInsertSchema(compose, {
 		.optional(),
 	serviceNetworks: z
 		.array(
-			z.object({
-				serviceName: z.string(),
-				networkIds: z.array(z.string()),
-				detachDokployNetwork: z.boolean(),
-			}),
+			z
+				.object({
+					serviceName: z.string(),
+					networkIds: z.array(z.string()),
+					detachDokployNetwork: z.boolean(),
+					attachDokployNetwork: z.boolean().optional(),
+				})
+				.refine(
+					(config) =>
+						!(config.attachDokployNetwork && config.detachDokployNetwork),
+					"Choose either attach or detach for dokploy-network",
+				),
 		)
 		.optional(),
 });

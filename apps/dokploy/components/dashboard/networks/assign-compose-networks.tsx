@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronsUpDown, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -40,6 +40,7 @@ const serviceSchema = z.object({
 	serviceName: z.string(),
 	networkIds: z.array(z.string()),
 	detachDokployNetwork: z.boolean(),
+	attachDokployNetwork: z.boolean(),
 });
 
 const formSchema = z.object({
@@ -96,6 +97,7 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 					serviceName,
 					networkIds: config?.networkIds ?? [],
 					detachDokployNetwork: config?.detachDokployNetwork ?? false,
+					attachDokployNetwork: config?.attachDokployNetwork ?? false,
 				};
 			}),
 		});
@@ -108,9 +110,18 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 
 	const onSubmit = async (values: FormValues) => {
 		try {
-			const serviceNetworks = values.services.filter(
-				(s) => s.networkIds.length > 0 || s.detachDokployNetwork,
-			);
+			const serviceNetworks = values.services
+				.map((service) =>
+					compose?.isolatedDeployment && service.detachDokployNetwork
+						? { ...service, attachDokployNetwork: false }
+						: service,
+				)
+				.filter(
+					(s) =>
+						s.networkIds.length > 0 ||
+						s.detachDokployNetwork ||
+						s.attachDokployNetwork,
+				);
 			await mutateAsync({
 				composeId,
 				serviceNetworks,
@@ -186,6 +197,7 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 									index={index}
 									service={fieldItem.serviceName}
 									availableNetworks={availableNetworks}
+									isolatedDeployment={!!compose?.isolatedDeployment}
 								/>
 							))}
 							<div className="flex justify-end">
@@ -212,13 +224,23 @@ const ServiceRow = ({
 	index,
 	service,
 	availableNetworks,
+	isolatedDeployment,
 }: {
 	control: ReturnType<typeof useForm<FormValues>>["control"];
 	index: number;
 	service: string;
 	availableNetworks: NetworkOption[];
+	isolatedDeployment: boolean;
 }) => {
 	const [open, setOpen] = useState(false);
+	const attached = useWatch({
+		control,
+		name: `services.${index}.attachDokployNetwork`,
+	});
+	const detached = useWatch({
+		control,
+		name: `services.${index}.detachDokployNetwork`,
+	});
 
 	return (
 		<div className="flex flex-col gap-3 rounded-lg border p-4">
@@ -235,6 +257,7 @@ const ServiceRow = ({
 							<FormControl>
 								<Switch
 									checked={field.value}
+									disabled={attached && !isolatedDeployment}
 									onCheckedChange={field.onChange}
 								/>
 							</FormControl>
@@ -242,6 +265,28 @@ const ServiceRow = ({
 					</FormItem>
 				)}
 			/>
+
+			{!isolatedDeployment && (
+				<FormField
+					control={control}
+					name={`services.${index}.attachDokployNetwork`}
+					render={({ field }) => (
+						<FormItem className="flex items-center justify-between gap-3 space-y-0">
+							<span className="text-sm">
+								Attach to dokploy-network without a domain
+							</span>
+							<FormControl>
+								<Switch
+									aria-label={`Attach ${service} to dokploy-network`}
+									checked={field.value}
+									disabled={detached}
+									onCheckedChange={field.onChange}
+								/>
+							</FormControl>
+						</FormItem>
+					)}
+				/>
+			)}
 
 			<FormField
 				control={control}
