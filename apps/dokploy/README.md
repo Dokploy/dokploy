@@ -27,3 +27,15 @@ pnpm start   # migrations + single production process on :3000
 
 - Dev and production are a single process on :3000. In dev, `server/server.ts` runs Vite in middleware mode for the UI and HMR.
 - `Dockerfile.tanstack` (repo root) builds the production image: `docker build -f Dockerfile.tanstack .`. Only the API server's externals (`dependencies` in `package.json`) are installed; everything else is bundled.
+
+## Headless
+
+`DOKPLOY_HEADLESS=true` serves only the API (`/api/*`: tRPC, OpenAPI REST, auth, webhooks) and the websockets; any other path returns 404 and the UI is never loaded. Create the first admin through the API, the same call `/register` makes:
+
+```bash
+curl -X POST http://localhost:3000/api/auth/sign-up/email \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@example.com","password":"…","name":"Admin","lastName":"User"}'
+```
+
+Email links (invitations, password reset) and the GitHub/GitLab/Gitea OAuth callbacks still point at UI pages.

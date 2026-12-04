@@ -8,6 +8,8 @@
 		"noEmit": false,
 		"moduleResolution": "bundler",
 		"paths": {
+			"@/server/*": ["../dokploy/server/*"],
+			"@/templates/*": ["../dokploy/templates/*"],
 			"@/*": ["./*"],
 			"@dokploy/server/*": ["../../packages/server/src/*"]
 		}

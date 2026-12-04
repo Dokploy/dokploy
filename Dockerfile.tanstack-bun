@@ -12,11 +12,11 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 ENV NODE_ENV=production
-RUN pnpm --filter=./apps/tanstack-start run build
+RUN pnpm --filter=./apps/dokploy run build
 
 # Only the API server's externals are runtime dependencies; the UI and the SSR bundle are self-contained.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm --filter=./apps/tanstack-start --prod deploy --legacy /prod/app
+    pnpm --filter=./apps/dokploy --prod deploy --legacy /prod/app
 
 # Optional peers pnpm auto-installs for better-auth/drizzle adapters Dokploy never loads (Next, Prisma, SQLite, PGlite...).
 RUN cd /prod/app/node_modules/.pnpm && rm -rf \
@@ -51,8 +51,8 @@ COPY --from=buildpacksio/pack:0.40.11 /usr/local/bin/pack /usr/local/bin/pack
 
 COPY --from=build /prod/app/node_modules ./node_modules
 COPY --from=build /prod/app/package.json ./package.json
-COPY --from=build /usr/src/app/apps/tanstack-start/dist ./dist
-COPY --from=build /usr/src/app/apps/tanstack-start/dist-server ./dist-server
+COPY --from=build /usr/src/app/apps/dokploy/dist ./dist
+COPY --from=build /usr/src/app/apps/dokploy/dist-server ./dist-server
 COPY --from=build /usr/src/app/apps/dokploy/drizzle ./drizzle
 COPY apps/dokploy/.env.production.example ./.env
 

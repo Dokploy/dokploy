@@ -11,6 +11,8 @@ const nextConfig = {
 		ignoreBuildErrors: true,
 	},
 	transpilePackages: ["@dokploy/server"],
+	// The API, websockets and database code live in ../dokploy (the TanStack app).
+	experimental: { externalDir: true },
 	async headers() {
 		return [
 			{

@@ -5,14 +5,10 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 
-const dokployApp = path.resolve(import.meta.dirname, "../dokploy");
 
 // Next inlines NEXT_PUBLIC_* at build time; components read them via process.env.
 const nextPublicEnv = () => {
-	const env = {
-		...loadEnv("production", dokployApp, "NEXT_PUBLIC_"),
-		...loadEnv("production", import.meta.dirname, "NEXT_PUBLIC_"),
-	};
+	const env = loadEnv("production", import.meta.dirname, "NEXT_PUBLIC_");
 	const referenced = new Set<string>();
 	const scan = (dir: string) => {
 		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -44,7 +40,6 @@ export default defineConfig(({ command }) => ({
 		react(),
 		tailwindcss(),
 	],
-	publicDir: path.join(dokployApp, "public"),
 	define: nextPublicEnv(),
 	// The production SSR bundle is self-contained, so the image only ships the API server's dependencies.
 	ssr: command === "build" ? { noExternal: true } : undefined,

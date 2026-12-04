@@ -45,7 +45,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: Dockerfile.tanstack
+          file: Dockerfile
           platforms: linux/${{ matrix.arch }}
           push: true
           tags: ${{ env.IMAGE_NAME }}:${{ env.TAG }}-${{ matrix.arch }}
