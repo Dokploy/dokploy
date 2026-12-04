@@ -1,5 +1,5 @@
 {
-  "id": "545af3e6-fb1a-4ebf-8860-9dcfad27801c",
+  "id": "201919e5-9541-47f2-9a72-98a456d41ce4",
   "prevId": "c6449541-2c96-4e3c-b2af-bdc73db58b3e",
   "version": "7",
   "dialect": "postgresql",
@@ -1729,6 +1729,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "githubId": {
           "name": "githubId",
           "type": "text",
@@ -2337,7 +2343,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2968,6 +2974,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "createdAt": {
           "name": "createdAt",
@@ -3792,6 +3804,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "isDefault": {
           "name": "isDefault",
           "type": "boolean",
@@ -4523,6 +4541,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -4783,6 +4807,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -5047,6 +5077,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -5546,6 +5582,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -6910,6 +6952,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -7142,6 +7190,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -7428,6 +7482,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "assignedTo": {
+          "name": "assignedTo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "serverId": {
           "name": "serverId",
@@ -9412,13 +9472,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "autoSyncServerIp": {
-          "name": "autoSyncServerIp",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "certificateType": {
           "name": "certificateType",
