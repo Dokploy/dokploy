@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockFetch = vi.fn();
 global.fetch = mockFetch as typeof fetch;
@@ -21,8 +21,8 @@ const hzPage = (key: string, items: unknown[], nextPage: number | null) =>
 const hzError = (code: string, message: string, status: number) =>
 	jsonResponse({ error: { code, message } }, false, status);
 
-const actionResponse = () =>
-	jsonResponse({ action: { id: 1, status: "running" } }, true, 201);
+const actionResponse = (status = "success") =>
+	jsonResponse({ action: { id: 1, status } }, true, 201);
 
 const config = {
 	providerType: "hetzner" as const,
@@ -248,6 +248,36 @@ describe("hetznerClient.upsertRecord", () => {
 		expect(record?.content).toBe("a\\b");
 	});
 
+	it("keeps literal quotes at the ends of a TXT value", async () => {
+		mockFetch
+			.mockResolvedValueOnce(hzError("not_found", "rrset not found", 404))
+			.mockResolvedValueOnce(actionResponse());
+
+		await hetznerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com",
+			content: '"hello"',
+		});
+
+		expect(bodyOf(1).records).toEqual([{ value: '"\\"hello\\""' }]);
+	});
+
+	it("keeps spaces at the ends of a TXT value", async () => {
+		mockFetch
+			.mockResolvedValueOnce(hzError("not_found", "rrset not found", 404))
+			.mockResolvedValueOnce(actionResponse());
+
+		await hetznerClient.upsertRecord(config, {
+			zoneId: "example.com",
+			type: "TXT",
+			name: "example.com",
+			content: "  padded  \n\n",
+		});
+
+		expect(bodyOf(1).records).toEqual([{ value: '"  padded  "' }]);
+	});
+
 	it("only appends values the RRSet does not already have", async () => {
 		mockFetch
 			.mockResolvedValueOnce(
@@ -412,6 +442,54 @@ describe("hetznerClient.updateRecord", () => {
 			ttl: 600,
 			records: [{ value: "target.example.net." }],
 		});
+	});
+});
+
+describe("hetzner actions", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("waits for a running action before the next dependent write", async () => {
+		vi.useFakeTimers();
+		mockFetch
+			.mockResolvedValueOnce(actionResponse("running"))
+			.mockResolvedValueOnce(
+				jsonResponse({ action: { id: 1, status: "success" } }),
+			)
+			.mockResolvedValueOnce(actionResponse());
+
+		const result = hetznerClient.updateRecord(config, "example.com", "app/A", {
+			type: "A",
+			name: "app.example.com",
+			content: "9.9.9.9",
+		});
+		await vi.runAllTimersAsync();
+		await result;
+
+		expect(call(1)[0]).toBe("https://api.hetzner.cloud/v1/actions/1");
+		expect(call(2)[0]).toContain("/rrsets/app/A/actions/change_ttl");
+	});
+
+	it("fails without further writes when an action fails", async () => {
+		mockFetch.mockResolvedValueOnce(
+			jsonResponse({
+				action: {
+					id: 1,
+					status: "error",
+					error: { code: "action_failed", message: "invalid records" },
+				},
+			}),
+		);
+
+		await expect(
+			hetznerClient.updateRecord(config, "example.com", "app/A", {
+				type: "A",
+				name: "app.example.com",
+				content: "9.9.9.9",
+			}),
+		).rejects.toThrow("invalid records");
+		expect(mockFetch).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -19,6 +19,12 @@ interface HetznerZone {
 	mode: "primary" | "secondary";
 }
 
+interface HetznerAction {
+	id: number;
+	status: "running" | "success" | "error";
+	error?: { code?: string; message?: string } | null;
+}
+
 interface HetznerRRSet {
 	id: string;
 	name: string;
@@ -34,6 +40,9 @@ const HETZNER_API = "https://api.hetzner.cloud/v1";
 const INHERITED_TTL = 1;
 
 const PER_PAGE = 50;
+
+const ACTION_POLL_INTERVAL_MS = 500;
+const ACTION_TIMEOUT_MS = 60_000;
 
 class HetznerApiError extends Error {
 	constructor(
@@ -73,6 +82,46 @@ const hzFetch = async <T>(
 		return undefined as T;
 	}
 	return (await response.json()) as T;
+};
+
+// Writes answer with an action that may still be running. Each write waits for
+// it so that dependent writes only run once the previous change has applied,
+// and a failed action is reported instead of passing as a success.
+const waitForAction = async (config: HetznerConfig, action?: HetznerAction) => {
+	if (!action) {
+		return;
+	}
+	let current = action;
+	const deadline = Date.now() + ACTION_TIMEOUT_MS;
+	while (current.status === "running") {
+		if (Date.now() > deadline) {
+			throw new Error(`Hetzner: action ${current.id} did not finish in time`);
+		}
+		await new Promise((resolve) =>
+			setTimeout(resolve, ACTION_POLL_INTERVAL_MS),
+		);
+		({ action: current } = await hzFetch<{ action: HetznerAction }>(
+			config,
+			`/actions/${current.id}`,
+		));
+	}
+	if (current.status === "error") {
+		const detail = current.error?.message ?? current.error?.code;
+		throw new Error(`Hetzner: action failed${detail ? `: ${detail}` : ""}`);
+	}
+};
+
+const hzWrite = async (
+	config: HetznerConfig,
+	path: string,
+	init: RequestInit,
+) => {
+	const body = await hzFetch<{ action?: HetznerAction } | undefined>(
+		config,
+		path,
+		init,
+	);
+	await waitForAction(config, body?.action);
 };
 
 // List endpoints cap per_page at 50, so accounts with more zones or RRSets than
@@ -128,17 +177,13 @@ const parseRecordId = (id: string) => {
 
 const TXT_CHUNK_SIZE = 255;
 
-const isQuoted = (value: string) =>
-	value.length >= 2 && value.startsWith('"') && value.endsWith('"');
-
 // Hetzner expects TXT values as quoted strings of at most 255 characters,
 // separated by spaces. Mirrors FormatTXTRecord in hcloud-go's zoneutil. The
 // value is chunked before escaping so that an escape sequence never ends up
-// split across two chunks.
+// split across two chunks. Dokploy always works with the plain text that
+// parseTxtValue returns, so the value is always formatted: literal quotes at
+// its ends are part of the text, not a sign that it is already formatted.
 const formatTxtValue = (value: string) => {
-	if (isQuoted(value)) {
-		return value;
-	}
 	const chunks: string[] = [];
 	for (let i = 0; i < value.length; i += TXT_CHUNK_SIZE) {
 		const chunk = value.slice(i, i + TXT_CHUNK_SIZE);
@@ -179,14 +224,17 @@ const unquoteValue = (type: string, value: string) =>
 	type === "TXT" ? parseTxtValue(value) : value;
 
 // Like Route53, one Dokploy record maps to a whole RRSet; several values are
-// written one per line.
+// written one per line. Spaces at the ends of a TXT value are part of its
+// text, so only other types are trimmed.
 const toRecords = (type: string, content: string) =>
 	[
 		...new Set(
 			content
 				.split("\n")
-				.map((value) => value.trim())
-				.filter(Boolean)
+				.map((value) =>
+					type === "TXT" ? value.replace(/\r$/, "") : value.trim(),
+				)
+				.filter((value) => value.trim() !== "")
 				.map((value) => quoteValue(type, value)),
 		),
 	].map((value) => ({ value }));
@@ -255,7 +303,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 		// add_records creates the RRSet when it is missing and appends otherwise,
 		// matching Route53's merge-on-upsert behaviour.
 		if (records.length > 0) {
-			await hzFetch(
+			await hzWrite(
 				config,
 				`${rrsetPath(record.zoneId, name, record.type)}/actions/add_records`,
 				{
@@ -274,11 +322,11 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 
 		if (oldName === name && oldType === record.type) {
 			const path = rrsetPath(zoneId, name, record.type);
-			await hzFetch(config, `${path}/actions/set_records`, {
+			await hzWrite(config, `${path}/actions/set_records`, {
 				method: "POST",
 				body: JSON.stringify({ records }),
 			});
-			await hzFetch(config, `${path}/actions/change_ttl`, {
+			await hzWrite(config, `${path}/actions/change_ttl`, {
 				method: "POST",
 				body: JSON.stringify({ ttl: record.ttl ?? null }),
 			});
@@ -291,7 +339,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 			ttl: number | null;
 			records: { value: string }[];
 		}) =>
-			hzFetch(config, `/zones/${encodeURIComponent(zoneId)}/rrsets`, {
+			hzWrite(config, `/zones/${encodeURIComponent(zoneId)}/rrsets`, {
 				method: "POST",
 				body: JSON.stringify(rrset),
 			});
@@ -307,7 +355,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 		// restored so the record is not lost.
 		if (oldName === name && (oldType === "CNAME" || record.type === "CNAME")) {
 			const previous = await findRRSet(config, zoneId, oldName, oldType);
-			await hzFetch(config, rrsetPath(zoneId, oldName, oldType), {
+			await hzWrite(config, rrsetPath(zoneId, oldName, oldType), {
 				method: "DELETE",
 			});
 			try {
@@ -327,7 +375,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 		}
 
 		await createRRSet(replacement);
-		await hzFetch(config, rrsetPath(zoneId, oldName, oldType), {
+		await hzWrite(config, rrsetPath(zoneId, oldName, oldType), {
 			method: "DELETE",
 		});
 		return { id: buildRecordId(name, record.type) };
@@ -335,7 +383,7 @@ export const hetznerClient: DnsClient<HetznerConfig> = {
 
 	async deleteRecord(config, zoneId, recordId) {
 		const { name, type } = parseRecordId(recordId);
-		await hzFetch(config, rrsetPath(zoneId, name, type), { method: "DELETE" });
+		await hzWrite(config, rrsetPath(zoneId, name, type), { method: "DELETE" });
 	},
 
 	async testConnection(config) {
