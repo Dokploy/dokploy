@@ -1,6 +1,10 @@
-import { findUserById, IS_CLOUD, updateUser } from "@dokploy/server";
+import {
+	findUserById,
+	hasCloudServers,
+	hasServers,
+	IS_CLOUD,
+} from "@dokploy/server";
 import { getOrganizationOwnerId } from "@dokploy/server/services/proprietary/sso";
-import { TRPCError } from "@trpc/server";
 import Stripe from "stripe";
 import {
 	HOBBY_PRICE_ANNUAL_ID,
@@ -16,6 +20,11 @@ export const getStripeClient = () =>
 	new Stripe(process.env.STRIPE_SECRET_KEY!, {
 		apiVersion: "2024-09-30.acacia",
 	});
+
+export const CLOUD_SERVER_METADATA_TYPE = "cloud_server";
+
+export const isCloudServerSubscription = (subscription: Stripe.Subscription) =>
+	subscription.metadata?.type === CLOUD_SERVER_METADATA_TYPE;
 
 export const planFromPriceIds = (priceIds: string[]): BillingPlan | null => {
 	if (
@@ -49,14 +58,20 @@ export const getCurrentPlanForUser = async (
 	if (!owner?.stripeCustomerId) return null;
 
 	const stripe = getStripeClient();
-	const subscriptions = await stripe.subscriptions.list({
-		customer: owner.stripeCustomerId,
-		status: "all",
-		expand: ["data.items.data.price"],
-	});
+	// Every cloud server is one more subscription, so the plan can be far beyond the first page.
+	const subscriptions = await stripe.subscriptions
+		.list({
+			customer: owner.stripeCustomerId,
+			status: "all",
+			limit: 100,
+			expand: ["data.items.data.price"],
+		})
+		.autoPagingToArray({ limit: 1000 });
 
-	const relevantSubs = subscriptions.data.filter(
-		(sub) => sub.status === "active" || sub.status === "trialing",
+	const relevantSubs = subscriptions.filter(
+		(sub) =>
+			!isCloudServerSubscription(sub) &&
+			(sub.status === "active" || sub.status === "trialing"),
 	);
 	if (relevantSubs.length === 0) return null;
 
@@ -86,7 +101,6 @@ export const LIVE_SUBSCRIPTION_STATUSES: Stripe.Subscription.Status[] = [
 	"past_due",
 ];
 
-export const TRIAL_DURATION_DAYS = 7;
 export type TrialTier = "hobby" | "startup";
 export const TRIAL_SERVER_LIMITS: Record<TrialTier, number> = {
 	hobby: 1,
@@ -105,6 +119,17 @@ export interface BillingStatus {
 	isAnnual: boolean;
 	isEnterpriseCloud: boolean;
 }
+
+export const hasPlanAccess = async (
+	ownerId: string,
+	organizationId: string,
+) => {
+	if (!IS_CLOUD) return true;
+	const owner = await findUserById(ownerId);
+	if (owner.stripeSubscriptionId || owner.isEnterpriseCloud) return true;
+	if (await hasServers(organizationId)) return true;
+	return hasCloudServers(organizationId);
+};
 
 export const getBillingStatus = async (
 	userId: string,
@@ -141,11 +166,17 @@ export const getBillingStatus = async (
 	}
 
 	const stripe = getStripeClient();
-	const subscriptions = await stripe.subscriptions.list({
-		customer: owner.stripeCustomerId,
-		status: "all",
-		expand: ["data.items.data.price", "data.customer"],
-	});
+	const allSubscriptions = await stripe.subscriptions
+		.list({
+			customer: owner.stripeCustomerId,
+			status: "all",
+			limit: 100,
+			expand: ["data.items.data.price", "data.customer"],
+		})
+		.autoPagingToArray({ limit: 1000 });
+	const subscriptions = {
+		data: allSubscriptions.filter((sub) => !isCloudServerSubscription(sub)),
+	};
 
 	const relevantSubs = subscriptions.data.filter(
 		(sub) => sub.status === "active" || sub.status === "trialing",
@@ -190,73 +221,6 @@ export const getBillingStatus = async (
 			subscriptions.data.some((sub) => sub.status === "past_due"),
 		isAnnual,
 		isEnterpriseCloud: owner.isEnterpriseCloud,
-	};
-};
-
-export const startTrial = async (ownerId: string, tier: TrialTier) => {
-	const trialPriceId =
-		tier === "startup" ? STARTUP_BASE_PRICE_MONTHLY_ID : HOBBY_PRICE_MONTHLY_ID;
-	if (!trialPriceId) {
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "Trials are not configured",
-		});
-	}
-
-	const owner = await findUserById(ownerId);
-	const billingStatus = await getBillingStatus(owner.id);
-
-	if (billingStatus.hasActiveAccess) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "You already have an active plan or trial",
-		});
-	}
-
-	if (billingStatus.hasUsedTrial) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "You have already used your free trial",
-		});
-	}
-
-	const stripe = getStripeClient();
-
-	let stripeCustomerId = owner.stripeCustomerId;
-	if (stripeCustomerId) {
-		const customer = await stripe.customers.retrieve(stripeCustomerId);
-		if (customer.deleted) {
-			stripeCustomerId = null;
-		}
-	}
-	if (!stripeCustomerId) {
-		const customer = await stripe.customers.create({ email: owner.email });
-		stripeCustomerId = customer.id;
-	}
-
-	const subscription = await stripe.subscriptions.create({
-		customer: stripeCustomerId,
-		items: [{ price: trialPriceId, quantity: 1 }],
-		trial_period_days: TRIAL_DURATION_DAYS,
-		trial_settings: { end_behavior: { missing_payment_method: "cancel" } },
-		metadata: {
-			source: "onboarding_trial",
-			adminId: owner.id,
-			tier,
-		},
-	});
-
-	await updateUser(owner.id, {
-		stripeCustomerId,
-		stripeSubscriptionId: subscription.id,
-		serversQuantity: TRIAL_SERVER_LIMITS[tier],
-	});
-
-	return {
-		owner,
-		trialEndsAt: subscription.trial_end
-			? new Date(subscription.trial_end * 1000)
-			: null,
 	};
 };
 

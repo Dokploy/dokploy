@@ -12,21 +12,25 @@ import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
 	getBackupFileName,
-	getS3Credentials,
-	normalizeS3Path,
+	getBackupFolder,
+	getRcloneFlags,
+	getUploadRemote,
 } from "./utils";
 
 export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
-	const { environmentId, name, appName } = mysql;
+	const { environmentId, name } = mysql;
 	const environment = await findEnvironmentById(environmentId);
 	const project = await findProjectById(environment.projectId);
-	const { prefix } = backup;
 	const destination = await findDestinationByIdForOrganization(
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(backup.customName, "sql.gz");
-	const bucketDestination = `${appName}/${normalizeS3Path(prefix)}${backupFileName}`;
+	const backupFileName = getBackupFileName(
+		backup.customName,
+		"sql.gz",
+		backup.appName,
+	);
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MySQL Backup",
@@ -34,8 +38,8 @@ export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
 	});
 
 	try {
-		const rcloneFlags = getS3Credentials(destination);
-		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import {
 	ArrowUpRightIcon,
 	BoxIcon,
@@ -93,7 +92,6 @@ const storeDeploy = (value: StoredDeploy | null) => {
 
 export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 	const utils = api.useUtils();
-	const { data: billing } = api.stripe.getBillingStatus.useQuery();
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const serverId = servers?.[0]?.serverId;
 
@@ -150,11 +148,6 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 	const isDeploying =
 		!!deployment && deployStatus !== "done" && deployStatus !== "error";
 	const template = TEMPLATES.find((item) => item.id === templateId);
-
-	const trialEnd =
-		billing?.isOnTrial && billing.trialEndsAt
-			? format(billing.trialEndsAt, "MMMM d")
-			: null;
 
 	const ensureProject = async () => {
 		if (project) return project;
@@ -325,13 +318,6 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 					{ownOptions}
 				</div>
 
-				{trialEnd && (
-					<p className="text-sm text-muted-foreground">
-						Your trial runs until {trialEnd}. Two days before it ends, we'll ask
-						you to choose a plan and add a card.
-					</p>
-				)}
-
 				<Button
 					size="lg"
 					className="w-fit px-8"
@@ -359,9 +345,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				}
 				title="Ship something."
 			>
-				{trialEnd
-					? `Your server is ready. Your 7-day trial starts now and runs until ${trialEnd}, with no card needed yet.`
-					: "Your server is ready. Deploy something to it right away."}
+				Your server is ready. Deploy something to it right away.
 			</ScreenHeading>
 
 			<div className="flex flex-col gap-4">

@@ -7,13 +7,10 @@
  * need to use are documented accordingly near the end.
  */
 
+import { IS_CLOUD } from "@dokploy/server/constants";
 // import { getServerAuthSession } from "@/server/auth";
 import { db } from "@dokploy/server/db";
-import {
-	hasValidLicense,
-	IS_CLOUD,
-	isInstanceOwner,
-} from "@dokploy/server/index";
+import { hasValidLicense, isInstanceOwner } from "@dokploy/server/index";
 import type { statements } from "@dokploy/server/lib/access-control";
 import {
 	emitAuditEvent,
@@ -37,6 +34,7 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
+import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
 
 type Resource = keyof typeof statements;
@@ -190,6 +188,59 @@ const auditedProcedure = t.procedure.use(
 	},
 );
 
+const ROUTERS_WITHOUT_PLAN = ["stripe.", "cloudServer.", "sensitiveAction."];
+
+const PATHS_WITHOUT_PLAN = new Set([
+	"user.get",
+	"user.session",
+	"user.getPermissions",
+	"user.haveRootAccess",
+	"user.hasPassword",
+	"user.getInvitations",
+	"user.update",
+	"user.listSessions",
+	"user.revokeSession",
+	"user.listPasskeys",
+	"user.requestAccountDeletionCode",
+	"user.deleteAccount",
+	"organization.all",
+	"organization.one",
+	"organization.active",
+	"organization.setDefault",
+	"whitelabeling.get",
+	"whitelabeling.getPublic",
+	"settings.isCloud",
+	"settings.getDokployVersion",
+	"settings.getPostHogConfig",
+	"licenseKey.haveValidLicenseKey",
+	"project.onboardingStatus",
+	"project.saveOnboardingStep",
+	"project.completeOnboarding",
+	"server.count",
+	"server.withSSHKey",
+]);
+
+const planProcedure = auditedProcedure.use(async ({ ctx, path, next }) => {
+	if (
+		!IS_CLOUD ||
+		!ctx.user?.ownerId ||
+		!ctx.session?.activeOrganizationId ||
+		PATHS_WITHOUT_PLAN.has(path) ||
+		ROUTERS_WITHOUT_PLAN.some((router) => path.startsWith(router))
+	) {
+		return next();
+	}
+	if (
+		!(await hasPlanAccess(ctx.user.ownerId, ctx.session.activeOrganizationId))
+	) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Subscribe to a plan in Settings → Billing to use Dokploy",
+		});
+	}
+	return next();
+});
+
 /**
  * Public (unauthenticated) procedure
  *
@@ -207,7 +258,7 @@ export const publicProcedure = auditedProcedure;
  *
  * @see https://trpc.io/docs/procedures
  */
-export const protectedProcedure = auditedProcedure.use(({ ctx, next }) => {
+export const protectedProcedure = planProcedure.use(({ ctx, next }) => {
 	if (!ctx.session || !ctx.user) {
 		throw new TRPCError({ code: "UNAUTHORIZED" });
 	}
@@ -221,7 +272,7 @@ export const protectedProcedure = auditedProcedure.use(({ ctx, next }) => {
 	});
 });
 
-export const cliProcedure = auditedProcedure.use(({ ctx, next }) => {
+export const cliProcedure = planProcedure.use(({ ctx, next }) => {
 	if (
 		!ctx.session ||
 		!ctx.user ||
@@ -239,7 +290,7 @@ export const cliProcedure = auditedProcedure.use(({ ctx, next }) => {
 	});
 });
 
-export const adminProcedure = auditedProcedure.use(({ ctx, next }) => {
+export const adminProcedure = planProcedure.use(({ ctx, next }) => {
 	if (
 		!ctx.session ||
 		!ctx.user ||
@@ -255,6 +306,13 @@ export const adminProcedure = auditedProcedure.use(({ ctx, next }) => {
 			// session: { ...ctx.session, user: ctx.user },
 		},
 	});
+});
+
+export const ownerProcedure = adminProcedure.use(({ ctx, next }) => {
+	if (ctx.user.role !== "owner") {
+		throw new TRPCError({ code: "UNAUTHORIZED" });
+	}
+	return next();
 });
 
 /**
@@ -262,35 +320,33 @@ export const adminProcedure = auditedProcedure.use(({ ctx, next }) => {
  * Does NOT call the license server on every request; full validation (haveValidLicenseKey)
  * is used in the UI gate and when activating/validating keys.
  */
-export const enterpriseProcedure = auditedProcedure.use(
-	async ({ ctx, next }) => {
-		if (
-			!ctx.session ||
-			!ctx.user ||
-			(ctx.user.role !== "owner" && ctx.user.role !== "admin")
-		) {
-			throw new TRPCError({ code: "UNAUTHORIZED" });
-		}
+export const enterpriseProcedure = planProcedure.use(async ({ ctx, next }) => {
+	if (
+		!ctx.session ||
+		!ctx.user ||
+		(ctx.user.role !== "owner" && ctx.user.role !== "admin")
+	) {
+		throw new TRPCError({ code: "UNAUTHORIZED" });
+	}
 
-		const hasValidLicenseResult = await hasValidLicense(
-			ctx.session.activeOrganizationId,
-		);
+	const hasValidLicenseResult = await hasValidLicense(
+		ctx.session.activeOrganizationId,
+	);
 
-		if (!hasValidLicenseResult) {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "Valid enterprise license required",
-			});
-		}
-
-		return next({
-			ctx: {
-				session: ctx.session,
-				user: ctx.user,
-			},
+	if (!hasValidLicenseResult) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Valid enterprise license required",
 		});
-	},
-);
+	}
+
+	return next({
+		ctx: {
+			session: ctx.session,
+			user: ctx.user,
+		},
+	});
+});
 
 export const selfHostedProcedure = protectedProcedure.use(({ next }) => {
 	if (IS_CLOUD) {

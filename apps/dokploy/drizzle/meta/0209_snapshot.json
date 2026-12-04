@@ -1,5 +1,5 @@
 {
-  "id": "03f5c229-456b-4410-972c-b8f4bc50cfe8",
+  "id": "502c174d-7e46-4ae9-b821-d208e4541b8a",
   "prevId": "b7a3ba2e-76f2-4c98-83d0-a62b57e864f2",
   "version": "7",
   "dialect": "postgresql",
@@ -2510,6 +2510,187 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.cloud_server": {
+      "name": "cloud_server",
+      "schema": "",
+      "columns": {
+        "cloudServerId": {
+          "name": "cloudServerId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organizationId": {
+          "name": "organizationId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "serverId": {
+          "name": "serverId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "plan": {
+          "name": "plan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "cloudServerStatus",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "providerVmId": {
+          "name": "providerVmId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "providerVpcId": {
+          "name": "providerVpcId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "providerFirewallId": {
+          "name": "providerFirewallId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zone": {
+          "name": "zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sshKeyId": {
+          "name": "sshKeyId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ipAddress": {
+          "name": "ipAddress",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hostname": {
+          "name": "hostname",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripeSubscriptionId": {
+          "name": "stripeSubscriptionId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stripeCheckoutSessionId": {
+          "name": "stripeCheckoutSessionId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "suspendedAt": {
+          "name": "suspendedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paymentReminderAt": {
+          "name": "paymentReminderAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bandwidthBytes": {
+          "name": "bandwidthBytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "bandwidthMeasuredAt": {
+          "name": "bandwidthMeasuredAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "errorMessage": {
+          "name": "errorMessage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cloud_server_organizationId_organization_id_fk": {
+          "name": "cloud_server_organizationId_organization_id_fk",
+          "tableFrom": "cloud_server",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organizationId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cloud_server_serverId_server_serverId_fk": {
+          "name": "cloud_server_serverId_server_serverId_fk",
+          "tableFrom": "cloud_server",
+          "tableTo": "server",
+          "columnsFrom": [
+            "serverId"
+          ],
+          "columnsTo": [
+            "serverId"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "cloud_server_sshKeyId_ssh-key_sshKeyId_fk": {
+          "name": "cloud_server_sshKeyId_ssh-key_sshKeyId_fk",
+          "tableFrom": "cloud_server",
+          "tableTo": "ssh-key",
+          "columnsFrom": [
+            "sshKeyId"
+          ],
+          "columnsTo": [
+            "sshKeyId"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -9421,6 +9602,19 @@
         "libsql"
       ]
     },
+    "public.cloudServerStatus": {
+      "name": "cloudServerStatus",
+      "schema": "public",
+      "values": [
+        "provisioning",
+        "configuring",
+        "ready",
+        "upgrading",
+        "error",
+        "suspended",
+        "terminating"
+      ]
+    },
     "public.composeType": {
       "name": "composeType",
       "schema": "public",
@@ -9459,8 +9653,7 @@
         "route53",
         "porkbun",
         "infomaniak",
-        "ovh",
-        "hetzner"
+        "ovh"
       ]
     },
     "public.domainType": {

@@ -5,6 +5,7 @@ import { apiCreateBackup } from "@dokploy/server/db/schema";
 import { keepLatestNBackups } from "@dokploy/server/utils/backups";
 import {
 	getBackupFileName,
+	getBackupFilesInclude,
 	getMysqlBackupCommand,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
@@ -127,6 +128,41 @@ describe("getBackupFileName", () => {
 		expect(getBackupFileName("dokploy-local", "zip", "webserver-backup")).toBe(
 			"webserver-backup-dokploy-local-2026-08-04T03-27-47-369Z.zip",
 		);
+	});
+});
+
+describe("getBackupFilesInclude", () => {
+	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*";
+
+	test("this backup's files and its files from before the appName", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a",
+				databaseType: "postgres",
+				customName: null,
+			} as never),
+		).toBe(`{backup-a-*,${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`);
+	});
+
+	test("older files carry the custom name", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a",
+				databaseType: "mongo",
+				customName: "daily",
+			} as never),
+		).toBe(
+			`{backup-a-*,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
+		);
+	});
+
+	test("web-server backups already have a folder of their own", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a",
+				databaseType: "web-server",
+			} as never),
+		).toBe("{*.zip,*.zip.bin}");
 	});
 });
 

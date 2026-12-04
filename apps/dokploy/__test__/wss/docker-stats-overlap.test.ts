@@ -21,6 +21,7 @@ vi.mock("ws", () => ({
 }));
 
 vi.mock("@dokploy/server", () => ({
+	isAuditStreamEnabled: () => false,
 	docker: { listContainers: mocks.listContainers },
 	execAsync: mocks.execAsync,
 	getHostSystemStats: vi.fn(),

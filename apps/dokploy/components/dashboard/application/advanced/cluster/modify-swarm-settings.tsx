@@ -21,6 +21,7 @@ import {
 	EndpointSpecForm,
 	HealthCheckForm,
 	LabelsForm,
+	LogDriverForm,
 	ModeForm,
 	NetworkForm,
 	PlacementForm,
@@ -107,6 +108,13 @@ const menuItems: MenuItem[] = [
 		description: "Configure endpoint specification",
 		docDescription:
 			"Configure endpoint mode for service discovery. Mode 'vip' (virtual IP - default) uses a single virtual IP. Mode 'dnsrr' (DNS round-robin) returns DNS entries for all tasks.",
+	},
+	{
+		id: "log-driver",
+		label: "Log Driver",
+		description: "Configure logging driver",
+		docDescription:
+			"Set the logging driver and its options for the service containers. Use json-file with max-size and max-file to rotate logs and keep them from filling the disk.",
 	},
 ];
 
@@ -212,6 +220,9 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 						)}
 						{activeMenu === "endpoint-spec" && (
 							<EndpointSpecForm id={id} type={type} />
+						)}
+						{activeMenu === "log-driver" && (
+							<LogDriverForm id={id} type={type} />
 						)}
 					</div>
 				</div>

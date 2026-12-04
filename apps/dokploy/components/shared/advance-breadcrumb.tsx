@@ -1,23 +1,8 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
-import {
-	Check,
-	ChevronDown,
-	ChevronRight,
-	CircuitBoard,
-	FolderInput,
-	GlobeIcon,
-	X,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FolderInput, X } from "lucide-react";
 import { useRouter } from "next/router";
-import { type ComponentType, useEffect, useMemo, useState } from "react";
-import {
-	LibsqlIcon,
-	MariadbIcon,
-	MongodbIcon,
-	MysqlIcon,
-	PostgresqlIcon,
-	RedisIcon,
-} from "@/components/icons/data-tools-icons";
+import { useEffect, useMemo, useState } from "react";
+import { ServiceTypeIcon } from "@/components/shared/service-type-icon";
 import { Button } from "@/components/ui/button";
 import {
 	Command,
@@ -35,6 +20,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { matchesSearch } from "@/lib/utils";
 import { api, type RouterOutputs } from "@/utils/api";
 
 type ProjectItem = RouterOutputs["project"]["all"][number];
@@ -98,42 +84,8 @@ const SERVICE_QUERY_KEYS = [
 	"libsqlId",
 ] as const;
 
-const SERVICE_ICONS: Record<
-	ServiceType,
-	ComponentType<{ className?: string }>
-> = {
-	application: GlobeIcon,
-	compose: CircuitBoard,
-	postgres: PostgresqlIcon,
-	mysql: MysqlIcon,
-	mariadb: MariadbIcon,
-	redis: RedisIcon,
-	mongo: MongodbIcon,
-	libsql: LibsqlIcon,
-};
-
 const getStringQueryParam = (value: string | string[] | undefined) =>
 	typeof value === "string" ? value : null;
-
-const includesSearch = (value: string | null | undefined, search: string) =>
-	value?.toLowerCase().includes(search.toLowerCase()) ?? false;
-
-const getServiceIcon = (
-	service: Pick<ServiceItem, "type" | "icon">,
-	className = "size-4",
-) => {
-	if (service.icon) {
-		return (
-			<img
-				src={service.icon}
-				alt=""
-				className={`${className} object-contain shrink-0`}
-			/>
-		);
-	}
-	const Icon = SERVICE_ICONS[service.type];
-	return <Icon className={className} />;
-};
 
 const countEnvironmentServices = (environment: ServiceCollections): number =>
 	SERVICE_COLLECTION_KEYS.reduce(
@@ -303,24 +255,22 @@ export const AdvanceBreadcrumb = () => {
 
 	const filteredProjects = useMemo(
 		() =>
-			(allProjects ?? []).filter(
-				(project) =>
-					includesSearch(project.name, projectSearch) ||
-					includesSearch(project.description, projectSearch),
+			(allProjects ?? []).filter((project) =>
+				matchesSearch(projectSearch, project.name, project.description),
 			),
 		[allProjects, projectSearch],
 	);
 
 	const filteredServices = useMemo(
 		() =>
-			services.filter((service) => includesSearch(service.name, serviceSearch)),
+			services.filter((service) => matchesSearch(serviceSearch, service.name)),
 		[serviceSearch, services],
 	);
 
 	const filteredEnvironments = useMemo(
 		() =>
 			(projectEnvironments ?? []).filter((environment) =>
-				includesSearch(environment.name, environmentSearch),
+				matchesSearch(environmentSearch, environment.name),
 			),
 		[environmentSearch, projectEnvironments],
 	);
@@ -342,23 +292,23 @@ export const AdvanceBreadcrumb = () => {
 	}
 
 	return (
-		<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-			<div className="flex items-center gap-2">
+		<header className="flex h-16 min-w-0 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
+			<div className="flex items-center gap-2 min-w-0 w-full">
 				<SidebarTrigger className="-ml-1" />
 				<Separator orientation="vertical" className="mr-2 h-4" />
 
-				<div className="flex items-center">
+				<div className="flex items-center min-w-0 overflow-x-auto">
 					{/* Project Selector */}
 					<Popover open={projectOpen} onOpenChange={setProjectOpen}>
 						<PopoverTrigger asChild>
 							<Button
 								variant="ghost"
 								aria-expanded={projectOpen}
-								className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
+								className="h-auto px-1 md:px-2 py-1.5 hover:bg-accent gap-1 md:gap-2 shrink-0"
 							>
 								<FolderInput className="size-4 text-muted-foreground" />
 								<span
-									className="font-medium max-w-[50px] md:max-w-[150px] truncate"
+									className="font-medium max-w-[88px] md:max-w-[150px] truncate"
 									title={currentProject?.name}
 								>
 									{currentProject?.name || "Select Project"}
@@ -367,7 +317,7 @@ export const AdvanceBreadcrumb = () => {
 							</Button>
 						</PopoverTrigger>
 						<PopoverContent
-							className="w-[380px] p-0"
+							className="w-[380px] max-w-[calc(100vw-1rem)] p-0"
 							align="start"
 							sideOffset={8}
 						>
@@ -494,16 +444,16 @@ export const AdvanceBreadcrumb = () => {
 								<Button
 									variant="ghost"
 									aria-expanded={environmentOpen}
-									className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
+									className="h-auto px-1 md:px-2 py-1.5 hover:bg-accent gap-1 md:gap-2 shrink-0"
 								>
-									<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
+									<span className="font-medium max-w-[88px] md:max-w-[150px] truncate">
 										{currentEnvironment?.name || "production"}
 									</span>
 									<ChevronDown className="size-4 text-muted-foreground" />
 								</Button>
 							</PopoverTrigger>
 							<PopoverContent
-								className="w-[350px] p-0"
+								className="w-[350px] max-w-[calc(100vw-1rem)] p-0"
 								align="start"
 								sideOffset={8}
 							>
@@ -551,7 +501,7 @@ export const AdvanceBreadcrumb = () => {
 					)}
 
 					{projectEnvironments && projectEnvironments.length === 1 && (
-						<p className="text-sm font-normal ml-1 max-w-[50px] md:max-w-[150px] truncate">
+						<p className="text-sm font-normal ml-1 shrink-0 max-w-[88px] md:max-w-[150px] truncate">
 							{currentEnvironment?.name || "production"}
 						</p>
 					)}
@@ -566,17 +516,20 @@ export const AdvanceBreadcrumb = () => {
 									<Button
 										variant="ghost"
 										aria-expanded={serviceOpen}
-										className="h-auto px-2 py-1.5 hover:bg-accent gap-2"
+										className="h-auto px-1 md:px-2 py-1.5 hover:bg-accent gap-1 md:gap-2 shrink-0"
 									>
-										{getServiceIcon(currentService)}
-										<span className="font-medium max-w-[50px] md:max-w-[150px] truncate">
+										<ServiceTypeIcon
+											type={currentService.type}
+											icon={currentService.icon}
+										/>
+										<span className="font-medium max-w-[88px] md:max-w-[150px] truncate">
 											{currentService.name}
 										</span>
 										<ChevronDown className="size-4 text-muted-foreground" />
 									</Button>
 								</PopoverTrigger>
 								<PopoverContent
-									className="w-[350px] p-0"
+									className="w-[350px] max-w-[calc(100vw-1rem)] p-0"
 									align="start"
 									sideOffset={8}
 								>
@@ -607,7 +560,10 @@ export const AdvanceBreadcrumb = () => {
 															>
 																<div className="flex items-center gap-3">
 																	<div className="flex items-center justify-center size-8 rounded-md bg-muted">
-																		{getServiceIcon(service)}
+																		<ServiceTypeIcon
+																			type={service.type}
+																			icon={service.icon}
+																		/>
 																	</div>
 																	<div className="flex flex-col">
 																		<span className="font-medium">

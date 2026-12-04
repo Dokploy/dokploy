@@ -26,6 +26,7 @@ import {
 	getTrustedProviders,
 	getUserByToken,
 } from "../services/admin";
+import { transferGitProvidersToOrganizationOwner } from "../services/git-provider";
 import { createAuditLog } from "../services/proprietary/audit-log";
 import { resolveOrganizationDefaultRole } from "../services/proprietary/license-key";
 import {
@@ -54,6 +55,7 @@ import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
 import {
 	emitAuditEvent,
+	isAuditStreamEnabled,
 	redactAuditValue,
 	requestNetworkFields,
 } from "./audit-stream";
@@ -169,7 +171,7 @@ type AuthHookContext = Parameters<typeof getSessionFromCtx>[0];
 // Only HTTP calls: server-side auth.api calls (getSession, verifyApiKey) have no request.
 const auditAuthRequest = async (ctx: AuthHookContext, outcome: unknown) => {
 	const method = ctx.request?.method;
-	if (!IS_CLOUD || !method) return;
+	if (!isAuditStreamEnabled() || !method) return;
 	if (
 		method === "GET" &&
 		!SENSITIVE_AUTH_GET_PATHS.some((path) => ctx.path.startsWith(path))
@@ -789,6 +791,14 @@ const createBetterAuth = () =>
 				dynamicAccessControl: {
 					enabled: true,
 					maximumRolesPerOrganization: 10,
+				},
+				organizationHooks: {
+					beforeRemoveMember: async ({ member, organization }) => {
+						await transferGitProvidersToOrganizationOwner(
+							member.userId,
+							organization.id,
+						);
+					},
 				},
 			}),
 			admin(
