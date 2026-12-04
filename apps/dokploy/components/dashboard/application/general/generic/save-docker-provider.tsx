@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 
 const DockerProviderSchema = z.object({
@@ -73,7 +74,7 @@ export const SaveDockerProvider = ({ applicationId, onDirtyChange }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Docker Provider Saved");
-				form.reset(values);
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {

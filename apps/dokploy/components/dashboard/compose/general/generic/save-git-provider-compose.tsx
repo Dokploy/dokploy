@@ -37,6 +37,7 @@ import {
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 
 const GitProviderSchema = z.object({
@@ -110,7 +111,7 @@ export const SaveGitProviderCompose = ({ composeId, onDirtyChange }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Git Provider Saved");
-				form.reset(values);
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {

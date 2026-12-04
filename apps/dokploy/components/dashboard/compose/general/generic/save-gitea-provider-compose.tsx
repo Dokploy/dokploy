@@ -51,6 +51,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 import type { Repository } from "@/utils/gitea-utils";
@@ -204,7 +205,7 @@ export const SaveGiteaProviderCompose = ({
 		} as any)
 			.then(async () => {
 				toast.success("Service Provider Saved");
-				form.reset(data);
+				resetFormAfterSave(form, data);
 				await refetch();
 			})
 			.catch(() => {

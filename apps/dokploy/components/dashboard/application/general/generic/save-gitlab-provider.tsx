@@ -51,6 +51,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 
@@ -209,7 +210,7 @@ export const SaveGitlabProvider = ({ applicationId, onDirtyChange }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
-				form.reset(values);
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {

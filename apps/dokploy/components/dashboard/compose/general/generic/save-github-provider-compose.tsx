@@ -50,6 +50,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 import { DEFAULT_GITHUB_URL } from "@/utils/github-utils";
@@ -202,7 +203,7 @@ export const SaveGithubProviderCompose = ({
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
-				form.reset(data);
+				resetFormAfterSave(form, data);
 				await refetch();
 			})
 			.catch(() => {

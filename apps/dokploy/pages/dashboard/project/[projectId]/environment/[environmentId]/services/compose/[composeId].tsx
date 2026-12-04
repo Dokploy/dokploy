@@ -232,9 +232,16 @@ const Service = (
 									defaultValue="general"
 									className="w-full"
 									onValueChange={(e) => {
-										setTab(e as TabState);
+										const nextTab = e as TabState;
 										const newPath = `/dashboard/project/${projectId}/environment/${environmentId}/services/compose/${composeId}?tab=${e}`;
-										router.push(newPath);
+										void router
+											.push(newPath)
+											.then((navigated) => {
+												if (navigated) {
+													setTab(nextTab);
+												}
+											})
+											.catch(() => {});
 									}}
 								>
 									<div className="flex flex-row items-center w-full overflow-auto">
