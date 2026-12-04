@@ -14,6 +14,7 @@ import {
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
+	syncPublicServerIp,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
@@ -80,6 +81,9 @@ const started = app.prepare().then(async () => {
 			await initCancelDeployments();
 			await initVolumeBackupsCronJobs();
 			await sendDokployRestartNotifications();
+			void syncPublicServerIp().catch((error) => {
+				console.error("Error syncing public server IP", error);
+			});
 		}
 		await initEnterpriseBackupCronJobs();
 		if (IS_CLOUD) {

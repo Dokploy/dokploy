@@ -46,6 +46,7 @@ interface Props {
 export const UpdateServerIp = ({ children }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
+	const utils = api.useUtils();
 	const { data, refetch } = api.settings.getWebServerSettings.useQuery();
 	const { data: ip } = api.server.publicIp.useQuery();
 
@@ -78,7 +79,7 @@ export const UpdateServerIp = ({ children }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Server IP Updated");
-				await refetch();
+				await Promise.all([refetch(), utils.settings.getIp.invalidate()]);
 				setIsOpen(false);
 			})
 			.catch(() => {

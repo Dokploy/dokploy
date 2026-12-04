@@ -1,5 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { webServerSettings } from "@dokploy/server/db/schema";
+import { resolveEffectiveServerIp } from "@dokploy/server/utils/server-ip";
+import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import { and, eq, isNull, or } from "drizzle-orm";
 
 /**
@@ -82,4 +84,22 @@ export const releaseWebServerAgent = async (organizationId: string) => {
 			updatedAt: new Date(),
 		})
 		.where(eq(webServerSettings.vectorAgentOrganizationId, organizationId));
+};
+
+export const syncPublicServerIp = async (): Promise<string | null> => {
+	const [settings, publicIp] = await Promise.all([
+		getWebServerSettings(),
+		getPublicIpWithFallback(),
+	]);
+	const currentStoredIp = settings?.serverIp?.trim() || "";
+	const nextIp = resolveEffectiveServerIp({
+		storedIp: currentStoredIp,
+		publicIp,
+	});
+
+	if (nextIp && nextIp !== currentStoredIp) {
+		await updateWebServerSettings({ serverIp: nextIp });
+	}
+
+	return nextIp || null;
 };
