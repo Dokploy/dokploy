@@ -370,16 +370,18 @@ export default async function handler(
 					githubResult.githubId,
 				);
 
-			if (previewDeploymentResult.length > 0) {
-				for (const previewDeployment of previewDeploymentResult) {
-					try {
-						await removePreviewDeployment(
-							previewDeployment.previewDeploymentId,
-						);
-					} catch (error) {
-						console.log(error);
-					}
+			let cleanupFailed = false;
+			for (const previewDeployment of previewDeploymentResult) {
+				try {
+					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+				} catch (error) {
+					cleanupFailed = true;
+					console.error("Error removing preview deployment:", error);
 				}
+			}
+			if (cleanupFailed) {
+				res.status(500).json({ message: "Error removing preview deployments" });
+				return;
 			}
 			res.status(200).json({ message: "Preview Deployment Closed" });
 			return;

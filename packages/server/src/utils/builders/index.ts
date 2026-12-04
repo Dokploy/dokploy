@@ -122,6 +122,9 @@ export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 
 export const mechanizeDockerContainer = async (
 	rawApplication: ApplicationNested,
+	withServiceMutation?: (
+		mutate: () => Promise<true>,
+	) => Promise<true | undefined>,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	const {
@@ -259,24 +262,31 @@ export const mechanizeDockerContainer = async (
 				.catch(() => true)
 		: false;
 
-	if (inspect) {
-		await service.update({
-			version: Number(inspect.Version.Index),
-			...settings,
-			// Dokploy sets no service-level labels of its own. A service update
-			// replaces the whole spec, so labels added outside Dokploy (e.g.
-			// traefik.* for the Swarm provider) are dropped unless carried over.
-			Labels: inspect.Spec?.Labels ?? {},
-			TaskTemplate: {
-				...settings.TaskTemplate,
-				ForceUpdate: forceUpdate,
-			},
-		});
-	} else if (authConfig) {
-		await docker.createService(authConfig, settings);
-	} else {
-		await docker.createService(settings);
-	}
+	const mutateService = async () => {
+		if (inspect) {
+			await service.update({
+				version: Number(inspect.Version.Index),
+				...settings,
+				// Dokploy sets no service-level labels of its own. A service update
+				// replaces the whole spec, so labels added outside Dokploy (e.g.
+				// traefik.* for the Swarm provider) are dropped unless carried over.
+				Labels: inspect.Spec?.Labels ?? {},
+				TaskTemplate: {
+					...settings.TaskTemplate,
+					ForceUpdate: forceUpdate,
+				},
+			});
+		} else if (authConfig) {
+			await docker.createService(authConfig, settings);
+		} else {
+			await docker.createService(settings);
+		}
+		return true as const;
+	};
+	const applied = withServiceMutation
+		? await withServiceMutation(mutateService)
+		: await mutateService();
+	if (!applied) return false as const;
 
 	// Swarm only reports a task it can't place (e.g. insufficient resources) on the task itself.
 	const deadline = Date.now() + 3000;

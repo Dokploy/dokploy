@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 	shouldDeploy: vi.fn(),
 	createPreviewDeployment: vi.fn(),
 	findPreviewDeploymentByApplicationId: vi.fn(),
+	findPreviewDeploymentsByPullRequestIdForGithub: vi.fn(),
 	removePreviewDeployment: vi.fn(),
 }));
 
@@ -72,7 +73,8 @@ vi.mock("@dokploy/server", () => ({
 	findGithubById: vi.fn(),
 	findPreviewDeploymentByApplicationId:
 		mocks.findPreviewDeploymentByApplicationId,
-	findPreviewDeploymentsByPullRequestId: vi.fn(),
+	findPreviewDeploymentsByPullRequestIdForGithub:
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub,
 	getBitbucketHeaders: vi.fn(() => ({})),
 	removePreviewDeployment: mocks.removePreviewDeployment,
 }));
@@ -437,6 +439,27 @@ describe("GitHub app webhook preview deployments", () => {
 			previewDeploymentId: "new-preview-id",
 		});
 		mocks.findPreviewDeploymentByApplicationId.mockResolvedValue(undefined);
+	});
+
+	it("reports failed close cleanup and still attempts the remaining previews", async () => {
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub.mockResolvedValue(
+			createPreviewDeployments(2),
+		);
+		mocks.removePreviewDeployment
+			.mockRejectedValueOnce(new Error("Docker unavailable"))
+			.mockResolvedValueOnce(undefined);
+
+		const response = createResponse();
+		await handler(createPullRequestRequest("closed"), response);
+
+		expect(mocks.removePreviewDeployment.mock.calls).toEqual([
+			["existing-preview-0"],
+			["existing-preview-1"],
+		]);
+		expect(response.status).toHaveBeenCalledWith(500);
+		expect(response.json).toHaveBeenCalledWith({
+			message: "Error removing preview deployments",
+		});
 	});
 
 	it("redeploys an existing preview even when the limit is reached", async () => {
