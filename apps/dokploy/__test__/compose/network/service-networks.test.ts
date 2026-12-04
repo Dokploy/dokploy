@@ -305,3 +305,34 @@ networks:
 	).rejects.toThrow("defines that name for a different network");
 	expect(result.networks?.["dokploy-network"]).toEqual({ driver: "bridge" });
 });
+
+test.each([
+	{ external: { name: "private-network" } },
+	{ name: "dokploy-network", external: { name: "private-network" } },
+])("rejects a conflicting legacy external network name", async (network) => {
+	const result: ComposeSpecification = {
+		services: { migrate: { image: "busybox" } },
+		networks: { "dokploy-network": network },
+	};
+	await expect(
+		applyServiceNetworks(result, withServiceNetworks([attachMigration])),
+	).rejects.toThrow("defines that name for a different network");
+	expect(result.networks?.["dokploy-network"]).toEqual(network);
+});
+
+test("accepts a legacy external declaration for the shared network itself", async () => {
+	const result: ComposeSpecification = {
+		services: { migrate: { image: "busybox" } },
+		networks: { "dokploy-network": { external: { name: "dokploy-network" } } },
+	};
+	const added = await applyServiceNetworks(
+		result,
+		withServiceNetworks([attachMigration]),
+	);
+	declareUsedNetworksInRoot(result, added);
+	expect(result.services?.migrate?.networks).toEqual([
+		"dokploy-network",
+		"default",
+	]);
+	expect(result.networks?.["dokploy-network"]).toEqual({ external: true });
+});

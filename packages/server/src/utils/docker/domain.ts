@@ -453,10 +453,15 @@ export const applyServiceNetworks = async (
 				);
 			}
 			const existing = result.networks?.["dokploy-network"];
+			const legacyExternalName =
+				typeof existing?.external === "object"
+					? existing.external.name
+					: undefined;
 			if (
 				Object.hasOwn(result.networks ?? {}, "dokploy-network") &&
 				(!existing?.external ||
-					(existing.name && existing.name !== "dokploy-network"))
+					(existing.name && existing.name !== "dokploy-network") ||
+					(legacyExternalName && legacyExternalName !== "dokploy-network"))
 			) {
 				throw new Error(
 					`Cannot attach service "${config.serviceName}" to dokploy-network because the Compose file defines that name for a different network`,
