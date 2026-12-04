@@ -442,6 +442,33 @@ export const applyServiceNetworks = async (
 		const service = result.services?.[config.serviceName];
 		if (!service) continue;
 
+		if (
+			config.attachDokployNetwork &&
+			!config.detachDokployNetwork &&
+			!compose.isolatedDeployment
+		) {
+			if (service.network_mode) {
+				throw new Error(
+					`Cannot attach service "${config.serviceName}" to dokploy-network while network_mode is configured`,
+				);
+			}
+			const existing = result.networks?.["dokploy-network"];
+			if (
+				Object.hasOwn(result.networks ?? {}, "dokploy-network") &&
+				(!existing?.external ||
+					(existing.name && existing.name !== "dokploy-network"))
+			) {
+				throw new Error(
+					`Cannot attach service "${config.serviceName}" to dokploy-network because the Compose file defines that name for a different network`,
+				);
+			}
+			service.networks = addDokployNetworkToService(
+				service.networks,
+				"dokploy-network",
+				Object.keys(service.networks ?? {}).length === 0,
+			);
+		}
+
 		for (const networkId of config.networkIds) {
 			const match = networks.find((n) => n.networkId === networkId);
 			if (!match) continue;
@@ -598,6 +625,7 @@ export const createDomainLabels = (
 export const addDokployNetworkToService = (
 	networkService: DefinitionsService["networks"],
 	networkName = "dokploy-network",
+	includeDefault = true,
 ) => {
 	let networks = networkService;
 	const network = networkName;
@@ -610,14 +638,14 @@ export const addDokployNetworkToService = (
 		if (!networks.includes(network)) {
 			networks.push(network);
 		}
-		if (!networks.includes(defaultNetwork)) {
+		if (includeDefault && !networks.includes(defaultNetwork)) {
 			networks.push(defaultNetwork);
 		}
 	} else if (networks && typeof networks === "object") {
 		if (!(network in networks)) {
 			networks[network] = {};
 		}
-		if (!(defaultNetwork in networks)) {
+		if (includeDefault && !(defaultNetwork in networks)) {
 			networks[defaultNetwork] = {};
 		}
 	}
