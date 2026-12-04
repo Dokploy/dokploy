@@ -65,3 +65,37 @@ describe("backupVolume without turning off the container", () => {
 		expect(result.stdout).not.toContain("Starting upload to S3");
 	});
 });
+
+it("fails before stopping the application when the volume is missing", async () => {
+	const command = await backupVolume({
+		serviceType: "application",
+		volumeName: "missing",
+		turnOff: true,
+		prefix: "",
+		appName: "volume-backup",
+		destinationId: "destination",
+		application: { appName: "app", serverId: null },
+	} as any);
+	if (!command) throw new Error("Expected an application backup command");
+	const shims = [
+		"flock() { :; }",
+		'docker() { if [ "$1" = volume ]; then return 1; fi; echo "service command attempted: $*" >&2; }',
+		'rclone() { echo "upload attempted" >&2; }',
+		'rm() { echo "cleanup: $*" >&2; return 1; }',
+	].join("\n");
+	const result = spawnSync(
+		"bash",
+		[
+			"-c",
+			`${shims}\n${command.replace(/LOCK_PATH=.*$/m, "LOCK_PATH=/dev/null")}`,
+		],
+		{ encoding: "utf8" },
+	);
+
+	expect(result.status).toBe(1);
+	expect(result.stdout).toContain('volume "missing" does not exist');
+	expect(result.stderr).not.toContain("service command attempted");
+	expect(result.stderr).not.toContain("upload attempted");
+	expect(result.stderr).toMatch(/cleanup: -f -- .*\/[a-f0-9-]{36}\.tar/);
+	expect(result.stderr).not.toContain("*.tar");
+});
