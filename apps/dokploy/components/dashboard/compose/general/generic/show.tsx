@@ -10,8 +10,19 @@ import {
 	GitIcon,
 	GitlabIcon,
 } from "@/components/icons/data-tools-icons";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UNSAVED_CHANGES_MESSAGE } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 import { ComposeFileEditor } from "../compose-file-editor";
 import { ShowConvertedCompose } from "../show-converted-compose";
@@ -41,6 +52,8 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 
 	const { data: compose, refetch } = api.compose.one.useQuery({ composeId });
 	const [tab, setSab] = useState<TabState>(compose?.sourceType || "github");
+	const [isFormDirty, setIsFormDirty] = useState(false);
+	const [pendingTab, setPendingTab] = useState<TabState | null>(null);
 
 	const isLoading =
 		isLoadingGithub || isLoadingGitlab || isLoadingBitbucket || isLoadingGitea;
@@ -138,8 +151,16 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 				<Tabs
 					value={tab}
 					className="w-full"
-					onValueChange={(e) => {
-						setSab(e as TabState);
+					onValueChange={(value) => {
+						const nextTab = value as TabState;
+						if (nextTab === tab) {
+							return;
+						}
+						if (isFormDirty) {
+							setPendingTab(nextTab);
+							return;
+						}
+						setSab(nextTab);
 					}}
 				>
 					<div className="flex flex-row items-center justify-between w-full overflow-auto">
@@ -193,7 +214,10 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 
 					<TabsContent value="github" className="w-full p-2">
 						{githubProviders && githubProviders?.length > 0 ? (
-							<SaveGithubProviderCompose composeId={composeId} />
+							<SaveGithubProviderCompose
+								composeId={composeId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GithubIcon className="size-8 text-muted-foreground" />
@@ -213,7 +237,10 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 					</TabsContent>
 					<TabsContent value="gitlab" className="w-full p-2">
 						{gitlabProviders && gitlabProviders?.length > 0 ? (
-							<SaveGitlabProviderCompose composeId={composeId} />
+							<SaveGitlabProviderCompose
+								composeId={composeId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GitlabIcon className="size-8 text-muted-foreground" />
@@ -233,7 +260,10 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 					</TabsContent>
 					<TabsContent value="bitbucket" className="w-full p-2">
 						{bitbucketProviders && bitbucketProviders?.length > 0 ? (
-							<SaveBitbucketProviderCompose composeId={composeId} />
+							<SaveBitbucketProviderCompose
+								composeId={composeId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<BitbucketIcon className="size-8 text-muted-foreground" />
@@ -253,7 +283,10 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 					</TabsContent>
 					<TabsContent value="gitea" className="w-full p-2">
 						{giteaProviders && giteaProviders?.length > 0 ? (
-							<SaveGiteaProviderCompose composeId={composeId} />
+							<SaveGiteaProviderCompose
+								composeId={composeId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GiteaIcon className="size-8 text-muted-foreground" />
@@ -272,14 +305,51 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 						)}
 					</TabsContent>
 					<TabsContent value="git" className="w-full p-2">
-						<SaveGitProviderCompose composeId={composeId} />
+						<SaveGitProviderCompose
+							composeId={composeId}
+							onDirtyChange={setIsFormDirty}
+						/>
 					</TabsContent>
 
 					<TabsContent value="raw" className="w-full p-2 flex flex-col gap-4">
-						<ComposeFileEditor composeId={composeId} />
+						<ComposeFileEditor
+							composeId={composeId}
+							onDirtyChange={setIsFormDirty}
+						/>
 					</TabsContent>
 				</Tabs>
 			</CardContent>
+			<AlertDialog
+				open={pendingTab !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setPendingTab(null);
+					}
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+						<AlertDialogDescription>
+							{UNSAVED_CHANGES_MESSAGE}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Stay on tab</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								if (pendingTab) {
+									setSab(pendingTab);
+									setIsFormDirty(false);
+									setPendingTab(null);
+								}
+							}}
+						>
+							Discard changes
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</Card>
 	);
 };

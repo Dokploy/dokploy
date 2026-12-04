@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { BitbucketIcon } from "@/components/icons/data-tools-icons";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,10 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+	useProviderAutoSelect,
+	useUnsavedChangesWarning,
+} from "@/hooks/use-provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 
@@ -71,9 +76,13 @@ type BitbucketProvider = z.infer<typeof BitbucketProviderSchema>;
 
 interface Props {
 	composeId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
+export const SaveBitbucketProviderCompose = ({
+	composeId,
+	onDirtyChange,
+}: Props) => {
 	const { data: bitbucketProviders } =
 		api.bitbucket.bitbucketProviders.useQuery();
 	const { data, refetch } = api.compose.one.useQuery({ composeId });
@@ -148,6 +157,41 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 		}
 	}, [form.reset, data?.composeId, form]);
 
+	const selectedRepo = repositories?.find(
+		(repo) =>
+			(repository?.slug
+				? repo.slug === repository.slug
+				: repo.name === repository?.repo) &&
+			repo.owner.username === repository?.owner,
+	);
+
+	useProviderAutoSelect({
+		isReady: Boolean(data),
+		resetKey: data?.composeId,
+		providers: bitbucketProviders,
+		getProviderId: (provider) => provider.bitbucketId,
+		getCurrentProviderId: () => form.getValues("bitbucketId"),
+		onSelectProvider: (nextId) => {
+			form.setValue("bitbucketId", nextId, { shouldDirty: false });
+		},
+		branches,
+		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
+		repositoryKey:
+			repository?.owner && (repository?.slug || repository?.repo) && bitbucketId
+				? `${bitbucketId}:${repository.owner}/${repository.slug || repository.repo}`
+				: "",
+		getCurrentBranch: () => form.getValues("branch"),
+		defaultBranch: selectedRepo?.defaultBranch,
+		onSelectBranch: (nextBranch) => {
+			form.setValue("branch", nextBranch, { shouldDirty: false });
+		},
+	});
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
 	const onSubmit = async (data: BitbucketProvider) => {
 		await mutateAsync({
 			bitbucketBranch: data.branch,
@@ -163,6 +207,7 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
+				form.reset(data);
 				await refetch();
 			})
 			.catch(() => {
@@ -193,12 +238,16 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 												return;
 											}
 											field.onChange(value);
-											form.setValue("repository", {
-												owner: "",
-												repo: "",
-												slug: "",
-											});
-											form.setValue("branch", "");
+											form.setValue(
+												"repository",
+												{
+													owner: "",
+													repo: "",
+													slug: "",
+												},
+												{ shouldDirty: true },
+											);
+											form.setValue("branch", "", { shouldDirty: true });
 										}}
 										value={field.value}
 									>
@@ -292,12 +341,18 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 																value={`${repo.owner.username}/${repo.name}`}
 																key={repo.url}
 																onSelect={() => {
-																	form.setValue("repository", {
-																		owner: repo.owner.username as string,
-																		repo: repo.name,
-																		slug: repo.slug,
+																	form.setValue(
+																		"repository",
+																		{
+																			owner: repo.owner.username as string,
+																			repo: repo.name,
+																			slug: repo.slug,
+																		},
+																		{ shouldDirty: true },
+																	);
+																	form.setValue("branch", "", {
+																		shouldDirty: true,
 																	});
-																	form.setValue("branch", "");
 																}}
 															>
 																<span className="flex min-w-0 items-center gap-2">
@@ -385,7 +440,9 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 																value={branch.name}
 																key={branch.commit.sha}
 																onSelect={() => {
-																	form.setValue("branch", branch.name);
+																	form.setValue("branch", branch.name, {
+																		shouldDirty: true,
+																	});
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
@@ -457,7 +514,9 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 													onClick={() => {
 														const newPaths = [...(field.value || [])];
 														newPaths.splice(index, 1);
-														form.setValue("watchPaths", newPaths);
+														form.setValue("watchPaths", newPaths, {
+															shouldDirty: true,
+														});
 													}}
 												>
 													<X className="ml-1 size-3 cursor-pointer" />
@@ -476,7 +535,9 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 														const value = input.value.trim();
 														if (value) {
 															const newPaths = [...(field.value || []), value];
-															form.setValue("watchPaths", newPaths);
+															form.setValue("watchPaths", newPaths, {
+																shouldDirty: true,
+															});
 															input.value = "";
 														}
 													}
@@ -492,7 +553,9 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 													const value = input.value.trim();
 													if (value) {
 														const newPaths = [...(field.value || []), value];
-														form.setValue("watchPaths", newPaths);
+														form.setValue("watchPaths", newPaths, {
+															shouldDirty: true,
+														});
 														input.value = "";
 													}
 												}}
@@ -521,15 +584,10 @@ export const SaveBitbucketProviderCompose = ({ composeId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingBitbucketProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
-					</div>
+					<ProviderFormFooter
+						isDirty={form.formState.isDirty}
+						isLoading={isSavingBitbucketProvider}
+					/>
 				</form>
 			</Form>
 		</div>

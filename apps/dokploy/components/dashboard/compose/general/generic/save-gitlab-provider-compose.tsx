@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { GitlabIcon } from "@/components/icons/data-tools-icons";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,10 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+	useProviderAutoSelect,
+	useUnsavedChangesWarning,
+} from "@/hooks/use-provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 
@@ -72,9 +77,13 @@ type GitlabProvider = z.infer<typeof GitlabProviderSchema>;
 
 interface Props {
 	composeId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
+export const SaveGitlabProviderCompose = ({
+	composeId,
+	onDirtyChange,
+}: Props) => {
 	const { data: gitlabProviders } = api.gitlab.gitlabProviders.useQuery();
 	const { data, refetch } = api.compose.one.useQuery({ composeId });
 
@@ -158,6 +167,37 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 		}
 	}, [form.reset, data?.composeId, form]);
 
+	const selectedRepo = repositories?.find(
+		(repo) => repo.url === repository?.gitlabPathNamespace,
+	);
+
+	useProviderAutoSelect({
+		isReady: Boolean(data),
+		resetKey: data?.composeId,
+		providers: gitlabProviders,
+		getProviderId: (provider) => provider.gitlabId,
+		getCurrentProviderId: () => form.getValues("gitlabId"),
+		onSelectProvider: (nextId) => {
+			form.setValue("gitlabId", nextId, { shouldDirty: false });
+		},
+		branches,
+		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
+		repositoryKey:
+			repository?.owner && repository?.repo && gitlabId
+				? `${gitlabId}:${repository.owner}/${repository.repo}`
+				: "",
+		getCurrentBranch: () => form.getValues("branch"),
+		defaultBranch: selectedRepo?.defaultBranch,
+		onSelectBranch: (nextBranch) => {
+			form.setValue("branch", nextBranch, { shouldDirty: false });
+		},
+	});
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
 	const onSubmit = async (data: GitlabProvider) => {
 		await mutateAsync({
 			gitlabBranch: data.branch,
@@ -174,6 +214,7 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
+				form.reset(data);
 				await refetch();
 			})
 			.catch(() => {
@@ -202,13 +243,17 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 												return;
 											}
 											field.onChange(value);
-											form.setValue("repository", {
-												owner: "",
-												repo: "",
-												gitlabPathNamespace: "",
-												id: null,
-											});
-											form.setValue("branch", "");
+											form.setValue(
+												"repository",
+												{
+													owner: "",
+													repo: "",
+													gitlabPathNamespace: "",
+													id: null,
+												},
+												{ shouldDirty: true },
+											);
+											form.setValue("branch", "", { shouldDirty: true });
 										}}
 										value={field.value}
 									>
@@ -305,13 +350,19 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 																	value={repo.url}
 																	key={repo.url}
 																	onSelect={() => {
-																		form.setValue("repository", {
-																			owner: repo.owner.username as string,
-																			repo: repo.name,
-																			id: repo.id,
-																			gitlabPathNamespace: repo.url,
+																		form.setValue(
+																			"repository",
+																			{
+																				owner: repo.owner.username as string,
+																				repo: repo.name,
+																				id: repo.id,
+																				gitlabPathNamespace: repo.url,
+																			},
+																			{ shouldDirty: true },
+																		);
+																		form.setValue("branch", "", {
+																			shouldDirty: true,
 																		});
-																		form.setValue("branch", "");
 																	}}
 																>
 																	<span className="flex min-w-0 items-center gap-2">
@@ -402,7 +453,9 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 																value={branch.name}
 																key={branch.commit.id}
 																onSelect={() => {
-																	form.setValue("branch", branch.name);
+																	form.setValue("branch", branch.name, {
+																		shouldDirty: true,
+																	});
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
@@ -474,7 +527,9 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													onClick={() => {
 														const newPaths = [...(field.value || [])];
 														newPaths.splice(index, 1);
-														form.setValue("watchPaths", newPaths);
+														form.setValue("watchPaths", newPaths, {
+															shouldDirty: true,
+														});
 													}}
 												>
 													<X className="ml-1 size-3 cursor-pointer" />
@@ -493,7 +548,9 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 														const value = input.value.trim();
 														if (value) {
 															const newPaths = [...(field.value || []), value];
-															form.setValue("watchPaths", newPaths);
+															form.setValue("watchPaths", newPaths, {
+																shouldDirty: true,
+															});
 															input.value = "";
 														}
 													}
@@ -509,7 +566,9 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													const value = input.value.trim();
 													if (value) {
 														const newPaths = [...(field.value || []), value];
-														form.setValue("watchPaths", newPaths);
+														form.setValue("watchPaths", newPaths, {
+															shouldDirty: true,
+														});
 														input.value = "";
 													}
 												}}
@@ -538,15 +597,10 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGitlabProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
-					</div>
+					<ProviderFormFooter
+						isDirty={form.formState.isDirty}
+						isLoading={isSavingGitlabProvider}
+					/>
 				</form>
 			</Form>
 		</div>

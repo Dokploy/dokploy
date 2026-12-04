@@ -12,11 +12,13 @@ import {
 	FormItem,
 	FormMessage,
 } from "@/components/ui/form";
+import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
 import { api } from "@/utils/api";
 import { validateAndFormatYAML } from "../../application/advanced/traefik/update-traefik-config";
 
 interface Props {
 	composeId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const AddComposeFile = z.object({
@@ -25,7 +27,7 @@ const AddComposeFile = z.object({
 
 type AddComposeFile = z.infer<typeof AddComposeFile>;
 
-export const ComposeFileEditor = ({ composeId }: Props) => {
+export const ComposeFileEditor = ({ composeId, onDirtyChange }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canUpdate = permissions?.service.create ?? false;
 	const utils = api.useUtils();
@@ -61,6 +63,11 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 			setHasUnsavedChanges(composeFile !== data.composeFile);
 		}
 	}, [composeFile, data?.composeFile]);
+
+	useUnsavedChangesWarning({
+		isDirty: hasUnsavedChanges,
+		onDirtyChange,
+	});
 
 	const onSubmit = async (data: AddComposeFile) => {
 		const { valid, error } = validateAndFormatYAML(data.composeFile);

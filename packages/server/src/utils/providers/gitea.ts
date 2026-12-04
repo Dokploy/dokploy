@@ -318,6 +318,7 @@ export const getGiteaRepositories = async (giteaId?: string) => {
 			id: repo.id,
 			name: repo.name,
 			url: repo.full_name,
+			defaultBranch: (repo.default_branch as string | undefined) || undefined,
 			owner: {
 				username: repo.owner.login,
 			},

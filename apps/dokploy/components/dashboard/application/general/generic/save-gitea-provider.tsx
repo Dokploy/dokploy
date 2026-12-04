@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { GiteaIcon } from "@/components/icons/data-tools-icons";
 import { AlertBlock } from "@/components/shared/alert-block";
+import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +47,10 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+	useProviderAutoSelect,
+	useUnsavedChangesWarning,
+} from "@/hooks/use-provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 
@@ -53,6 +58,7 @@ interface GiteaRepository {
 	name: string;
 	url: string;
 	id: number;
+	defaultBranch?: string;
 	owner: {
 		username: string;
 	};
@@ -86,9 +92,10 @@ type GiteaProvider = z.infer<typeof GiteaProviderSchema>;
 
 interface Props {
 	applicationId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveGiteaProvider = ({ applicationId }: Props) => {
+export const SaveGiteaProvider = ({ applicationId, onDirtyChange }: Props) => {
 	const { data: giteaProviders } = api.gitea.giteaProviders.useQuery();
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
@@ -164,19 +171,53 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 		}
 	}, [form.reset, data?.applicationId, form]);
 
-	const onSubmit = async (data: GiteaProvider) => {
+	const selectedRepo = repositories?.find(
+		(repo: GiteaRepository) =>
+			repo.name === repository?.repo &&
+			repo.owner.username === repository?.owner,
+	);
+
+	useProviderAutoSelect({
+		isReady: Boolean(data),
+		resetKey: data?.applicationId,
+		providers: giteaProviders,
+		getProviderId: (provider) => provider.giteaId,
+		getCurrentProviderId: () => form.getValues("giteaId"),
+		onSelectProvider: (nextId) => {
+			form.setValue("giteaId", nextId, { shouldDirty: false });
+		},
+		branches,
+		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
+		repositoryKey:
+			repository?.owner && repository?.repo && giteaId
+				? `${giteaId}:${repository.owner}/${repository.repo}`
+				: "",
+		getCurrentBranch: () => form.getValues("branch"),
+		defaultBranch: selectedRepo?.defaultBranch,
+		onSelectBranch: (nextBranch) => {
+			form.setValue("branch", nextBranch, { shouldDirty: false });
+		},
+	});
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
+	const onSubmit = async (values: GiteaProvider) => {
 		await mutateAsync({
-			giteaBranch: data.branch,
-			giteaRepository: data.repository.repo,
-			giteaOwner: data.repository.owner,
-			giteaBuildPath: data.buildPath,
-			giteaId: data.giteaId,
+			giteaBranch: values.branch,
+			giteaRepository: values.repository.repo,
+			giteaOwner: values.repository.owner,
+			giteaBuildPath: values.buildPath,
+			giteaId: values.giteaId,
 			applicationId,
-			watchPaths: data.watchPaths,
-			enableSubmodules: data.enableSubmodules || false,
+			watchPaths: values.watchPaths,
+			enableSubmodules: values.enableSubmodules || false,
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
+				form.reset(values);
 				await refetch();
 			})
 			.catch(() => {
@@ -205,11 +246,15 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 												return;
 											}
 											field.onChange(value);
-											form.setValue("repository", {
-												owner: "",
-												repo: "",
-											});
-											form.setValue("branch", "");
+											form.setValue(
+												"repository",
+												{
+													owner: "",
+													repo: "",
+												},
+												{ shouldDirty: true },
+											);
+											form.setValue("branch", "", { shouldDirty: true });
 										}}
 										value={field.value}
 									>
@@ -310,11 +355,17 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																	value={`${repo.owner.username}/${repo.name}`}
 																	key={repo.url}
 																	onSelect={() => {
-																		form.setValue("repository", {
-																			owner: repo.owner.username as string,
-																			repo: repo.name,
+																		form.setValue(
+																			"repository",
+																			{
+																				owner: repo.owner.username as string,
+																				repo: repo.name,
+																			},
+																			{ shouldDirty: true },
+																		);
+																		form.setValue("branch", "", {
+																			shouldDirty: true,
 																		});
-																		form.setValue("branch", "");
 																	}}
 																>
 																	<span className="flex min-w-0 items-center gap-2">
@@ -410,7 +461,9 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 																value={branch.name}
 																key={branch.commit.id}
 																onSelect={() => {
-																	form.setValue("branch", branch.name);
+																	form.setValue("branch", branch.name, {
+																		shouldDirty: true,
+																	});
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
@@ -547,15 +600,10 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGiteaProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
-					</div>
+					<ProviderFormFooter
+						isDirty={form.formState.isDirty}
+						isLoading={isSavingGiteaProvider}
+					/>
 				</form>
 			</Form>
 		</div>

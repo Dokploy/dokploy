@@ -8,6 +8,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GitIcon } from "@/components/icons/data-tools-icons";
+import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
 import { api } from "@/utils/api";
 
 const GitProviderSchema = z.object({
@@ -55,9 +57,10 @@ type GitProvider = z.infer<typeof GitProviderSchema>;
 
 interface Props {
 	applicationId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveGitProvider = ({ applicationId }: Props) => {
+export const SaveGitProvider = ({ applicationId, onDirtyChange }: Props) => {
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 	const { data: sshKeys } = api.sshKey.allForApps.useQuery();
 	const router = useRouter();
@@ -88,7 +91,12 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form.reset, data, form]);
+	}, [form.reset, data?.applicationId, form]);
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
 
 	const onSubmit = async (values: GitProvider) => {
 		await mutateAsync({
@@ -102,6 +110,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Git Provider Saved");
+				form.reset(values);
 				await refetch();
 			})
 			.catch(() => {
@@ -249,7 +258,9 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 												onClick={() => {
 													const newPaths = [...(field.value || [])];
 													newPaths.splice(index, 1);
-													form.setValue("watchPaths", newPaths);
+													form.setValue("watchPaths", newPaths, {
+														shouldDirty: true,
+													});
 												}}
 											>
 												<X className="ml-1 size-3 cursor-pointer" />
@@ -268,7 +279,9 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 													const value = input.value.trim();
 													if (value) {
 														const newPaths = [...(field.value || []), value];
-														form.setValue("watchPaths", newPaths);
+														form.setValue("watchPaths", newPaths, {
+															shouldDirty: true,
+														});
 														input.value = "";
 													}
 												}
@@ -284,7 +297,9 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 												const value = input.value.trim();
 												if (value) {
 													const newPaths = [...(field.value || []), value];
-													form.setValue("watchPaths", newPaths);
+													form.setValue("watchPaths", newPaths, {
+														shouldDirty: true,
+													});
 													input.value = "";
 												}
 											}}
@@ -315,11 +330,10 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					/>
 				</div>
 
-				<div className="flex flex-row justify-end">
-					<Button type="submit" className="w-fit" isLoading={isPending}>
-						Save
-					</Button>
-				</div>
+				<ProviderFormFooter
+					isDirty={form.formState.isDirty}
+					isLoading={isPending}
+				/>
 			</form>
 		</Form>
 	);

@@ -206,6 +206,7 @@ export const getGitlabRepositories = async (gitlabId?: string) => {
 			id: repo.id,
 			name: repo.name,
 			url: repo.path_with_namespace,
+			defaultBranch: (repo.default_branch as string | undefined) || undefined,
 			owner: {
 				username: repo.namespace.path,
 			},
@@ -216,6 +217,7 @@ export const getGitlabRepositories = async (gitlabId?: string) => {
 		id: number;
 		name: string;
 		url: string;
+		defaultBranch?: string;
 		owner: {
 			username: string;
 		};
