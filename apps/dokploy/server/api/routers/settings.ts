@@ -26,6 +26,7 @@ import {
 	getUpdateData,
 	getWebServerSettings,
 	IS_CLOUD,
+	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
 	PANEL_PORT_RECOVERY_COMMAND,
@@ -63,7 +64,6 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { checkPermission } from "@dokploy/server/services/permission";
-import { generateOpenApiDocument } from "@dokploy/trpc-openapi";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { scheduledJobs, scheduleJob } from "node-schedule";
@@ -807,6 +807,7 @@ export const settingsRouter = createTRPCRouter({
 		async ({ ctx }): Promise<unknown> => {
 			const protocol = ctx.req.headers["x-forwarded-proto"];
 			const url = `${protocol}://${ctx.req.headers.host}/api`;
+			const { generateOpenApiDocument } = await import("@dokploy/trpc-openapi");
 			const openApiDocument = generateOpenApiDocument(appRouter, {
 				title: "tRPC OpenAPI",
 				version: packageInfo.version,
@@ -1090,6 +1091,9 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	isAdminPresent: publicProcedure.query(async () => {
+		return await isAdminPresent();
 	}),
 	getPostHogConfig: publicProcedure.query(() => {
 		const key = getPostHogKey();
