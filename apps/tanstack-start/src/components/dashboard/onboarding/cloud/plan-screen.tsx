@@ -1,4 +1,5 @@
 import { loadStripe } from "@stripe/stripe-js";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
 	ArrowDownUp,
@@ -146,6 +147,7 @@ const OptionCard = ({
 
 export const PlanScreen = () => {
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { data: status } = api.project.onboardingStatus.useQuery();
 	const canManageBilling = status?.canManageBilling === true;
 	const isOwner = status?.isOwner === true;
@@ -246,6 +248,7 @@ export const PlanScreen = () => {
 	const signOut = async () => {
 		await authClient.signOut();
 		resetPostHog();
+		queryClient.clear();
 		await navigate({ to: "/" });
 	};
 

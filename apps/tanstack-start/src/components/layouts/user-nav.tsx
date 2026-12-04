@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronsUpDown } from "lucide-react";
 import { resetPostHog } from "~/components/shared/analytics";
@@ -21,6 +22,7 @@ const _AUTO_CHECK_UPDATES_INTERVAL_MINUTES = 7;
 
 export const UserNav = () => {
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { data } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
@@ -150,10 +152,10 @@ export const UserNav = () => {
 				<DropdownMenuItem
 					className="cursor-pointer"
 					onClick={async () => {
-						await authClient.signOut().then(() => {
-							resetPostHog();
-							navigate({ to: "/" });
-						});
+						await authClient.signOut();
+						resetPostHog();
+						queryClient.clear();
+						await navigate({ to: "/" });
 						// await mutateAsync().then(() => {
 						// 	router.push("/");
 						// });

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -30,6 +31,7 @@ const errorMessage = (error: unknown, fallback: string) =>
 
 export const DeleteAccount = () => {
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	const [step, setStep] = useState<"request" | "confirm">("request");
 	const [password, setPassword] = useState("");
@@ -73,6 +75,7 @@ export const DeleteAccount = () => {
 			await deleteAccount.mutateAsync({ code });
 			toast.success("Your account has been deleted");
 			await authClient.signOut().catch(() => undefined);
+			queryClient.clear();
 			navigate({ to: "/" });
 		} catch (error) {
 			toast.error(errorMessage(error, "Error deleting account"));
