@@ -30,6 +30,7 @@ export const getBuildComposeCommand = async (rawCompose: ComposeNested) => {
 		? getCreateEnvFileCommand(compose)
 		: "";
 	const exportEnvCommand = getExportEnvCommand(compose);
+	const dockerEnv = `env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand}`;
 
 	const newCompose = await writeDomainsToCompose(compose, domains);
 	const logContent = `
@@ -62,8 +63,8 @@ Compose Type: ${composeType} ✅`;
 		cd ${quote([projectPath])};
 
 		${compose.isolatedDeployment ? `docker network inspect ${compose.appName} >/dev/null 2>&1 || docker network create ${compose.composeType === "stack" ? "--driver overlay" : ""} --attachable ${compose.appName}` : ""}
-		env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${command.split(" ").join(" ")} 2>&1 || { echo "Error: ❌ Docker command failed"; exit 1; }
-		${getStackForceUpdateCommand(compose)}
+		${dockerEnv} docker ${command.split(" ").join(" ")} 2>&1 || { echo "Error: ❌ Docker command failed"; exit 1; }
+		${getStackForceUpdateCommand(compose, dockerEnv)}
 		${compose.isolatedDeployment ? `docker network connect ${compose.appName} $(docker ps --filter "name=dokploy-traefik" -q) >/dev/null 2>&1` : ""}
 		${compose.isolatedDeployment ? "" : getDokployNetworkConflictCommand(compose.appName)}
 
@@ -185,14 +186,22 @@ export const createCommand = (
 // `docker stack deploy` is a no-op when the service spec is unchanged, so
 // changes outside the spec (bind-mounted config files, a re-pushed pinned tag)
 // would never reach the running tasks. A forced update rolls every service.
+// It runs inside the deploy script's `{ ... } || { ... }` group, where `set -e`
+// is off, so each failure has to exit explicitly. `dockerEnv` is the same
+// environment the deploy itself ran with (DOCKER_CONFIG included), so
+// --with-registry-auth sends the same credentials.
 export const getStackForceUpdateCommand = (
 	compose: Pick<ComposeNested, "composeType" | "appName" | "command">,
+	dockerEnv: string,
 ) => {
 	if (compose.composeType !== "stack" || compose.command) {
 		return "";
 	}
 	const stackName = quote([compose.appName]);
-	return `docker stack services --format '{{.Name}}' ${stackName} | xargs -r -n1 docker service update --force --with-registry-auth >/dev/null`;
+	return `stack_services=$(${dockerEnv} docker stack services --format '{{.Name}}' ${stackName}) || { echo "Error: ❌ Could not list the stack services"; exit 1; }
+		for stack_service in $stack_services; do
+			${dockerEnv} docker service update --force --with-registry-auth "$stack_service" >/dev/null || { echo "Error: ❌ Failed to restart service $stack_service"; exit 1; }
+		done`;
 };
 
 export type DeployedComposeConfig = {
