@@ -190,17 +190,25 @@ export const createCommand = (
 // is off, so each failure has to exit explicitly. `dockerEnv` is the same
 // environment the deploy itself ran with (DOCKER_CONFIG included), so
 // --with-registry-auth sends the same credentials.
+// `docker service update` waits until the service converges, which never happens
+// when no node can place a task, so each update gets a time limit. It is enforced
+// with SIGKILL: on SIGTERM the docker CLI exits 0 ("continuing in background"),
+// and BusyBox `timeout` passes that status through instead of failing.
+export const STACK_SERVICE_UPDATE_TIMEOUT_SECONDS = 15 * 60;
+
 export const getStackForceUpdateCommand = (
 	compose: Pick<ComposeNested, "composeType" | "appName" | "command">,
 	dockerEnv: string,
+	timeoutSeconds = STACK_SERVICE_UPDATE_TIMEOUT_SECONDS,
 ) => {
 	if (compose.composeType !== "stack" || compose.command) {
 		return "";
 	}
 	const stackName = quote([compose.appName]);
+	const minutes = Math.max(1, Math.round(timeoutSeconds / 60));
 	return `stack_services=$(${dockerEnv} docker stack services --format '{{.Name}}' ${stackName}) || { echo "Error: ❌ Could not list the stack services"; exit 1; }
 		for stack_service in $stack_services; do
-			${dockerEnv} docker service update --force --with-registry-auth "$stack_service" >/dev/null || { echo "Error: ❌ Failed to restart service $stack_service"; exit 1; }
+			timeout -s KILL ${timeoutSeconds} ${dockerEnv} docker service update --force --with-registry-auth "$stack_service" >/dev/null || { echo "Error: ❌ Failed to restart service $stack_service (or it did not converge within ${minutes} min)"; exit 1; }
 		done`;
 };
 

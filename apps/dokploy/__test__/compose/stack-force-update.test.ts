@@ -38,7 +38,13 @@ afterEach(() => {
 
 // Runs the generated command the way the deploy script does: inside a group on the
 // left of `||`, where bash ignores `set -e`.
-const runInDeployGroup = (failingService?: string) => {
+const runInDeployGroup = (
+	failingService?: string,
+	{
+		hangingService,
+		timeoutSeconds,
+	}: { hangingService?: string; timeoutSeconds?: number } = {},
+) => {
 	shimDir = mkdtempSync(join(tmpdir(), "stack-force-update-"));
 	const log = join(shimDir, "calls.log");
 	const docker = join(shimDir, "docker");
@@ -48,13 +54,14 @@ const runInDeployGroup = (failingService?: string) => {
 echo "DOCKER_CONFIG=$DOCKER_CONFIG $*" >> "${toBashPath(log)}"
 if [ "$1" = "stack" ]; then printf 'my-stack_web\\nmy-stack_worker\\n'; exit 0; fi
 if [ "$1 $2" = "service update" ] && [ "\${@: -1}" = "${failingService ?? ""}" ]; then exit 1; fi
+if [ "$1 $2" = "service update" ] && [ "\${@: -1}" = "${hangingService ?? ""}" ]; then sleep 30; fi
 exit 0
 `,
 	);
 	chmodSync(docker, 0o755);
 	const script = `set -e
 {
-	${getStackForceUpdateCommand(base, dockerEnv)}
+	${getStackForceUpdateCommand(base, dockerEnv, timeoutSeconds)}
 	echo "Docker Compose Deployed: ✅"
 } || {
 	echo "Error: ❌ Script execution failed"
@@ -81,7 +88,7 @@ describe("stack force update", () => {
 			`${dockerEnv} docker stack services --format '{{.Name}}' my-stack`,
 		);
 		expect(cmd).toContain(
-			`${dockerEnv} docker service update --force --with-registry-auth "$stack_service"`,
+			`timeout -s KILL 900 ${dockerEnv} docker service update --force --with-registry-auth "$stack_service"`,
 		);
 	});
 
@@ -137,5 +144,19 @@ describe("stack force update", () => {
 		expect(status).not.toBe(0);
 		expect(stdout).toContain("Failed to restart service my-stack_web");
 		expect(stdout).not.toContain("Docker Compose Deployed");
+	});
+
+	it("fails the deployment instead of waiting forever on a service that never converges", () => {
+		const started = Date.now();
+		const { status, stdout, calls } = runInDeployGroup(undefined, {
+			hangingService: "my-stack_web",
+			timeoutSeconds: 1,
+		});
+
+		expect(Date.now() - started).toBeLessThan(15_000);
+		expect(status).not.toBe(0);
+		expect(stdout).toContain("did not converge within 1 min");
+		expect(stdout).not.toContain("Docker Compose Deployed");
+		expect(calls).not.toContain("my-stack_worker");
 	});
 });
