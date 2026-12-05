@@ -1,4 +1,9 @@
-import { findUserById, IS_CLOUD } from "@dokploy/server";
+import {
+	findUserById,
+	hasCloudServers,
+	hasServers,
+	IS_CLOUD,
+} from "@dokploy/server";
 import { getOrganizationOwnerId } from "@dokploy/server/services/proprietary/sso";
 import Stripe from "stripe";
 import {
@@ -15,6 +20,11 @@ export const getStripeClient = () =>
 	new Stripe(process.env.STRIPE_SECRET_KEY!, {
 		apiVersion: "2024-09-30.acacia",
 	});
+
+export const CLOUD_SERVER_METADATA_TYPE = "cloud_server";
+
+export const isCloudServerSubscription = (subscription: Stripe.Subscription) =>
+	subscription.metadata?.type === CLOUD_SERVER_METADATA_TYPE;
 
 export const planFromPriceIds = (priceIds: string[]): BillingPlan | null => {
 	if (
@@ -48,14 +58,20 @@ export const getCurrentPlanForUser = async (
 	if (!owner?.stripeCustomerId) return null;
 
 	const stripe = getStripeClient();
-	const subscriptions = await stripe.subscriptions.list({
-		customer: owner.stripeCustomerId,
-		status: "all",
-		expand: ["data.items.data.price"],
-	});
+	// Every cloud server is one more subscription, so the plan can be far beyond the first page.
+	const subscriptions = await stripe.subscriptions
+		.list({
+			customer: owner.stripeCustomerId,
+			status: "all",
+			limit: 100,
+			expand: ["data.items.data.price"],
+		})
+		.autoPagingToArray({ limit: 1000 });
 
-	const relevantSubs = subscriptions.data.filter(
-		(sub) => sub.status === "active" || sub.status === "trialing",
+	const relevantSubs = subscriptions.filter(
+		(sub) =>
+			!isCloudServerSubscription(sub) &&
+			(sub.status === "active" || sub.status === "trialing"),
 	);
 	if (relevantSubs.length === 0) return null;
 
@@ -77,7 +93,14 @@ export const getCurrentPlan = async (
 	return getCurrentPlanForUser(ownerId);
 };
 
-export const TRIAL_DURATION_DAYS = 7;
+// Checkout reuses the owner's customer, so any of these would keep billing
+// alongside the new subscription.
+export const LIVE_SUBSCRIPTION_STATUSES: Stripe.Subscription.Status[] = [
+	"active",
+	"trialing",
+	"past_due",
+];
+
 export type TrialTier = "hobby" | "startup";
 export const TRIAL_SERVER_LIMITS: Record<TrialTier, number> = {
 	hobby: 1,
@@ -91,10 +114,22 @@ export interface BillingStatus {
 	trialDaysRemaining: number | null;
 	hasUsedTrial: boolean;
 	hasActiveAccess: boolean;
+	hasPaymentIssue: boolean;
 	hasPaymentMethod: boolean;
 	isAnnual: boolean;
 	isEnterpriseCloud: boolean;
 }
+
+export const hasPlanAccess = async (
+	ownerId: string,
+	organizationId: string,
+) => {
+	if (!IS_CLOUD) return true;
+	const owner = await findUserById(ownerId);
+	if (owner.stripeSubscriptionId || owner.isEnterpriseCloud) return true;
+	if (await hasServers(organizationId)) return true;
+	return hasCloudServers(organizationId);
+};
 
 export const getBillingStatus = async (
 	userId: string,
@@ -107,6 +142,7 @@ export const getBillingStatus = async (
 			trialDaysRemaining: null,
 			hasUsedTrial: false,
 			hasActiveAccess: true,
+			hasPaymentIssue: false,
 			hasPaymentMethod: true,
 			isAnnual: false,
 			isEnterpriseCloud: false,
@@ -122,6 +158,7 @@ export const getBillingStatus = async (
 			trialDaysRemaining: null,
 			hasUsedTrial: false,
 			hasActiveAccess: false,
+			hasPaymentIssue: false,
 			hasPaymentMethod: false,
 			isAnnual: false,
 			isEnterpriseCloud: owner?.isEnterpriseCloud ?? false,
@@ -129,11 +166,17 @@ export const getBillingStatus = async (
 	}
 
 	const stripe = getStripeClient();
-	const subscriptions = await stripe.subscriptions.list({
-		customer: owner.stripeCustomerId,
-		status: "all",
-		expand: ["data.items.data.price", "data.customer"],
-	});
+	const allSubscriptions = await stripe.subscriptions
+		.list({
+			customer: owner.stripeCustomerId,
+			status: "all",
+			limit: 100,
+			expand: ["data.items.data.price", "data.customer"],
+		})
+		.autoPagingToArray({ limit: 1000 });
+	const subscriptions = {
+		data: allSubscriptions.filter((sub) => !isCloudServerSubscription(sub)),
+	};
 
 	const relevantSubs = subscriptions.data.filter(
 		(sub) => sub.status === "active" || sub.status === "trialing",
@@ -173,6 +216,9 @@ export const getBillingStatus = async (
 		hasPaymentMethod,
 		hasUsedTrial: subscriptions.data.length > 0,
 		hasActiveAccess: plan !== null || !!trialingSub,
+		hasPaymentIssue:
+			plan === null &&
+			subscriptions.data.some((sub) => sub.status === "past_due"),
 		isAnnual,
 		isEnterpriseCloud: owner.isEnterpriseCloud,
 	};

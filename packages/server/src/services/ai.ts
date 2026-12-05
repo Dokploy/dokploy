@@ -3,7 +3,6 @@ import { ai, organization } from "@dokploy/server/db/schema";
 import { aiCustomProviderSchema } from "@dokploy/server/db/schema/ai";
 import { selectAIProvider } from "@dokploy/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
-import { generateText, Output } from "ai";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
@@ -17,8 +16,25 @@ export const maskAiApiKey = <T extends { apiKey: string }>(settings: T): T => ({
 	apiKey: AI_SECRET_MASK,
 });
 
-export const mergeAiApiKey = (incoming: string, existing: string): string =>
-	incoming === AI_SECRET_MASK ? existing : incoming;
+export const resolveAiUpdateApiKey = (
+	incoming: { apiKey?: string; apiUrl?: string },
+	existing: { apiKey: string; apiUrl: string },
+): string | undefined => {
+	const keepsStoredKey =
+		incoming.apiKey === undefined || incoming.apiKey === AI_SECRET_MASK;
+	if (!keepsStoredKey) return incoming.apiKey;
+
+	const urlChanged =
+		incoming.apiUrl !== undefined &&
+		normalizeApiUrl(incoming.apiUrl) !== normalizeApiUrl(existing.apiUrl);
+	if (urlChanged && existing.apiKey) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Changing the API URL requires entering the API key again",
+		});
+	}
+	return incoming.apiKey === undefined ? undefined : existing.apiKey;
+};
 
 interface SuggestionItem {
 	id: string;
@@ -208,7 +224,8 @@ export const suggestVariants = async ({
 			});
 		}
 
-		const provider = selectAIProvider(aiSettings);
+		const provider = await selectAIProvider(aiSettings);
+		const { generateText, Output } = await import("ai");
 		const model = provider(aiSettings.model);
 
 		let ip = "";

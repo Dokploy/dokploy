@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
 	findDestinationRow: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/sensitive-action", () => ({
+	isSensitiveActionAllowed: vi.fn(async () => true),
+	SENSITIVE_VERIFICATION_REQUIRED: "SENSITIVE_VERIFICATION_REQUIRED",
+}));
+
 vi.mock("@dokploy/server/db", () => ({
 	db: { query: { destinations: { findFirst: mocks.findDestinationRow } } },
 }));
@@ -73,6 +78,12 @@ const caller = backupRouter.createCaller({
 	user: { id: "user-1", email: "user@example.com", role: "owner" },
 } as Parameters<typeof backupRouter.createCaller>[0]);
 
+const callerAs = (role: string) =>
+	backupRouter.createCaller({
+		session: { activeOrganizationId: "org-a" },
+		user: { id: "user-1", email: "user@example.com", role },
+	} as Parameters<typeof backupRouter.createCaller>[0]);
+
 const ownDestination = { destinationId: "dest-a", organizationId: "org-a" };
 const foreignDestination = { destinationId: "dest-b", organizationId: "org-b" };
 
@@ -122,7 +133,11 @@ describe("backup endpoints scope destinations to the active organization", () =>
 			databaseType: "postgres",
 			backupType: "database",
 		});
-		mocks.findPostgresById.mockResolvedValue({ postgresId: "pg-1" });
+		mocks.findPostgresById.mockResolvedValue({
+			postgresId: "pg-1",
+			appName: "app",
+			backups: [],
+		});
 	});
 
 	it("rejects creating a backup on a destination from another organization", async () => {
@@ -181,16 +196,103 @@ describe("backup endpoints scope destinations to the active organization", () =>
 		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
 	});
 
-	it("leaves service-less web-server schedules unscoped (maintainer decision)", async () => {
+	it("rejects a service-less web-server schedule on a foreign destination", async () => {
 		mocks.findDestinationRow.mockResolvedValue(foreignDestination);
 
-		await caller.create({
-			...createInput,
-			postgresId: undefined,
-			databaseType: "web-server",
-			destinationId: "dest-b",
+		await expect(
+			caller.create({
+				...createInput,
+				postgresId: undefined,
+				databaseType: "web-server",
+				destinationId: "dest-b",
+			}),
+		).rejects.toMatchObject({
+			message: "You don't have access to this destination.",
 		});
 
-		expect(mocks.createBackup).toHaveBeenCalledTimes(1);
+		expect(mocks.createBackup).not.toHaveBeenCalled();
+	});
+});
+
+describe("restore access by role", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.findPostgresById.mockResolvedValue({
+			postgresId: "pg-1",
+			appName: "app",
+			backups: [{ appName: "backup-a1" }],
+		});
+	});
+
+	const webServerRestore = {
+		databaseId: "",
+		databaseType: "web-server" as const,
+		backupType: "database" as const,
+		databaseName: "panel",
+		backupFile: "panel.zip",
+		destinationId: "dest-a",
+	};
+
+	for (const role of ["owner", "admin"]) {
+		it(`${role} can run a web-server restore`, async () => {
+			mocks.findDestinationRow.mockResolvedValue(ownDestination);
+			const stream =
+				await callerAs(role).restoreBackupWithLogs(webServerRestore);
+			await drain(stream);
+			expect(mocks.restoreWebServerBackup).toHaveBeenCalledTimes(1);
+		});
+	}
+
+	it("a member cannot run a web-server restore (panel wipe)", async () => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream =
+			await callerAs("member").restoreBackupWithLogs(webServerRestore);
+		await expect(drain(stream)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+		expect(mocks.restoreWebServerBackup).not.toHaveBeenCalled();
+	});
+
+	it("a member with service access can still restore its own database", async () => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+		});
+		await drain(stream);
+		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		"dokploy/server1/app/backup-a1-2024.sql.gz",
+		"old-prefix/app/backup-a1-2024.sql.gz",
+		"app/dokploy/server1/2024.sql.gz",
+		"app/backup-deleted-2024.sql.gz",
+	])("restores its own backup from %s", async (backupFile) => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile,
+		});
+		await drain(stream);
+		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		"dokploy/server1/other-app/backup-b1-2024.sql.gz",
+		"other-app/app/2024.sql.gz",
+		"app/other-app/backup-b1-2024.sql.gz",
+	])("rejects another service's backup at %s", async (backupFile) => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile,
+		});
+		const logs: string[] = [];
+		for await (const log of stream as AsyncIterable<string>) logs.push(log);
+		expect(logs).toContain(
+			"Error: Backup file does not belong to this service",
+		);
+		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
 	});
 });

@@ -27,6 +27,7 @@ export const environments = pgTable("environment", {
 	projectId: text("projectId")
 		.notNull()
 		.references(() => projects.projectId, { onDelete: "cascade" }),
+	assignedTo: text("assignedTo"),
 	isDefault: boolean("isDefault").notNull().default(false),
 });
 
@@ -66,7 +67,6 @@ export const apiUpdateEnvironment = z.object({
 	environmentId: z.string().min(1),
 	name: z.string().min(1).optional(),
 	description: z.string().optional(),
-	projectId: z.string().optional(),
 	env: z.string().optional(),
 });
 
