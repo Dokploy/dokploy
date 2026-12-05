@@ -224,7 +224,7 @@ export const ResourceTree = ({
 		`assigned to ${assigneeLabel(assignedTo ?? null, assigneeNames)}`;
 
 	return (
-		<div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto pr-1">
+		<div className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto pr-1">
 			{projects.map((project) => {
 				const defaultEnvironment =
 					project.environments.find((env) => env.isDefault) ??

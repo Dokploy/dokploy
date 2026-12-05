@@ -77,15 +77,17 @@ export const ShowOverviewDeployments = () => {
 								<TabsTrigger value="queue">Queue</TabsTrigger>
 							</TabsList>
 							{subtab === "deployments" && (
-								<div className="flex flex-wrap lg:flex-nowrap items-center gap-2 lg:ml-auto">
-									<Input
-										placeholder="Search by name, project, environment, server..."
-										value={globalFilter}
-										onChange={(e) => setGlobalFilter(e.target.value)}
-										className="max-w-xs"
-									/>
+								<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap lg:flex-nowrap sm:items-center lg:ml-auto">
+									<div className="col-span-2 sm:contents">
+										<Input
+											placeholder="Search by name, project, environment, server..."
+											value={globalFilter}
+											onChange={(e) => setGlobalFilter(e.target.value)}
+											className="sm:max-w-xs"
+										/>
+									</div>
 									<Select value={statusFilter} onValueChange={setStatusFilter}>
-										<SelectTrigger className="w-[140px]">
+										<SelectTrigger className="w-full sm:w-[140px]">
 											<SelectValue placeholder="Status" />
 										</SelectTrigger>
 										<SelectContent>
@@ -97,7 +99,7 @@ export const ShowOverviewDeployments = () => {
 										</SelectContent>
 									</Select>
 									<Select value={typeFilter} onValueChange={setTypeFilter}>
-										<SelectTrigger className="w-[140px]">
+										<SelectTrigger className="w-full sm:w-[140px]">
 											<SelectValue placeholder="Type" />
 										</SelectTrigger>
 										<SelectContent>

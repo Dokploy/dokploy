@@ -98,6 +98,7 @@ export const UpdateServer = ({
 								<Button
 									variant={updateData ? "outline" : "secondary"}
 									size="sm"
+									className="min-w-0 max-sm:px-2"
 									onClick={() => onOpenChange?.(true)}
 								>
 									<Download className="h-4 w-4 shrink-0" />
@@ -127,7 +128,7 @@ export const UpdateServer = ({
 					</TooltipProvider>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-w-lg" showCloseButton={false}>
+			<DialogContent className="sm:max-w-lg" showCloseButton={false}>
 				<div className="flex items-center gap-2 mb-8">
 					<DialogTitle className="text-2xl font-semibold mr-auto">
 						Web Server Update

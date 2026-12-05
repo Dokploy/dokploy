@@ -42,7 +42,7 @@ export const WebServer = () => {
 						</CardDescription>
 					</CardHeader> */}
 					<CardContent className="px-3 sm:px-6 space-y-6 py-6 border-t">
-						<div className="grid md:grid-cols-2 gap-4">
+						<div className="grid grid-cols-2 gap-2 sm:gap-4">
 							<ShowDokployActions />
 							<ShowTraefikActions />
 							<ShowStorageActions />

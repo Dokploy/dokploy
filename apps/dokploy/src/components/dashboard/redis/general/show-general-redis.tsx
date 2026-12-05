@@ -72,7 +72,7 @@ export const ShowGeneralRedis = ({ redisId }: Props) => {
 					<CardHeader>
 						<CardTitle className="text-xl">Deploy Settings</CardTitle>
 					</CardHeader>
-					<CardContent className="flex flex-row gap-4 flex-wrap">
+					<CardContent className="grid grid-cols-2 gap-2 sm:gap-4 lg:flex lg:flex-row lg:flex-wrap">
 						<TooltipProvider delayDuration={0}>
 							{canDeploy && (
 								<DialogAction
@@ -234,7 +234,7 @@ export const ShowGeneralRedis = ({ redisId }: Props) => {
 						>
 							<Button
 								variant="outline"
-								className="flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2"
+								className="flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2 max-sm:px-2"
 							>
 								<Tooltip>
 									<TooltipTrigger asChild>

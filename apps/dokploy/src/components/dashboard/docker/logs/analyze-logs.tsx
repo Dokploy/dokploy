@@ -89,7 +89,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9"
+					className="h-9 max-sm:w-full"
 					disabled={logs.length === 0}
 					title="Analyze logs with AI"
 				>

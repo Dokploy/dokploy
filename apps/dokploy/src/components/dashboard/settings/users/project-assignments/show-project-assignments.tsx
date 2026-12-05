@@ -106,8 +106,8 @@ export const ShowProjectAssignments = () => {
 							</div>
 						) : (
 							<>
-								<div className="flex flex-col gap-2 lg:flex-row">
-									<div className="relative flex-1">
+								<div className="grid grid-cols-2 gap-2 lg:flex lg:flex-row">
+									<div className="relative col-span-2 flex-1">
 										<Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 										<Input
 											placeholder="Search projects, environments and services..."
@@ -122,7 +122,7 @@ export const ShowProjectAssignments = () => {
 										onChange={setAssignee}
 										placeholder="All users"
 										options={ASSIGNEE_FILTERS}
-										className="lg:w-56"
+										className="col-span-2 lg:w-56"
 									/>
 									<Select value={status} onValueChange={setStatus}>
 										<SelectTrigger className="lg:w-36">

@@ -140,13 +140,13 @@ export const ShowRequests = () => {
 											</Tooltip>
 										</TooltipProvider>
 									</div>
-									<div className="flex-1 flex flex-wrap gap-4 sm:flex-nowrap">
+									<div className="flex-1 flex gap-2 sm:gap-4">
 										<Input
 											id="cron"
 											placeholder="0 0 * * *"
 											value={cronExpression || ""}
 											onChange={(e) => setCronExpression(e.target.value)}
-											className="max-w-60"
+											className="sm:max-w-60"
 											required
 										/>
 										<Button

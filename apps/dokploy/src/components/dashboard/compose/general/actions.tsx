@@ -36,7 +36,7 @@ export const ComposeActions = ({ composeId }: Props) => {
 	const { mutateAsync: stop, isPending: isStopping } =
 		api.compose.stop.useMutation();
 	return (
-		<div className="flex flex-row gap-4 w-full flex-wrap ">
+		<div className="grid w-full grid-cols-2 gap-2 sm:gap-4 lg:flex lg:flex-row lg:flex-wrap">
 			<TooltipProvider delayDuration={0} disableHoverableContent={false}>
 				{canDeploy && (
 					<DialogAction
@@ -218,14 +218,14 @@ export const ComposeActions = ({ composeId }: Props) => {
 			>
 				<Button
 					variant="outline"
-					className="flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2"
+					className="flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-offset-2 max-sm:px-2"
 				>
 					<Terminal className="size-4 mr-1" />
 					Open Terminal
 				</Button>
 			</DockerTerminalModal>
 			{canUpdateService && (
-				<div className="flex flex-row items-center gap-2 rounded-md px-4 py-2 border">
+				<div className="col-span-2 flex flex-row items-center justify-between gap-2 rounded-md border px-4 py-2 lg:justify-start">
 					<span className="text-sm font-medium">Autodeploy</span>
 					<Switch
 						aria-label="Toggle autodeploy"
