@@ -14,7 +14,11 @@ import type { MongoNested } from "../databases/mongo";
 import type { MysqlNested } from "../databases/mysql";
 import type { PostgresNested } from "../databases/postgres";
 import type { RedisNested } from "../databases/redis";
-import { execAsync, execAsyncRemote } from "../process/execAsync";
+import {
+	execAsync,
+	execAsyncRemote,
+	execFileAsync,
+} from "../process/execAsync";
 import { spawnAsync } from "../process/spawnAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
 import { normalizeSwarmHealthCheck } from "./health-check";
@@ -304,13 +308,56 @@ const parseSizeToBytes = (size: string): number => {
 	return value * (multipliers[unit] || 0);
 };
 
-export const getDockerDiskUsage = async (
+// `docker system df` sizes every image, container and volume, which can take
+// minutes and several cores on a busy host. Results are kept for a short time,
+// and callers that arrive while a scan is running share it.
+export const DOCKER_DISK_USAGE_CACHE_TTL_MS = 60_000;
+export const DOCKER_DISK_USAGE_TIMEOUT_MS = 120_000;
+
+const dockerDiskUsageCache = new Map<
+	string,
+	{ items: DockerDiskUsageItem[]; expiresAt: number }
+>();
+const dockerDiskUsageInFlight = new Map<
+	string,
+	Promise<DockerDiskUsageItem[]>
+>();
+
+export const clearDockerDiskUsageCache = (serverId?: string) => {
+	if (serverId === undefined) {
+		dockerDiskUsageCache.clear();
+		return;
+	}
+	dockerDiskUsageCache.delete(serverId);
+};
+
+const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> => {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(new Error(`docker system df timed out after ${ms} ms`)),
+			ms,
+		);
+	});
+	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
+const readDockerDiskUsage = async (
 	serverId?: string,
 ): Promise<DockerDiskUsageItem[]> => {
-	const command = "docker system df --format '{{json .}}'";
+	// Locally, run docker without a shell so the timeout kills docker itself.
 	const { stdout } = serverId
-		? await execAsyncRemote(serverId, command)
-		: await execAsync(command);
+		? await withTimeout(
+				execAsyncRemote(serverId, "docker system df --format '{{json .}}'"),
+				DOCKER_DISK_USAGE_TIMEOUT_MS,
+			)
+		: await execFileAsync(
+				"docker",
+				["system", "df", "--format", "{{json .}}"],
+				{
+					timeoutMs: DOCKER_DISK_USAGE_TIMEOUT_MS,
+				},
+			);
 
 	const lines = stdout.trim().split("\n").filter(Boolean);
 	return lines.map((line) => {
@@ -324,6 +371,33 @@ export const getDockerDiskUsage = async (
 			sizeBytes: parseSizeToBytes(data.Size),
 		};
 	});
+};
+
+export const getDockerDiskUsage = async (
+	serverId?: string,
+	options: { force?: boolean } = {},
+): Promise<DockerDiskUsageItem[]> => {
+	const key = serverId ?? "";
+
+	const inFlight = dockerDiskUsageInFlight.get(key);
+	if (inFlight) return inFlight;
+
+	const cached = dockerDiskUsageCache.get(key);
+	if (!options.force && cached && cached.expiresAt > Date.now()) {
+		return cached.items;
+	}
+
+	const scan = readDockerDiskUsage(serverId)
+		.then((items) => {
+			dockerDiskUsageCache.set(key, {
+				items,
+				expiresAt: Date.now() + DOCKER_DISK_USAGE_CACHE_TTL_MS,
+			});
+			return items;
+		})
+		.finally(() => dockerDiskUsageInFlight.delete(key));
+	dockerDiskUsageInFlight.set(key, scan);
+	return scan;
 };
 
 export interface DockerBuildCacheItem {
