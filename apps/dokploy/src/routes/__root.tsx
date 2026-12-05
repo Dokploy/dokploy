@@ -7,7 +7,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { SearchCommand } from "~/components/dashboard/search-command";
 import { Analytics } from "~/components/shared/analytics";
 import { ErrorPage } from "~/components/shared/error-page";
@@ -31,6 +31,14 @@ const NavigationProgress = () => {
 };
 
 const Providers = ({ children }: { children: ReactNode }) => {
+	const isV2 = useRouterState({
+		select: (s) => s.location.pathname.startsWith("/v2"),
+	});
+
+	useEffect(() => {
+		document.documentElement.classList.toggle("v2", isV2);
+	}, [isV2]);
+
 	return (
 		<TooltipProvider>
 			<ThemeProvider
@@ -38,6 +46,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 				defaultTheme="system"
 				enableSystem
 				disableTransitionOnChange
+				forcedTheme={isV2 ? "dark" : undefined}
 			>
 				<NavigationProgress />
 				<Analytics />

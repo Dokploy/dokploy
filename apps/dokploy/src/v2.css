@@ -1,0 +1,110 @@
+html.v2 {
+	--background: #000000;
+	--foreground: #fafafa;
+	--card: #0a0a0a;
+	--card-foreground: #fafafa;
+	--popover: #0a0a0a;
+	--popover-foreground: #fafafa;
+	--primary: #fafafa;
+	--primary-foreground: #000000;
+	--secondary: #141414;
+	--secondary-foreground: #fafafa;
+	--muted: #111111;
+	--muted-foreground: #a1a1a1;
+	--accent: #141414;
+	--accent-foreground: #fafafa;
+	--destructive: #fb2c36;
+	--border: #262626;
+	--input: #262626;
+	--ring: #525252;
+	--radius: 0px;
+	--overlay: rgba(0, 0, 0, 0.7);
+	--sidebar: #000000;
+	--sidebar-foreground: #fafafa;
+	--sidebar-border: #1a1a1a;
+	--sidebar-accent: #141414;
+	--sidebar-accent-foreground: #fafafa;
+
+	--v2-bg: #000000;
+	--v2-surface: #0a0a0a;
+	--v2-surface-2: #050505;
+	--v2-hover: #141414;
+	--v2-line: #1a1a1a;
+	--v2-line-2: #1f1f1f;
+	--v2-border: #262626;
+	--v2-border-strong: #333333;
+	--v2-text: #fafafa;
+	--v2-text-2: #d4d4d4;
+	--v2-muted: #a1a1a1;
+	--v2-faint: #737373;
+	--v2-ok: #00c950;
+	--v2-warn: #efb100;
+	--v2-build: #ff8904;
+	--v2-err: #fb2c36;
+	--v2-info: #60a5fa;
+
+	color-scheme: dark;
+	background: #000000;
+}
+
+html.v2 body {
+	background: #000000;
+	color: #fafafa;
+	font-family: "Inter Variable", sans-serif;
+}
+
+@theme {
+	--font-mono-v2: "Inter Variable", sans-serif;
+	--color-v2-bg: var(--v2-bg);
+	--color-v2-surface: var(--v2-surface);
+	--color-v2-surface-2: var(--v2-surface-2);
+	--color-v2-hover: var(--v2-hover);
+	--color-v2-line: var(--v2-line);
+	--color-v2-line-2: var(--v2-line-2);
+	--color-v2-border: var(--v2-border);
+	--color-v2-border-strong: var(--v2-border-strong);
+	--color-v2-text: var(--v2-text);
+	--color-v2-text-2: var(--v2-text-2);
+	--color-v2-muted: var(--v2-muted);
+	--color-v2-faint: var(--v2-faint);
+	--color-v2-ok: var(--v2-ok);
+	--color-v2-warn: var(--v2-warn);
+	--color-v2-build: var(--v2-build);
+	--color-v2-err: var(--v2-err);
+	--color-v2-info: var(--v2-info);
+}
+
+@utility v2-label {
+	font-family: var(--font-mono-v2);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--v2-muted);
+}
+
+@utility v2-pulse {
+	animation: v2-pulse 1.6s ease-in-out infinite;
+}
+
+@utility v2-fade-up {
+	animation: v2-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes v2-pulse {
+	50% {
+		opacity: 0.3;
+	}
+}
+
+@keyframes v2-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+		filter: blur(3px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+		filter: none;
+	}
+}
