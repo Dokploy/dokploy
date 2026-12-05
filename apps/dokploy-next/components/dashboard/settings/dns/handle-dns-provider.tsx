@@ -61,50 +61,52 @@ const ovhEndpointLabels = {
 
 type ProviderType = keyof typeof providerLabels;
 
-const DnsProviderSchema = z.object({
-	name: z
-		.string()
-		.min(1, { message: "Name is required" })
-		.regex(/^[a-zA-Z0-9_-]+$/, {
-			message: "Only letters, numbers, dashes and underscores",
-		}),
-	providerType: z.enum([
-		"cloudflare",
-		"route53",
-		"porkbun",
-		"infomaniak",
-		"ovh",
-		"hostinger",
-	]),
-	apiToken: z.string(),
-	accessKeyId: z.string(),
-	secretAccessKey: z.string(),
-	apiKey: z.string(),
-	secretApiKey: z.string(),
-	endpoint: z.enum(
-		Object.keys(ovhEndpointLabels) as [
-			keyof typeof ovhEndpointLabels,
-			...(keyof typeof ovhEndpointLabels)[],
-		],
-	),
-	applicationKey: z.string(),
-	applicationSecret: z.string(),
-	consumerKey: z.string(),
-	zone: z.string(),
-}).superRefine((data, ctx) => {
-	if (
-		(data.providerType === "cloudflare" ||
-			data.providerType === "infomaniak" ||
-			data.providerType === "hostinger") &&
-		!data.apiToken.trim()
-	) {
-		ctx.addIssue({
-			code: z.ZodIssueCode.custom,
-			message: "API Token is required",
-			path: ["apiToken"],
-		});
-	}
-});
+const DnsProviderSchema = z
+	.object({
+		name: z
+			.string()
+			.min(1, { message: "Name is required" })
+			.regex(/^[a-zA-Z0-9_-]+$/, {
+				message: "Only letters, numbers, dashes and underscores",
+			}),
+		providerType: z.enum([
+			"cloudflare",
+			"route53",
+			"porkbun",
+			"infomaniak",
+			"ovh",
+			"hostinger",
+		]),
+		apiToken: z.string(),
+		accessKeyId: z.string(),
+		secretAccessKey: z.string(),
+		apiKey: z.string(),
+		secretApiKey: z.string(),
+		endpoint: z.enum(
+			Object.keys(ovhEndpointLabels) as [
+				keyof typeof ovhEndpointLabels,
+				...(keyof typeof ovhEndpointLabels)[],
+			],
+		),
+		applicationKey: z.string(),
+		applicationSecret: z.string(),
+		consumerKey: z.string(),
+		zone: z.string(),
+	})
+	.superRefine((data, ctx) => {
+		if (
+			(data.providerType === "cloudflare" ||
+				data.providerType === "infomaniak" ||
+				data.providerType === "hostinger") &&
+			!data.apiToken.trim()
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "API Token is required",
+				path: ["apiToken"],
+			});
+		}
+	});
 
 type DnsProviderForm = z.infer<typeof DnsProviderSchema>;
 

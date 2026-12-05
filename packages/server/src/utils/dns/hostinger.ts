@@ -322,8 +322,7 @@ export const hostingerClient: DnsClient<HostingerConfig> = {
 		}
 
 		const isSameName =
-			toRelativeName(oldName, zoneId) ===
-			toRelativeName(record.name, zoneId);
+			toRelativeName(oldName, zoneId) === toRelativeName(record.name, zoneId);
 		const isConflictingTypeChange =
 			!sameIdentity &&
 			isSameName &&
