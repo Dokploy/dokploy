@@ -4,6 +4,7 @@ import {
 	createAccountDeletionCode,
 	createApiKey,
 	createOrganizationUserWithCredentials,
+	DISPOSABLE_EMAIL_MESSAGE,
 	findCredentialAccount,
 	findNotificationById,
 	findOrganizationById,
@@ -15,17 +16,21 @@ import {
 	getUserByToken,
 	getWebServerSettings,
 	IS_CLOUD,
+	isDisposableEmail,
+	isInstanceOwner,
 	removeUserById,
 	renderInvitationEmail,
 	sendAccountDeletionCodeEmail,
 	sendEmailNotification,
 	sendResendNotification,
+	transferGitProvidersToOrganizationOwner,
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import {
 	account,
 	apiAssignPermissions,
+	apiCreateUserWithCredentials,
 	apiFindOneToken,
 	apikey,
 	apiUpdateUser,
@@ -42,6 +47,10 @@ import {
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
+import {
+	isSensitiveActionAllowed,
+	SENSITIVE_VERIFICATION_REQUIRED,
+} from "@dokploy/server/services/sensitive-action";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
@@ -54,6 +63,7 @@ import {
 	createTRPCRouter,
 	protectedProcedure,
 	publicProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "../trpc";
 
@@ -225,7 +235,14 @@ export const userRouter = createTRPCRouter({
 			},
 		});
 
-		return memberResult;
+		if (!memberResult) {
+			return memberResult;
+		}
+
+		return {
+			...memberResult,
+			isInstanceOwner: !IS_CLOUD && (await isInstanceOwner(ctx.user.id)),
+		};
 	}),
 	getPermissions: protectedProcedure.query(async ({ ctx }) => {
 		return resolvePermissions(ctx);
@@ -248,7 +265,7 @@ export const userRouter = createTRPCRouter({
 						with: {
 							backups: {
 								with: {
-									destination: true,
+									destination: { columns: { encryptionKey: false } },
 									deployments: true,
 								},
 							},
@@ -285,6 +302,32 @@ export const userRouter = createTRPCRouter({
 	update: protectedProcedure
 		.input(apiUpdateUser)
 		.mutation(async ({ input, ctx }) => {
+			const isEmailChange = !!input.email && input.email !== ctx.user.email;
+			if (
+				isEmailChange &&
+				!(await isSensitiveActionAllowed({
+					sessionId: ctx.session.id,
+					isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+				}))
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: SENSITIVE_VERIFICATION_REQUIRED,
+				});
+			}
+
+			if (
+				IS_CLOUD &&
+				input.email &&
+				input.email !== ctx.user.email &&
+				(await isDisposableEmail(input.email))
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: DISPOSABLE_EMAIL_MESSAGE,
+				});
+			}
+
 			if (input.password || input.currentPassword) {
 				const currentAuth = await db.query.account.findFirst({
 					where: eq(account.userId, ctx.user.id),
@@ -445,6 +488,7 @@ export const userRouter = createTRPCRouter({
 		},
 	),
 	remove: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				userId: z.string(),
@@ -486,6 +530,13 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
+			if (await isInstanceOwner(input.userId)) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You cannot delete the instance owner",
+				});
+			}
+
 			// Admin self-protection: an admin cannot delete themselves
 			if (targetMember.role === "admin" && input.userId === ctx.user.id) {
 				throw new TRPCError({
@@ -505,6 +556,7 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
+			await transferGitProvidersToOrganizationOwner(input.userId);
 			const result = await removeUserById(input.userId);
 			await audit(ctx, {
 				action: "delete",
@@ -571,6 +623,7 @@ export const userRouter = createTRPCRouter({
 			return deleteAccount(ctx.user.id, ctx.user.id, { requestedAt });
 		}),
 	deleteAccountByEmail: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(z.object({ email: z.string().email() }))
 		.mutation(async ({ ctx, input }) => {
 			if (!hasRootAccess(ctx)) {
@@ -605,6 +658,7 @@ export const userRouter = createTRPCRouter({
 			);
 		}),
 	assignPermissions: withPermission("member", "update")
+		.use(requireSensitiveVerification)
 		.input(apiAssignPermissions)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -733,6 +787,7 @@ export const userRouter = createTRPCRouter({
 	}),
 
 	deleteApiKey: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				apiKeyId: z.string(),
@@ -772,6 +827,7 @@ export const userRouter = createTRPCRouter({
 		}),
 
 	createApiKey: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(apiCreateApiKey)
 		.mutation(async ({ input, ctx }) => {
 			// Verify user is a member of the organization specified in metadata
@@ -850,13 +906,8 @@ export const userRouter = createTRPCRouter({
 			return organizations.length;
 		}),
 	createUserWithCredentials: withPermission("member", "create")
-		.input(
-			z.object({
-				email: z.string().email(),
-				password: z.string().min(8),
-				role: z.string().min(1),
-			}),
-		)
+		.use(requireSensitiveVerification)
+		.input(apiCreateUserWithCredentials)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
 				throw new TRPCError({
@@ -888,6 +939,7 @@ export const userRouter = createTRPCRouter({
 			});
 		}),
 	sendInvitation: withPermission("member", "create")
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				invitationId: z.string().min(1),
@@ -955,7 +1007,6 @@ export const userRouter = createTRPCRouter({
 			await audit(ctx, {
 				action: "create",
 				resourceType: "user",
-				resourceId: input.invitationId,
 				resourceName: currentInvitation?.email || "",
 				metadata: { type: "sendInvitation" },
 			});

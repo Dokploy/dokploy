@@ -1,5 +1,6 @@
 import type { Compose, ComposeSpecification } from "@dokploy/server";
 import {
+	addDomainToCompose,
 	applyServiceNetworks,
 	declareUsedNetworksInRoot,
 	resolveServiceNetworks,
@@ -196,4 +197,142 @@ test("resolveServiceNetworks: networkSwarm override takes precedence", async () 
 
 	expect(resolved).toBe(override);
 	expect(findManyMock).not.toHaveBeenCalled();
+});
+
+const attachMigration = {
+	serviceName: "migrate",
+	networkIds: [],
+	detachDokployNetwork: false,
+	attachDokployNetwork: true,
+};
+
+test("attaches a domainless migration and keeps its implicit default network", async () => {
+	const result = parse(
+		"services: { migrate: { image: busybox }, api: { image: nginx } }",
+	) as ComposeSpecification;
+	const added = await applyServiceNetworks(
+		result,
+		withServiceNetworks([attachMigration]),
+	);
+	declareUsedNetworksInRoot(result, added);
+
+	expect(result.services?.migrate?.networks).toEqual([
+		"dokploy-network",
+		"default",
+	]);
+	expect(result.services?.api?.networks).toBeUndefined();
+	expect(result.networks?.["dokploy-network"]).toEqual({ external: true });
+});
+
+test("preserves explicit networks and aliases without adding the default network", async () => {
+	const result = parse(`
+services:
+  migrate:
+    image: busybox
+    networks:
+      backend:
+        aliases: [migration]
+networks:
+  backend: {}
+`) as ComposeSpecification;
+	await applyServiceNetworks(result, withServiceNetworks([attachMigration]));
+
+	expect(result.services?.migrate?.networks).toEqual({
+		backend: { aliases: ["migration"] },
+		"dokploy-network": {},
+	});
+});
+
+test("leaves an isolated deployment isolated", async () => {
+	const result = parse(
+		"services: { migrate: { image: busybox } }",
+	) as ComposeSpecification;
+	await applyServiceNetworks(result, {
+		...withServiceNetworks([attachMigration]),
+		isolatedDeployment: true,
+	});
+	expect(result.services?.migrate?.networks).toBeUndefined();
+});
+
+test("rejects explicit attachment when the service overrides its network mode", async () => {
+	const result = parse(
+		"services: { migrate: { image: busybox, network_mode: host } }",
+	) as ComposeSpecification;
+	await expect(
+		applyServiceNetworks(result, withServiceNetworks([attachMigration])),
+	).rejects.toThrow('Cannot attach service "migrate"');
+});
+
+test("builds a domainless Compose spec with the shared network for the opted-in service", async () => {
+	const result = await addDomainToCompose(
+		{
+			...withServiceNetworks([attachMigration]),
+			sourceType: "raw",
+			composeType: "docker-compose",
+			composeFile:
+				"services: { migrate: { image: busybox }, api: { image: nginx } }",
+			appName: "compose-app",
+			composeId: "compose-1",
+			name: "Compose App",
+			environment: {
+				environmentId: "env-1",
+				name: "production",
+				projectId: "project-1",
+				project: { name: "project", organizationId: "org-1" },
+			},
+		} as unknown as Parameters<typeof addDomainToCompose>[0],
+		[],
+	);
+	expect(result?.services?.migrate?.networks).toEqual([
+		"dokploy-network",
+		"default",
+	]);
+	expect(result?.services?.api?.networks).toBeUndefined();
+	expect(result?.networks?.["dokploy-network"]).toEqual({ external: true });
+});
+
+test("protects a custom network declared with the reserved name", async () => {
+	const result = parse(`
+services:
+  migrate:
+    image: busybox
+networks:
+  dokploy-network:
+    driver: bridge
+`) as ComposeSpecification;
+	await expect(
+		applyServiceNetworks(result, withServiceNetworks([attachMigration])),
+	).rejects.toThrow("defines that name for a different network");
+	expect(result.networks?.["dokploy-network"]).toEqual({ driver: "bridge" });
+});
+
+test.each([
+	{ external: { name: "private-network" } },
+	{ name: "dokploy-network", external: { name: "private-network" } },
+])("rejects a conflicting legacy external network name", async (network) => {
+	const result: ComposeSpecification = {
+		services: { migrate: { image: "busybox" } },
+		networks: { "dokploy-network": network },
+	};
+	await expect(
+		applyServiceNetworks(result, withServiceNetworks([attachMigration])),
+	).rejects.toThrow("defines that name for a different network");
+	expect(result.networks?.["dokploy-network"]).toEqual(network);
+});
+
+test("accepts a legacy external declaration for the shared network itself", async () => {
+	const result: ComposeSpecification = {
+		services: { migrate: { image: "busybox" } },
+		networks: { "dokploy-network": { external: { name: "dokploy-network" } } },
+	};
+	const added = await applyServiceNetworks(
+		result,
+		withServiceNetworks([attachMigration]),
+	);
+	declareUsedNetworksInRoot(result, added);
+	expect(result.services?.migrate?.networks).toEqual([
+		"dokploy-network",
+		"default",
+	]);
+	expect(result.networks?.["dokploy-network"]).toEqual({ external: true });
 });
