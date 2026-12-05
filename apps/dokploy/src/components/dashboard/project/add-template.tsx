@@ -325,7 +325,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 							</div>
 						</div>
 						{selectedTags.length > 0 && (
-							<div className="flex flex-wrap justify-end gap-2">
+							<div className="flex max-h-16 flex-wrap justify-end gap-2 overflow-y-auto">
 								{selectedTags.map((tag) => (
 									<Badge
 										key={tag}
