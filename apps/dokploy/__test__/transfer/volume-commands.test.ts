@@ -1,4 +1,5 @@
 import {
+	getBindVolumeDevice,
 	parseVolumeMetadata,
 	volumeCreateCommand,
 	volumeImportCommand,
@@ -58,9 +59,55 @@ describe("transfer volume commands", () => {
 	});
 
 	it("import creates the volume only if missing, then extracts into it", () => {
-		const command = volumeImportCommand("vol", parseVolumeMetadata(inspected));
+		const command = volumeImportCommand("vol", {
+			driver: "local",
+			labels: { "com.docker.compose.project": "app-abc123" },
+			options: null,
+		});
 		expect(command).toMatch(
-			/^\(docker volume inspect vol >\/dev\/null 2>&1 \|\| docker volume create .* vol >\/dev\/null\) && docker run --rm -i -v vol:\/data alpine tar -xzf -/,
+			/^\(docker volume inspect vol >\/dev\/null 2>&1 \|\| \(docker volume create .* vol >\/dev\/null\)\) && docker run --rm -i -v vol:\/data alpine tar -xzf -/,
 		);
+		expect(command).not.toContain("mkdir");
+	});
+
+	it("creates the host directory of a bind-backed volume before creating it", () => {
+		const command = volumeImportCommand(
+			"vol",
+			parseVolumeMetadata(inspected),
+		).replaceAll(String.fromCharCode(92), "");
+		expect(command).toContain(
+			"|| (docker run --rm -v /:/host alpine mkdir -p '/host/etc/dokploy/a b' && docker volume create",
+		);
+	});
+
+	it("only treats local bind volumes with an absolute device as host-backed", () => {
+		expect(
+			getBindVolumeDevice({
+				driver: "local",
+				options: { type: "none", o: "rbind,ro", device: "/srv/data" },
+			}),
+		).toBe("/srv/data");
+		expect(
+			getBindVolumeDevice({ options: { o: "bind", device: "/srv/data" } }),
+		).toBe("/srv/data");
+		expect(
+			getBindVolumeDevice({
+				driver: "local",
+				options: { type: "tmpfs", device: "tmpfs", o: "size=10m" },
+			}),
+		).toBeNull();
+		expect(
+			getBindVolumeDevice({
+				driver: "local",
+				options: { type: "nfs", o: "addr=10.0.0.1,rw", device: ":/exports" },
+			}),
+		).toBeNull();
+		expect(
+			getBindVolumeDevice({
+				driver: "rexray",
+				options: { o: "bind", device: "/srv/data" },
+			}),
+		).toBeNull();
+		expect(getBindVolumeDevice({})).toBeNull();
 	});
 });

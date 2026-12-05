@@ -218,11 +218,34 @@ export const volumeCreateCommand = (
 	return `${quote(args)} >/dev/null`;
 };
 
+export const getBindVolumeDevice = (metadata: VolumeMetadata = {}) => {
+	if (metadata.driver && metadata.driver !== "local") return null;
+	const mountOptions = (metadata.options?.o ?? "")
+		.split(",")
+		.map((option) => option.trim());
+	if (!mountOptions.includes("bind") && !mountOptions.includes("rbind")) {
+		return null;
+	}
+	const device = metadata.options?.device;
+	return device?.startsWith("/") ? device : null;
+};
+
+// Docker does not create the host directory behind a bind-backed named volume, so
+// mounting it would fail on a fresh target. The directory is created through the
+// target's own daemon because a local target runs this inside the Dokploy container.
+const createBindDeviceCommand = (device: string) =>
+	`docker run --rm -v /:/host alpine mkdir -p ${q(`/host${device}`)}`;
+
 export const volumeImportCommand = (
 	volume: string,
 	metadata: VolumeMetadata = {},
-) =>
-	`(docker volume inspect ${q(volume)} >/dev/null 2>&1 || ${volumeCreateCommand(volume, metadata)}) && docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+) => {
+	const device = getBindVolumeDevice(metadata);
+	const create = device
+		? `${createBindDeviceCommand(device)} && ${volumeCreateCommand(volume, metadata)}`
+		: volumeCreateCommand(volume, metadata);
+	return `(docker volume inspect ${q(volume)} >/dev/null 2>&1 || (${create})) && docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+};
 
 export const directoryExportCommand = (directory: string) =>
 	`COPYFILE_DISABLE=1 tar -czf - --numeric-owner -C ${q(directory)} .`;
