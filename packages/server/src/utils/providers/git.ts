@@ -18,10 +18,14 @@ interface CloneGitRepository {
 	outputPathOverride?: string;
 }
 
-// Header auth keeps the token out of build logs.
+// A credential helper keeps the token out of the clone URL and build logs.
+// An Authorization extraHeader would also be sent by git-lfs on top of the
+// header in Gitea's LFS download actions, failing with HTTP 400 (#6228).
 export const getGitTokenAuthConfig = (cloneUrl: string, token: string) => {
-	const credentials = Buffer.from(`oauth2:${token}`).toString("base64");
-	return `-c ${quote([`http.${new URL(cloneUrl).origin}/.extraHeader=Authorization: Basic ${credentials}`])}`;
+	const origin = new URL(cloneUrl).origin;
+	const escapedToken = token.replace(/'/g, "'\\''");
+	const helper = `!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${escapedToken}'; }; f`;
+	return `-c ${quote([`credential.${origin}.helper=${helper}`])}`;
 };
 
 export const cloneGitRepository = async ({
