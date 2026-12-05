@@ -378,7 +378,10 @@ const excludedCleanupAllCommands: (keyof typeof cleanupCommands)[] = [
 	"volumes",
 ];
 
+// Keeps going after a failed step so one bad step doesn't skip the rest, and
+// returns the failed steps for callers that report back to a user.
 export const cleanupAll = async (serverId?: string) => {
+	const failed: (keyof typeof cleanupCommands)[] = [];
 	for (const [key, command] of Object.entries(cleanupCommands) as [
 		keyof typeof cleanupCommands,
 		string,
@@ -392,45 +395,14 @@ export const cleanupAll = async (serverId?: string) => {
 				await execAsync(dockerSafeExec(command));
 			}
 		} catch (error) {
+			failed.push(key);
 			console.error(
 				`Docker cleanup: "${key}" failed${serverId ? ` on server ${serverId}` : ""}`,
 				error,
 			);
 		}
 	}
-};
-
-export const cleanupAllBackground = async (serverId?: string) => {
-	Promise.allSettled(
-		(
-			Object.entries(cleanupCommands) as [
-				keyof typeof cleanupCommands,
-				string,
-			][]
-		)
-			.filter(([key]) => !excludedCleanupAllCommands.includes(key))
-			.map(async ([, command]) => {
-				if (serverId) {
-					await execAsyncRemote(serverId, dockerSafeExec(command));
-				} else {
-					await execAsync(dockerSafeExec(command));
-				}
-			}),
-	)
-		.then((results) => {
-			const failed = results.filter((r) => r.status === "rejected");
-			if (failed.length > 0) {
-				console.error(`Docker cleanup: ${failed.length} operations failed`);
-			} else {
-				console.log("Docker cleanup completed successfully");
-			}
-		})
-		.catch((error) => console.error("Error in cleanup:", error));
-
-	return {
-		status: "scheduled",
-		message: "Docker cleanup has been initiated in the background",
-	};
+	return { failed };
 };
 
 export const startService = async (appName: string) => {
