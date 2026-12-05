@@ -337,6 +337,9 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 								<CardDescription>
 									Records managed through {provider?.name ?? "this provider"}.
 									Changes are written straight to the provider.
+									{provider?.providerType === "hostinger"
+										? " ALIAS and SOA records from Hostinger are hidden here — manage them in hPanel if needed."
+										: null}
 								</CardDescription>
 							</CardHeader>
 						</div>
