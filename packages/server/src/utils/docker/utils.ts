@@ -14,7 +14,11 @@ import type { MongoNested } from "../databases/mongo";
 import type { MysqlNested } from "../databases/mysql";
 import type { PostgresNested } from "../databases/postgres";
 import type { RedisNested } from "../databases/redis";
-import { execAsync, execAsyncRemote } from "../process/execAsync";
+import {
+	execAsync,
+	execAsyncRemote,
+	execFileAsync,
+} from "../process/execAsync";
 import { spawnAsync } from "../process/spawnAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
 import { normalizeSwarmHealthCheck } from "./health-check";
@@ -341,13 +345,19 @@ const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T> => {
 const readDockerDiskUsage = async (
 	serverId?: string,
 ): Promise<DockerDiskUsageItem[]> => {
-	const command = "docker system df --format '{{json .}}'";
+	// Locally, run docker without a shell so the timeout kills docker itself.
 	const { stdout } = serverId
 		? await withTimeout(
-				execAsyncRemote(serverId, command),
+				execAsyncRemote(serverId, "docker system df --format '{{json .}}'"),
 				DOCKER_DISK_USAGE_TIMEOUT_MS,
 			)
-		: await execAsync(command, { timeout: DOCKER_DISK_USAGE_TIMEOUT_MS });
+		: await execFileAsync(
+				"docker",
+				["system", "df", "--format", "{{json .}}"],
+				{
+					timeoutMs: DOCKER_DISK_USAGE_TIMEOUT_MS,
+				},
+			);
 
 	const lines = stdout.trim().split("\n").filter(Boolean);
 	return lines.map((line) => {

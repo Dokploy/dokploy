@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { execAsync, execAsyncRemote } = vi.hoisted(() => ({
-	execAsync: vi.fn(),
+const { execFileAsync, execAsyncRemote } = vi.hoisted(() => ({
+	execFileAsync: vi.fn(),
 	execAsyncRemote: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
-	execAsync,
+	execAsync: vi.fn(),
 	execAsyncRemote,
+	execFileAsync,
 }));
 
 import {
@@ -32,7 +33,7 @@ const deferred = () => {
 
 beforeEach(() => {
 	clearDockerDiskUsageCache();
-	execAsync.mockReset();
+	execFileAsync.mockReset();
 	execAsyncRemote.mockReset();
 });
 
@@ -42,7 +43,7 @@ afterEach(() => {
 
 describe("getDockerDiskUsage", () => {
 	it("parses docker system df output and passes a timeout", async () => {
-		execAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
+		execFileAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 
 		const items = await getDockerDiskUsage();
 
@@ -64,15 +65,17 @@ describe("getDockerDiskUsage", () => {
 				sizeBytes: 10 * 1024 ** 2,
 			},
 		]);
-		expect(execAsync).toHaveBeenCalledWith(
-			"docker system df --format '{{json .}}'",
-			{ timeout: DOCKER_DISK_USAGE_TIMEOUT_MS },
+		// Runs docker without a shell, so the timeout kills docker itself.
+		expect(execFileAsync).toHaveBeenCalledWith(
+			"docker",
+			["system", "df", "--format", "{{json .}}"],
+			{ timeoutMs: DOCKER_DISK_USAGE_TIMEOUT_MS },
 		);
 	});
 
 	it("runs one scan for callers that arrive while it is running", async () => {
 		const scan = deferred();
-		execAsync.mockReturnValue(scan.promise);
+		execFileAsync.mockReturnValue(scan.promise);
 
 		const first = getDockerDiskUsage();
 		const second = getDockerDiskUsage();
@@ -80,47 +83,47 @@ describe("getDockerDiskUsage", () => {
 		scan.resolve({ stdout: dfOutput, stderr: "" });
 
 		const results = await Promise.all([first, second, forced]);
-		expect(execAsync).toHaveBeenCalledTimes(1);
+		expect(execFileAsync).toHaveBeenCalledTimes(1);
 		expect(results[1]).toBe(results[0]);
 		expect(results[2]).toBe(results[0]);
 	});
 
 	it("serves cached results until the TTL expires", async () => {
 		vi.useFakeTimers();
-		execAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
+		execFileAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 
 		await getDockerDiskUsage();
 		await getDockerDiskUsage();
-		expect(execAsync).toHaveBeenCalledTimes(1);
+		expect(execFileAsync).toHaveBeenCalledTimes(1);
 
 		vi.advanceTimersByTime(DOCKER_DISK_USAGE_CACHE_TTL_MS + 1);
 		await getDockerDiskUsage();
-		expect(execAsync).toHaveBeenCalledTimes(2);
+		expect(execFileAsync).toHaveBeenCalledTimes(2);
 	});
 
 	it("rescans when forced or after the cache is cleared", async () => {
-		execAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
+		execFileAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 
 		await getDockerDiskUsage();
 		await getDockerDiskUsage(undefined, { force: true });
-		expect(execAsync).toHaveBeenCalledTimes(2);
+		expect(execFileAsync).toHaveBeenCalledTimes(2);
 
 		clearDockerDiskUsageCache();
 		await getDockerDiskUsage();
-		expect(execAsync).toHaveBeenCalledTimes(3);
+		expect(execFileAsync).toHaveBeenCalledTimes(3);
 	});
 
 	it("does not cache failures", async () => {
-		execAsync.mockRejectedValueOnce(new Error("daemon unavailable"));
+		execFileAsync.mockRejectedValueOnce(new Error("daemon unavailable"));
 		await expect(getDockerDiskUsage()).rejects.toThrow("daemon unavailable");
 
-		execAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
+		execFileAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 		await expect(getDockerDiskUsage()).resolves.toHaveLength(2);
-		expect(execAsync).toHaveBeenCalledTimes(2);
+		expect(execFileAsync).toHaveBeenCalledTimes(2);
 	});
 
 	it("caches each remote server separately", async () => {
-		execAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
+		execFileAsync.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 		execAsyncRemote.mockResolvedValue({ stdout: dfOutput, stderr: "" });
 
 		await getDockerDiskUsage();
@@ -128,7 +131,7 @@ describe("getDockerDiskUsage", () => {
 		await getDockerDiskUsage("server-b");
 		await getDockerDiskUsage("server-a");
 
-		expect(execAsync).toHaveBeenCalledTimes(1);
+		expect(execFileAsync).toHaveBeenCalledTimes(1);
 		expect(execAsyncRemote).toHaveBeenCalledTimes(2);
 
 		clearDockerDiskUsageCache("server-a");
