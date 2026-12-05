@@ -74,8 +74,22 @@ describe("getContainerLogs", () => {
 
 		expect(execAsync).toHaveBeenCalledWith(
 			expect.stringMatching(
-				/^docker container logs --timestamps --tail 50 .*abc123 2>&1$/,
+				/^timeout -k 5 60 docker container logs --timestamps --tail 50 .*abc123 2>&1$/,
 			),
+		);
+	});
+
+	it("bounds the swarm service logs command with a timeout", async () => {
+		vi.mocked(execAsync)
+			.mockResolvedValueOnce({ stdout: "", stderr: "" })
+			.mockResolvedValueOnce({ stdout: "svc123\n", stderr: "" })
+			.mockResolvedValueOnce({ stdout: "match\n", stderr: "" });
+
+		await getContainerLogs("my-app", 50, "all", "Prisma");
+
+		const command = vi.mocked(execAsync).mock.lastCall?.[0] ?? "";
+		expect(command).toMatch(
+			/^timeout -k 5 60 docker service logs --timestamps --raw +my-app 2>&1 \| grep/,
 		);
 	});
 
@@ -96,7 +110,7 @@ describe("getContainerLogs", () => {
 			getContainerLogs("abc123", 100, "all", "nothing", null, true),
 		).resolves.toBe("");
 		expect(execAsync).toHaveBeenLastCalledWith(
-			"docker container logs --timestamps --tail 0 abc123",
+			"timeout -k 5 60 docker container logs --timestamps --tail 0 abc123",
 		);
 	});
 
