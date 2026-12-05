@@ -48,7 +48,7 @@ export const LocalOverview = () => {
 			tiles={[
 				{ label: "Status", value: "Online", dot: "bg-v2-ok" },
 				{ label: "Server IP", value: ip || "—" },
-				{ label: "Version", value: version ? `v${version}` : "—" },
+				{ label: "Version", value: version ?? "—" },
 				{ label: "Role", value: "Local", note: "Runs the Dokploy panel" },
 			]}
 		/>

@@ -52,7 +52,8 @@ export const ServiceNode = ({
 					onClick={() => onOpen()}
 					className={cn(
 						"flex w-[220px] flex-col border border-white/12 bg-v2-surface p-3.5 text-left text-v2-text transition-[opacity,border-color,box-shadow] hover:border-white/30",
-						selected && "border-v2-text shadow-[0_0_0_4px_rgba(255,255,255,0.07)]",
+						selected &&
+							"border-v2-text shadow-[0_0_0_4px_rgba(255,255,255,0.07)]",
 						dimmed && "opacity-30",
 					)}
 				>

@@ -30,7 +30,10 @@ export const CreateServiceMenu = ({ environmentId, projectName }: Props) => {
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-56">
-				<AddApplication environmentId={environmentId} projectName={projectName} />
+				<AddApplication
+					environmentId={environmentId}
+					projectName={projectName}
+				/>
 				<AddDatabase environmentId={environmentId} projectName={projectName} />
 				<AddCompose environmentId={environmentId} projectName={projectName} />
 				<AddTemplate environmentId={environmentId} />

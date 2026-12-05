@@ -80,11 +80,7 @@ interface Props {
 	children?: React.ReactNode;
 }
 
-export const AddTemplate = ({
-	environmentId,
-	baseUrl,
-	children,
-}: Props) => {
+export const AddTemplate = ({ environmentId, baseUrl, children }: Props) => {
 	const [query, setQuery] = useState("");
 	const [open, setOpen] = useState(false);
 	const [viewMode, setViewMode] = useState<"detailed" | "icon">("detailed");

@@ -59,6 +59,7 @@ import { Route as DashboardSettingsSsoRouteImport } from './routes/dashboard/set
 import { Route as DashboardSettingsTagsRouteImport } from './routes/dashboard/settings/tags'
 import { Route as DashboardSettingsUsersRouteImport } from './routes/dashboard/settings/users'
 import { Route as DashboardSettingsWhitelabelingRouteImport } from './routes/dashboard/settings/whitelabeling'
+import { Route as V2ProjectProjectIdRouteImport } from './routes/v2/project/$projectId'
 import { Route as DashboardSettingsDnsIndexRouteImport } from './routes/dashboard/settings/dns/index'
 import { Route as DashboardSettingsDnsDnsProviderIdIndexRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/index'
 import { Route as DashboardSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/$zoneId'
@@ -342,6 +343,11 @@ const DashboardSettingsWhitelabelingRoute =
     path: '/settings/whitelabeling',
     getParentRoute: () => DashboardRouteRoute,
   } as any)
+const V2ProjectProjectIdRoute = V2ProjectProjectIdRouteImport.update({
+  id: '/project/$projectId',
+  path: '/project/$projectId',
+  getParentRoute: () => V2RouteRoute,
+} as any)
 const DashboardSettingsDnsIndexRoute =
   DashboardSettingsDnsIndexRouteImport.update({
     id: '/settings/dns/',
@@ -481,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
@@ -544,6 +551,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
   '/dashboard/sandboxes': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
@@ -609,6 +617,7 @@ export interface FileRoutesById {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
@@ -675,6 +684,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/v2/project/$projectId'
     | '/dashboard/sandboxes/'
     | '/dashboard/settings/dns/'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
@@ -738,6 +748,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/v2/project/$projectId'
     | '/dashboard/sandboxes'
     | '/dashboard/settings/dns'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
@@ -802,6 +813,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/v2/project/$projectId'
     | '/dashboard/sandboxes/'
     | '/dashboard/settings/dns/'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
@@ -1182,6 +1194,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSettingsWhitelabelingRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/v2/project/$projectId': {
+      id: '/v2/project/$projectId'
+      path: '/project/$projectId'
+      fullPath: '/v2/project/$projectId'
+      preLoaderRoute: typeof V2ProjectProjectIdRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
     '/dashboard/settings/dns/': {
       id: '/dashboard/settings/dns/'
       path: '/settings/dns'
@@ -1391,6 +1410,7 @@ interface V2RouteRouteChildren {
   V2ProjectsRoute: typeof V2ProjectsRoute
   V2SettingsRoute: typeof V2SettingsRoute
   V2IndexRoute: typeof V2IndexRoute
+  V2ProjectProjectIdRoute: typeof V2ProjectProjectIdRoute
 }
 
 const V2RouteRouteChildren: V2RouteRouteChildren = {
@@ -1398,6 +1418,7 @@ const V2RouteRouteChildren: V2RouteRouteChildren = {
   V2ProjectsRoute: V2ProjectsRoute,
   V2SettingsRoute: V2SettingsRoute,
   V2IndexRoute: V2IndexRoute,
+  V2ProjectProjectIdRoute: V2ProjectProjectIdRoute,
 }
 
 const V2RouteRouteWithChildren =

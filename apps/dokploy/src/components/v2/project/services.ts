@@ -21,6 +21,7 @@ export interface ServiceSection {
 	label: string;
 	group: "Run" | "Configure" | "Automate";
 	compact?: boolean;
+	hidden?: boolean;
 	content: ReactNode;
 }
 

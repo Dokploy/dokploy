@@ -70,11 +70,7 @@ interface Props {
 	children?: React.ReactNode;
 }
 
-export const AddCompose = ({
-	environmentId,
-	projectName,
-	children,
-}: Props) => {
+export const AddCompose = ({ environmentId, projectName, children }: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);

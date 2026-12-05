@@ -80,11 +80,7 @@ interface Props {
 	children?: React.ReactNode;
 }
 
-export const AddImport = ({
-	environmentId,
-	projectName,
-	children,
-}: Props) => {
+export const AddImport = ({ environmentId, projectName, children }: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
 	const [previewOpen, setPreviewOpen] = useState(false);

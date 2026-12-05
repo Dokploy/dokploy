@@ -54,7 +54,9 @@ export const EmptyCanvas = ({
 			<div className="v2-fade-up flex w-[640px] max-w-full flex-col gap-5 border border-v2-border bg-v2-surface/90 p-7 backdrop-blur-sm max-sm:p-5">
 				<div className="flex flex-col gap-2">
 					<span className="v2-label">
-						{[projectName, environmentName, "empty"].filter(Boolean).join(" · ")}
+						{[projectName, environmentName, "empty"]
+							.filter(Boolean)
+							.join(" · ")}
 					</span>
 					<h2 className="text-[28px] font-medium tracking-[-0.03em]">
 						What do you want to deploy?
@@ -78,14 +80,20 @@ export const EmptyCanvas = ({
 									description="From a Git repository, Docker image or Dockerfile"
 								/>
 							</AddApplication>
-							<AddDatabase environmentId={environmentId} projectName={projectName}>
+							<AddDatabase
+								environmentId={environmentId}
+								projectName={projectName}
+							>
 								<Option
 									icon={Database}
 									title="Database"
 									description="PostgreSQL, MySQL, MariaDB, MongoDB, Redis or libSQL"
 								/>
 							</AddDatabase>
-							<AddCompose environmentId={environmentId} projectName={projectName}>
+							<AddCompose
+								environmentId={environmentId}
+								projectName={projectName}
+							>
 								<Option
 									icon={CircuitBoard}
 									title="Docker Compose"
@@ -99,7 +107,10 @@ export const EmptyCanvas = ({
 									description="Pre-configured open source apps"
 								/>
 							</AddTemplate>
-							<AddImport environmentId={environmentId} projectName={projectName}>
+							<AddImport
+								environmentId={environmentId}
+								projectName={projectName}
+							>
 								<Option
 									icon={FileInput}
 									title="Import"
