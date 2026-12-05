@@ -25,7 +25,9 @@ export const getGitTokenAuthConfig = (cloneUrl: string, token: string) => {
 	const origin = new URL(cloneUrl).origin;
 	const escapedToken = token.replace(/'/g, "'\\''");
 	const helper = `!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${escapedToken}'; }; f`;
-	return `-c ${quote([`credential.${origin}.helper=${helper}`])}`;
+	// The empty helper first clears any saved credentials for this origin,
+	// so the selected token is the one git and git-lfs use.
+	return `-c ${quote([`credential.${origin}.helper=`])} -c ${quote([`credential.${origin}.helper=${helper}`])}`;
 };
 
 export const cloneGitRepository = async ({
