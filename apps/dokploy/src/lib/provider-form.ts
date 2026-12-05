@@ -138,3 +138,110 @@ export const resetFormAfterSave = <T extends FieldValues>(
 
 	return dirtyEntries.length > 0;
 };
+
+const cloneFormValue = <V>(value: V): V => {
+	if (Array.isArray(value)) {
+		return value.map(cloneFormValue) as V;
+	}
+	if (value instanceof Date) {
+		return new Date(value.getTime()) as V;
+	}
+	if (value && typeof value === "object") {
+		const copy: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(value)) {
+			copy[key] = cloneFormValue(entry);
+		}
+		return copy as V;
+	}
+	return value;
+};
+
+const setValueAtPath = (
+	target: Record<string, unknown>,
+	path: string,
+	value: unknown,
+): void => {
+	const segments = path.split(".");
+	let current: Record<string, unknown> = target;
+
+	for (let i = 0; i < segments.length - 1; i++) {
+		const key = segments[i];
+		if (!key) {
+			continue;
+		}
+		const existing = current[key];
+		if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
+			current[key] = {};
+		}
+		current = current[key] as Record<string, unknown>;
+	}
+
+	const lastKey = segments[segments.length - 1];
+	if (lastKey) {
+		current[lastKey] = value;
+	}
+};
+
+const getValueAtPath = (
+	target: Record<string, unknown>,
+	path: string,
+): unknown => {
+	let current: unknown = target;
+	for (const segment of path.split(".")) {
+		if (!segment) {
+			continue;
+		}
+		if (!current || typeof current !== "object" || Array.isArray(current)) {
+			return undefined;
+		}
+		current = (current as Record<string, unknown>)[segment];
+	}
+	return current;
+};
+
+/**
+ * Applies an auto-selected value to `name` without marking the form dirty,
+ * promoting it into baseline defaults when the field had no saved default.
+ */
+export const setAutoSelectedField = <
+	T extends FieldValues,
+	TFieldName extends Path<T>,
+>(
+	form: Pick<UseFormReturn<T>, "getValues" | "reset" | "setValue"> & {
+		control?: unknown;
+		formState?: { defaultValues?: unknown };
+	},
+	name: TFieldName,
+	value: PathValue<T, TFieldName>,
+): void => {
+	const internalDefaults = (
+		form.control as { _defaultValues?: Partial<T> } | undefined
+	)?._defaultValues;
+	const baseDefaults =
+		internalDefaults ??
+		(form.formState?.defaultValues as Partial<T> | undefined) ??
+		form.getValues();
+	const nextDefaults = cloneFormValue(baseDefaults) as Record<string, unknown>;
+	const existingDefault = getValueAtPath(nextDefaults, String(name));
+
+	form.setValue(name, value, { shouldDirty: false });
+
+	if (
+		existingDefault === undefined ||
+		existingDefault === null ||
+		existingDefault === ""
+	) {
+		setValueAtPath(nextDefaults, String(name), cloneFormValue(value));
+		form.reset(nextDefaults as T, {
+			keepValues: true,
+			keepDirty: true,
+			keepDirtyValues: true,
+			keepTouched: true,
+			keepErrors: true,
+			keepIsSubmitted: true,
+			keepIsSubmitSuccessful: true,
+			keepIsValid: true,
+			keepSubmitCount: true,
+		});
+	}
+};

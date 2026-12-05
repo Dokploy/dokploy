@@ -1,12 +1,18 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Path, PathValue, UseFormReturn } from "react-hook-form";
+import {
+	createFormControl,
+	type Path,
+	type PathValue,
+	type UseFormReturn,
+} from "react-hook-form";
 import { describe, expect, test } from "vitest";
 import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import {
 	pickDefaultBranch,
 	pickDefaultProviderId,
 	resetFormAfterSave,
+	setAutoSelectedField,
 } from "@/lib/provider-form";
 
 interface MockProvider {
@@ -223,5 +229,151 @@ describe("resetFormAfterSave", () => {
 			"repository",
 			"watchPaths",
 		]);
+	});
+});
+
+interface AutoSelectTestValues {
+	githubId: string;
+	branch: string;
+	buildPath: string;
+	repository: {
+		owner: string;
+		repo: string;
+	};
+}
+
+describe("setAutoSelectedField (React Hook Form undo regression)", () => {
+	test("clears isDirty when undoing an edit after account and branch auto-select", () => {
+		const initialValues: AutoSelectTestValues = {
+			githubId: "",
+			branch: "",
+			buildPath: "/",
+			repository: { owner: "", repo: "" },
+		};
+		const form = createFormControl<AutoSelectTestValues>({
+			defaultValues: initialValues,
+		});
+		let isDirty = false;
+		const unsubscribe = form.subscribe({
+			formState: { isDirty: true, dirtyFields: true },
+			callback: (state) => {
+				if (state.isDirty !== undefined) {
+					isDirty = state.isDirty;
+				}
+			},
+		});
+
+		try {
+			// Simulate async load reset followed immediately in the same commit
+			// by provider account auto-selection.
+			form.reset({
+				githubId: "",
+				branch: "",
+				buildPath: "/app",
+				repository: { owner: "", repo: "" },
+			});
+			setAutoSelectedField(form, "githubId", "gh-1");
+
+			expect(isDirty).toBe(false);
+			expect(form.getValues("githubId")).toBe("gh-1");
+			expect(form.control._defaultValues.buildPath).toBe("/app");
+			expect(form.control._defaultValues.githubId).toBe("gh-1");
+
+			// User edits an unrelated field, then branch auto-select resolves while
+			// the edit is still in progress.
+			form.setValue("buildPath", "/api", { shouldDirty: true });
+			expect(isDirty).toBe(true);
+
+			setAutoSelectedField(form, "branch", "main");
+			expect(isDirty).toBe(true);
+			expect(form.getValues("buildPath")).toBe("/api");
+			expect(form.control._defaultValues.buildPath).toBe("/app");
+			expect(form.control._defaultValues.branch).toBe("main");
+
+			// Undoing the unrelated edit must return isDirty to false instead of
+			// treating auto-selected githubId/branch as dirty differences.
+			form.setValue("buildPath", "/app", { shouldDirty: true });
+			expect(isDirty).toBe(false);
+		} finally {
+			unsubscribe();
+		}
+	});
+
+	test("tracks manual edits to auto-selected fields and clears when reverted", () => {
+		const form = createFormControl<AutoSelectTestValues>({
+			defaultValues: {
+				githubId: "",
+				branch: "",
+				buildPath: "/",
+				repository: { owner: "", repo: "" },
+			},
+		});
+		let isDirty = false;
+		const unsubscribe = form.subscribe({
+			formState: { isDirty: true },
+			callback: (state) => {
+				if (state.isDirty !== undefined) {
+					isDirty = state.isDirty;
+				}
+			},
+		});
+
+		try {
+			setAutoSelectedField(form, "githubId", "gh-1");
+			setAutoSelectedField(form, "branch", "main");
+			expect(isDirty).toBe(false);
+
+			form.setValue("branch", "develop", { shouldDirty: true });
+			expect(isDirty).toBe(true);
+
+			form.setValue("branch", "main", { shouldDirty: true });
+			expect(isDirty).toBe(false);
+		} finally {
+			unsubscribe();
+		}
+	});
+
+	test("preserves existing saved branch default when switching repos", () => {
+		const form = createFormControl<AutoSelectTestValues>({
+			defaultValues: {
+				githubId: "gh-1",
+				branch: "feature-x",
+				buildPath: "/",
+				repository: { owner: "acme", repo: "web" },
+			},
+		});
+		let isDirty = false;
+		const unsubscribe = form.subscribe({
+			formState: { isDirty: true },
+			callback: (state) => {
+				if (state.isDirty !== undefined) {
+					isDirty = state.isDirty;
+				}
+			},
+		});
+
+		try {
+			form.setValue(
+				"repository",
+				{ owner: "acme", repo: "api" },
+				{ shouldDirty: true },
+			);
+			form.setValue("branch", "", { shouldDirty: true });
+			setAutoSelectedField(form, "branch", "main");
+
+			expect(isDirty).toBe(true);
+			expect(form.control._defaultValues.branch).toBe("feature-x");
+
+			// Switching back to the original repo still warns because the live branch
+			// differs from the saved branch default.
+			form.setValue(
+				"repository",
+				{ owner: "acme", repo: "web" },
+				{ shouldDirty: true },
+			);
+			expect(isDirty).toBe(true);
+		} finally {
+			unsubscribe();
+		}
 	});
 });

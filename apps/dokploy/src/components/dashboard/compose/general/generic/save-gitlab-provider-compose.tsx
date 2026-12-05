@@ -50,7 +50,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "~/hooks/use-provider-form";
-import { resetFormAfterSave } from "~/lib/provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "~/lib/provider-form";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -178,7 +178,7 @@ export const SaveGitlabProviderCompose = ({
 		getProviderId: (provider) => provider.gitlabId,
 		getCurrentProviderId: () => form.getValues("gitlabId"),
 		onSelectProvider: (nextId) => {
-			form.setValue("gitlabId", nextId, { shouldDirty: false });
+			setAutoSelectedField(form, "gitlabId", nextId);
 		},
 		branches,
 		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
@@ -189,7 +189,7 @@ export const SaveGitlabProviderCompose = ({
 		getCurrentBranch: () => form.getValues("branch"),
 		defaultBranch: selectedRepo?.defaultBranch,
 		onSelectBranch: (nextBranch) => {
-			form.setValue("branch", nextBranch, { shouldDirty: false });
+			setAutoSelectedField(form, "branch", nextBranch);
 		},
 	});
 

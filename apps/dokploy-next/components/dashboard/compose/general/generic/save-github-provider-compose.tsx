@@ -50,7 +50,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "@/hooks/use-provider-form";
-import { resetFormAfterSave } from "@/lib/provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "@/lib/provider-form";
 import { cn } from "@/lib/utils";
 import { api } from "@/utils/api";
 import { DEFAULT_GITHUB_URL } from "@/utils/github-utils";
@@ -168,7 +168,7 @@ export const SaveGithubProviderCompose = ({
 		getProviderId: (provider) => provider.githubId,
 		getCurrentProviderId: () => form.getValues("githubId"),
 		onSelectProvider: (nextId) => {
-			form.setValue("githubId", nextId, { shouldDirty: false });
+			setAutoSelectedField(form, "githubId", nextId);
 		},
 		branches,
 		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
@@ -179,7 +179,7 @@ export const SaveGithubProviderCompose = ({
 		getCurrentBranch: () => form.getValues("branch"),
 		defaultBranch: selectedRepo?.default_branch,
 		onSelectBranch: (nextBranch) => {
-			form.setValue("branch", nextBranch, { shouldDirty: false });
+			setAutoSelectedField(form, "branch", nextBranch);
 		},
 	});
 

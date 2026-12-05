@@ -50,7 +50,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "~/hooks/use-provider-form";
-import { resetFormAfterSave } from "~/lib/provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "~/lib/provider-form";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -184,7 +184,7 @@ export const SaveGiteaProvider = ({ applicationId, onDirtyChange }: Props) => {
 		getProviderId: (provider) => provider.giteaId,
 		getCurrentProviderId: () => form.getValues("giteaId"),
 		onSelectProvider: (nextId) => {
-			form.setValue("giteaId", nextId, { shouldDirty: false });
+			setAutoSelectedField(form, "giteaId", nextId);
 		},
 		branches,
 		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
@@ -195,7 +195,7 @@ export const SaveGiteaProvider = ({ applicationId, onDirtyChange }: Props) => {
 		getCurrentBranch: () => form.getValues("branch"),
 		defaultBranch: selectedRepo?.defaultBranch,
 		onSelectBranch: (nextBranch) => {
-			form.setValue("branch", nextBranch, { shouldDirty: false });
+			setAutoSelectedField(form, "branch", nextBranch);
 		},
 	});
 

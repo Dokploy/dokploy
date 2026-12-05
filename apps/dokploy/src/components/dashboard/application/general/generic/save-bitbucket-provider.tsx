@@ -50,7 +50,7 @@ import {
 	useProviderAutoSelect,
 	useUnsavedChangesWarning,
 } from "~/hooks/use-provider-form";
-import { resetFormAfterSave } from "~/lib/provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "~/lib/provider-form";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -172,7 +172,7 @@ export const SaveBitbucketProvider = ({
 		getProviderId: (provider) => provider.bitbucketId,
 		getCurrentProviderId: () => form.getValues("bitbucketId"),
 		onSelectProvider: (nextId) => {
-			form.setValue("bitbucketId", nextId, { shouldDirty: false });
+			setAutoSelectedField(form, "bitbucketId", nextId);
 		},
 		branches,
 		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
@@ -183,7 +183,7 @@ export const SaveBitbucketProvider = ({
 		getCurrentBranch: () => form.getValues("branch"),
 		defaultBranch: selectedRepo?.defaultBranch,
 		onSelectBranch: (nextBranch) => {
-			form.setValue("branch", nextBranch, { shouldDirty: false });
+			setAutoSelectedField(form, "branch", nextBranch);
 		},
 	});
 
