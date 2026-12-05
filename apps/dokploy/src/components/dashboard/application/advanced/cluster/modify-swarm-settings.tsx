@@ -148,7 +148,7 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 					Swarm Settings
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl max-h-[85vh]">
+			<DialogContent className="sm:max-w-6xl max-h-[85dvh]">
 				<DialogHeader>
 					<DialogTitle>Swarm Settings</DialogTitle>
 					<DialogDescription>
@@ -162,10 +162,10 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 					</AlertBlock>
 				</div>
 
-				<div className="flex gap-4 h-[60vh] py-4">
+				<div className="flex flex-col gap-4 py-4 md:h-[60vh] md:flex-row">
 					{/* Left Column - Menu */}
-					<div className="w-64 shrink-0 border-r pr-4 overflow-y-auto">
-						<nav className="space-y-1">
+					<div className="shrink-0 overflow-x-auto border-b pb-2 md:w-64 md:overflow-x-visible md:overflow-y-auto md:border-r md:border-b-0 md:pb-0 md:pr-4">
+						<nav className="flex gap-1 md:block md:space-y-1">
 							<TooltipProvider>
 								{menuItems.map((item) => (
 									<Tooltip key={item.id}>
@@ -174,19 +174,22 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 												type="button"
 												onClick={() => setActiveMenu(item.id)}
 												className={cn(
-													"w-full text-left px-3 py-2 rounded-md text-sm transition-colors",
+													"shrink-0 whitespace-nowrap text-left px-3 py-2 rounded-md text-sm transition-colors md:w-full md:whitespace-normal",
 													activeMenu === item.id
 														? "bg-primary text-primary-foreground"
 														: "hover:bg-muted",
 												)}
 											>
 												<div className="font-medium">{item.label}</div>
-												<div className="text-xs opacity-80">
+												<div className="hidden text-xs opacity-80 md:block">
 													{item.description}
 												</div>
 											</button>
 										</TooltipTrigger>
-										<TooltipContent side="right" className="max-w-xs">
+										<TooltipContent
+											side="right"
+											className="max-w-xs max-md:hidden"
+										>
 											<p className="text-xs">{item.docDescription}</p>
 										</TooltipContent>
 									</Tooltip>
@@ -196,7 +199,7 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 					</div>
 
 					{/* Right Column - Form */}
-					<div className="flex-1 overflow-y-auto">
+					<div className="min-w-0 flex-1 md:overflow-y-auto">
 						{activeMenu === "health-check" && (
 							<HealthCheckForm id={id} type={type} />
 						)}

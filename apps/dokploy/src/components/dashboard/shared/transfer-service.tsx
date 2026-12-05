@@ -146,7 +146,7 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 							<form
 								onSubmit={form.handleSubmit(onSubmit)}
 								id="hook-form-transfer-service"
-								className="grid w-full gap-4"
+								className="grid w-full grid-cols-1 gap-4"
 							>
 								<FormField
 									control={form.control}

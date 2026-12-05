@@ -142,7 +142,7 @@ const ShowImageConfig = ({
 						<Loader2 className="animate-spin size-4" />
 					</div>
 				) : (
-					<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80vh]">
+					<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80dvh]">
 						<code>
 							<pre className="whitespace-pre-wrap wrap-break-word">
 								<CodeEditor

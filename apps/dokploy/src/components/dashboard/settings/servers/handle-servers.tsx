@@ -161,7 +161,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 				<form
 					id="hook-form-add-server"
 					onSubmit={form.handleSubmit(onSubmit)}
-					className="grid w-full gap-4"
+					className="grid w-full grid-cols-1 gap-4"
 				>
 					<div className="flex flex-col gap-4 ">
 						<FormField
@@ -286,7 +286,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 							</FormItem>
 						)}
 					/>
-					<div className="grid grid-cols-2 gap-4">
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<FormField
 							control={form.control}
 							name="ipAddress"

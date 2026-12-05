@@ -34,8 +34,8 @@ export const Secrets = (props: Props) => {
 
 	return (
 		<>
-			<CardHeader className="flex flex-row w-full items-center justify-between px-0">
-				<div>
+			<CardHeader className="flex flex-row w-full items-center justify-between px-0 flex-wrap gap-4">
+				<div className="min-w-52 flex-1">
 					<CardTitle className="text-xl">{props.title}</CardTitle>
 					<CardDescription>{props.description}</CardDescription>
 				</div>

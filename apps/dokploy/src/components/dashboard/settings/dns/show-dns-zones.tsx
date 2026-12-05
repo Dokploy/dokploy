@@ -63,7 +63,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 									<span className="sr-only">Back to DNS providers</span>
 								</Link>
 							</Button>
-							<CardHeader className="flex-1 p-0">
+							<CardHeader className="min-w-52 flex-1 p-0">
 								<CardTitle className="text-xl">
 									{provider?.name ?? "Domains"}
 								</CardTitle>

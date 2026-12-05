@@ -150,7 +150,7 @@ export const ShowExternalPostgresCredentials = ({ postgresId }: Props) => {
 									</div>
 								</div>
 								{!!data?.externalPort && (
-									<div className="grid w-full gap-8">
+									<div className="grid w-full grid-cols-1 gap-8">
 										<div className="flex flex-col gap-3">
 											<Label>External Host</Label>
 											<ToggleVisibilityInput value={connectionUrl} disabled />

@@ -110,7 +110,7 @@ export const UserPicker = ({
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
-				className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0"
+				className="w-[var(--radix-popover-trigger-width)] min-w-[min(18rem,calc(100vw-1rem))] p-0"
 				align="start"
 			>
 				<Command>

@@ -161,8 +161,8 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 	return (
 		<div className="flex w-full flex-col gap-5 ">
 			<Card className="bg-background">
-				<CardHeader className="flex flex-row w-full items-center justify-between">
-					<div>
+				<CardHeader className="flex flex-row w-full items-center justify-between flex-wrap gap-4">
+					<div className="min-w-52 flex-1">
 						<CardTitle className="text-xl">Environment Settings</CardTitle>
 						<CardDescription>
 							You can add environment variables to your resource.

@@ -128,7 +128,7 @@ export const ExportProject = ({
 					<span>Export project</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>Export project</DialogTitle>
 					<DialogDescription>
@@ -137,7 +137,7 @@ export const ExportProject = ({
 					</DialogDescription>
 				</DialogHeader>
 
-				<div className="space-y-3 max-h-[40vh] overflow-y-auto">
+				<div className="space-y-3 max-h-[40dvh] overflow-y-auto">
 					{environments.map((env) => {
 						const services = servicesOf(env);
 						const ids = services.map((service) => service.id);

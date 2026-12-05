@@ -152,7 +152,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 						<form
 							onSubmit={form.handleSubmit(onSubmit)}
 							id="isolated-deployment-form"
-							className="grid w-full gap-4"
+							className="grid w-full grid-cols-1 gap-4"
 						>
 							{isError && (
 								<div className="flex flex-row gap-4 rounded-lg items-center bg-red-50 p-2 dark:bg-red-950">
@@ -211,7 +211,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 									Preview Compose
 								</Button>
 								<Dialog open={isOpenPreview} onOpenChange={setIsOpenPreview}>
-									<DialogContent className="sm:max-w-6xl max-h-[80vh]">
+									<DialogContent className="sm:max-w-6xl max-h-[80dvh]">
 										<DialogHeader>
 											<DialogTitle>Isolated Deployment Preview</DialogTitle>
 											<DialogDescription>

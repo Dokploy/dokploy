@@ -131,7 +131,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 					Sync
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-xl max-h-[90dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<RefreshCw className="size-5 text-muted-foreground" />

@@ -73,7 +73,10 @@ export const AddGithubProvider = () => {
 					</DialogTitle>
 				</DialogHeader>
 
-				<div id="hook-form-add-project" className="grid w-full gap-1">
+				<div
+					id="hook-form-add-project"
+					className="grid w-full grid-cols-1 gap-1"
+				>
 					<CardContent className="p-0">
 						<div className="flex flex-col ">
 							<p className="text-muted-foreground text-sm">

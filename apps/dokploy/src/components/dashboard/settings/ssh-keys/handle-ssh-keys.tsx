@@ -167,7 +167,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 							one.
 						</div>
 						{!sshKeyId && (
-							<div className="flex gap-4">
+							<div className="flex gap-2 max-sm:flex-col sm:gap-4">
 								<Button
 									variant={"secondary"}
 									disabled={generateMutation.isPending}
@@ -202,7 +202,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 
 				<Form {...form}>
 					<form
-						className="grid w-full gap-4 "
+						className="grid w-full grid-cols-1 gap-4"
 						onSubmit={form.handleSubmit(onSubmit)}
 					>
 						<FormField

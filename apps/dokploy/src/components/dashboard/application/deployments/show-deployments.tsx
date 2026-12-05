@@ -234,11 +234,11 @@ export const ShowDeployments = ({
 						</span>
 						<div className="flex flex-row items-center gap-2 flex-wrap">
 							<span>Webhook URL: </span>
-							<div className="flex flex-row items-center gap-2">
+							<div className="flex flex-row items-center gap-2 min-w-0 max-w-full">
 								<Badge
 									tabIndex={0}
 									aria-label="Copy webhook URL to clipboard"
-									className="p-2 rounded-md ml-1 mr-1 hover:border-primary hover:text-primary-foreground hover:bg-primary hover:cursor-pointer whitespace-normal break-all"
+									className="p-2 rounded-md hover:border-primary hover:text-primary-foreground hover:bg-primary hover:cursor-pointer whitespace-normal break-all min-w-0 shrink h-auto"
 									variant="outline"
 									onKeyDown={(event) => {
 										if (event.key === "Enter" || event.key === " ") {
@@ -253,7 +253,7 @@ export const ShowDeployments = ({
 									}}
 								>
 									{webhookUrl}
-									<Copy className="h-4 w-4 ml-2" />
+									<Copy className="h-4 w-4 ml-2 shrink-0" />
 								</Badge>
 								{(type === "application" || type === "compose") && (
 									<RefreshToken id={id} type={type} />

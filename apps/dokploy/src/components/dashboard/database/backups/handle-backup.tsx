@@ -382,7 +382,7 @@ export const HandleBackup = ({
 					<form
 						id="hook-form-add-backup"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<div className="grid grid-cols-1 gap-4">
 							{errorServices && (

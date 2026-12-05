@@ -270,7 +270,7 @@ function OrderServerDialog() {
 					New Cloud Server
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>New Cloud Server</DialogTitle>
 					<DialogDescription>
@@ -749,7 +749,7 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
-				<DialogContent className="max-w-2xl">
+				<DialogContent className="sm:max-w-2xl">
 					<DialogHeader>
 						<DialogTitle>Firewall</DialogTitle>
 						<DialogDescription>
@@ -941,7 +941,7 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
-				<DialogContent className="max-w-lg">
+				<DialogContent className="sm:max-w-lg">
 					<DialogHeader>
 						<DialogTitle>Upgrade Server</DialogTitle>
 						<DialogDescription>
@@ -1135,7 +1135,7 @@ function TerminateServerDialog({
 								To confirm, type
 								<Badge
 									variant="outline"
-									className="p-2 rounded-md cursor-pointer hover:border-primary"
+									className="p-2 rounded-md max-w-full shrink whitespace-normal break-all cursor-pointer hover:border-primary"
 									onClick={() => {
 										copy(serverName);
 										toast.success("Copied to clipboard. Be careful!");

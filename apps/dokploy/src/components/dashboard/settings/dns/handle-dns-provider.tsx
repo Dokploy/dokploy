@@ -281,7 +281,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					</Button>
 				</DialogTrigger>
 			)}
-			<DialogContent className="max-h-screen overflow-y-auto sm:max-w-lg">
+			<DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>
 						{dnsProviderId ? "Update DNS Provider" : "Add DNS Provider"}
@@ -295,7 +295,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}

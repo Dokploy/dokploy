@@ -569,7 +569,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-h-screen overflow-y-auto sm:max-w-lg">
+			<DialogContent className="max-h-dvh overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>
 						{vaultProviderId ? "Update Vault Provider" : "Add Vault Provider"}
@@ -584,7 +584,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}
@@ -666,7 +666,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="mount"
@@ -719,7 +719,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="clientId"
@@ -747,7 +747,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										)}
 									/>
 								</div>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="projectId"
@@ -922,7 +922,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="azureClientId"
@@ -981,7 +981,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="dopplerProject"
@@ -1018,7 +1018,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 
 						{providerType === "scaleway" && (
 							<>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="scalewayRegion"
@@ -1129,7 +1129,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										</FormItem>
 									)}
 								/>
-								<div className="grid grid-cols-2 gap-4">
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 									<FormField
 										control={form.control}
 										name="phaseAppId"

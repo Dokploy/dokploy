@@ -43,7 +43,7 @@ export const ShowServerActions = ({ serverId, children }: Props) => {
 					<DialogDescription>Reload or clean the web server.</DialogDescription>
 				</div>
 
-				<div className="grid grid-cols-2 w-full gap-4">
+				<div className="grid grid-cols-1 sm:grid-cols-2 w-full gap-4">
 					<ShowTraefikActions serverId={serverId} />
 					<ShowStorageActions serverId={serverId} />
 					<ToggleDockerCleanup serverId={serverId} />

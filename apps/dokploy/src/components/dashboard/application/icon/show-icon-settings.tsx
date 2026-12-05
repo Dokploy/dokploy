@@ -173,7 +173,7 @@ export const ShowIconSettings = ({
 					</div>
 				</button>
 			</DialogTrigger>
-			<DialogContent className="max-w-2xl">
+			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center justify-between">
 						Change Icon
