@@ -31,6 +31,7 @@ import { Route as DashboardSchedulesRouteImport } from './routes/dashboard/sched
 import { Route as DashboardSwarmRouteImport } from './routes/dashboard/swarm'
 import { Route as DashboardTraefikRouteImport } from './routes/dashboard/traefik'
 import { Route as V2IndexRouteImport } from './routes/v2/index'
+import { Route as V2DeploymentsRouteImport } from './routes/v2/deployments'
 import { Route as V2InfrastructureRouteImport } from './routes/v2/infrastructure'
 import { Route as V2ProjectsRouteImport } from './routes/v2/projects'
 import { Route as V2SettingsRouteImport } from './routes/v2/settings'
@@ -185,6 +186,11 @@ const DashboardTraefikRoute = DashboardTraefikRouteImport.update({
 const V2IndexRoute = V2IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => V2RouteRoute,
+} as any)
+const V2DeploymentsRoute = V2DeploymentsRouteImport.update({
+  id: '/deployments',
+  path: '/deployments',
   getParentRoute: () => V2RouteRoute,
 } as any)
 const V2InfrastructureRoute = V2InfrastructureRouteImport.update({
@@ -479,6 +485,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/v2/deployments': typeof V2DeploymentsRoute
   '/v2/infrastructure': typeof V2InfrastructureRoute
   '/v2/projects': typeof V2ProjectsRoute
   '/v2/settings': typeof V2SettingsRoute
@@ -546,6 +553,7 @@ export interface FileRoutesByTo {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/v2/deployments': typeof V2DeploymentsRoute
   '/v2/infrastructure': typeof V2InfrastructureRoute
   '/v2/projects': typeof V2ProjectsRoute
   '/v2/settings': typeof V2SettingsRoute
@@ -615,6 +623,7 @@ export interface FileRoutesById {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/v2/deployments': typeof V2DeploymentsRoute
   '/v2/infrastructure': typeof V2InfrastructureRoute
   '/v2/projects': typeof V2ProjectsRoute
   '/v2/settings': typeof V2SettingsRoute
@@ -685,6 +694,7 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/v2/deployments'
     | '/v2/infrastructure'
     | '/v2/projects'
     | '/v2/settings'
@@ -752,6 +762,7 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/v2/deployments'
     | '/v2/infrastructure'
     | '/v2/projects'
     | '/v2/settings'
@@ -820,6 +831,7 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/v2/deployments'
     | '/v2/infrastructure'
     | '/v2/projects'
     | '/v2/settings'
@@ -1034,6 +1046,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/v2/'
       preLoaderRoute: typeof V2IndexRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/v2/deployments': {
+      id: '/v2/deployments'
+      path: '/deployments'
+      fullPath: '/v2/deployments'
+      preLoaderRoute: typeof V2DeploymentsRouteImport
       parentRoute: typeof V2RouteRoute
     }
     '/v2/infrastructure': {
@@ -1465,6 +1484,7 @@ const DashboardRouteRouteWithChildren = DashboardRouteRoute._addFileChildren(
 )
 
 interface V2RouteRouteChildren {
+  V2DeploymentsRoute: typeof V2DeploymentsRoute
   V2InfrastructureRoute: typeof V2InfrastructureRoute
   V2ProjectsRoute: typeof V2ProjectsRoute
   V2SettingsRoute: typeof V2SettingsRoute
@@ -1476,6 +1496,7 @@ interface V2RouteRouteChildren {
 }
 
 const V2RouteRouteChildren: V2RouteRouteChildren = {
+  V2DeploymentsRoute: V2DeploymentsRoute,
   V2InfrastructureRoute: V2InfrastructureRoute,
   V2ProjectsRoute: V2ProjectsRoute,
   V2SettingsRoute: V2SettingsRoute,

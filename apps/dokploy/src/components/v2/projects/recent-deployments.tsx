@@ -51,7 +51,7 @@ export const RecentDeployments = ({ deployments }: Props) => (
 				Recent deployments
 			</h2>
 			<span className="flex-1" />
-			<Link to="/dashboard/deployments" className="v2-label hover:text-v2-text">
+			<Link to="/v2/deployments" className="v2-label hover:text-v2-text">
 				View all →
 			</Link>
 		</div>

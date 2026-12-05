@@ -33,6 +33,21 @@ export const redirectToV2 = (
 		return redirect({ to: "/v2/projects" });
 	}
 
+	if (
+		first === "deployments" ||
+		(first === "overview" && search.tab === "deployments")
+	) {
+		return redirect({
+			to: "/v2/deployments",
+			search: {
+				subtab:
+					search.tab === "queue" || search.subtab === "queue"
+						? "queue"
+						: undefined,
+			},
+		});
+	}
+
 	if (first === "project" && second && third === "environment" && fourth) {
 		return redirect({
 			to: "/v2/project/$projectId",
