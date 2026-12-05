@@ -41,7 +41,7 @@ export const ServicePanel = ({
 	const requested = sections.find((section) => section.id === tab);
 	const [expanded, setExpanded] = useState(false);
 
-	if (expanded || (requested && !requested.compact)) {
+	if (expanded || !compact[0] || (requested && !requested.compact)) {
 		return (
 			<ServiceDetails
 				service={service}
@@ -56,13 +56,15 @@ export const ServicePanel = ({
 				onClose={onClose}
 				onCollapse={() => {
 					setExpanded(false);
-					if (requested && !requested.compact) onTab(compact[0]!.id);
+					if (compact[0] && requested && !requested.compact) {
+						onTab(compact[0].id);
+					}
 				}}
 			/>
 		);
 	}
 
-	const active = requested ?? compact[0]!;
+	const active = requested ?? compact[0];
 
 	return (
 		<aside

@@ -33,7 +33,8 @@ export const Header = () => {
 	const { data: organizations } = api.organization.all.useQuery();
 	const { data: activeOrganization } = api.organization.active.useQuery();
 
-	const fullName = `${user?.user?.firstName ?? ""} ${user?.user?.lastName ?? ""}`.trim();
+	const fullName =
+		`${user?.user?.firstName ?? ""} ${user?.user?.lastName ?? ""}`.trim();
 
 	return (
 		<header className="sticky top-0 z-30 border-b border-v2-line bg-black/85 backdrop-blur-md">
@@ -54,7 +55,9 @@ export const Header = () => {
 						<ChevronsUpDown className="size-3.5 text-v2-muted" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start" className="w-72">
-						<DropdownMenuLabel className="v2-label">Organizations</DropdownMenuLabel>
+						<DropdownMenuLabel className="v2-label">
+							Organizations
+						</DropdownMenuLabel>
 						{organizations?.map((org) => (
 							<DropdownMenuItem
 								key={org.id}
@@ -70,7 +73,9 @@ export const Header = () => {
 									{org.name.charAt(0).toUpperCase()}
 								</span>
 								<span className="flex-1 truncate font-medium">{org.name}</span>
-								{org.id === activeOrganization?.id && <Check className="size-3.5" />}
+								{org.id === activeOrganization?.id && (
+									<Check className="size-3.5" />
+								)}
 							</DropdownMenuItem>
 						))}
 						<DropdownMenuSeparator />
@@ -82,7 +87,10 @@ export const Header = () => {
 					</DropdownMenuContent>
 				</DropdownMenu>
 
-				<nav aria-label="Primary" className="ml-3 flex self-stretch max-md:hidden">
+				<nav
+					aria-label="Primary"
+					className="ml-3 flex self-stretch max-md:hidden"
+				>
 					{NAV.map((item) => (
 						<Link
 							key={item.to}
@@ -106,7 +114,9 @@ export const Header = () => {
 				>
 					<Search className="size-3.5" />
 					<span className="flex-1">Search or jump to…</span>
-					<kbd className="border border-v2-border px-1.5 font-mono-v2 text-[11px]">⌘J</kbd>
+					<kbd className="border border-v2-border px-1.5 font-mono-v2 text-[11px]">
+						⌘J
+					</kbd>
 				</button>
 
 				<DropdownMenu>
@@ -118,7 +128,9 @@ export const Header = () => {
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-60">
 						<DropdownMenuLabel className="flex flex-col gap-0.5 py-2.5">
-							<span className="text-sm font-semibold">{fullName || "Account"}</span>
+							<span className="text-sm font-semibold">
+								{fullName || "Account"}
+							</span>
 							<span className="text-xs font-normal text-v2-muted">
 								{user?.user?.email}
 							</span>
@@ -134,12 +146,20 @@ export const Header = () => {
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild>
-							<a href="https://docs.dokploy.com/docs/core" target="_blank" rel="noreferrer">
+							<a
+								href="https://docs.dokploy.com/docs/core"
+								target="_blank"
+								rel="noreferrer"
+							>
 								Documentation ↗
 							</a>
 						</DropdownMenuItem>
 						<DropdownMenuItem asChild>
-							<a href="https://discord.gg/2tBnJ3jDJc" target="_blank" rel="noreferrer">
+							<a
+								href="https://discord.gg/2tBnJ3jDJc"
+								target="_blank"
+								rel="noreferrer"
+							>
 								Support ↗
 							</a>
 						</DropdownMenuItem>
@@ -157,7 +177,10 @@ export const Header = () => {
 					</DropdownMenuContent>
 				</DropdownMenu>
 			</div>
-			<nav aria-label="Mobile" className="flex border-t border-v2-line md:hidden">
+			<nav
+				aria-label="Mobile"
+				className="flex border-t border-v2-line md:hidden"
+			>
 				{NAV.map((item) => (
 					<Link
 						key={item.to}

@@ -62,7 +62,6 @@ export const EnvironmentSwitcher = ({ projectId, environmentId }: Props) => {
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
 					<Button variant="outline" size="sm" className="h-8 gap-2 px-2.5">
-						<span aria-hidden className="size-[7px] rounded-full bg-v2-ok" />
 						{current?.name ?? "Environment"}
 						<ChevronDownIcon className="size-3 text-v2-muted" />
 					</Button>
