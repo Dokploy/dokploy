@@ -14,6 +14,7 @@ import {
 import { authClient } from "~/lib/auth-client";
 import { getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { v2Session } from "./classic-redirect";
 
 const NAV = [
 	{ to: "/v2/projects", label: "Projects" },
@@ -142,7 +143,14 @@ export const Header = () => {
 							</Link>
 						</DropdownMenuItem>
 						<DropdownMenuItem asChild>
-							<Link to="/dashboard/projects">Switch to classic design</Link>
+							<Link
+								to="/dashboard/projects"
+								onClick={() => {
+									v2Session.active = false;
+								}}
+							>
+								Switch to classic design
+							</Link>
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild>

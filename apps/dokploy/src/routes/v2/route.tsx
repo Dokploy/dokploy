@@ -1,4 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { v2Session } from "~/components/v2/classic-redirect";
 import { Header } from "~/components/v2/header";
 
 export const Route = createFileRoute("/v2")({
@@ -22,6 +24,13 @@ export const Route = createFileRoute("/v2")({
 });
 
 function V2Layout() {
+	useEffect(() => {
+		v2Session.active = true;
+		return () => {
+			v2Session.active = false;
+		};
+	}, []);
+
 	return (
 		<div className="flex min-h-screen flex-col bg-black text-v2-text">
 			<Header />

@@ -1,9 +1,14 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { DashboardLayout } from "~/components/layouts/dashboard-layout";
+import { redirectToV2, v2Session } from "~/components/v2/classic-redirect";
 
 export const Route = createFileRoute("/dashboard")({
 	ssr: false,
-	beforeLoad: async ({ context }) => {
+	beforeLoad: async ({ context, location }) => {
+		if (v2Session.active) {
+			const target = redirectToV2(location.pathname, location.search);
+			if (target) throw target;
+		}
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (!session) {
 			throw redirect({ to: "/" });

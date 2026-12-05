@@ -1,8 +1,15 @@
+import type { ReactNode } from "react";
 import { api } from "~/utils/api";
 import { getSettingsSections } from "./sections";
 import { SettingsNav } from "./settings-nav";
 
-export function SettingsView({ section }: { section?: string }) {
+export function SettingsView({
+	section,
+	children,
+}: {
+	section?: string;
+	children?: ReactNode;
+}) {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
@@ -62,7 +69,7 @@ export function SettingsView({ section }: { section?: string }) {
 							</p>
 						</header>
 						<div className="v2-fade-up">
-							<current.component />
+							{children ?? <current.component />}
 						</div>
 					</div>
 				)}

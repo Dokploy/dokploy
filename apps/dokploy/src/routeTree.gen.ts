@@ -60,9 +60,12 @@ import { Route as DashboardSettingsTagsRouteImport } from './routes/dashboard/se
 import { Route as DashboardSettingsUsersRouteImport } from './routes/dashboard/settings/users'
 import { Route as DashboardSettingsWhitelabelingRouteImport } from './routes/dashboard/settings/whitelabeling'
 import { Route as V2ProjectProjectIdRouteImport } from './routes/v2/project/$projectId'
+import { Route as V2SandboxSandboxIdRouteImport } from './routes/v2/sandbox/$sandboxId'
 import { Route as DashboardSettingsDnsIndexRouteImport } from './routes/dashboard/settings/dns/index'
 import { Route as DashboardSettingsDnsDnsProviderIdIndexRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/index'
 import { Route as DashboardSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/$zoneId'
+import { Route as V2SettingsDnsDnsProviderIdIndexRouteImport } from './routes/v2/settings_/dns/$dnsProviderId/index'
+import { Route as V2SettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/v2/settings_/dns/$dnsProviderId/$zoneId'
 import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/index'
 import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
 import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
@@ -348,6 +351,11 @@ const V2ProjectProjectIdRoute = V2ProjectProjectIdRouteImport.update({
   path: '/project/$projectId',
   getParentRoute: () => V2RouteRoute,
 } as any)
+const V2SandboxSandboxIdRoute = V2SandboxSandboxIdRouteImport.update({
+  id: '/sandbox/$sandboxId',
+  path: '/sandbox/$sandboxId',
+  getParentRoute: () => V2RouteRoute,
+} as any)
 const DashboardSettingsDnsIndexRoute =
   DashboardSettingsDnsIndexRouteImport.update({
     id: '/settings/dns/',
@@ -365,6 +373,18 @@ const DashboardSettingsDnsDnsProviderIdZoneIdRoute =
     id: '/settings/dns/$dnsProviderId/$zoneId',
     path: '/settings/dns/$dnsProviderId/$zoneId',
     getParentRoute: () => DashboardRouteRoute,
+  } as any)
+const V2SettingsDnsDnsProviderIdIndexRoute =
+  V2SettingsDnsDnsProviderIdIndexRouteImport.update({
+    id: '/settings_/dns/$dnsProviderId/',
+    path: '/settings/dns/$dnsProviderId/',
+    getParentRoute: () => V2RouteRoute,
+  } as any)
+const V2SettingsDnsDnsProviderIdZoneIdRoute =
+  V2SettingsDnsDnsProviderIdZoneIdRouteImport.update({
+    id: '/settings_/dns/$dnsProviderId/$zoneId',
+    path: '/settings/dns/$dnsProviderId/$zoneId',
+    getParentRoute: () => V2RouteRoute,
   } as any)
 const DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute =
   DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport.update({
@@ -488,10 +508,13 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/v2/sandbox/$sandboxId': typeof V2SandboxSandboxIdRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
+  '/v2/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
@@ -552,10 +575,13 @@ export interface FileRoutesByTo {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/v2/sandbox/$sandboxId': typeof V2SandboxSandboxIdRoute
   '/dashboard/sandboxes': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
+  '/v2/settings/dns/$dnsProviderId': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
@@ -618,10 +644,13 @@ export interface FileRoutesById {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/v2/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/v2/sandbox/$sandboxId': typeof V2SandboxSandboxIdRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/v2/settings_/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
+  '/v2/settings_/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
@@ -685,10 +714,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/v2/project/$projectId'
+    | '/v2/sandbox/$sandboxId'
     | '/dashboard/sandboxes/'
     | '/dashboard/settings/dns/'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/v2/settings/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId/'
+    | '/v2/settings/dns/$dnsProviderId/'
     | '/dashboard/project/$projectId/environment/$environmentId/'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
     | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
@@ -749,10 +781,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/v2/project/$projectId'
+    | '/v2/sandbox/$sandboxId'
     | '/dashboard/sandboxes'
     | '/dashboard/settings/dns'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/v2/settings/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId'
+    | '/v2/settings/dns/$dnsProviderId'
     | '/dashboard/project/$projectId/environment/$environmentId'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
     | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
@@ -814,10 +849,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/v2/project/$projectId'
+    | '/v2/sandbox/$sandboxId'
     | '/dashboard/sandboxes/'
     | '/dashboard/settings/dns/'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/v2/settings_/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId/'
+    | '/v2/settings_/dns/$dnsProviderId/'
     | '/dashboard/project/$projectId/environment/$environmentId/'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
     | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
@@ -1201,6 +1239,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof V2ProjectProjectIdRouteImport
       parentRoute: typeof V2RouteRoute
     }
+    '/v2/sandbox/$sandboxId': {
+      id: '/v2/sandbox/$sandboxId'
+      path: '/sandbox/$sandboxId'
+      fullPath: '/v2/sandbox/$sandboxId'
+      preLoaderRoute: typeof V2SandboxSandboxIdRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
     '/dashboard/settings/dns/': {
       id: '/dashboard/settings/dns/'
       path: '/settings/dns'
@@ -1221,6 +1266,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/settings/dns/$dnsProviderId/$zoneId'
       preLoaderRoute: typeof DashboardSettingsDnsDnsProviderIdZoneIdRouteImport
       parentRoute: typeof DashboardRouteRoute
+    }
+    '/v2/settings_/dns/$dnsProviderId/': {
+      id: '/v2/settings_/dns/$dnsProviderId/'
+      path: '/settings/dns/$dnsProviderId'
+      fullPath: '/v2/settings/dns/$dnsProviderId/'
+      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdIndexRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/v2/settings_/dns/$dnsProviderId/$zoneId': {
+      id: '/v2/settings_/dns/$dnsProviderId/$zoneId'
+      path: '/settings/dns/$dnsProviderId/$zoneId'
+      fullPath: '/v2/settings/dns/$dnsProviderId/$zoneId'
+      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRouteImport
+      parentRoute: typeof V2RouteRoute
     }
     '/dashboard/project/$projectId/environment/$environmentId/': {
       id: '/dashboard/project/$projectId/environment/$environmentId/'
@@ -1411,6 +1470,9 @@ interface V2RouteRouteChildren {
   V2SettingsRoute: typeof V2SettingsRoute
   V2IndexRoute: typeof V2IndexRoute
   V2ProjectProjectIdRoute: typeof V2ProjectProjectIdRoute
+  V2SandboxSandboxIdRoute: typeof V2SandboxSandboxIdRoute
+  V2SettingsDnsDnsProviderIdZoneIdRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRoute
+  V2SettingsDnsDnsProviderIdIndexRoute: typeof V2SettingsDnsDnsProviderIdIndexRoute
 }
 
 const V2RouteRouteChildren: V2RouteRouteChildren = {
@@ -1419,6 +1481,9 @@ const V2RouteRouteChildren: V2RouteRouteChildren = {
   V2SettingsRoute: V2SettingsRoute,
   V2IndexRoute: V2IndexRoute,
   V2ProjectProjectIdRoute: V2ProjectProjectIdRoute,
+  V2SandboxSandboxIdRoute: V2SandboxSandboxIdRoute,
+  V2SettingsDnsDnsProviderIdZoneIdRoute: V2SettingsDnsDnsProviderIdZoneIdRoute,
+  V2SettingsDnsDnsProviderIdIndexRoute: V2SettingsDnsDnsProviderIdIndexRoute,
 }
 
 const V2RouteRouteWithChildren =
