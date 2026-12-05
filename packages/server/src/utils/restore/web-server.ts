@@ -50,24 +50,10 @@ export const restoreWebServerBackup = async (
 				`cd ${quote([tempDir])} && unzip ${quote([backupFile])} > /dev/null 2>&1`,
 			);
 
-			// Restore filesystem first
-			emit("Restoring filesystem...");
-			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
-
-			// First clean the target directory
-			emit("Cleaning target directory...");
-			await execAsync(`rm -rf "${BASE_PATH}/"*`);
-
-			// Ensure the target directory exists
-			emit("Setting up target directory...");
-			await execAsync(`mkdir -p "${BASE_PATH}"`);
-
-			// Copy files preserving permissions
-			emit("Copying files...");
-			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
-
-			// Now handle database restore
-			emit("Starting database restore...");
+			// Validate the backup before destroying the live state: a bad
+			// archive (or a stopped postgres container) must fail here,
+			// while BASE_PATH and the live database are still intact.
+			emit("Validating backup before wiping target directory...");
 
 			// Check if database.sql.gz exists and decompress it
 			const { stdout: hasGzFile } = await execAsync(
@@ -86,6 +72,17 @@ export const restoreWebServerBackup = async (
 				throw new Error("Database file not found after extraction");
 			}
 
+			// Verify filesystem backup exists: the backup always zips
+			// `filesystem/` next to the dump, and the copy below fails
+			// after the wipe when it is missing. `ls -ld` also rejects
+			// a regular file named `filesystem` (only a directory copies).
+			const { stdout: hasFilesystem } = await execAsync(
+				`ls -ld ${tempDir}/filesystem || true`,
+			);
+			if (!hasFilesystem.startsWith("d")) {
+				throw new Error("Filesystem backup not found after extraction");
+			}
+
 			const { stdout: postgresContainer } = await execAsync(
 				`docker ps --filter "name=dokploy-postgres" --filter "status=running" -q | head -n 1`,
 			);
@@ -95,6 +92,25 @@ export const restoreWebServerBackup = async (
 			}
 
 			const postgresContainerId = postgresContainer.trim();
+
+			// Restore filesystem first
+			emit("Restoring filesystem...");
+			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
+
+			// First clean the target directory
+			emit("Cleaning target directory...");
+			await execAsync(`rm -rf "${BASE_PATH}/"*`);
+
+			// Ensure the target directory exists
+			emit("Setting up target directory...");
+			await execAsync(`mkdir -p "${BASE_PATH}"`);
+
+			// Copy files preserving permissions
+			emit("Copying files...");
+			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
+
+			// Now handle database restore
+			emit("Starting database restore...");
 
 			// Drop and recreate database
 			emit("Disconnecting all users from database...");
