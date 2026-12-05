@@ -112,8 +112,14 @@ describe("clone commands keep the token out of the URL (#5618, #6228)", () => {
 			expect(command).not.toContain("extraHeader");
 			expect(command).not.toContain("Authorization");
 			expect(command).not.toContain(`${token}@`);
-			expect(tokens).toContain(
+			// An empty helper first clears saved credentials for this
+			// origin, so the selected token is the one used.
+			const helperIndex = tokens.indexOf(
 				`credential.${origin}.helper=!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${token}'; }; f`,
+			);
+			expect(helperIndex).toBeGreaterThan(-1);
+			expect(tokens.indexOf(`credential.${origin}.helper=`)).toBe(
+				helperIndex - 2,
 			);
 			expect(tokens).toContain(url);
 			expect(url).not.toContain(token);
