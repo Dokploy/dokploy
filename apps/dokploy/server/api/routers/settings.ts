@@ -360,12 +360,14 @@ export const settingsRouter = createTRPCRouter({
 		});
 		return true;
 	}),
-	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
-		if (IS_CLOUD) {
-			return [];
-		}
-		return getDockerDiskUsage();
-	}),
+	getDockerDiskUsage: withPermission("docker", "read")
+		.input(z.object({ force: z.boolean().optional() }).nullish())
+		.query(async ({ input }) => {
+			if (IS_CLOUD) {
+				return [];
+			}
+			return getDockerDiskUsage(undefined, { force: input?.force });
+		}),
 	saveSSHPrivateKey: adminProcedure
 		.use(requireSensitiveVerification)
 		.input(apiSaveSSHKey)

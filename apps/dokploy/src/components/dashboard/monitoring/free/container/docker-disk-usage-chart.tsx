@@ -1,6 +1,7 @@
 import { Loader2, RefreshCw } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Cell, Label, Pie, PieChart } from "recharts";
+import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import {
 	type ChartConfig,
@@ -49,10 +50,32 @@ const formatSize = (bytes: number): string => {
 };
 
 export const DockerDiskUsageChart = () => {
-	const { data, isLoading, refetch, isRefetching } =
-		api.settings.getDockerDiskUsage.useQuery(undefined, {
+	const utils = api.useUtils();
+	const [isRefreshing, setIsRefreshing] = useState(false);
+	// Sent on its own request so the slow `docker system df` does not hold back
+	// the rest of the monitoring page.
+	const { data, isLoading } = api.settings.getDockerDiskUsage.useQuery(
+		undefined,
+		{
 			refetchOnWindowFocus: false,
-		});
+			trpc: { context: { skipBatch: true } },
+		},
+	);
+
+	const refresh = async () => {
+		setIsRefreshing(true);
+		try {
+			const fresh = await utils.client.settings.getDockerDiskUsage.query(
+				{ force: true },
+				{ context: { skipBatch: true } },
+			);
+			utils.settings.getDockerDiskUsage.setData(undefined, fresh);
+		} catch {
+			toast.error("Error loading Docker disk usage");
+		} finally {
+			setIsRefreshing(false);
+		}
+	};
 
 	const { chartData, totalBytes } = useMemo(() => {
 		const items =
@@ -102,11 +125,11 @@ export const DockerDiskUsageChart = () => {
 					variant="ghost"
 					size="icon"
 					className="h-7 w-7"
-					onClick={() => refetch()}
-					disabled={isRefetching}
+					onClick={() => void refresh()}
+					disabled={isRefreshing}
 				>
 					<RefreshCw
-						className={`size-3.5 ${isRefetching ? "animate-spin" : ""}`}
+						className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
 					/>
 				</Button>
 			</div>

@@ -37,6 +37,7 @@ export const execAsync = async (
 		env?: NodeJS.ProcessEnv;
 		shell?: string;
 		maxBuffer?: number;
+		timeout?: number;
 	},
 ): Promise<{ stdout: string; stderr: string }> => {
 	try {
