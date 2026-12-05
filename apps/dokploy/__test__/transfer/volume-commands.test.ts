@@ -65,19 +65,31 @@ describe("transfer volume commands", () => {
 			options: null,
 		});
 		expect(command).toMatch(
-			/^\(docker volume inspect vol >\/dev\/null 2>&1 \|\| \(docker volume create .* vol >\/dev\/null\)\) && docker run --rm -i -v vol:\/data alpine tar -xzf -/,
+			/^\(docker volume inspect vol >\/dev\/null 2>&1 \|\| docker volume create .* vol >\/dev\/null\) && docker run --rm -i -v vol:\/data alpine tar -xzf -/,
 		);
-		expect(command).not.toContain("mkdir");
+		expect(command).not.toContain("/:/host");
 	});
 
-	it("creates the host directory of a bind-backed volume before creating it", () => {
+	it("extracts a bind-backed volume into its host directory, creating it first", () => {
 		const command = volumeImportCommand(
 			"vol",
 			parseVolumeMetadata(inspected),
 		).replaceAll(String.fromCharCode(92), "");
+		expect(command).toContain("|| docker volume create");
 		expect(command).toContain(
-			"|| (docker run --rm -v /:/host alpine mkdir -p '/host/etc/dokploy/a b' && docker volume create",
+			`&& docker run --rm -i -v /:/host alpine sh -c 'mkdir -p "$1" && tar -xzf - --numeric-owner -C "$1"' sh '/host/etc/dokploy/a b'`,
 		);
+		expect(command).not.toContain("-v vol:/data");
+	});
+
+	it("does not write through a read-only bind volume", () => {
+		const command = volumeImportCommand("vol", {
+			driver: "local",
+			options: { type: "none", o: "bind,ro", device: "/srv/data" },
+		}).replaceAll(String.fromCharCode(92), "");
+		expect(command).toContain("--opt o=bind,ro");
+		expect(command).toContain("/host/srv/data");
+		expect(command).not.toContain("-v vol:/data");
 	});
 
 	it("only treats local bind volumes with an absolute device as host-backed", () => {

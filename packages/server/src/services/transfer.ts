@@ -230,21 +230,36 @@ export const getBindVolumeDevice = (metadata: VolumeMetadata = {}) => {
 	return device?.startsWith("/") ? device : null;
 };
 
-// Docker does not create the host directory behind a bind-backed named volume, so
-// mounting it would fail on a fresh target. The directory is created through the
-// target's own daemon because a local target runs this inside the Dokploy container.
-const createBindDeviceCommand = (device: string) =>
-	`docker run --rm -v /:/host alpine mkdir -p ${q(`/host${device}`)}`;
+// A bind-backed volume is extracted straight into its host directory instead of
+// through the volume: Docker does not create that directory (mounting the volume
+// would fail on a fresh target), and the volume may be read-only (o=bind,ro). The
+// host is reached through the target's own daemon because a local target runs this
+// inside the Dokploy container.
+const extractIntoBindDeviceCommand = (device: string) =>
+	quote([
+		"docker",
+		"run",
+		"--rm",
+		"-i",
+		"-v",
+		"/:/host",
+		"alpine",
+		"sh",
+		"-c",
+		'mkdir -p "$1" && tar -xzf - --numeric-owner -C "$1"',
+		"sh",
+		`/host${device}`,
+	]);
 
 export const volumeImportCommand = (
 	volume: string,
 	metadata: VolumeMetadata = {},
 ) => {
 	const device = getBindVolumeDevice(metadata);
-	const create = device
-		? `${createBindDeviceCommand(device)} && ${volumeCreateCommand(volume, metadata)}`
-		: volumeCreateCommand(volume, metadata);
-	return `(docker volume inspect ${q(volume)} >/dev/null 2>&1 || (${create})) && docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+	const extract = device
+		? extractIntoBindDeviceCommand(device)
+		: `docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+	return `(docker volume inspect ${q(volume)} >/dev/null 2>&1 || ${volumeCreateCommand(volume, metadata)}) && ${extract}`;
 };
 
 export const directoryExportCommand = (directory: string) =>
