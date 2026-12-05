@@ -9,10 +9,15 @@ import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import {
+	getSwarmServiceUpdateTimeoutMs,
+	waitForSwarmServiceUpdate,
+} from "../docker/swarm-update";
+import {
 	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
+	generateShmMount,
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
 } from "../docker/utils";
@@ -117,6 +122,9 @@ export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 
 export const mechanizeDockerContainer = async (
 	rawApplication: ApplicationNested,
+	withServiceMutation?: (
+		mutate: () => Promise<true>,
+	) => Promise<true | undefined>,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	const {
@@ -127,6 +135,7 @@ export const mechanizeDockerContainer = async (
 		memoryLimit,
 		memoryReservation,
 		cpuReservation,
+		shmSize,
 		command,
 		args,
 		ports,
@@ -154,6 +163,7 @@ export const mechanizeDockerContainer = async (
 		StopGracePeriod,
 		EndpointSpec,
 		Ulimits,
+		LogDriver,
 	} = generateConfigContainer(application);
 
 	const bindsMount = generateBindMounts(mounts);
@@ -176,7 +186,16 @@ export const mechanizeDockerContainer = async (
 				HealthCheck,
 				Image: image,
 				Env: envVariables,
-				Mounts: [...volumesMount, ...bindsMount, ...filesMount],
+				Mounts: [
+					...volumesMount,
+					...bindsMount,
+					...filesMount,
+					...generateShmMount(shmSize, [
+						...volumesMount,
+						...bindsMount,
+						...filesMount,
+					]),
+				],
 				...(StopGracePeriod !== null &&
 					StopGracePeriod !== undefined && { StopGracePeriod }),
 				...(command && {
@@ -200,6 +219,7 @@ export const mechanizeDockerContainer = async (
 					}),
 				},
 			},
+			...(LogDriver && { LogDriver }),
 			Networks: resolvedNetworks,
 			RestartPolicy,
 			Placement,
@@ -222,32 +242,51 @@ export const mechanizeDockerContainer = async (
 		UpdateConfig,
 	};
 
-	let forceUpdate = 0;
-	try {
-		const service = docker.getService(appName);
-		const inspect = await service.inspect();
-		forceUpdate = inspect.Spec.TaskTemplate.ForceUpdate + 1;
-
-		await service.update({
-			version: Number.parseInt(inspect.Version.Index),
-			...settings,
-			// Dokploy sets no service-level labels of its own. A service update
-			// replaces the whole spec, so labels added outside Dokploy (e.g.
-			// traefik.* for the Swarm provider) are dropped unless carried over.
-			Labels: inspect.Spec?.Labels ?? {},
-			TaskTemplate: {
-				...settings.TaskTemplate,
-				ForceUpdate: forceUpdate,
-			},
-		});
-	} catch (error) {
+	const service = docker.getService(appName);
+	const inspect = await service.inspect().catch((error) => {
 		console.log(error);
-		if (authConfig) {
+		return null;
+	});
+	const forceUpdate = inspect
+		? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
+		: 0;
+	const hadRunningTasks = inspect
+		? await docker
+				.listTasks({
+					filters: JSON.stringify({
+						service: [appName],
+						"desired-state": ["running"],
+					}),
+				})
+				.then((tasks) => tasks.length > 0)
+				.catch(() => true)
+		: false;
+
+	const mutateService = async () => {
+		if (inspect) {
+			await service.update({
+				version: Number(inspect.Version.Index),
+				...settings,
+				// Dokploy sets no service-level labels of its own. A service update
+				// replaces the whole spec, so labels added outside Dokploy (e.g.
+				// traefik.* for the Swarm provider) are dropped unless carried over.
+				Labels: inspect.Spec?.Labels ?? {},
+				TaskTemplate: {
+					...settings.TaskTemplate,
+					ForceUpdate: forceUpdate,
+				},
+			});
+		} else if (authConfig) {
 			await docker.createService(authConfig, settings);
 		} else {
 			await docker.createService(settings);
 		}
-	}
+		return true as const;
+	};
+	const applied = withServiceMutation
+		? await withServiceMutation(mutateService)
+		: await mutateService();
+	if (!applied) return false as const;
 
 	// Swarm only reports a task it can't place (e.g. insufficient resources) on the task itself.
 	const deadline = Date.now() + 3000;
@@ -274,9 +313,31 @@ export const mechanizeDockerContainer = async (
 			newTasks.every(
 				(task) => !["new", "allocated", "pending"].includes(task.Status?.State),
 			);
-		if (scheduled) return;
+		if (scheduled) break;
 		await sleep(300);
 	}
+
+	if (
+		!inspect ||
+		!hadRunningTasks ||
+		settings.Mode?.ReplicatedJob ||
+		settings.Mode?.GlobalJob
+	) {
+		return;
+	}
+
+	await waitForSwarmServiceUpdate(docker, service, {
+		expectedForceUpdate: forceUpdate,
+		previousVersion: Number(inspect.Version.Index),
+		timeoutMs: getSwarmServiceUpdateTimeoutMs({
+			replicas:
+				settings.Mode?.Replicated?.Replicas ??
+				inspect.ServiceStatus?.DesiredTasks ??
+				1,
+			rollbackConfig: settings.RollbackConfig,
+			updateConfig: settings.UpdateConfig,
+		}),
+	});
 };
 
 const getImageName = async (application: ApplicationNested) => {

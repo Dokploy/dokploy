@@ -12,29 +12,33 @@ import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
 	getBackupFileName,
-	getS3Credentials,
-	normalizeS3Path,
+	getBackupFolder,
+	getRcloneFlags,
+	getUploadRemote,
 } from "./utils";
 
 export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
-	const { environmentId, name, appName } = mongo;
+	const { environmentId, name } = mongo;
 	const environment = await findEnvironmentById(environmentId);
 	const project = await findProjectById(environment.projectId);
-	const { prefix } = backup;
 	const destination = await findDestinationByIdForOrganization(
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(backup.customName, "bson.gz");
-	const bucketDestination = `${appName}/${normalizeS3Path(prefix)}${backupFileName}`;
+	const backupFileName = getBackupFileName(
+		backup.customName,
+		"bson.gz",
+		backup.appName,
+	);
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MongoDB Backup",
 		description: "MongoDB Backup",
 	});
 	try {
-		const rcloneFlags = getS3Credentials(destination);
-		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

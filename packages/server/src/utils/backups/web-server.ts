@@ -17,7 +17,12 @@ import { quote } from "shell-quote";
 import { sendDokployBackupNotifications } from "../notifications/dokploy-backup";
 import { execAsync } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
-import { getBackupFileName, getS3Credentials, normalizeS3Path } from "./utils";
+import {
+	getBackupFileName,
+	getBackupFolder,
+	getRcloneFlags,
+	getUploadRemote,
+} from "./utils";
 
 function formatBytes(bytes?: number) {
 	if (bytes === undefined) return "Unknown size";
@@ -42,7 +47,6 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 	let computedBackupSize: number | undefined;
 	try {
 		const destination = await findDestinationById(backup.destinationId);
-		const rcloneFlags = getS3Credentials(destination);
 		const { BASE_PATH } = paths();
 		const tempDir = await mkdtemp(join(tmpdir(), "dokploy-backup-"));
 		const backupFileName = getBackupFileName(
@@ -50,7 +54,11 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			"zip",
 			"webserver-backup",
 		);
-		const s3Path = `:s3:${destination.bucket}/${backup.appName}/${normalizeS3Path(backup.prefix)}${backupFileName}`;
+		const s3Path = getUploadRemote(
+			destination,
+			`${getBackupFolder(backup)}${backupFileName}`,
+		);
+		const rcloneFlags = getRcloneFlags(destination, s3Path);
 
 		try {
 			await execAsync(`mkdir -p ${tempDir}/filesystem`);

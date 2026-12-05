@@ -1,0 +1,1660 @@
+import type { findEnvironmentById } from "@dokploy/server";
+import { validateRequest } from "@dokploy/server/lib/auth";
+import { createServerSideHelpers } from "@trpc/react-query/server";
+import {
+	Ban,
+	Check,
+	CheckCircle2,
+	ChevronsUpDown,
+	CircuitBoard,
+	FolderInput,
+	GlobeIcon,
+	Loader2,
+	Play,
+	PlusIcon,
+	RefreshCw,
+	Search,
+	ServerIcon,
+	SquareTerminal,
+	Trash2,
+	X,
+} from "lucide-react";
+import type {
+	GetServerSidePropsContext,
+	InferGetServerSidePropsType,
+} from "next";
+import Head from "next/head";
+import Link from "next/link";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import superjson from "superjson";
+import { AddAiAssistant } from "@/components/dashboard/project/add-ai-assistant";
+import { AddApplication } from "@/components/dashboard/project/add-application";
+import { AddCompose } from "@/components/dashboard/project/add-compose";
+import { AddDatabase } from "@/components/dashboard/project/add-database";
+import { AddImport } from "@/components/dashboard/project/add-import";
+import { AddTemplate } from "@/components/dashboard/project/add-template";
+import { AdvancedEnvironmentSelector } from "@/components/dashboard/project/advanced-environment-selector";
+import { DuplicateProject } from "@/components/dashboard/project/duplicate-project";
+import { EnvironmentVariables } from "@/components/dashboard/project/environment-variables";
+import { ProjectEnvironment } from "@/components/dashboard/projects/project-environment";
+import {
+	LibsqlIcon,
+	MariadbIcon,
+	MongodbIcon,
+	MysqlIcon,
+	PostgresqlIcon,
+	RedisIcon,
+} from "@/components/icons/data-tools-icons";
+import { DashboardLayout } from "@/components/layouts/dashboard-layout";
+import { AdvanceBreadcrumb } from "@/components/shared/advance-breadcrumb";
+import { AlertBlock } from "@/components/shared/alert-block";
+import { DateTooltip } from "@/components/shared/date-tooltip";
+import { DialogAction } from "@/components/shared/dialog-action";
+import { FocusShortcutInput } from "@/components/shared/focus-shortcut-input";
+import { SERVICE_TYPE_OPTIONS } from "@/components/shared/service-type-icon";
+import { StatusTooltip } from "@/components/shared/status-tooltip";
+import { Button } from "@/components/ui/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+} from "@/components/ui/command";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuLabel,
+	ContextMenuSeparator,
+	ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { appRouter } from "@/server/api/root";
+import { api } from "@/utils/api";
+import { useServiceActions } from "@/utils/hooks/use-service-actions";
+import { useWhitelabeling } from "@/utils/hooks/use-whitelabeling";
+
+export type Services = {
+	serverId?: string | null;
+	serverName?: string | null;
+	name: string;
+	type:
+		| "mariadb"
+		| "application"
+		| "postgres"
+		| "mysql"
+		| "mongo"
+		| "redis"
+		| "compose"
+		| "libsql";
+	description?: string | null;
+	id: string;
+	createdAt: string;
+	status?: "idle" | "running" | "done" | "error";
+	lastDeployDate?: Date | null;
+	icon?: string | null;
+};
+
+type Environment = Awaited<ReturnType<typeof findEnvironmentById>>;
+
+export const extractServicesFromEnvironment = (
+	environment: Environment | undefined,
+) => {
+	if (!environment) return [];
+
+	const allServices: Services[] = [];
+
+	const applications: Services[] =
+		environment.applications?.map((item) => {
+			// Get the most recent deployment date
+			let lastDeployDate: Date | null = null;
+			const deployments = (item as any).deployments;
+			if (deployments && deployments.length > 0) {
+				for (const deployment of deployments) {
+					const deployDate = new Date(
+						deployment.finishedAt ||
+							deployment.startedAt ||
+							deployment.createdAt,
+					);
+					if (!lastDeployDate || deployDate > lastDeployDate) {
+						lastDeployDate = deployDate;
+					}
+				}
+			}
+			return {
+				name: item.name,
+				type: "application",
+				id: item.applicationId,
+				createdAt: item.createdAt,
+				status: item.applicationStatus,
+				description: item.description,
+				serverId: item.serverId,
+				serverName: item?.server?.name || null,
+				lastDeployDate,
+				icon: item.icon || null,
+			};
+		}) || [];
+
+	const mariadb: Services[] =
+		environment.mariadb?.map((item) => ({
+			name: item.name,
+			type: "mariadb",
+			id: item.mariadbId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	const postgres: Services[] =
+		environment.postgres?.map((item) => ({
+			name: item.name,
+			type: "postgres",
+			id: item.postgresId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	const mongo: Services[] =
+		environment.mongo?.map((item) => ({
+			name: item.name,
+			type: "mongo",
+			id: item.mongoId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	const redis: Services[] =
+		environment.redis?.map((item) => ({
+			name: item.name,
+			type: "redis",
+			id: item.redisId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	const mysql: Services[] =
+		environment.mysql?.map((item) => ({
+			name: item.name,
+			type: "mysql",
+			id: item.mysqlId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	const compose: Services[] =
+		environment.compose?.map((item) => {
+			// Get the most recent deployment date
+			let lastDeployDate: Date | null = null;
+			const deployments = (item as any).deployments;
+			if (deployments && deployments.length > 0) {
+				for (const deployment of deployments) {
+					const deployDate = new Date(
+						deployment.finishedAt ||
+							deployment.startedAt ||
+							deployment.createdAt,
+					);
+					if (!lastDeployDate || deployDate > lastDeployDate) {
+						lastDeployDate = deployDate;
+					}
+				}
+			}
+			return {
+				name: item.name,
+				type: "compose",
+				id: item.composeId,
+				createdAt: item.createdAt,
+				status: item.composeStatus,
+				description: item.description,
+				serverId: item.serverId,
+				serverName: item?.server?.name || null,
+				lastDeployDate,
+				icon: item.icon || null,
+			};
+		}) || [];
+
+	const libsql: Services[] =
+		environment.libsql?.map((item) => ({
+			name: item.name,
+			type: "libsql",
+			id: item.libsqlId,
+			createdAt: item.createdAt,
+			status: item.applicationStatus,
+			description: item.description,
+			serverId: item.serverId,
+			serverName: item?.server?.name || null,
+		})) || [];
+
+	allServices.push(
+		...applications,
+		...compose,
+		...libsql,
+		...mysql,
+		...redis,
+		...mongo,
+		...postgres,
+		...mariadb,
+	);
+
+	allServices.sort((a, b) => {
+		return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+	});
+
+	return allServices;
+};
+
+const EnvironmentPage = (
+	props: InferGetServerSidePropsType<typeof getServerSideProps>,
+) => {
+	const utils = api.useUtils();
+	const [isBulkActionLoading, setIsBulkActionLoading] = useState(false);
+	const { projectId, environmentId } = props;
+	const { data: auth } = api.user.get.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+
+	const { data: environments } = api.environment.byProjectId.useQuery({
+		projectId: projectId,
+	});
+	const environmentDropdownItems =
+		environments?.map((env) => ({
+			name: env.name,
+			href: `/dashboard/project/${projectId}/environment/${env.environmentId}`,
+		})) || [];
+
+	const [sortBy, setSortBy] = useState<string>(() => {
+		if (typeof window !== "undefined") {
+			return localStorage.getItem("servicesSort") || "lastDeploy-desc";
+		}
+		return "lastDeploy-desc";
+	});
+
+	useEffect(() => {
+		localStorage.setItem("servicesSort", sortBy);
+	}, [sortBy]);
+
+	const sortServices = (services: Services[]) => {
+		const [field, direction] = sortBy.split("-");
+		return [...services].sort((a, b) => {
+			let comparison = 0;
+			switch (field) {
+				case "name":
+					comparison = a.name.localeCompare(b.name);
+					break;
+				case "type":
+					comparison = a.type.localeCompare(b.type);
+					break;
+				case "createdAt":
+					comparison =
+						new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+					break;
+				case "lastDeploy": {
+					const aLastDeploy = a.lastDeployDate;
+					const bLastDeploy = b.lastDeployDate;
+
+					if (direction === "desc") {
+						// For "desc" (newest first): services with deployments first, then those without
+						if (!aLastDeploy && !bLastDeploy) {
+							comparison = 0;
+						} else if (!aLastDeploy) {
+							comparison = 1; // a (no deploy) goes after b (has deploy)
+						} else if (!bLastDeploy) {
+							comparison = -1; // a (has deploy) goes before b (no deploy)
+						} else {
+							// Both have deployments: newest first (negative if a is newer)
+							comparison = bLastDeploy.getTime() - aLastDeploy.getTime();
+						}
+					} else {
+						// For "asc" (oldest first): services with deployments first, then those without
+						if (!aLastDeploy && !bLastDeploy) {
+							comparison = 0;
+						} else if (!aLastDeploy) {
+							comparison = 1; // a (no deploy) goes after b (has deploy)
+						} else if (!bLastDeploy) {
+							comparison = -1; // a (has deploy) goes before b (no deploy)
+						} else {
+							// Both have deployments: oldest first
+							comparison = aLastDeploy.getTime() - bLastDeploy.getTime();
+						}
+					}
+					break;
+				}
+				default:
+					comparison = 0;
+			}
+			// For other fields, apply direction normally
+			if (field !== "lastDeploy") {
+				return direction === "asc" ? comparison : -comparison;
+			}
+			return comparison;
+		});
+	};
+
+	const {
+		data: projectData,
+		isLoading,
+		refetch,
+	} = api.project.one.useQuery({ projectId });
+	const { data: currentEnvironment } = api.environment.one.useQuery({
+		environmentId,
+	});
+	const { data: allProjects } = api.project.all.useQuery();
+
+	const [isMoveDialogOpen, setIsMoveDialogOpen] = useState(false);
+	const [selectedTargetProject, setSelectedTargetProject] =
+		useState<string>("");
+	const [selectedTargetEnvironment, setSelectedTargetEnvironment] =
+		useState<string>("");
+
+	const { data: selectedProjectEnvironments } =
+		api.environment.byProjectId.useQuery(
+			{ projectId: selectedTargetProject },
+			{ enabled: !!selectedTargetProject },
+		);
+	const { config: whitelabeling } = useWhitelabeling();
+	const appName = whitelabeling?.appName || "Dokploy";
+
+	const emptyServices =
+		!currentEnvironment ||
+		((currentEnvironment.mariadb?.length || 0) === 0 &&
+			(currentEnvironment.mongo?.length || 0) === 0 &&
+			(currentEnvironment.mysql?.length || 0) === 0 &&
+			(currentEnvironment.postgres?.length || 0) === 0 &&
+			(currentEnvironment.redis?.length || 0) === 0 &&
+			(currentEnvironment.applications?.length || 0) === 0 &&
+			(currentEnvironment.compose?.length || 0) === 0 &&
+			(currentEnvironment.libsql?.length || 0) === 0);
+
+	const applications = extractServicesFromEnvironment(currentEnvironment);
+
+	const [searchQuery, setSearchQuery] = useState("");
+	const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+	const [openCombobox, setOpenCombobox] = useState(false);
+	const [selectedServices, setSelectedServices] = useState<string[]>([]);
+	const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+	const [isBulkDeleteDialogOpen, setIsBulkDeleteDialogOpen] = useState(false);
+	const [deleteVolumes, setDeleteVolumes] = useState(false);
+	const [selectedServerId, setSelectedServerId] = useState<string>("all");
+	const [serviceToDelete, setServiceToDelete] = useState<Services | null>(null);
+
+	const handleSelectAll = () => {
+		if (selectedServices.length === filteredServices.length) {
+			setSelectedServices([]);
+		} else {
+			setSelectedServices(filteredServices.map((service) => service.id));
+		}
+	};
+
+	const handleServiceSelect = (serviceId: string, event: React.MouseEvent) => {
+		event.preventDefault();
+		event.stopPropagation();
+		setSelectedServices((prev) =>
+			prev.includes(serviceId)
+				? prev.filter((id) => id !== serviceId)
+				: [...prev, serviceId],
+		);
+	};
+
+	const { runServiceAction } = useServiceActions();
+
+	const handleBulkStart = async () => {
+		let success = 0;
+		setIsBulkActionLoading(true);
+		for (const serviceId of selectedServices) {
+			try {
+				const service = filteredServices.find((s) => s.id === serviceId);
+				if (!service) continue;
+
+				await runServiceAction("start", service);
+				success++;
+			} catch {
+				toast.error(`Error starting service ${serviceId}`);
+			}
+		}
+		if (success > 0) {
+			toast.success(`${success} services started successfully`);
+			refetch();
+		}
+		setIsBulkActionLoading(false);
+		setSelectedServices([]);
+		setIsDropdownOpen(false);
+	};
+
+	const handleBulkStop = async () => {
+		let success = 0;
+		setIsBulkActionLoading(true);
+		for (const serviceId of selectedServices) {
+			try {
+				const service = filteredServices.find((s) => s.id === serviceId);
+				if (!service) continue;
+
+				await runServiceAction("stop", service);
+				success++;
+			} catch {
+				toast.error(`Error stopping service ${serviceId}`);
+			}
+		}
+		if (success > 0) {
+			toast.success(`${success} services stopped successfully`);
+			refetch();
+		}
+		setSelectedServices([]);
+		setIsDropdownOpen(false);
+		setIsBulkActionLoading(false);
+	};
+
+	const handleBulkMove = async () => {
+		if (!selectedTargetProject) {
+			toast.error("Please select a target project");
+			return;
+		}
+		if (!selectedTargetEnvironment) {
+			toast.error("Please select a target environment");
+			return;
+		}
+
+		let success = 0;
+		setIsBulkActionLoading(true);
+		for (const serviceId of selectedServices) {
+			try {
+				const service = filteredServices.find((s) => s.id === serviceId);
+				if (!service) continue;
+
+				// TODO: Update move APIs to use targetEnvironmentId instead of targetProjectId
+				await runServiceAction("move", service, {
+					targetEnvironmentId: selectedTargetEnvironment,
+				});
+				await utils.environment.one.invalidate({
+					environmentId,
+				});
+				success++;
+			} catch (error) {
+				toast.error(
+					`Error moving service ${serviceId}: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		}
+		if (success > 0) {
+			toast.success(`${success} services moved successfully`);
+			refetch();
+		}
+		setSelectedServices([]);
+		setIsDropdownOpen(false);
+		setIsMoveDialogOpen(false);
+		setIsBulkActionLoading(false);
+		// Reset move dialog state
+		setSelectedTargetProject("");
+		setSelectedTargetEnvironment("");
+	};
+
+	const handleBulkDelete = async (deleteVolumes = false) => {
+		let success = 0;
+		setIsBulkActionLoading(true);
+		for (const serviceId of selectedServices) {
+			try {
+				const service = filteredServices.find((s) => s.id === serviceId);
+				if (!service) continue;
+
+				await runServiceAction("delete", service, { deleteVolumes });
+				await utils.environment.one.invalidate({
+					environmentId,
+				});
+				success++;
+			} catch (error) {
+				toast.error(
+					`Error deleting service ${serviceId}: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		}
+		if (success > 0) {
+			toast.success(`${success} services deleted successfully`);
+			refetch();
+		}
+		setSelectedServices([]);
+		setIsDropdownOpen(false);
+		setIsBulkActionLoading(false);
+	};
+
+	const handleBulkDeploy = async () => {
+		let success = 0;
+		let failed = 0;
+		setIsBulkActionLoading(true);
+
+		for (const serviceId of selectedServices) {
+			try {
+				const service = filteredServices.find((s) => s.id === serviceId);
+				if (!service) continue;
+
+				await runServiceAction("deploy", service);
+				success++;
+			} catch (error) {
+				failed++;
+				toast.error(
+					`Error deploying service ${serviceId}: ${error instanceof Error ? error.message : "Unknown error"}`,
+				);
+			}
+		}
+		if (success > 0) {
+			toast.success(
+				`${success} service${success !== 1 ? "s" : ""} queued for deployment`,
+			);
+		}
+		if (failed > 0) {
+			toast.error(
+				`${failed} service${failed !== 1 ? "s" : ""} failed to deploy`,
+			);
+		}
+
+		setSelectedServices([]);
+		setIsDropdownOpen(false);
+		setIsBulkActionLoading(false);
+	};
+
+	const handleServiceAction = async (
+		service: Services,
+		action: "start" | "stop" | "deploy",
+	) => {
+		const actionLabels = {
+			start: { loading: "Starting", success: "started", error: "starting" },
+			stop: { loading: "Stopping", success: "stopped", error: "stopping" },
+			deploy: {
+				loading: "Deploying",
+				success: "queued for deployment",
+				error: "deploying",
+			},
+		};
+
+		const labels = actionLabels[action];
+
+		toast.promise(
+			(async () => {
+				await runServiceAction(action, service);
+			})(),
+			{
+				loading: `${labels.loading} ${service.name}...`,
+				success: () => {
+					utils.environment.one.invalidate({ environmentId });
+					return `${service.name} ${labels.success} successfully`;
+				},
+				error: (error) =>
+					`Error ${labels.error} ${service.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
+			},
+		);
+	};
+
+	const closeServiceDeleteDialog = () => {
+		setServiceToDelete(null);
+		setDeleteVolumes(false);
+	};
+
+	const handleServiceDelete = async (
+		service: Services,
+		deleteVolumes = false,
+	) => {
+		toast.promise(
+			(async () => {
+				await runServiceAction("delete", service, { deleteVolumes });
+			})(),
+			{
+				loading: `Deleting ${service.name}...`,
+				success: () => {
+					utils.environment.one.invalidate({ environmentId });
+					return `${service.name} deleted successfully`;
+				},
+				error: (error) =>
+					`Error deleting ${service.name}: ${error instanceof Error ? error.message : "Unknown error"}`,
+			},
+		);
+		closeServiceDeleteDialog();
+	};
+
+	// Get unique servers from services
+	const availableServers = useMemo(() => {
+		if (!applications) return [];
+		const servers = new Map<string, { serverId: string; serverName: string }>();
+		applications.forEach((service) => {
+			if (service.serverId && service.serverName) {
+				servers.set(service.serverId, {
+					serverId: service.serverId,
+					serverName: service.serverName,
+				});
+			}
+		});
+		return Array.from(servers.values());
+	}, [applications]);
+
+	// Check if there are services without a server (Dokploy server)
+	const hasServicesWithoutServer = useMemo(() => {
+		if (!applications) return false;
+		return applications.some((service) => !service.serverId);
+	}, [applications]);
+
+	const filteredServices = useMemo(() => {
+		if (!applications) return [];
+		const filtered = applications.filter(
+			(service) =>
+				(service.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+					service.description
+						?.toLowerCase()
+						.includes(searchQuery.toLowerCase())) &&
+				(selectedTypes.length === 0 || selectedTypes.includes(service.type)) &&
+				(selectedServerId === "" ||
+					selectedServerId === "all" ||
+					(selectedServerId === "dokploy-server" && !service.serverId) ||
+					service.serverId === selectedServerId),
+		);
+		return sortServices(filtered);
+	}, [applications, searchQuery, selectedTypes, selectedServerId, sortBy]);
+
+	const selectedServicesWithRunningStatus = useMemo(() => {
+		return filteredServices.filter(
+			(service) =>
+				selectedServices.includes(service.id) && service.status === "running",
+		);
+	}, [filteredServices, selectedServices]);
+
+	if (isLoading) {
+		return (
+			<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[60vh]">
+				<span>Loading...</span>
+				<Loader2 className="animate-spin size-4" />
+			</div>
+		);
+	}
+
+	if (!currentEnvironment) {
+		return (
+			<div className="flex flex-col items-center justify-center min-h-[60vh]">
+				<span className="text-lg font-medium text-muted-foreground">
+					Environment not found
+				</span>
+			</div>
+		);
+	}
+
+	return (
+		<div>
+			<AdvanceBreadcrumb />
+			<Head>
+				<title>
+					Environment: {currentEnvironment.name} | {projectData?.name} |{" "}
+					{appName}
+				</title>
+			</Head>
+			<div className="w-full">
+				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
+					<div className="rounded-xl bg-background shadow-md">
+						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
+							<CardHeader className="p-0 min-w-0 flex-1">
+								<CardTitle className="text-xl flex flex-row gap-2 items-center min-w-0">
+									<FolderInput className="size-6 shrink-0 text-muted-foreground self-center" />
+									<p className="text-base font-medium max-w-[110px] sm:max-w-[250px] truncate">
+										{currentEnvironment.project.name}
+									</p>
+									<AdvancedEnvironmentSelector
+										projectId={projectId}
+										currentEnvironmentId={environmentId}
+									/>
+									<EnvironmentVariables environmentId={environmentId}>
+										<Button variant="ghost" size="icon">
+											<SquareTerminal className="size-5 text-muted-foreground cursor-pointer" />
+										</Button>
+									</EnvironmentVariables>
+								</CardTitle>
+								<CardDescription>
+									{currentEnvironment.description || "No description provided"}
+								</CardDescription>
+							</CardHeader>
+							<div className="flex flex-row gap-4 flex-wrap justify-between items-center">
+								<div className="flex flex-row gap-4 flex-wrap">
+									<ProjectEnvironment projectId={projectId}>
+										<Button variant="outline">Project Environment</Button>
+									</ProjectEnvironment>
+									{permissions?.service.create && (
+										<DropdownMenu>
+											<DropdownMenuTrigger asChild>
+												<Button>
+													<PlusIcon className="h-4 w-4" />
+													Create Service
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent
+												className="w-[200px] space-y-2"
+												align="end"
+											>
+												<DropdownMenuLabel className="text-sm font-normal">
+													Actions
+												</DropdownMenuLabel>
+												<DropdownMenuSeparator />
+												<AddApplication
+													projectName={projectData?.name}
+													environmentId={environmentId}
+												/>
+												<AddDatabase
+													projectName={projectData?.name}
+													environmentId={environmentId}
+												/>
+												<AddCompose
+													projectName={projectData?.name}
+													environmentId={environmentId}
+												/>
+												<AddTemplate environmentId={environmentId} />
+												<AddAiAssistant
+													projectName={projectData?.name}
+													environmentId={environmentId}
+												/>
+												<AddImport
+													projectName={projectData?.name}
+													environmentId={environmentId}
+												/>
+											</DropdownMenuContent>
+										</DropdownMenu>
+									)}
+								</div>
+							</div>
+						</div>
+						<CardContent className="space-y-2 px-3 sm:px-6 py-8 border-t gap-4 flex flex-col min-h-[60vh]">
+							<>
+								<div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+									<div className="flex items-center gap-4">
+										<div className="flex items-center gap-2">
+											<Checkbox
+												checked={selectedServices.length > 0}
+												className={cn(
+													"data-[state=checked]:bg-primary",
+													selectedServices.length > 0 &&
+														selectedServices.length < filteredServices.length &&
+														"bg-primary/50",
+												)}
+												onCheckedChange={handleSelectAll}
+											/>
+											<span className="text-sm">
+												Select All{" "}
+												{selectedServices.length > 0 &&
+													`(${selectedServices.length}/${filteredServices.length})`}
+											</span>
+										</div>
+
+										<DropdownMenu
+											open={isDropdownOpen}
+											onOpenChange={setIsDropdownOpen}
+										>
+											<DropdownMenuTrigger asChild>
+												<Button
+													variant="outline"
+													disabled={selectedServices.length === 0}
+													isLoading={isBulkActionLoading}
+												>
+													Bulk Actions
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end">
+												<DropdownMenuLabel>Actions</DropdownMenuLabel>
+												<DropdownMenuSeparator />
+												<DialogAction
+													title="Start Services"
+													description={`Are you sure you want to start ${selectedServices.length} services?`}
+													type="default"
+													onClick={handleBulkStart}
+												>
+													<Button
+														variant="ghost"
+														className="w-full justify-start"
+													>
+														<CheckCircle2 className="mr-2 h-4 w-4" />
+														Start
+													</Button>
+												</DialogAction>
+												<DialogAction
+													title="Deploy Services"
+													description={`Are you sure you want to deploy ${selectedServices.length} service${selectedServices.length !== 1 ? "s" : ""}? This will redeploy/restart the selected services.`}
+													onClick={handleBulkDeploy}
+													type="default"
+													disabled={
+														selectedServices.length === 0 || isBulkActionLoading
+													}
+												>
+													<Button
+														variant="ghost"
+														className="w-full justify-start"
+													>
+														<Play className="mr-2 h-4 w-4" />
+														Deploy
+													</Button>
+												</DialogAction>
+												<DialogAction
+													title="Stop Services"
+													description={`Are you sure you want to stop ${selectedServices.length} services?`}
+													type="destructive"
+													onClick={handleBulkStop}
+												>
+													<Button
+														variant="ghost"
+														className="w-full justify-start text-destructive"
+													>
+														<Ban className="mr-2 h-4 w-4" />
+														Stop
+													</Button>
+												</DialogAction>
+												{permissions?.service.delete && (
+													<>
+														<DialogAction
+															title="Delete Services"
+															description={
+																<div className="space-y-3">
+																	<p>
+																		Are you sure you want to delete{" "}
+																		{selectedServices.length} services? This
+																		action cannot be undone.
+																	</p>
+																	{selectedServicesWithRunningStatus.length >
+																		0 && (
+																		<AlertBlock type="warning">
+																			Warning:{" "}
+																			{selectedServicesWithRunningStatus.length}{" "}
+																			of the selected services are currently
+																			running. Please stop these services first
+																			before deleting:{" "}
+																			{selectedServicesWithRunningStatus
+																				.map((s) => s.name)
+																				.join(", ")}
+																		</AlertBlock>
+																	)}
+																</div>
+															}
+															type="destructive"
+															disabled={
+																selectedServicesWithRunningStatus.length > 0
+															}
+															onClick={() => setIsBulkDeleteDialogOpen(true)}
+														>
+															<Button
+																variant="ghost"
+																className="w-full justify-start text-destructive"
+															>
+																<Trash2 className="mr-2 h-4 w-4" />
+																Delete
+															</Button>
+														</DialogAction>
+														<DuplicateProject
+															environmentId={environmentId}
+															services={applications}
+															selectedServiceIds={selectedServices}
+														/>
+													</>
+												)}
+
+												<Dialog
+													open={isMoveDialogOpen}
+													onOpenChange={setIsMoveDialogOpen}
+												>
+													<DialogTrigger asChild>
+														<Button
+															variant="ghost"
+															className="w-full justify-start"
+														>
+															<FolderInput className="mr-2 h-4 w-4" />
+															Move
+														</Button>
+													</DialogTrigger>
+													<DialogContent>
+														<DialogHeader>
+															<DialogTitle>Move Services</DialogTitle>
+															<DialogDescription>
+																Select the target project and environment to
+																move {selectedServices.length} services
+															</DialogDescription>
+														</DialogHeader>
+														<div className="flex flex-col gap-4">
+															{allProjects?.length === 0 ? (
+																<div className="flex flex-col items-center justify-center gap-2 py-4">
+																	<FolderInput className="h-8 w-8 text-muted-foreground" />
+																	<p className="text-sm text-muted-foreground text-center">
+																		No other projects available. Create a new
+																		project first to move services.
+																	</p>
+																</div>
+															) : (
+																<>
+																	{/* Step 1: Select Project */}
+																	<div className="flex flex-col gap-2">
+																		<label
+																			htmlFor="target-project"
+																			className="text-sm font-medium"
+																		>
+																			Target Project
+																		</label>
+																		<Select
+																			value={selectedTargetProject}
+																			onValueChange={(value) => {
+																				setSelectedTargetProject(value);
+																				setSelectedTargetEnvironment(""); // Reset environment when project changes
+																			}}
+																		>
+																			<SelectTrigger>
+																				<SelectValue placeholder="Select target project" />
+																			</SelectTrigger>
+																			<SelectContent>
+																				{allProjects?.map((project) => (
+																					<SelectItem
+																						key={project.projectId}
+																						value={project.projectId}
+																					>
+																						{project.name}
+																					</SelectItem>
+																				))}
+																			</SelectContent>
+																		</Select>
+																	</div>
+
+																	{/* Step 2: Select Environment (only show if project is selected) */}
+																	{selectedTargetProject && (
+																		<div className="flex flex-col gap-2">
+																			<label
+																				htmlFor="target-environment"
+																				className="text-sm font-medium"
+																			>
+																				Target Environment
+																			</label>
+																			<Select
+																				value={selectedTargetEnvironment}
+																				onValueChange={
+																					setSelectedTargetEnvironment
+																				}
+																			>
+																				<SelectTrigger>
+																					<SelectValue placeholder="Select target environment" />
+																				</SelectTrigger>
+																				<SelectContent>
+																					{selectedProjectEnvironments
+																						?.filter(
+																							(env) =>
+																								env.environmentId !==
+																								environmentId,
+																						)
+																						.map((env) => (
+																							<SelectItem
+																								key={env.environmentId}
+																								value={env.environmentId}
+																							>
+																								{env.name}
+																							</SelectItem>
+																						))}
+																				</SelectContent>
+																			</Select>
+																		</div>
+																	)}
+																</>
+															)}
+														</div>
+														<DialogFooter>
+															<Button
+																variant="outline"
+																onClick={() => {
+																	setIsMoveDialogOpen(false);
+																	setSelectedTargetProject("");
+																	setSelectedTargetEnvironment("");
+																}}
+															>
+																Cancel
+															</Button>
+															<Button
+																onClick={handleBulkMove}
+																isLoading={isBulkActionLoading}
+																disabled={
+																	allProjects?.length === 0 ||
+																	!selectedTargetProject ||
+																	!selectedTargetEnvironment
+																}
+															>
+																Move Services
+															</Button>
+														</DialogFooter>
+													</DialogContent>
+												</Dialog>
+
+												{/* Bulk Delete Dialog */}
+												<Dialog
+													open={isBulkDeleteDialogOpen}
+													onOpenChange={(open) => {
+														setIsBulkDeleteDialogOpen(open);
+														if (!open) setDeleteVolumes(false);
+													}}
+												>
+													<DialogContent>
+														<DialogHeader>
+															<DialogTitle>Delete Services</DialogTitle>
+															<DialogDescription>
+																Are you sure you want to delete{" "}
+																{selectedServices.length} service
+																{selectedServices.length !== 1 ? "s" : ""}? This
+																action cannot be undone.
+															</DialogDescription>
+														</DialogHeader>
+
+														<div className="space-y-4">
+															{/* Show services to be deleted */}
+															<div className="max-h-40 overflow-y-auto space-y-2">
+																{selectedServices.map((serviceId) => {
+																	const service = filteredServices.find(
+																		(s) => s.id === serviceId,
+																	);
+																	return service ? (
+																		<div
+																			key={serviceId}
+																			className="flex items-center space-x-2 text-sm"
+																		>
+																			<span className="px-2 py-1 text-xs bg-secondary rounded">
+																				{service.type}
+																			</span>
+																			<span>{service.name}</span>
+																		</div>
+																	) : null;
+																})}
+															</div>
+
+															{/* Volume deletion option for compose services */}
+															{(() => {
+																const servicesWithVolumeSupport =
+																	selectedServices.filter((serviceId) => {
+																		const service = filteredServices.find(
+																			(s) => s.id === serviceId,
+																		);
+																		// Currently only compose services support volume deletion
+																		return service?.type === "compose";
+																	});
+
+																if (servicesWithVolumeSupport.length === 0)
+																	return null;
+
+																return (
+																	<div className="space-y-2">
+																		<div className="flex items-center space-x-2">
+																			<Checkbox
+																				id="deleteVolumes"
+																				checked={deleteVolumes}
+																				onCheckedChange={(checked) =>
+																					setDeleteVolumes(checked === true)
+																				}
+																			/>
+																			<label
+																				htmlFor="deleteVolumes"
+																				className="text-sm font-medium"
+																			>
+																				Delete volumes associated with services
+																			</label>
+																		</div>
+																		<p className="text-xs text-muted-foreground">
+																			Volume deletion is available for:{" "}
+																			{servicesWithVolumeSupport.length} compose
+																			service
+																			{servicesWithVolumeSupport.length !== 1
+																				? "s"
+																				: ""}
+																		</p>
+																	</div>
+																);
+															})()}
+														</div>
+
+														<DialogFooter>
+															<Button
+																variant="outline"
+																onClick={() => {
+																	setIsBulkDeleteDialogOpen(false);
+																	setDeleteVolumes(false); // Reset checkbox
+																}}
+															>
+																Cancel
+															</Button>
+															<Button
+																variant="destructive"
+																onClick={() => {
+																	handleBulkDelete(deleteVolumes);
+																	setIsBulkDeleteDialogOpen(false);
+																	setDeleteVolumes(false); // Reset checkbox
+																}}
+																disabled={isBulkActionLoading}
+															>
+																Delete Services
+															</Button>
+														</DialogFooter>
+													</DialogContent>
+												</Dialog>
+											</DropdownMenuContent>
+										</DropdownMenu>
+									</div>
+
+									<div className="flex flex-col gap-2 lg:flex-row lg:gap-4 lg:items-center">
+										<div className="w-full relative">
+											<FocusShortcutInput
+												placeholder="Filter services..."
+												value={searchQuery}
+												onChange={(e) => setSearchQuery(e.target.value)}
+												className="pr-10"
+											/>
+											<Search className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+										</div>
+										<Select value={sortBy} onValueChange={setSortBy}>
+											<SelectTrigger className="lg:w-[280px]">
+												<SelectValue placeholder="Sort by..." />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="lastDeploy-desc">
+													Recently deployed
+												</SelectItem>
+												<SelectItem value="createdAt-desc">
+													Newest first
+												</SelectItem>
+												<SelectItem value="createdAt-asc">
+													Oldest first
+												</SelectItem>
+												<SelectItem value="name-asc">Name (A-Z)</SelectItem>
+												<SelectItem value="name-desc">Name (Z-A)</SelectItem>
+												<SelectItem value="type-asc">Type (A-Z)</SelectItem>
+												<SelectItem value="type-desc">Type (Z-A)</SelectItem>
+											</SelectContent>
+										</Select>
+										<Popover open={openCombobox} onOpenChange={setOpenCombobox}>
+											<PopoverTrigger asChild>
+												<Button
+													variant="outline"
+													aria-expanded={openCombobox}
+													className="min-w-[200px] justify-between"
+												>
+													{selectedTypes.length === 0
+														? "Select types..."
+														: `${selectedTypes.length} selected`}
+													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+												</Button>
+											</PopoverTrigger>
+											<PopoverContent className="w-[200px] p-0">
+												<Command>
+													<CommandInput placeholder="Search type..." />
+													<CommandList>
+														<CommandEmpty>No type found.</CommandEmpty>
+														<CommandGroup>
+															{SERVICE_TYPE_OPTIONS.map((type) => (
+																<CommandItem
+																	key={type.value}
+																	onSelect={() => {
+																		setSelectedTypes((prev) =>
+																			prev.includes(type.value)
+																				? prev.filter((t) => t !== type.value)
+																				: [...prev, type.value],
+																		);
+																		setOpenCombobox(false);
+																	}}
+																>
+																	<div className="flex flex-row">
+																		<Check
+																			className={cn(
+																				"mr-2 h-4 w-4",
+																				selectedTypes.includes(type.value)
+																					? "opacity-100"
+																					: "opacity-0",
+																			)}
+																		/>
+																		{type.icon && (
+																			<type.icon className="mr-2 h-4 w-4" />
+																		)}
+																		{type.label}
+																	</div>
+																</CommandItem>
+															))}
+															<CommandItem
+																onSelect={() => {
+																	setSelectedTypes([]);
+																	setOpenCombobox(false);
+																}}
+																className="border-t"
+															>
+																<div className="flex flex-row items-center">
+																	<X className="mr-2 h-4 w-4" />
+																	Clear filters
+																</div>
+															</CommandItem>
+														</CommandGroup>
+													</CommandList>
+												</Command>
+											</PopoverContent>
+										</Popover>
+										{(availableServers.length > 0 ||
+											hasServicesWithoutServer) && (
+											<Select
+												value={selectedServerId || "all"}
+												onValueChange={setSelectedServerId}
+											>
+												<SelectTrigger className="lg:w-[200px]">
+													<SelectValue placeholder="Filter by server..." />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value="all">All servers</SelectItem>
+													{hasServicesWithoutServer && (
+														<SelectItem value="dokploy-server">
+															<div className="flex items-center gap-2">
+																<ServerIcon className="size-4" />
+																<span>Dokploy server</span>
+															</div>
+														</SelectItem>
+													)}
+													{availableServers.map((server) => (
+														<SelectItem
+															key={server.serverId}
+															value={server.serverId}
+														>
+															<div className="flex items-center gap-2">
+																<ServerIcon className="size-4" />
+																<span>{server.serverName}</span>
+															</div>
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+										)}
+									</div>
+								</div>
+
+								<div className="flex w-full gap-8">
+									{emptyServices ? (
+										<div className="flex h-[70vh] w-full flex-col items-center justify-center">
+											<FolderInput className="size-8 self-center text-muted-foreground" />
+											<span className="text-center font-medium text-muted-foreground">
+												No services added yet. Click on Create Service.
+											</span>
+										</div>
+									) : filteredServices.length === 0 ? (
+										<div className="flex h-[70vh] w-full flex-col items-center justify-center">
+											<Search className="size-8 self-center text-muted-foreground" />
+											<span className="text-center font-medium text-muted-foreground">
+												No services found with the current filters
+											</span>
+											<span className="text-sm text-muted-foreground">
+												Try adjusting your search or filters
+											</span>
+										</div>
+									) : (
+										<div className="flex w-full flex-col gap-4">
+											<div className="gap-5 pb-10 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+												{filteredServices?.map((service) => (
+													<ContextMenu key={service.id}>
+														<ContextMenuTrigger asChild>
+															<Link
+																href={`/dashboard/project/${projectId}/environment/${environmentId}/services/${service.type}/${service.id}`}
+																className="block h-full"
+															>
+																<Card className="flex flex-col h-full group relative cursor-pointer bg-transparent transition-colors hover:bg-border">
+																	{service.serverId && (
+																		<div className="absolute -left-1 -top-2">
+																			<ServerIcon className="size-4 text-muted-foreground" />
+																		</div>
+																	)}
+																	<div className="absolute -right-1 -top-2">
+																		<StatusTooltip status={service.status} />
+																	</div>
+
+																	<div
+																		className={cn(
+																			"absolute -left-3 -bottom-3 size-9 translate-y-1 rounded-full p-0 transition-all duration-200 z-10 bg-background border",
+																			selectedServices.includes(service.id)
+																				? "opacity-100 translate-y-0"
+																				: "opacity-0 group-hover:translate-y-0 group-hover:opacity-100",
+																		)}
+																		onClick={(e) =>
+																			handleServiceSelect(service.id, e)
+																		}
+																	>
+																		<div className="h-full w-full flex items-center justify-center">
+																			<Checkbox
+																				checked={selectedServices.includes(
+																					service.id,
+																				)}
+																				className="data-[state=checked]:bg-primary"
+																			/>
+																		</div>
+																	</div>
+
+																	<CardHeader>
+																		<CardTitle className="flex items-center justify-between">
+																			<div className="flex flex-row items-center gap-2 justify-between w-full min-w-0">
+																				<div className="flex flex-col gap-2 min-w-0 flex-1">
+																					<span className="text-base flex items-center gap-2 font-medium leading-none flex-wrap break-words">
+																						{service.name}
+																					</span>
+																					{service.description && (
+																						<span className="text-sm font-medium text-muted-foreground wrap-anywhere line-clamp-3">
+																							{service.description}
+																						</span>
+																					)}
+																				</div>
+
+																				<span className="text-sm font-medium text-muted-foreground self-start shrink-0">
+																					{service.type === "postgres" && (
+																						<PostgresqlIcon className="h-7 w-7" />
+																					)}
+																					{service.type === "redis" && (
+																						<RedisIcon className="h-7 w-7" />
+																					)}
+																					{service.type === "mariadb" && (
+																						<MariadbIcon className="h-7 w-7" />
+																					)}
+																					{service.type === "mongo" && (
+																						<MongodbIcon className="h-7 w-7" />
+																					)}
+																					{service.type === "mysql" && (
+																						<MysqlIcon className="h-7 w-7" />
+																					)}
+																					{service.type === "application" &&
+																						(service.icon ? (
+																							// biome-ignore lint/performance/noImgElement: application icon is data URL
+																							<img
+																								src={service.icon}
+																								alt={service.name}
+																								className="size-7 object-contain"
+																							/>
+																						) : (
+																							<GlobeIcon className="h-6 w-6" />
+																						))}
+																					{service.type === "compose" &&
+																						(service.icon ? (
+																							// biome-ignore lint/performance/noImgElement: compose icon is data URL
+																							<img
+																								src={service.icon}
+																								alt={service.name}
+																								className="size-7 object-contain rounded-sm"
+																							/>
+																						) : (
+																							<CircuitBoard className="h-6 w-6" />
+																						))}
+																					{service.type === "libsql" && (
+																						<LibsqlIcon className="h-6 w-6" />
+																					)}
+																				</span>
+																			</div>
+																		</CardTitle>
+																	</CardHeader>
+																	<CardFooter className="mt-auto">
+																		<div className="space-y-1 text-sm w-full">
+																			{service.serverName && (
+																				<div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+																					<ServerIcon className="size-3" />
+																					<span className="truncate">
+																						{service.serverName}
+																					</span>
+																				</div>
+																			)}
+																			<DateTooltip date={service.createdAt}>
+																				Created
+																			</DateTooltip>
+																		</div>
+																	</CardFooter>
+																</Card>
+															</Link>
+														</ContextMenuTrigger>
+														{service.type !== "libsql" && (
+															<ContextMenuContent className="w-48">
+																<ContextMenuLabel className="truncate">
+																	{service.name}
+																</ContextMenuLabel>
+																<ContextMenuSeparator />
+																<ContextMenuItem
+																	className="flex items-center gap-2"
+																	onClick={() =>
+																		handleServiceAction(service, "start")
+																	}
+																>
+																	<Play className="size-4" />
+																	Start
+																</ContextMenuItem>
+																<ContextMenuItem
+																	className="flex items-center gap-2"
+																	onClick={() =>
+																		handleServiceAction(service, "deploy")
+																	}
+																>
+																	<RefreshCw className="size-4" />
+																	Deploy
+																</ContextMenuItem>
+																<ContextMenuItem
+																	className="flex items-center gap-2 text-orange-500 focus:text-orange-500"
+																	onClick={() =>
+																		handleServiceAction(service, "stop")
+																	}
+																>
+																	<Ban className="size-4" />
+																	Stop
+																</ContextMenuItem>
+																<ContextMenuSeparator />
+																<ContextMenuItem
+																	className="flex items-center gap-2 text-red-500 focus:text-red-500"
+																	onClick={() => setServiceToDelete(service)}
+																>
+																	<Trash2 className="size-4" />
+																	Delete
+																</ContextMenuItem>
+															</ContextMenuContent>
+														)}
+													</ContextMenu>
+												))}
+											</div>
+										</div>
+									)}
+								</div>
+							</>
+						</CardContent>
+					</div>
+				</Card>
+			</div>
+
+			{/* Single Service Delete Dialog */}
+			<Dialog
+				open={!!serviceToDelete}
+				onOpenChange={(open) => !open && closeServiceDeleteDialog()}
+			>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Delete Service</DialogTitle>
+						<DialogDescription>
+							Are you sure you want to delete{" "}
+							<span className="font-semibold">{serviceToDelete?.name}</span>?
+							This action cannot be undone.
+						</DialogDescription>
+					</DialogHeader>
+					{serviceToDelete?.type === "compose" && (
+						<div className="flex items-center space-x-2">
+							<Checkbox
+								id="deleteServiceVolumes"
+								checked={deleteVolumes}
+								onCheckedChange={(checked) =>
+									setDeleteVolumes(checked === true)
+								}
+							/>
+							<label
+								htmlFor="deleteServiceVolumes"
+								className="text-sm font-medium"
+							>
+								Delete volumes associated with this compose
+							</label>
+						</div>
+					)}
+					<DialogFooter>
+						<Button variant="outline" onClick={closeServiceDeleteDialog}>
+							Cancel
+						</Button>
+						<Button
+							variant="destructive"
+							onClick={() => {
+								if (serviceToDelete) {
+									handleServiceDelete(serviceToDelete, deleteVolumes);
+								}
+							}}
+						>
+							Delete
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</div>
+	);
+};
+
+export default EnvironmentPage;
+EnvironmentPage.getLayout = (page: ReactElement) => {
+	return <DashboardLayout>{page}</DashboardLayout>;
+};
+
+export async function getServerSideProps(
+	ctx: GetServerSidePropsContext<{ projectId: string; environmentId: string }>,
+) {
+	const { params } = ctx;
+
+	const { req, res } = ctx;
+	const { user, session } = await validateRequest(req);
+	if (!user) {
+		return {
+			redirect: {
+				permanent: false,
+				destination: "/",
+			},
+		};
+	}
+
+	// Fetch data from external API
+	const helpers = createServerSideHelpers({
+		router: appRouter,
+		ctx: {
+			req: req as any,
+			res: res as any,
+			db: null as any,
+			session: session as any,
+			user: user as any,
+		},
+		transformer: superjson,
+	});
+
+	// Valid project and environment
+	if (
+		typeof params?.projectId === "string" &&
+		typeof params?.environmentId === "string"
+	) {
+		try {
+			await helpers.project.one.fetch({
+				projectId: params.projectId,
+			});
+
+			// Try to fetch the requested environment
+			try {
+				await helpers.environment.one.fetch({
+					environmentId: params.environmentId,
+				});
+			} catch (error) {
+				console.log(error);
+				// If user doesn't have access to requested environment, redirect to accessible one
+				const accessibleEnvironments =
+					await helpers.environment.byProjectId.fetch({
+						projectId: params.projectId,
+					});
+
+				if (accessibleEnvironments.length > 0) {
+					// Try to find default, otherwise use first accessible
+					const targetEnv =
+						accessibleEnvironments.find((env) => env.isDefault) ||
+						accessibleEnvironments[0]!;
+
+					return {
+						redirect: {
+							permanent: false,
+							destination: `/dashboard/project/${params.projectId}/environment/${targetEnv.environmentId}`,
+						},
+					};
+				}
+				// No accessible environments, redirect to projects
+				return {
+					redirect: {
+						permanent: false,
+						destination: "/dashboard/home",
+					},
+				};
+			}
+
+			await helpers.environment.byProjectId.fetch({
+				projectId: params.projectId,
+			});
+
+			return {
+				props: {
+					trpcState: helpers.dehydrate(),
+					projectId: params.projectId,
+					environmentId: params.environmentId,
+				},
+			};
+		} catch (error) {
+			console.log(error);
+			return {
+				redirect: {
+					permanent: false,
+					destination: "/",
+				},
+			};
+		}
+	}
+
+	return {
+		redirect: {
+			permanent: false,
+			destination: "/",
+		},
+	};
+}
