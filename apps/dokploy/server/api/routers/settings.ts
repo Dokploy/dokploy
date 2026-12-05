@@ -337,12 +337,18 @@ export const settingsRouter = createTRPCRouter({
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
 			await assertServerAccess(ctx.session, input?.serverId);
-			await cleanupAll(input?.serverId);
+			const { failed } = await cleanupAll(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "settings",
 				resourceName: "clean-all",
 			});
+			if (failed.length > 0) {
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: `Some cleanup steps failed: ${failed.join(", ")}. Check the server logs for details.`,
+				});
+			}
 			return true;
 		}),
 	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {

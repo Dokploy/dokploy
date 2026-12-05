@@ -378,7 +378,10 @@ const excludedCleanupAllCommands: (keyof typeof cleanupCommands)[] = [
 	"volumes",
 ];
 
+// Keeps going after a failed step so one bad step doesn't skip the rest, and
+// returns the failed steps for callers that report back to a user.
 export const cleanupAll = async (serverId?: string) => {
+	const failed: (keyof typeof cleanupCommands)[] = [];
 	for (const [key, command] of Object.entries(cleanupCommands) as [
 		keyof typeof cleanupCommands,
 		string,
@@ -392,12 +395,14 @@ export const cleanupAll = async (serverId?: string) => {
 				await execAsync(dockerSafeExec(command));
 			}
 		} catch (error) {
+			failed.push(key);
 			console.error(
 				`Docker cleanup: "${key}" failed${serverId ? ` on server ${serverId}` : ""}`,
 				error,
 			);
 		}
 	}
+	return { failed };
 };
 
 export const startService = async (appName: string) => {
