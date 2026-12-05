@@ -73,6 +73,23 @@ describe("getBuildComposeCommand bake entitlements (#5842)", () => {
 		expect(command).not.toContain("BUILDX_BAKE_ENTITLEMENTS_FS");
 	});
 
+	it("applies it to every docker compose command of a chained custom command", async () => {
+		const command = await getBuildComposeCommand({
+			...baseCompose,
+			composeType: "docker-compose",
+			command: "compose down && docker compose up -d --build",
+			mounts: [{ type: "file" }],
+		} as any);
+
+		const dockerLine = command
+			.split("\n")
+			.find((line) => line.includes("env -i") && line.includes("compose down"));
+		expect(dockerLine?.match(/BUILDX_BAKE_ENTITLEMENTS_FS=0/g)).toHaveLength(2);
+		expect(dockerLine).toContain(
+			'&& env -i PATH="$PATH" HOME="$HOME" BUILDX_BAKE_ENTITLEMENTS_FS=0  docker compose up -d --build',
+		);
+	});
+
 	it("does not set it for swarm stacks", async () => {
 		const command = await getBuildComposeCommand({
 			...baseCompose,
