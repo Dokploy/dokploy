@@ -1,7 +1,3 @@
-import { render } from "@react-email/components";
-import AccountDeletionCodeTemplate from "../emails/emails/account-deletion-code";
-import InvitationEmail from "../emails/emails/invitation";
-import VerifyEmailTemplate from "../emails/emails/verify-email";
 import { sendEmailNotification } from "../utils/notifications/utils";
 
 export const sendEmail = async ({
@@ -41,6 +37,10 @@ export const sendVerificationEmail = async ({
 	email: string;
 	verificationUrl: string;
 }) => {
+	const { render } = await import("@react-email/components");
+	const { default: VerifyEmailTemplate } = await import(
+		"../emails/emails/verify-email"
+	);
 	const html = await render(
 		VerifyEmailTemplate({
 			userName: userName || "User",
@@ -63,6 +63,10 @@ export const renderInvitationEmail = async ({
 	inviteLink: string;
 	organizationName: string;
 }) => {
+	const { render } = await import("@react-email/components");
+	const { default: InvitationEmail } = await import(
+		"../emails/emails/invitation"
+	);
 	return render(
 		InvitationEmail({
 			inviteLink,
@@ -104,6 +108,10 @@ export const sendAccountDeletionCodeEmail = async ({
 	code: string;
 	expiresInMinutes: number;
 }) => {
+	const { render } = await import("@react-email/components");
+	const { default: AccountDeletionCodeTemplate } = await import(
+		"../emails/emails/account-deletion-code"
+	);
 	const html = await render(
 		AccountDeletionCodeTemplate({
 			userName: userName || "User",

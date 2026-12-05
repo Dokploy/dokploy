@@ -24,6 +24,7 @@ import {
 	findDestinationByIdForOrganization,
 } from "@dokploy/server/services/destination";
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
+import { redactRcloneCredentials } from "@dokploy/server/utils/backups/redact";
 import {
 	execAsyncRemote,
 	execAsyncStream,
@@ -35,7 +36,12 @@ import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import { assertVolumeBackupLimit } from "@/server/api/utils/plan-limits";
 import { removeJob, schedule, updateJob } from "@/server/utils/backup";
-import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	requireSensitiveVerification,
+	withPermission,
+} from "../trpc";
 
 export const volumeBackupsRouter = createTRPCRouter({
 	list: protectedProcedure
@@ -173,6 +179,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 			return vb;
 		}),
 	delete: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				volumeBackupId: z.string().min(1),
@@ -338,6 +345,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 			}
 		}),
 	restoreVolumeBackupWithLogs: withPermission("volumeBackup", "restore")
+		.use(requireSensitiveVerification)
 		.meta({
 			openapi: {
 				enabled: false,
@@ -426,9 +434,12 @@ export const volumeBackupsRouter = createTRPCRouter({
 						emit.next(
 							"🎉 All containers/services have been restarted with the restored volume.",
 						);
-					} catch {
+					} catch (error) {
 						emit.next("");
 						emit.next("❌ Volume restore failed!");
+						if (error instanceof Error) {
+							emit.next(redactRcloneCredentials(error.message));
+						}
 					} finally {
 						emit.complete();
 					}

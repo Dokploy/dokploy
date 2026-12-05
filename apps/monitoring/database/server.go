@@ -60,6 +60,9 @@ func (db *DB) GetMetricsInRange(start, end time.Time) ([]ServerMetric, error) {
 		}
 		metrics = append(metrics, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return metrics, nil
 }
 
@@ -88,6 +91,9 @@ func (db *DB) GetLastNMetrics(n int) ([]ServerMetric, error) {
 		}
 		metrics = append(metrics, m)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return metrics, nil
 }
 
@@ -110,6 +116,9 @@ func (db *DB) GetAllMetrics() ([]ServerMetric, error) {
 			return nil, err
 		}
 		metrics = append(metrics, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return metrics, nil
 }

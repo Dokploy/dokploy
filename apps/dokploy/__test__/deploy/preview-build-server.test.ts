@@ -1,30 +1,41 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { lockPreview, removeSwarmService, mutateSwarmService } = vi.hoisted(
+	() => ({
+		lockPreview: vi.fn(),
+		removeSwarmService: vi.fn(),
+		mutateSwarmService: vi.fn(async () => true as const),
+	}),
+);
+
 vi.mock("@dokploy/server/db", () => {
 	const chain: any = {
+		from: vi.fn(() => chain),
+		for: lockPreview,
 		set: vi.fn(() => chain),
 		values: vi.fn(() => chain),
 		where: vi.fn(() => chain),
 		returning: vi.fn().mockResolvedValue([{ deploymentId: "dep-1" }]),
 	};
-	return {
-		db: {
-			insert: vi.fn(() => chain),
-			update: vi.fn(() => chain),
-			delete: vi.fn(() => chain),
-			query: {
-				applications: { findFirst: vi.fn() },
-				previewDeployments: { findFirst: vi.fn() },
-				deployments: { findMany: vi.fn().mockResolvedValue([]) },
-			},
+	const db = {
+		transaction: vi.fn(async (run) => run(db)),
+		select: vi.fn(() => chain),
+		insert: vi.fn(() => chain),
+		update: vi.fn(() => chain),
+		delete: vi.fn(() => chain),
+		query: {
+			applications: { findFirst: vi.fn() },
+			previewDeployments: { findFirst: vi.fn() },
+			deployments: { findMany: vi.fn().mockResolvedValue([]) },
 		},
 	};
+	return { db };
 });
 
-vi.mock("@dokploy/server/utils/process/execAsync", () => ({
+vi.mock("@dokploy/server/utils/process/execAsync", async (importOriginal) => ({
+	...((await importOriginal()) as Record<string, unknown>),
 	execAsync: vi.fn(),
 	execAsyncRemote: vi.fn(),
-	ExecError: class ExecError extends Error {},
 }));
 
 vi.mock("@dokploy/server/services/server", () => ({
@@ -56,16 +67,24 @@ vi.mock("@dokploy/server/utils/builders", async () => {
 	return {
 		...actual,
 		getBuildCommand: vi.fn().mockResolvedValue("build;"),
-		mechanizeDockerContainer: vi.fn(),
+		mechanizeDockerContainer: vi.fn<typeof actual.mechanizeDockerContainer>(
+			async (_application, withServiceMutation) => {
+				if (
+					withServiceMutation &&
+					!(await withServiceMutation(mutateSwarmService))
+				) {
+					return false;
+				}
+			},
+		),
 	};
 });
 
-vi.mock("@dokploy/server/utils/docker/utils", async () => {
-	const actual = await vi.importActual<
-		typeof import("@dokploy/server/utils/docker/utils")
-	>("@dokploy/server/utils/docker/utils");
-	return { ...actual, removeService: vi.fn() };
-});
+vi.mock("@dokploy/server/utils/servers/remote-docker", () => ({
+	getRemoteDocker: vi.fn(async () => ({
+		getService: () => ({ remove: removeSwarmService }),
+	})),
+}));
 
 vi.mock("@dokploy/server/utils/traefik/application", async () => {
 	const actual = await vi.importActual<
@@ -155,6 +174,53 @@ const insertedDeployment = () => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	vi.mocked(execAsyncRemote).mockReset();
+	lockPreview.mockResolvedValue([{ id: "preview-1" }]);
+});
+
+describe("preview teardown during a build", () => {
+	it.each([deployPreviewApplication, rebuildPreviewApplication])(
+		"skips Swarm deployment if teardown deletes the preview during the build",
+		async (deploy) => {
+			setup();
+			vi.mocked(execAsyncRemote).mockImplementation(
+				async (serverId, command) => {
+					if (serverId === "build-server" && command.includes("build;")) {
+						await removePreviewDeployment("preview-1");
+						lockPreview.mockResolvedValue([]);
+					}
+					return { stdout: "", stderr: "" };
+				},
+			);
+			await expect(
+				deploy({
+					applicationId: "app-1",
+					titleLog: "Preview",
+					descriptionLog: "",
+					previewDeploymentId: "preview-1",
+				}),
+			).resolves.toBe(false);
+			expect(mutateSwarmService).not.toHaveBeenCalled();
+		},
+	);
+
+	it("retains the preview when Swarm service removal fails", async () => {
+		setup();
+		removeSwarmService.mockRejectedValueOnce(new Error("Docker unavailable"));
+
+		await expect(removePreviewDeployment("preview-1")).rejects.toThrow(
+			"Docker unavailable",
+		);
+		expect(db.delete).not.toHaveBeenCalled();
+	});
+
+	it("deletes the preview when the Swarm service is already absent", async () => {
+		setup();
+		removeSwarmService.mockRejectedValueOnce({ statusCode: 404 });
+
+		await removePreviewDeployment("preview-1");
+		expect(db.delete).toHaveBeenCalled();
+	});
 });
 
 describe("preview deployments with a build server", () => {

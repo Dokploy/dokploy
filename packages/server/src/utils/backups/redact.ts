@@ -9,6 +9,10 @@ const SECRET_KEY_PATTERN = new RegExp(
 	`(--s3-secret-access-key=)${SHELL_WORD}`,
 	"g",
 );
+const CRYPT_PASSWORD_PATTERN = new RegExp(
+	`(--crypt-password=)${SHELL_WORD}`,
+	"g",
+);
 
 /**
  * Redacts S3 credentials from rclone command strings.
@@ -20,5 +24,6 @@ const SECRET_KEY_PATTERN = new RegExp(
 export const redactRcloneCredentials = (command: string): string => {
 	return command
 		.replace(ACCESS_KEY_PATTERN, '$1"[REDACTED]"')
-		.replace(SECRET_KEY_PATTERN, '$1"[REDACTED]"');
+		.replace(SECRET_KEY_PATTERN, '$1"[REDACTED]"')
+		.replace(CRYPT_PASSWORD_PATTERN, '$1"[REDACTED]"');
 };
