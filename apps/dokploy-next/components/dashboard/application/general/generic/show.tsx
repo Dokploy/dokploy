@@ -14,8 +14,19 @@ import {
 	GitIcon,
 	GitlabIcon,
 } from "@/components/icons/data-tools-icons";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UNSAVED_CHANGES_MESSAGE } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 import { SaveBitbucketProvider } from "./save-bitbucket-provider";
 import { SaveDragNDrop } from "./save-drag-n-drop";
@@ -52,6 +63,8 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 		api.application.disconnectGitProvider.useMutation();
 
 	const [tab, setSab] = useState<TabState>(application?.sourceType || "github");
+	const [isFormDirty, setIsFormDirty] = useState(false);
+	const [pendingTab, setPendingTab] = useState<TabState | null>(null);
 
 	const isLoading =
 		isLoadingGithub || isLoadingGitlab || isLoadingBitbucket || isLoadingGitea;
@@ -149,8 +162,16 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 				<Tabs
 					value={tab}
 					className="w-full"
-					onValueChange={(e) => {
-						setSab(e as TabState);
+					onValueChange={(value) => {
+						const nextTab = value as TabState;
+						if (nextTab === tab) {
+							return;
+						}
+						if (isFormDirty) {
+							setPendingTab(nextTab);
+							return;
+						}
+						setSab(nextTab);
 					}}
 				>
 					<div className="flex flex-row items-center justify-between w-full overflow-auto">
@@ -212,7 +233,10 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 
 					<TabsContent value="github" className="w-full p-2">
 						{githubProviders && githubProviders?.length > 0 ? (
-							<SaveGithubProvider applicationId={applicationId} />
+							<SaveGithubProvider
+								applicationId={applicationId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GithubIcon className="size-8 text-muted-foreground" />
@@ -232,7 +256,10 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 					</TabsContent>
 					<TabsContent value="gitlab" className="w-full p-2">
 						{gitlabProviders && gitlabProviders?.length > 0 ? (
-							<SaveGitlabProvider applicationId={applicationId} />
+							<SaveGitlabProvider
+								applicationId={applicationId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GitlabIcon className="size-8 text-muted-foreground" />
@@ -252,7 +279,10 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 					</TabsContent>
 					<TabsContent value="bitbucket" className="w-full p-2">
 						{bitbucketProviders && bitbucketProviders?.length > 0 ? (
-							<SaveBitbucketProvider applicationId={applicationId} />
+							<SaveBitbucketProvider
+								applicationId={applicationId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<BitbucketIcon className="size-8 text-muted-foreground" />
@@ -272,7 +302,10 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 					</TabsContent>
 					<TabsContent value="gitea" className="w-full p-2">
 						{giteaProviders && giteaProviders?.length > 0 ? (
-							<SaveGiteaProvider applicationId={applicationId} />
+							<SaveGiteaProvider
+								applicationId={applicationId}
+								onDirtyChange={setIsFormDirty}
+							/>
 						) : (
 							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
 								<GiteaIcon className="size-8 text-muted-foreground" />
@@ -291,17 +324,57 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 						)}
 					</TabsContent>
 					<TabsContent value="docker" className="w-full p-2">
-						<SaveDockerProvider applicationId={applicationId} />
+						<SaveDockerProvider
+							applicationId={applicationId}
+							onDirtyChange={setIsFormDirty}
+						/>
 					</TabsContent>
 
 					<TabsContent value="git" className="w-full p-2">
-						<SaveGitProvider applicationId={applicationId} />
+						<SaveGitProvider
+							applicationId={applicationId}
+							onDirtyChange={setIsFormDirty}
+						/>
 					</TabsContent>
 					<TabsContent value="drop" className="w-full p-2">
-						<SaveDragNDrop applicationId={applicationId} />
+						<SaveDragNDrop
+							applicationId={applicationId}
+							onDirtyChange={setIsFormDirty}
+						/>
 					</TabsContent>
 				</Tabs>
 			</CardContent>
+			<AlertDialog
+				open={pendingTab !== null}
+				onOpenChange={(open) => {
+					if (!open) {
+						setPendingTab(null);
+					}
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+						<AlertDialogDescription>
+							{UNSAVED_CHANGES_MESSAGE}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Stay on tab</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								if (pendingTab) {
+									setSab(pendingTab);
+									setIsFormDirty(false);
+									setPendingTab(null);
+								}
+							}}
+						>
+							Discard changes
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</Card>
 	);
 };

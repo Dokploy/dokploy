@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
+import { ProviderFormFooter } from "~/components/shared/provider-form-footer";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -44,6 +45,11 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import {
+	useProviderAutoSelect,
+	useUnsavedChangesWarning,
+} from "~/hooks/use-provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "~/lib/provider-form";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { DEFAULT_GITHUB_URL } from "~/utils/github-utils";
@@ -70,9 +76,13 @@ type GithubProvider = z.infer<typeof GithubProviderSchema>;
 
 interface Props {
 	composeId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveGithubProviderCompose = ({ composeId }: Props) => {
+export const SaveGithubProviderCompose = ({
+	composeId,
+	onDirtyChange,
+}: Props) => {
 	const { data: githubProviders } = api.github.githubProviders.useQuery();
 	const { data, refetch } = api.compose.one.useQuery({ composeId });
 
@@ -143,23 +153,56 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form.reset, data]);
+	}, [form.reset, data?.composeId, form]);
 
-	const onSubmit = async (data: GithubProvider) => {
+	const selectedRepo = repositories?.find(
+		(repo) =>
+			repo.name === repository?.repo && repo.owner.login === repository?.owner,
+	);
+
+	useProviderAutoSelect({
+		isReady: Boolean(data),
+		resetKey: data?.composeId,
+		providers: githubProviders,
+		getProviderId: (provider) => provider.githubId,
+		getCurrentProviderId: () => form.getValues("githubId"),
+		onSelectProvider: (nextId) => {
+			setAutoSelectedField(form, "githubId", nextId);
+		},
+		branches,
+		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
+		repositoryKey:
+			repository?.owner && repository?.repo && githubId
+				? `${githubId}:${repository.owner}/${repository.repo}`
+				: "",
+		getCurrentBranch: () => form.getValues("branch"),
+		defaultBranch: selectedRepo?.default_branch,
+		onSelectBranch: (nextBranch) => {
+			setAutoSelectedField(form, "branch", nextBranch);
+		},
+	});
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
+	const onSubmit = async (values: GithubProvider) => {
 		await mutateAsync({
-			branch: data.branch,
-			repository: data.repository.repo,
+			branch: values.branch,
+			repository: values.repository.repo,
 			composeId,
-			owner: data.repository.owner,
-			composePath: data.composePath,
-			githubId: data.githubId,
+			owner: values.repository.owner,
+			composePath: values.composePath,
+			githubId: values.githubId,
 			sourceType: "github",
-			watchPaths: data.watchPaths,
-			enableSubmodules: data.enableSubmodules,
-			triggerType: data.triggerType,
+			watchPaths: values.watchPaths,
+			enableSubmodules: values.enableSubmodules,
+			triggerType: values.triggerType,
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {
@@ -187,11 +230,15 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 												return;
 											}
 											field.onChange(value);
-											form.setValue("repository", {
-												owner: "",
-												repo: "",
-											});
-											form.setValue("branch", "");
+											form.setValue(
+												"repository",
+												{
+													owner: "",
+													repo: "",
+												},
+												{ shouldDirty: true },
+											);
+											form.setValue("branch", "", { shouldDirty: true });
 										}}
 										value={field.value}
 									>
@@ -284,11 +331,17 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																value={`${repo.owner.login}/${repo.name}`}
 																key={repo.url}
 																onSelect={() => {
-																	form.setValue("repository", {
-																		owner: repo.owner.login as string,
-																		repo: repo.name,
+																	form.setValue(
+																		"repository",
+																		{
+																			owner: repo.owner.login as string,
+																			repo: repo.name,
+																		},
+																		{ shouldDirty: true },
+																	);
+																	form.setValue("branch", "", {
+																		shouldDirty: true,
 																	});
-																	form.setValue("branch", "");
 																}}
 															>
 																<span className="flex min-w-0 items-center gap-2">
@@ -376,7 +429,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																value={branch.name}
 																key={branch.commit.sha}
 																onSelect={() => {
-																	form.setValue("branch", branch.name);
+																	form.setValue("branch", branch.name, {
+																		shouldDirty: true,
+																	});
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
@@ -494,7 +549,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 														onClick={() => {
 															const newPaths = [...(field.value || [])];
 															newPaths.splice(index, 1);
-															form.setValue("watchPaths", newPaths);
+															form.setValue("watchPaths", newPaths, {
+																shouldDirty: true,
+															});
 														}}
 													>
 														<X className="ml-1 size-3 cursor-pointer" />
@@ -516,7 +573,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 																	...(field.value || []),
 																	value,
 																];
-																form.setValue("watchPaths", newPaths);
+																form.setValue("watchPaths", newPaths, {
+																	shouldDirty: true,
+																});
 																input.value = "";
 															}
 														}
@@ -532,7 +591,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 														const value = input.value.trim();
 														if (value) {
 															const newPaths = [...(field.value || []), value];
-															form.setValue("watchPaths", newPaths);
+															form.setValue("watchPaths", newPaths, {
+																shouldDirty: true,
+															});
 															input.value = "";
 														}
 													}}
@@ -562,15 +623,10 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGithubProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
-					</div>
+					<ProviderFormFooter
+						isDirty={form.formState.isDirty}
+						isLoading={isSavingGithubProvider}
+					/>
 				</form>
 			</Form>
 		</div>

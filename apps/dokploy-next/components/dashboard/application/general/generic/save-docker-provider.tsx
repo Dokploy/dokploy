@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { ProviderFormFooter } from "@/components/shared/provider-form-footer";
 import {
 	Form,
 	FormControl,
@@ -14,6 +14,8 @@ import {
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 
 const DockerProviderSchema = z.object({
@@ -29,9 +31,10 @@ type DockerProvider = z.infer<typeof DockerProviderSchema>;
 
 interface Props {
 	applicationId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveDockerProvider = ({ applicationId }: Props) => {
+export const SaveDockerProvider = ({ applicationId, onDirtyChange }: Props) => {
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
 	const { mutateAsync } = api.application.saveDockerProvider.useMutation();
@@ -56,6 +59,11 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 		}
 	}, [form.reset, data?.applicationId, form]);
 
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
 	const onSubmit = async (values: DockerProvider) => {
 		await mutateAsync({
 			dockerImage: values.dockerImage,
@@ -66,6 +74,7 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Docker Provider Saved");
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {
@@ -162,15 +171,10 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 					</div>
 				</div>
 
-				<div className="flex flex-row justify-end">
-					<Button
-						type="submit"
-						className="w-fit"
-						isLoading={form.formState.isSubmitting}
-					>
-						Save{" "}
-					</Button>
-				</div>
+				<ProviderFormFooter
+					isDirty={form.formState.isDirty}
+					isLoading={form.formState.isSubmitting}
+				/>
 			</form>
 		</Form>
 	);
