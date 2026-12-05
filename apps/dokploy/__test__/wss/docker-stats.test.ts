@@ -7,6 +7,7 @@ const mockValidateRequest = vi.hoisted(() => vi.fn());
 const mockRecordAdvancedStats = vi.hoisted(() => vi.fn());
 const mockListContainers = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("@dokploy/server", () => ({
+	isAuditStreamEnabled: () => false,
 	IS_CLOUD: false,
 	docker: { listContainers: mockListContainers },
 	execAsync: vi.fn(),

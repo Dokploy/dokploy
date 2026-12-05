@@ -20,7 +20,11 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
+import {
+	createTRPCRouter,
+	protectedProcedure,
+	requireSensitiveVerification,
+} from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
 import {
@@ -54,7 +58,7 @@ export const environmentRouter = createTRPCRouter({
 					});
 				}
 
-				const environment = await createEnvironment(input);
+				const environment = await createEnvironment(input, ctx.user.id);
 
 				await addNewEnvironment(ctx, environment.environmentId);
 				await audit(ctx, {
@@ -162,6 +166,7 @@ export const environmentRouter = createTRPCRouter({
 		}),
 
 	remove: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(apiRemoveEnvironment)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -304,7 +309,10 @@ export const environmentRouter = createTRPCRouter({
 					}
 				}
 
-				const duplicatedEnvironment = await duplicateEnvironment(input);
+				const duplicatedEnvironment = await duplicateEnvironment(
+					input,
+					ctx.user.id,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",

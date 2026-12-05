@@ -4,7 +4,7 @@ import {
 	extractImageName,
 	extractImageTag,
 	extractImageTagFromRequest,
-} from "@/pages/api/deploy/[refreshToken]";
+} from "@/server/routes/deploy/refresh-token";
 
 describe("GitHub Webhook Skip CI", () => {
 	const mockGithubHeaders = {

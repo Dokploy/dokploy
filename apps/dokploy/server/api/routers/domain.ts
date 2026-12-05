@@ -2,6 +2,7 @@ import {
 	createDomain,
 	findApplicationById,
 	findDomainById,
+	findDomainCertificateConflicts,
 	findDomainsByApplicationId,
 	findDomainsByComposeId,
 	findPreviewDeploymentById,
@@ -16,7 +17,11 @@ import {
 	updateDomainById,
 	validateDomain,
 } from "@dokploy/server";
-import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
+import {
+	assertDomainAllowed,
+	checkServicePermissionAndAccess,
+	getDomainRestriction,
+} from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -66,6 +71,7 @@ export const domainRouter = createTRPCRouter({
 						domain: ["create"],
 					});
 				}
+				assertDomainAllowed(await getDomainRestriction(ctx), input);
 				const domain = await createDomain(input);
 				await audit(ctx, {
 					action: "create",
@@ -73,8 +79,14 @@ export const domainRouter = createTRPCRouter({
 					resourceId: domain.domainId,
 					resourceName: domain.host,
 				});
-				return domain;
+				return {
+					...domain,
+					certificateConflicts: await findDomainCertificateConflicts(domain),
+				};
 			} catch (error) {
+				if (error instanceof TRPCError && error.code === "FORBIDDEN") {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:
@@ -116,6 +128,7 @@ export const domainRouter = createTRPCRouter({
 				input.serverId,
 			);
 		}),
+	restriction: protectedProcedure.query(({ ctx }) => getDomainRestriction(ctx)),
 	canGenerateTraefikMeDomains: withPermission("domain", "read")
 		.input(z.object({ serverId: z.string() }))
 		.query(async ({ input, ctx }) => {
@@ -148,6 +161,27 @@ export const domainRouter = createTRPCRouter({
 				});
 			}
 
+			const restriction = await getDomainRestriction(ctx);
+			if (restriction) {
+				const next = {
+					host: input.host ?? currentDomain.host,
+					https: input.https ?? currentDomain.https,
+				};
+				const enabling = input.enabled === true && !currentDomain.enabled;
+				if (next.host !== currentDomain.host || enabling) {
+					assertDomainAllowed(restriction, next);
+				} else if (
+					restriction.requireHttps &&
+					currentDomain.https &&
+					!next.https
+				) {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: "Your role requires HTTPS on domains",
+					});
+				}
+			}
+
 			const result = await updateDomainById(input.domainId, input);
 			const domain = await findDomainById(input.domainId);
 			await audit(ctx, {
@@ -169,7 +203,10 @@ export const domainRouter = createTRPCRouter({
 				application.appName = previewDeployment.appName;
 				await manageDomain(application, domain);
 			}
-			return result;
+			return {
+				...result,
+				certificateConflicts: await findDomainCertificateConflicts(domain),
+			};
 		}),
 	toggleEnable: protectedProcedure
 		.input(apiFindDomain)
@@ -187,6 +224,10 @@ export const domainRouter = createTRPCRouter({
 				await checkServicePermissionAndAccess(ctx, preview.applicationId, {
 					domain: ["create"],
 				});
+			}
+
+			if (!currentDomain.enabled) {
+				assertDomainAllowed(await getDomainRestriction(ctx), currentDomain);
 			}
 
 			const result = await updateDomainById(input.domainId, {

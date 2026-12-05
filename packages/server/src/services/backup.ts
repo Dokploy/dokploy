@@ -38,6 +38,7 @@ export const findBackupById = async (backupId: string) => {
 				columns: {
 					accessKey: false,
 					secretAccessKey: false,
+					encryptionKey: false,
 				},
 			},
 			compose: true,
@@ -92,6 +93,7 @@ export const findBackupsByDbId = async (
 				columns: {
 					accessKey: false,
 					secretAccessKey: false,
+					encryptionKey: false,
 				},
 			},
 		},
