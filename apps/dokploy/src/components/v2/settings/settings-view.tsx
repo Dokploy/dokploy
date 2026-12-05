@@ -13,10 +13,12 @@ export function SettingsView({ section }: { section?: string }) {
 		isCloud: !!isCloud,
 	});
 	// The header links to ?section=organization, which names a group rather than a page.
-	const current =
-		sections.find((item) => item.key === section) ??
-		sections.find((item) => item.group.toLowerCase() === section) ??
-		sections[0];
+	const loaded = !!auth && !!permissions && isCloud !== undefined;
+	const current = loaded
+		? (sections.find((item) => item.key === section) ??
+			sections.find((item) => item.group.toLowerCase() === section) ??
+			sections[0])
+		: undefined;
 
 	return (
 		<div className="flex flex-1 flex-col">
