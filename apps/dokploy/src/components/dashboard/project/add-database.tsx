@@ -212,9 +212,14 @@ type AddDatabase = z.infer<typeof mySchema>;
 interface Props {
 	environmentId: string;
 	projectName?: string;
+	children?: React.ReactNode;
 }
 
-export const AddDatabase = ({ environmentId, projectName }: Props) => {
+export const AddDatabase = ({
+	environmentId,
+	projectName,
+	children,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
 	const slug = slugify(projectName);
@@ -363,14 +368,16 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<Database className="size-4 text-muted-foreground" />
-					<span>Database</span>
-				</DropdownMenuItem>
+			<DialogTrigger asChild={!!children} className="w-full">
+				{children ?? (
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Database className="size-4 text-muted-foreground" />
+						<span>Database</span>
+					</DropdownMenuItem>
+				)}
 			</DialogTrigger>
 			<DialogContent className="md:max-h-[90vh]  sm:max-w-2xl">
 				<DialogHeader>

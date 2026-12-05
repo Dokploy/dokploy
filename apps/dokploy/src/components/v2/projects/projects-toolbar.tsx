@@ -52,7 +52,8 @@ export const ProjectsToolbar = ({
 				/>
 			</InputGroup>
 
-			<div role="group" aria-label="Filter" className="flex flex-wrap gap-1.5">
+			<fieldset className="flex flex-wrap gap-1.5">
+				<legend className="sr-only">Filter</legend>
 				{FILTERS.map((id) => (
 					<Button
 						key={id}
@@ -60,9 +61,9 @@ export const ProjectsToolbar = ({
 						aria-pressed={filter === id}
 						onClick={() => onFilterChange(id)}
 						className={cn(
-							"v2-label h-9 border-v2-border bg-transparent px-3 dark:bg-transparent hover:border-[#404040] hover:text-v2-text dark:hover:bg-transparent",
+							"h-9 border-v2-border bg-transparent px-3 font-mono-v2 text-[11px] tracking-[0.08em] text-v2-muted uppercase dark:bg-transparent hover:border-[#404040] hover:text-v2-text dark:hover:bg-transparent",
 							filter === id &&
-								"border-v2-text bg-v2-text text-black hover:text-black dark:bg-v2-text dark:hover:bg-v2-text",
+								"border-v2-text bg-v2-text text-black hover:border-v2-text hover:bg-v2-text hover:text-black dark:bg-v2-text dark:hover:bg-v2-text",
 						)}
 					>
 						{id}
@@ -79,11 +80,12 @@ export const ProjectsToolbar = ({
 						onTagsChange={onTagIdsChange}
 					/>
 				)}
-			</div>
+			</fieldset>
 
 			<span className="flex-1" />
 
-			<div role="group" aria-label="View" className="flex border border-v2-border">
+			<fieldset className="flex border border-v2-border">
+				<legend className="sr-only">View</legend>
 				{VIEWS.map((id) => (
 					<Button
 						key={id}
@@ -100,7 +102,7 @@ export const ProjectsToolbar = ({
 						{id === "grid" ? <LayoutGridIcon /> : <ListIcon />}
 					</Button>
 				))}
-			</div>
+			</fieldset>
 		</div>
 	);
 };

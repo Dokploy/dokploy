@@ -77,9 +77,14 @@ type TemplateInfo = {
 interface Props {
 	environmentId: string;
 	projectName?: string;
+	children?: React.ReactNode;
 }
 
-export const AddImport = ({ environmentId, projectName }: Props) => {
+export const AddImport = ({
+	environmentId,
+	projectName,
+	children,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
 	const [previewOpen, setPreviewOpen] = useState(false);
@@ -170,14 +175,16 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 	return (
 		<>
 			<Dialog open={visible} onOpenChange={handleOpenChange}>
-				<DialogTrigger className="w-full">
-					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
-						onSelect={(e) => e.preventDefault()}
-					>
-						<FileInput className="size-4 text-muted-foreground" />
-						<span>Import</span>
-					</DropdownMenuItem>
+				<DialogTrigger asChild={!!children} className="w-full">
+					{children ?? (
+						<DropdownMenuItem
+							className="w-full cursor-pointer space-x-3"
+							onSelect={(e) => e.preventDefault()}
+						>
+							<FileInput className="size-4 text-muted-foreground" />
+							<span>Import</span>
+						</DropdownMenuItem>
+					)}
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
