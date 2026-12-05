@@ -329,7 +329,7 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 					</AlertBlock>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4 p-2"
+						className="grid w-full grid-cols-1 gap-4 p-2"
 					>
 						<FormField
 							control={form.control}

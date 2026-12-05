@@ -140,7 +140,7 @@ function Service() {
 									{data?.appName}
 								</span>
 							</div>
-							<div className="flex w-full min-w-0 flex-col h-fit gap-2 md:max-w-none md:w-fit">
+							<div className="flex w-full min-w-0 flex-row items-center justify-between h-fit gap-2 md:flex-col md:items-stretch md:justify-start md:max-w-none md:w-fit">
 								<div className="flex max-w-full min-w-0 flex-row h-fit gap-2">
 									<Badge
 										className="min-w-0 max-w-full cursor-pointer overflow-hidden"
@@ -187,7 +187,7 @@ function Service() {
 									)}
 								</div>
 
-								<div className="flex flex-row gap-2 justify-start md:justify-end">
+								<div className="flex shrink-0 flex-row gap-1 md:gap-2 md:justify-end">
 									{permissions?.service.create && (
 										<UpdateApplication applicationId={applicationId} />
 									)}

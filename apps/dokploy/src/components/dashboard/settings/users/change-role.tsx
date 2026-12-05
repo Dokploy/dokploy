@@ -96,7 +96,7 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 					Change Role
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="max-h-[85vh] sm:max-w-lg">
+			<DialogContent className="max-h-[85dvh] sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Change User Role</DialogTitle>
 					<DialogDescription>

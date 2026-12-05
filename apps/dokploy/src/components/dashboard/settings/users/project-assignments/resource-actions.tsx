@@ -159,7 +159,7 @@ export const ResourceActions = ({
 			<span className="text-sm text-muted-foreground">
 				{count > 0 ? `${count} selected` : "Select items to act on them"}
 			</span>
-			<div className="ml-auto flex flex-wrap gap-2">
+			<div className="ml-auto flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
 				<Dialog open={isReassignOpen} onOpenChange={setIsReassignOpen}>
 					<DialogTrigger asChild>
 						<Button

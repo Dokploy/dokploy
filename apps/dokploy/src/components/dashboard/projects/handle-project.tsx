@@ -173,7 +173,7 @@ export const HandleProject = ({ projectId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:m:max-w-lg ">
+			<DialogContent className="sm:max-w-lg ">
 				<DialogHeader>
 					<DialogTitle>{projectId ? "Update" : "Add a"} project</DialogTitle>
 					<DialogDescription>The home of something big!</DialogDescription>
@@ -183,7 +183,7 @@ export const HandleProject = ({ projectId }: Props) => {
 					<form
 						id="hook-form-add-project"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<div className="flex flex-col gap-4">
 							<FormField

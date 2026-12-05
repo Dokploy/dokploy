@@ -138,7 +138,7 @@ export const HandlePorts = ({
 					<form
 						id="hook-form-add-port"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<div className="flex flex-col gap-4">
 							<FormField

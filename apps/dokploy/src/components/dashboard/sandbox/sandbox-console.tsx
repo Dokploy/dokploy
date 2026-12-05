@@ -116,7 +116,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row items-center justify-between">
+			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<CardTitle className="text-xl flex items-center gap-2">
 					<Terminal className="size-5 text-muted-foreground" />
 					Console

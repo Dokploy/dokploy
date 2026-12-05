@@ -73,8 +73,8 @@ export const ShowComposeContainers = ({
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row items-center justify-between">
-				<div>
+			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-4">
+				<div className="min-w-52 flex-1">
 					<CardTitle className="text-xl">Containers</CardTitle>
 					<CardDescription>
 						Inspect each container in this compose and run basic lifecycle

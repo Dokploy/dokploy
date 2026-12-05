@@ -372,7 +372,7 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 					<span>Database</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="md:max-h-[90vh]  sm:max-w-2xl">
+			<DialogContent className="md:max-h-[90dvh]  sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Databases</DialogTitle>
 				</DialogHeader>
@@ -381,7 +381,7 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full grid-cols-1 gap-8"
 					>
 						<FormField
 							control={form.control}
@@ -396,7 +396,7 @@ export const AddDatabase = ({ environmentId, projectName }: Props) => {
 										<RadioGroup
 											onValueChange={field.onChange}
 											defaultValue={field.value}
-											className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
+											className="grid w-full grid-cols-2 md:grid-cols-3 gap-2 sm:gap-4"
 										>
 											{Object.entries(databasesMap).map(([key, value]) => (
 												<FormItem

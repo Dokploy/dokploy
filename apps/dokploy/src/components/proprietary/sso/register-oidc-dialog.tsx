@@ -516,7 +516,7 @@ export function RegisterOidcDialog({
 								Which provider claims map to each user field. Defaults adapt to
 								the issuer.
 							</FormDescription>
-							<div className="grid grid-cols-2 gap-3">
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								{MAPPING_FIELDS.map(({ key, label, placeholder, optional }) => (
 									<FormField
 										key={key}

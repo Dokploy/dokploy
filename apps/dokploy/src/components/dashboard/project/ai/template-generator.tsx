@@ -24,6 +24,7 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Separator } from "~/components/ui/separator";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { StepOne } from "./step-one";
 import { StepThree } from "./step-three";
@@ -168,7 +169,7 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 						Create a custom template based on your needs
 					</DialogDescription>
 				</DialogHeader>
-				<div className="grid gap-4">
+				<div className="grid min-w-0 grid-cols-1 gap-4">
 					<div className="flex justify-between">
 						<h2 className="text-lg font-semibold">Steps</h2>
 						<div className="flex items-center gap-2">
@@ -186,7 +187,7 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 							>
 								{stepper.all.map((step, index, array) => (
 									<React.Fragment key={step.id}>
-										<li className="flex items-center gap-4 shrink-0">
+										<li className="flex items-center gap-2 shrink-0 sm:gap-4">
 											<Button
 												type="button"
 												role="tab"
@@ -203,7 +204,14 @@ export const TemplateGenerator = ({ environmentId }: Props) => {
 											>
 												{index + 1}
 											</Button>
-											<span className="text-sm font-medium">{step.title}</span>
+											<span
+												className={cn(
+													"text-sm font-medium",
+													stepper.current.id !== step.id && "max-sm:hidden",
+												)}
+											>
+												{step.title}
+											</span>
 										</li>
 										{index < array.length - 1 && (
 											<Separator

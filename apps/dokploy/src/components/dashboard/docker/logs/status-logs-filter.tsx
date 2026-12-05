@@ -85,14 +85,19 @@ export function StatusLogsFilter({
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					className="h-9 min-w-0 bg-input text-sm placeholder-gray-400 w-full sm:w-auto max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:px-1.5 max-sm:py-1.5"
 				>
-					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
+					<span className="max-sm:text-[11px] max-sm:leading-none max-sm:font-normal max-sm:text-muted-foreground">
+						{title}
+					</span>
+					<Separator
+						orientation="vertical"
+						className="mx-2 h-4 max-sm:hidden"
+					/>
 					<div className="space-x-1 flex">{getSelectedBadges()}</div>
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-[200px] p-0" align="start">
+			<PopoverContent className="w-[208px] p-0" align="start">
 				<Command>
 					<CommandList>
 						<CommandGroup>

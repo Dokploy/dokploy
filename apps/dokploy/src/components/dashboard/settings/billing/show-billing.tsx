@@ -176,8 +176,8 @@ export const ShowBilling = () => {
 		<div className="w-full">
 			<Card className="bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-6xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader className="flex flex-row items-start justify-between">
-						<div>
+					<CardHeader className="flex flex-row items-start justify-between flex-wrap gap-4">
+						<div className="min-w-52 flex-1">
 							<CardTitle className="text-xl flex flex-row gap-2">
 								<CreditCard className="size-6 text-muted-foreground self-center" />
 								Billing

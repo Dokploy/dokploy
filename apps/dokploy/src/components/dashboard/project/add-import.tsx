@@ -191,7 +191,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 						<form
 							id="hook-form-import"
 							onSubmit={form.handleSubmit(handleLoad)}
-							className="grid w-full gap-4"
+							className="grid w-full grid-cols-1 gap-4"
 						>
 							<FormField
 								control={form.control}
@@ -347,7 +347,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 				open={previewOpen}
 				onOpenChange={(open) => !open && handleCancelPreview()}
 			>
-				<DialogContent className="max-w-[60vw]">
+				<DialogContent className="sm:max-w-[60vw]">
 					<DialogHeader>
 						<DialogTitle className="text-2xl font-bold">
 							Template Information
@@ -471,7 +471,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 
 			{/* Mount content modal */}
 			<Dialog open={mountOpen} onOpenChange={setMountOpen}>
-				<DialogContent className="max-w-[50vw]">
+				<DialogContent className="sm:max-w-[50vw]">
 					<DialogHeader>
 						<DialogTitle className="text-xl font-bold">
 							{selectedMount?.filePath}

@@ -185,7 +185,7 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
-					className="grid w-full gap-4 py-3"
+					className="grid w-full grid-cols-1 gap-4 py-3"
 				>
 					{error && <AlertBlock type="error">{error?.message}</AlertBlock>}
 					<div className="grid md:grid-cols-2 gap-4">

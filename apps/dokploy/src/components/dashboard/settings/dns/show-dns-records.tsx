@@ -333,7 +333,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 									<span className="sr-only">Back to domains</span>
 								</Link>
 							</Button>
-							<CardHeader className="flex-1 p-0">
+							<CardHeader className="min-w-52 flex-1 p-0">
 								<CardTitle className="text-xl">
 									{zoneName || "DNS records"}
 								</CardTitle>

@@ -147,7 +147,7 @@ export const AddGiteaProvider = () => {
 					<form
 						id="hook-form-add-gitea"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-1"
+						className="grid w-full grid-cols-1 gap-1"
 					>
 						<CardContent className="p-0">
 							<div className="flex flex-col gap-4">

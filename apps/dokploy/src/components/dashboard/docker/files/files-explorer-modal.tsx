@@ -262,7 +262,7 @@ export const FilesExplorerModal = ({
 					</Button>
 				</div>
 
-				<div className="flex gap-4 min-h-[55vh] max-h-[65vh]">
+				<div className="flex gap-4 min-h-[55vh] max-h-[65dvh]">
 					<div className="w-72 shrink-0 border rounded-lg overflow-y-auto">
 						{isLoadingEntries ? (
 							<div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground p-4">

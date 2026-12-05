@@ -347,7 +347,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-lg max-h-[85dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>
 						{telemetryProviderId ? "Edit provider" : "Add a provider"}
@@ -367,7 +367,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 					<form
 						id="hook-form-telemetry-provider"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}

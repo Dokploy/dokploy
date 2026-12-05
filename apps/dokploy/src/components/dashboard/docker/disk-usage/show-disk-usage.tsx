@@ -105,7 +105,9 @@ const StatCard = ({
 			</div>
 		) : (
 			<>
-				<div className="mt-2 text-2xl font-semibold">{item?.size ?? "-"}</div>
+				<div className="mt-2 text-xl font-semibold sm:text-2xl">
+					{item?.size ?? "-"}
+				</div>
 				<div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
 					<span>{item?.totalCount ?? 0} total</span>
 					<span>{item?.active ?? 0} active</span>
@@ -280,7 +282,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 
 	return (
 		<div className="w-full space-y-4">
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+			<div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
 				{STAT_CARDS.map((stat) => (
 					<StatCard
 						key={stat.type}

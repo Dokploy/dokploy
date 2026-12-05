@@ -318,7 +318,7 @@ export const AddUserPermissions = ({ userId, role }: Props) => {
 					Add Permissions
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="max-h-[85vh]  sm:max-w-4xl">
+			<DialogContent className="max-h-[85dvh]  sm:max-w-4xl">
 				<DialogHeader>
 					<DialogTitle>Permissions</DialogTitle>
 					<DialogDescription>Add or remove permissions</DialogDescription>

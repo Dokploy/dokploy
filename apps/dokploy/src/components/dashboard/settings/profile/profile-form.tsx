@@ -292,7 +292,7 @@ export const ProfileForm = () => {
 																		<FormControl>
 																			<RadioGroupItem
 																				value=""
-																				className="sr-only"
+																				className="sr-only absolute"
 																			/>
 																		</FormControl>
 
@@ -310,7 +310,7 @@ export const ProfileForm = () => {
 																		<FormControl>
 																			<RadioGroupItem
 																				value="upload"
-																				className="sr-only"
+																				className="sr-only absolute"
 																			/>
 																		</FormControl>
 																		<div
@@ -376,7 +376,7 @@ export const ProfileForm = () => {
 																		<FormControl>
 																			<RadioGroupItem
 																				value="color"
-																				className="sr-only"
+																				className="sr-only absolute"
 																			/>
 																		</FormControl>
 																		<div
@@ -411,7 +411,7 @@ export const ProfileForm = () => {
 																			<FormControl>
 																				<RadioGroupItem
 																					value={image}
-																					className="sr-only"
+																					className="sr-only absolute"
 																				/>
 																			</FormControl>
 

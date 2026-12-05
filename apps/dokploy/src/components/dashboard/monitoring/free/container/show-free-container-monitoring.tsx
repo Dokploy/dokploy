@@ -47,6 +47,7 @@ interface Props {
 	appName: string;
 	appType?: "application" | "stack" | "docker-compose";
 	serviceId?: string;
+	hideHeader?: boolean;
 }
 export interface DockerStats {
 	cpu: {
@@ -122,6 +123,7 @@ export const ContainerFreeMonitoring = ({
 	appName,
 	appType = "application",
 	serviceId,
+	hideHeader,
 }: Props) => {
 	const { data } = api.application.readAppMonitoring.useQuery(
 		{ appName, serviceId },
@@ -215,14 +217,18 @@ export const ContainerFreeMonitoring = ({
 
 	return (
 		<div className="rounded-xl bg-background flex flex-col gap-4">
-			<header className="flex items-center justify-between">
-				<div className="space-y-1">
-					<h1 className="text-2xl font-semibold tracking-tight">Monitoring</h1>
-					<p className="text-sm text-muted-foreground">
-						Watch the usage of your server in the current app
-					</p>
-				</div>
-			</header>
+			{!hideHeader && (
+				<header className="flex items-center justify-between">
+					<div className="space-y-1">
+						<h1 className="text-2xl font-semibold tracking-tight">
+							Monitoring
+						</h1>
+						<p className="text-sm text-muted-foreground">
+							Watch the usage of your server in the current app
+						</p>
+					</div>
+				</header>
+			)}
 
 			<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 				<Card className="bg-background">

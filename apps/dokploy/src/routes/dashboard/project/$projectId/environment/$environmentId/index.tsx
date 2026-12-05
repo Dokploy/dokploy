@@ -766,7 +766,7 @@ function EnvironmentPage() {
 				<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
 					<div className="rounded-xl bg-background shadow-md">
 						<div className="flex justify-between gap-4 w-full items-center flex-wrap p-4 sm:p-6">
-							<CardHeader className="p-0 min-w-0 flex-1">
+							<CardHeader className="p-0 min-w-64 flex-1">
 								<CardTitle className="text-xl flex flex-row gap-2 items-center min-w-0">
 									<FolderInput className="size-6 shrink-0 text-muted-foreground self-center" />
 									<p className="text-base font-medium max-w-[110px] sm:max-w-[250px] truncate">
@@ -786,15 +786,20 @@ function EnvironmentPage() {
 									{currentEnvironment.description || "No description provided"}
 								</CardDescription>
 							</CardHeader>
-							<div className="flex flex-row gap-4 flex-wrap justify-between items-center">
-								<div className="flex flex-row gap-4 flex-wrap">
+							<div className="flex flex-row gap-4 flex-wrap justify-between items-center max-sm:w-full">
+								<div className="flex flex-row gap-2 flex-wrap max-sm:w-full sm:gap-4">
 									<ProjectEnvironment projectId={projectId}>
-										<Button variant="outline">Project Environment</Button>
+										<Button
+											variant="outline"
+											className="max-sm:flex-1 max-sm:px-3"
+										>
+											Project Environment
+										</Button>
 									</ProjectEnvironment>
 									{permissions?.service.create && (
 										<DropdownMenu>
 											<DropdownMenuTrigger asChild>
-												<Button>
+												<Button className="max-sm:flex-1 max-sm:px-3">
 													<PlusIcon className="h-4 w-4" />
 													Create Service
 												</Button>
@@ -1206,8 +1211,8 @@ function EnvironmentPage() {
 										</DropdownMenu>
 									</div>
 
-									<div className="flex flex-col gap-2 lg:flex-row lg:gap-4 lg:items-center">
-										<div className="w-full relative">
+									<div className="grid grid-cols-2 gap-2 lg:flex lg:flex-row lg:gap-4 lg:items-center [&>*:last-child:nth-child(even)]:col-span-2">
+										<div className="w-full relative col-span-2">
 											<FocusShortcutInput
 												placeholder="Filter services..."
 												value={searchQuery}
@@ -1241,7 +1246,7 @@ function EnvironmentPage() {
 												<Button
 													variant="outline"
 													aria-expanded={openCombobox}
-													className="min-w-[200px] justify-between"
+													className="min-w-0 justify-between lg:min-w-[200px]"
 												>
 													{selectedTypes.length === 0
 														? "Select types..."

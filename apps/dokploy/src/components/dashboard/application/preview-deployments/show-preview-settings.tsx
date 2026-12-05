@@ -186,7 +186,7 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 							<form
 								onSubmit={form.handleSubmit(onSubmit)}
 								id="hook-form-delete-application"
-								className="grid w-full gap-4"
+								className="grid w-full grid-cols-1 gap-4"
 							>
 								<div className="grid gap-4 lg:grid-cols-2">
 									<FormField

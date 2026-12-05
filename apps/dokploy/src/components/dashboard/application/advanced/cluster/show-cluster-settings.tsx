@@ -132,8 +132,8 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
+			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
+				<div className="min-w-52 flex-1">
 					<CardTitle className="text-xl">Cluster Settings</CardTitle>
 					<CardDescription>
 						Modify swarm settings for the service.
@@ -149,7 +149,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<div className="flex flex-col gap-4">
 							<FormField

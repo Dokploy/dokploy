@@ -175,7 +175,7 @@ export const AddVolumes = ({
 					<form
 						id="hook-form-volume"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full grid-cols-1 gap-8"
 					>
 						{type === "bind" && (
 							<AlertBlock>

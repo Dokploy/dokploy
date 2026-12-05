@@ -303,20 +303,21 @@ export const ShowSessions = () => {
 							</div>
 						) : (
 							<>
-								<div className="flex flex-wrap items-center gap-2">
-									<Input
-										placeholder="Search by IP, device..."
-										value={globalFilter}
-										onChange={(e) => setGlobalFilter(e.target.value)}
-										className="max-w-xs"
-									/>
+								<div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*:last-child:nth-child(even)]:col-span-2">
+									<div className="col-span-2 sm:w-80">
+										<Input
+											placeholder="Search by IP, device..."
+											value={globalFilter}
+											onChange={(e) => setGlobalFilter(e.target.value)}
+										/>
+									</div>
 									<Select
 										value={statusFilter}
 										onValueChange={(v) =>
 											setStatusFilter(v as "all" | "active" | "expired")
 										}
 									>
-										<SelectTrigger className="w-[150px]">
+										<SelectTrigger className="w-full sm:w-[150px]">
 											<SelectValue placeholder="Status" />
 										</SelectTrigger>
 										<SelectContent>
@@ -327,7 +328,7 @@ export const ShowSessions = () => {
 									</Select>
 									{isOwner && (
 										<Select value={userFilter} onValueChange={setUserFilter}>
-											<SelectTrigger className="w-[200px]">
+											<SelectTrigger className="w-full sm:w-[200px]">
 												<SelectValue placeholder="User" />
 											</SelectTrigger>
 											<SelectContent>

@@ -25,8 +25,11 @@ export const RefreshToken = ({ id, type }: Props) => {
 	const utils = api.useUtils();
 	return (
 		<AlertDialog>
-			<AlertDialogTrigger>
-				<RefreshCcw className="h-4 w-4 cursor-pointer text-muted-foreground" />
+			<AlertDialogTrigger
+				aria-label="Refresh webhook token"
+				className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+			>
+				<RefreshCcw className="h-4 w-4 cursor-pointer" />
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>

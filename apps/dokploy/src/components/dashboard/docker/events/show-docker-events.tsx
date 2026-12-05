@@ -276,7 +276,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						{error && (
 							<p className="text-sm text-destructive">{error.message}</p>
 						)}
-						<div className="flex flex-wrap items-center gap-2">
+						<div className="flex items-center gap-2">
 							<Input
 								placeholder="Filter by type, action or name..."
 								value={search}
@@ -284,13 +284,13 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 									setSearch(e.target.value);
 									setPagination((prev) => ({ ...prev, pageIndex: 0 }));
 								}}
-								className="max-w-xs"
+								className="sm:max-w-xs"
 							/>
 							<Select
 								value={String(minutes)}
 								onValueChange={(value) => setMinutes(Number(value))}
 							>
-								<SelectTrigger className="w-[180px]">
+								<SelectTrigger className="w-[150px] shrink-0 sm:w-[180px]">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -327,7 +327,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 												colSpan={columns.length}
 												className="h-24 text-center text-muted-foreground"
 											>
-												<div className="flex flex-row items-center justify-center gap-2">
+												<div className="sticky left-0 flex w-full max-w-[calc(100vw-7.5rem)] flex-row items-center justify-center gap-2">
 													<span>Loading events...</span>
 													<Loader2 className="size-4 animate-spin" />
 												</div>
@@ -352,7 +352,9 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 												colSpan={columns.length}
 												className="h-24 text-center text-muted-foreground"
 											>
-												No events found in the selected time range.
+												<div className="sticky left-0 w-full max-w-[calc(100vw-7.5rem)] whitespace-normal">
+													No events found in the selected time range.
+												</div>
 											</TableCell>
 										</TableRow>
 									)}

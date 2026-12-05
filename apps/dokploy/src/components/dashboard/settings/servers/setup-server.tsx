@@ -121,7 +121,10 @@ export const SetupServer = ({
 						</AlertBlock>
 					</div>
 				) : (
-					<div id="hook-form-add-gitlab" className="grid w-full gap-4">
+					<div
+						id="hook-form-add-gitlab"
+						className="grid w-full grid-cols-1 gap-4"
+					>
 						<AlertBlock type="info">
 							You can connect as root or as a non-root user with passwordless
 							sudo access. If using a non-root user, ensure passwordless sudo is

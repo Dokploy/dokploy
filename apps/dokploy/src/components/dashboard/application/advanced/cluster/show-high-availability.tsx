@@ -95,8 +95,8 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between gap-4">
-				<div>
+			<CardHeader className="flex flex-row justify-between gap-4 flex-wrap">
+				<div className="min-w-52 flex-1">
 					<CardTitle className="text-xl flex items-center gap-2">
 						High Availability
 						{data &&

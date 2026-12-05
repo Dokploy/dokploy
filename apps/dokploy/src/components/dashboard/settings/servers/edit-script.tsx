@@ -117,7 +117,7 @@ export const EditScript = ({ serverId }: Props) => {
 						<form
 							onSubmit={form.handleSubmit(onSubmit)}
 							id="hook-form-delete-application"
-							className="grid w-full gap-4"
+							className="grid w-full grid-cols-1 gap-4"
 						>
 							<FormField
 								control={form.control}
@@ -125,7 +125,7 @@ export const EditScript = ({ serverId }: Props) => {
 								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Command</FormLabel>
-										<FormControl className="max-h-[75vh] max-w-240 overflow-y-scroll overflow-x-hidden">
+										<FormControl className="max-h-[75dvh] max-w-240 overflow-y-scroll overflow-x-hidden">
 											<CodeEditor
 												language="shell"
 												wrapperClassName="font-mono"
