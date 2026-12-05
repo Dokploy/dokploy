@@ -83,7 +83,7 @@
 		"openapi-fetch": "0.17.0",
 		"pino": "9.4.0",
 		"pino-pretty": "11.2.2",
-		"postgres": "3.4.4",
+		"postgres": "3.4.10",
 		"public-ip": "6.0.2",
 		"react": "19.2.7",
 		"resend": "^6.0.2",
