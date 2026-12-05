@@ -20,4 +20,19 @@ describe("keepLastLines", () => {
 	it("is a no-op at exactly the limit", () => {
 		expect(keepLastLines("a\nb\n", 2).trimmed).toBe(0);
 	});
+
+	it("keeps a leading blank line when under the limit", () => {
+		expect(keepLastLines("\na\n", 5000)).toEqual({ text: "\na\n", trimmed: 0 });
+		expect(keepLastLines("\n\n\na", 5000)).toEqual({
+			text: "\n\n\na",
+			trimmed: 0,
+		});
+	});
+
+	it("trims a leading blank line only when over the limit", () => {
+		expect(keepLastLines("\na\nb\n", 2)).toEqual({
+			text: "a\nb\n",
+			trimmed: 1,
+		});
+	});
 });
