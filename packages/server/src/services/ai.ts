@@ -3,7 +3,6 @@ import { ai, organization } from "@dokploy/server/db/schema";
 import { aiCustomProviderSchema } from "@dokploy/server/db/schema/ai";
 import { selectAIProvider } from "@dokploy/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
-import { generateText, Output } from "ai";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
@@ -225,7 +224,8 @@ export const suggestVariants = async ({
 			});
 		}
 
-		const provider = selectAIProvider(aiSettings);
+		const provider = await selectAIProvider(aiSettings);
+		const { generateText, Output } = await import("ai");
 		const model = provider(aiSettings.model);
 
 		let ip = "";

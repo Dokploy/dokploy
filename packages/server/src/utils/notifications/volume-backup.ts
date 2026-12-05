@@ -1,7 +1,5 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
-import { VolumeBackupEmail } from "@dokploy/server/emails/emails/volume-backup";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import {
@@ -90,6 +88,10 @@ export const sendVolumeBackupNotifications = async ({
 		try {
 			if (email || resend) {
 				const subject = `Volume Backup ${type === "success" ? "Successful" : "Failed"} - ${applicationName}`;
+				const { render } = await import("@react-email/components");
+				const { VolumeBackupEmail } = await import(
+					"@dokploy/server/emails/emails/volume-backup"
+				);
 				const htmlContent = await render(
 					VolumeBackupEmail({
 						projectName,

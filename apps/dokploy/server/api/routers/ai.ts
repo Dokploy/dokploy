@@ -28,7 +28,10 @@ import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provide
 import {
 	addNewService,
 	checkServiceAccess,
+	getDomainRestriction,
 	hasPermission,
+	isDomainAllowed,
+	templateDomainInput,
 } from "@dokploy/server/services/permission";
 import { findProjectById } from "@dokploy/server/services/project";
 import {
@@ -38,7 +41,6 @@ import {
 	selectAIProvider,
 } from "@dokploy/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
-import { generateText } from "ai";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
 import {
@@ -322,7 +324,8 @@ export const aiRouter = createTRPCRouter({
 					});
 				}
 
-				const provider = selectAIProvider(aiSettings);
+				const provider = await selectAIProvider(aiSettings);
+				const { generateText } = await import("ai");
 				const model = provider(aiSettings.model);
 
 				const contextLabel =
@@ -367,7 +370,8 @@ ${input.logs}`,
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const apiKey = await resolveInputApiKey(input, ctx);
-				const provider = selectAIProvider({
+				const { generateText } = await import("ai");
+				const provider = await selectAIProvider({
 					apiUrl: input.apiUrl,
 					apiKey,
 				});
@@ -440,12 +444,18 @@ ${input.logs}`,
 				environmentId: input.environmentId,
 			});
 
+			const skippedDomains: string[] = [];
 			if (input.domains && input.domains?.length > 0) {
+				const restriction = await getDomainRestriction(ctx);
 				for (const domain of input.domains) {
+					const domainInput = templateDomainInput(domain, restriction);
+					if (!isDomainAllowed(restriction, domainInput)) {
+						skippedDomains.push(domainInput.host);
+						continue;
+					}
 					await createDomain({
-						...domain,
+						...domainInput,
 						domainType: "compose",
-						certificateType: "none",
 						composeId: compose.composeId,
 					});
 				}
@@ -465,6 +475,6 @@ ${input.logs}`,
 
 			await addNewService(ctx, compose.composeId);
 
-			return null;
+			return { skippedDomains };
 		}),
 });
