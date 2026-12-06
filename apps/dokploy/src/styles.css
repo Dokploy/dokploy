@@ -1,0 +1,12 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";
+@import "./globals.css";
+
+:root {
+	--font-inter: "Inter Variable", sans-serif;
+}
+
+.font-fraunces {
+	font-family: "Fraunces Variable", serif;
+}
