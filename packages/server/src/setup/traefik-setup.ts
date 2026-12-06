@@ -413,14 +413,12 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 		);
 		const config = parse(corrected) as FileConfig;
 		const routers = config?.http?.routers;
-		// The untouched localhost router exposed the panel on port 80 (#5036).
 		const hasDefault = isDeepStrictEqual(
 			routers?.[LOCALHOST_ROUTER_NAME],
 			LOCALHOST_ROUTER,
 		);
 		if (hasDefault) delete routers?.[LOCALHOST_ROUTER_NAME];
 		// Traefik rejects an empty `routers: {}` and stops loading every file.
-		// Also repairs installs where a previous release already wrote it.
 		const isEmpty = !!routers && Object.keys(routers).length === 0;
 		if (!hasDefault && !isEmpty) return;
 		if (isEmpty) delete config.http?.routers;
@@ -455,7 +453,6 @@ export const createDefaultServerTraefikConfig = () => {
 	const serviceURLDefault = `http://${appName}:${process.env.PORT || 3000}`;
 	const config: FileConfig = {
 		http: {
-			// No `routers: {}` in production: Traefik rejects an empty map.
 			...(isProduction
 				? {}
 				: { routers: { [LOCALHOST_ROUTER_NAME]: { ...LOCALHOST_ROUTER } } }),
