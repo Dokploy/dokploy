@@ -31,8 +31,10 @@ const states: Record<
 
 export function ApplicationRuntimeStatus({
 	status,
+	showError = true,
 }: {
 	status?: RuntimeStatus;
+	showError?: boolean;
 }) {
 	const state = status?.state ?? "unknown";
 	const { label, className } = states[state];
@@ -40,7 +42,7 @@ export function ApplicationRuntimeStatus({
 		status && status.runningReplicas !== null && status.desiredReplicas !== null
 			? `${status.runningReplicas}/${status.desiredReplicas}`
 			: null;
-	const details = status?.error;
+	const details = showError ? status?.error : null;
 	const badge = (
 		<Badge
 			variant="outline"

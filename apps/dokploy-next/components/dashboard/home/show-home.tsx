@@ -1,3 +1,4 @@
+import { summarizeApplicationRuntime } from "@dokploy/server/services/application-runtime-summary";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight, Server, SquareStack } from "lucide-react";
 import Link from "next/link";
@@ -45,11 +46,13 @@ function StatCard({
 	label,
 	value,
 	delta,
+	action,
 	href,
 }: {
 	label: string;
 	value: string;
 	delta?: string;
+	action?: string;
 	href?: string;
 }) {
 	const content = (
@@ -67,6 +70,12 @@ function StatCard({
 					<span className="text-xs text-muted-foreground">{delta}</span>
 				)}
 			</div>
+			{action && (
+				<span className="mt-2 inline-flex items-center gap-1 text-xs font-medium">
+					{action}
+					<ArrowRight className="size-3" aria-hidden />
+				</span>
+			)}
 		</div>
 	);
 
@@ -113,6 +122,36 @@ export const ShowHome = () => {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: homeStats } = api.project.homeStats.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const showRuntime = isCloud === false && !!permissions?.service.read;
+	const {
+		data: runtime,
+		isFetching: isReadingRuntime,
+		isError: runtimeError,
+	} = api.overview.applicationRuntime.useQuery(undefined, {
+		enabled: showRuntime,
+		refetchOnMount: "always",
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+	});
+	const runtimeSummary =
+		runtime && !isReadingRuntime && !runtimeError
+			? summarizeApplicationRuntime(runtime)
+			: null;
+	const replicaStatus = runtimeSummary?.affected
+		? "issues"
+		: runtimeSummary?.unknown
+			? "unknown"
+			: undefined;
+	const runtimeDetails = [
+		runtimeSummary?.known ? "Running replicas" : null,
+		runtimeSummary?.affected
+			? `${runtimeSummary.affected} ${runtimeSummary.affected === 1 ? "app needs" : "apps need"} attention`
+			: null,
+		runtimeSummary?.unknown ? `${runtimeSummary.unknown} unknown` : null,
+	]
+		.filter(Boolean)
+		.join(" · ");
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
@@ -194,7 +233,9 @@ export const ShowHome = () => {
 						</Button>
 					</div>
 
-					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+					<div
+						className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${showRuntime ? "lg:grid-cols-3 xl:grid-cols-5" : "lg:grid-cols-4"}`}
+					>
 						<StatCard
 							label="Projects"
 							value={String(totals.projects)}
@@ -212,11 +253,11 @@ export const ShowHome = () => {
 							delta={deployStats.delta}
 						/>
 						<StatusListCard
-							label="Status"
+							label="Deployment status"
 							items={[
 								{
 									dotClass: "bg-emerald-500",
-									label: "running",
+									label: "successful",
 									count: statusBreakdown.running,
 								},
 								{
@@ -231,6 +272,38 @@ export const ShowHome = () => {
 								},
 							]}
 						/>
+						{showRuntime && (
+							<div className="sm:col-span-2 xl:col-span-1">
+								<StatCard
+									label="Swarm applications"
+									action={
+										replicaStatus === "issues"
+											? "View affected apps"
+											: "View services"
+									}
+									value={
+										runtimeSummary?.known
+											? `${runtimeSummary.running}/${runtimeSummary.desired}`
+											: (runtimeSummary?.unknown || runtimeError) &&
+													!isReadingRuntime
+												? "Unknown"
+												: "—"
+									}
+									delta={
+										isReadingRuntime
+											? "Checking Swarm…"
+											: runtimeError
+												? "Swarm status unavailable"
+												: runtimeDetails || "No deployed Swarm applications"
+									}
+									href={
+										replicaStatus
+											? `/dashboard/overview?replicaStatus=${replicaStatus}`
+											: "/dashboard/overview"
+									}
+								/>
+							</div>
+						)}
 					</div>
 
 					<div className="rounded-xl border bg-background">

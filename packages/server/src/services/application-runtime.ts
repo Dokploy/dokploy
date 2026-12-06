@@ -87,6 +87,7 @@ export async function getApplicationRuntimeStatus(applicationId: string) {
 export async function getApplicationRuntimeStatuses(
 	organizationId: string,
 	accessedServices: string[] | null,
+	environmentId?: string,
 ): Promise<Record<string, ApplicationRuntimeStatus>> {
 	if (IS_CLOUD || accessedServices?.length === 0) return {};
 	const apps = await db
@@ -100,6 +101,9 @@ export async function getApplicationRuntimeStatuses(
 		.where(
 			and(
 				eq(projects.organizationId, organizationId),
+				environmentId
+					? eq(applications.environmentId, environmentId)
+					: undefined,
 				accessedServices
 					? inArray(applications.applicationId, accessedServices)
 					: undefined,

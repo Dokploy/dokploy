@@ -1,4 +1,5 @@
 import { observeSwarmApplications } from "@dokploy/server/services/application-runtime";
+import { summarizeApplicationRuntime } from "@dokploy/server/services/application-runtime-summary";
 import { describe, expect, it, vi } from "vitest";
 
 const initial = new Date("2026-12-05T05:18:08Z");
@@ -13,6 +14,45 @@ const app = {
 };
 
 describe("application runtime", () => {
+	it("summarizes known replicas and counts affected and unobserved apps separately", () => {
+		const noCounts = {
+			runningReplicas: null,
+			desiredReplicas: null,
+			error: null,
+		};
+		expect(
+			summarizeApplicationRuntime({
+				healthy: {
+					state: "running",
+					runningReplicas: 2,
+					desiredReplicas: 2,
+					error: null,
+				},
+				degraded: {
+					state: "degraded",
+					runningReplicas: 1,
+					desiredReplicas: 3,
+					error: null,
+				},
+				down: {
+					state: "down",
+					runningReplicas: 0,
+					desiredReplicas: 1,
+					error: null,
+				},
+				stopped: {
+					state: "stopped",
+					runningReplicas: 0,
+					desiredReplicas: 0,
+					error: null,
+				},
+				otherHost: { ...noCounts, state: "unknown" },
+				job: { ...noCounts, state: "job" },
+				newApp: { ...noCounts, state: "not-deployed" },
+			}),
+		).toEqual({ running: 3, desired: 6, known: 4, affected: 2, unknown: 1 });
+	});
+
 	it("reads healthy and stopped services in one call without reading task history", async () => {
 		const docker = {
 			listServices: vi.fn().mockResolvedValue([
@@ -63,15 +103,13 @@ describe("application runtime", () => {
 
 	it("keeps live replica counts when task history is unavailable", async () => {
 		const docker = {
-			listServices: vi
-				.fn()
-				.mockResolvedValue([
-					{
-						ID: "svc",
-						Spec: { Name: "docs" },
-						ServiceStatus: { RunningTasks: 1, DesiredTasks: 2 },
-					},
-				]),
+			listServices: vi.fn().mockResolvedValue([
+				{
+					ID: "svc",
+					Spec: { Name: "docs" },
+					ServiceStatus: { RunningTasks: 1, DesiredTasks: 2 },
+				},
+			]),
 			listTasks: vi.fn().mockRejectedValue(new Error("Docker request failed")),
 		};
 

@@ -1,3 +1,4 @@
+import { parseApplicationRuntimeFilter } from "@dokploy/server/services/application-runtime-summary";
 import { validateRequest } from "@dokploy/server/lib/auth";
 import { createServerSideHelpers } from "@trpc/react-query/server";
 import type { GetServerSidePropsContext } from "next";
@@ -55,7 +56,22 @@ const Overview = () => {
 				)}
 			</TabsList>
 			<TabsContent value="services">
-				<ShowOverviewServices />
+				<ShowOverviewServices
+					replicaStatus={parseApplicationRuntimeFilter(
+						router.query.replicaStatus,
+					)}
+					onReplicaStatusChange={(replicaStatus) => {
+						const { replicaStatus: _previous, ...query } = router.query;
+						router.replace(
+							{
+								pathname: router.pathname,
+								query: replicaStatus ? { ...query, replicaStatus } : query,
+							},
+							undefined,
+							{ shallow: true },
+						);
+					}}
+				/>
 			</TabsContent>
 			{canSeeBackups && (
 				<TabsContent value="backups">
