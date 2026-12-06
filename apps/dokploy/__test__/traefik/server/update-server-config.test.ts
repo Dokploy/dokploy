@@ -238,6 +238,33 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		expect(config.http?.routers).toEqual({ other });
 	});
 
+	test("Repairs the misindented stock panel config reported in #6197", () => {
+		writeExisting({});
+		vol.writeFileSync(
+			configPath(),
+			[
+				"http:",
+				"  routers: {}",
+				"  services:",
+				"    dokploy-service-app:",
+				"      loadBalancer:",
+				"        servers:",
+				"- url: http://dokploy:3000",
+				"        passHostHeader: true",
+				"",
+			].join("\n"),
+		);
+
+		createDefaultServerTraefikConfig();
+
+		expect(loadOrCreateConfig("dokploy")).toEqual({
+			http: { services: { "dokploy-service-app": service } },
+		});
+		const repaired = vol.readFileSync(configPath(), "utf8");
+		createDefaultServerTraefikConfig();
+		expect(vol.readFileSync(configPath(), "utf8")).toBe(repaired);
+	});
+
 	test("Keeps a router with a panel domain", () => {
 		const domainRouter = { ...defaultRouter, rule: "Host(`example.com`)" };
 		writeExisting({ "dokploy-router-app": domainRouter });

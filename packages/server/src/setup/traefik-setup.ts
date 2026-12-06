@@ -400,11 +400,20 @@ const LOCALHOST_ROUTER = {
 	entryPoints: ["web"],
 };
 
-// Exposed the panel on port 80 via a spoofed Host header (#5036).
-const removeLocalhostRouter = (configFilePath: string) => {
+// Match only the stock file with the misplaced server entry reported in #6197.
+const MISINDENTED_PANEL_CONFIG =
+	/^http:\r?\n {2}routers: \{\}\r?\n {2}services:\r?\n {4}dokploy-service-app:\r?\n {6}loadBalancer:\r?\n {8}servers:\r?\n(- url: http:\/\/dokploy:\d+)\r?\n {8}passHostHeader: true(?:\r?\n)?$/;
+
+const repairPanelTraefikConfig = (configFilePath: string) => {
 	try {
-		const config = parse(readFileSync(configFilePath, "utf8")) as FileConfig;
+		const original = readFileSync(configFilePath, "utf8");
+		const corrected = original.replace(
+			MISINDENTED_PANEL_CONFIG,
+			(match, server: string) => match.replace(server, `          ${server}`),
+		);
+		const config = parse(corrected) as FileConfig;
 		const routers = config?.http?.routers;
+		// The untouched localhost router exposed the panel on port 80 (#5036).
 		const hasDefault = isDeepStrictEqual(
 			routers?.[LOCALHOST_ROUTER_NAME],
 			LOCALHOST_ROUTER,
@@ -423,7 +432,7 @@ const removeLocalhostRouter = (configFilePath: string) => {
 		);
 	} catch (error) {
 		console.error(
-			`Could not check ${configFilePath} for the default router`,
+			`Could not repair the panel Traefik config at ${configFilePath}`,
 			error,
 		);
 	}
@@ -436,7 +445,7 @@ export const createDefaultServerTraefikConfig = () => {
 
 	if (existsSync(configFilePath)) {
 		if (isProduction) {
-			removeLocalhostRouter(configFilePath);
+			repairPanelTraefikConfig(configFilePath);
 		}
 		console.log("Default traefik config already exists");
 		return;
