@@ -39,7 +39,7 @@ import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import { and, desc, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { updateServersBasedOnQuantity } from "@/pages/api/stripe/webhook";
+import { updateServersBasedOnQuantity } from "@/server/routes/stripe/webhook";
 import {
 	createTRPCRouter,
 	protectedProcedure,
