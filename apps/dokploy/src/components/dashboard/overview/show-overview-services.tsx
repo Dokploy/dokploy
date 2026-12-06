@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ApplicationRuntimeStatus } from "~/components/dashboard/application/application-runtime-status";
 import { DB_ENGINE_ICONS } from "~/components/icons/data-tools-icons";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -63,11 +64,11 @@ const TYPE_LABELS = {
 
 const STATUS_OPTIONS = ["running", "idle", "done", "error"];
 
-// "done" is the steady live state (green); "running" only holds mid-deploy (yellow) — relabeled to match what users expect.
+// Deployment state comes from Dokploy; the Swarm column reports observed replicas.
 const STATUS_LABELS: Record<string, string> = {
 	running: "Deploying",
 	idle: "Idle",
-	done: "Running",
+	done: "Done",
 	error: "Error",
 };
 
@@ -103,6 +104,15 @@ export const ShowOverviewServices = () => {
 		refetch,
 	} = api.overview.services.useQuery();
 	const { data: allProjects } = api.project.all.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const showRuntime = isCloud === false;
+	const { data: runtime } = api.overview.applicationRuntime.useQuery(
+		undefined,
+		{
+			enabled: showRuntime,
+			refetchInterval: 15_000,
+		},
+	);
 
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedProjectId, setSelectedProjectId] = useState("all");
@@ -319,10 +329,10 @@ export const ShowOverviewServices = () => {
 						</Select>
 						<Select value={selectedStatus} onValueChange={setSelectedStatus}>
 							<SelectTrigger className="w-[130px]">
-								<SelectValue placeholder="Status" />
+								<SelectValue placeholder="Deployment status" />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="all">All deployment statuses</SelectItem>
 								{STATUS_OPTIONS.map((status) => (
 									<SelectItem key={status} value={status}>
 										{STATUS_LABELS[status] ?? status}
@@ -391,7 +401,8 @@ export const ShowOverviewServices = () => {
 								<TableRow>
 									<TableHead>Service</TableHead>
 									<TableHead>Type</TableHead>
-									<TableHead>Status</TableHead>
+									<TableHead>Deployment status</TableHead>
+									{showRuntime && <TableHead>Swarm</TableHead>}
 									<TableHead>Server</TableHead>
 									<TableHead>Created</TableHead>
 									<TableHead>Last Deploy</TableHead>
@@ -424,6 +435,15 @@ export const ShowOverviewServices = () => {
 													className="size-2.5"
 												/>
 											</TableCell>
+											{showRuntime && (
+												<TableCell>
+													{service.type === "application" && (
+														<ApplicationRuntimeStatus
+															status={runtime?.[service.id]}
+														/>
+													)}
+												</TableCell>
+											)}
 											<TableCell>
 												<div className="flex items-center gap-1.5 text-muted-foreground">
 													<ServerIcon className="size-3.5" />

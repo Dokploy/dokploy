@@ -3,6 +3,7 @@ import {
 	getAllDomainsForOrganization,
 	getAllServicesForOrganization,
 } from "@dokploy/server";
+import { getApplicationRuntimeStatuses } from "@dokploy/server/services/application-runtime";
 import {
 	findMemberByUserId,
 	hasPermission,
@@ -19,6 +20,17 @@ export const overviewRouter = createTRPCRouter({
 				: null;
 		return getAllServicesForOrganization(orgId, accessedServices);
 	}),
+
+	applicationRuntime: withPermission("service", "read").query(
+		async ({ ctx }) => {
+			const orgId = ctx.session.activeOrganizationId;
+			const accessedServices =
+				ctx.user.role !== "owner" && ctx.user.role !== "admin"
+					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
+					: null;
+			return getApplicationRuntimeStatuses(orgId, accessedServices);
+		},
+	),
 
 	// Reads backup and/or volumeBackup run history depending on which the user can see.
 	backups: protectedProcedure.query(async ({ ctx }) => {

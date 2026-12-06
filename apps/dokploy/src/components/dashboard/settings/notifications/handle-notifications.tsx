@@ -53,6 +53,7 @@ const notificationBaseSchema = z.object({
 	}),
 	appDeploy: z.boolean().default(false),
 	appBuildError: z.boolean().default(false),
+	appAvailability: z.boolean().default(false),
 	databaseBackup: z.boolean().default(false),
 	dokployBackup: z.boolean().default(false),
 	volumeBackup: z.boolean().default(false),
@@ -354,6 +355,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			if (notification.notificationType === "slack") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -369,6 +371,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "telegram") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -385,6 +388,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "discord") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -400,6 +404,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "email") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -419,6 +424,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "resend") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -435,6 +441,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "gotify") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -452,6 +459,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "ntfy") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -469,6 +477,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "mattermost") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -485,6 +494,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "lark") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -499,6 +509,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "teams") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -513,6 +524,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "custom") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -535,6 +547,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			} else if (notification.notificationType === "pushover") {
 				form.reset({
 					appBuildError: notification.appBuildError,
+					appAvailability: notification.appAvailability,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
 					databaseBackup: notification.databaseBackup,
@@ -574,6 +587,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 	const onSubmit = async (data: NotificationSchema) => {
 		const {
 			appBuildError,
+			appAvailability,
 			appDeploy,
 			dokployRestart,
 			databaseBackup,
@@ -586,6 +600,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		if (data.type === "slack") {
 			promise = slackMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -602,6 +617,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "telegram") {
 			promise = telegramMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -619,6 +635,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "discord") {
 			promise = discordMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -635,6 +652,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "email") {
 			promise = emailMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -655,6 +673,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "resend") {
 			promise = resendMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -672,6 +691,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "gotify") {
 			promise = gotifyMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -690,6 +710,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "ntfy") {
 			promise = ntfyMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -708,6 +729,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "mattermost") {
 			promise = mattermostMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -725,6 +747,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "lark") {
 			promise = larkMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -740,6 +763,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		} else if (data.type === "teams") {
 			promise = teamsMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -767,6 +791,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 			promise = customMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -787,6 +812,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			}
 			promise = pushoverMutation.mutateAsync({
 				appBuildError: appBuildError,
+				appAvailability,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
 				databaseBackup: databaseBackup,
@@ -1864,6 +1890,30 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 										</FormItem>
 									)}
 								/>
+
+								{isCloud === false && (
+									<FormField
+										control={form.control}
+										name="appAvailability"
+										render={({ field }) => (
+											<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
+												<div className="space-y-0.5">
+													<FormLabel>App Availability</FormLabel>
+													<FormDescription>
+														Notify when a Swarm app has no running replicas for
+														at least a minute and when it recovers.
+													</FormDescription>
+												</div>
+												<FormControl>
+													<Switch
+														checked={field.value}
+														onCheckedChange={field.onChange}
+													/>
+												</FormControl>
+											</FormItem>
+										)}
+									/>
+								)}
 
 								<FormField
 									control={form.control}

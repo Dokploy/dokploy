@@ -17,6 +17,7 @@ import { ShowBuildServer } from "~/components/dashboard/application/advanced/sho
 import { ShowResources } from "~/components/dashboard/application/advanced/show-resources";
 import { ShowTraefikConfig } from "~/components/dashboard/application/advanced/traefik/show-traefik-config";
 import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
+import { ApplicationRuntimeStatus } from "~/components/dashboard/application/application-runtime-status";
 import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
 import { ShowDomains } from "~/components/dashboard/application/domains/show-domains";
 import { ShowEnvironment } from "~/components/dashboard/application/environment/show";
@@ -95,6 +96,10 @@ function Service() {
 	);
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: runtimeStatus } = api.application.runtimeStatus.useQuery(
+		{ applicationId },
+		{ enabled: isCloud === false, refetchInterval: 15_000 },
+	);
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -139,6 +144,15 @@ function Service() {
 								<span className="text-sm text-muted-foreground min-w-0 truncate">
 									{data?.appName}
 								</span>
+								{isCloud === false && (
+									<div className="mt-2 flex items-start gap-2">
+										<span className="text-xs text-muted-foreground">Swarm</span>
+										<ApplicationRuntimeStatus
+											status={runtimeStatus}
+											showDetails
+										/>
+									</div>
+								)}
 							</div>
 							<div className="flex w-full min-w-0 flex-col h-fit gap-2 md:max-w-none md:w-fit">
 								<div className="flex max-w-full min-w-0 flex-row h-fit gap-2">

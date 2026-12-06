@@ -27117,6 +27117,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -27151,6 +27154,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -27242,6 +27246,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -27463,6 +27470,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -27501,6 +27511,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -27593,6 +27604,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -27824,6 +27838,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -27858,6 +27875,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -27949,6 +27967,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -28170,6 +28191,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -28224,6 +28248,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -28319,6 +28344,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -28585,6 +28613,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -28627,6 +28658,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -28719,6 +28751,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -29328,6 +29363,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -29367,6 +29405,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -29459,6 +29498,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -29695,6 +29737,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -29734,6 +29779,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -29826,6 +29872,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -30063,6 +30112,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -30100,6 +30152,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -30190,6 +30243,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -30417,6 +30473,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -30539,6 +30598,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -30772,6 +30834,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -30803,6 +30868,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -30893,6 +30959,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -31108,6 +31177,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -31139,6 +31211,7 @@
                 },
                 "required": [
                   "appBuildError",
+                  "appAvailability",
                   "databaseBackup",
                   "dokployBackup",
                   "volumeBackup",
@@ -31229,6 +31302,9 @@
                 "type": "object",
                 "properties": {
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
@@ -31444,6 +31520,9 @@
                   "appBuildError": {
                     "type": "boolean"
                   },
+                  "appAvailability": {
+                    "type": "boolean"
+                  },
                   "databaseBackup": {
                     "type": "boolean"
                   },
@@ -31638,6 +31717,9 @@
                     ]
                   },
                   "appBuildError": {
+                    "type": "boolean"
+                  },
+                  "appAvailability": {
                     "type": "boolean"
                   },
                   "databaseBackup": {
