@@ -145,12 +145,8 @@ function Service() {
 									{data?.appName}
 								</span>
 								{isCloud === false && (
-									<div className="mt-2 flex items-start gap-2">
-										<span className="text-xs text-muted-foreground">Swarm</span>
-										<ApplicationRuntimeStatus
-											status={runtimeStatus}
-											showDetails
-										/>
+									<div className="mt-2">
+										<ApplicationRuntimeStatus status={runtimeStatus} />
 									</div>
 								)}
 							</div>

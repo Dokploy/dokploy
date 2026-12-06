@@ -2,54 +2,74 @@ import type {
 	ApplicationRuntimeState,
 	ApplicationRuntimeStatus as RuntimeStatus,
 } from "@dokploy/server/services/application-runtime-state";
-import type { ComponentProps } from "react";
 import { Badge } from "~/components/ui/badge";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 
-const states = {
-	running: { label: "Running", variant: "green" },
-	degraded: { label: "Degraded", variant: "yellow" },
-	down: { label: "Down", variant: "red" },
-	stopped: { label: "Stopped", variant: "outline" },
-	"not-deployed": { label: "Not deployed", variant: "outline" },
-	job: { label: "Swarm job", variant: "outline" },
-	unknown: { label: "Unknown", variant: "outline" },
-} satisfies Record<
+const states: Record<
 	ApplicationRuntimeState,
-	{ label: string; variant: ComponentProps<typeof Badge>["variant"] }
->;
+	{ label: string; className?: string }
+> = {
+	running: {
+		label: "Running",
+		className: "border-emerald-500/40 text-emerald-700 dark:text-emerald-400",
+	},
+	degraded: {
+		label: "Degraded",
+		className: "border-amber-500/50 text-amber-700 dark:text-amber-400",
+	},
+	down: { label: "Down", className: "border-destructive/50 text-destructive" },
+	stopped: { label: "Stopped" },
+	"not-deployed": { label: "Not deployed" },
+	job: { label: "Swarm job" },
+	unknown: { label: "Unknown" },
+};
 
 export function ApplicationRuntimeStatus({
 	status,
-	showDetails = false,
 }: {
 	status?: RuntimeStatus;
-	showDetails?: boolean;
 }) {
 	const state = status?.state ?? "unknown";
-	const { label, variant } = states[state];
+	const { label, className } = states[state];
 	const replicas =
 		status && status.runningReplicas !== null && status.desiredReplicas !== null
-			? `${String(status.runningReplicas)}/${String(status.desiredReplicas)}`
+			? `${status.runningReplicas}/${status.desiredReplicas}`
 			: null;
 	const lastObserved =
 		state === "unknown" && status?.observedAt
-			? "Last checked successfully " +
-				new Date(status.observedAt).toLocaleString()
+			? `Last checked successfully ${new Date(status.observedAt).toLocaleString()}`
 			: null;
+	const details = status?.error ?? lastObserved;
+	const badge = (
+		<Badge
+			variant="outline"
+			className={className}
+			tabIndex={details ? 0 : undefined}
+		>
+			{label}
+			{replicas && <span className="tabular-nums">{replicas}</span>}
+		</Badge>
+	);
+
+	if (!details) return badge;
 	return (
-		<div className="flex min-w-0 flex-col items-start gap-1">
-			<Badge
-				variant={variant}
-				title={status?.error ?? lastObserved ?? undefined}
-			>
-				{label}
-				{replicas && <span className="tabular-nums">{replicas}</span>}
-			</Badge>
-			{showDetails && (status?.error ?? lastObserved) && (
-				<p className="text-xs text-muted-foreground break-words max-w-full">
-					{status?.error ?? lastObserved}
-				</p>
-			)}
-		</div>
+		<TooltipProvider>
+			<Tooltip>
+				<TooltipTrigger asChild>{badge}</TooltipTrigger>
+				<TooltipContent
+					side="bottom"
+					align="start"
+					sideOffset={6}
+					className="wrap-anywhere"
+				>
+					{details}
+				</TooltipContent>
+			</Tooltip>
+		</TooltipProvider>
 	);
 }

@@ -64,7 +64,7 @@ const TYPE_LABELS = {
 
 const STATUS_OPTIONS = ["running", "idle", "done", "error"];
 
-// Deployment state comes from Dokploy; the Swarm column reports observed replicas.
+// The filter uses the saved deployment state.
 const STATUS_LABELS: Record<string, string> = {
 	running: "Deploying",
 	idle: "Idle",
@@ -328,7 +328,7 @@ export const ShowOverviewServices = () => {
 							</SelectContent>
 						</Select>
 						<Select value={selectedStatus} onValueChange={setSelectedStatus}>
-							<SelectTrigger className="w-[130px]">
+							<SelectTrigger className="w-[200px]">
 								<SelectValue placeholder="Deployment status" />
 							</SelectTrigger>
 							<SelectContent>
@@ -401,8 +401,7 @@ export const ShowOverviewServices = () => {
 								<TableRow>
 									<TableHead>Service</TableHead>
 									<TableHead>Type</TableHead>
-									<TableHead>Deployment status</TableHead>
-									{showRuntime && <TableHead>Swarm</TableHead>}
+									<TableHead>Status</TableHead>
 									<TableHead>Server</TableHead>
 									<TableHead>Created</TableHead>
 									<TableHead>Last Deploy</TableHead>
@@ -430,20 +429,18 @@ export const ShowOverviewServices = () => {
 											</TableCell>
 											<TableCell>{TYPE_LABELS[service.type]}</TableCell>
 											<TableCell>
-												<StatusTooltip
-													status={service.status as any}
-													className="size-2.5"
-												/>
-											</TableCell>
-											{showRuntime && (
-												<TableCell>
-													{service.type === "application" && (
+												<div className="flex items-center gap-2">
+													<StatusTooltip
+														status={service.status as any}
+														className="size-2.5"
+													/>
+													{showRuntime && service.type === "application" && (
 														<ApplicationRuntimeStatus
 															status={runtime?.[service.id]}
 														/>
 													)}
-												</TableCell>
-											)}
+												</div>
+											</TableCell>
 											<TableCell>
 												<div className="flex items-center gap-1.5 text-muted-foreground">
 													<ServerIcon className="size-3.5" />
