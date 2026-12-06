@@ -28,6 +28,10 @@ pnpm start   # migrations + single production process on :3000
 - Dev and production are a single process on :3000. In dev, `server/server.ts` runs Vite in middleware mode for the UI and HMR.
 - The root `Dockerfile` builds the production image: `docker build .`. Only the API server's externals (`dependencies` in `package.json`) are installed; everything else is bundled.
 
+## Application availability
+
+Self-hosted Dokploy fetches the current Swarm replica count when you open **Overview → Services** or an application's page. The replica badge appears beside the deployment indicator, which records the most recent deployment operation. Hover over or focus the replica badge to see the latest task error when available. The badge shows **Unknown** if the manager cannot be queried. Use external monitoring for continuous checks and alerts.
+
 ## Headless
 
 `DOKPLOY_HEADLESS=true` serves only the API (`/api/*`: tRPC, OpenAPI REST, auth, webhooks) and the websockets; any other path returns 404 and the UI is never loaded. Create the first admin through the API, the same call `/register` makes:

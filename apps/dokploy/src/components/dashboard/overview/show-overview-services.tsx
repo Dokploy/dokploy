@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ApplicationRuntimeStatus } from "~/components/dashboard/application/application-runtime-status";
 import { DB_ENGINE_ICONS } from "~/components/icons/data-tools-icons";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -63,11 +64,11 @@ const TYPE_LABELS = {
 
 const STATUS_OPTIONS = ["running", "idle", "done", "error"];
 
-// "done" is the steady live state (green); "running" only holds mid-deploy (yellow) — relabeled to match what users expect.
+// The filter uses the saved deployment state.
 const STATUS_LABELS: Record<string, string> = {
 	running: "Deploying",
 	idle: "Idle",
-	done: "Running",
+	done: "Done",
 	error: "Error",
 };
 
@@ -103,6 +104,15 @@ export const ShowOverviewServices = () => {
 		refetch,
 	} = api.overview.services.useQuery();
 	const { data: allProjects } = api.project.all.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const showRuntime = isCloud === false;
+	const { data: runtime, isFetching: isReadingRuntime } =
+		api.overview.applicationRuntime.useQuery(undefined, {
+			enabled: showRuntime,
+			refetchOnMount: "always",
+			refetchOnWindowFocus: false,
+			refetchOnReconnect: false,
+		});
 
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedProjectId, setSelectedProjectId] = useState("all");
@@ -318,11 +328,11 @@ export const ShowOverviewServices = () => {
 							</SelectContent>
 						</Select>
 						<Select value={selectedStatus} onValueChange={setSelectedStatus}>
-							<SelectTrigger className="w-[130px]">
-								<SelectValue placeholder="Status" />
+							<SelectTrigger className="w-[200px]">
+								<SelectValue placeholder="Deployment status" />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="all">All statuses</SelectItem>
+								<SelectItem value="all">All deployment statuses</SelectItem>
 								{STATUS_OPTIONS.map((status) => (
 									<SelectItem key={status} value={status}>
 										{STATUS_LABELS[status] ?? status}
@@ -419,10 +429,19 @@ export const ShowOverviewServices = () => {
 											</TableCell>
 											<TableCell>{TYPE_LABELS[service.type]}</TableCell>
 											<TableCell>
-												<StatusTooltip
-													status={service.status as any}
-													className="size-2.5"
-												/>
+												<div className="flex items-center gap-2">
+													<StatusTooltip
+														status={service.status as any}
+														className="size-2.5"
+													/>
+													{showRuntime &&
+														!isReadingRuntime &&
+														service.type === "application" && (
+															<ApplicationRuntimeStatus
+																status={runtime?.[service.id]}
+															/>
+														)}
+												</div>
 											</TableCell>
 											<TableCell>
 												<div className="flex items-center gap-1.5 text-muted-foreground">
