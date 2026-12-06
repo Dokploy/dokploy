@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createNodeRequest, createNodeResponse } from "../utils/node-http";
 
 // The gh_init branch runs on a GET the user can be linked into, so a rejected
 // host must produce a 400 *before* any outbound request is made.
@@ -26,44 +27,28 @@ vi.mock("octokit", () => ({
 	},
 }));
 
-const { default: handler } = await import("@/pages/api/providers/github/setup");
+const { default: handler } = await import(
+	"@/server/routes/providers/github/setup"
+);
 
 const ORG = "org-1";
 const USER = "user-1";
 
-const buildRes = () => {
-	const res = {
-		statusCode: 0,
-		body: undefined as unknown,
-		redirectedTo: undefined as string | undefined,
-		status(code: number) {
-			res.statusCode = code;
-			return res;
-		},
-		json(payload: unknown) {
-			res.body = payload;
-			return res;
-		},
-		redirect(_code: number, url: string) {
-			res.redirectedTo = url;
-			return res;
-		},
-	};
-	return res;
-};
-
 const call = async (githubUrl?: string | string[]) => {
-	const res = buildRes();
-	const req = {
-		query: {
-			code: "manifest-code",
-			state: `gh_init:${ORG}:${USER}`,
-			...(githubUrl === undefined ? {} : { githubUrl }),
-		},
-		headers: {},
-	} as unknown as Parameters<typeof handler>[0];
+	const params = new URLSearchParams({
+		code: "manifest-code",
+		state: `gh_init:${ORG}:${USER}`,
+	});
+	for (const url of [githubUrl ?? []].flat()) params.append("githubUrl", url);
 
-	await handler(req, res as unknown as Parameters<typeof handler>[1]);
+	const res = createNodeResponse();
+	await handler(
+		createNodeRequest({
+			method: "GET",
+			url: `/api/providers/github/setup?${params}`,
+		}),
+		res,
+	);
 	return res;
 };
 
@@ -102,13 +87,14 @@ describe("github setup handler — host validation", () => {
 		expect(mockCreateGithub).not.toHaveBeenCalled();
 	});
 
-	it("throws on a repeated parameter instead of silently picking one", async () => {
-		// ?githubUrl=a&githubUrl=b reaches .trim() on an array.
-		await expect(
-			call(["https://acme.ghe.com", "https://evil.com"]),
-		).rejects.toThrow();
+	it("validates the first value of a repeated parameter", async () => {
+		await call(["https://acme.ghe.com", "https://evil.com"]);
 
-		expect(mockCreateGithub).not.toHaveBeenCalled();
+		expect(mockCreateGithub).toHaveBeenCalledWith(
+			expect.objectContaining({ githubUrl: "https://acme.ghe.com" }),
+			ORG,
+			USER,
+		);
 	});
 
 	it("accepts a data residency tenant", async () => {
