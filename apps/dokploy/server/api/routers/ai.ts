@@ -41,7 +41,6 @@ import {
 	selectAIProvider,
 } from "@dokploy/server/utils/ai/select-ai-provider";
 import { TRPCError } from "@trpc/server";
-import { generateText } from "ai";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
 import {
@@ -325,7 +324,8 @@ export const aiRouter = createTRPCRouter({
 					});
 				}
 
-				const provider = selectAIProvider(aiSettings);
+				const provider = await selectAIProvider(aiSettings);
+				const { generateText } = await import("ai");
 				const model = provider(aiSettings.model);
 
 				const contextLabel =
@@ -370,7 +370,8 @@ ${input.logs}`,
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const apiKey = await resolveInputApiKey(input, ctx);
-				const provider = selectAIProvider({
+				const { generateText } = await import("ai");
+				const provider = await selectAIProvider({
 					apiUrl: input.apiUrl,
 					apiKey,
 				});

@@ -1,6 +1,7 @@
 packages:
   - "apps/api"
   - "apps/dokploy"
+  - "apps/dokploy-next"
   - "apps/schedules"
   - "packages/server"
 

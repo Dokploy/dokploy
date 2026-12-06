@@ -13,7 +13,8 @@ import {
 	getBackupCommand,
 	getBackupFileName,
 	getBackupFolder,
-	getS3Credentials,
+	getRcloneFlags,
+	getUploadRemote,
 } from "./utils";
 
 export const runMariadbBackup = async (
@@ -39,8 +40,8 @@ export const runMariadbBackup = async (
 		description: "MariaDB Backup",
 	});
 	try {
-		const rcloneFlags = getS3Credentials(destination);
-		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
