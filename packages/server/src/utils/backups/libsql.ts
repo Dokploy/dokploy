@@ -13,7 +13,8 @@ import {
 	getBackupCommand,
 	getBackupFileName,
 	getBackupFolder,
-	getS3Credentials,
+	getRcloneFlags,
+	getUploadRemote,
 } from "./utils";
 
 export const runLibsqlBackup = async (
@@ -40,8 +41,8 @@ export const runLibsqlBackup = async (
 	);
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
-		const rcloneFlags = getS3Credentials(destination);
-		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
