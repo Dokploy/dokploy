@@ -5,6 +5,7 @@ import {
 	shouldDeploy,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { splitImageReference } from "@dokploy/server/utils/image-reference";
 import { eq } from "drizzle-orm";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { applications } from "@/server/db/schema";
@@ -324,24 +325,7 @@ export function extractImageName(dockerImage: string | null): string | null {
 		return null;
 	}
 
-	// Handle case where there's no tag (no colon or colon is part of port number)
-	const lastColonIndex = dockerImage.lastIndexOf(":");
-	if (lastColonIndex === -1) {
-		return dockerImage;
-	}
-
-	// Check if the part after the last colon looks like a tag (not a port number)
-	// Port numbers are typically 1-5 digits, tags are usually longer or contain letters
-	const afterColon = dockerImage.substring(lastColonIndex + 1);
-	const isPortNumber = /^\d{1,5}$/.test(afterColon);
-
-	// If it's a port number (like registry:5000/image), don't split
-	if (isPortNumber) {
-		return dockerImage;
-	}
-
-	// Otherwise, split at the last colon to get image name
-	return dockerImage.substring(0, lastColonIndex);
+	return splitImageReference(dockerImage).name;
 }
 
 /**
@@ -357,19 +341,7 @@ export function extractImageTag(dockerImage: string | null) {
 		return null;
 	}
 
-	const lastColonIndex = dockerImage.lastIndexOf(":");
-	if (lastColonIndex === -1) {
-		return "latest";
-	}
-
-	const afterColon = dockerImage.substring(lastColonIndex + 1);
-	const isPortWithPath = /^\d{1,5}\//.test(afterColon);
-
-	if (isPortWithPath) {
-		return "latest";
-	}
-
-	return afterColon;
+	return splitImageReference(dockerImage).tag ?? "latest";
 }
 
 /**
@@ -385,18 +357,7 @@ export const extractImageNameFromRequest = (
 	const packageVersion = getPackageVersion(headers, body);
 	if (packageVersion?.package_url) {
 		const packageUrl = packageVersion.package_url;
-		// Remove tag if present (everything after the last colon)
-		if (packageUrl.includes(":")) {
-			const lastColonIndex = packageUrl.lastIndexOf(":");
-			// Check if it's a port number (like registry:5000/image)
-			const afterColon = packageUrl.substring(lastColonIndex + 1);
-			const isPortNumber = /^\d{1,5}$/.test(afterColon);
-			if (isPortNumber) {
-				return packageUrl;
-			}
-			return packageUrl.substring(0, lastColonIndex);
-		}
-		return packageUrl;
+		return splitImageReference(packageUrl).name;
 	}
 
 	// Docker Hub
@@ -433,13 +394,9 @@ export const extractImageTagFromRequest = (
 		// Fallback: extract tag from package_url (e.g., "ghcr.io/owner/repo:tag")
 		if (packageVersion.package_url) {
 			const packageUrl = packageVersion.package_url;
-			// Handle case where package_url ends with colon (no tag)
-			if (packageUrl.endsWith(":")) {
-				return null;
-			}
-			const tagMatch = packageUrl.match(/:([^:]+)$/);
-			if (tagMatch?.[1]?.trim()) {
-				return tagMatch[1].trim();
+			const tag = splitImageReference(packageUrl).tag?.trim();
+			if (tag) {
+				return tag;
 			}
 		}
 	}
