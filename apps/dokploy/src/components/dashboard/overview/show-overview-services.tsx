@@ -106,13 +106,13 @@ export const ShowOverviewServices = () => {
 	const { data: allProjects } = api.project.all.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const showRuntime = isCloud === false;
-	const { data: runtime } = api.overview.applicationRuntime.useQuery(
-		undefined,
-		{
+	const { data: runtime, isFetching: isReadingRuntime } =
+		api.overview.applicationRuntime.useQuery(undefined, {
 			enabled: showRuntime,
-			refetchInterval: 15_000,
-		},
-	);
+			refetchOnMount: "always",
+			refetchOnWindowFocus: false,
+			refetchOnReconnect: false,
+		});
 
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedProjectId, setSelectedProjectId] = useState("all");
@@ -434,11 +434,13 @@ export const ShowOverviewServices = () => {
 														status={service.status as any}
 														className="size-2.5"
 													/>
-													{showRuntime && service.type === "application" && (
-														<ApplicationRuntimeStatus
-															status={runtime?.[service.id]}
-														/>
-													)}
+													{showRuntime &&
+														!isReadingRuntime &&
+														service.type === "application" && (
+															<ApplicationRuntimeStatus
+																status={runtime?.[service.id]}
+															/>
+														)}
 												</div>
 											</TableCell>
 											<TableCell>

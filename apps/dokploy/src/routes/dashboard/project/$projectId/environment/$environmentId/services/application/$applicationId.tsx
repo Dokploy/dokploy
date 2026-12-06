@@ -96,10 +96,16 @@ function Service() {
 	);
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: runtimeStatus } = api.application.runtimeStatus.useQuery(
-		{ applicationId },
-		{ enabled: isCloud === false, refetchInterval: 15_000 },
-	);
+	const { data: runtimeStatus, isFetching: isReadingRuntime } =
+		api.application.runtimeStatus.useQuery(
+			{ applicationId },
+			{
+				enabled: isCloud === false,
+				refetchOnMount: "always",
+				refetchOnWindowFocus: false,
+				refetchOnReconnect: false,
+			},
+		);
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -144,7 +150,7 @@ function Service() {
 								<span className="text-sm text-muted-foreground min-w-0 truncate">
 									{data?.appName}
 								</span>
-								{isCloud === false && (
+								{isCloud === false && !isReadingRuntime && (
 									<div className="mt-2">
 										<ApplicationRuntimeStatus status={runtimeStatus} />
 									</div>

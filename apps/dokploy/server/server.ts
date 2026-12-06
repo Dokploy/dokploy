@@ -21,7 +21,6 @@ import {
 	sendDokployRestartNotifications,
 	setupDirectories,
 } from "@dokploy/server";
-import { startApplicationRuntimeMonitor } from "@dokploy/server/services/application-runtime";
 import type { ViteDevServer } from "vite";
 import { auditHttpRequest } from "@/server/utils/http-audit";
 import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
@@ -340,7 +339,6 @@ const main = async () => {
 			"@/server/queues/queueSetup"
 		);
 		await startDeploymentWorker();
-		startApplicationRuntimeMonitor();
 	}
 };
 

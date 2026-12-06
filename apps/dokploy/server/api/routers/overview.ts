@@ -24,9 +24,10 @@ export const overviewRouter = createTRPCRouter({
 	applicationRuntime: withPermission("service", "read").query(
 		async ({ ctx }) => {
 			const orgId = ctx.session.activeOrganizationId;
+			const member = await findMemberByUserId(ctx.user.id, orgId);
 			const accessedServices =
-				ctx.user.role !== "owner" && ctx.user.role !== "admin"
-					? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
+				member.role !== "owner" && member.role !== "admin"
+					? member.accessedServices
 					: null;
 			return getApplicationRuntimeStatuses(orgId, accessedServices);
 		},

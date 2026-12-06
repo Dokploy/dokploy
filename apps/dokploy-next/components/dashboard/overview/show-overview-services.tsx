@@ -16,6 +16,7 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ApplicationRuntimeStatus } from "@/components/dashboard/application/application-runtime-status";
 import { DB_ENGINE_ICONS } from "@/components/icons/data-tools-icons";
 import { DateTooltip } from "@/components/shared/date-tooltip";
 import { DialogAction } from "@/components/shared/dialog-action";
@@ -103,6 +104,15 @@ export const ShowOverviewServices = () => {
 		refetch,
 	} = api.overview.services.useQuery();
 	const { data: allProjects } = api.project.all.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const showRuntime = isCloud === false;
+	const { data: runtime, isFetching: isReadingRuntime } =
+		api.overview.applicationRuntime.useQuery(undefined, {
+			enabled: showRuntime,
+			refetchOnMount: "always",
+			refetchOnWindowFocus: false,
+			refetchOnReconnect: false,
+		});
 
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedProjectId, setSelectedProjectId] = useState("all");
@@ -419,10 +429,19 @@ export const ShowOverviewServices = () => {
 											</TableCell>
 											<TableCell>{TYPE_LABELS[service.type]}</TableCell>
 											<TableCell>
-												<StatusTooltip
-													status={service.status as any}
-													className="size-2.5"
-												/>
+												<div className="flex items-center gap-2">
+													<StatusTooltip
+														status={service.status as any}
+														className="size-2.5"
+													/>
+													{showRuntime &&
+														!isReadingRuntime &&
+														service.type === "application" && (
+															<ApplicationRuntimeStatus
+																status={runtime?.[service.id]}
+															/>
+														)}
+												</div>
 											</TableCell>
 											<TableCell>
 												<div className="flex items-center gap-1.5 text-muted-foreground">

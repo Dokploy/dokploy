@@ -1,88 +1,97 @@
+import { IS_CLOUD } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
 import {
-	applicationRuntime,
 	applications,
 	environments,
 	projects,
 } from "@dokploy/server/db/schema";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { sendApplicationAvailabilityNotifications } from "../utils/notifications/application-availability";
+import { and, eq, inArray } from "drizzle-orm";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
-import {
-	type ApplicationRuntimeStatus,
-	getOutageTransition,
-	getReplicaState,
-	RUNTIME_POLL_INTERVAL_MS,
-	RUNTIME_STALE_MS,
-} from "./application-runtime-state";
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const SERVER_BATCH_SIZE = 5;
 
-type Application = Pick<
-	typeof applications.$inferSelect,
-	| "applicationId"
-	| "appName"
-	| "name"
-	| "serverId"
-	| "replicas"
-	| "modeSwarm"
-	| "applicationStatus"
->;
+export type ApplicationRuntimeState =
+	| "running"
+	| "degraded"
+	| "down"
+	| "stopped"
+	| "not-deployed"
+	| "job"
+	| "unknown";
 
-type Observation = Omit<ApplicationRuntimeStatus, "observedAt">;
+export interface ApplicationRuntimeStatus {
+	state: ApplicationRuntimeState;
+	runningReplicas: number | null;
+	desiredReplicas: number | null;
+	error: string | null;
+}
+
 type Task = {
 	ServiceID: string;
 	Spec?: { ForceUpdate?: number };
 	Status?: { State?: string; Err?: string; Timestamp?: string };
 };
 
-const unknown: Observation = {
+const unknown: ApplicationRuntimeStatus = {
 	state: "unknown",
 	runningReplicas: null,
 	desiredReplicas: null,
 	error: null,
 };
 
-const runtimeColumns = {
-	state: applicationRuntime.state,
-	runningReplicas: applicationRuntime.runningReplicas,
-	desiredReplicas: applicationRuntime.desiredReplicas,
-	error: applicationRuntime.error,
-	observedAt: applicationRuntime.observedAt,
-	checkedAt: applicationRuntime.checkedAt,
+const applicationColumns = {
+	applicationId: applications.applicationId,
+	appName: applications.appName,
+	serverId: applications.serverId,
+	modeSwarm: applications.modeSwarm,
+	replicas: applications.replicas,
+	applicationStatus: applications.applicationStatus,
 };
 
-function publicStatus({
-	checkedAt,
-	...status
-}: ApplicationRuntimeStatus & { checkedAt: Date }): ApplicationRuntimeStatus {
-	if (Date.now() - checkedAt.getTime() > RUNTIME_STALE_MS) {
-		return { ...unknown, observedAt: status.observedAt };
+type Application = Pick<
+	typeof applications.$inferSelect,
+	keyof typeof applicationColumns
+>;
+
+function getReplicaState(
+	runningReplicas: number,
+	desiredReplicas: number,
+): ApplicationRuntimeState {
+	if (desiredReplicas === 0) return "stopped";
+	if (runningReplicas >= desiredReplicas) return "running";
+	return runningReplicas === 0 ? "down" : "degraded";
+}
+
+async function getServerStatuses(apps: Application[], serverId: string | null) {
+	try {
+		const docker = await getRemoteDocker(serverId);
+		return await observeSwarmApplications(apps, docker);
+	} catch {
+		return new Map(apps.map(({ applicationId }) => [applicationId, unknown]));
 	}
-	return status;
 }
 
 export async function getApplicationRuntimeStatus(applicationId: string) {
-	const [row] = await db
-		.select(runtimeColumns)
-		.from(applicationRuntime)
-		.where(eq(applicationRuntime.applicationId, applicationId));
-	return row ? publicStatus(row) : { ...unknown, observedAt: null };
+	if (IS_CLOUD) return unknown;
+	const [app] = await db
+		.select(applicationColumns)
+		.from(applications)
+		.where(eq(applications.applicationId, applicationId));
+	if (!app) return unknown;
+	return (
+		(await getServerStatuses([app], app.serverId)).get(applicationId) ?? unknown
+	);
 }
 
 export async function getApplicationRuntimeStatuses(
 	organizationId: string,
 	accessedServices: string[] | null,
-) {
-	if (accessedServices?.length === 0) return {};
-	const rows = await db
-		.select({ applicationId: applications.applicationId, ...runtimeColumns })
-		.from(applicationRuntime)
-		.innerJoin(
-			applications,
-			eq(applicationRuntime.applicationId, applications.applicationId),
-		)
+): Promise<Record<string, ApplicationRuntimeStatus>> {
+	if (IS_CLOUD || accessedServices?.length === 0) return {};
+	const apps = await db
+		.select(applicationColumns)
+		.from(applications)
 		.innerJoin(
 			environments,
 			eq(applications.environmentId, environments.environmentId),
@@ -96,12 +105,28 @@ export async function getApplicationRuntimeStatuses(
 					: undefined,
 			),
 		);
-	return Object.fromEntries(
-		rows.map(({ applicationId, ...status }) => [
-			applicationId,
-			publicStatus(status),
-		]),
-	);
+
+	const byServer = new Map<string | null, Application[]>();
+	for (const app of apps) {
+		const group = byServer.get(app.serverId);
+		if (group) group.push(app);
+		else byServer.set(app.serverId, [app]);
+	}
+	const statuses: Record<string, ApplicationRuntimeStatus> = {};
+	const servers = [...byServer];
+	for (let i = 0; i < servers.length; i += SERVER_BATCH_SIZE) {
+		const results = await Promise.all(
+			servers
+				.slice(i, i + SERVER_BATCH_SIZE)
+				.map(([serverId, apps]) => getServerStatuses(apps, serverId)),
+		);
+		for (const serverStatuses of results) {
+			for (const [applicationId, status] of serverStatuses) {
+				statuses[applicationId] = status;
+			}
+		}
+	}
+	return statuses;
 }
 
 export async function observeSwarmApplications(
@@ -113,12 +138,13 @@ export async function observeSwarmApplications(
 ) {
 	const services = await docker.listServices({
 		status: true,
+		filters: JSON.stringify({ name: apps.map((app) => app.appName) }),
 		abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 	});
 	const servicesByName = new Map(
 		services.map((service) => [service.Spec?.Name, service]),
 	);
-	const observations = new Map<string, Observation>();
+	const observations = new Map<string, ApplicationRuntimeStatus>();
 	const failedServices = new Map<
 		string,
 		{ applicationId: string; forceUpdate: number }
@@ -205,177 +231,4 @@ export async function observeSwarmApplications(
 		if (observation) observation.error = error;
 	}
 	return observations;
-}
-
-async function pollServer(apps: Application[], serverId: string | null) {
-	const startedAt = new Date();
-	const observations = await getRemoteDocker(serverId)
-		.then((docker) => observeSwarmApplications(apps, docker))
-		.catch(
-			() => new Map(apps.map(({ applicationId }) => [applicationId, unknown])),
-		);
-	const checkedAt = new Date();
-	const notifications = await db.transaction(async (tx) => {
-		// Serialize transitions even when two Dokploy instances briefly overlap during an update.
-		await tx.execute(
-			sql`select pg_advisory_xact_lock(hashtext('dokploy-application-runtime'))`,
-		);
-		const currentApps = await tx
-			.select({
-				applicationId: applications.applicationId,
-				appName: applications.appName,
-				name: applications.name,
-				organizationId: projects.organizationId,
-				projectName: projects.name,
-			})
-			.from(applications)
-			.innerJoin(
-				environments,
-				eq(applications.environmentId, environments.environmentId),
-			)
-			.innerJoin(projects, eq(environments.projectId, projects.projectId))
-			.where(
-				and(
-					inArray(
-						applications.applicationId,
-						apps.map((app) => app.applicationId),
-					),
-					serverId
-						? eq(applications.serverId, serverId)
-						: isNull(applications.serverId),
-				),
-			)
-			.for("share");
-		const currentById = new Map(
-			currentApps.map((app) => [app.applicationId, app]),
-		);
-		const previousRows = await tx
-			.select()
-			.from(applicationRuntime)
-			.where(
-				inArray(applicationRuntime.applicationId, [...currentById.keys()]),
-			);
-		const previousById = new Map(
-			previousRows.map((row) => [row.applicationId, row]),
-		);
-		const events: Parameters<
-			typeof sendApplicationAvailabilityNotifications
-		>[0][] = [];
-
-		for (const app of apps) {
-			const { applicationId } = app;
-			const currentApp = currentById.get(applicationId);
-			if (!currentApp || currentApp.appName !== app.appName) continue;
-			const previous = previousById.get(applicationId);
-			if (previous && previous.checkedAt >= startedAt) continue;
-
-			const observation = observations.get(applicationId);
-			if (!observation) {
-				if (previous) {
-					await tx
-						.delete(applicationRuntime)
-						.where(eq(applicationRuntime.applicationId, applicationId));
-				}
-				continue;
-			}
-			const { event, ...outage } = getOutageTransition(
-				observation.state,
-				previous ?? { downSince: null, downNotified: false },
-				checkedAt,
-				previous?.checkedAt ?? null,
-			);
-			const values = {
-				...observation,
-				...outage,
-				checkedAt,
-				observedAt:
-					observation.state === "unknown"
-						? (previous?.observedAt ?? null)
-						: checkedAt,
-			};
-			await tx
-				.insert(applicationRuntime)
-				.values({ applicationId, ...values })
-				.onConflictDoUpdate({
-					target: applicationRuntime.applicationId,
-					set: values,
-				});
-
-			if (
-				event &&
-				observation.runningReplicas !== null &&
-				observation.desiredReplicas !== null
-			) {
-				events.push({
-					organizationId: currentApp.organizationId,
-					projectName: currentApp.projectName,
-					applicationName: currentApp.name,
-					appName: app.appName,
-					runningReplicas: observation.runningReplicas,
-					desiredReplicas: observation.desiredReplicas,
-					error: observation.error,
-					checkedAt,
-					event,
-				});
-			}
-		}
-		return events;
-	});
-	for (const event of notifications) {
-		await sendApplicationAvailabilityNotifications(event).catch(() => {
-			console.error(
-				"Could not send Dokploy application availability notification",
-			);
-		});
-	}
-}
-
-export async function pollApplicationRuntime() {
-	const apps = await db
-		.select({
-			applicationId: applications.applicationId,
-			appName: applications.appName,
-			name: applications.name,
-			serverId: applications.serverId,
-			modeSwarm: applications.modeSwarm,
-			replicas: applications.replicas,
-			applicationStatus: applications.applicationStatus,
-		})
-		.from(applications);
-
-	const byServer = new Map<string | null, Application[]>();
-	for (const app of apps) {
-		const group = byServer.get(app.serverId);
-		if (group) group.push(app);
-		else byServer.set(app.serverId, [app]);
-	}
-	const servers = [...byServer];
-	for (let i = 0; i < servers.length; i += SERVER_BATCH_SIZE) {
-		const results = await Promise.allSettled(
-			servers
-				.slice(i, i + SERVER_BATCH_SIZE)
-				.map(([serverId, apps]) => pollServer(apps, serverId)),
-		);
-		for (const result of results) {
-			if (result.status === "rejected") {
-				console.error(
-					"Could not update Dokploy application availability",
-					result.reason,
-				);
-			}
-		}
-	}
-}
-
-export function startApplicationRuntimeMonitor() {
-	const run = async () => {
-		try {
-			await pollApplicationRuntime();
-		} catch (error) {
-			console.error("Could not poll Dokploy application availability", error);
-		} finally {
-			setTimeout(() => void run(), RUNTIME_POLL_INTERVAL_MS).unref();
-		}
-	};
-	void run();
 }

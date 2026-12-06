@@ -1,7 +1,7 @@
 import type {
 	ApplicationRuntimeState,
 	ApplicationRuntimeStatus as RuntimeStatus,
-} from "@dokploy/server/services/application-runtime-state";
+} from "@dokploy/server/services/application-runtime";
 import { Badge } from "~/components/ui/badge";
 import {
 	Tooltip,
@@ -40,11 +40,7 @@ export function ApplicationRuntimeStatus({
 		status && status.runningReplicas !== null && status.desiredReplicas !== null
 			? `${status.runningReplicas}/${status.desiredReplicas}`
 			: null;
-	const lastObserved =
-		state === "unknown" && status?.observedAt
-			? `Last checked successfully ${new Date(status.observedAt).toLocaleString()}`
-			: null;
-	const details = status?.error ?? lastObserved;
+	const details = status?.error;
 	const badge = (
 		<Badge
 			variant="outline"
