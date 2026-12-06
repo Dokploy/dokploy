@@ -1,9 +1,16 @@
 import { join } from "node:path";
 import { fs, vol } from "memfs";
 
+const { renameSync, writeFileSync } = vi.hoisted(() => ({
+	renameSync: vi.fn<typeof fs.renameSync>(),
+	writeFileSync: vi.fn<typeof fs.writeFileSync>(),
+}));
+
 vi.mock("node:fs", () => ({
 	...fs,
 	default: fs,
+	renameSync,
+	writeFileSync,
 }));
 
 import type { FileConfig } from "@dokploy/server";
@@ -87,6 +94,8 @@ const baseSettings: WebServerSettings = {
 };
 
 beforeEach(() => {
+	renameSync.mockReset().mockImplementation(fs.renameSync);
+	writeFileSync.mockReset().mockImplementation(fs.writeFileSync);
 	vol.reset();
 	createDefaultServerTraefikConfig();
 });
@@ -228,6 +237,115 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
 	});
 
+	test("Preserves comments and file permissions when repairing an empty map", () => {
+		writeExisting({});
+		const original = vol.readFileSync(configPath(), "utf8");
+		vol.writeFileSync(configPath(), `# Keep this note\n${original}`);
+		vol.chmodSync(configPath(), 0o640);
+
+		createDefaultServerTraefikConfig();
+
+		expect(vol.readFileSync(configPath(), "utf8")).toContain(
+			"# Keep this note",
+		);
+		expect(vol.statSync(configPath()).mode & 0o777).toBe(0o640);
+		expect(loadOrCreateConfig("dokploy").http?.routers).toBeUndefined();
+	});
+
+	test.each([{ routers: [] }, { routers: true }, { routers: 42 }])(
+		"Leaves unexpected routers value $routers untouched",
+		({ routers }) => {
+			vol.reset();
+			vol.mkdirSync(dynamicPath(), { recursive: true });
+			const original = stringify({ http: { routers } });
+			vol.writeFileSync(configPath(), original);
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			try {
+				createDefaultServerTraefikConfig();
+				expect(vol.readFileSync(configPath(), "utf8")).toBe(original);
+				expect(warn).toHaveBeenCalledWith(expect.stringContaining("YAML map"));
+			} finally {
+				warn.mockRestore();
+			}
+		},
+	);
+
+	test("Preserves the original config when writing the temporary file fails", () => {
+		writeExisting({});
+		const original = vol.readFileSync(configPath(), "utf8");
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		writeFileSync.mockImplementationOnce((file) => {
+			fs.writeFileSync(file, "http: [");
+			throw Object.assign(new Error("No space left"), { code: "ENOSPC" });
+		});
+		try {
+			createDefaultServerTraefikConfig();
+			expect(vol.readFileSync(configPath(), "utf8")).toBe(original);
+			expect(vol.readdirSync(dynamicPath())).toEqual(["dokploy.yml"]);
+			expect(log).toHaveBeenCalledOnce();
+
+			createDefaultServerTraefikConfig();
+			expect(loadOrCreateConfig("dokploy").http?.routers).toBeUndefined();
+		} finally {
+			log.mockRestore();
+		}
+	});
+
+	test("Preserves the original config and cleans up if renaming fails", () => {
+		writeExisting({});
+		const original = vol.readFileSync(configPath(), "utf8");
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		renameSync.mockImplementationOnce(() => {
+			throw Object.assign(new Error("Permission denied"), { code: "EACCES" });
+		});
+		try {
+			createDefaultServerTraefikConfig();
+			expect(vol.readFileSync(configPath(), "utf8")).toBe(original);
+			expect(vol.readdirSync(dynamicPath())).toEqual(["dokploy.yml"]);
+			expect(log).toHaveBeenCalledOnce();
+		} finally {
+			log.mockRestore();
+		}
+	});
+
+	test("Preserves an edit made while preparing the replacement file", () => {
+		writeExisting({});
+		const edited = `# Saved by another process\n${vol.readFileSync(configPath(), "utf8")}`;
+		writeFileSync.mockImplementationOnce((file, data, options) => {
+			fs.writeFileSync(file, data, options);
+			fs.writeFileSync(configPath(), edited);
+		});
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			createDefaultServerTraefikConfig();
+			expect(vol.readFileSync(configPath(), "utf8")).toBe(edited);
+			expect(vol.readdirSync(dynamicPath())).toEqual(["dokploy.yml"]);
+			expect(log).toHaveBeenCalledOnce();
+
+			createDefaultServerTraefikConfig();
+			expect(vol.readFileSync(configPath(), "utf8")).toContain(
+				"# Saved by another process",
+			);
+			expect(loadOrCreateConfig("dokploy").http?.routers).toBeUndefined();
+		} finally {
+			log.mockRestore();
+		}
+	});
+
+	test("Repairs a symlink target and preserves its ownership", () => {
+		writeExisting({});
+		const target = join(dynamicPath(), "panel-config.backup");
+		vol.renameSync(configPath(), target);
+		vol.chownSync(target, 1234, 5678);
+		vol.symlinkSync(target, configPath());
+
+		createDefaultServerTraefikConfig();
+
+		expect(vol.readlinkSync(configPath())).toBe(target);
+		expect(vol.statSync(target)).toMatchObject({ uid: 1234, gid: 5678 });
+		expect(loadOrCreateConfig("dokploy").http?.routers).toBeUndefined();
+	});
+
 	test("Keeps other routers when removing the default one", () => {
 		const other = { ...defaultRouter, rule: "Host(`other.example.com`)" };
 		writeExisting({ "dokploy-router-app": defaultRouter, other });
@@ -238,7 +356,8 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 	});
 
 	test("Repairs the misindented stock panel config reported in #6197", () => {
-		writeExisting({});
+		vol.reset();
+		vol.mkdirSync(dynamicPath(), { recursive: true });
 		vol.writeFileSync(
 			configPath(),
 			[
