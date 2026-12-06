@@ -1,4 +1,10 @@
-import { DatabaseBackup, Download, FolderOpen, Loader2 } from "lucide-react";
+import {
+	DatabaseBackup,
+	Download,
+	FolderOpen,
+	Loader2,
+	Lock,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "@/components/shared/alert-block";
@@ -105,7 +111,19 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 							<TableBody>
 								{files.map((file) => (
 									<TableRow key={file.Name}>
-										<TableCell className="font-medium break-all">
+										<TableCell className="font-medium break-all whitespace-normal">
+											{file.Name.endsWith(".bin") && (
+												<TooltipProvider delayDuration={0}>
+													<Tooltip>
+														<TooltipTrigger asChild>
+															<Lock className="mr-1.5 inline size-3.5 align-[-2px] text-muted-foreground" />
+														</TooltipTrigger>
+														<TooltipContent>
+															Encrypted. Restoring it from Dokploy decrypts it.
+														</TooltipContent>
+													</Tooltip>
+												</TooltipProvider>
+											)}
 											{file.Name}
 										</TableCell>
 										<TableCell className="whitespace-nowrap text-sm text-muted-foreground">
