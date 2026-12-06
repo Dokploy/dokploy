@@ -21,7 +21,8 @@ export interface OutageState {
 }
 
 const OUTAGE_GRACE_MS = 60_000;
-export const RUNTIME_STALE_MS = 90_000;
+export const RUNTIME_POLL_INTERVAL_MS = 60_000;
+export const RUNTIME_STALE_MS = 3 * RUNTIME_POLL_INTERVAL_MS;
 
 export function getReplicaState(
 	runningReplicas: number,

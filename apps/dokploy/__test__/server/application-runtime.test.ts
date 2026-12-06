@@ -1,6 +1,8 @@
 import {
 	getOutageTransition,
 	getReplicaState,
+	RUNTIME_POLL_INTERVAL_MS,
+	RUNTIME_STALE_MS,
 } from "@dokploy/server/services/application-runtime-state";
 import { describe, expect, it, vi } from "vitest";
 
@@ -20,30 +22,49 @@ describe("application runtime", () => {
 		const first = getOutageTransition("down", emptyOutage, initial, null);
 		expect(first.event).toBeNull();
 
-		const pending = getOutageTransition("down", first, at(20), initial);
-		expect(pending.event).toBeNull();
-
-		const notified = getOutageTransition("down", pending, at(60), at(20));
+		const interval = RUNTIME_POLL_INTERVAL_MS / 1000;
+		const notified = getOutageTransition("down", first, at(interval), initial);
 		expect(notified).toMatchObject({ event: "down", downSince: initial });
 
-		const continued = getOutageTransition("down", notified, at(80), at(60));
+		const continued = getOutageTransition(
+			"down",
+			notified,
+			at(2 * interval),
+			at(interval),
+		);
 		expect(continued.event).toBeNull();
 
-		const unknown = getOutageTransition("unknown", continued, at(90), at(80));
+		const unknown = getOutageTransition(
+			"unknown",
+			continued,
+			at(3 * interval),
+			at(2 * interval),
+		);
 		expect(unknown).toMatchObject({ event: null, downNotified: true });
 
-		const recovered = getOutageTransition("running", unknown, at(100), at(90));
+		const recovered = getOutageTransition(
+			"running",
+			unknown,
+			at(4 * interval),
+			at(3 * interval),
+		);
 		expect(recovered).toMatchObject({ event: "recovered", ...emptyOutage });
 		expect(
-			getOutageTransition("running", recovered, at(120), at(100)).event,
+			getOutageTransition(
+				"running",
+				recovered,
+				at(5 * interval),
+				at(4 * interval),
+			).event,
 		).toBeNull();
 	});
 
 	it("clears unconfirmed outages on unknown observations and ignores stale samples", () => {
 		const first = getOutageTransition("down", emptyOutage, initial, null);
-		expect(getOutageTransition("down", first, at(91), initial)).toMatchObject({
+		const staleAt = at(RUNTIME_STALE_MS / 1000 + 1);
+		expect(getOutageTransition("down", first, staleAt, initial)).toMatchObject({
 			event: null,
-			downSince: at(91),
+			downSince: staleAt,
 		});
 		const unknown = getOutageTransition("unknown", first, at(20), initial);
 		expect(

@@ -12,10 +12,10 @@ import {
 	type ApplicationRuntimeStatus,
 	getOutageTransition,
 	getReplicaState,
+	RUNTIME_POLL_INTERVAL_MS,
 	RUNTIME_STALE_MS,
 } from "./application-runtime-state";
 
-const POLL_INTERVAL_MS = 20_000;
 const REQUEST_TIMEOUT_MS = 8_000;
 const SERVER_BATCH_SIZE = 5;
 
@@ -374,7 +374,7 @@ export function startApplicationRuntimeMonitor() {
 		} catch (error) {
 			console.error("Could not poll Dokploy application availability", error);
 		} finally {
-			setTimeout(() => void run(), POLL_INTERVAL_MS).unref();
+			setTimeout(() => void run(), RUNTIME_POLL_INTERVAL_MS).unref();
 		}
 	};
 	void run();
