@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	memberFindFirst: vi.fn(),
 	orgRoleFindMany: vi.fn(),
+	hasValidLicense: vi.fn(),
 	findMany: vi.fn(),
 	createDestination: vi.fn(),
 	findDestinationById: vi.fn(),
@@ -16,7 +17,7 @@ vi.mock("@dokploy/server/services/sensitive-action", () => ({
 }));
 vi.mock("@dokploy/server/lib/auth", () => ({ validateRequest: vi.fn() }));
 vi.mock("@dokploy/server/services/proprietary/license-key", () => ({
-	hasValidLicense: vi.fn(async () => false),
+	hasValidLicense: mocks.hasValidLicense,
 }));
 vi.mock("@dokploy/server/db", () => ({
 	db: {
@@ -95,6 +96,7 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.memberFindFirst.mockResolvedValue(member("member"));
+	mocks.hasValidLicense.mockResolvedValue(false);
 	mocks.orgRoleFindMany.mockResolvedValue([]);
 	mocks.findMany.mockResolvedValue([stored()]);
 });
@@ -111,24 +113,59 @@ describe("destination.all for backup users", () => {
 		});
 	});
 
-	it("does not expose the destination credentials to a member", async () => {
+	it("limits the backup-only response to list metadata", async () => {
 		mocks.findMany.mockResolvedValue([
-			stored({ encryptionKey: "0123456789abcdef-key" }),
+			stored({
+				additionalFlags: ["fixture-option"],
+				encryptionEnabled: true,
+				encryptionKey: "0123456789abcdef-key",
+			}),
 		]);
 
-		const result = await callerAs("member").all();
-
-		expect(result[0]?.accessKey).toBe("");
-		expect(result[0]?.secretAccessKey).toBe("");
-		expect(result[0]?.encryptionKey).toBe("");
+		expect(await callerAs("member").all()).toEqual([
+			{
+				destinationId: "dest-1",
+				name: "dest",
+				encryptionEnabled: true,
+				encryptionKey: "",
+				createdAt: new Date("2026-01-01"),
+			},
+		]);
 	});
 
-	it("rejects a role with neither destination nor backup permissions", async () => {
-		mocks.memberFindFirst.mockResolvedValue(member("viewer"));
+	it.each([
+		["backup", "read"],
+		["backup", "create"],
+		["backup", "update"],
+		["backup", "restore"],
+		["volumeBackup", "read"],
+		["volumeBackup", "create"],
+		["volumeBackup", "update"],
+		["volumeBackup", "restore"],
+	])(
+		"allows a licensed role with only %s.%s to list destinations",
+		async (resource, action) => {
+			mocks.hasValidLicense.mockResolvedValue(true);
+			mocks.memberFindFirst.mockResolvedValue(member("custom"));
+			mocks.orgRoleFindMany.mockResolvedValue([
+				{ permission: JSON.stringify({ [resource]: [action] }) },
+			]);
 
-		await expect(callerAs("viewer").all()).rejects.toMatchObject({
+			await expect(callerAs("custom").all()).resolves.toMatchObject([
+				{ destinationId: "dest-1" },
+			]);
+		},
+	);
+
+	it("rejects a licensed role with neither destination nor backup permissions", async () => {
+		mocks.hasValidLicense.mockResolvedValue(true);
+		mocks.memberFindFirst.mockResolvedValue(member("custom"));
+		mocks.orgRoleFindMany.mockResolvedValue([{ permission: "{}" }]);
+
+		await expect(callerAs("custom").all()).rejects.toMatchObject({
 			code: "UNAUTHORIZED",
 		});
+		expect(mocks.findMany).not.toHaveBeenCalled();
 	});
 });
 
@@ -174,7 +211,10 @@ describe("destination managers keep the full list", () => {
 
 		const result = await callerAs("owner").all();
 
-		expect(result[0]?.accessKey).toBe("ak");
-		expect(result[0]?.secretAccessKey).toBe("sk");
+		expect(result[0]).toMatchObject({
+			accessKey: "ak",
+			secretAccessKey: "sk",
+			additionalFlags: [],
+		});
 	});
 });

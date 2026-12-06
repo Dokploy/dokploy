@@ -171,13 +171,13 @@ export const destinationRouter = createTRPCRouter({
 			orderBy: [desc(destinations.createdAt)],
 		});
 		return result.map((destination) => {
-			const readable = withReadableKey(destination);
-			if (canManage) return readable;
-			// Backup selectors only need the name and id; never hand out S3 or backup keys.
+			if (canManage) return withReadableKey(destination);
+			// Keep backup-only callers independent of new destination fields.
 			return {
-				...readable,
-				accessKey: "",
-				secretAccessKey: "",
+				destinationId: destination.destinationId,
+				name: destination.name,
+				createdAt: destination.createdAt,
+				encryptionEnabled: destination.encryptionEnabled,
 				encryptionKey: "",
 			};
 		});
