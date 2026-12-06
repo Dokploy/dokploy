@@ -1,12 +1,4 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createAzure } from "@ai-sdk/azure";
-import { createCohere } from "@ai-sdk/cohere";
-import { createDeepInfra } from "@ai-sdk/deepinfra";
-import { createMistral } from "@ai-sdk/mistral";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { guardedFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
-import { createOllama } from "ai-sdk-ollama";
 
 export function getProviderName(apiUrl: string) {
 	if (apiUrl.includes("api.openai.com")) return "openai";
@@ -24,12 +16,15 @@ export function getProviderName(apiUrl: string) {
 	return "custom";
 }
 
-export function selectAIProvider(config: { apiUrl: string; apiKey: string }) {
+export async function selectAIProvider(config: {
+	apiUrl: string;
+	apiKey: string;
+}) {
 	const providerName = getProviderName(config.apiUrl);
 
 	switch (providerName) {
 		case "openai":
-			return createOpenAI({
+			return (await import("@ai-sdk/openai")).createOpenAI({
 				apiKey: config.apiKey,
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
@@ -38,7 +33,9 @@ export function selectAIProvider(config: { apiUrl: string; apiKey: string }) {
 			// Azure OpenAI-compatible endpoints already include /v1 in the path.
 			// Using createAzure with such URLs causes a doubled /v1//v1/ suffix.
 			if (config.apiUrl.includes("/v1")) {
-				return createOpenAICompatible({
+				return (
+					await import("@ai-sdk/openai-compatible")
+				).createOpenAICompatible({
 					name: "azure",
 					baseURL: config.apiUrl,
 					fetch: guardedFetch,
@@ -48,41 +45,43 @@ export function selectAIProvider(config: { apiUrl: string; apiKey: string }) {
 					},
 				});
 			}
-			return createAzure({
+			return (await import("@ai-sdk/azure")).createAzure({
 				apiKey: config.apiKey,
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 			});
 		case "anthropic":
-			return createAnthropic({
+			return (await import("@ai-sdk/anthropic")).createAnthropic({
 				apiKey: config.apiKey,
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 			});
 		case "cohere":
-			return createCohere({
+			return (await import("@ai-sdk/cohere")).createCohere({
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 				apiKey: config.apiKey,
 			});
 		case "perplexity":
-			return createOpenAICompatible({
-				name: "perplexity",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
-					"X-Pplx-Integration": "dokploy",
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "perplexity",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+						"X-Pplx-Integration": "dokploy",
+					},
 				},
-			});
+			);
 		case "mistral":
-			return createMistral({
+			return (await import("@ai-sdk/mistral")).createMistral({
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 				apiKey: config.apiKey,
 			});
 		case "ollama":
-			return createOllama({
+			return (await import("ai-sdk-ollama")).createOllama({
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 				headers: config.apiKey
@@ -90,56 +89,66 @@ export function selectAIProvider(config: { apiUrl: string; apiKey: string }) {
 					: undefined,
 			});
 		case "deepinfra":
-			return createDeepInfra({
+			return (await import("@ai-sdk/deepinfra")).createDeepInfra({
 				baseURL: config.apiUrl,
 				fetch: guardedFetch,
 				apiKey: config.apiKey,
 			});
 		case "gemini":
-			return createOpenAICompatible({
-				name: "gemini",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "gemini",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+					},
 				},
-			});
+			);
 		case "openrouter":
-			return createOpenAICompatible({
-				name: "openrouter",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "openrouter",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+					},
 				},
-			});
+			);
 		case "zai":
-			return createOpenAICompatible({
-				name: "zai",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "zai",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+					},
 				},
-			});
+			);
 		case "minimax":
-			return createOpenAICompatible({
-				name: "minimax",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "minimax",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+					},
 				},
-			});
+			);
 		case "custom":
-			return createOpenAICompatible({
-				name: "custom",
-				baseURL: config.apiUrl,
-				fetch: guardedFetch,
-				headers: {
-					Authorization: `Bearer ${config.apiKey}`,
+			return (await import("@ai-sdk/openai-compatible")).createOpenAICompatible(
+				{
+					name: "custom",
+					baseURL: config.apiUrl,
+					fetch: guardedFetch,
+					headers: {
+						Authorization: `Bearer ${config.apiKey}`,
+					},
 				},
-			});
+			);
 		default:
 			throw new Error(`Unsupported AI provider: ${providerName}`);
 	}
