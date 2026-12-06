@@ -413,9 +413,6 @@ const LOCALHOST_ROUTER = {
 	entryPoints: ["web"],
 };
 
-const MISINDENTED_PANEL_CONFIG =
-	/^http:\r?\n {2}routers: \{\}\r?\n {2}services:\r?\n {4}dokploy-service-app:\r?\n {6}loadBalancer:\r?\n {8}servers:\r?\n(- url: http:\/\/dokploy:\d+)\r?\n {8}passHostHeader: true(?:\r?\n)?$/;
-
 const replacePanelConfig = (
 	file: string,
 	target: string,
@@ -473,11 +470,7 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 	try {
 		const target = realpathSync(configFilePath);
 		const original = readFileSync(target, "utf8");
-		const corrected = original.replace(
-			MISINDENTED_PANEL_CONFIG,
-			(match, server: string) => match.replace(server, `          ${server}`),
-		);
-		const config = parseDocument(corrected);
+		const config = parseDocument(original);
 		if (config.errors.length > 0) throw config.errors[0];
 
 		const http = config.get("http");
@@ -501,6 +494,8 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 		) {
 			preserveRouterAliases(config, routers);
 			http.delete("routers");
+			// Traefik rejects an empty `http: {}` the same way as `routers: {}`.
+			if (http.items.length === 0) config.delete("http");
 		} else if (hasDefault) {
 			preserveRouterAliases(config, defaultRouter);
 			routers.delete(LOCALHOST_ROUTER_NAME);
@@ -512,9 +507,7 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 		console.log(
 			hasDefault
 				? "Removed the default dokploy.docker.localhost router"
-				: corrected !== original
-					? "Repaired the misindented panel service and removed an empty routers map"
-					: "Removed an empty routers map from dokploy.yml",
+				: "Removed an empty routers map from dokploy.yml",
 		);
 	} catch (error) {
 		console.error(

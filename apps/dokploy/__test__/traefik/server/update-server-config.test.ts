@@ -355,33 +355,25 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		expect(config.http?.routers).toEqual({ other });
 	});
 
-	test("Repairs the misindented stock panel config reported in #6197", () => {
-		vol.reset();
-		vol.mkdirSync(dynamicPath(), { recursive: true });
-		vol.writeFileSync(
-			configPath(),
-			[
-				"http:",
-				"  routers: {}",
-				"  services:",
-				"    dokploy-service-app:",
-				"      loadBalancer:",
-				"        servers:",
-				"- url: http://dokploy:3000",
-				"        passHostHeader: true",
-				"",
-			].join("\n"),
-		);
+	test.each([
+		{ removed: "an empty routers map", routers: {} },
+		{
+			removed: "the default router",
+			routers: { "dokploy-router-app": defaultRouter },
+		},
+	])(
+		"Drops an http section left empty after removing $removed",
+		({ routers }) => {
+			vol.reset();
+			vol.mkdirSync(dynamicPath(), { recursive: true });
+			vol.writeFileSync(configPath(), stringify({ http: { routers } }));
 
-		createDefaultServerTraefikConfig();
+			createDefaultServerTraefikConfig();
 
-		expect(loadOrCreateConfig("dokploy")).toEqual({
-			http: { services: { "dokploy-service-app": service } },
-		});
-		const repaired = vol.readFileSync(configPath(), "utf8");
-		createDefaultServerTraefikConfig();
-		expect(vol.readFileSync(configPath(), "utf8")).toBe(repaired);
-	});
+			expect(vol.readFileSync(configPath(), "utf8")).not.toContain("http");
+			expect(loadOrCreateConfig("dokploy")).toEqual({});
+		},
+	);
 
 	test("Keeps a router with a panel domain", () => {
 		const domainRouter = { ...defaultRouter, rule: "Host(`example.com`)" };
