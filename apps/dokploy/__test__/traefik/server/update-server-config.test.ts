@@ -190,7 +190,6 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		createDefaultServerTraefikConfig();
 
 		const config: FileConfig = loadOrCreateConfig("dokploy");
-		// Traefik rejects `routers: {}` ("cannot be a standalone element").
 		expect(config.http?.routers).toBeUndefined();
 		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);

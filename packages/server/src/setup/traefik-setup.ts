@@ -400,7 +400,6 @@ const LOCALHOST_ROUTER = {
 	entryPoints: ["web"],
 };
 
-// Match only the stock file with the misplaced server entry reported in #6197.
 const MISINDENTED_PANEL_CONFIG =
 	/^http:\r?\n {2}routers: \{\}\r?\n {2}services:\r?\n {4}dokploy-service-app:\r?\n {6}loadBalancer:\r?\n {8}servers:\r?\n(- url: http:\/\/dokploy:\d+)\r?\n {8}passHostHeader: true(?:\r?\n)?$/;
 
@@ -418,7 +417,6 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 			LOCALHOST_ROUTER,
 		);
 		if (hasDefault) delete routers?.[LOCALHOST_ROUTER_NAME];
-		// Traefik rejects an empty `routers: {}` and stops loading every file.
 		const isEmpty = !!routers && Object.keys(routers).length === 0;
 		if (!hasDefault && !isEmpty) return;
 		if (isEmpty) delete config.http?.routers;
