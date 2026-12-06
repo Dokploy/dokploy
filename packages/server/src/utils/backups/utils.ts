@@ -200,7 +200,7 @@ export const getMongoBackupCommand = (
 };
 
 export const getLibsqlBackupCommand = (database: string) => {
-	return `docker exec -e DB_NAME=${quote([database])} -i $CONTAINER_ID sh -c 'tar cf - -C /var/lib/sqld "$DB_NAME" | gzip'`;
+	return `docker exec -e DB_NAME=${quote([database])} -i $CONTAINER_ID bash -c 'set -o pipefail; tar cf - -C /var/lib/sqld "$DB_NAME" | gzip'`;
 };
 
 export const getServiceContainerCommand = (appName: string) => {

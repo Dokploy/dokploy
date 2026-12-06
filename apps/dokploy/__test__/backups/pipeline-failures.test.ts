@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +30,7 @@ vi.mock("@dokploy/server/utils/process/execAsync", async () => {
 	};
 });
 
+import { getLibsqlBackupCommand } from "@dokploy/server/utils/backups/utils";
 import { restoreMariadbBackup } from "@dokploy/server/utils/restore/mariadb";
 import { restoreMySqlBackup } from "@dokploy/server/utils/restore/mysql";
 
@@ -122,5 +124,25 @@ describe.each(restores)("%s restore", (_type, restore) => {
 	it("succeeds when every stage succeeds", async () => {
 		await expect(restore()).resolves.toBeUndefined();
 		expect(state.shells).toEqual(["/bin/bash"]);
+	});
+});
+
+describe("libsql backup command", () => {
+	const run = (database: string, dataDir: string) =>
+		execSync(
+			`CONTAINER_ID=container-1; ${getLibsqlBackupCommand(database).replace("/var/lib/sqld", dataDir)} >/dev/null`,
+			{
+				shell: "/bin/bash",
+				stdio: "pipe",
+				env: { ...process.env, PATH: `${state.bin}:${process.env.PATH}` },
+			},
+		);
+
+	it("fails when tar cannot read the database", () => {
+		expect(() => run("missing-namespace", state.bin)).toThrow();
+	});
+
+	it("succeeds for an existing database", () => {
+		expect(() => run("mysql", state.bin)).not.toThrow();
 	});
 });
