@@ -776,11 +776,6 @@ function EnvironmentPage() {
 										projectId={projectId}
 										currentEnvironmentId={environmentId}
 									/>
-									<EnvironmentVariables environmentId={environmentId}>
-										<Button variant="ghost" size="icon">
-											<SquareTerminal className="size-5 text-muted-foreground cursor-pointer" />
-										</Button>
-									</EnvironmentVariables>
 								</CardTitle>
 								<CardDescription>
 									{currentEnvironment.description || "No description provided"}
@@ -788,6 +783,12 @@ function EnvironmentPage() {
 							</CardHeader>
 							<div className="flex flex-row gap-4 flex-wrap justify-between items-center">
 								<div className="flex flex-row gap-4 flex-wrap">
+									<EnvironmentVariables environmentId={environmentId}>
+										<Button variant="outline">
+											<SquareTerminal className="size-4" aria-hidden="true" />
+											Environment Variables
+										</Button>
+									</EnvironmentVariables>
 									<ProjectEnvironment projectId={projectId}>
 										<Button variant="outline">Project Environment</Button>
 									</ProjectEnvironment>
