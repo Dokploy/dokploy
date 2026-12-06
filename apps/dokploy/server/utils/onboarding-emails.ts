@@ -1,7 +1,5 @@
 import { db } from "@dokploy/server/db";
-import OnboardingReturnEmail from "@dokploy/server/emails/emails/onboarding-return";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
-import { render } from "@react-email/components";
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
 import type Stripe from "stripe";
@@ -47,6 +45,10 @@ export const sendOnboardingReturnEmails = async (now = new Date()) => {
 
 		for (const recipient of claimed) {
 			try {
+				const { render } = await import("@react-email/components");
+				const { default: OnboardingReturnEmail } = await import(
+					"@dokploy/server/emails/emails/onboarding-return"
+				);
 				const html = await render(
 					OnboardingReturnEmail({
 						userName: recipient.firstName || "User",

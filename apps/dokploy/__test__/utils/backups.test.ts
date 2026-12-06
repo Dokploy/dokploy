@@ -141,7 +141,7 @@ describe("getBackupFilesInclude", () => {
 				databaseType: "postgres",
 				customName: null,
 			} as never),
-		).toBe(`{backup-a-*,${date}}.{sql.gz,bson.gz}`);
+		).toBe(`{backup-a-*,${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`);
 	});
 
 	test("older files carry the custom name", () => {
@@ -151,7 +151,9 @@ describe("getBackupFilesInclude", () => {
 				databaseType: "mongo",
 				customName: "daily",
 			} as never),
-		).toBe(`{backup-a-*,${date},daily-${date}}.{sql.gz,bson.gz}`);
+		).toBe(
+			`{backup-a-*,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
+		);
 	});
 
 	test("web-server backups already have a folder of their own", () => {
@@ -160,7 +162,7 @@ describe("getBackupFilesInclude", () => {
 				appName: "backup-a",
 				databaseType: "web-server",
 			} as never),
-		).toBe("*.zip");
+		).toBe("{*.zip,*.zip.bin}");
 	});
 });
 
