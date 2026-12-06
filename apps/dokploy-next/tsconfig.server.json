@@ -1,0 +1,18 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"module": "ESNext",
+		"outDir": "dist/",
+		"target": "ESNext",
+		"isolatedModules": false,
+		"noEmit": false,
+		"moduleResolution": "bundler",
+		"paths": {
+			"@/server/*": ["../dokploy/server/*"],
+			"@/templates/*": ["../dokploy/templates/*"],
+			"@/*": ["./*"],
+			"@dokploy/server/*": ["../../packages/server/src/*"]
+		}
+	},
+	"include": ["next-env.d.ts", "./server/**/*"]
+}

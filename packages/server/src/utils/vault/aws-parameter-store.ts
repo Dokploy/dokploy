@@ -1,9 +1,3 @@
-import {
-	DescribeParametersCommand,
-	GetParametersCommand,
-	paginateDescribeParameters,
-	SSMClient,
-} from "@aws-sdk/client-ssm";
 import type { awsParameterStoreVaultConfigSchema } from "@dokploy/server/db/schema";
 import type { z } from "zod";
 import type { VaultClient } from "./types";
@@ -44,8 +38,10 @@ const isAccessDeniedError = (error: unknown) =>
 	error instanceof Error &&
 	(error.name === "AccessDeniedException" || error.name === "AccessDenied");
 
-const createClient = (config: AwsParameterStoreConfig) =>
-	new SSMClient({
+const loadSdk = () => import("@aws-sdk/client-ssm");
+
+const createClient = async (config: AwsParameterStoreConfig) =>
+	new (await loadSdk()).SSMClient({
 		region: config.region,
 		credentials: {
 			accessKeyId: config.accessKeyId,
@@ -75,7 +71,8 @@ const findRequestedRef = (
 
 export const awsParameterStoreClient: VaultClient<AwsParameterStoreConfig> = {
 	async getSecrets(config, refs) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { GetParametersCommand } = await loadSdk();
 		const uniqueRefs = [...new Set(refs)];
 		const result: Record<string, string> = {};
 
@@ -116,7 +113,8 @@ export const awsParameterStoreClient: VaultClient<AwsParameterStoreConfig> = {
 	},
 
 	async testConnection(config) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { DescribeParametersCommand } = await loadSdk();
 		try {
 			await client.send(
 				new DescribeParametersCommand({
@@ -135,7 +133,8 @@ export const awsParameterStoreClient: VaultClient<AwsParameterStoreConfig> = {
 	},
 
 	async listSecretNames(config) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { paginateDescribeParameters } = await loadSdk();
 		const names: string[] = [];
 		for await (const page of paginateDescribeParameters(
 			{ client, pageSize: 50 },
