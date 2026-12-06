@@ -4,7 +4,7 @@ import {
 	extractCommitMessage,
 	extractHash,
 	getProviderByHeader,
-} from "@/pages/api/deploy/[refreshToken]";
+} from "@/server/routes/deploy/refresh-token";
 
 describe("Soft Serve Webhook", () => {
 	const mockSoftServeHeaders = {
