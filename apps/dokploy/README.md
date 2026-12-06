@@ -30,7 +30,9 @@ pnpm start   # migrations + single production process on :3000
 
 ## Application availability
 
-Self-hosted Dokploy fetches the current Swarm replica count when you open **Home**, **Overview → Services**, a project environment, or an application's page. The **Swarm applications** card on Home summarizes running replicas and opens the services list filtered to affected applications when there is a replica shortage. Service cards in a project environment show the replica badge. On Overview and the application page, hover over or focus the badge to see the latest task error when available. The badge shows **Unknown** if the manager cannot be queried. Use external monitoring for continuous checks and alerts.
+Self-hosted Dokploy fetches Swarm replica counts when you open **Home**, **Overview → Services**, a project environment, or an application's page. Dokploy shares a PostgreSQL snapshot for each Swarm manager for 30 seconds. The first request after a snapshot expires refreshes it and concurrent requests share the result. Use external monitoring for continuous checks and alerts.
+
+The **Swarm applications** card on Home opens the services list filtered to affected applications when there is a replica shortage. Service cards in a project environment show the replica badge. On Overview and the application page, hover over or focus the badge for the check time and the latest task error when available. If the manager cannot be queried, the badge shows **Unknown** and its tooltip includes the last successful check when available.
 
 ## Headless
 

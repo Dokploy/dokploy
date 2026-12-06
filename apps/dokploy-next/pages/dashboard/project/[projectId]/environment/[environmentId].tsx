@@ -1393,7 +1393,7 @@ const EnvironmentPage = (
 																								"application" && (
 																								<ApplicationRuntimeStatus
 																									status={runtime?.[service.id]}
-																									showError={false}
+																									showDetails={false}
 																								/>
 																							)}
 																					</span>

@@ -1,6 +1,6 @@
 import type {
 	ApplicationRuntimeState,
-	ApplicationRuntimeStatus as RuntimeStatus,
+	CheckedApplicationRuntimeStatus as RuntimeStatus,
 } from "@dokploy/server/services/application-runtime";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -31,10 +31,10 @@ const states: Record<
 
 export function ApplicationRuntimeStatus({
 	status,
-	showError = true,
+	showDetails = true,
 }: {
 	status?: RuntimeStatus;
-	showError?: boolean;
+	showDetails?: boolean;
 }) {
 	const state = status?.state ?? "unknown";
 	const { label, className } = states[state];
@@ -42,19 +42,19 @@ export function ApplicationRuntimeStatus({
 		status && status.runningReplicas !== null && status.desiredReplicas !== null
 			? `${status.runningReplicas}/${status.desiredReplicas}`
 			: null;
-	const details = showError ? status?.error : null;
+	const hasDetails = showDetails && !!(status?.error || status?.checkedAt);
 	const badge = (
 		<Badge
 			variant="outline"
 			className={className}
-			tabIndex={details ? 0 : undefined}
+			tabIndex={hasDetails ? 0 : undefined}
 		>
 			{label}
 			{replicas && <span className="tabular-nums">{replicas}</span>}
 		</Badge>
 	);
 
-	if (!details) return badge;
+	if (!hasDetails) return badge;
 	return (
 		<TooltipProvider>
 			<Tooltip>
@@ -65,7 +65,19 @@ export function ApplicationRuntimeStatus({
 					sideOffset={6}
 					className="wrap-anywhere"
 				>
-					{details}
+					{status?.error && <div>{status.error}</div>}
+					{status?.checkedAt && (
+						<div>Checked {new Date(status.checkedAt).toLocaleString()}</div>
+					)}
+					{state === "unknown" &&
+						status?.lastSuccessfulAt &&
+						status.lastSuccessfulAt.getTime() !==
+							status.checkedAt?.getTime() && (
+							<div>
+								Last successful check{" "}
+								{new Date(status.lastSuccessfulAt).toLocaleString()}
+							</div>
+						)}
 				</TooltipContent>
 			</Tooltip>
 		</TooltipProvider>

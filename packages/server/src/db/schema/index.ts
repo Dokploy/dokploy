@@ -43,6 +43,7 @@ export * from "./session";
 export * from "./shared";
 export * from "./ssh-key";
 export * from "./sso";
+export * from "./swarm-runtime-snapshot";
 export * from "./tag";
 export * from "./telemetry-provider";
 export * from "./transfer";

@@ -1,4 +1,7 @@
-import { observeSwarmApplications } from "@dokploy/server/services/application-runtime";
+import {
+	getFreshSnapshot,
+	observeSwarmApplications,
+} from "@dokploy/server/services/application-runtime";
 import { summarizeApplicationRuntime } from "@dokploy/server/services/application-runtime-summary";
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,6 +17,39 @@ const app = {
 };
 
 describe("application runtime", () => {
+	it("shares a snapshot for 30 seconds and refreshes it for a newly added application", () => {
+		const now = vi.spyOn(Date, "now").mockReturnValue(at(29).getTime());
+		try {
+			const snapshot = {
+				key: "local",
+				serverId: null,
+				checkedAt: initial,
+				lastSuccessfulAt: initial,
+				statuses: {
+					app: {
+						state: "running" as const,
+						runningReplicas: 1,
+						desiredReplicas: 1,
+						error: null,
+					},
+				},
+			};
+			expect(getFreshSnapshot(snapshot, [app])).toBe(snapshot);
+			expect(
+				getFreshSnapshot(snapshot, [{ applicationId: "new" }]),
+			).toBeUndefined();
+			const failure = { ...snapshot, statuses: null };
+			expect(getFreshSnapshot(failure, [{ applicationId: "new" }])).toBe(
+				failure,
+			);
+			now.mockReturnValue(at(30).getTime());
+			expect(getFreshSnapshot(snapshot, [app])).toBeUndefined();
+			expect(getFreshSnapshot(failure, [app])).toBeUndefined();
+		} finally {
+			now.mockRestore();
+		}
+	});
+
 	it("summarizes known replicas and counts affected and unobserved apps separately", () => {
 		const noCounts = {
 			runningReplicas: null,
