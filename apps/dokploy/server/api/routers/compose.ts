@@ -415,9 +415,12 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			const domains = await findDomainsByComposeId(input.composeId);
-			const composeFile = await withComposePreview(compose, (codePath) =>
-				addDomainToCompose(compose, domains, codePath),
-			);
+			const composeFile =
+				compose.sourceType === "raw"
+					? await addDomainToCompose(compose, domains)
+					: await withComposePreview(compose, (codePath) =>
+							addDomainToCompose(compose, domains, codePath),
+						);
 			return stringify(composeFile, {
 				lineWidth: 1000,
 			});
