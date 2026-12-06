@@ -15,9 +15,9 @@ import {
 } from "@dokploy/server/utils/builders/compose";
 import { randomizeSpecificationFile } from "@dokploy/server/utils/docker/compose";
 import {
-	cloneCompose,
 	loadDockerCompose,
 	loadDockerComposeRemote,
+	withComposePreview,
 } from "@dokploy/server/utils/docker/domain";
 import type { ComposeSpecification } from "@dokploy/server/utils/docker/types";
 import { sendBuildErrorNotifications } from "@dokploy/server/utils/notifications/build-error";
@@ -178,18 +178,17 @@ export const loadServices = async (
 ) => {
 	const compose = await findComposeById(composeId);
 
-	if (type === "fetch") {
-		const command = await cloneCompose(compose);
-		if (compose.serverId) {
-			await execAsyncRemote(compose.serverId, command);
-		} else {
-			await execAsync(command);
-		}
-	}
-
 	let composeData: ComposeSpecification | null;
 
-	if (compose.serverId) {
+	if (type === "fetch") {
+		// Read from a throwaway clone so `code/` (and the `.env` written by the
+		// last deploy) is left alone.
+		composeData = await withComposePreview(compose, (codePath) =>
+			compose.serverId
+				? loadDockerComposeRemote(compose, codePath)
+				: loadDockerCompose(compose, codePath),
+		);
+	} else if (compose.serverId) {
 		composeData = await loadDockerComposeRemote(compose);
 	} else {
 		composeData = await loadDockerCompose(compose);
