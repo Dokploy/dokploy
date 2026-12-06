@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	commands: [] as string[],
 	logDir: "",
+	failDump: false,
 }));
 
 vi.mock("@dokploy/server/constants", async (importOriginal) => ({
@@ -40,6 +41,9 @@ vi.mock("@dokploy/server/utils/notifications/dokploy-backup", () => ({
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
 	execAsync: vi.fn(async (command: string) => {
 		mocks.commands.push(command);
+		if (mocks.failDump && command.includes("pg_dump")) {
+			throw new Error("pg_dump failed");
+		}
 		return {
 			stdout: command.startsWith("docker ps") ? "postgres-container\n" : "",
 			stderr: "",
@@ -84,5 +88,22 @@ describe("web-server backup", () => {
 				true,
 			);
 		}
+	});
+
+	it("removes the dump from the container when pg_dump fails", async () => {
+		mocks.commands = [];
+		mocks.failDump = true;
+
+		await expect(runWebServerBackup(backup("backup-3"))).rejects.toThrow(
+			"pg_dump failed",
+		);
+
+		const dumpPath = mocks.commands
+			.find((c) => c.includes("pg_dump"))
+			?.split(" -f ")[1];
+		expect(dumpPath).toBeDefined();
+		expect(mocks.commands.some((c) => c.endsWith(`rm -f ${dumpPath}`))).toBe(
+			true,
+		);
 	});
 });

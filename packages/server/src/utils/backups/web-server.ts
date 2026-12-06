@@ -79,20 +79,24 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			const postgresContainerId = containerId.trim();
 			const containerDumpPath = `/tmp/${basename(tempDir)}.sql`;
 
-			// First dump the database inside the container
-			const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U dokploy -d dokploy -f ${containerDumpPath}`;
-			writeStream.write(`Running dump command: ${dumpCommand}\n`);
-			await execAsync(dumpCommand);
-
-			// Then copy the file from the container to host
-			const copyCommand = `docker cp ${postgresContainerId}:${containerDumpPath} ${tempDir}/database.sql`;
-			writeStream.write(`Copying database dump: ${copyCommand}\n`);
-			await execAsync(copyCommand);
-
-			// Clean up the temp file in the container
 			const cleanupCommand = `docker exec ${postgresContainerId} rm -f ${containerDumpPath}`;
-			writeStream.write(`Cleaning up temp file: ${cleanupCommand}\n`);
-			await execAsync(cleanupCommand);
+			try {
+				// First dump the database inside the container
+				const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U dokploy -d dokploy -f ${containerDumpPath}`;
+				writeStream.write(`Running dump command: ${dumpCommand}\n`);
+				await execAsync(dumpCommand);
+
+				// Then copy the file from the container to host
+				const copyCommand = `docker cp ${postgresContainerId}:${containerDumpPath} ${tempDir}/database.sql`;
+				writeStream.write(`Copying database dump: ${copyCommand}\n`);
+				await execAsync(copyCommand);
+			} finally {
+				// Clean up the temp file in the container
+				writeStream.write(`Cleaning up temp file: ${cleanupCommand}\n`);
+				await execAsync(cleanupCommand).catch((cleanupError) =>
+					console.error("Failed to remove the database dump:", cleanupError),
+				);
+			}
 
 			// Only .git: code/ can hold compose ./ bind mounts and drop uploads.
 			await execAsync(
