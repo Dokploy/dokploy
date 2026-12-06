@@ -1414,8 +1414,10 @@ function EnvironmentPage() {
 																		<CardTitle className="flex items-center justify-between">
 																			<div className="flex flex-row items-center gap-2 justify-between w-full min-w-0">
 																				<div className="flex flex-col gap-2 min-w-0 flex-1">
-																					<span className="text-base flex items-center gap-2 font-medium leading-none flex-wrap break-words">
-																						{service.name}
+																					<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-medium leading-tight">
+																						<span className="min-w-0 wrap-anywhere">
+																							{service.name}
+																						</span>
 																						{showRuntime &&
 																							!isReadingRuntime &&
 																							service.type ===
