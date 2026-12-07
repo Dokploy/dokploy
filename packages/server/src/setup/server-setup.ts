@@ -802,10 +802,6 @@ export const createTraefikInstance = () => {
 	return command;
 };
 
-// Docker never retries a failed start of dokploy-traefik: at boot before swarm
-// has created dokploy-network (#5960), or after a crash when the network has no
-// free address (#5901). Only a failed start leaves a start error, so the unit
-// skips a Traefik stopped on purpose, and the timer runs it every minute.
 export const enableTraefikBootStart = () => `
 	if [ -d /run/systemd/system ]; then
 		$SUDO_CMD tee /etc/systemd/system/dokploy-traefik.service > /dev/null <<'EOF'
@@ -816,7 +812,7 @@ Requisite=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'for i in $$(seq 1 90); do if docker network inspect dokploy-network >/dev/null 2>&1; then [ -z "$$(docker inspect -f "{{.State.Error}}" dokploy-traefik 2>/dev/null)" ] && exit 0; docker start dokploy-traefik >/dev/null 2>&1 && exit 0; fi; sleep 2; done; exit 1'
+ExecStart=/bin/sh -c 'for i in $$(seq 1 90); do [ -z "$$(docker inspect -f "{{.State.Error}}" dokploy-traefik 2>/dev/null)" ] && exit 0; docker start dokploy-traefik >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
 
 [Install]
 WantedBy=multi-user.target
