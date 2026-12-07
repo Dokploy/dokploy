@@ -225,8 +225,8 @@ export const ServerStep = ({ onNext, plainTitle }: Props) => {
 				<div className="flex flex-col gap-4 max-w-sm">
 					{canCreateMoreServers === false && (
 						<AlertBlock type="warning">
-							You'll need a plan or trial before connecting a server — go back
-							to the "Pick a plan" step.
+							You'll need a plan before connecting a server — go back to the
+							"Pick a plan" step.
 						</AlertBlock>
 					)}
 					<div className="flex flex-col gap-2 rounded-lg border p-3">

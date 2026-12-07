@@ -4,12 +4,12 @@ import {
 	AlertTriangle,
 	Bell,
 	CheckIcon,
-	Clock,
 	CreditCard,
 	FileText,
 	Loader2,
 	MinusIcon,
 	PlusIcon,
+	Server,
 	ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
@@ -84,6 +84,11 @@ const navigationItems = [
 		icon: CreditCard,
 	},
 	{
+		name: "Cloud Servers",
+		href: "/dashboard/settings/cloud-servers",
+		icon: Server,
+	},
+	{
 		name: "Invoices",
 		href: "/dashboard/settings/invoices",
 		icon: FileText,
@@ -105,68 +110,7 @@ export const ShowBilling = () => {
 		api.stripe.upgradeSubscription.useMutation();
 	const { mutateAsync: updateInvoiceNotifications } =
 		api.stripe.updateInvoiceNotifications.useMutation();
-	const { mutateAsync: startFreeTrial } =
-		api.stripe.startFreeTrial.useMutation();
 	const utils = api.useUtils();
-	const [trialTier, setTrialTier] = useState<"hobby" | "startup" | null>(null);
-	const [switchingTrial, setSwitchingTrial] = useState(false);
-
-	const handleSwitchTrialPlan = async (
-		tier: "hobby" | "startup",
-		isAnnualPlan: boolean,
-		label?: string,
-	) => {
-		const planName =
-			label ??
-			`${tier === "startup" ? "Startup" : "Hobby"} ${isAnnualPlan ? "annual" : "monthly"}`;
-
-		const switchPlan = async () => {
-			await upgradeSubscription({
-				tier,
-				serverQuantity: tier === "startup" ? STARTUP_SERVERS_INCLUDED : 1,
-				isAnnual: isAnnualPlan,
-			});
-			await new Promise((resolve) => setTimeout(resolve, 3000));
-			await Promise.all([
-				utils.stripe.getBillingStatus.invalidate(),
-				utils.stripe.getProducts.invalidate(),
-				utils.user.get.invalidate(),
-				utils.server.count.invalidate(),
-			]);
-		};
-
-		setSwitchingTrial(true);
-		await toast
-			.promise(switchPlan(), {
-				loading: `Switching to ${planName}...`,
-				success: `Your trial is now on ${planName}`,
-				error: (error) =>
-					error instanceof Error ? error.message : "Error switching plan",
-			})
-			.unwrap()
-			.catch(() => undefined);
-		setSwitchingTrial(false);
-	};
-
-	const handleStartTrial = async (tier: "hobby" | "startup") => {
-		setTrialTier(tier);
-		try {
-			await startFreeTrial({ tier });
-			await Promise.all([
-				utils.stripe.getBillingStatus.invalidate(),
-				utils.stripe.getProducts.invalidate(),
-				utils.user.get.invalidate(),
-			]);
-			toast.success("Your 7-day trial has started");
-		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Error starting trial",
-			);
-		} finally {
-			setTrialTier(null);
-		}
-	};
-
 	const [hobbyServerQuantity, setHobbyServerQuantity] = useState(1);
 	const [startupServerQuantity, setStartupServerQuantity] = useState(
 		STARTUP_SERVERS_INCLUDED,
@@ -220,13 +164,6 @@ export const ShowBilling = () => {
 	});
 
 	const isEnterpriseCloud = admin?.user.isEnterpriseCloud ?? false;
-	const canStartTrial =
-		!isEnterpriseCloud &&
-		!!billingStatus &&
-		!billingStatus.plan &&
-		!billingStatus.isOnTrial &&
-		!billingStatus.hasUsedTrial;
-	/** Checkout would create a second subscription alongside a running trial. */
 	const canSubscribe =
 		!isEnterpriseCloud &&
 		(data?.subscriptions?.length ?? 0) === 0 &&
@@ -325,113 +262,43 @@ export const ShowBilling = () => {
 						</nav>
 
 						<div className="flex flex-col gap-4 w-full mt-6">
-							{!isEnterpriseCloud &&
-								billingStatus &&
-								(billingStatus.plan || billingStatus.isOnTrial) && (
-									<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 max-w-2xl">
-										<div className="flex items-center gap-3">
-											{billingStatus.isOnTrial ? (
-												<Clock className="h-5 w-5 text-primary shrink-0" />
-											) : (
-												<CreditCard className="h-5 w-5 text-primary shrink-0" />
-											)}
-											<div className="flex flex-col">
-												<div className="flex items-center gap-2">
-													<span className="text-sm font-medium">
-														{billingStatus.isOnTrial
-															? "Free trial"
-															: "Current plan"}
-													</span>
-													<Badge className="capitalize" variant="secondary">
-														{billingStatus.plan ?? "Trial"}
-													</Badge>
-													{billingStatus.plan && (
-														<Badge variant="outline">
-															{billingStatus.isAnnual ? "Annual" : "Monthly"}
-														</Badge>
-													)}
-												</div>
-												<span className="text-sm text-muted-foreground">
-													{billingStatus.isOnTrial
-														? `${billingStatus.trialDaysRemaining} day${billingStatus.trialDaysRemaining === 1 ? "" : "s"} left${
-																billingStatus.trialEndsAt
-																	? ` · ends ${new Date(billingStatus.trialEndsAt).toLocaleDateString()}`
-																	: ""
-															}${
-																billingStatus.hasPaymentMethod
-																	? " · billing starts automatically"
-																	: " · add a card to keep your servers"
-															}`
-														: "You're subscribed and billed automatically."}
+							{!isEnterpriseCloud && billingStatus && billingStatus.plan && (
+								<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 max-w-2xl">
+									<div className="flex items-center gap-3">
+										<CreditCard className="h-5 w-5 text-primary shrink-0" />
+										<div className="flex flex-col">
+											<div className="flex items-center gap-2">
+												<span className="text-sm font-medium">
+													Current plan
 												</span>
+												<Badge className="capitalize" variant="secondary">
+													{billingStatus.plan}
+												</Badge>
+												<Badge variant="outline">
+													{billingStatus.isAnnual ? "Annual" : "Monthly"}
+												</Badge>
 											</div>
+											<span className="text-sm text-muted-foreground">
+												You're subscribed and billed automatically.
+											</span>
 										</div>
-										{admin?.user.stripeCustomerId && (
-											<div className="flex flex-wrap items-center gap-2">
-												{billingStatus.isOnTrial &&
-													useNewPricing &&
-													billingStatus.plan &&
-													billingStatus.plan !== "legacy" && (
-														<>
-															<Button
-																size="sm"
-																variant="outline"
-																isLoading={switchingTrial}
-																onClick={() =>
-																	handleSwitchTrialPlan(
-																		billingStatus.plan === "startup"
-																			? "hobby"
-																			: "startup",
-																		billingStatus.isAnnual,
-																	)
-																}
-															>
-																{billingStatus.plan === "startup"
-																	? "Switch to Hobby"
-																	: "Switch to Startup"}
-															</Button>
-															<Button
-																size="sm"
-																variant="outline"
-																isLoading={switchingTrial}
-																onClick={() =>
-																	handleSwitchTrialPlan(
-																		billingStatus.plan as "hobby" | "startup",
-																		!billingStatus.isAnnual,
-																		billingStatus.isAnnual
-																			? "monthly billing"
-																			: "annual billing",
-																	)
-																}
-															>
-																{billingStatus.isAnnual
-																	? "Switch to monthly"
-																	: "Switch to annual"}
-															</Button>
-														</>
-													)}
-												<Button
-													size="sm"
-													variant={
-														billingStatus.isOnTrial &&
-														!billingStatus.hasPaymentMethod
-															? "default"
-															: "secondary"
-													}
-													onClick={async () => {
-														const session = await createCustomerPortalSession();
-														window.open(session.url);
-													}}
-												>
-													{billingStatus.isOnTrial &&
-													!billingStatus.hasPaymentMethod
-														? "Add payment method"
-														: "Manage Subscription"}
-												</Button>
-											</div>
-										)}
 									</div>
-								)}
+									{admin?.user.stripeCustomerId && (
+										<div className="flex flex-wrap items-center gap-2">
+											<Button
+												size="sm"
+												variant="secondary"
+												onClick={async () => {
+													const session = await createCustomerPortalSession();
+													window.open(session.url);
+												}}
+											>
+												Manage Subscription
+											</Button>
+										</div>
+									)}
+								</div>
+							)}
 							{!isEnterpriseCloud &&
 								billingStatus?.hasPaymentIssue &&
 								admin?.user.stripeCustomerId && (
@@ -459,19 +326,6 @@ export const ShowBilling = () => {
 										</Button>
 									</div>
 								)}
-							{canStartTrial && (
-								<div className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 max-w-2xl">
-									<Clock className="h-5 w-5 text-primary shrink-0" />
-									<div className="flex flex-col">
-										<span className="text-sm font-medium">
-											7-day free trial on any plan
-										</span>
-										<span className="text-sm text-muted-foreground">
-											No credit card required — pick Hobby or Startup below.
-										</span>
-									</div>
-								</div>
-							)}
 							{(admin?.user.stripeSubscriptionId || isEnterpriseCloud) && (
 								<div className="space-y-2 flex flex-col">
 									<h3 className="text-lg font-medium">Servers Plan</h3>
@@ -1091,20 +945,9 @@ export const ShowBilling = () => {
 													</div>
 												)}
 												<div className="flex flex-col gap-2 w-full">
-													{canStartTrial && (
-														<Button
-															className="w-full"
-															isLoading={trialTier === "hobby"}
-															disabled={trialTier !== null}
-															onClick={() => handleStartTrial("hobby")}
-														>
-															Start 7-day free trial
-														</Button>
-													)}
 													{canSubscribe && (
 														<Button
 															className="w-full"
-															variant={canStartTrial ? "outline" : "default"}
 															onClick={() =>
 																handleCheckout("hobby", data!.hobbyProductId!)
 															}
@@ -1235,20 +1078,9 @@ export const ShowBilling = () => {
 													</div>
 												)}
 												<div className="flex flex-col gap-2 w-full">
-													{canStartTrial && (
-														<Button
-															className="w-full"
-															isLoading={trialTier === "startup"}
-															disabled={trialTier !== null}
-															onClick={() => handleStartTrial("startup")}
-														>
-															Start 7-day free trial
-														</Button>
-													)}
 													{canSubscribe && (
 														<Button
 															className="w-full"
-															variant={canStartTrial ? "outline" : "default"}
 															onClick={() =>
 																handleCheckout(
 																	"startup",

@@ -17,7 +17,7 @@ import { quote } from "shell-quote";
 import { sendDokployBackupNotifications } from "../notifications/dokploy-backup";
 import { execAsync } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
-import { getBackupFileName, getS3Credentials, normalizeS3Path } from "./utils";
+import { getBackupFileName, getBackupFolder, getS3Credentials } from "./utils";
 
 function formatBytes(bytes?: number) {
 	if (bytes === undefined) return "Unknown size";
@@ -50,7 +50,7 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			"zip",
 			"webserver-backup",
 		);
-		const s3Path = `:s3:${destination.bucket}/${backup.appName}/${normalizeS3Path(backup.prefix)}${backupFileName}`;
+		const s3Path = `:s3:${destination.bucket}/${getBackupFolder(backup)}${backupFileName}`;
 
 		try {
 			await execAsync(`mkdir -p ${tempDir}/filesystem`);

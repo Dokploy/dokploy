@@ -97,6 +97,11 @@ export interface EndpointSpecSwarm {
 	Ports?: EndpointPortConfigSwarm[] | undefined;
 }
 
+export interface LogDriverSwarm {
+	Name?: string | undefined;
+	Options?: { [key: string]: string } | undefined;
+}
+
 export interface UlimitSwarm {
 	Name: string;
 	Soft: number;
@@ -206,6 +211,13 @@ export const EndpointSpecSwarmSchema = z
 	.object({
 		Mode: z.string().optional(),
 		Ports: z.array(EndpointPortConfigSwarmSchema).optional(),
+	})
+	.strict();
+
+export const LogDriverSwarmSchema = z
+	.object({
+		Name: z.string().optional(),
+		Options: z.record(z.string(), z.string()).optional(),
 	})
 	.strict();
 

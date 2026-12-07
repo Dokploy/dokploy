@@ -6,6 +6,7 @@ export * from "./autoscaling";
 export * from "./backups";
 export * from "./bitbucket";
 export * from "./certificate";
+export * from "./cloud-server";
 export * from "./cluster";
 export * from "./compose";
 export * from "./compose-service-scaling";

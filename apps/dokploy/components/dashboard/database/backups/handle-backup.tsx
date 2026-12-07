@@ -628,8 +628,8 @@ export const HandleBackup = ({
 												<Input placeholder={"dokploy/"} {...field} />
 											</FormControl>
 											<FormDescription>
-												Use if you want to back up in a specific path of your
-												destination/bucket
+												Path in your bucket where backups are stored. Each
+												service gets its own folder inside it.
 											</FormDescription>
 
 											<FormMessage />
@@ -648,12 +648,11 @@ export const HandleBackup = ({
 												<Input placeholder={"my-backup"} {...field} />
 											</FormControl>
 											<FormDescription>
-												Optional. Prepended to the automatically generated
+												Optional. Added before the automatically generated
 												timestamp, e.g.
-												"my-backup-2026-08-03T20-58-22-123Z.sql.gz". Only
+												"...-my-backup-2026-08-03T20-58-22-123Z.sql.gz". Only
 												letters, numbers, dots, hyphens and underscores are
-												allowed. "Keep the latest" counts every backup in the
-												same destination folder, regardless of its custom name.
+												allowed.
 											</FormDescription>
 											<FormMessage />
 										</FormItem>

@@ -203,6 +203,14 @@ export const writeSnapshotReplicas = async (
 	if (!service) return;
 	delete service.scale;
 	service.deploy = { ...service.deploy, replicas };
+	await writeSnapshotSpec(compose, snapshot);
+};
+
+/** Writes the snapshot's spec, which the caller has already changed in memory. */
+export const writeSnapshotSpec = async (
+	compose: SnapshotCompose,
+	snapshot: ComposeSnapshot,
+) => {
 	const yaml = stringify(snapshot.spec, { lineWidth: 1000 });
 	const target = snapshot.files.compose;
 	if (!compose.serverId) {

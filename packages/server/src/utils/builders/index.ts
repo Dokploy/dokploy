@@ -11,13 +11,21 @@ import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { canRunBlueGreen, rolloutBlueGreen } from "../docker/blue-green";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import { withDefaultEndpointMode } from "../docker/endpoint-mode";
-import { createOrUpdateSwarmService } from "../docker/swarm-service";
+import {
+	createOrUpdateSwarmService,
+	type ServiceInspectInfo,
+} from "../docker/swarm-service";
+import {
+	getSwarmServiceUpdateTimeoutMs,
+	waitForSwarmServiceUpdate,
+} from "../docker/swarm-update";
 import {
 	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
 	generateServiceMode,
+	generateShmMount,
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
 } from "../docker/utils";
@@ -133,6 +141,7 @@ export const mechanizeDockerContainer = async (
 		memoryLimit,
 		memoryReservation,
 		cpuReservation,
+		shmSize,
 		command,
 		args,
 		ports,
@@ -159,6 +168,7 @@ export const mechanizeDockerContainer = async (
 		StopGracePeriod,
 		EndpointSpec,
 		Ulimits,
+		LogDriver,
 	} = generateConfigContainer(application);
 	const resolveMode = async () =>
 		generateServiceMode(
@@ -186,7 +196,16 @@ export const mechanizeDockerContainer = async (
 				HealthCheck,
 				Image: image,
 				Env: envVariables,
-				Mounts: [...volumesMount, ...bindsMount, ...filesMount],
+				Mounts: [
+					...volumesMount,
+					...bindsMount,
+					...filesMount,
+					...generateShmMount(shmSize, [
+						...volumesMount,
+						...bindsMount,
+						...filesMount,
+					]),
+				],
 				...(StopGracePeriod !== null &&
 					StopGracePeriod !== undefined && { StopGracePeriod }),
 				...(command && {
@@ -210,6 +229,7 @@ export const mechanizeDockerContainer = async (
 					}),
 				},
 			},
+			...(LogDriver && { LogDriver }),
 			Networks: resolvedNetworks,
 			RestartPolicy,
 			Placement,
@@ -234,7 +254,11 @@ export const mechanizeDockerContainer = async (
 		UpdateConfig,
 	};
 
-	let forceUpdate = 0;
+	const run = {
+		inspect: null as ServiceInspectInfo | null,
+		forceUpdate: 0,
+		hadRunningTasks: false,
+	};
 	const updateService = () =>
 		createOrUpdateSwarmService({
 			docker,
@@ -244,7 +268,17 @@ export const mechanizeDockerContainer = async (
 					? docker.createService(authConfig, settings)
 					: docker.createService(settings),
 			update: async (service, inspect) => {
-				forceUpdate = (inspect.Spec?.TaskTemplate?.ForceUpdate ?? 0) + 1;
+				run.inspect = inspect;
+				run.forceUpdate = Number(inspect.Spec?.TaskTemplate?.ForceUpdate ?? 0) + 1;
+				run.hadRunningTasks = await docker
+					.listTasks({
+						filters: JSON.stringify({
+							service: [appName],
+							"desired-state": ["running"],
+						}),
+					})
+					.then((tasks) => tasks.length > 0)
+					.catch(() => true);
 				return service.update({
 					version: Number.parseInt(String(inspect.Version.Index)),
 					...settings,
@@ -255,7 +289,7 @@ export const mechanizeDockerContainer = async (
 					Labels: inspect.Spec?.Labels ?? {},
 					TaskTemplate: {
 						...settings.TaskTemplate,
-						ForceUpdate: forceUpdate,
+						ForceUpdate: run.forceUpdate,
 					},
 				});
 			},
@@ -297,7 +331,7 @@ export const mechanizeDockerContainer = async (
 			}),
 		});
 		const newTasks = tasks.filter(
-			(task) => (task.Spec?.ForceUpdate ?? 0) === forceUpdate,
+			(task) => (task.Spec?.ForceUpdate ?? 0) === run.forceUpdate,
 		);
 		const unscheduled = newTasks.find(
 			(task) => task.Status?.State === "pending" && task.Status?.Err,
@@ -312,9 +346,32 @@ export const mechanizeDockerContainer = async (
 			newTasks.every(
 				(task) => !["new", "allocated", "pending"].includes(task.Status?.State),
 			);
-		if (scheduled) return;
+		if (scheduled) break;
 		await sleep(300);
 	}
+
+	const { inspect } = run;
+	if (
+		!inspect ||
+		!run.hadRunningTasks ||
+		settings.Mode?.ReplicatedJob ||
+		settings.Mode?.GlobalJob
+	) {
+		return;
+	}
+
+	await waitForSwarmServiceUpdate(docker, docker.getService(appName), {
+		expectedForceUpdate: run.forceUpdate,
+		previousVersion: Number(inspect.Version.Index),
+		timeoutMs: getSwarmServiceUpdateTimeoutMs({
+			replicas:
+				settings.Mode?.Replicated?.Replicas ??
+				inspect.ServiceStatus?.DesiredTasks ??
+				1,
+			rollbackConfig: settings.RollbackConfig,
+			updateConfig: settings.UpdateConfig,
+		}),
+	});
 };
 
 const getImageName = async (application: ApplicationNested) => {

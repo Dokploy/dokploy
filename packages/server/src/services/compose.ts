@@ -51,12 +51,17 @@ import {
 } from "./deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import { validUniqueServerAppName } from "./project";
-import { findComposeReplicaOverrides } from "./scaling/compose-overrides";
+import { loginOrganizationRegistries } from "./registry";
+import {
+	applyReplicaOverrides,
+	findComposeReplicaOverrides,
+} from "./scaling/compose-overrides";
 import {
 	composeSnapshotArgs,
 	readComposeSnapshot,
 	runDockerCli,
 	writeSnapshotReplicas,
+	writeSnapshotSpec,
 } from "./scaling/compose-snapshot";
 import { invalidateComposeScalingStatus } from "./scaling/compose-status";
 import { scaleService } from "./scaling/scale-service";
@@ -315,6 +320,11 @@ export const deployCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(
 			entity,
@@ -434,6 +444,11 @@ export const rebuildCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(
 			compose,
@@ -535,15 +550,26 @@ export const startCompose = async (composeId: string) => {
 		// have been re-cloned raw by a preview.
 		if (snapshot) {
 			// A count saved while the compose was stopped only reached the database.
-			for (const override of await findComposeReplicaOverrides(composeId)) {
-				if (override.replicas === null) continue;
-				await writeSnapshotReplicas(
-					compose,
-					snapshot,
-					override.serviceName,
-					override.replicas,
-				);
-			}
+			// Deploy skips a count the file cannot take (for example after a
+			// `container_name` was added), and so must Start.
+			const saved = (await findComposeReplicaOverrides(composeId)).filter(
+				(override) => override.replicas !== null,
+			);
+			const before = new Map(
+				saved.map(({ serviceName }) => [
+					serviceName,
+					snapshot.spec.services?.[serviceName]?.deploy?.replicas,
+				]),
+			);
+			const changed = applyReplicaOverrides(
+				snapshot.spec,
+				saved,
+				"docker-compose",
+			).some(
+				(outcome) =>
+					outcome.applied && outcome.replicas !== before.get(outcome.serviceName),
+			);
+			if (changed) await writeSnapshotSpec(compose, snapshot);
 			await runDockerCli(compose, snapshot, [
 				...composeSnapshotArgs(compose, snapshot),
 				"up",
@@ -680,7 +706,8 @@ export const stopCompose = async (composeId: string) => {
 					`Scaling stack ${compose.appName} to 0 through the API failed, falling back to the CLI:`,
 					error,
 				);
-				const scaleCommand = `services=$(docker service ls --filter "label=com.docker.stack.namespace=${compose.appName}" --filter "mode=replicated" --format '{{.Name}}=0')\nif [ -n "$services" ]; then\n  docker service scale -d $services\nfi\nglobals=$(docker service ls --filter "label=com.docker.stack.namespace=${compose.appName}" --filter "mode=global" -q)\nif [ -n "$globals" ]; then\n  docker service rm $globals\nfi`;
+				const scaleCommand = `set -e
+services=$(docker service ls --filter "label=com.docker.stack.namespace=${compose.appName}" --filter "mode=replicated" --format '{{.Name}}=0')\nif [ -n "$services" ]; then\n  docker service scale -d $services\nfi\nglobals=$(docker service ls --filter "label=com.docker.stack.namespace=${compose.appName}" --filter "mode=global" -q)\nif [ -n "$globals" ]; then\n  docker service rm $globals\nfi`;
 				if (compose.serverId) {
 					await execAsyncRemote(compose.serverId, scaleCommand);
 				} else {

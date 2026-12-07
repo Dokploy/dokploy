@@ -4,6 +4,7 @@ import {
 	readComposeSnapshot,
 	runDockerCli,
 	writeSnapshotReplicas,
+	writeSnapshotSpec,
 } from "@dokploy/server/services/scaling/compose-snapshot";
 import { scaleService } from "@dokploy/server/services/scaling/scale-service";
 import { getScalingDocker } from "@dokploy/server/services/scaling/status";
@@ -56,6 +57,7 @@ vi.mock(
 		readComposeSnapshot: vi.fn(),
 		runDockerCli: vi.fn(),
 		writeSnapshotReplicas: vi.fn(),
+		writeSnapshotSpec: vi.fn(),
 	}),
 );
 
@@ -168,9 +170,9 @@ describe("startCompose", () => {
 		expect(execAsync).not.toHaveBeenCalled();
 	});
 
-	it("applies a count saved while stopped to the snapshot before starting", async () => {
-		const snapshot = {
-			spec: parse("services:\n  web:\n    image: nginx\n"),
+	describe("replica counts saved while stopped", () => {
+		const snapshotOf = (yaml: string) => ({
+			spec: parse(yaml),
 			composeType: "docker-compose" as const,
 			projectDirectory: "/code",
 			files: {
@@ -178,26 +180,70 @@ describe("startCompose", () => {
 				compose: "/snap/compose.yml",
 				env: "/snap/compose.env",
 			},
-		};
-		vi.mocked(readComposeSnapshot).mockResolvedValue(snapshot);
-		vi.mocked(db.query.composeServiceScaling.findMany).mockResolvedValueOnce([
-			{ serviceName: "web", replicas: 4, placement: null },
-			{ serviceName: "api", replicas: null, placement: null },
-		] as never);
-		vi.mocked(writeSnapshotReplicas).mockClear();
+		});
+		const saved = (replicas: number | null) =>
+			vi.mocked(db.query.composeServiceScaling.findMany).mockResolvedValueOnce([
+				{ serviceName: "web", replicas, placement: null },
+			] as never);
 
-		await startCompose("compose-1");
+		beforeEach(() => {
+			vi.mocked(writeSnapshotSpec).mockClear();
+		});
 
-		expect(writeSnapshotReplicas).toHaveBeenCalledTimes(1);
-		expect(writeSnapshotReplicas).toHaveBeenCalledWith(
-			expect.objectContaining({ appName: "shop" }),
-			snapshot,
-			"web",
-			4,
-		);
-		const written = vi.mocked(writeSnapshotReplicas).mock.invocationCallOrder[0] ?? 0;
-		const started = vi.mocked(runDockerCli).mock.invocationCallOrder[0] ?? 0;
-		expect(written).toBeLessThan(started);
+		it("applies the count to the snapshot once, before starting", async () => {
+			const snapshot = snapshotOf("services:\n  web:\n    image: nginx\n");
+			vi.mocked(readComposeSnapshot).mockResolvedValue(snapshot);
+			saved(4);
+
+			await startCompose("compose-1");
+
+			expect(snapshot.spec.services.web.deploy.replicas).toBe(4);
+			expect(writeSnapshotSpec).toHaveBeenCalledTimes(1);
+			expect(writeSnapshotSpec).toHaveBeenCalledWith(
+				expect.objectContaining({ appName: "shop" }),
+				snapshot,
+			);
+			const written =
+				vi.mocked(writeSnapshotSpec).mock.invocationCallOrder[0] ?? 0;
+			const started = vi.mocked(runDockerCli).mock.invocationCallOrder[0] ?? 0;
+			expect(written).toBeLessThan(started);
+		});
+
+		it("skips a count the file can no longer take, as a deploy does", async () => {
+			const snapshot = snapshotOf(
+				"services:\n  web:\n    image: nginx\n    container_name: shop-web\n",
+			);
+			vi.mocked(readComposeSnapshot).mockResolvedValue(snapshot);
+			saved(3);
+
+			await startCompose("compose-1");
+
+			expect(snapshot.spec.services.web.deploy).toBeUndefined();
+			expect(writeSnapshotSpec).not.toHaveBeenCalled();
+			expect(runDockerCli).toHaveBeenCalled();
+		});
+
+		it("writes nothing when the file already has the saved count", async () => {
+			const snapshot = snapshotOf(
+				"services:\n  web:\n    image: nginx\n    deploy:\n      replicas: 4\n",
+			);
+			vi.mocked(readComposeSnapshot).mockResolvedValue(snapshot);
+			saved(4);
+
+			await startCompose("compose-1");
+
+			expect(writeSnapshotSpec).not.toHaveBeenCalled();
+		});
+
+		it("ignores an override that only holds a placement", async () => {
+			const snapshot = snapshotOf("services:\n  web:\n    image: nginx\n");
+			vi.mocked(readComposeSnapshot).mockResolvedValue(snapshot);
+			saved(null);
+
+			await startCompose("compose-1");
+
+			expect(writeSnapshotSpec).not.toHaveBeenCalled();
+		});
 	});
 
 	it("deploys a stopped stack again from its snapshot, from the deployed file's folder", async () => {
@@ -371,6 +417,7 @@ describe("stopCompose", () => {
 		const command = vi.mocked(execAsync).mock.calls[0]?.[0] ?? "";
 		expect(command).toContain("docker service rm");
 		expect(command).toContain('"mode=global"');
+		expect(command.startsWith("set -e\n")).toBe(true);
 	});
 
 	it("stops a stack by scaling replicated services to 0 instead of calling docker stack rm", async () => {

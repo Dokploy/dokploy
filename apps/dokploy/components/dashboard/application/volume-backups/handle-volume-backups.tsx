@@ -557,10 +557,11 @@ export const HandleVolumeBackups = ({
 								<FormItem>
 									<FormLabel>Backup Prefix</FormLabel>
 									<FormControl>
-										<Input placeholder="backup-" {...field} />
+										<Input placeholder="dokploy/" {...field} />
 									</FormControl>
 									<FormDescription>
-										Prefix for backup files (optional)
+										Path in your bucket where backups are stored. Each service
+										gets its own folder inside it.
 									</FormDescription>
 									<FormMessage />
 								</FormItem>

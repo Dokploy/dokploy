@@ -1,6 +1,7 @@
 import { db } from "@dokploy/server/db";
 import {
 	deleteOrganization,
+	findCloudServersByOrg,
 	hasValidLicense,
 	IS_CLOUD,
 	sendInvitationEmail,
@@ -344,6 +345,13 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			if ((await findCloudServersByOrg(input.organizationId)).length > 0) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Delete the cloud servers of this organization first",
+				});
+			}
+
 			const result = await deleteOrganization(input.organizationId);
 
 			await audit(ctx, {
@@ -474,10 +482,10 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			// No resourceId: the invitation id is the sign-up token.
 			await audit(ctx, {
 				action: "create",
 				resourceType: "organization",
-				resourceId: created?.id,
 				resourceName: email,
 				metadata: { type: "inviteMember", role: input.role },
 			});
@@ -520,7 +528,6 @@ export const organizationRouter = createTRPCRouter({
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "organization",
-				resourceId: input.invitationId,
 				resourceName: invitationResult.email,
 				metadata: { type: "removeInvitation" },
 			});
