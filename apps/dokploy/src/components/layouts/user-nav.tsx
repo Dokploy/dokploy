@@ -92,6 +92,14 @@ export const UserNav = () => {
 					>
 						Projects
 					</DropdownMenuItem>
+					<DropdownMenuItem
+						className="cursor-pointer"
+						onClick={() => {
+							navigate({ to: "/v2/projects" });
+						}}
+					>
+						Try the new design
+					</DropdownMenuItem>
 					{!isCloud ? (
 						<>
 							{permissions?.monitoring.read && permissions?.docker.read && (

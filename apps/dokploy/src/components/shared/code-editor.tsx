@@ -178,7 +178,8 @@ export const CodeEditor = ({
 	completionSource,
 	...props
 }: Props) => {
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme: theme, forcedTheme } = useTheme();
+	const resolvedTheme = forcedTheme ?? theme;
 	return (
 		<div className={cn("overflow-auto", wrapperClassName)}>
 			<CodeMirror

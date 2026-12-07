@@ -16,7 +16,8 @@ interface Props {
 
 export const Terminal: React.FC<Props> = ({ id, serverId }) => {
 	const termRef = useRef<HTMLDivElement>(null);
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme: theme, forcedTheme } = useTheme();
+	const resolvedTheme = forcedTheme ?? theme;
 	useEffect(() => {
 		let cancelled = false;
 		let term: XTerm | null = null;

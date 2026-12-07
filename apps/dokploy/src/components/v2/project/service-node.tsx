@@ -1,0 +1,120 @@
+import { GlobeIcon } from "lucide-react";
+import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
+import {
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuLabel,
+	ContextMenuSeparator,
+	ContextMenuTrigger,
+} from "~/components/ui/context-menu";
+import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
+import { ServiceBadge } from "./service-badge";
+import { ServiceStatus } from "./service-status";
+import type { CanvasService } from "./services";
+
+interface Props {
+	service: CanvasService;
+	selected: boolean;
+	dimmed: boolean;
+	canDeploy: boolean;
+	onOpen: (tab?: string) => void;
+	onAction: (action: "deploy" | "start" | "stop") => void;
+}
+
+export const ServiceNode = ({
+	service,
+	selected,
+	dimmed,
+	canDeploy,
+	onOpen,
+	onAction,
+}: Props) => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canReadDomains = !!permissions?.domain.read;
+	const { data: appDomains } = api.domain.byApplicationId.useQuery(
+		{ applicationId: service.id },
+		{ enabled: canReadDomains && service.type === "application" },
+	);
+	const { data: composeDomains } = api.domain.byComposeId.useQuery(
+		{ composeId: service.id },
+		{ enabled: canReadDomains && service.type === "compose" },
+	);
+	const domain = (appDomains ?? composeDomains)?.[0]?.host;
+	const kind = SERVICE_TYPE_OPTIONS.find(
+		(o) => o.value === service.type,
+	)?.label;
+
+	return (
+		<ContextMenu>
+			<ContextMenuTrigger asChild>
+				<button
+					type="button"
+					aria-pressed={selected}
+					onClick={() => onOpen()}
+					className={cn(
+						"flex w-[220px] flex-col gap-3 border border-white/12 bg-v2-surface p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-white/30",
+						selected &&
+							"border-v2-text shadow-[0_0_0_4px_rgba(255,255,255,0.07)] hover:border-v2-text",
+						dimmed && "opacity-40",
+					)}
+				>
+					<span className="flex items-center gap-2.5">
+						<ServiceBadge service={service} />
+						<span className="flex min-w-0 flex-col gap-0.5">
+							<span className="truncate text-sm font-semibold">
+								{service.name}
+							</span>
+							<span className="text-xs text-v2-muted">{kind}</span>
+						</span>
+					</span>
+					<ServiceStatus
+						status={service.status}
+						className="text-xs text-v2-text-2"
+					/>
+					{domain && (
+						<span className="flex items-center gap-1.5 truncate border-t border-v2-line pt-2.5 font-mono-v2 text-[11px] text-v2-muted">
+							<GlobeIcon className="size-3 flex-none" />
+							<span className="truncate">{domain}</span>
+						</span>
+					)}
+				</button>
+			</ContextMenuTrigger>
+			<ContextMenuContent className="w-56">
+				<ContextMenuLabel className="v2-label">{service.name}</ContextMenuLabel>
+				<ContextMenuSeparator />
+				{canDeploy && (
+					<ContextMenuItem onSelect={() => onAction("deploy")}>
+						Deploy
+					</ContextMenuItem>
+				)}
+				{canDeploy && (
+					<ContextMenuItem onSelect={() => onAction("start")}>
+						Start
+					</ContextMenuItem>
+				)}
+				<ContextMenuItem onSelect={() => onOpen("logs")}>
+					View logs
+				</ContextMenuItem>
+				<ContextMenuItem onSelect={() => onOpen("environment")}>
+					Variables
+				</ContextMenuItem>
+				<ContextMenuItem onSelect={() => onOpen("general")}>
+					Open expanded
+				</ContextMenuItem>
+				{canDeploy && (
+					<>
+						<ContextMenuSeparator />
+						<ContextMenuItem
+							variant="destructive"
+							onSelect={() => onAction("stop")}
+						>
+							Stop
+						</ContextMenuItem>
+					</>
+				)}
+			</ContextMenuContent>
+		</ContextMenu>
+	);
+};

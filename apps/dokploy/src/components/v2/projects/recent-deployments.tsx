@@ -1,0 +1,141 @@
+import { Link } from "@tanstack/react-router";
+import { formatDistanceToNow } from "date-fns";
+import { api } from "~/utils/api";
+import { StatusDot } from "./status-dot";
+
+const LIMIT = 5;
+
+const DEPLOYMENT_LABEL: Record<string, string> = {
+	running: "Building",
+	done: "Done",
+	error: "Failed",
+	cancelled: "Cancelled",
+};
+
+const TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
+const TD = "border-b border-v2-hover px-[18px] py-[13px]";
+
+const formatDuration = (start: string | null, end: string | null) => {
+	if (!start) return "—";
+	const seconds = Math.max(
+		0,
+		Math.round(
+			((end ? new Date(end) : new Date()).getTime() -
+				new Date(start).getTime()) /
+				1000,
+		),
+	);
+	const minutes = Math.floor(seconds / 60);
+	return minutes > 0
+		? `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`
+		: `${seconds}s`;
+};
+
+export const RecentDeployments = () => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: deployments } = api.deployment.allCentralized.useQuery(
+		undefined,
+		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
+	);
+
+	if (!permissions?.deployment.read) return null;
+
+	const recent = deployments?.slice(0, LIMIT) ?? [];
+
+	return (
+		<section
+			aria-labelledby="recent-deployments"
+			className="flex flex-col gap-3.5"
+		>
+			<div className="flex items-center gap-3">
+				<h2
+					id="recent-deployments"
+					className="text-lg font-medium tracking-[-0.02em]"
+				>
+					Recent deployments
+				</h2>
+				<span className="flex-1" />
+				<Link
+					to="/dashboard/deployments"
+					className="v2-label hover:text-v2-text"
+				>
+					View all →
+				</Link>
+			</div>
+			<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface">
+				<table className="w-full min-w-[760px] border-collapse text-sm">
+					<thead>
+						<tr className="text-left">
+							<th className={TH}>Service</th>
+							<th className={TH}>Deployment</th>
+							<th className={TH}>Status</th>
+							<th className={TH}>Duration</th>
+							<th className={`${TH} text-right`}>When</th>
+						</tr>
+					</thead>
+					<tbody>
+						{recent.length === 0 && (
+							<tr>
+								<td
+									colSpan={5}
+									className="px-[18px] py-8 text-center text-v2-muted"
+								>
+									No deployments yet.
+								</td>
+							</tr>
+						)}
+						{recent.map((deployment) => {
+							const service = deployment.application ?? deployment.compose;
+							const project = service?.environment.project;
+							return (
+								<tr
+									key={deployment.deploymentId}
+									className="transition-colors hover:bg-[#0d0d0d]"
+								>
+									<td className={TD}>
+										{project ? (
+											<Link
+												to="/v2/project/$projectId"
+												params={{ projectId: project.projectId }}
+												className="font-semibold"
+											>
+												{service?.name}
+											</Link>
+										) : (
+											<span className="font-semibold">{service?.name}</span>
+										)}
+										{project && (
+											<span className="text-v2-faint"> · {project.name}</span>
+										)}
+									</td>
+									<td className={`${TD} max-w-[420px] truncate text-v2-text-2`}>
+										{deployment.title}
+									</td>
+									<td className={TD}>
+										<span className="inline-flex items-center gap-1.5 text-[13px]">
+											<StatusDot status={deployment.status} />
+											{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
+										</span>
+									</td>
+									<td className={`${TD} font-mono-v2 text-xs text-v2-muted`}>
+										{formatDuration(
+											deployment.startedAt,
+											deployment.finishedAt,
+										)}
+									</td>
+									<td
+										className={`${TD} text-right font-mono-v2 text-xs text-v2-muted`}
+									>
+										{formatDistanceToNow(new Date(deployment.createdAt), {
+											addSuffix: true,
+										})}
+									</td>
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
+			</div>
+		</section>
+	);
+};

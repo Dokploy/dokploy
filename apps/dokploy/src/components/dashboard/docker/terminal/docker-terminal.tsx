@@ -27,7 +27,8 @@ export const DockerTerminal: React.FC<Props> = ({
 }) => {
 	const termRef = useRef(null);
 	const [activeWay, setActiveWay] = React.useState<string | undefined>("bash");
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme: theme, forcedTheme } = useTheme();
+	const resolvedTheme = forcedTheme ?? theme;
 	useEffect(() => {
 		if (!containerId || containerId === PLACEHOLDER_CONTAINER_ID) {
 			return;
