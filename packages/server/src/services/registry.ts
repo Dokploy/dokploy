@@ -7,7 +7,7 @@ import {
 	execFileAsync,
 } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { IS_CLOUD } from "../constants";
 
@@ -64,8 +64,13 @@ export const loginOrganizationRegistries = async (
 	serverId: string | null,
 	logPath: string,
 ) => {
-	const registries = await findAllRegistryByOrganizationId(organizationId);
-	registries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	const registries = await db.query.registry.findMany({
+		where: and(
+			eq(registry.organizationId, organizationId),
+			serverId ? eq(registry.serverId, serverId) : isNull(registry.serverId),
+		),
+		orderBy: [asc(registry.createdAt), asc(registry.registryId)],
+	});
 	for (const registry of registries) {
 		try {
 			await dockerLogin(
@@ -117,17 +122,14 @@ export const createRegistry = async (
 			});
 		}
 
-		if (IS_CLOUD && !input.serverId && input.serverId !== "none") {
+		if (IS_CLOUD && !input.serverId) {
 			throw new TRPCError({
 				code: "NOT_FOUND",
 				message: "Select a server to add the registry",
 			});
 		}
 		try {
-			if (
-				(input.serverId && input.serverId !== "none") ||
-				newRegistry.registryType === "cloud"
-			) {
+			if (input.serverId || newRegistry.registryType === "cloud") {
 				await dockerLogin(
 					input.registryUrl,
 					input.username,
@@ -146,24 +148,29 @@ export const createRegistry = async (
 
 export const removeRegistry = async (registryId: string) => {
 	try {
-		const response = await db
-			.delete(registry)
-			.where(eq(registry.registryId, registryId))
-			.returning()
-			.then((res) => res[0]);
+		return await db.transaction(async (tx) => {
+			const response = await tx
+				.delete(registry)
+				.where(eq(registry.registryId, registryId))
+				.returning()
+				.then((res) => res[0]);
 
-		if (!response) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "Registry not found",
-			});
-		}
+			if (!response) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Registry not found",
+				});
+			}
 
-		if (!IS_CLOUD) {
-			await execAsync(`docker logout ${shEscape(response.registryUrl)}`);
-		}
+			if (!IS_CLOUD) {
+				const command = `docker logout ${shEscape(response.registryUrl)}`;
+				if (response.serverId)
+					await execAsyncRemote(response.serverId, command);
+				else await execAsync(command);
+			}
 
-		return response;
+			return response;
+		});
 	} catch (error) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
@@ -175,46 +182,37 @@ export const removeRegistry = async (registryId: string) => {
 
 export const updateRegistry = async (
 	registryId: string,
-	registryData: Partial<Registry> & { serverId?: string | null },
+	registryData: Partial<Registry>,
 ) => {
 	try {
-		const response = await db
-			.update(registry)
-			.set({
-				...registryData,
-			})
-			.where(eq(registry.registryId, registryId))
-			.returning()
-			.then((res) => res[0]);
-
-		if (
-			IS_CLOUD &&
-			!registryData?.serverId &&
-			registryData?.serverId !== "none"
-		) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "Select a server to add the registry",
-			});
-		}
-
-		try {
-			if (
-				(registryData.serverId && registryData.serverId !== "none") ||
-				response?.registryType === "cloud"
-			) {
+		return await db.transaction(async (tx) => {
+			const [updated] = await tx
+				.update(registry)
+				.set(registryData)
+				.where(eq(registry.registryId, registryId))
+				.returning();
+			if (!updated) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Registry not found",
+				});
+			}
+			if (IS_CLOUD && !updated.serverId) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Select a server to add the registry",
+				});
+			}
+			if (updated.serverId || updated.registryType === "cloud") {
 				await dockerLogin(
-					response?.registryUrl,
-					response?.username,
-					response?.password,
-					registryData.serverId,
+					updated.registryUrl,
+					updated.username,
+					updated.password,
+					updated.serverId,
 				);
 			}
-		} catch (execError) {
-			throw new Error(sanitizeRegistryError(execError, response?.password));
-		}
-
-		return response;
+			return updated;
+		});
 	} catch (error) {
 		const message =
 			error instanceof TRPCError
@@ -268,7 +266,7 @@ export const findAllRegistryByOrganizationId = async (
 };
 
 /**
- * Re-runs `docker login` on the Dokploy host for every stored cloud registry.
+ * Re-runs `docker login` on the Dokploy host for its locally assigned cloud registries.
  * Docker's credential store (~/.docker/config.json) lives outside the database
  * and the Dokploy data directory, so it is not recovered by a restore.
  */
@@ -281,7 +279,7 @@ export const reloginAllRegistries = async (
 		return { succeeded, failed };
 	}
 	const registries = await db.query.registry.findMany({
-		where: eq(registry.registryType, "cloud"),
+		where: and(eq(registry.registryType, "cloud"), isNull(registry.serverId)),
 		orderBy: [asc(registry.createdAt), asc(registry.registryId)],
 	});
 	const activeRegistryNames = new Map<string, string>();

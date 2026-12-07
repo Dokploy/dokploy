@@ -1,4 +1,8 @@
-import { apiCreateRegistry, apiTestRegistry } from "@dokploy/server/db/schema";
+import {
+	apiCreateRegistry,
+	apiTestRegistry,
+	apiUpdateRegistry,
+} from "@dokploy/server/db/schema";
 import { describe, expect, it } from "vitest";
 
 describe("Registry Schema - Username case preservation (#4632)", () => {
@@ -71,5 +75,28 @@ describe("Registry Schema - Username case preservation (#4632)", () => {
 		if (result.success) {
 			expect(result.data.username).toBe("myuser");
 		}
+	});
+});
+
+describe("Registry server selection", () => {
+	it.each([
+		["server-1", "server-1"],
+		["none", null],
+		["", null],
+		[undefined, undefined],
+	])("parses %s for creation and partial updates", (serverId, expected) => {
+		const input = {
+			registryName: "Private",
+			registryUrl: "registry.example.com",
+			username: "user",
+			password: "test-token",
+			registryType: "cloud",
+			imagePrefix: null,
+			serverId,
+		};
+		expect(apiCreateRegistry.parse(input).serverId).toBe(expected);
+		expect(
+			apiUpdateRegistry.parse({ registryId: "registry-1", serverId }).serverId,
+		).toBe(expected);
 	});
 });

@@ -1,4 +1,5 @@
 import { db } from "@dokploy/server/db";
+import { registry as registryTable } from "@dokploy/server/db/schema";
 import { loginOrganizationRegistries } from "@dokploy/server/services/registry";
 import { ExecError } from "@dokploy/server/utils/process/ExecError";
 import {
@@ -6,6 +7,7 @@ import {
 	execAsyncRemote,
 	execFileAsync,
 } from "@dokploy/server/utils/process/execAsync";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
@@ -28,6 +30,7 @@ const registry = (
 	imagePrefix: null,
 	registryType: "cloud" as const,
 	organizationId: "org-1",
+	serverId: null,
 	createdAt,
 });
 
@@ -40,7 +43,7 @@ const localExec = vi.mocked(execAsync);
 const localExecFile = vi.mocked(execFileAsync);
 const remoteExec = vi.mocked(execAsyncRemote);
 
-describe("loginOrganizationRegistries (#5565)", () => {
+describe("loginOrganizationRegistries", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		localExecFile.mockResolvedValue({ stdout: "", stderr: "" });
@@ -53,6 +56,14 @@ describe("loginOrganizationRegistries (#5565)", () => {
 
 		await loginOrganizationRegistries("org-1", null, logPath);
 
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: and(
+					eq(registryTable.organizationId, "org-1"),
+					isNull(registryTable.serverId),
+				),
+			}),
+		);
 		expect(localExecFile).toHaveBeenCalledWith(
 			"docker",
 			[
@@ -67,10 +78,18 @@ describe("loginOrganizationRegistries (#5565)", () => {
 	});
 
 	it("logs in on a remote server without putting the password in the command", async () => {
-		findMany.mockResolvedValue([gitlab] as never);
+		findMany.mockResolvedValue([{ ...gitlab, serverId: "server-1" }]);
 
 		await loginOrganizationRegistries("org-1", "server-1", logPath);
 
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				where: and(
+					eq(registryTable.organizationId, "org-1"),
+					eq(registryTable.serverId, "server-1"),
+				),
+			}),
+		);
 		expect(remoteExec).toHaveBeenCalledWith(
 			"server-1",
 			"docker login 'registry.gitlab.com' --username 'GitLab-user' --password-stdin",
@@ -82,10 +101,15 @@ describe("loginOrganizationRegistries (#5565)", () => {
 	it("logs in to the newest registry last so it wins for a shared host", async () => {
 		const older = registry("Old", "ghcr.io", "old", "2026-01-01T00:00:00.000Z");
 		const newer = registry("New", "ghcr.io", "new", "2026-02-01T00:00:00.000Z");
-		findMany.mockResolvedValue([newer, older] as never);
+		findMany.mockResolvedValue([older, newer] as never);
 
 		await loginOrganizationRegistries("org-1", null, logPath);
 
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				orderBy: [asc(registryTable.createdAt), asc(registryTable.registryId)],
+			}),
+		);
 		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
 			{ input: "old" },
 			{ input: "new" },

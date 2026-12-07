@@ -30,6 +30,7 @@ export const registryRouter = createTRPCRouter({
 		.use(requireSensitiveVerification)
 		.input(apiCreateRegistry)
 		.mutation(async ({ ctx, input }) => {
+			await assertServerAccess(ctx.session, input.serverId);
 			const reg = await createRegistry(input, ctx.session.activeOrganizationId);
 			await audit(ctx, {
 				action: "create",
@@ -50,6 +51,8 @@ export const registryRouter = createTRPCRouter({
 					message: "You are not allowed to delete this registry",
 				});
 			}
+			if (registry.serverId)
+				await assertServerAccess(ctx.session, registry.serverId);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "registry",
@@ -73,6 +76,17 @@ export const registryRouter = createTRPCRouter({
 					message: "You are not allowed to update this registry",
 				});
 			}
+			if (
+				registry.serverId &&
+				rest.serverId !== undefined &&
+				rest.serverId !== registry.serverId
+			) {
+				await assertServerAccess(ctx.session, registry.serverId);
+			}
+			await assertServerAccess(
+				ctx.session,
+				rest.serverId === undefined ? registry.serverId : rest.serverId,
+			);
 			const application = await updateRegistry(registryId, {
 				...rest,
 			});
@@ -145,7 +159,6 @@ export const registryRouter = createTRPCRouter({
 	testRegistryById: withPermission("registry", "read")
 		.input(apiTestRegistryById)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
 			try {
 				const registryData = await db.query.registry.findFirst({
 					where: eq(registry.registryId, input.registryId ?? ""),
@@ -165,7 +178,10 @@ export const registryRouter = createTRPCRouter({
 					});
 				}
 
-				if (IS_CLOUD && !input.serverId) {
+				const serverId =
+					input.serverId === undefined ? registryData.serverId : input.serverId;
+				await assertServerAccess(ctx.session, serverId);
+				if (IS_CLOUD && !serverId) {
 					throw new TRPCError({
 						code: "NOT_FOUND",
 						message: "Select a server to test the registry",
@@ -176,11 +192,12 @@ export const registryRouter = createTRPCRouter({
 					registryData.registryUrl,
 					registryData.username,
 					registryData.password,
-					input.serverId,
+					serverId,
 				);
 
 				return true;
 			} catch (error) {
+				if (error instanceof TRPCError) throw error;
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:

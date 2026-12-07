@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
 import { applications } from "./application";
+import { server } from "./server";
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
  * database instance for multiple projects.
@@ -27,6 +28,9 @@ export const registry = pgTable("registry", {
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
 	registryType: registryType("selfHosted").notNull().default("cloud"),
+	serverId: text("serverId").references(() => server.serverId, {
+		onDelete: "cascade",
+	}),
 	organizationId: text("organizationId")
 		.notNull()
 		.references(() => organization.id, { onDelete: "cascade" }),
@@ -61,6 +65,11 @@ const registryUrlSchema = z
 		"Registry URL must be a valid hostname or hostname:port (e.g. registry.example.com or localhost:5000)",
 	);
 
+const registryServerId = z
+	.string()
+	.transform((value) => (value && value !== "none" ? value : null))
+	.optional();
+
 const createSchema = createInsertSchema(registry, {
 	registryName: z.string().min(1),
 	username: registryUsernameSchema,
@@ -84,7 +93,7 @@ export const apiCreateRegistry = createSchema
 	})
 	.required()
 	.extend({
-		serverId: z.string().optional(),
+		serverId: registryServerId,
 	});
 
 export const apiTestRegistry = createSchema.pick({}).extend({
@@ -94,7 +103,7 @@ export const apiTestRegistry = createSchema.pick({}).extend({
 	registryUrl: registryUrlSchema,
 	registryType: z.enum(["cloud"]),
 	imagePrefix: z.string().nullable().optional(),
-	serverId: z.string().optional(),
+	serverId: registryServerId,
 });
 
 export const apiTestRegistryById = createSchema
@@ -102,7 +111,7 @@ export const apiTestRegistryById = createSchema
 		registryId: true,
 	})
 	.extend({
-		serverId: z.string().optional(),
+		serverId: registryServerId,
 	});
 
 export const apiRemoveRegistry = createSchema
@@ -120,7 +129,7 @@ export const apiUpdateRegistry = createSchema
 	.omit({ organizationId: true, createdAt: true })
 	.extend({
 		registryId: z.string().min(1),
-		serverId: z.string().optional(),
+		serverId: registryServerId,
 	});
 
 export const apiEnableSelfHostedRegistry = createSchema

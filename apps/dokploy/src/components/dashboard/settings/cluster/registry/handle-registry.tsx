@@ -163,6 +163,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 				registryUrl: registry.registryUrl,
 				imagePrefix: registry.imagePrefix || "",
 				registryName: registry.registryName,
+				serverId: registry.serverId ?? "none",
 				isEditing: true,
 			});
 		} else {
@@ -197,6 +198,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 		await mutateAsync(payload)
 			.then(async (_data) => {
 				await utils.registry.all.invalidate();
+				if (registryId) await utils.registry.one.invalidate({ registryId });
 				toast.success(registryId ? "Registry updated" : "Registry added");
 				setIsOpen(false);
 			})
@@ -401,7 +403,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 										<FormControl>
 											<Select
 												onValueChange={field.onChange}
-												defaultValue={field.value}
+												value={field.value}
 											>
 												<SelectTrigger className="w-full">
 													<SelectValue placeholder="Select a server" />
