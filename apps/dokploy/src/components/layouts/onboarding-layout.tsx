@@ -78,11 +78,11 @@ interface HeaderProps {
 
 /** Logo, title and short description shown above every auth form. */
 export const OnboardingHeader = ({ title, description }: HeaderProps) => {
-	const { logoUrl, logoLightUrl } = useLoginBranding();
+	const { appName, logoUrl, logoLightUrl } = useLoginBranding();
 	return (
 		<div className="flex flex-col items-center gap-2 text-center">
 			<h1 className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xl font-semibold tracking-tight sm:text-2xl">
-				<Link to="/" className="shrink-0">
+				<Link to="/" aria-label={appName} className="shrink-0">
 					<Logo
 						className="size-9 sm:size-10"
 						logoUrl={logoUrl}
