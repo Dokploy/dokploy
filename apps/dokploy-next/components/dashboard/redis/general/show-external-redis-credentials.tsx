@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useEffectiveServerIp } from "@/hooks/use-effective-server-ip";
 import { api } from "@/utils/api";
 
 const DockerProviderSchema = z.object({
@@ -46,11 +47,14 @@ interface Props {
 	redisId: string;
 }
 export const ShowExternalRedisCredentials = ({ redisId }: Props) => {
-	const { data: ip } = api.settings.getIp.useQuery();
 	const { data, refetch } = api.redis.one.useQuery({ redisId });
 	const { mutateAsync, isPending } = api.redis.saveExternalPort.useMutation();
 	const [connectionUrl, setConnectionUrl] = useState("");
-	const getIp = data?.server?.ipAddress || ip;
+	const { ip: getIp, isLoading: isLoadingIp } = useEffectiveServerIp({
+		remoteIp: data?.server?.ipAddress,
+		isRemote: Boolean(data?.serverId),
+		enabled: Boolean(data),
+	});
 
 	const form = useForm({
 		defaultValues: {},
@@ -102,7 +106,7 @@ export const ShowExternalRedisCredentials = ({ redisId }: Props) => {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="flex w-full flex-col gap-4">
-						{!getIp && (
+						{!isLoadingIp && !getIp && (
 							<AlertBlock type="warning">
 								You need to set an IP address in your{" "}
 								<Link

@@ -14,6 +14,7 @@ import {
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
+	syncPublicServerIp,
 } from "@dokploy/server";
 import { config } from "dotenv";
 import next from "next";
@@ -75,6 +76,7 @@ const started = app.prepare().then(async () => {
 			await initializeNetwork();
 			reloadTraefikDynamicConfig();
 			void keepTraefikServiceConnected();
+			void syncPublicServerIp();
 			await initCronJobs();
 			await initSchedules();
 			await initCancelDeployments();

@@ -38,6 +38,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { useEffectiveServerIp } from "~/hooks/use-effective-server-ip";
 import { UseKeyboardNav } from "~/hooks/use-keyboard-nav";
 import { pageTitle } from "~/lib/head";
 import { cn } from "~/lib/utils";
@@ -78,7 +79,11 @@ function Libsql() {
 	const { data: auth } = api.user.get.useQuery();
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: serverIp } = api.settings.getIp.useQuery();
+	const { ip: serverIp } = useEffectiveServerIp({
+		remoteIp: data?.server?.ipAddress,
+		isRemote: Boolean(data?.serverId),
+		enabled: Boolean(data),
+	});
 
 	return (
 		<div className="pb-10">

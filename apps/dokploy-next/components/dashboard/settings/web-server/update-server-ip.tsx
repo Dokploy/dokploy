@@ -18,12 +18,14 @@ import {
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
 	Tooltip,
 	TooltipContent,
@@ -34,6 +36,7 @@ import { api } from "@/utils/api";
 
 const schema = z.object({
 	serverIp: z.string(),
+	autoSyncServerIp: z.boolean(),
 });
 
 type Schema = z.infer<typeof schema>;
@@ -46,6 +49,7 @@ interface Props {
 export const UpdateServerIp = ({ children }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
+	const utils = api.useUtils();
 	const { data, refetch } = api.settings.getWebServerSettings.useQuery();
 	const { data: ip } = api.server.publicIp.useQuery();
 
@@ -55,6 +59,7 @@ export const UpdateServerIp = ({ children }: Props) => {
 	const form = useForm<Schema>({
 		defaultValues: {
 			serverIp: data?.serverIp || "",
+			autoSyncServerIp: data?.autoSyncServerIp ?? true,
 		},
 		resolver: zodResolver(schema),
 	});
@@ -63,22 +68,25 @@ export const UpdateServerIp = ({ children }: Props) => {
 		if (data) {
 			form.reset({
 				serverIp: data.serverIp || "",
+				autoSyncServerIp: data.autoSyncServerIp ?? true,
 			});
 		}
 	}, [form, form.reset, data]);
 
 	const setCurrentIp = () => {
 		if (!ip) return;
-		form.setValue("serverIp", ip);
+		form.setValue("serverIp", ip, { shouldDirty: true });
+		form.setValue("autoSyncServerIp", true, { shouldDirty: true });
 	};
 
 	const onSubmit = async (data: Schema) => {
 		await mutateAsync({
 			serverIp: data.serverIp,
+			autoSyncServerIp: data.autoSyncServerIp,
 		})
 			.then(async () => {
 				toast.success("Server IP Updated");
-				await refetch();
+				await Promise.all([refetch(), utils.settings.getIp.invalidate()]);
 				setIsOpen(false);
 			})
 			.catch(() => {
@@ -109,7 +117,18 @@ export const UpdateServerIp = ({ children }: Props) => {
 									<FormLabel>Server IP</FormLabel>
 									<FormControl className="flex gap-2">
 										<div>
-											<Input {...field} />
+											<Input
+												{...field}
+												onChange={(event) => {
+													field.onChange(event);
+													const nextValue = event.target.value.trim();
+													if (ip && nextValue && nextValue !== ip.trim()) {
+														form.setValue("autoSyncServerIp", false, {
+															shouldDirty: true,
+														});
+													}
+												}}
+											/>
 
 											<TooltipProvider delayDuration={0}>
 												<Tooltip>
@@ -136,6 +155,30 @@ export const UpdateServerIp = ({ children }: Props) => {
 									<pre>
 										<FormMessage />
 									</pre>
+								</FormItem>
+							)}
+						/>
+
+						<FormField
+							control={form.control}
+							name="autoSyncServerIp"
+							render={({ field }) => (
+								<FormItem className="mt-2 flex flex-row items-center justify-between gap-4 rounded-lg border p-3">
+									<div className="space-y-0.5">
+										<FormLabel className="text-sm font-medium">
+											Auto-sync public IP
+										</FormLabel>
+										<FormDescription className="text-xs">
+											Automatically follow dynamic public IP changes. Disable
+											this when using a manual or multi-homed address.
+										</FormDescription>
+									</div>
+									<FormControl>
+										<Switch
+											checked={field.value}
+											onCheckedChange={field.onChange}
+										/>
+									</FormControl>
 								</FormItem>
 							)}
 						/>

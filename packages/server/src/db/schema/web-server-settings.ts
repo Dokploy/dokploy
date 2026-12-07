@@ -21,6 +21,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 		.$defaultFn(() => nanoid()),
 	// Web Server Configuration
 	serverIp: text("serverIp"),
+	autoSyncServerIp: boolean("autoSyncServerIp").notNull().default(true),
 	certificateType: certificateType("certificateType").notNull().default("none"),
 	https: boolean("https").notNull().default(false),
 	host: text("host"),
@@ -165,6 +166,7 @@ export const apiUpdateWebServerSettings = createSchema
 	.partial()
 	.extend({
 		serverIp: z.string().optional(),
+		autoSyncServerIp: z.boolean().optional(),
 		certificateType: z.enum(["letsencrypt", "none", "custom"]).optional(),
 		https: z.boolean().optional(),
 		host: z.string().optional(),

@@ -1,5 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { webServerSettings } from "@dokploy/server/db/schema";
+import { resolveEffectiveServerIp } from "@dokploy/server/utils/server-ip";
+import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import { and, eq, isNull, or } from "drizzle-orm";
 
 /**
@@ -82,4 +84,52 @@ export const releaseWebServerAgent = async (organizationId: string) => {
 			updatedAt: new Date(),
 		})
 		.where(eq(webServerSettings.vectorAgentOrganizationId, organizationId));
+};
+
+export const syncPublicServerIp = async (): Promise<string | null> => {
+	const settings = await getWebServerSettings();
+	if (!settings) {
+		return null;
+	}
+
+	const currentStoredIp = settings.serverIp?.trim() || "";
+	if (!settings.autoSyncServerIp) {
+		return currentStoredIp || null;
+	}
+
+	const publicIp = await getPublicIpWithFallback();
+	const nextIp = resolveEffectiveServerIp({
+		storedIp: currentStoredIp,
+		publicIp,
+		autoSync: settings.autoSyncServerIp,
+	});
+
+	if (nextIp && nextIp !== currentStoredIp) {
+		const serverIpMatchesSnapshot =
+			settings.serverIp === null
+				? isNull(webServerSettings.serverIp)
+				: eq(webServerSettings.serverIp, settings.serverIp);
+
+		const [updated] = await db
+			.update(webServerSettings)
+			.set({
+				serverIp: nextIp,
+				updatedAt: new Date(),
+			})
+			.where(
+				and(
+					eq(webServerSettings.id, settings.id),
+					eq(webServerSettings.autoSyncServerIp, true),
+					serverIpMatchesSnapshot,
+				),
+			)
+			.returning();
+
+		if (!updated) {
+			const latest = await getWebServerSettings();
+			return latest?.serverIp?.trim() || currentStoredIp || null;
+		}
+	}
+
+	return nextIp || null;
 };
