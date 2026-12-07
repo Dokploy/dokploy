@@ -1,12 +1,8 @@
 import {
 	chmodSync,
-	chownSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
-	renameSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -18,16 +14,7 @@ import type {
 	ContainerCreateOptions,
 	CreateServiceOptions,
 } from "dockerode";
-import {
-	type Document,
-	isMap,
-	isNode,
-	isScalar,
-	type Node,
-	parseDocument,
-	stringify,
-	visit,
-} from "yaml";
+import { parse, stringify } from "yaml";
 import { paths } from "../constants";
 import { sleep } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
@@ -413,97 +400,24 @@ const LOCALHOST_ROUTER = {
 	entryPoints: ["web"],
 };
 
-const replacePanelConfig = (
-	file: string,
-	target: string,
-	originalContent: string,
-	content: string,
-) => {
-	const original = statSync(target);
-	const tempDir = mkdtempSync(
-		path.join(path.dirname(target), ".dokploy-config-"),
-	);
-	const tempFile = path.join(tempDir, "dokploy.tmp");
+// Exposed the panel on port 80 via a spoofed Host header (#5036).
+const removeLocalhostRouter = (configFilePath: string) => {
 	try {
-		writeFileSync(tempFile, content, { mode: 0o600 });
-		const temp = statSync(tempFile);
-		if (temp.uid !== original.uid || temp.gid !== original.gid) {
-			chownSync(tempFile, original.uid, original.gid);
-		}
-		chmodSync(tempFile, original.mode & 0o7777);
-		if (
-			realpathSync(file) !== target ||
-			readFileSync(target, "utf8") !== originalContent
-		) {
-			throw new Error("The panel Traefik config changed during repair");
-		}
-		renameSync(tempFile, target);
-	} finally {
-		rmSync(tempDir, { recursive: true, force: true });
-	}
-};
-
-const preserveRouterAliases = (config: Document, removed: Node) => {
-	const anchors = new Set<Node>();
-	visit(removed, {
-		Value: (_, node) => {
-			if (node.anchor) anchors.add(node);
-		},
-	});
-	if (anchors.size === 0) return;
-
-	visit(config, {
-		Alias: (_, alias, parents) => {
-			if (parents.includes(removed)) return;
-			const target = alias.resolve(config);
-			if (target && anchors.has(target)) {
-				const replacement = config.createNode(target.toJS(config));
-				replacement.comment = alias.comment;
-				replacement.commentBefore = alias.commentBefore;
-				return replacement;
-			}
-		},
-	});
-};
-
-const repairPanelTraefikConfig = (configFilePath: string) => {
-	try {
-		const target = realpathSync(configFilePath);
-		const original = readFileSync(target, "utf8");
-		const config = parseDocument(original);
-		if (config.errors.length > 0) throw config.errors[0];
-
-		const http = config.get("http");
-		if (!isMap(http)) return;
-		const routers = http.get("routers");
-		if (routers == null || (isScalar(routers) && routers.value == null)) return;
-		if (!isMap(routers)) {
-			console.warn(
-				`Expected http.routers to be a YAML map in ${configFilePath}`,
-			);
-			return;
-		}
-
-		const defaultRouter = routers.get(LOCALHOST_ROUTER_NAME);
-		const hasDefault =
-			isNode(defaultRouter) &&
-			isDeepStrictEqual(defaultRouter.toJS(config), LOCALHOST_ROUTER);
-		if (
-			routers.items.length === 0 ||
-			(hasDefault && routers.items.length === 1)
-		) {
-			preserveRouterAliases(config, routers);
-			http.delete("routers");
-			// Traefik rejects an empty `http: {}` the same way as `routers: {}`.
-			if (http.items.length === 0) config.delete("http");
-		} else if (hasDefault) {
-			preserveRouterAliases(config, defaultRouter);
-			routers.delete(LOCALHOST_ROUTER_NAME);
-		} else {
-			return;
-		}
-
-		replacePanelConfig(configFilePath, target, original, config.toString());
+		const config = parse(readFileSync(configFilePath, "utf8")) as FileConfig;
+		const routers = config?.http?.routers;
+		const hasDefault = isDeepStrictEqual(
+			routers?.[LOCALHOST_ROUTER_NAME],
+			LOCALHOST_ROUTER,
+		);
+		if (hasDefault) delete routers?.[LOCALHOST_ROUTER_NAME];
+		// Traefik rejects an empty `routers: {}` or `http: {}` and stops loading every file.
+		// Also repairs installs where a previous release already wrote it.
+		const isEmpty = !!routers && Object.keys(routers).length === 0;
+		if (!hasDefault && !isEmpty) return;
+		if (isEmpty) delete config.http?.routers;
+		if (config.http && Object.keys(config.http).length === 0)
+			delete config.http;
+		writeFileSync(configFilePath, stringify(config), "utf8");
 		console.log(
 			hasDefault
 				? "Removed the default dokploy.docker.localhost router"
@@ -511,7 +425,7 @@ const repairPanelTraefikConfig = (configFilePath: string) => {
 		);
 	} catch (error) {
 		console.error(
-			`Could not repair the panel Traefik config at ${configFilePath}`,
+			`Could not check ${configFilePath} for the default router`,
 			error,
 		);
 	}
@@ -524,8 +438,9 @@ export const createDefaultServerTraefikConfig = () => {
 
 	if (existsSync(configFilePath)) {
 		if (isProduction) {
-			repairPanelTraefikConfig(configFilePath);
+			removeLocalhostRouter(configFilePath);
 		}
+		console.log("Default traefik config already exists");
 		return;
 	}
 
