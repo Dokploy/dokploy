@@ -1,9 +1,15 @@
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
 	running: [] as Record<string, unknown>[],
 	cancelled: [] as Record<string, unknown>[],
-	updates: [] as { table: unknown; values: Record<string, unknown> }[],
+	updates: [] as {
+		table: unknown;
+		values: Record<string, unknown>;
+		where?: SQL;
+	}[],
 }));
 
 vi.mock("@dokploy/server/db", () => {
@@ -15,19 +21,16 @@ vi.mock("@dokploy/server/db", () => {
 	return {
 		db: {
 			select: () => select,
-			update: (table: unknown) => {
-				return {
-					set: (values: Record<string, unknown>) => {
-						state.updates.push({ table, values });
-						return {
-							where: () =>
-								Object.assign(Promise.resolve([]), {
-									returning: async () => state.cancelled,
-								}),
-						};
+			update: (table: unknown) => ({
+				set: (values: Record<string, unknown>) => ({
+					where: (where: SQL) => {
+						state.updates.push({ table, values, where });
+						return Object.assign(Promise.resolve([]), {
+							returning: async () => state.cancelled,
+						});
 					},
-				};
-			},
+				}),
+			}),
 		},
 	};
 });
@@ -35,12 +38,20 @@ vi.mock("@dokploy/server/db", () => {
 import {
 	applications,
 	compose,
+	deployments,
 	previewDeployments,
 } from "@dokploy/server/db/schema";
 import { initCancelDeployments } from "@dokploy/server/utils/startup/cancel-deployments";
 
-const statusesWrittenTo = (table: unknown, column: string) =>
-	state.updates.filter((u) => u.table === table).map((u) => u.values[column]);
+const dialect = new PgDialect();
+
+const updatesTo = (table: unknown) =>
+	state.updates
+		.filter((u) => u.table === table)
+		.map((u) => ({
+			values: u.values,
+			where: u.where && dialect.sqlToQuery(u.where),
+		}));
 
 describe("initCancelDeployments", () => {
 	beforeEach(() => {
@@ -64,20 +75,47 @@ describe("initCancelDeployments", () => {
 
 		await initCancelDeployments();
 
-		expect(statusesWrittenTo(previewDeployments, "previewStatus")).toEqual([
-			"idle",
+		expect(updatesTo(previewDeployments)).toEqual([
+			{
+				values: { previewStatus: "idle" },
+				where: expect.objectContaining({
+					sql: '("preview_deployments"."previewStatus" = $1 or "preview_deployments"."previewDeploymentId" in ($2))',
+					params: ["running", "preview-1"],
+				}),
+			},
 		]);
 	});
 
-	it("resets services left running before their deployment row was written", async () => {
+	it("only resets services that are still running when no deployment row exists", async () => {
 		await initCancelDeployments();
 
-		expect(statusesWrittenTo(applications, "applicationStatus")).toEqual([
-			"idle",
+		expect(updatesTo(deployments)).toEqual([]);
+		expect(updatesTo(applications)).toEqual([
+			{
+				values: { applicationStatus: "idle" },
+				where: expect.objectContaining({
+					sql: '"application"."applicationStatus" = $1',
+					params: ["running"],
+				}),
+			},
 		]);
-		expect(statusesWrittenTo(compose, "composeStatus")).toEqual(["idle"]);
-		expect(statusesWrittenTo(previewDeployments, "previewStatus")).toEqual([
-			"idle",
+		expect(updatesTo(compose)).toEqual([
+			{
+				values: { composeStatus: "idle" },
+				where: expect.objectContaining({
+					sql: '"compose"."composeStatus" = $1',
+					params: ["running"],
+				}),
+			},
+		]);
+		expect(updatesTo(previewDeployments)).toEqual([
+			{
+				values: { previewStatus: "idle" },
+				where: expect.objectContaining({
+					sql: '"preview_deployments"."previewStatus" = $1',
+					params: ["running"],
+				}),
+			},
 		]);
 	});
 });
