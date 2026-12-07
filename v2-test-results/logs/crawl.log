@@ -1,0 +1,69 @@
+STATES 339
+LINKS 65
+OK   [a] "Home" /v2/projects → /v2/projects   
+OK   [a] "Projects" /v2/projects → /v2/projects   
+OK   [a] "Infrastructure" /v2/infrastructure → /v2/infrastructure   
+OK   [a] "Settings" /v2/settings → /v2/settings   
+OK   [a] "clicktest" /v2/project/D9iz3H457CySVAoa2J2h5 → /v2/project/D9iz3H457CySVAoa2J2h5   
+OK   [a] "blog" /v2/project/E53Tc5NVMKhY2-VJs52MX → /v2/project/E53Tc5NVMKhY2-VJs52MX   
+OK   [a] "internal-tools" /v2/project/9XidCpbmFIBReTpPai8-6 → /v2/project/9XidCpbmFIBReTpPai8-6   
+OK   [a] "acme-store" /v2/project/-xVM-HjsK4Rn0Vvq6RCRV → /v2/project/-xVM-HjsK4Rn0Vvq6RCRV   
+FAIL [a] "VIEW ALL →" /dashboard/deployments → /dashboard/overview?tab=deployments   (from /v2/projects)
+OK   [a] "workers" /v2/project/-xVM-HjsK4Rn0Vvq6RCRV → /v2/project/-xVM-HjsK4Rn0Vvq6RCRV   
+OK   [a] "web" /v2/project/-xVM-HjsK4Rn0Vvq6RCRV → /v2/project/-xVM-HjsK4Rn0Vvq6RCRV   
+OK   [a] "api" /v2/project/-xVM-HjsK4Rn0Vvq6RCRV → /v2/project/-xVM-HjsK4Rn0Vvq6RCRV   
+OK   [a] "PROJECTS" /v2/projects → /v2/projects   
+OK   [a] "Settings" /dashboard/settings/git-providers → /v2/settings?section=git   
+EXT  https://docs.dokploy.com/docs/core/applications/going-production "Production Guide"
+EXT  http://web.acme.test/ "web.acme.test"
+EXT  https://api.acme.test/ "api.acme.test"
+EXT  http://workers.acme.test/ "workers.acme.test"
+OK   [a] "Web Server -> Server -> Update Server IP" /dashboard/settings/server → /v2/settings?section=web-server   
+OK   [a] "Dokploy Server" /v2/infrastructure?section=overview → /v2/infrastructure?section=overview   
+OK   [a] "builder-01" /v2/infrastructure?section=overview&serverId=srv_build → /v2/infrastructure?section=overview&serverId=srv_build   
+OK   [a] "worker-01" /v2/infrastructure?section=overview&serverId=srv_worker → /v2/infrastructure?section=overview&serverId=srv_worker   
+OK   [a] "OVERVIEW" /v2/infrastructure → /v2/infrastructure   
+OK   [a] "MONITORING" /v2/infrastructure?section=monitoring → /v2/infrastructure?section=monitoring   
+OK   [a] "CONTAINERS" /v2/infrastructure?section=containers → /v2/infrastructure?section=containers   
+OK   [a] "SWARM" /v2/infrastructure?section=swarm → /v2/infrastructure?section=swarm   
+OK   [a] "NETWORKS" /v2/infrastructure?section=networks → /v2/infrastructure?section=networks   
+OK   [a] "TRAEFIK" /v2/infrastructure?section=traefik → /v2/infrastructure?section=traefik   
+OK   [a] "REQUESTS" /v2/infrastructure?section=requests → /v2/infrastructure?section=requests   
+OK   [a] "SANDBOXES" /v2/infrastructure?section=sandboxes → /v2/infrastructure?section=sandboxes   
+OK   [a] "agent-sandbox" /dashboard/sandboxes/sbx_test → /v2/sandbox/sbx_test   
+OK   [a] "Profile" /v2/settings?section=profile → /v2/settings?section=profile   
+OK   [a] "Sessions" /v2/settings?section=sessions → /v2/settings?section=sessions   
+OK   [a] "Members" /v2/settings?section=members → /v2/settings?section=members   
+OK   [a] "SSO" /v2/settings?section=sso → /v2/settings?section=sso   
+OK   [a] "Audit Logs" /v2/settings?section=audit-logs → /v2/settings?section=audit-logs   
+OK   [a] "Tags" /v2/settings?section=tags → /v2/settings?section=tags   
+OK   [a] "Whitelabeling" /v2/settings?section=whitelabeling → /v2/settings?section=whitelabeling   
+OK   [a] "Git" /v2/settings?section=git → /v2/settings?section=git   
+OK   [a] "Registries" /v2/settings?section=registry → /v2/settings?section=registry   
+OK   [a] "DNS Providers" /v2/settings?section=dns → /v2/settings?section=dns   
+OK   [a] "S3 Destinations" /v2/settings?section=destinations → /v2/settings?section=destinations   
+OK   [a] "Notifications" /v2/settings?section=notifications → /v2/settings?section=notifications   
+OK   [a] "AI" /v2/settings?section=ai → /v2/settings?section=ai   
+OK   [a] "Logs & Metrics" /v2/settings?section=logs-and-metrics → /v2/settings?section=logs-and-metrics   
+OK   [a] "Secrets" /v2/settings?section=secrets → /v2/settings?section=secrets   
+OK   [a] "SSH Keys" /v2/settings?section=ssh-keys → /v2/settings?section=ssh-keys   
+OK   [a] "Certificates" /v2/settings?section=certificates → /v2/settings?section=certificates   
+OK   [a] "Web Server" /v2/settings?section=web-server → /v2/settings?section=web-server   
+OK   [a] "Remote Servers" /v2/settings?section=servers → /v2/settings?section=servers   
+OK   [a] "Builds" /v2/settings?section=builds → /v2/settings?section=builds   
+OK   [a] "License" /v2/settings?section=license → /v2/settings?section=license   
+OK   [a] "View" /swagger → /v2/settings?section=profile   
+OK   [a] "clicktest" /dashboard/project/D9iz3H457CySVAoa2J2h5/environment/HBC3KvKJSqtL1Fcz5U3Nj → /v2/project/D9iz3H457CySVAoa2J2h5?environmentId=HBC3KvKJSqtL1Fcz5U3Nj   
+OK   [a] "blog" /dashboard/project/E53Tc5NVMKhY2-VJs52MX/environment/odu5tlFuSsvux8cLFIDpE → /v2/project/E53Tc5NVMKhY2-VJs52MX?environmentId=odu5tlFuSsvux8cLFIDpE   
+OK   [a] "internal-tools" /dashboard/project/9XidCpbmFIBReTpPai8-6/environment/otySB8DBsnFWJjIgtoPh5 → /v2/project/9XidCpbmFIBReTpPai8-6?environmentId=otySB8DBsnFWJjIgtoPh5   
+OK   [a] "acme-store" /dashboard/project/-xVM-HjsK4Rn0Vvq6RCRV/environment/ls8jszx9PRLsmEr45a3oB → /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?environmentId=ls8jszx9PRLsmEr45a3oB   
+OK   [a] "Go to License" /dashboard/settings/license → /v2/settings?section=license   
+OK   [a] "Manage License" /dashboard/settings/license → /v2/settings?section=license   
+OK   [a] "View domains for Test Cloudflare" /dashboard/settings/dns/dnsp_test → /v2/settings/dns/dnsp_test   
+OK   [a] "View domains" /dashboard/settings/dns/dnsp_test → /v2/settings/dns/dnsp_test   
+EXT  https://dokploy.com/contact "Contact us"
+OK   [a] "Back to DNS providers" /dashboard/settings/dns → /v2/settings?section=dns   
+OK   [a] "Back to domains" /dashboard/settings/dns/dnsp_test → /v2/settings/dns/dnsp_test   
+OK   [a] "Sandboxes" /dashboard/sandboxes → /v2/infrastructure?section=sandboxes   
+DONE links 65 fail 1
+EXIT 0

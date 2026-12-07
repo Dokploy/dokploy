@@ -1,0 +1,101 @@
+OK  | header → Infrastructure | /v2/infrastructure | 
+OK  | header → Settings | /v2/settings | 
+OK  | header → Projects | /v2/projects | 
+OK  | avatar → Profile | /v2/settings?section=profile | 
+OK  | avatar → Switch to classic (must stay classic) | /dashboard/projects | 
+OK  | classic → Try the new design | /v2/projects | 
+OK  | projects: list view | /v2/projects?view=list | 
+OK  | projects: grid view | /v2/projects | 
+OK  | projects: search | /v2/projects?q=blog | 
+OK  | projects: clear search | /v2/projects | 
+OK  | projects: Deploying chip | /v2/projects?filter=deploying | 
+OK  | projects: All chip | /v2/projects | 
+OK  | projects: card → project canvas | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | projects: card menu opens | /v2/projects | 
+OK  | projects: Create Project → lands in v2 project | /v2/project/D9iz3H457CySVAoa2J2h5?environmentId=HBC3KvKJSqtL1Fcz5U3Nj | 
+OK  | projects: Import project dialog | /v2/projects | 
+OK  | canvas: click node → panel | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI | 
+OK  | panel tab Logs | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=logs | 
+OK  | panel tab Environment | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=environment | 
+OK  | panel tab Domains | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=domains | 
+OK  | panel tab Deployments | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=deployments | 
+OK  | panel: All settings → expanded | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=deployments | 
+OK  | expanded: General | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=general | 
+OK  | expanded: Deployments | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=deployments | 
+OK  | expanded: Preview Deployments | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=preview-deployments | 
+OK  | expanded: Logs | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=logs | 
+OK  | expanded: Monitoring | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=monitoring | 
+OK  | expanded: Environment | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=environment | 
+OK  | expanded: Domains | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=domains | 
+OK  | expanded: Advanced | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=advanced | 
+OK  | expanded: Schedules | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=schedules | 
+OK  | expanded: Volume Backups | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=volume-backups | 
+OK  | expanded: Patches | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=jsm5cPDwDfH03E-d11DZI&tab=patches | 
+OK  | expanded: close | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | canvas: right-click menu | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | canvas: Create menu | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | canvas: Create → Application dialog | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | project tab: Shared variables | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | project tab: Settings | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV | 
+OK  | breadcrumb → Projects | /v2/projects | 
+OK  | panel for service cpTpT5VJvLLfcXyUmZmJZ | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=cpTpT5VJvLLfcXyUmZmJZ | 
+OK  | panel for service _pDcMyFqrMkNxcCv_Lelg | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=_pDcMyFqrMkNxcCv_Lelg | 
+OK  | panel for service uFapxUp8RxLlQmLO11CCB | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?service=uFapxUp8RxLlQmLO11CCB | 
+OK  | infra: Monitoring | /v2/infrastructure?section=monitoring | 
+OK  | infra: Containers | /v2/infrastructure?section=containers | 
+OK  | infra: Swarm | /v2/infrastructure?section=swarm | 
+OK  | infra: Networks | /v2/infrastructure?section=networks | 
+OK  | infra: Traefik | /v2/infrastructure?section=traefik | 
+OK  | infra: Requests | /v2/infrastructure?section=requests | 
+OK  | infra: Sandboxes | /v2/infrastructure?section=sandboxes | 
+OK  | infra: Overview | /v2/infrastructure | 
+OK  | infra: add server dialog | /v2/infrastructure | 
+OK  | settings nav: Sessions | /v2/settings?section=sessions | 
+OK  | settings nav: Members | /v2/settings?section=members | 
+OK  | settings nav: SSO | /v2/settings?section=sso | 
+OK  | settings nav: Audit Logs | /v2/settings?section=audit-logs | 
+OK  | settings nav: Tags | /v2/settings?section=tags | 
+OK  | settings nav: Whitelabeling | /v2/settings?section=whitelabeling | 
+OK  | settings nav: Git | /v2/settings?section=git | 
+OK  | settings nav: Registries | /v2/settings?section=registry | 
+OK  | settings nav: DNS Providers | /v2/settings?section=dns | 
+OK  | settings nav: S3 Destinations | /v2/settings?section=destinations | 
+OK  | settings nav: Notifications | /v2/settings?section=notifications | 
+OK  | settings nav: AI | /v2/settings?section=ai | 
+OK  | settings nav: Logs & Metrics | /v2/settings?section=logs-and-metrics | 
+OK  | settings nav: Secrets | /v2/settings?section=secrets | 
+OK  | settings nav: SSH Keys | /v2/settings?section=ssh-keys | 
+OK  | settings nav: Certificates | /v2/settings?section=certificates | 
+OK  | settings nav: Web Server | /v2/settings?section=web-server | 
+OK  | settings nav: Remote Servers | /v2/settings?section=servers | 
+OK  | settings nav: Builds | /v2/settings?section=builds | 
+OK  | settings nav: License | /v2/settings?section=license | 
+OK  | settings nav: Profile | /v2/settings?section=profile | 
+OK  | dns: provider → zones (nested) | /v2/settings/dns/dnsp_test | 
+OK  | dns zones: back link → dns list | /v2/settings?section=dns | 
+OK  | dns: zone page direct | /v2/settings/dns/dnsp_test/zone123 | 
+OK  | dns zone: back → provider zones | /v2/settings/dns/dnsp_test | 
+OK  | whitelabeling: Go to License | /v2/settings?section=license | 
+OK  | redirect /dashboard/projects | /v2/projects | 
+OK  | redirect /dashboard/home | /v2/projects | 
+OK  | redirect /dashboard/project/-xVM-HjsK4Rn0Vvq6RCRV/environment/ls8jszx9PRLsmEr45a3oB | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?environmentId=ls8jszx9PRLsmEr45a3oB | 
+OK  | redirect /dashboard/project/-xVM-HjsK4Rn0Vvq6RCRV/environment/ls8jszx9PRLsmEr45a3oB/services/application/jsm5cPDwDfH03E-d11DZI?tab=domains | /v2/project/-xVM-HjsK4Rn0Vvq6RCRV?environmentId=ls8jszx9PRLsmEr45a3oB&service=jsm5cPDwDfH03E-d11DZI&tab=domains | 
+OK  | redirect /dashboard/settings/server | /v2/settings?section=web-server | 
+OK  | redirect /dashboard/settings/users | /v2/settings?section=members | 
+OK  | redirect /dashboard/settings/git-providers | /v2/settings?section=git | 
+OK  | redirect /dashboard/settings/ssh-keys | /v2/settings?section=ssh-keys | 
+OK  | redirect /dashboard/settings/registry | /v2/settings?section=registry | 
+OK  | redirect /dashboard/settings/destinations | /v2/settings?section=destinations | 
+OK  | redirect /dashboard/settings/ai | /v2/settings?section=ai | 
+OK  | redirect /dashboard/settings/certificates | /v2/settings?section=certificates | 
+OK  | redirect /dashboard/settings/dns | /v2/settings?section=dns | 
+OK  | redirect /dashboard/settings/dns/dnsp_test | /v2/settings/dns/dnsp_test | 
+OK  | redirect /dashboard/settings/dns/dnsp_test/zone123 | /v2/settings/dns/dnsp_test/zone123 | 
+OK  | redirect /dashboard/docker | /v2/infrastructure?section=containers | 
+OK  | redirect /dashboard/traefik | /v2/infrastructure?section=traefik | 
+OK  | redirect /dashboard/monitoring | /v2/infrastructure?section=monitoring | 
+OK  | redirect /dashboard/requests | /v2/infrastructure?section=requests | 
+OK  | redirect /dashboard/sandboxes | /v2/infrastructure?section=sandboxes | 
+OK  | direct /dashboard/settings/server (no v2 context) stays classic | /dashboard/settings/server | 
+TOTAL 99 FAIL 0
+EXIT 0
