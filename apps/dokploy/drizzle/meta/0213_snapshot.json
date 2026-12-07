@@ -7633,7 +7633,7 @@
           "columnsTo": [
             "serverId"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "registry_organizationId_organization_id_fk": {

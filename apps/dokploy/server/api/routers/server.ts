@@ -1,4 +1,5 @@
 import {
+	assertNoAssignedRegistries,
 	CONNECT_TOKEN_TTL_SECONDS,
 	createConnectToken,
 	createSshKey,
@@ -39,7 +40,6 @@ import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import { and, desc, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { updateServersBasedOnQuantity } from "@/server/routes/stripe/webhook";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -64,6 +64,7 @@ import {
 	redis,
 	server,
 } from "@/server/db/schema";
+import { updateServersBasedOnQuantity } from "@/server/routes/stripe/webhook";
 import {
 	canOwnerCreateMoreServers,
 	createServerWithSideEffects,
@@ -619,6 +620,7 @@ export const serverRouter = createTRPCRouter({
 						message: "Server has active services, please delete them first",
 					});
 				}
+				await assertNoAssignedRegistries(input.serverId);
 				const vectorAgentRemovalWarning =
 					await removeServerVectorAgent(currentServer);
 				await audit(ctx, {

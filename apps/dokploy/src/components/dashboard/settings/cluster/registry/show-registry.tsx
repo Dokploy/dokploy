@@ -83,10 +83,14 @@ export const ShowRegistry = () => {
 																		await mutateAsync({
 																			registryId: registry.registryId,
 																		})
-																			.then(() => {
-																				toast.success(
-																					"Registry configuration deleted successfully",
-																				);
+																			.then(({ logoutWarning }) => {
+																				if (logoutWarning) {
+																					toast.warning(logoutWarning);
+																				} else {
+																					toast.success(
+																						"Registry configuration deleted successfully",
+																					);
+																				}
 																				refetch();
 																			})
 																			.catch(() => {

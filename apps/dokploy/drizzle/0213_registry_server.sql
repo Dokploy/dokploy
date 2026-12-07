@@ -1,2 +1,2 @@
 ALTER TABLE "registry" ADD COLUMN "serverId" text;--> statement-breakpoint
-ALTER TABLE "registry" ADD CONSTRAINT "registry_serverId_server_serverId_fk" FOREIGN KEY ("serverId") REFERENCES "public"."server"("serverId") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "registry" ADD CONSTRAINT "registry_serverId_server_serverId_fk" FOREIGN KEY ("serverId") REFERENCES "public"."server"("serverId") ON DELETE no action ON UPDATE no action;

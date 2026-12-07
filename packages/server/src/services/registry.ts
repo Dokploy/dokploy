@@ -146,38 +146,49 @@ export const createRegistry = async (
 	});
 };
 
-export const removeRegistry = async (registryId: string) => {
-	try {
-		return await db.transaction(async (tx) => {
-			const response = await tx
-				.delete(registry)
-				.where(eq(registry.registryId, registryId))
-				.returning()
-				.then((res) => res[0]);
-
-			if (!response) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Registry not found",
-				});
-			}
-
-			if (!IS_CLOUD) {
-				const command = `docker logout ${shEscape(response.registryUrl)}`;
-				if (response.serverId)
-					await execAsyncRemote(response.serverId, command);
-				else await execAsync(command);
-			}
-
-			return response;
-		});
-	} catch (error) {
+export const assertNoAssignedRegistries = async (serverId: string) => {
+	const assigned = await db.query.registry.findFirst({
+		where: eq(registry.serverId, serverId),
+		columns: { registryId: true },
+	});
+	if (assigned) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
-			message: "Error removing this registry",
-			cause: error,
+			message:
+				"Reassign or remove the registries assigned to this server before deleting it.",
 		});
 	}
+};
+
+export const removeRegistry = async (registryId: string) => {
+	const [removed] = await db
+		.delete(registry)
+		.where(eq(registry.registryId, registryId))
+		.returning()
+		.catch((cause) => {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error removing this registry",
+				cause,
+			});
+		});
+
+	if (!removed) {
+		throw new TRPCError({ code: "NOT_FOUND", message: "Registry not found" });
+	}
+
+	let logoutWarning: string | null = null;
+	if (!IS_CLOUD) {
+		const command = `docker logout ${shEscape(removed.registryUrl)}`;
+		try {
+			if (removed.serverId) await execAsyncRemote(removed.serverId, command);
+			else await execAsync(command);
+		} catch {
+			logoutWarning =
+				"Registry removed, but Docker logout failed. Credentials may still be cached on the server.";
+		}
+	}
+	return { ...removed, logoutWarning };
 };
 
 export const updateRegistry = async (
