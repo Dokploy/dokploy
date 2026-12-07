@@ -315,7 +315,7 @@ const Register = () => {
 									Need help?
 									<a
 										className="underline"
-										href="https://dokploy.com"
+										href="https://dokploy.com/contact"
 										target="_blank"
 										rel="noreferrer"
 									>
