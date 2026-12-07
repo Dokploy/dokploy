@@ -626,3 +626,40 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 		}
 	}
 }
+
+/*
+  Auth pages: borderless inputs and outline buttons, set apart from the page
+  by a solid fill instead of a border. Kept out of @layer so it wins over the
+  components' utilities. The border only turns transparent, so focus and error
+  states still colour it with no layout shift. The one-time-code input keeps
+  its own boxes.
+*/
+.auth-solid-controls {
+	--auth-control: var(--muted);
+	--auth-control-hover: color-mix(in oklch, var(--muted), var(--foreground) 6%);
+}
+
+.dark .auth-solid-controls {
+	--auth-control: var(--card);
+	--auth-control-hover: var(--muted);
+}
+
+.auth-solid-controls
+	:is(
+		[data-slot="input"]:not([autocomplete="one-time-code"]),
+		[data-slot="button"][data-variant="outline"]
+	) {
+	background-color: var(--auth-control);
+}
+
+.auth-solid-controls
+	:is(
+		[data-slot="input"]:not([autocomplete="one-time-code"]),
+		[data-slot="button"][data-variant="outline"]
+	):not(:focus-visible, [aria-invalid="true"]) {
+	border-color: transparent;
+}
+
+.auth-solid-controls [data-slot="button"][data-variant="outline"]:hover {
+	background-color: var(--auth-control-hover);
+}

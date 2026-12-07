@@ -2,24 +2,26 @@
 
 import {
 	Activity,
-	ArrowRight,
 	Bot,
 	Boxes,
+	ChevronLeft,
+	ChevronRight,
 	Cloud,
 	Database,
 	Layers,
 	LayoutTemplate,
+	type LucideIcon,
 	Rocket,
 	Shield,
 	Terminal,
 	Unlock,
 	Users,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 
 interface ShowcaseItem {
-	icon: typeof Users;
+	icon: LucideIcon;
 	title: string;
 	description: string;
 }
@@ -105,6 +107,70 @@ const SLIDES: ShowcaseItem[][] = [
 ];
 
 const AUTO_ADVANCE_MS = 6000;
+/** Delay between one card and the next when a slide changes. */
+const STAGGER_MS = 60;
+/** The new text waits for the old one to fade out first. */
+const FADE_IN_DELAY_MS = 160;
+
+const CARD_POSITIONS = Array.from(
+	{ length: Math.max(...SLIDES.map((slide) => slide.length)) },
+	(_, position) => position,
+);
+
+const slideKey = (slide: ShowcaseItem[]) =>
+	slide.map((item) => item.title).join("-");
+
+const ShowcaseCardContent = ({
+	item,
+	isActive,
+	position,
+}: {
+	item: ShowcaseItem;
+	isActive: boolean;
+	position: number;
+}) => (
+	<div
+		aria-hidden={!isActive || undefined}
+		style={{
+			transitionDelay: `${(isActive ? FADE_IN_DELAY_MS : 0) + position * STAGGER_MS}ms`,
+		}}
+		className={cn(
+			"col-start-1 row-start-1 flex flex-col gap-2.5 transition-[opacity,filter] ease-out motion-reduce:transition-none",
+			isActive
+				? "opacity-100 duration-500"
+				: "opacity-0 blur-[3px] duration-200",
+		)}
+	>
+		<div className="flex items-center gap-3">
+			<div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+				<item.icon className="size-4" strokeWidth={1.75} />
+			</div>
+			<p className="text-sm font-medium text-primary">{item.title}</p>
+		</div>
+		<p className="text-sm text-muted-foreground leading-snug">
+			{item.description}
+		</p>
+	</div>
+);
+
+const NavButton = ({
+	label,
+	onClick,
+	children,
+}: {
+	label: string;
+	onClick: () => void;
+	children: ReactNode;
+}) => (
+	<button
+		type="button"
+		aria-label={label}
+		onClick={onClick}
+		className="flex size-8 items-center justify-center rounded-full bg-card text-muted-foreground transition-colors duration-300 hover:text-primary"
+	>
+		{children}
+	</button>
+);
 
 export const SignupShowcase = () => {
 	const [active, setActive] = useState(0);
@@ -119,20 +185,14 @@ export const SignupShowcase = () => {
 		return () => query.removeEventListener("change", listener);
 	}, []);
 
-	const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
 	useEffect(() => {
 		if (paused || reduceMotion) {
 			return;
 		}
-		timerRef.current = setInterval(() => {
+		const timer = setInterval(() => {
 			setActive((prev) => (prev + 1) % SLIDES.length);
 		}, AUTO_ADVANCE_MS);
-		return () => {
-			if (timerRef.current) {
-				clearInterval(timerRef.current);
-			}
-		};
+		return () => clearInterval(timer);
 	}, [paused, reduceMotion]);
 
 	const goTo = (index: number) => {
@@ -141,64 +201,65 @@ export const SignupShowcase = () => {
 
 	return (
 		<div
-			className="relative"
 			onMouseEnter={() => setPaused(true)}
 			onMouseLeave={() => setPaused(false)}
 			onFocus={() => setPaused(true)}
 			onBlur={() => setPaused(false)}
 		>
-			<div
-				key={active}
-				className={cn(
-					"grid grid-cols-2 gap-4",
-					!reduceMotion &&
-						"animate-in fade-in slide-in-from-bottom-2 duration-500 ease-out",
-				)}
-			>
-				{SLIDES[active]?.map((item) => (
-					<div
-						key={item.title}
-						className="group flex flex-col gap-3 rounded-lg border border-primary/10 bg-background/40 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-background/60"
-					>
-						<div className="flex size-9 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors duration-300 group-hover:bg-primary/15">
-							<item.icon className="size-4.5" strokeWidth={1.75} />
-						</div>
-						<div className="space-y-1">
-							<p className="text-sm font-medium text-primary">{item.title}</p>
-							<p className="text-sm text-muted-foreground leading-snug">
-								{item.description}
-							</p>
-						</div>
+			{/* The card boxes stay put and only their text fades. Each box stacks
+			    the text of every slide in one cell, so it is as tall as its longest
+			    text and nothing jumps when the slide changes. */}
+			<div className="grid auto-rows-fr grid-cols-2 gap-4">
+				{CARD_POSITIONS.map((position) => (
+					<div key={position} className="grid rounded-lg bg-card p-4">
+						{SLIDES.map((slide, slideIndex) => {
+							const item = slide[position];
+							return item ? (
+								<ShowcaseCardContent
+									key={item.title}
+									item={item}
+									isActive={slideIndex === active}
+									position={position}
+								/>
+							) : null;
+						})}
 					</div>
 				))}
 			</div>
 
-			<div className="mt-6 flex items-center gap-2">
-				{SLIDES.map((slide, index) => (
-					<button
-						key={slide.map((item) => item.title).join("-")}
-						type="button"
-						aria-label={`Show showcase slide ${index + 1}`}
-						aria-current={index === active}
-						onClick={() => goTo(index)}
-						className={cn(
-							"h-1.5 rounded-full transition-all duration-300",
-							index === active
-								? "w-6 bg-primary"
-								: "w-1.5 bg-primary/20 hover:bg-primary/40",
-						)}
-					/>
-				))}
+			<div className="mt-6 flex items-center justify-between gap-4">
+				<div className="flex items-center gap-2">
+					{SLIDES.map((slide, index) => (
+						<button
+							key={slideKey(slide)}
+							type="button"
+							aria-label={`Show showcase slide ${index + 1}`}
+							aria-current={index === active}
+							onClick={() => goTo(index)}
+							className={cn(
+								"h-1.5 rounded-full transition-all duration-300",
+								index === active
+									? "w-6 bg-primary"
+									: "w-1.5 bg-primary/20 hover:bg-primary/40",
+							)}
+						/>
+					))}
+				</div>
+				<div className="flex items-center gap-2">
+					<NavButton
+						label="Previous showcase slide"
+						onClick={() => goTo(active - 1)}
+					>
+						<ChevronLeft className="size-4" strokeWidth={1.75} />
+					</NavButton>
+					<NavButton
+						label="Next showcase slide"
+						onClick={() => goTo(active + 1)}
+					>
+						<ChevronRight className="size-4" strokeWidth={1.75} />
+					</NavButton>
+				</div>
 			</div>
-
-			<button
-				type="button"
-				aria-label="Next showcase slide"
-				onClick={() => goTo(active + 1)}
-				className="absolute top-1/2 right-0 z-30 flex size-9 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full border border-primary/15 bg-background text-primary shadow-sm transition-all duration-300 hover:scale-105 hover:border-primary/30 hover:shadow-md"
-			>
-				<ArrowRight className="size-4" strokeWidth={1.75} />
-			</button>
 		</div>
 	);
 };

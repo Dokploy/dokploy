@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
+import {
+	OnboardingHeader,
+	OnboardingLayout,
+	OnboardingLinks,
+	OnboardingPrompt,
+} from "~/components/layouts/onboarding-layout";
 import { AlertBlock } from "~/components/shared/alert-block";
-import { Logo } from "~/components/shared/logo";
 import { Button } from "~/components/ui/button";
-import { CardContent, CardDescription, CardTitle } from "~/components/ui/card";
+import { CardContent } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -19,9 +23,8 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { authClient } from "~/lib/auth-client";
-import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
-const loginSchema = z.object({
+const sendResetSchema = z.object({
 	email: z
 		.string()
 		.trim()
@@ -36,12 +39,7 @@ const loginSchema = z.object({
 		}),
 });
 
-type Login = z.infer<typeof loginSchema>;
-
-type AuthResponse = {
-	is2FAEnabled: boolean;
-	authId: string;
-};
+type SendResetForm = z.infer<typeof sendResetSchema>;
 
 export const Route = createFileRoute("/send-reset-password")({
 	beforeLoad: async ({ context }) => {
@@ -64,26 +62,20 @@ function SendResetPasswordPage() {
 }
 
 function SendResetPassword() {
-	const { config: whitelabeling } = useWhitelabelingPublic();
-	const [temp, _setTemp] = useState<AuthResponse>({
-		is2FAEnabled: false,
-		authId: "",
-	});
-
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
-	const form = useForm<Login>({
+	const form = useForm<SendResetForm>({
 		defaultValues: {
 			email: "",
 		},
-		resolver: zodResolver(loginSchema),
+		resolver: zodResolver(sendResetSchema),
 	});
 
 	useEffect(() => {
 		form.reset();
 	}, [form, form.reset, form.formState.isSubmitSuccessful]);
 
-	const onSubmit = async (values: Login) => {
+	const onSubmit = async (values: SendResetForm) => {
 		setIsLoading(true);
 		const { error } = await authClient.requestPasswordReset({
 			email: values.email,
@@ -100,83 +92,56 @@ function SendResetPassword() {
 		setIsLoading(false);
 	};
 	return (
-		<div className="flex w-full items-center justify-center ">
-			<div className="flex flex-col items-center gap-4 w-full">
-				<Link to="/" className="flex flex-row items-center gap-2">
-					<Logo
-						logoUrl={
-							whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
-						}
-						logoLightUrl={
-							whitelabeling?.loginLogoLightUrl ||
-							whitelabeling?.logoLightUrl ||
-							undefined
-						}
-					/>
-					<span className="font-medium text-sm">
-						{whitelabeling?.appName || "Dokploy"}
-					</span>
-				</Link>
-				<CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
-				<CardDescription>
-					Enter your email to reset your password
-				</CardDescription>
-
-				<div className="mx-auto w-full max-w-lg bg-transparent ">
-					<CardContent className="p-0">
-						{error && (
-							<AlertBlock type="error" className="my-2">
-								{error}
-							</AlertBlock>
-						)}
-						{!temp.is2FAEnabled ? (
-							<Form {...form}>
-								<form
-									method="post"
-									onSubmit={form.handleSubmit(onSubmit)}
-									className="grid gap-4"
-								>
-									<div className="space-y-4">
-										<FormField
-											control={form.control}
-											name="email"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Email</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="Email"
-															maxLength={255}
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<Button
-											type="submit"
-											isLoading={isLoading}
-											className="w-full"
-										>
-											Send Reset Link
-										</Button>
-									</div>
-								</form>
-							</Form>
-						) : null}
-
-						<div className="flex flex-row justify-between flex-wrap">
-							<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2">
-								<Link className="hover:underline text-muted-foreground" to="/">
-									Login
-								</Link>
-							</div>
-						</div>
-					</CardContent>
-				</div>
-			</div>
-		</div>
+		<>
+			<OnboardingHeader
+				title="Reset Password"
+				description="Enter your email to reset your password"
+			/>
+			<CardContent className="p-0">
+				{error && (
+					<AlertBlock type="error" className="mb-4">
+						{error}
+					</AlertBlock>
+				)}
+				<Form {...form}>
+					<form
+						method="post"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="space-y-4"
+					>
+						<FormField
+							control={form.control}
+							name="email"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Email</FormLabel>
+									<FormControl>
+										<Input placeholder="Email" maxLength={255} {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<Button type="submit" isLoading={isLoading} className="w-full">
+							Send Reset Link
+						</Button>
+					</form>
+				</Form>
+				<OnboardingLinks>
+					<OnboardingPrompt question="Changed your mind?">
+						<Link to="/">Sign in</Link>
+					</OnboardingPrompt>
+					<OnboardingPrompt question="Still need help?">
+						<a
+							href="https://dokploy.com/contact"
+							target="_blank"
+							rel="noreferrer"
+						>
+							Contact us
+						</a>
+					</OnboardingPrompt>
+				</OnboardingLinks>
+			</CardContent>
+		</>
 	);
 }

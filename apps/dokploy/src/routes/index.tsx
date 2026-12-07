@@ -10,12 +10,15 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
-import { SignInWithGithub } from "~/components/proprietary/auth/sign-in-with-github";
-import { SignInWithGoogle } from "~/components/proprietary/auth/sign-in-with-google";
+import {
+	OnboardingHeader,
+	OnboardingLayout,
+	OnboardingLinks,
+	OnboardingPrompt,
+} from "~/components/layouts/onboarding-layout";
+import { SocialSignIn } from "~/components/proprietary/auth/social-sign-in";
 import { SignInWithSSO } from "~/components/proprietary/sso/sign-in-with-sso";
 import { AlertBlock } from "~/components/shared/alert-block";
-import { Logo } from "~/components/shared/logo";
 import { Button } from "~/components/ui/button";
 import { CardContent, CardDescription } from "~/components/ui/card";
 import {
@@ -268,8 +271,7 @@ function Home() {
 
 	const loginContent = (
 		<>
-			{IS_CLOUD && <SignInWithGithub />}
-			{IS_CLOUD && <SignInWithGoogle />}
+			{IS_CLOUD && <SocialSignIn dividerLabel="or sign in with email" />}
 			<Form {...loginForm}>
 				<form
 					method="post"
@@ -339,29 +341,10 @@ function Home() {
 
 	return (
 		<>
-			<div className="flex flex-col space-y-2 text-center">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					<div className="flex flex-row items-center justify-center gap-2">
-						<Logo
-							className="size-12"
-							logoUrl={
-								whitelabeling?.loginLogoUrl ||
-								whitelabeling?.logoUrl ||
-								undefined
-							}
-							logoLightUrl={
-								whitelabeling?.loginLogoLightUrl ||
-								whitelabeling?.logoLightUrl ||
-								undefined
-							}
-						/>
-						Sign in
-					</div>
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					Enter your email and password to sign in
-				</p>
-			</div>
+			<OnboardingHeader
+				title="Sign in"
+				description="Enter your email and password to sign in"
+			/>
 			{error && (
 				<AlertBlock type="error" className="my-2">
 					<span>{error}</span>
@@ -426,7 +409,7 @@ function Home() {
 											<div
 												key={slot}
 												data-active={slot === Math.min(twoFactorCursor, 5)}
-												className="relative size-8 border-y border-r border-input first:rounded-l-lg first:border-l last:rounded-r-lg dark:bg-input/30 group-focus-within:data-[active=true]:z-10 group-focus-within:data-[active=true]:border-ring group-focus-within:data-[active=true]:ring-3 group-focus-within:data-[active=true]:ring-ring/50"
+												className="relative size-8 border-y border-r border-input first:rounded-l-lg first:border-l last:rounded-r-lg dark:bg-card group-focus-within:data-[active=true]:z-10 group-focus-within:data-[active=true]:border-ring group-focus-within:data-[active=true]:ring-3 group-focus-within:data-[active=true]:ring-ring/50"
 											/>
 										))}
 									</div>
@@ -522,49 +505,47 @@ function Home() {
 					</>
 				)}
 
-				<div className="flex flex-row justify-between flex-wrap">
-					<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD && (
-							<Link
-								className="hover:underline text-muted-foreground"
-								to="/register"
-							>
-								Create an account
-							</Link>
-						)}
-					</div>
-
-					<div className="mt-4 text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD ? (
-							<Link
-								className="hover:underline text-muted-foreground"
-								to="/send-reset-password"
-							>
-								Lost your password?
-							</Link>
-						) : hasCustomPasswordReset && !isTwoFactor ? (
+				<OnboardingLinks>
+					{IS_CLOUD && (
+						<OnboardingPrompt question="New here?">
+							<Link to="/register">Create account</Link>
+						</OnboardingPrompt>
+					)}
+					{IS_CLOUD ? (
+						<OnboardingPrompt question="Trouble signing in?">
+							<Link to="/send-reset-password">Reset password</Link>
+						</OnboardingPrompt>
+					) : hasCustomPasswordReset && !isTwoFactor ? (
+						<OnboardingPrompt
+							question={
+								showForgotPassword
+									? "Changed your mind?"
+									: "Trouble signing in?"
+							}
+							className="ml-auto"
+						>
 							<button
 								type="button"
-								className="hover:underline text-muted-foreground"
 								onClick={() => setShowForgotPassword((prev) => !prev)}
 							>
-								{showForgotPassword
-									? "Go back to login"
-									: "Lost your password?"}
+								{showForgotPassword ? "Sign in" : "Reset password"}
 							</button>
-						) : !hasCustomPasswordReset ? (
+						</OnboardingPrompt>
+					) : !hasCustomPasswordReset ? (
+						<OnboardingPrompt
+							question="Trouble signing in?"
+							className="ml-auto"
+						>
 							<a
-								className="hover:underline text-muted-foreground"
 								href="https://docs.dokploy.com/docs/core/reset-password"
 								target="_blank"
 								rel="noreferrer"
 							>
-								Lost your password?
+								Reset password
 							</a>
-						) : null}
-					</div>
-				</div>
-				<div className="p-2" />
+						</OnboardingPrompt>
+					) : null}
+				</OnboardingLinks>
 			</CardContent>
 		</>
 	);
