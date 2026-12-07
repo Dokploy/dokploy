@@ -12,6 +12,8 @@
 			"!**/.docker",
 			"!**/.next/**",
 			"!**/dist",
+			"!**/dist-server",
+			"!**/routeTree.gen.ts",
 			"!**/drizzle/**",
 			"!node_modules/**",
 			"!packages/server/package.json",

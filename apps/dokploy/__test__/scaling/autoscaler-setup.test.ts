@@ -102,7 +102,7 @@ describe("autoscaler service", () => {
 		expect(task.Placement).toEqual({
 			Constraints: ["node.role==manager"],
 		});
-		expect(container?.Command?.join(" ")).toContain("dist/autoscaler.mjs");
+		expect(container?.Command?.join(" ")).toContain("dist-server/autoscaler.mjs");
 		expect(container?.HealthCheck?.Test).toEqual([
 			"CMD",
 			"curl",

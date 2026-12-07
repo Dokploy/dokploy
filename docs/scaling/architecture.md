@@ -387,7 +387,7 @@ Stage 8 adds and removes replicas automatically for applications, Stack services
 The controller is its own process, the Swarm service `dokploy-autoscaler`, so it keeps working while the web app restarts or is upgraded. `ensureAutoscalerService` (`setup/autoscaler-setup.ts`) creates it on every production start of Dokploy, not on Cloud:
 
 - It copies the `dokploy` service's image, environment, secrets, mounts, network and placement. The autoscaler therefore reaches the same database, Docker socket, compose files and SSH keys, and runs the same version.
-- It overrides the command (`wait-for-postgres`, then `dist/autoscaler.mjs`), the health check (the image's probes the web app's port), one replica, and `stop-first` updates.
+- It overrides the command (`wait-for-postgres`, then `dist-server/autoscaler.mjs`), the health check (the image's probes the web app's port), one replica, and `stop-first` updates.
 - A label holds a fingerprint of that spec. The service is updated only when the fingerprint changes, for example after Dokploy's image changes.
 - `DOKPLOY_AUTOSCALER=off` on the `dokploy` service removes it instead.
 - When Dokploy does not run as a Swarm service (development), nothing is created; `pnpm dokploy:autoscaler:dev` runs the controller.

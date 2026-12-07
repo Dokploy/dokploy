@@ -131,6 +131,9 @@ export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 
 export const mechanizeDockerContainer = async (
 	rawApplication: ApplicationNested,
+	withServiceMutation?: (
+		mutate: () => Promise<true>,
+	) => Promise<true | undefined>,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	const {
@@ -280,7 +283,7 @@ export const mechanizeDockerContainer = async (
 					.then((tasks) => tasks.length > 0)
 					.catch(() => true);
 				return service.update({
-					version: Number.parseInt(String(inspect.Version.Index)),
+					version: Number(inspect.Version.Index),
 					...settings,
 					Mode: await resolveMode(),
 					// Dokploy sets no service-level labels of its own. A service update
@@ -295,23 +298,30 @@ export const mechanizeDockerContainer = async (
 			},
 		});
 
-	const existing = application.blueGreenEnabled
-		? await docker
-				.getService(appName)
-				.inspect()
-				.catch(() => null)
-		: null;
-	if (canRunBlueGreen({ existing, settings })) {
-		await rolloutBlueGreen({
-			docker,
-			serverId: application.serverId,
-			appName,
-			settings,
-			updateService,
-		});
-	} else {
-		await updateService();
-	}
+	const mutateService = async () => {
+		const existing = application.blueGreenEnabled
+			? await docker
+					.getService(appName)
+					.inspect()
+					.catch(() => null)
+			: null;
+		if (canRunBlueGreen({ existing, settings })) {
+			await rolloutBlueGreen({
+				docker,
+				serverId: application.serverId,
+				appName,
+				settings,
+				updateService,
+			});
+		} else {
+			await updateService();
+		}
+		return true as const;
+	};
+	const applied = withServiceMutation
+		? await withServiceMutation(mutateService)
+		: await mutateService();
+	if (!applied) return false as const;
 
 	await ensureApplicationTransport(appName, application.serverId).catch(
 		(error) =>

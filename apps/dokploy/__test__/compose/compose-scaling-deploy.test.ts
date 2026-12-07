@@ -3,7 +3,6 @@ import { startCompose, stopCompose } from "@dokploy/server/services/compose";
 import {
 	readComposeSnapshot,
 	runDockerCli,
-	writeSnapshotReplicas,
 	writeSnapshotSpec,
 } from "@dokploy/server/services/scaling/compose-snapshot";
 import { scaleService } from "@dokploy/server/services/scaling/scale-service";

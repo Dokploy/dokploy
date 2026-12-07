@@ -9,6 +9,8 @@ import {
 	updateDestinationById,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { isEncrypted } from "@dokploy/server/lib/encryption";
+import type { Destination } from "@dokploy/server/services/destination";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -26,11 +28,29 @@ import {
 	destinations,
 } from "@/server/db/schema";
 
+const assertEncryptionKeyPresent = (
+	encryptionEnabled: boolean | undefined,
+	encryptionKey: string | null | undefined,
+) => {
+	if (encryptionEnabled && !encryptionKey) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "An encryption key is required to encrypt backups",
+		});
+	}
+};
+
+const withReadableKey = (destination: Destination) =>
+	destination.encryptionKey && isEncrypted(destination.encryptionKey)
+		? { ...destination, encryptionKey: "" }
+		: destination;
+
 export const destinationRouter = createTRPCRouter({
 	create: withPermission("destination", "create")
 		.use(requireSensitiveVerification)
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
+			assertEncryptionKeyPresent(input.encryptionEnabled, input.encryptionKey);
 			try {
 				const result = await createDestination(
 					input,
@@ -119,13 +139,14 @@ export const destinationRouter = createTRPCRouter({
 					message: "You are not allowed to access this destination",
 				});
 			}
-			return destination;
+			return withReadableKey(destination);
 		}),
 	all: withPermission("destination", "read").query(async ({ ctx }) => {
-		return await db.query.destinations.findMany({
+		const result = await db.query.destinations.findMany({
 			where: eq(destinations.organizationId, ctx.session.activeOrganizationId),
 			orderBy: [desc(destinations.createdAt)],
 		});
+		return result.map(withReadableKey);
 	}),
 	remove: withPermission("destination", "delete")
 		.use(requireSensitiveVerification)
@@ -167,8 +188,25 @@ export const destinationRouter = createTRPCRouter({
 						message: "You are not allowed to update this destination",
 					});
 				}
+				if (
+					destination.encryptionKey &&
+					input.encryptionKey !== undefined &&
+					input.encryptionKey !== destination.encryptionKey
+				) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "The encryption key cannot be changed",
+					});
+				}
+				assertEncryptionKeyPresent(
+					input.encryptionEnabled,
+					input.encryptionKey ?? destination.encryptionKey,
+				);
 				const result = await updateDestinationById(input.destinationId, {
 					...input,
+					encryptionKey: destination.encryptionKey
+						? undefined
+						: input.encryptionKey,
 					organizationId: ctx.session.activeOrganizationId,
 				});
 				await audit(ctx, {

@@ -1,7 +1,4 @@
-import InvoiceNotificationEmail from "@dokploy/server/emails/emails/invoice-notification";
-import PaymentFailedEmail from "@dokploy/server/emails/emails/payment-failed";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
 import type Stripe from "stripe";
 
@@ -34,6 +31,10 @@ export const sendInvoiceEmail = async (
 	try {
 		const amountFormatted = formatAmount(invoice.amount_paid, invoice.currency);
 
+		const { render } = await import("@react-email/components");
+		const { default: InvoiceNotificationEmail } = await import(
+			"@dokploy/server/emails/emails/invoice-notification"
+		);
 		const htmlContent = await render(
 			InvoiceNotificationEmail({
 				userName: admin.firstName || "User",
@@ -84,6 +85,10 @@ export const sendPaymentFailedEmail = async (
 	try {
 		const amountFormatted = formatAmount(invoice.amount_due, invoice.currency);
 
+		const { render } = await import("@react-email/components");
+		const { default: PaymentFailedEmail } = await import(
+			"@dokploy/server/emails/emails/payment-failed"
+		);
 		const htmlContent = await render(
 			PaymentFailedEmail({
 				userName: admin.firstName || "User",

@@ -41,7 +41,7 @@ export const buildAutoscalerServiceSpec = (
 				Command: [
 					"sh",
 					"-c",
-					"node -r dotenv/config dist/wait-for-postgres.mjs && exec node -r dotenv/config dist/autoscaler.mjs",
+					"node -r dotenv/config dist-server/wait-for-postgres.mjs && exec node -r dotenv/config dist-server/autoscaler.mjs",
 				],
 				// The image's own health check probes the web app's port.
 				HealthCheck: {
