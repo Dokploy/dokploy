@@ -453,4 +453,23 @@ describe("shared pull request comment", () => {
 			expect(writes.at(-1)?.order).toBeLessThan(syncOrders().at(-1) as number);
 		},
 	);
+
+	it("syncs the comment when the deployment record cannot be created", async () => {
+		setup();
+		const chain = vi
+			.mocked(db.insert)()
+			.values({} as never) as any;
+		vi.mocked(db.insert).mockClear();
+		chain.returning.mockResolvedValueOnce([]);
+
+		await expect(
+			createDeploymentPreview({
+				title: "Preview",
+				description: "",
+				previewDeploymentId: "preview-1",
+			}),
+		).rejects.toThrow();
+
+		expect(syncPullRequestCommentForPreview).toHaveBeenCalledWith("preview-1");
+	});
 });

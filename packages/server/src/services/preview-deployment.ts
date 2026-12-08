@@ -71,7 +71,10 @@ export const withPreviewDeploymentLock = <T>(
 		}
 	});
 
-export const removePreviewDeployment = async (previewDeploymentId: string) => {
+export const removePreviewDeployment = async (
+	previewDeploymentId: string,
+	{ syncComment = true }: { syncComment?: boolean } = {},
+) => {
 	try {
 		const preview = await lookupPreviewDeployment(previewDeploymentId);
 		if (!preview) return;
@@ -133,7 +136,7 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 				}
 			},
 			async () => {
-				if (application.githubId) {
+				if (syncComment && application.githubId) {
 					await syncPullRequestComment({
 						githubId: application.githubId,
 						owner: application.owner || "",

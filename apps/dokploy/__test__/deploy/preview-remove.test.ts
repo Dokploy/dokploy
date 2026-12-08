@@ -159,4 +159,20 @@ describe("removePreviewDeployment", () => {
 
 		expect(mocks.syncPullRequestComment).not.toHaveBeenCalled();
 	});
+
+	it("leaves the comment alone when asked to skip the sync", async () => {
+		mocks.findApplicationById.mockResolvedValue({
+			applicationId: "app-1",
+			appName: "app",
+			serverId: "server-1",
+			githubId: "gh-1",
+			owner: "acme",
+			repository: "web",
+		});
+
+		await removePreviewDeployment("pd-1", { syncComment: false });
+
+		expect(calls).toContain("deleteRow");
+		expect(mocks.syncPullRequestComment).not.toHaveBeenCalled();
+	});
 });

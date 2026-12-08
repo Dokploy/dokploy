@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 	createComment: vi.fn(),
 	updateComment: vi.fn(),
 	findPreview: vi.fn(),
+	state: { inTransaction: false },
 }));
 
 vi.mock("@dokploy/server/db", () => {
@@ -33,7 +34,14 @@ vi.mock("@dokploy/server/db", () => {
 	};
 	return {
 		db: {
-			transaction: vi.fn(async (run: (t: typeof tx) => unknown) => run(tx)),
+			transaction: vi.fn(async (run: (t: typeof tx) => unknown) => {
+				mocks.state.inTransaction = true;
+				try {
+					return await run(tx);
+				} finally {
+					mocks.state.inTransaction = false;
+				}
+			}),
 			query: {
 				previewDeployments: { findFirst: mocks.findPreview },
 			},
@@ -42,7 +50,14 @@ vi.mock("@dokploy/server/db", () => {
 });
 
 vi.mock("@dokploy/server/services/github", () => ({
-	findGithubById: vi.fn().mockResolvedValue({ githubId: "gh-1" }),
+	// The transaction already holds a pool connection; querying the pool from
+	// inside it can starve the pool when many previews sync at once.
+	findGithubById: vi.fn(async () => {
+		if (mocks.state.inTransaction) {
+			throw new Error("queried the connection pool inside the transaction");
+		}
+		return { githubId: "gh-1" };
+	}),
 }));
 
 vi.mock("@dokploy/server/utils/providers/github", () => ({

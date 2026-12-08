@@ -605,6 +605,7 @@ describe("GitHub app webhook preview deployments", () => {
 		]);
 		expect(mocks.removePreviewDeployment).toHaveBeenCalledWith(
 			"partial-preview",
+			{ syncComment: false },
 		);
 		expect(mocks.createPreviewDeployment).toHaveBeenCalledTimes(2);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);

@@ -104,13 +104,22 @@ const recordWhere = (key: PullRequestKey) =>
 		eq(previewPullRequestComments.pullRequestNumber, key.pullRequestNumber),
 	);
 
+type Octokit = ReturnType<typeof authGithub>;
+
 // The row lock serializes every writer of this PR's comment, including deploys
-// running in another process, so two writers can never both create a comment.
-const withLockedRecord = <T>(
+// running in another process. The provider is loaded first because the
+// transaction already holds a pool connection: querying the pool from inside it
+// can starve the pool when many previews of one PR finish together.
+const withLockedRecord = async <T>(
 	key: PullRequestKey,
-	run: (tx: Transaction, commentId: string | null) => Promise<T>,
-) =>
-	db.transaction(async (tx) => {
+	run: (
+		tx: Transaction,
+		octokit: Octokit,
+		commentId: string | null,
+	) => Promise<T>,
+) => {
+	const octokit = authGithub(await findGithubById(key.githubId));
+	return db.transaction(async (tx) => {
 		await tx
 			.insert(previewPullRequestComments)
 			.values(key)
@@ -120,18 +129,16 @@ const withLockedRecord = <T>(
 			.from(previewPullRequestComments)
 			.where(recordWhere(key))
 			.for("update");
-		return run(tx, record?.commentId ?? null);
+		return run(tx, octokit, record?.commentId ?? null);
 	});
-
-const getOctokit = async (githubId: string) =>
-	authGithub(await findGithubById(githubId));
+};
 
 const createComment = async (
 	tx: Transaction,
+	octokit: Octokit,
 	key: PullRequestKey,
 	body: string,
 ) => {
-	const octokit = await getOctokit(key.githubId);
 	const comment = await octokit.rest.issues.createComment({
 		owner: key.owner,
 		repo: key.repository,
@@ -147,10 +154,10 @@ const createComment = async (
 };
 
 export const ensurePullRequestComment = (key: PullRequestKey) =>
-	withLockedRecord(key, async (tx, commentId) => {
+	withLockedRecord(key, async (tx, octokit, commentId) => {
 		if (commentId) return commentId;
 		const rows = await listPreviewCommentRows(tx, key);
-		return createComment(tx, key, formatPreviewCommentBody(rows));
+		return createComment(tx, octokit, key, formatPreviewCommentBody(rows));
 	});
 
 const isNotFound = (error: unknown) =>
@@ -161,14 +168,13 @@ const isNotFound = (error: unknown) =>
 
 export const syncPullRequestComment = async (key: PullRequestKey) => {
 	try {
-		await withLockedRecord(key, async (tx, commentId) => {
+		await withLockedRecord(key, async (tx, octokit, commentId) => {
 			const rows = await listPreviewCommentRows(tx, key);
 			if (rows.length === 0) return;
 			const body = formatPreviewCommentBody(rows);
 
 			if (commentId) {
 				try {
-					const octokit = await getOctokit(key.githubId);
 					await octokit.rest.issues.updateComment({
 						owner: key.owner,
 						repo: key.repository,
@@ -181,7 +187,7 @@ export const syncPullRequestComment = async (key: PullRequestKey) => {
 				}
 			}
 
-			const newCommentId = await createComment(tx, key, body);
+			const newCommentId = await createComment(tx, octokit, key, body);
 			const appIds = tx
 				.select({ applicationId: applications.applicationId })
 				.from(applications)

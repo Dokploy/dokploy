@@ -507,6 +507,7 @@ export default async function handler(
 							pullRequestURL: prURL,
 						}).catch(async (error) => {
 							// The row is saved before the domain; drop it so a retry can recreate it.
+							// Skip the comment sync so the failure stays visible in the PR comment.
 							await findPreviewDeploymentByApplicationId(
 								app.applicationId,
 								prId,
@@ -514,7 +515,9 @@ export default async function handler(
 								.then(
 									(partial) =>
 										partial &&
-										removePreviewDeployment(partial.previewDeploymentId),
+										removePreviewDeployment(partial.previewDeploymentId, {
+											syncComment: false,
+										}),
 								)
 								.catch((cleanupError) =>
 									console.error(
