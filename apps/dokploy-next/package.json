@@ -77,7 +77,7 @@
 		"country-flag-icons": "1.5.19",
 		"date-fns": "3.6.0",
 		"dockerode": "4.0.2",
-		"dompurify": "^3.4.17",
+		"dompurify": "^3.5.1",
 		"dotenv": "16.4.5",
 		"drizzle-orm": "0.45.2",
 		"drizzle-zod": "0.8.3",
