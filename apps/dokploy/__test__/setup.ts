@@ -1,5 +1,22 @@
 import { vi } from "vitest";
 
+// Test files share a worker process (isolate: false), so each one starts from the
+// environment, fetch and module graph the first one saw.
+const state = globalThis as {
+	initialTestEnv?: NodeJS.ProcessEnv;
+	initialFetch?: typeof fetch;
+};
+state.initialTestEnv ??= { ...process.env };
+state.initialFetch ??= globalThis.fetch;
+for (const key of Object.keys(process.env)) {
+	if (!(key in state.initialTestEnv)) delete process.env[key];
+}
+Object.assign(process.env, state.initialTestEnv);
+globalThis.fetch = state.initialFetch;
+vi.restoreAllMocks();
+vi.useRealTimers();
+vi.resetModules();
+
 /**
  * Mock the DB module so tests that import from @dokploy/server (barrel)
  * never open a real TCP connection to PostgreSQL (e.g. in CI where no DB runs).

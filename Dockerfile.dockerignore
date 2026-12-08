@@ -1,0 +1,9 @@
+.git
+**/node_modules
+**/.next
+**/dist
+**/dist-server
+**/.docker
+**/.tanstack
+**/.env
+**/*.tsbuildinfo

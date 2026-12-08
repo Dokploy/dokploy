@@ -7,6 +7,7 @@ import {
 import { and, eq } from "drizzle-orm";
 
 import semver from "semver";
+import { docker } from "../constants";
 import { db } from "../db";
 import { compose } from "../db/schema";
 import {
@@ -666,4 +667,46 @@ export const reconnectServicesToTraefik = async (serverId?: string) => {
 	} else {
 		await execAsync(commands);
 	}
+};
+
+export const keepTraefikServiceConnected = async () => {
+	const reconnect = () =>
+		reconnectServicesToTraefik().catch((error) =>
+			console.error("Failed to reconnect isolated networks to Traefik", error),
+		);
+	const watch = async () => {
+		try {
+			const standalone = await docker
+				.getContainer("dokploy-traefik")
+				.inspect()
+				.then(
+					() => true,
+					() => false,
+				);
+			if (standalone) return;
+
+			const events = await docker.getEvents({
+				filters: {
+					type: ["container"],
+					event: ["start"],
+					label: ["com.docker.swarm.service.name=dokploy-traefik"],
+				},
+			});
+			let stopped = false;
+			const restart = () => {
+				if (stopped) return;
+				stopped = true;
+				setTimeout(watch, 5000);
+			};
+			events.on("data", reconnect);
+			events.on("error", restart);
+			events.on("end", restart);
+			events.on("close", restart);
+			await reconnect();
+		} catch (error) {
+			console.error("Failed to watch the Traefik service", error);
+			setTimeout(watch, 5000);
+		}
+	};
+	await watch();
 };

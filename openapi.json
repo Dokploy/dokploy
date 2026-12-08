@@ -1302,6 +1302,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "githubId": {
                       "type": [
                         "string",
@@ -1460,6 +1466,7 @@
                     "registryId",
                     "rollbackRegistryId",
                     "environmentId",
+                    "assignedTo",
                     "githubId",
                     "gitlabId",
                     "giteaId",
@@ -2553,6 +2560,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "githubId": {
                       "type": [
                         "string",
@@ -2898,6 +2911,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -2924,6 +2943,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -2932,7 +2957,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -2944,6 +2970,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -3957,6 +3984,7 @@
                     "registryId",
                     "rollbackRegistryId",
                     "environmentId",
+                    "assignedTo",
                     "githubId",
                     "gitlabId",
                     "giteaId",
@@ -7801,6 +7829,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "githubId": {
                       "type": [
                         "string",
@@ -7959,6 +7993,7 @@
                     "registryId",
                     "rollbackRegistryId",
                     "environmentId",
+                    "assignedTo",
                     "githubId",
                     "gitlabId",
                     "giteaId",
@@ -8374,6 +8409,371 @@
     "/application.killBuild": {
       "post": {
         "operationId": "application-killBuild",
+        "tags": [
+          "application"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "applicationId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/application.highAvailabilityStatus": {
+      "get": {
+        "operationId": "application-highAvailabilityStatus",
+        "tags": [
+          "application"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "workersOnly",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/application.highAvailabilityReplicas": {
+      "get": {
+        "operationId": "application-highAvailabilityReplicas",
+        "tags": [
+          "application"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/application.setHighAvailability": {
+      "post": {
+        "operationId": "application-setHighAvailability",
+        "tags": [
+          "application"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "workersOnly": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "applicationId",
+                  "enabled"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/application.rebalanceHighAvailability": {
+      "post": {
+        "operationId": "application-rebalanceHighAvailability",
         "tags": [
           "application"
         ],
@@ -14657,6 +15057,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -14776,6 +15182,7 @@
                     "composeStatus",
                     "icon",
                     "environmentId",
+                    "assignedTo",
                     "createdAt",
                     "watchPaths",
                     "githubId",
@@ -15089,6 +15496,12 @@
                     },
                     "environmentId": {
                       "type": "string"
+                    },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "createdAt": {
                       "type": "string"
@@ -15453,6 +15866,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -15479,6 +15898,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -15487,7 +15912,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -15499,6 +15925,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -16522,6 +16949,7 @@
                     "composeStatus",
                     "icon",
                     "environmentId",
+                    "assignedTo",
                     "createdAt",
                     "watchPaths",
                     "githubId",
@@ -16979,6 +17407,9 @@
                             },
                             "detachDokployNetwork": {
                               "type": "boolean"
+                            },
+                            "attachDokployNetwork": {
+                              "type": "boolean"
                             }
                           },
                           "required": [
@@ -17236,6 +17667,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -17355,6 +17792,7 @@
                     "composeStatus",
                     "icon",
                     "environmentId",
+                    "assignedTo",
                     "createdAt",
                     "watchPaths",
                     "githubId",
@@ -27067,6 +27505,12 @@
                     },
                     "enabled": {
                       "type": "boolean"
+                    },
+                    "certificateConflicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -27089,7 +27533,8 @@
                     "stripPath",
                     "middlewares",
                     "forwardAuthEnabled",
-                    "enabled"
+                    "enabled",
+                    "certificateConflicts"
                   ],
                   "additionalProperties": {}
                 }
@@ -28212,6 +28657,12 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "certificateConflicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -28235,7 +28686,8 @@
                     "middlewares",
                     "forwardAuthEnabled",
                     "enabled",
-                    "application"
+                    "application",
+                    "certificateConflicts"
                   ],
                   "additionalProperties": {}
                 }
@@ -34948,6 +35400,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -35006,6 +35464,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -35547,6 +36006,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -35593,6 +36058,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -35619,6 +36090,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -35627,7 +36104,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -35639,6 +36117,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -36353,6 +36832,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork",
@@ -38233,6 +38713,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -38291,6 +38777,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -39414,6 +39901,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -39476,6 +39969,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "replicaSets",
                     "networkIds",
@@ -40012,6 +40506,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -40064,6 +40564,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -40090,6 +40596,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -40098,7 +40610,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -40110,6 +40623,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -40822,6 +41336,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "replicaSets",
                     "networkIds",
@@ -42692,6 +43207,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -42754,6 +43275,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "replicaSets",
                     "networkIds",
@@ -45495,6 +46017,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -45553,6 +46081,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -46094,6 +46623,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -46140,6 +46675,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -46166,6 +46707,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -46174,7 +46721,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -46186,6 +46734,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -46900,6 +47449,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork",
@@ -48780,6 +49330,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -48838,6 +49394,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -57171,6 +57728,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -57228,6 +57791,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -57766,6 +58330,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -57812,6 +58382,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -57838,6 +58414,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -57846,7 +58428,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -57858,6 +58441,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -58571,6 +59155,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork",
@@ -60444,6 +61029,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -60501,6 +61092,7 @@
                     "replicas",
                     "createdAt",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -61501,6 +62093,12 @@
                         },
                         "env": {
                           "type": "string"
+                        },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -61509,7 +62107,8 @@
                         "description",
                         "createdAt",
                         "organizationId",
-                        "env"
+                        "env",
+                        "assignedTo"
                       ],
                       "additionalProperties": {}
                     },
@@ -61537,6 +62136,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         }
@@ -61548,6 +62153,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault"
                       ],
                       "additionalProperties": {}
@@ -61656,6 +62262,12 @@
                     "env": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "environments": {
                       "type": "array",
                       "items": {
@@ -61681,6 +62293,12 @@
                           },
                           "projectId": {
                             "type": "string"
+                          },
+                          "assignedTo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "isDefault": {
                             "type": "boolean"
@@ -62274,6 +62892,7 @@
                           "createdAt",
                           "env",
                           "projectId",
+                          "assignedTo",
                           "isDefault",
                           "applications",
                           "compose",
@@ -62350,6 +62969,7 @@
                     "createdAt",
                     "organizationId",
                     "env",
+                    "assignedTo",
                     "environments",
                     "projectTags"
                   ],
@@ -62471,6 +63091,139 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/project.reassign": {
+      "post": {
+        "operationId": "project-reassign",
+        "tags": [
+          "project"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "projectIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "environmentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "services": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "application",
+                            "postgres",
+                            "mysql",
+                            "mariadb",
+                            "mongo",
+                            "redis",
+                            "compose",
+                            "libsql"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "userId",
+                  "projectIds",
+                  "environmentIds",
+                  "services"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
                 }
               }
             }
@@ -63152,6 +63905,12 @@
                     },
                     "env": {
                       "type": "string"
+                    },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -63160,7 +63919,8 @@
                     "description",
                     "createdAt",
                     "organizationId",
-                    "env"
+                    "env",
+                    "assignedTo"
                   ],
                   "additionalProperties": {}
                 }
@@ -64267,6 +65027,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -64322,6 +65088,7 @@
                     "ulimitsSwarm",
                     "replicas",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -64854,6 +65621,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -64900,6 +65673,12 @@
                         "projectId": {
                           "type": "string"
                         },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "isDefault": {
                           "type": "boolean"
                         },
@@ -64926,6 +65705,12 @@
                             },
                             "env": {
                               "type": "string"
+                            },
+                            "assignedTo": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
                             }
                           },
                           "required": [
@@ -64934,7 +65719,8 @@
                             "description",
                             "createdAt",
                             "organizationId",
-                            "env"
+                            "env",
+                            "assignedTo"
                           ],
                           "additionalProperties": {}
                         }
@@ -64946,6 +65732,7 @@
                         "createdAt",
                         "env",
                         "projectId",
+                        "assignedTo",
                         "isDefault",
                         "project"
                       ],
@@ -65234,6 +66021,7 @@
                     "ulimitsSwarm",
                     "replicas",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork",
@@ -67091,6 +67879,12 @@
                     "environmentId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "serverId": {
                       "type": [
                         "string",
@@ -67146,6 +67940,7 @@
                     "ulimitsSwarm",
                     "replicas",
                     "environmentId",
+                    "assignedTo",
                     "serverId",
                     "networkIds",
                     "detachDokployNetwork"
@@ -73292,6 +74087,186 @@
         }
       }
     },
+    "/settings.certificateConflicts": {
+      "get": {
+        "operationId": "settings-certificateConflicts",
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "serverId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings.fixCertificateConflicts": {
+      "post": {
+        "operationId": "settings-fixCertificateConflicts",
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "serverId": {
+                    "type": "string"
+                  },
+                  "hosts": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "required": [
+                  "hosts"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/settings.toggleDashboard": {
       "post": {
         "operationId": "settings-toggleDashboard",
@@ -76539,6 +77514,83 @@
               "application/json": {
                 "schema": {
                   "type": "boolean"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.NOT_FOUND"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/settings.isAdminPresent": {
+      "get": {
+        "operationId": "settings-isAdminPresent",
+        "tags": [
+          "settings"
+        ],
+        "security": [
+          {
+            "Authorization": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
                 }
               }
             }
@@ -95059,6 +96111,12 @@
                     "projectId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "isDefault": {
                       "type": "boolean"
                     }
@@ -95070,6 +96128,7 @@
                     "createdAt",
                     "env",
                     "projectId",
+                    "assignedTo",
                     "isDefault"
                   ],
                   "additionalProperties": {}
@@ -95776,6 +96835,12 @@
                         },
                         "env": {
                           "type": "string"
+                        },
+                        "assignedTo": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -95784,7 +96849,8 @@
                         "description",
                         "createdAt",
                         "organizationId",
-                        "env"
+                        "env",
+                        "assignedTo"
                       ],
                       "additionalProperties": {}
                     }
@@ -96515,6 +97581,12 @@
                           },
                           "env": {
                             "type": "string"
+                          },
+                          "assignedTo": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -96523,7 +97595,8 @@
                           "description",
                           "createdAt",
                           "organizationId",
-                          "env"
+                          "env",
+                          "assignedTo"
                         ],
                         "additionalProperties": {}
                       }
@@ -96759,6 +97832,12 @@
                     "projectId": {
                       "type": "string"
                     },
+                    "assignedTo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "isDefault": {
                       "type": "boolean"
                     }
@@ -96770,6 +97849,7 @@
                     "createdAt",
                     "env",
                     "projectId",
+                    "assignedTo",
                     "isDefault"
                   ],
                   "additionalProperties": {}

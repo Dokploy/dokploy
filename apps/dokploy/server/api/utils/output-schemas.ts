@@ -521,6 +521,13 @@ export const redisOutput = tolerant(redisSchema);
 export const redisOneOutput = tolerant(redisOneSchema);
 export const domainOutput = tolerant(domainSchema);
 export const domainOneOutput = tolerant(domainOneSchema);
+const certificateConflicts = { certificateConflicts: z.array(z.string()) };
+export const domainCreateOutput = tolerant(
+	domainSchema.extend(certificateConflicts),
+);
+export const domainUpdateOutput = tolerant(
+	domainOneSchema.extend(certificateConflicts),
+);
 export const domainListOutput = tolerant(z.array(domainOneSchema));
 export const domainsByComposeOutput = tolerant(domainsByComposeSchema);
 export const mountOutput = tolerant(mountSchema);

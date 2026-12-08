@@ -2,6 +2,7 @@ import {
 	createDomain,
 	findApplicationById,
 	findDomainById,
+	findDomainCertificateConflicts,
 	findDomainsByApplicationId,
 	findDomainsByComposeId,
 	findPreviewDeploymentById,
@@ -30,10 +31,11 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	domainCreateOutput,
 	domainListOutput,
 	domainOneOutput,
-	domainOutput,
 	domainsByComposeOutput,
+	domainUpdateOutput,
 } from "@/server/api/utils/output-schemas";
 import {
 	apiCreateDomain,
@@ -46,7 +48,7 @@ import {
 export const domainRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateDomain)
-		.output(domainOutput)
+		.output(domainCreateOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				if (
@@ -85,7 +87,10 @@ export const domainRouter = createTRPCRouter({
 					resourceId: domain.domainId,
 					resourceName: domain.host,
 				});
-				return domain;
+				return {
+					...domain,
+					certificateConflicts: await findDomainCertificateConflicts(domain),
+				};
 			} catch (error) {
 				if (error instanceof TRPCError && error.code === "FORBIDDEN") {
 					throw error;
@@ -150,7 +155,7 @@ export const domainRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(apiUpdateDomain)
-		.output(domainOneOutput)
+		.output(domainUpdateOutput)
 		.mutation(async ({ input, ctx }) => {
 			const currentDomain = await findDomainById(input.domainId);
 			const serviceId = currentDomain.applicationId || currentDomain.composeId;
@@ -209,7 +214,10 @@ export const domainRouter = createTRPCRouter({
 				application.appName = previewDeployment.appName;
 				await manageDomain(application, domain);
 			}
-			return domain;
+			return {
+				...domain,
+				certificateConflicts: await findDomainCertificateConflicts(domain),
+			};
 		}),
 	toggleEnable: protectedProcedure
 		.input(apiFindDomain)
