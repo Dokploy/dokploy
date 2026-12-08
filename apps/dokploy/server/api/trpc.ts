@@ -212,6 +212,7 @@ const PATHS_WITHOUT_PLAN = new Set([
 	"user.listSessions",
 	"user.revokeSession",
 	"user.listPasskeys",
+	"user.signInRequirementStatus",
 	"user.requestAccountDeletionCode",
 	"user.deleteAccount",
 	"organization.all",

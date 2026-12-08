@@ -185,21 +185,33 @@ function SignInRequirement() {
 							Password and passkey sign-in are disabled on this server. Sign in
 							with SSO to continue.
 						</AlertBlock>
-					) : status.hasPasskey ? (
-						<Button onClick={signInWithPasskey} disabled={isBusy}>
-							<KeyRound className="size-4" />
-							Sign in with passkey
-						</Button>
-					) : status.canChangeSignInFactors ? (
-						<Button onClick={registerPasskey} disabled={isBusy}>
-							<Fingerprint className="size-4" />
-							Register a passkey
-						</Button>
 					) : (
-						<AlertBlock type="warning">
-							Sign in again with your password and authenticator code to
-							register a passkey.
-						</AlertBlock>
+						<>
+							{status.hasPasskey && (
+								<Button onClick={signInWithPasskey} disabled={isBusy}>
+									<KeyRound className="size-4" />
+									Sign in with passkey
+								</Button>
+							)}
+							{status.canChangeSignInFactors ? (
+								<Button
+									variant={status.hasPasskey ? "outline" : "default"}
+									onClick={registerPasskey}
+									disabled={isBusy}
+								>
+									<Fingerprint className="size-4" />
+									{status.hasPasskey
+										? "Register a new passkey"
+										: "Register a passkey"}
+								</Button>
+							) : !status.hasPasskey || status.twoFactorEnabled ? (
+								<AlertBlock type="warning">
+									{status.hasPasskey
+										? "Lost your passkey? Sign in again with your password and authenticator code to register a new one."
+										: "Sign in again with your password and authenticator code to register a passkey."}
+								</AlertBlock>
+							) : null}
+						</>
 					)}
 					{status.ssoProviderId && (
 						<Button
