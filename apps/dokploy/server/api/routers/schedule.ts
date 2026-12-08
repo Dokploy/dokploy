@@ -26,6 +26,11 @@ import { TRPCError } from "@trpc/server";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import {
+	scheduleListOutput,
+	scheduleOneOutput,
+	scheduleOutput,
+} from "@/server/api/utils/output-schemas";
 import { assertScheduledJobLimit } from "@/server/api/utils/plan-limits";
 import { removeJob, schedule, updateJob } from "@/server/utils/backup";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
@@ -33,6 +38,7 @@ import { createTRPCRouter, protectedProcedure } from "../trpc";
 export const scheduleRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(createScheduleSchema)
+		.output(scheduleOutput)
 		.mutation(async ({ input, ctx }) => {
 			assertScheduleTarget(input);
 			await assertHostScheduleAccess(ctx, input.scheduleType, input.serverId);
@@ -69,6 +75,12 @@ export const scheduleRouter = createTRPCRouter({
 					organizationId: ctx.session.activeOrganizationId,
 				}),
 			});
+			if (!newSchedule) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Error creating the schedule",
+				});
+			}
 
 			if (newSchedule?.enabled) {
 				if (IS_CLOUD) {
@@ -93,6 +105,7 @@ export const scheduleRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(updateScheduleSchema)
+		.output(scheduleOutput)
 		.mutation(async ({ input, ctx }) => {
 			const existingSchedule = await findScheduleById(input.scheduleId);
 			const target = {
@@ -105,6 +118,7 @@ export const scheduleRouter = createTRPCRouter({
 				ctx,
 				existingSchedule.scheduleType,
 				existingSchedule.serverId,
+				existingSchedule.organizationId,
 			);
 
 			const serviceId = getScheduleServiceId(existingSchedule);
@@ -169,6 +183,7 @@ export const scheduleRouter = createTRPCRouter({
 				ctx,
 				scheduleItem.scheduleType,
 				scheduleItem.serverId,
+				scheduleItem.organizationId,
 			);
 
 			const serviceId = getScheduleServiceId(scheduleItem);
@@ -212,6 +227,7 @@ export const scheduleRouter = createTRPCRouter({
 				]),
 			}),
 		)
+		.output(scheduleListOutput)
 		.query(async ({ input, ctx }) => {
 			if (
 				input.scheduleType === "application" ||
@@ -285,6 +301,7 @@ export const scheduleRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(z.object({ scheduleId: z.string() }))
+		.output(scheduleOneOutput)
 		.query(async ({ input, ctx }) => {
 			const schedule = await findScheduleById(input.scheduleId);
 			const serviceId = getScheduleServiceId(schedule);
@@ -311,6 +328,7 @@ export const scheduleRouter = createTRPCRouter({
 				ctx,
 				schedule.scheduleType,
 				schedule.serverId,
+				schedule.organizationId,
 			);
 			return schedule;
 		}),
@@ -323,6 +341,7 @@ export const scheduleRouter = createTRPCRouter({
 				ctx,
 				scheduleItem.scheduleType,
 				scheduleItem.serverId,
+				scheduleItem.organizationId,
 			);
 
 			const serviceId = getScheduleServiceId(scheduleItem);

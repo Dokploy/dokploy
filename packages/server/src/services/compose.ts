@@ -42,6 +42,7 @@ import type { z } from "zod";
 import { getDokployUrl } from "./admin";
 import {
 	createDeploymentCompose,
+	findDeploymentById,
 	updateDeployment,
 	updateDeploymentStatus,
 	writeDeploymentErrorLog,
@@ -236,22 +237,26 @@ export const deployCompose = async ({
 	titleLog = "Manual deployment",
 	descriptionLog = "",
 	freshVolumes = false,
+	deploymentId,
 }: {
 	composeId: string;
 	titleLog: string;
 	descriptionLog: string;
 	freshVolumes?: boolean;
+	deploymentId?: string;
 }) => {
 	const compose = await findComposeById(composeId);
 
 	const buildLink = `${await getDokployUrl()}/dashboard/project/${
 		compose.environment.projectId
 	}/environment/${compose.environmentId}/services/compose/${compose.composeId}?tab=deployments`;
-	const deployment = await createDeploymentCompose({
-		composeId: composeId,
-		title: titleLog,
-		description: descriptionLog,
-	});
+	const deployment = deploymentId
+		? await findDeploymentById(deploymentId)
+		: await createDeploymentCompose({
+				composeId: composeId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 
 	try {
 		const entity = {
@@ -373,19 +378,23 @@ export const rebuildCompose = async ({
 	titleLog = "Rebuild deployment",
 	descriptionLog = "",
 	freshVolumes = false,
+	deploymentId,
 }: {
 	composeId: string;
 	titleLog: string;
 	descriptionLog: string;
 	freshVolumes?: boolean;
+	deploymentId?: string;
 }) => {
 	const compose = await findComposeById(composeId);
 
-	const deployment = await createDeploymentCompose({
-		composeId: composeId,
-		title: titleLog,
-		description: descriptionLog,
-	});
+	const deployment = deploymentId
+		? await findDeploymentById(deploymentId)
+		: await createDeploymentCompose({
+				composeId: composeId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 
 	try {
 		let command = "set -e;";

@@ -26,6 +26,11 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import {
+	environmentByProjectIdOutput,
+	environmentOneOutput,
+	environmentOutput,
+} from "@/server/api/utils/output-schemas";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
 import {
 	apiCreateEnvironment,
@@ -40,6 +45,7 @@ import {
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateEnvironment)
+		.output(environmentOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				await checkEnvironmentCreationPermission(ctx, input.projectId);
@@ -82,14 +88,15 @@ export const environmentRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(apiFindOneEnvironment)
+		.output(environmentOneOutput)
 		.query(async ({ input, ctx }) => {
 			const environment = await findEnvironmentById(input.environmentId);
 			if (
 				environment.project.organizationId !== ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "You are not allowed to access this environment",
+					code: "NOT_FOUND",
+					message: "Environment not found",
 				});
 			}
 
@@ -120,6 +127,7 @@ export const environmentRouter = createTRPCRouter({
 
 	byProjectId: protectedProcedure
 		.input(z.object({ projectId: z.string() }))
+		.output(environmentByProjectIdOutput)
 		.query(async ({ input, ctx }) => {
 			try {
 				const environments = await findEnvironmentsByProjectId(input.projectId);
@@ -176,8 +184,8 @@ export const environmentRouter = createTRPCRouter({
 					ctx.session.activeOrganizationId
 				) {
 					throw new TRPCError({
-						code: "FORBIDDEN",
-						message: "You are not allowed to access this environment",
+						code: "NOT_FOUND",
+						message: "Environment not found",
 					});
 				}
 
@@ -185,6 +193,24 @@ export const environmentRouter = createTRPCRouter({
 					throw new TRPCError({
 						code: "BAD_REQUEST",
 						message: "You cannot delete the default environment",
+					});
+				}
+
+				const hasServices = [
+					environment.applications,
+					environment.compose,
+					environment.libsql,
+					environment.mariadb,
+					environment.mongo,
+					environment.mysql,
+					environment.postgres,
+					environment.redis,
+				].some((services) => services.length > 0);
+				if (hasServices) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Cannot delete environment: it has active services. Delete all services first.",
 					});
 				}
 
@@ -214,6 +240,7 @@ export const environmentRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(apiUpdateEnvironment)
+		.output(environmentOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const { environmentId, ...updateData } = input;
@@ -262,16 +289,23 @@ export const environmentRouter = createTRPCRouter({
 					environmentId,
 					updateData,
 				);
-				if (environment) {
-					await audit(ctx, {
-						action: "update",
-						resourceType: "environment",
-						resourceId: environment.environmentId,
-						resourceName: environment.name,
+				if (!environment) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Environment not found",
 					});
 				}
+				await audit(ctx, {
+					action: "update",
+					resourceType: "environment",
+					resourceId: environment.environmentId,
+					resourceName: environment.name,
+				});
 				return environment;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: `Error updating the environment: ${error instanceof Error ? error.message : error}`,

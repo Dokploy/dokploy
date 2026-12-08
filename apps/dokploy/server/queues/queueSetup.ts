@@ -1,4 +1,4 @@
-import { IS_CLOUD } from "@dokploy/server";
+import { IS_CLOUD, updateDeploymentStatus } from "@dokploy/server";
 import {
 	execAsync,
 	execAsyncRemote,
@@ -27,7 +27,6 @@ interface DeploymentQueue {
 	on: (...args: unknown[]) => void;
 	run: () => Promise<void>;
 	removeWaiting: (predicate: (data: DeploymentJob) => boolean) => number;
-	clearWaiting: () => number;
 }
 
 const createNoopQueue = (): DeploymentQueue => ({
@@ -37,7 +36,6 @@ const createNoopQueue = (): DeploymentQueue => ({
 	on: () => {},
 	run: () => Promise.resolve(),
 	removeWaiting: () => 0,
-	clearWaiting: () => 0,
 });
 
 const createInMemoryQueue = (): DeploymentQueue => {
@@ -53,7 +51,6 @@ const createInMemoryQueue = (): DeploymentQueue => {
 		on: () => {},
 		run: () => queue.run(),
 		removeWaiting: (predicate) => queue.removeWaiting(predicate),
-		clearWaiting: () => queue.clearWaiting(),
 	};
 };
 
@@ -95,8 +92,25 @@ if (!IS_CLOUD) {
 	});
 }
 
+const removeWaitingJobs = async (
+	predicate: (data: DeploymentJob) => boolean,
+) => {
+	const deploymentIds: string[] = [];
+	const removed = myQueue.removeWaiting((data) => {
+		if (!predicate(data)) return false;
+		if ("deploymentId" in data && data.deploymentId) {
+			deploymentIds.push(data.deploymentId);
+		}
+		return true;
+	});
+	await Promise.all(
+		deploymentIds.map((id) => updateDeploymentStatus(id, "cancelled")),
+	);
+	return removed;
+};
+
 export const cleanQueuesByApplication = async (applicationId: string) => {
-	const removed = myQueue.removeWaiting(
+	const removed = await removeWaitingJobs(
 		(data) => (data as any)?.applicationId === applicationId,
 	);
 	if (removed > 0) {
@@ -107,7 +121,7 @@ export const cleanQueuesByApplication = async (applicationId: string) => {
 };
 
 export const cleanQueuesByCompose = async (composeId: string) => {
-	const removed = myQueue.removeWaiting(
+	const removed = await removeWaitingJobs(
 		(data) => (data as any)?.composeId === composeId,
 	);
 	if (removed > 0) {
@@ -116,7 +130,7 @@ export const cleanQueuesByCompose = async (composeId: string) => {
 };
 
 export const cleanAllDeploymentQueue = async () => {
-	myQueue.clearWaiting();
+	await removeWaitingJobs(() => true);
 	return true;
 };
 

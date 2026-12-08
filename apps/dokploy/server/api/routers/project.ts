@@ -58,6 +58,11 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	projectCreateOutput,
+	projectOneOutput,
+	projectOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateProject,
 	apiFindOneProject,
 	apiRemoveProject,
@@ -78,6 +83,7 @@ import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateProject)
+		.output(projectCreateOutput)
 		.mutation(async ({ ctx, input }) => {
 			try {
 				await checkProjectAccess(ctx, "create");
@@ -121,6 +127,7 @@ export const projectRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(apiFindOneProject)
+		.output(projectOneOutput)
 		.query(async ({ input, ctx }) => {
 			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
 				const { accessedServices, accessedProjects } = await findMemberByUserId(
@@ -225,8 +232,8 @@ export const projectRouter = createTRPCRouter({
 
 			if (project.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this project",
+					code: "NOT_FOUND",
+					message: "Project not found",
 				});
 			}
 			return project;
@@ -807,11 +814,30 @@ export const projectRouter = createTRPCRouter({
 					currentProject.organizationId !== ctx.session.activeOrganizationId
 				) {
 					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to delete this project",
+						code: "NOT_FOUND",
+						message: "Project not found",
 					});
 				}
 				await checkProjectAccess(ctx, "delete", input.projectId);
+				const hasServices = currentProject.environments.some((environment) =>
+					[
+						environment.applications,
+						environment.compose,
+						environment.libsql,
+						environment.mariadb,
+						environment.mongo,
+						environment.mysql,
+						environment.postgres,
+						environment.redis,
+					].some((services) => services.length > 0),
+				);
+				if (hasServices) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Cannot delete project: it has active services. Delete all services first.",
+					});
+				}
 				const deletedProject = await deleteProject(input.projectId);
 
 				await audit(ctx, {
@@ -827,6 +853,7 @@ export const projectRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateProject)
+		.output(projectOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const currentProject = await findProjectById(input.projectId);
@@ -860,14 +887,18 @@ export const projectRouter = createTRPCRouter({
 					...input,
 				});
 
-				if (project) {
-					await audit(ctx, {
-						action: "update",
-						resourceType: "project",
-						resourceId: input.projectId,
-						resourceName: project.name,
+				if (!project) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Project not found",
 					});
 				}
+				await audit(ctx, {
+					action: "update",
+					resourceType: "project",
+					resourceId: input.projectId,
+					resourceName: project.name,
+				});
 				return project;
 			} catch (error) {
 				throw error;

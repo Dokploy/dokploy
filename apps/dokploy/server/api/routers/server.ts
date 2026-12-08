@@ -48,6 +48,11 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	serverAllOutput,
+	serverOneOutput,
+	serverOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateServer,
 	apiFindOneServer,
 	apiGenerateConnectCommand,
@@ -104,6 +109,7 @@ const assertSshKeyInOrganization = async (
 export const serverRouter = createTRPCRouter({
 	create: withPermission("server", "create")
 		.input(apiCreateServer)
+		.output(serverOutput)
 		.mutation(async ({ ctx, input }) => {
 			try {
 				if (!(await canOwnerCreateMoreServers(ctx.user.ownerId))) {
@@ -220,12 +226,13 @@ export const serverRouter = createTRPCRouter({
 
 	one: withPermission("server", "read")
 		.input(apiFindOneServer)
+		.output(serverOneOutput)
 		.query(async ({ input, ctx }) => {
 			const server = await findServerById(input.serverId);
 			if (server.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this server",
+					code: "NOT_FOUND",
+					message: "Server not found",
 				});
 			}
 
@@ -284,33 +291,35 @@ export const serverRouter = createTRPCRouter({
 				accessedServices.includes(service.id),
 			);
 		}),
-	all: withPermission("server", "read").query(async ({ ctx }) => {
-		const accessibleIds = await getAccessibleServerIds(ctx.session);
+	all: withPermission("server", "read")
+		.output(serverAllOutput)
+		.query(async ({ ctx }) => {
+			const accessibleIds = await getAccessibleServerIds(ctx.session);
 
-		const result = await db
-			.select({
-				...getTableColumns(server),
-				totalSum: sql<number>`cast(count(${applications.applicationId}) + count(${compose.composeId}) + count(${redis.redisId}) + count(${mariadb.mariadbId}) + count(${mongo.mongoId}) + count(${mysql.mysqlId}) + count(${postgres.postgresId}) as integer)`,
-			})
-			.from(server)
-			.leftJoin(applications, eq(applications.serverId, server.serverId))
-			.leftJoin(compose, eq(compose.serverId, server.serverId))
-			.leftJoin(redis, eq(redis.serverId, server.serverId))
-			.leftJoin(mariadb, eq(mariadb.serverId, server.serverId))
-			.leftJoin(mongo, eq(mongo.serverId, server.serverId))
-			.leftJoin(mysql, eq(mysql.serverId, server.serverId))
-			.leftJoin(postgres, eq(postgres.serverId, server.serverId))
-			.where(eq(server.organizationId, ctx.session.activeOrganizationId))
-			.orderBy(desc(server.createdAt))
-			.groupBy(server.serverId);
+			const result = await db
+				.select({
+					...getTableColumns(server),
+					totalSum: sql<number>`cast(count(${applications.applicationId}) + count(${compose.composeId}) + count(${redis.redisId}) + count(${mariadb.mariadbId}) + count(${mongo.mongoId}) + count(${mysql.mysqlId}) + count(${postgres.postgresId}) as integer)`,
+				})
+				.from(server)
+				.leftJoin(applications, eq(applications.serverId, server.serverId))
+				.leftJoin(compose, eq(compose.serverId, server.serverId))
+				.leftJoin(redis, eq(redis.serverId, server.serverId))
+				.leftJoin(mariadb, eq(mariadb.serverId, server.serverId))
+				.leftJoin(mongo, eq(mongo.serverId, server.serverId))
+				.leftJoin(mysql, eq(mysql.serverId, server.serverId))
+				.leftJoin(postgres, eq(postgres.serverId, server.serverId))
+				.where(eq(server.organizationId, ctx.session.activeOrganizationId))
+				.orderBy(desc(server.createdAt))
+				.groupBy(server.serverId);
 
-		const cloudServerIds = await findCloudServerIds(
-			ctx.session.activeOrganizationId,
-		);
-		return result
-			.filter((s) => accessibleIds.has(s.serverId))
-			.map((s) => ({ ...s, isCloudServer: cloudServerIds.has(s.serverId) }));
-	}),
+			const cloudServerIds = await findCloudServerIds(
+				ctx.session.activeOrganizationId,
+			);
+			return result
+				.filter((s) => accessibleIds.has(s.serverId))
+				.map((s) => ({ ...s, isCloudServer: cloudServerIds.has(s.serverId) }));
+		}),
 	allForPermissions: withPermission("member", "update")
 		.use(async ({ ctx, next }) => {
 			const licensed = await hasValidLicense(ctx.session.activeOrganizationId);
@@ -429,9 +438,10 @@ export const serverRouter = createTRPCRouter({
 				return observable<string>((emit) => {
 					// The setup keeps running after the client leaves; emitting then throws.
 					let closed = false;
+					// The failure is already streamed and recorded on the setup deployment.
 					serverSetup(input.serverId, (log) => {
 						if (!closed) emit.next(log);
-					});
+					}).catch(() => {});
 					return () => {
 						closed = true;
 					};
@@ -598,8 +608,8 @@ export const serverRouter = createTRPCRouter({
 				const currentServer = await findServerById(input.serverId);
 				if (currentServer.organizationId !== ctx.session.activeOrganizationId) {
 					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to delete this server",
+						code: "NOT_FOUND",
+						message: "Server not found",
 					});
 				}
 
@@ -649,6 +659,7 @@ export const serverRouter = createTRPCRouter({
 		}),
 	update: withPermission("server", "create")
 		.input(apiUpdateServer)
+		.output(serverOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const server = await findServerById(input.serverId);
@@ -688,6 +699,12 @@ export const serverRouter = createTRPCRouter({
 				const currentServer = await updateServerById(input.serverId, {
 					...input,
 				});
+				if (!currentServer) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Server not found",
+					});
+				}
 
 				await applyDockerCleanupSchedule(
 					input.serverId,

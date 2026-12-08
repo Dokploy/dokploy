@@ -44,6 +44,10 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	postgresOneOutput,
+	postgresOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiChangePostgresStatus,
 	apiCreatePostgres,
 	apiDeployPostgres,
@@ -64,6 +68,7 @@ import { cancelJobs } from "@/server/utils/backup";
 export const postgresRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreatePostgres)
+		.output(postgresOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -134,6 +139,7 @@ export const postgresRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOnePostgres)
+		.output(postgresOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.postgresId, "read");
 
@@ -143,8 +149,8 @@ export const postgresRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this Postgres",
+					code: "NOT_FOUND",
+					message: "Postgres not found",
 				});
 			}
 			return postgres;
@@ -317,8 +323,8 @@ export const postgresRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this Postgres",
+					code: "NOT_FOUND",
+					message: "Postgres not found",
 				});
 			}
 
@@ -402,6 +408,7 @@ export const postgresRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdatePostgres)
+		.output(postgresOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { postgresId, ...rest } = input;
 			await checkServicePermissionAndAccess(ctx, postgresId, {
@@ -428,7 +435,7 @@ export const postgresRouter = createTRPCRouter({
 				resourceId: postgresId,
 				resourceName: service.appName,
 			});
-			return true;
+			return service;
 		}),
 	changePassword: protectedProcedure
 		.input(

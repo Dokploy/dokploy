@@ -7,6 +7,7 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { redirectOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiCreateRedirect,
 	apiFindOneRedirect,
@@ -16,18 +17,19 @@ import {
 export const redirectsRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateRedirect)
+		.output(redirectOutput)
 		.mutation(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				service: ["create"],
 			});
-			await createRedirect(input);
+			const redirect = await createRedirect(input);
 			await audit(ctx, {
 				action: "create",
 				resourceType: "redirect",
 				resourceId: input.applicationId,
 				resourceName: input.regex,
 			});
-			return true;
+			return redirect;
 		}),
 
 	one: protectedProcedure

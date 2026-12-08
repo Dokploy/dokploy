@@ -18,6 +18,7 @@ import {
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { githubProvidersOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiFindGithubBranches,
 	apiFindOneGithub,
@@ -58,36 +59,38 @@ export const githubRouter = createTRPCRouter({
 			}
 			return await getGithubBranches(input);
 		}),
-	githubProviders: protectedProcedure.query(async ({ ctx }) => {
-		const accessibleIds = await getAccessibleGitProviderIds(ctx.session);
+	githubProviders: protectedProcedure
+		.output(githubProvidersOutput)
+		.query(async ({ ctx }) => {
+			const accessibleIds = await getAccessibleGitProviderIds(ctx.session);
 
-		let result = await db.query.github.findMany({
-			with: {
-				gitProvider: true,
-			},
-		});
-
-		result = result.filter(
-			(provider) =>
-				provider.gitProvider.organizationId ===
-					ctx.session.activeOrganizationId &&
-				accessibleIds.has(provider.gitProvider.gitProviderId),
-		);
-
-		const filtered = result
-			.filter((provider) => haveGithubRequirements(provider))
-			.map((provider) => {
-				return {
-					githubId: provider.githubId,
-					githubUrl: provider.githubUrl,
-					gitProvider: {
-						...provider.gitProvider,
-					},
-				};
+			let result = await db.query.github.findMany({
+				with: {
+					gitProvider: true,
+				},
 			});
 
-		return filtered;
-	}),
+			result = result.filter(
+				(provider) =>
+					provider.gitProvider.organizationId ===
+						ctx.session.activeOrganizationId &&
+					accessibleIds.has(provider.gitProvider.gitProviderId),
+			);
+
+			const filtered = result
+				.filter((provider) => haveGithubRequirements(provider))
+				.map((provider) => {
+					return {
+						githubId: provider.githubId,
+						githubUrl: provider.githubUrl,
+						gitProvider: {
+							...provider.gitProvider,
+						},
+					};
+				});
+
+			return filtered;
+		}),
 
 	testConnection: protectedProcedure
 		.input(apiFindOneGithub)

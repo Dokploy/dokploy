@@ -19,6 +19,11 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import {
+	mountListOutput,
+	mountOneOutput,
+	mountOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateMount,
 	apiFindMountByApplicationId,
 	apiFindOneMount,
@@ -30,6 +35,7 @@ import { createTRPCRouter, protectedProcedure } from "../trpc";
 export const mountRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMount)
+		.output(mountOutput)
 		.mutation(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.serviceId, {
 				volume: ["create"],
@@ -78,6 +84,7 @@ export const mountRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(apiFindOneMount)
+		.output(mountOneOutput)
 		.query(async ({ input, ctx }) => {
 			const mount = await findMountById(input.mountId);
 			const serviceId =
@@ -118,6 +125,7 @@ export const mountRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateMount)
+		.output(mountOneOutput)
 		.mutation(async ({ input, ctx }) => {
 			const mount = await findMountById(input.mountId);
 			const serviceId =
@@ -181,6 +189,7 @@ export const mountRouter = createTRPCRouter({
 		}),
 	listByServiceId: protectedProcedure
 		.input(apiFindMountByApplicationId)
+		.output(mountListOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.serviceId, "read");
 			const organizationId = await getServiceOrganizationId(

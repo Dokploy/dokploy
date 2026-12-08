@@ -44,6 +44,10 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	mariadbOneOutput,
+	mariadbOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiChangeMariaDBStatus,
 	apiCreateMariaDB,
 	apiDeployMariaDB,
@@ -63,6 +67,7 @@ import { cancelJobs } from "@/server/utils/backup";
 export const mariadbRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMariaDB)
+		.output(mariadbOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -127,6 +132,7 @@ export const mariadbRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOneMariaDB)
+		.output(mariadbOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.mariadbId, "read");
 			const mariadb = await findMariadbById(input.mariadbId);
@@ -135,8 +141,8 @@ export const mariadbRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this Mariadb",
+					code: "NOT_FOUND",
+					message: "Mariadb not found",
 				});
 			}
 			return mariadb;
@@ -291,8 +297,8 @@ export const mariadbRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this Mariadb",
+					code: "NOT_FOUND",
+					message: "Mariadb not found",
 				});
 			}
 
@@ -375,6 +381,7 @@ export const mariadbRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateMariaDB)
+		.output(mariadbOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { mariadbId, ...rest } = input;
 			await checkServicePermissionAndAccess(ctx, mariadbId, {
@@ -400,7 +407,7 @@ export const mariadbRouter = createTRPCRouter({
 				resourceId: mariadbId,
 				resourceName: service.appName,
 			});
-			return true;
+			return service;
 		}),
 	changePassword: protectedProcedure
 		.input(

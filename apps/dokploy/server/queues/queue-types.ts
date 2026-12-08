@@ -7,6 +7,7 @@ type DeployJob =
 			type: "deploy" | "redeploy";
 			applicationType: "application";
 			serverId?: string;
+			deploymentId?: string;
 	  }
 	| {
 			composeId: string;
@@ -17,6 +18,7 @@ type DeployJob =
 			applicationType: "compose";
 			serverId?: string;
 			freshVolumes?: boolean;
+			deploymentId?: string;
 	  }
 	| {
 			applicationId: string;

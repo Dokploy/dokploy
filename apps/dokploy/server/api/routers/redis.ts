@@ -41,6 +41,7 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { redisOneOutput, redisOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiChangeRedisStatus,
 	apiCreateRedis,
@@ -60,6 +61,7 @@ import {
 export const redisRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateRedis)
+		.output(redisOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -121,6 +123,7 @@ export const redisRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOneRedis)
+		.output(redisOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.redisId, "read");
 
@@ -130,8 +133,8 @@ export const redisRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this Redis",
+					code: "NOT_FOUND",
+					message: "Redis not found",
 				});
 			}
 			return redis;
@@ -335,8 +338,8 @@ export const redisRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this Redis",
+					code: "NOT_FOUND",
+					message: "Redis not found",
 				});
 			}
 			await audit(ctx, {
@@ -384,6 +387,7 @@ export const redisRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateRedis)
+		.output(redisOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { redisId, ...rest } = input;
 			await checkServicePermissionAndAccess(ctx, redisId, {
@@ -409,7 +413,7 @@ export const redisRouter = createTRPCRouter({
 				resourceId: redisId,
 				resourceName: redis.appName,
 			});
-			return true;
+			return redis;
 		}),
 	changePassword: protectedProcedure
 		.input(

@@ -34,6 +34,11 @@ import { observable } from "@trpc/server/observable";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import {
+	volumeBackupListOutput,
+	volumeBackupOneOutput,
+	volumeBackupOutput,
+} from "@/server/api/utils/output-schemas";
 import { assertVolumeBackupLimit } from "@/server/api/utils/plan-limits";
 import { removeJob, schedule, updateJob } from "@/server/utils/backup";
 import {
@@ -60,6 +65,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 				]),
 			}),
 		)
+		.output(volumeBackupListOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.id, {
 				volumeBackup: ["read"],
@@ -91,6 +97,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 		}),
 	create: protectedProcedure
 		.input(createVolumeBackupSchema)
+		.output(volumeBackupOutput)
 		.mutation(async ({ input, ctx }) => {
 			const serviceTypes = (
 				[
@@ -135,6 +142,12 @@ export const volumeBackupsRouter = createTRPCRouter({
 				);
 			}
 			const newVolumeBackup = await createVolumeBackup(input);
+			if (!newVolumeBackup) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Error creating the volume backup",
+				});
+			}
 
 			if (newVolumeBackup?.enabled) {
 				if (IS_CLOUD) {
@@ -160,6 +173,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 				volumeBackupId: z.string().min(1),
 			}),
 		)
+		.output(volumeBackupOneOutput)
 		.query(async ({ input, ctx }) => {
 			const vb = await findVolumeBackupById(input.volumeBackupId);
 			const serviceId =
@@ -211,6 +225,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(updateVolumeBackupSchema)
+		.output(volumeBackupOutput)
 		.mutation(async ({ input, ctx }) => {
 			const existingVb = await findVolumeBackupById(input.volumeBackupId);
 			const serviceId =

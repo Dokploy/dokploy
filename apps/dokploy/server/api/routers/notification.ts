@@ -50,6 +50,7 @@ import {
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { notificationOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiCreateCustom,
 	apiCreateDiscord,
@@ -95,14 +96,19 @@ import {
 export const notificationRouter = createTRPCRouter({
 	createSlack: withPermission("notification", "create")
 		.input(apiCreateSlack)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createSlackNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createSlackNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				console.log(error);
 				throw new TRPCError({
@@ -163,9 +169,10 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createTelegram: withPermission("notification", "create")
 		.input(apiCreateTelegram)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createTelegramNotification(
+				const notification = await createTelegramNotification(
 					input,
 					ctx.session.activeOrganizationId,
 				);
@@ -174,6 +181,7 @@ export const notificationRouter = createTRPCRouter({
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -235,9 +243,10 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createDiscord: withPermission("notification", "create")
 		.input(apiCreateDiscord)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createDiscordNotification(
+				const notification = await createDiscordNotification(
 					input,
 					ctx.session.activeOrganizationId,
 				);
@@ -246,6 +255,7 @@ export const notificationRouter = createTRPCRouter({
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -316,14 +326,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createEmail: withPermission("notification", "create")
 		.input(apiCreateEmail)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createEmailNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createEmailNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -388,14 +403,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createResend: withPermission("notification", "create")
 		.input(apiCreateResend)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createResendNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createResendNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -465,8 +485,8 @@ export const notificationRouter = createTRPCRouter({
 				const notification = await findNotificationById(input.notificationId);
 				if (notification.organizationId !== ctx.session.activeOrganizationId) {
 					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not authorized to delete this notification",
+						code: "NOT_FOUND",
+						message: "Notification not found",
 					});
 				}
 				await audit(ctx, {
@@ -476,6 +496,9 @@ export const notificationRouter = createTRPCRouter({
 				});
 				return await removeNotificationById(input.notificationId);
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				const message =
 					error instanceof Error
 						? error.message
@@ -492,8 +515,8 @@ export const notificationRouter = createTRPCRouter({
 			const notification = await findNotificationById(input.notificationId);
 			if (notification.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this notification",
+					code: "NOT_FOUND",
+					message: "Notification not found",
 				});
 			}
 			return notification;
@@ -581,14 +604,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createGotify: withPermission("notification", "create")
 		.input(apiCreateGotify)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createGotifyNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createGotifyNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -649,14 +677,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createNtfy: withPermission("notification", "create")
 		.input(apiCreateNtfy)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createNtfyNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createNtfyNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -722,9 +755,10 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createMattermost: withPermission("notification", "create")
 		.input(apiCreateMattermost)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createMattermostNotification(
+				const notification = await createMattermostNotification(
 					input,
 					ctx.session.activeOrganizationId,
 				);
@@ -733,6 +767,7 @@ export const notificationRouter = createTRPCRouter({
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -793,14 +828,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createCustom: withPermission("notification", "create")
 		.input(apiCreateCustom)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createCustomNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createCustomNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -861,14 +901,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createLark: withPermission("notification", "create")
 		.input(apiCreateLark)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createLarkNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createLarkNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -930,14 +975,19 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createTeams: withPermission("notification", "create")
 		.input(apiCreateTeams)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createTeamsNotification(input, ctx.session.activeOrganizationId);
+				const notification = await createTeamsNotification(
+					input,
+					ctx.session.activeOrganizationId,
+				);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -997,9 +1047,10 @@ export const notificationRouter = createTRPCRouter({
 		}),
 	createPushover: withPermission("notification", "create")
 		.input(apiCreatePushover)
+		.output(notificationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createPushoverNotification(
+				const notification = await createPushoverNotification(
 					input,
 					ctx.session.activeOrganizationId,
 				);
@@ -1008,6 +1059,7 @@ export const notificationRouter = createTRPCRouter({
 					resourceType: "notification",
 					resourceName: input.name,
 				});
+				return notification;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",

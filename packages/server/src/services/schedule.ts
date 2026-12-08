@@ -25,6 +25,7 @@ export const assertHostScheduleAccess = async (
 	ctx: { user: { id: string }; session: { activeOrganizationId: string } },
 	scheduleType: Schedule["scheduleType"] | null | undefined,
 	serverId: string | null | undefined,
+	scheduleOrganizationId?: string | null,
 ) => {
 	if (scheduleType !== "server" && scheduleType !== "dokploy-server") return;
 
@@ -43,6 +44,18 @@ export const assertHostScheduleAccess = async (
 		throw new TRPCError({
 			code: "FORBIDDEN",
 			message: "Only owners and admins can manage server-level schedules.",
+		});
+	}
+
+	// Omitted on create, where the route assigns the active organization itself.
+	if (
+		scheduleType === "dokploy-server" &&
+		scheduleOrganizationId !== undefined &&
+		scheduleOrganizationId !== ctx.session.activeOrganizationId
+	) {
+		throw new TRPCError({
+			code: "NOT_FOUND",
+			message: "Schedule not found",
 		});
 	}
 

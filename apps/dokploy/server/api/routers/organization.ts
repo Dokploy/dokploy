@@ -12,6 +12,7 @@ import { and, desc, eq, exists } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import { activeOrganizationOutput } from "@/server/api/utils/output-schemas";
 import {
 	assertMemberLimit,
 	assertOrganizationLimit,
@@ -679,13 +680,16 @@ export const organizationRouter = createTRPCRouter({
 			});
 			return { success: true };
 		}),
-	active: protectedProcedure.query(async ({ ctx }) => {
-		if (!ctx.session.activeOrganizationId) {
-			return null;
-		}
+	active: protectedProcedure
+		.output(activeOrganizationOutput)
+		.query(async ({ ctx }) => {
+			if (!ctx.session.activeOrganizationId) {
+				return null;
+			}
 
-		return await db.query.organization.findFirst({
-			where: eq(organization.id, ctx.session.activeOrganizationId),
-		});
-	}),
+			const activeOrganization = await db.query.organization.findFirst({
+				where: eq(organization.id, ctx.session.activeOrganizationId),
+			});
+			return activeOrganization ?? null;
+		}),
 });

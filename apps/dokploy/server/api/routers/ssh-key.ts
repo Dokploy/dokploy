@@ -18,6 +18,11 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	sshKeyListOutput,
+	sshKeyOutput,
+	sshKeyPublicOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateSshKey,
 	apiFindOneSshKey,
 	apiGenerateSSHKey,
@@ -30,9 +35,10 @@ export const sshRouter = createTRPCRouter({
 	create: withPermission("sshKeys", "create")
 		.use(requireSensitiveVerification)
 		.input(apiCreateSshKey)
+		.output(sshKeyPublicOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createSshKey({
+				const { privateKey: _privateKey, ...sshKey } = await createSshKey({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
 				});
@@ -41,6 +47,7 @@ export const sshRouter = createTRPCRouter({
 					resourceType: "sshKey",
 					resourceName: input.name,
 				});
+				return sshKey;
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -57,8 +64,8 @@ export const sshRouter = createTRPCRouter({
 				const sshKey = await findSSHKeyById(input.sshKeyId);
 				if (sshKey.organizationId !== ctx.session.activeOrganizationId) {
 					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not allowed to delete this SSH key",
+						code: "NOT_FOUND",
+						message: "SSH key not found",
 					});
 				}
 
@@ -86,13 +93,14 @@ export const sshRouter = createTRPCRouter({
 		}),
 	one: withPermission("sshKeys", "read")
 		.input(apiFindOneSshKey)
+		.output(sshKeyOutput)
 		.query(async ({ input, ctx }) => {
 			const sshKey = await findSSHKeyById(input.sshKeyId);
 
 			if (sshKey.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not allowed to access this SSH key",
+					code: "NOT_FOUND",
+					message: "SSH key not found",
 				});
 			}
 			// encryptedText falls back to the ciphertext when decryption fails
@@ -104,13 +112,15 @@ export const sshRouter = createTRPCRouter({
 			}
 			return sshKey;
 		}),
-	all: withPermission("sshKeys", "read").query(async ({ ctx }) => {
-		return await db.query.sshKeys.findMany({
-			columns: { privateKey: false },
-			where: eq(sshKeys.organizationId, ctx.session.activeOrganizationId),
-			orderBy: desc(sshKeys.createdAt),
-		});
-	}),
+	all: withPermission("sshKeys", "read")
+		.output(sshKeyListOutput)
+		.query(async ({ ctx }) => {
+			return await db.query.sshKeys.findMany({
+				columns: { privateKey: false },
+				where: eq(sshKeys.organizationId, ctx.session.activeOrganizationId),
+				orderBy: desc(sshKeys.createdAt),
+			});
+		}),
 	allForApps: protectedProcedure.query(async ({ ctx }) => {
 		return await db.query.sshKeys.findMany({
 			columns: {
@@ -129,6 +139,7 @@ export const sshRouter = createTRPCRouter({
 	update: withPermission("sshKeys", "create")
 		.use(requireSensitiveVerification)
 		.input(apiUpdateSshKey)
+		.output(sshKeyPublicOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const sshKey = await findSSHKeyById(input.sshKeyId);
@@ -139,14 +150,24 @@ export const sshRouter = createTRPCRouter({
 					});
 				}
 				const result = await updateSSHKeyById(input);
+				if (!result) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "SSH key not found",
+					});
+				}
 				await audit(ctx, {
 					action: "update",
 					resourceType: "sshKey",
 					resourceId: sshKey.sshKeyId,
 					resourceName: sshKey.name,
 				});
-				return result;
+				const { privateKey: _privateKey, ...updatedSshKey } = result;
+				return updatedSshKey;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Error updating this SSH key",

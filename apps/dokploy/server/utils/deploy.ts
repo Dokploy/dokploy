@@ -1,4 +1,4 @@
-import { findServerById } from "@dokploy/server";
+import { findServerById, updateDeployment } from "@dokploy/server";
 import type { DeploymentJob } from "../queues/queue-types";
 
 export const deploy = async (jobData: DeploymentJob) => {
@@ -17,9 +17,20 @@ export const deploy = async (jobData: DeploymentJob) => {
 			body: JSON.stringify(jobData),
 		});
 
+		if (!result.ok) {
+			throw new Error(`Deploy API responded with ${result.status}`);
+		}
+
 		const data = await result.json();
 		return data;
 	} catch (error) {
+		if ("deploymentId" in jobData && jobData.deploymentId) {
+			await updateDeployment(jobData.deploymentId, {
+				status: "error",
+				finishedAt: new Date().toISOString(),
+				errorMessage: error instanceof Error ? error.message : String(error),
+			}).catch(() => {});
+		}
 		throw error;
 	}
 };

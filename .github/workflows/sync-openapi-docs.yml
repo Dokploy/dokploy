@@ -9,6 +9,7 @@ on:
       - 'apps/dokploy/server/api/routers/**'
       - 'packages/server/src/services/**'
       - 'packages/server/src/db/schema/**'
+      - 'apps/dokploy/server/api/utils/**'
 
   workflow_dispatch:
 
@@ -149,6 +150,44 @@ jobs:
           fi
 
           echo "✅ OpenAPI sync PR updated on cli"
+
+      # The provider is generated from released versions only.
+      - name: Sync to Terraform provider repository
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.DOCS_SYNC_TOKEN }}
+        run: |
+          git clone https://x-access-token:${{ secrets.DOCS_SYNC_TOKEN }}@github.com/Dokploy/terraform-provider-dokploy.git terraform-provider-repo
+
+          cd terraform-provider-repo
+
+          mkdir -p openapi
+          cp -f ../openapi.json openapi/openapi.json
+
+          if git diff --quiet -- openapi/openapi.json && git ls-files --error-unmatch openapi/openapi.json >/dev/null 2>&1; then
+            echo "OpenAPI specification unchanged, skipping"
+            exit 0
+          fi
+
+          git config user.name "Dokploy Bot"
+          git config user.email "bot@dokploy.com"
+
+          BRANCH=chore/sync-openapi
+          git checkout -b "$BRANCH"
+          git add openapi/openapi.json
+          git commit -m "chore: sync OpenAPI specification" \
+            -m "Source: ${{ github.repository }}@${{ github.sha }}" \
+            -m "Updated: $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+          git push --force origin "$BRANCH"
+
+          if [ -z "$(gh pr list --repo Dokploy/terraform-provider-dokploy --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --repo Dokploy/terraform-provider-dokploy --base main --head "$BRANCH" \
+              --title "chore: sync OpenAPI specification" \
+              --body "Automated OpenAPI sync from ${{ github.repository }}@${{ github.sha }}."
+          fi
+
+          echo "✅ OpenAPI sync PR updated on terraform-provider-dokploy"
 
       - name: Sync to SDK repository
         run: |

@@ -7,6 +7,7 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { securityOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiCreateSecurity,
 	apiFindOneSecurity,
@@ -16,18 +17,19 @@ import {
 export const securityRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateSecurity)
+		.output(securityOutput)
 		.mutation(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				service: ["create"],
 			});
-			await createSecurity(input);
+			const security = await createSecurity(input);
 			await audit(ctx, {
 				action: "create",
 				resourceType: "security",
 				resourceId: input.applicationId,
 				resourceName: input.username,
 			});
-			return true;
+			return security;
 		}),
 
 	one: protectedProcedure
@@ -58,6 +60,7 @@ export const securityRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(apiUpdateSecurity)
+		.output(securityOutput)
 		.mutation(async ({ input, ctx }) => {
 			const security = await findSecurityById(input.securityId);
 			await checkServicePermissionAndAccess(ctx, security.applicationId, {

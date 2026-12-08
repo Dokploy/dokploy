@@ -42,6 +42,7 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { mysqlOneOutput, mysqlOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiChangeMySqlStatus,
 	apiCreateMySql,
@@ -63,6 +64,7 @@ import { cancelJobs } from "@/server/utils/backup";
 export const mysqlRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMySql)
+		.output(mysqlOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -131,6 +133,7 @@ export const mysqlRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOneMySql)
+		.output(mysqlOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.mysqlId, "read");
 			const mysql = await findMySqlById(input.mysqlId);
@@ -139,8 +142,8 @@ export const mysqlRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this MySQL",
+					code: "NOT_FOUND",
+					message: "MySQL not found",
 				});
 			}
 			return mysql;
@@ -341,8 +344,8 @@ export const mysqlRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this MySQL",
+					code: "NOT_FOUND",
+					message: "MySQL not found",
 				});
 			}
 
@@ -393,6 +396,7 @@ export const mysqlRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateMySql)
+		.output(mysqlOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { mysqlId, ...rest } = input;
 			await checkServicePermissionAndAccess(ctx, mysqlId, {
@@ -418,7 +422,7 @@ export const mysqlRouter = createTRPCRouter({
 				resourceId: mysqlId,
 				resourceName: service.appName,
 			});
-			return true;
+			return service;
 		}),
 	changePassword: protectedProcedure
 		.input(

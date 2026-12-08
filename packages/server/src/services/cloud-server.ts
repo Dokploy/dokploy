@@ -487,9 +487,7 @@ export const provisionCloudServer = async (params: {
 
 	await waitForBootComplete(serverRecord.serverId);
 	await ensureSwap(serverRecord.serverId, swapGb);
-	if (!(await serverSetup(serverRecord.serverId))) {
-		throw new Error("Server setup failed");
-	}
+	await serverSetup(serverRecord.serverId);
 	await updateCloudServer(cloudServerId, { status: "ready" });
 };
 

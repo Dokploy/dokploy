@@ -8,6 +8,7 @@ import { checkServicePermissionAndAccess } from "@dokploy/server/services/permis
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { portOneOutput, portOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiCreatePort,
 	apiFindOnePort,
@@ -17,6 +18,7 @@ import {
 export const portRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreatePort)
+		.output(portOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				await checkServicePermissionAndAccess(ctx, input.applicationId, {
@@ -40,6 +42,7 @@ export const portRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOnePort)
+		.output(portOneOutput)
 		.query(async ({ input, ctx }) => {
 			try {
 				const port = await finPortById(input.portId);
@@ -50,6 +53,9 @@ export const portRouter = createTRPCRouter({
 				);
 				return port;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Port not found",
@@ -86,6 +92,7 @@ export const portRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdatePort)
+		.output(portOutput)
 		.mutation(async ({ input, ctx }) => {
 			const port = await finPortById(input.portId);
 			await checkServicePermissionAndAccess(
@@ -95,6 +102,12 @@ export const portRouter = createTRPCRouter({
 			);
 			try {
 				const result = await updatePortById(input.portId, input);
+				if (!result) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Port not found",
+					});
+				}
 				await audit(ctx, {
 					action: "update",
 					resourceType: "port",

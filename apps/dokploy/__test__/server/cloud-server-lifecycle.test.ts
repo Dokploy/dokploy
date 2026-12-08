@@ -123,7 +123,7 @@ describe("cloud server lifecycle", () => {
 	});
 
 	it("fails the provisioning when the server setup fails", async () => {
-		mocks.serverSetup.mockResolvedValue(false);
+		mocks.serverSetup.mockRejectedValue(new Error("Server setup failed"));
 
 		const outcome = await settle(
 			provisionCloudServer({

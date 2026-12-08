@@ -21,12 +21,18 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	destinationListOutput,
+	destinationOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateDestination,
 	apiFindOneDestination,
 	apiRemoveDestination,
 	apiUpdateDestination,
+	backups,
 	destinations,
 } from "@/server/db/schema";
+import { cancelJobs } from "@/server/utils/backup";
 
 const assertEncryptionKeyPresent = (
 	encryptionEnabled: boolean | undefined,
@@ -49,6 +55,7 @@ export const destinationRouter = createTRPCRouter({
 	create: withPermission("destination", "create")
 		.use(requireSensitiveVerification)
 		.input(apiCreateDestination)
+		.output(destinationOutput)
 		.mutation(async ({ input, ctx }) => {
 			assertEncryptionKeyPresent(input.encryptionEnabled, input.encryptionKey);
 			try {
@@ -131,23 +138,29 @@ export const destinationRouter = createTRPCRouter({
 		}),
 	one: withPermission("destination", "read")
 		.input(apiFindOneDestination)
+		.output(destinationOutput)
 		.query(async ({ input, ctx }) => {
 			const destination = await findDestinationById(input.destinationId);
 			if (destination.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not allowed to access this destination",
+					code: "NOT_FOUND",
+					message: "Destination not found",
 				});
 			}
 			return withReadableKey(destination);
 		}),
-	all: withPermission("destination", "read").query(async ({ ctx }) => {
-		const result = await db.query.destinations.findMany({
-			where: eq(destinations.organizationId, ctx.session.activeOrganizationId),
-			orderBy: [desc(destinations.createdAt)],
-		});
-		return result.map(withReadableKey);
-	}),
+	all: withPermission("destination", "read")
+		.output(destinationListOutput)
+		.query(async ({ ctx }) => {
+			const result = await db.query.destinations.findMany({
+				where: eq(
+					destinations.organizationId,
+					ctx.session.activeOrganizationId,
+				),
+				orderBy: [desc(destinations.createdAt)],
+			});
+			return result.map(withReadableKey);
+		}),
 	remove: withPermission("destination", "delete")
 		.use(requireSensitiveVerification)
 		.input(apiRemoveDestination)
@@ -157,14 +170,19 @@ export const destinationRouter = createTRPCRouter({
 
 				if (destination.organizationId !== ctx.session.activeOrganizationId) {
 					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You are not allowed to delete this destination",
+						code: "NOT_FOUND",
+						message: "Destination not found",
 					});
 				}
+				const destinationBackups = await db.query.backups.findMany({
+					where: eq(backups.destinationId, input.destinationId),
+					columns: { backupId: true, schedule: true, enabled: true },
+				});
 				const result = await removeDestinationById(
 					input.destinationId,
 					ctx.session.activeOrganizationId,
 				);
+				await cancelJobs(destinationBackups);
 				await audit(ctx, {
 					action: "delete",
 					resourceType: "destination",
@@ -179,6 +197,7 @@ export const destinationRouter = createTRPCRouter({
 	update: withPermission("destination", "create")
 		.use(requireSensitiveVerification)
 		.input(apiUpdateDestination)
+		.output(destinationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const destination = await findDestinationById(input.destinationId);
@@ -209,6 +228,12 @@ export const destinationRouter = createTRPCRouter({
 						: input.encryptionKey,
 					organizationId: ctx.session.activeOrganizationId,
 				});
+				if (!result) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Destination not found",
+					});
+				}
 				await audit(ctx, {
 					action: "update",
 					resourceType: "destination",

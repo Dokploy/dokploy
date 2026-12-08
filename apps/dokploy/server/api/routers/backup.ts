@@ -64,6 +64,7 @@ import {
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { backupOneOutput } from "@/server/api/utils/output-schemas";
 import { assertDatabaseBackupLimit } from "@/server/api/utils/plan-limits";
 import {
 	apiCreateBackup,
@@ -99,6 +100,7 @@ const assertWebServerBackupAccess = async (
 export const backupRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateBackup)
+		.output(backupOneOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const serviceId =
@@ -181,6 +183,7 @@ export const backupRouter = createTRPCRouter({
 					resourceType: "backup",
 					resourceId: backup.backupId,
 				});
+				return backup;
 			} catch (error) {
 				console.error(error);
 				throw new TRPCError({
@@ -195,6 +198,7 @@ export const backupRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOneBackup)
+		.output(backupOneOutput)
 		.query(async ({ input, ctx }) => {
 			const backup = await findBackupById(input.backupId);
 
@@ -217,6 +221,7 @@ export const backupRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateBackup)
+		.output(backupOneOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const existing = await findBackupById(input.backupId);
@@ -270,6 +275,7 @@ export const backupRouter = createTRPCRouter({
 					resourceType: "backup",
 					resourceId: backup.backupId,
 				});
+				return backup;
 			} catch (error) {
 				const message =
 					error instanceof Error ? error.message : "Error updating this Backup";
@@ -317,6 +323,9 @@ export const backupRouter = createTRPCRouter({
 				});
 				return value;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				const message =
 					error instanceof Error ? error.message : "Error deleting this Backup";
 				throw new TRPCError({

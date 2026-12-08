@@ -50,7 +50,12 @@ export const removeJob = (job: QueueJob) => postJob("/remove-job", job);
 
 export const updateJob = (job: QueueJob) => postJob("/update-backup", job);
 
-export const cancelJobs = async (backups: BackupScheduleList) => {
+export const cancelJobs = async (
+	backups: Pick<
+		BackupScheduleList[number],
+		"backupId" | "schedule" | "enabled"
+	>[],
+) => {
 	for (const backup of backups) {
 		if (backup.enabled) {
 			if (IS_CLOUD) {

@@ -12,6 +12,10 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import { audit } from "@/server/api/utils/audit";
 import {
+	registryListOutput,
+	registryOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateRegistry,
 	apiFindOneRegistry,
 	apiRemoveRegistry,
@@ -29,8 +33,12 @@ export const registryRouter = createTRPCRouter({
 	create: withPermission("registry", "create")
 		.use(requireSensitiveVerification)
 		.input(apiCreateRegistry)
+		.output(registryOutput)
 		.mutation(async ({ ctx, input }) => {
-			const reg = await createRegistry(input, ctx.session.activeOrganizationId);
+			const { password: _password, ...reg } = await createRegistry(
+				input,
+				ctx.session.activeOrganizationId,
+			);
 			await audit(ctx, {
 				action: "create",
 				resourceType: "registry",
@@ -46,8 +54,8 @@ export const registryRouter = createTRPCRouter({
 			const registry = await findRegistryById(input.registryId);
 			if (registry.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not allowed to delete this registry",
+					code: "NOT_FOUND",
+					message: "Registry not found",
 				});
 			}
 			await audit(ctx, {
@@ -64,6 +72,7 @@ export const registryRouter = createTRPCRouter({
 	update: withPermission("registry", "create")
 		.use(requireSensitiveVerification)
 		.input(apiUpdateRegistry)
+		.output(registryOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { registryId, ...rest } = input;
 			const registry = await findRegistryById(registryId);
@@ -73,11 +82,11 @@ export const registryRouter = createTRPCRouter({
 					message: "You are not allowed to update this registry",
 				});
 			}
-			const application = await updateRegistry(registryId, {
+			const updated = await updateRegistry(registryId, {
 				...rest,
 			});
 
-			if (!application) {
+			if (!updated) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Error updating registry",
@@ -90,23 +99,27 @@ export const registryRouter = createTRPCRouter({
 				resourceId: registryId,
 				resourceName: registry.registryName,
 			});
-			return true;
+			const { password: _password, ...updatedRegistry } = updated;
+			return updatedRegistry;
 		}),
-	all: withPermission("registry", "read").query(async ({ ctx }) => {
-		const registryResponse = await db.query.registry.findMany({
-			where: eq(registry.organizationId, ctx.session.activeOrganizationId),
-			columns: { password: false },
-		});
-		return registryResponse;
-	}),
+	all: withPermission("registry", "read")
+		.output(registryListOutput)
+		.query(async ({ ctx }) => {
+			const registryResponse = await db.query.registry.findMany({
+				where: eq(registry.organizationId, ctx.session.activeOrganizationId),
+				columns: { password: false },
+			});
+			return registryResponse;
+		}),
 	one: withPermission("registry", "read")
 		.input(apiFindOneRegistry)
+		.output(registryOutput)
 		.query(async ({ input, ctx }) => {
 			const registry = await findRegistryById(input.registryId);
 			if (registry.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not allowed to access this registry",
+					code: "NOT_FOUND",
+					message: "Registry not found",
 				});
 			}
 			return registry;

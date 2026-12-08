@@ -61,6 +61,7 @@ vi.mock("@dokploy/server/services/admin", () => ({
 
 vi.mock("@dokploy/server/services/deployment", () => ({
 	createDeployment: vi.fn(),
+	findDeploymentById: vi.fn(),
 	updateDeploymentStatus: vi.fn(),
 	updateDeployment: vi.fn(),
 }));
@@ -283,5 +284,29 @@ describe("deployApplication - Command Generation Tests", () => {
 		const fullCommand = execCalls[0]?.[0];
 
 		expect(fullCommand).toContain(">> /tmp/test-deployment.log 2>&1");
+	});
+
+	it("reuses the pre-created deployment when a deploymentId is given", async () => {
+		vi.mocked(builders.getBuildCommand).mockResolvedValue("nixpacks build");
+		vi.mocked(deploymentService.findDeploymentById).mockResolvedValue({
+			deploymentId: "queued-id",
+			logPath: "/tmp/queued.log",
+		} as any);
+
+		await deployApplication({
+			applicationId: "test-app-id",
+			titleLog: "Test",
+			descriptionLog: "",
+			deploymentId: "queued-id",
+		});
+
+		expect(deploymentService.createDeployment).not.toHaveBeenCalled();
+		expect(vi.mocked(execProcess.execAsync).mock.calls[0]?.[0]).toContain(
+			">> /tmp/queued.log 2>&1",
+		);
+		expect(deploymentService.updateDeploymentStatus).toHaveBeenCalledWith(
+			"queued-id",
+			"done",
+		);
 	});
 });

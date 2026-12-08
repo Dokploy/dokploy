@@ -3,6 +3,7 @@ import {
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	createApplication,
+	createDeployment,
 	createDomain,
 	deleteAllMiddlewares,
 	findApplicationById,
@@ -65,6 +66,10 @@ import {
 import { audit } from "@/server/api/utils/audit";
 import { assertMonitoringAccess } from "@/server/api/utils/monitoring-access";
 import {
+	applicationOneOutput,
+	applicationOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateApplication,
 	apiDeployApplication,
 	apiFindMonitoringStats,
@@ -97,6 +102,7 @@ import { cancelDeployment, deploy } from "@/server/utils/deploy";
 export const applicationRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateApplication)
+		.output(applicationOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -273,6 +279,7 @@ export const applicationRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(apiFindOneApplication)
+		.output(applicationOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.applicationId, "read");
 			const application = await findApplicationById(input.applicationId);
@@ -281,8 +288,8 @@ export const applicationRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this application",
+					code: "NOT_FOUND",
+					message: "Application not found",
 				});
 			}
 
@@ -369,8 +376,8 @@ export const applicationRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this application",
+					code: "NOT_FOUND",
+					message: "Application not found",
 				});
 			}
 
@@ -474,14 +481,22 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["create"],
 			});
 			const application = await findApplicationById(input.applicationId);
+			const titleLog = input.title || "Rebuild deployment";
+			const descriptionLog = input.description || "";
+			const { deploymentId } = await createDeployment({
+				applicationId: input.applicationId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 			const jobData: DeploymentJob = {
 				applicationId: input.applicationId,
-				titleLog: input.title || "Rebuild deployment",
-				descriptionLog: input.description || "",
+				titleLog,
+				descriptionLog,
 				type: "redeploy",
 				applicationType: "application",
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
+				deploymentId,
 			};
 
 			if (IS_CLOUD && application.serverId) {
@@ -494,7 +509,7 @@ export const applicationRouter = createTRPCRouter({
 					resourceId: application.applicationId,
 					resourceName: application.appName,
 				});
-				return true;
+				return { deploymentId };
 			}
 			await myQueue.add(
 				"deployments",
@@ -510,6 +525,7 @@ export const applicationRouter = createTRPCRouter({
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});
+			return { deploymentId };
 		}),
 	saveEnvironment: protectedProcedure
 		.input(apiSaveEnvironmentVariables)
@@ -781,6 +797,7 @@ export const applicationRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateApplication)
+		.output(applicationOutput)
 		.mutation(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				service: ["create"],
@@ -859,7 +876,7 @@ export const applicationRouter = createTRPCRouter({
 				resourceId: updateApp.applicationId,
 				resourceName: updateApp.appName,
 			});
-			return true;
+			return updateApp;
 		}),
 	refreshToken: protectedProcedure
 		.input(apiFindOneApplication)
@@ -886,14 +903,22 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["create"],
 			});
 			const application = await findApplicationById(input.applicationId);
+			const titleLog = input.title || "Manual deployment";
+			const descriptionLog = input.description || "";
+			const { deploymentId } = await createDeployment({
+				applicationId: input.applicationId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 			const jobData: DeploymentJob = {
 				applicationId: input.applicationId,
-				titleLog: input.title || "Manual deployment",
-				descriptionLog: input.description || "",
+				titleLog,
+				descriptionLog,
 				type: "deploy",
 				applicationType: "application",
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
+				deploymentId,
 			};
 			if (IS_CLOUD && application.serverId) {
 				deploy(jobData).catch((error) => {
@@ -905,7 +930,7 @@ export const applicationRouter = createTRPCRouter({
 					resourceId: application.applicationId,
 					resourceName: application.appName,
 				});
-				return true;
+				return { deploymentId };
 			}
 			await myQueue.add(
 				"deployments",
@@ -921,6 +946,7 @@ export const applicationRouter = createTRPCRouter({
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});
+			return { deploymentId };
 		}),
 
 	cleanQueues: protectedProcedure
@@ -1132,6 +1158,15 @@ export const applicationRouter = createTRPCRouter({
 							application.deployments[0].deploymentId,
 							"done",
 						);
+					}
+					// Cloud cancelOn drops every waiting job, so their pre-created rows would stay running.
+					for (const deployment of application.deployments.slice(1)) {
+						if (deployment.status === "running") {
+							await updateDeploymentStatus(
+								deployment.deploymentId,
+								"cancelled",
+							);
+						}
 					}
 
 					await cancelDeployment({

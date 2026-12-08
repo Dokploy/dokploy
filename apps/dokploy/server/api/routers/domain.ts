@@ -30,6 +30,12 @@ import {
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	domainListOutput,
+	domainOneOutput,
+	domainOutput,
+	domainsByComposeOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateDomain,
 	apiFindCompose,
 	apiFindDomain,
@@ -40,6 +46,7 @@ import {
 export const domainRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateDomain)
+		.output(domainOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				if (
@@ -95,6 +102,7 @@ export const domainRouter = createTRPCRouter({
 		}),
 	byApplicationId: protectedProcedure
 		.input(apiFindOneApplication)
+		.output(domainListOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				domain: ["read"],
@@ -103,6 +111,7 @@ export const domainRouter = createTRPCRouter({
 		}),
 	byComposeId: protectedProcedure
 		.input(apiFindCompose)
+		.output(domainsByComposeOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				domain: ["read"],
@@ -141,6 +150,7 @@ export const domainRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(apiUpdateDomain)
+		.output(domainOneOutput)
 		.mutation(async ({ input, ctx }) => {
 			const currentDomain = await findDomainById(input.domainId);
 			const serviceId = currentDomain.applicationId || currentDomain.composeId;
@@ -178,7 +188,7 @@ export const domainRouter = createTRPCRouter({
 				}
 			}
 
-			const result = await updateDomainById(input.domainId, input);
+			await updateDomainById(input.domainId, input);
 			const domain = await findDomainById(input.domainId);
 			await audit(ctx, {
 				action: "update",
@@ -199,7 +209,7 @@ export const domainRouter = createTRPCRouter({
 				application.appName = previewDeployment.appName;
 				await manageDomain(application, domain);
 			}
-			return result;
+			return domain;
 		}),
 	toggleEnable: protectedProcedure
 		.input(apiFindDomain)
@@ -257,23 +267,26 @@ export const domainRouter = createTRPCRouter({
 				requiresRedeploy: domain.domainType === "compose",
 			};
 		}),
-	one: protectedProcedure.input(apiFindDomain).query(async ({ input, ctx }) => {
-		const domain = await findDomainById(input.domainId);
-		const serviceId = domain.applicationId || domain.composeId;
-		if (serviceId) {
-			await checkServicePermissionAndAccess(ctx, serviceId, {
-				domain: ["read"],
-			});
-		} else if (domain.previewDeploymentId) {
-			const preview = await findPreviewDeploymentById(
-				domain.previewDeploymentId,
-			);
-			await checkServicePermissionAndAccess(ctx, preview.applicationId, {
-				domain: ["read"],
-			});
-		}
-		return domain;
-	}),
+	one: protectedProcedure
+		.input(apiFindDomain)
+		.output(domainOneOutput)
+		.query(async ({ input, ctx }) => {
+			const domain = await findDomainById(input.domainId);
+			const serviceId = domain.applicationId || domain.composeId;
+			if (serviceId) {
+				await checkServicePermissionAndAccess(ctx, serviceId, {
+					domain: ["read"],
+				});
+			} else if (domain.previewDeploymentId) {
+				const preview = await findPreviewDeploymentById(
+					domain.previewDeploymentId,
+				);
+				await checkServicePermissionAndAccess(ctx, preview.applicationId, {
+					domain: ["read"],
+				});
+			}
+			return domain;
+		}),
 	delete: protectedProcedure
 		.input(apiFindDomain)
 		.mutation(async ({ input, ctx }) => {

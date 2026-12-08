@@ -7,6 +7,7 @@ import {
 	createCommand,
 	createCompose,
 	createComposeByTemplate,
+	createDeploymentCompose,
 	createDomain,
 	createMount,
 	deleteMount,
@@ -66,6 +67,10 @@ import { parse as parseYaml, stringify } from "yaml";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
 import {
+	composeOneOutput,
+	composeOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiCreateCompose,
 	apiDeleteCompose,
 	apiDeployCompose,
@@ -98,6 +103,7 @@ import { audit } from "../utils/audit";
 export const composeRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateCompose)
+		.output(composeOutput)
 		.mutation(async ({ ctx, input }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -152,6 +158,7 @@ export const composeRouter = createTRPCRouter({
 
 	one: protectedProcedure
 		.input(apiFindCompose)
+		.output(composeOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.composeId, "read");
 
@@ -161,8 +168,8 @@ export const composeRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this compose",
+					code: "NOT_FOUND",
+					message: "Compose not found",
 				});
 			}
 
@@ -208,17 +215,24 @@ export const composeRouter = createTRPCRouter({
 
 	update: protectedProcedure
 		.input(apiUpdateCompose)
+		.output(composeOutput)
 		.mutation(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
 			const updated = await updateCompose(input.composeId, input);
+			if (!updated) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Compose not found",
+				});
+			}
 			await audit(ctx, {
 				action: "update",
 				resourceType: "compose",
 				resourceId: input.composeId,
-				resourceName: updated?.name,
+				resourceName: updated.name,
 			});
 			return updated;
 		}),
@@ -260,8 +274,8 @@ export const composeRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this compose",
+					code: "NOT_FOUND",
+					message: "Compose not found",
 				});
 			}
 
@@ -437,15 +451,23 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 
+			const titleLog = input.title || "Manual deployment";
+			const descriptionLog = input.description || "";
+			const { deploymentId } = await createDeploymentCompose({
+				composeId: input.composeId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 			const jobData: DeploymentJob = {
 				composeId: input.composeId,
-				titleLog: input.title || "Manual deployment",
+				titleLog,
 				type: "deploy",
 				applicationType: "compose",
-				descriptionLog: input.description || "",
+				descriptionLog,
 				server: !!compose.serverId,
 				serverId: compose.serverId ?? undefined,
 				freshVolumes: input.freshVolumes,
+				deploymentId,
 			};
 
 			if (IS_CLOUD && compose.serverId) {
@@ -458,7 +480,12 @@ export const composeRouter = createTRPCRouter({
 					resourceId: input.composeId,
 					resourceName: compose.name,
 				});
-				return true;
+				return {
+					success: true,
+					message: "Deployment queued",
+					composeId: compose.composeId,
+					deploymentId,
+				};
 			}
 			await myQueue.add(
 				"deployments",
@@ -478,6 +505,7 @@ export const composeRouter = createTRPCRouter({
 				success: true,
 				message: "Deployment queued",
 				composeId: compose.composeId,
+				deploymentId,
 			};
 		}),
 	redeploy: protectedProcedure
@@ -487,15 +515,23 @@ export const composeRouter = createTRPCRouter({
 				deployment: ["create"],
 			});
 			const compose = await findComposeById(input.composeId);
+			const titleLog = input.title || "Rebuild deployment";
+			const descriptionLog = input.description || "";
+			const { deploymentId } = await createDeploymentCompose({
+				composeId: input.composeId,
+				title: titleLog,
+				description: descriptionLog,
+			});
 			const jobData: DeploymentJob = {
 				composeId: input.composeId,
-				titleLog: input.title || "Rebuild deployment",
+				titleLog,
 				type: "redeploy",
 				applicationType: "compose",
-				descriptionLog: input.description || "",
+				descriptionLog,
 				server: !!compose.serverId,
 				serverId: compose.serverId ?? undefined,
 				freshVolumes: input.freshVolumes,
+				deploymentId,
 			};
 			if (IS_CLOUD && compose.serverId) {
 				deploy(jobData).catch((error) => {
@@ -507,7 +543,12 @@ export const composeRouter = createTRPCRouter({
 					resourceId: input.composeId,
 					resourceName: compose.name,
 				});
-				return true;
+				return {
+					success: true,
+					message: "Redeployment queued",
+					composeId: compose.composeId,
+					deploymentId,
+				};
 			}
 			await myQueue.add(
 				"deployments",
@@ -527,6 +568,7 @@ export const composeRouter = createTRPCRouter({
 				success: true,
 				message: "Redeployment queued",
 				composeId: compose.composeId,
+				deploymentId,
 			};
 		}),
 	stop: protectedProcedure
@@ -1137,6 +1179,15 @@ export const composeRouter = createTRPCRouter({
 							compose.deployments[0].deploymentId,
 							"done",
 						);
+					}
+					// Cloud cancelOn drops every waiting job, so their pre-created rows would stay running.
+					for (const deployment of compose.deployments.slice(1)) {
+						if (deployment.status === "running") {
+							await updateDeploymentStatus(
+								deployment.deploymentId,
+								"cancelled",
+							);
+						}
 					}
 
 					await cancelDeployment({

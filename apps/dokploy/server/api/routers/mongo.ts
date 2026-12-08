@@ -42,6 +42,7 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import { mongoOneOutput, mongoOutput } from "@/server/api/utils/output-schemas";
 import {
 	apiChangeMongoStatus,
 	apiCreateMongo,
@@ -62,6 +63,7 @@ import { cancelJobs } from "@/server/utils/backup";
 export const mongoRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateMongo)
+		.output(mongoOutput)
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const environment = await findEnvironmentById(input.environmentId);
@@ -130,6 +132,7 @@ export const mongoRouter = createTRPCRouter({
 		}),
 	one: protectedProcedure
 		.input(apiFindOneMongo)
+		.output(mongoOneOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServiceAccess(ctx, input.mongoId, "read");
 
@@ -139,8 +142,8 @@ export const mongoRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to access this mongo",
+					code: "NOT_FOUND",
+					message: "Mongo not found",
 				});
 			}
 			return mongo;
@@ -345,8 +348,8 @@ export const mongoRouter = createTRPCRouter({
 				ctx.session.activeOrganizationId
 			) {
 				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "You are not authorized to delete this mongo",
+					code: "NOT_FOUND",
+					message: "Mongo not found",
 				});
 			}
 			await audit(ctx, {
@@ -397,6 +400,7 @@ export const mongoRouter = createTRPCRouter({
 		}),
 	update: protectedProcedure
 		.input(apiUpdateMongo)
+		.output(mongoOutput)
 		.mutation(async ({ input, ctx }) => {
 			const { mongoId, ...rest } = input;
 			await checkServicePermissionAndAccess(ctx, mongoId, {
@@ -422,7 +426,7 @@ export const mongoRouter = createTRPCRouter({
 				resourceId: mongoId,
 				resourceName: service.appName,
 			});
-			return true;
+			return service;
 		}),
 	changePassword: protectedProcedure
 		.input(

@@ -553,7 +553,9 @@ const resolveApiKeyRateLimit = (input: {
 	rateLimitTimeWindow?: number;
 	rateLimitMax?: number;
 }) => {
-	if (!IS_CLOUD) return input;
+	if (!IS_CLOUD) {
+		return { ...input, rateLimitEnabled: input.rateLimitEnabled ?? false };
+	}
 
 	return {
 		rateLimitEnabled: true,

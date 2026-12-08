@@ -27,7 +27,7 @@ export const createSecurity = async (
 	data: z.infer<typeof apiCreateSecurity>,
 ) => {
 	try {
-		await db.transaction(async (tx) => {
+		return await db.transaction(async (tx) => {
 			const application = await findApplicationById(data.applicationId);
 
 			const securityResponse = await tx
@@ -45,7 +45,7 @@ export const createSecurity = async (
 				});
 			}
 			await createSecurityMiddleware(application, securityResponse);
-			return true;
+			return securityResponse;
 		});
 	} catch (error) {
 		throw new TRPCError({
@@ -91,7 +91,7 @@ export const updateSecurityById = async (
 	data: Partial<Security>,
 ) => {
 	try {
-		await db.transaction(async (tx) => {
+		return await db.transaction(async (tx) => {
 			const securityResponse = await findSecurityById(securityId);
 
 			const application = await findApplicationById(

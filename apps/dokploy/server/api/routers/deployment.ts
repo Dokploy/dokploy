@@ -32,6 +32,10 @@ import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
 import { assertDeploymentAccess } from "@/server/api/utils/deployment-access";
 import {
+	deploymentListOutput,
+	deploymentOutput,
+} from "@/server/api/utils/output-schemas";
+import {
 	apiFindAllByApplication,
 	apiFindAllByCompose,
 	apiFindAllByServer,
@@ -44,8 +48,20 @@ import { fetchDeployApiJobs, type QueueJobRow } from "@/server/utils/deploy";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
 
 export const deploymentRouter = createTRPCRouter({
+	one: protectedProcedure
+		.input(z.object({ deploymentId: z.string().min(1) }))
+		.output(deploymentOutput)
+		.query(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"read",
+			);
+			return await findDeploymentById(input.deploymentId);
+		}),
 	all: protectedProcedure
 		.input(apiFindAllByApplication)
+		.output(deploymentListOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				deployment: ["read"],
@@ -55,6 +71,7 @@ export const deploymentRouter = createTRPCRouter({
 
 	allByCompose: protectedProcedure
 		.input(apiFindAllByCompose)
+		.output(deploymentListOutput)
 		.query(async ({ input, ctx }) => {
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				deployment: ["read"],
@@ -155,6 +172,7 @@ export const deploymentRouter = createTRPCRouter({
 					ctx,
 					schedule.scheduleType,
 					schedule.serverId,
+					schedule.organizationId,
 				);
 				const serviceId = getScheduleServiceId(schedule);
 				if (serviceId) {

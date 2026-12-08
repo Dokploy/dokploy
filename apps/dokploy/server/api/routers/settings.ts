@@ -411,18 +411,19 @@ export const settingsRouter = createTRPCRouter({
 		.input(apiUpdateDockerCleanup)
 		.mutation(async ({ input, ctx }) => {
 			if (input.serverId) {
-				await updateServerById(input.serverId, {
-					enableDockerCleanup: input.enableDockerCleanup,
-				});
-
-				const server = await findServerById(input.serverId);
-
-				if (server.organizationId !== ctx.session?.activeOrganizationId) {
+				const targetServer = await findServerById(input.serverId);
+				if (targetServer.organizationId !== ctx.session?.activeOrganizationId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to access this server",
 					});
 				}
+
+				await updateServerById(input.serverId, {
+					enableDockerCleanup: input.enableDockerCleanup,
+				});
+
+				const server = await findServerById(input.serverId);
 
 				if (server.enableDockerCleanup) {
 					const server = await findServerById(input.serverId);
@@ -667,7 +668,7 @@ export const settingsRouter = createTRPCRouter({
 		return true;
 	}),
 
-	getDokployVersion: protectedProcedure.query(() => {
+	getDokployVersion: protectedProcedure.output(z.string()).query(() => {
 		return packageInfo.version;
 	}),
 	getReleaseTag: protectedProcedure.query(() => {
@@ -1048,7 +1049,7 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	isCloud: publicProcedure.query(async () => {
+	isCloud: publicProcedure.output(z.boolean()).query(async () => {
 		return IS_CLOUD;
 	}),
 	getPostHogConfig: publicProcedure.query(() => {
