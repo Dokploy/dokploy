@@ -1,4 +1,9 @@
-import { createServer, haveActiveServices, IS_CLOUD } from "@dokploy/server";
+import {
+	assertNoAssignedRegistries,
+	createServer,
+	haveActiveServices,
+	IS_CLOUD,
+} from "@dokploy/server";
 import {
 	apiCloudServerPowerAction,
 	apiCreateCloudServer,
@@ -161,6 +166,7 @@ export const cloudServerRouter = createTRPCRouter({
 				});
 			}
 
+			if (record.serverId) await assertNoAssignedRegistries(record.serverId);
 			await updateCloudServer(input.cloudServerId, {
 				status: "terminating",
 			});

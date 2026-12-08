@@ -1,6 +1,6 @@
 import { execPath } from "node:process";
 import { registry } from "@dokploy/server/db/schema";
-import { asc } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -49,6 +49,10 @@ describe("reloginAllRegistries", () => {
 		);
 		expect(mocks.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
+				where: and(
+					eq(registry.registryType, "cloud"),
+					isNull(registry.serverId),
+				),
 				orderBy: [asc(registry.createdAt), asc(registry.registryId)],
 			}),
 		);

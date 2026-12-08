@@ -15,6 +15,7 @@ describe("getRegistryTag", () => {
 			imagePrefix: null,
 			createdAt: new Date().toISOString(),
 			organizationId: "test-org-id",
+			serverId: null,
 			...overrides,
 		};
 	};
