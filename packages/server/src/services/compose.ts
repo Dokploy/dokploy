@@ -155,6 +155,7 @@ export const findComposeById = async (composeId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,

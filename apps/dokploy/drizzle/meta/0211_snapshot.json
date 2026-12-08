@@ -1,5 +1,5 @@
 {
-  "id": "0b85e527-c72b-457b-b5db-6f0f3dd3a444",
+  "id": "c6449541-2c96-4e3c-b2af-bdc73db58b3e",
   "prevId": "1c09532d-55e8-436a-97e5-ae38a8124689",
   "version": "7",
   "dialect": "postgresql",
@@ -1397,12 +1397,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
-        },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "autoDeploy": {
           "name": "autoDeploy",
@@ -2955,12 +2949,6 @@
           "notNull": false,
           "default": "'push'"
         },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "composeStatus": {
           "name": "composeStatus",
           "type": "applicationStatus",
@@ -3440,6 +3428,19 @@
         "additionalFlags": {
           "name": "additionalFlags",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "encryptionEnabled": {
+          "name": "encryptionEnabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "encryptionKey": {
+          "name": "encryptionKey",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
