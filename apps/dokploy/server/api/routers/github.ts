@@ -1,11 +1,13 @@
 import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
+	filterExcludedRepositories,
 	findGithubById,
 	getAccessibleGitProviderIds,
 	getGithubBranches,
 	getGithubRepositories,
 	haveGithubRequirements,
+	omitRepositoryExclusions,
 	updateGithub,
 	updateGitProvider,
 } from "@dokploy/server";
@@ -34,6 +36,7 @@ export const githubRouter = createTRPCRouter({
 			if (!(await canViewGitProviderSecrets(ctx.session, github.gitProvider))) {
 				return {
 					...github,
+					gitProvider: omitRepositoryExclusions(github.gitProvider),
 					githubClientSecret: null,
 					githubPrivateKey: null,
 					githubWebhookSecret: null,
@@ -47,7 +50,11 @@ export const githubRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const github = await findGithubById(input.githubId);
 			await assertGitProviderAccess(ctx.session, github.gitProvider);
-			return await getGithubRepositories(input.githubId);
+			return await filterExcludedRepositories(
+				github.gitProvider,
+				await getGithubRepositories(input.githubId),
+				(repo) => repo.id,
+			);
 		}),
 	getGithubBranches: protectedProcedure
 		.input(apiFindGithubBranches)
@@ -63,7 +70,7 @@ export const githubRouter = createTRPCRouter({
 
 		let result = await db.query.github.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 		});
 

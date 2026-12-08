@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
 	addDomainToCompose,
+	assertRepositorySourceAllowed,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	cloneCompose,
@@ -213,6 +214,10 @@ export const composeRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				input,
+				await findComposeById(input.composeId),
+			);
 			const updated = await updateCompose(input.composeId, input);
 			await audit(ctx, {
 				action: "update",

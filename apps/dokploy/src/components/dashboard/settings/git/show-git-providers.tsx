@@ -41,6 +41,7 @@ import { AddGithubProvider } from "./github/add-github-provider";
 import { EditGithubProvider } from "./github/edit-github-provider";
 import { AddGitlabProvider } from "./gitlab/add-gitlab-provider";
 import { EditGitlabProvider } from "./gitlab/edit-gitlab-provider";
+import { ManageRepositoryExclusions } from "./manage-repository-exclusions";
 
 export const ShowGitProviders = () => {
 	const { data, isPending, refetch } = api.gitProvider.getAll.useQuery();
@@ -50,6 +51,8 @@ export const ShowGitProviders = () => {
 		api.gitProvider.toggleShare.useMutation();
 	const { data: currentMember } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: haveValidLicense } =
+		api.licenseKey.haveValidLicenseKey.useQuery();
 	const isOrgAdmin =
 		currentMember?.role === "owner" || currentMember?.role === "admin";
 
@@ -311,6 +314,20 @@ export const ShowGitProviders = () => {
 																				giteaId={gitProvider.gitea.giteaId}
 																			/>
 																		)}
+
+																		{haveValidLicense &&
+																			permissions?.gitProviders.create &&
+																			(haveGithubRequirements ||
+																				haveGitlabRequirements ||
+																				isBitbucket ||
+																				(isGitea &&
+																					gitProvider.gitea?.isConfigured)) && (
+																				<ManageRepositoryExclusions
+																					gitProviderId={
+																						gitProvider.gitProviderId
+																					}
+																				/>
+																			)}
 
 																		<DialogAction
 																			title="Delete Git Provider"

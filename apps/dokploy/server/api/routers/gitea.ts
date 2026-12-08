@@ -2,11 +2,13 @@ import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
 	createGitea,
+	filterExcludedRepositories,
 	findGiteaById,
 	getAccessibleGitProviderIds,
 	getGiteaBranches,
 	getGiteaRepositories,
 	haveGiteaRequirements,
+	omitRepositoryExclusions,
 	testGiteaConnection,
 	updateGitea,
 	updateGitProvider,
@@ -66,6 +68,7 @@ export const giteaRouter = createTRPCRouter({
 			if (!(await canViewGitProviderSecrets(ctx.session, gitea.gitProvider))) {
 				return {
 					...gitea,
+					gitProvider: omitRepositoryExclusions(gitea.gitProvider),
 					clientSecret: null,
 					accessToken: null,
 					refreshToken: null,
@@ -80,7 +83,7 @@ export const giteaRouter = createTRPCRouter({
 
 		let result = await db.query.gitea.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 		});
 
@@ -121,8 +124,11 @@ export const giteaRouter = createTRPCRouter({
 			await assertGitProviderAccess(ctx.session, gitea.gitProvider);
 
 			try {
-				const repositories = await getGiteaRepositories(giteaId);
-				return repositories;
+				return await filterExcludedRepositories(
+					gitea.gitProvider,
+					await getGiteaRepositories(giteaId),
+					(repo) => repo.id,
+				);
 			} catch (error) {
 				console.error("Error fetching Gitea repositories:", error);
 				throw new TRPCError({

@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { boolean, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, jsonb, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
@@ -8,6 +8,9 @@ import { gitea } from "./gitea";
 import { github } from "./github";
 import { gitlab } from "./gitlab";
 import { user } from "./user";
+
+// Keyed by the provider's repo id (uuid on Bitbucket) so a rename can't lift the exclusion.
+export type ExcludedRepository = { id: string; name: string };
 
 export const gitProviderType = pgEnum("gitProviderType", [
 	"github",
@@ -35,6 +38,10 @@ export const gitProvider = pgTable("git_provider", {
 	sharedWithOrganization: boolean("sharedWithOrganization")
 		.notNull()
 		.default(false),
+	excludedRepositories: jsonb("excludedRepositories")
+		.$type<ExcludedRepository[]>()
+		.notNull()
+		.default([]),
 });
 
 export const gitProviderRelations = relations(gitProvider, ({ one }) => ({
@@ -71,4 +78,15 @@ export const apiRemoveGitProvider = z.object({
 export const apiToggleShareGitProvider = z.object({
 	gitProviderId: z.string().min(1),
 	sharedWithOrganization: z.boolean(),
+});
+
+export const apiUpdateRepositoryExclusions = z.object({
+	gitProviderId: z.string().min(1),
+	excludedRepositories: z
+		.array(z.object({ id: z.string().min(1), name: z.string().min(1) }))
+		.max(5000),
+});
+
+export const apiFindRepositoryExclusions = z.object({
+	gitProviderId: z.string().min(1),
 });
