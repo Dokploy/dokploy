@@ -51,6 +51,7 @@ export * from "./services/patch-repo";
 export * from "./services/port";
 export * from "./services/postgres";
 export * from "./services/preview-deployment";
+export * from "./services/preview-pull-request-comment";
 export * from "./services/project";
 export * from "./services/project-export-import";
 export * from "./services/proprietary/forward-auth";
