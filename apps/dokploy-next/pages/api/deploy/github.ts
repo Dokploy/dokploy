@@ -373,7 +373,11 @@ export default async function handler(
 			let cleanupFailed = false;
 			for (const previewDeployment of previewDeploymentResult) {
 				try {
-					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+					// Each removal would redraw the comment without that app, ending on
+					// the last app alone; a closed PR keeps its last full table instead.
+					await removePreviewDeployment(previewDeployment.previewDeploymentId, {
+						syncComment: false,
+					});
 				} catch (error) {
 					cleanupFailed = true;
 					console.error("Error removing preview deployment:", error);

@@ -444,13 +444,29 @@ describe("GitHub app webhook preview deployments", () => {
 		await callHandler(createPullRequestRequest("closed"), response);
 
 		expect(mocks.removePreviewDeployment.mock.calls).toEqual([
-			["existing-preview-0"],
-			["existing-preview-1"],
+			["existing-preview-0", { syncComment: false }],
+			["existing-preview-1", { syncComment: false }],
 		]);
 		expect(response.status).toHaveBeenCalledWith(500);
 		expect(response.json).toHaveBeenCalledWith({
 			message: "Error removing preview deployments",
 		});
+	});
+
+	it("keeps the last full PR comment when the pull request is closed", async () => {
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub.mockResolvedValue(
+			createPreviewDeployments(2),
+		);
+		mocks.removePreviewDeployment.mockResolvedValue(undefined);
+
+		const response = createResponse();
+		await callHandler(createPullRequestRequest("closed"), response);
+
+		expect(mocks.removePreviewDeployment.mock.calls).toEqual([
+			["existing-preview-0", { syncComment: false }],
+			["existing-preview-1", { syncComment: false }],
+		]);
+		expect(response.status).toHaveBeenCalledWith(200);
 	});
 
 	it("redeploys an existing preview even when the limit is reached", async () => {
