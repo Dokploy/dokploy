@@ -16,7 +16,9 @@ vi.mock("@dokploy/server/db", () => ({
 				),
 			},
 			passkey: {
-				findFirst: vi.fn(async () => (state.passkey ? { id: "pk" } : undefined)),
+				findFirst: vi.fn(async () =>
+					state.passkey ? { id: "pk" } : undefined,
+				),
 			},
 			ssoProvider: {
 				findFirst: vi.fn(async () =>
@@ -113,9 +115,7 @@ describe("getSignInBlock", () => {
 			"other",
 			null,
 		]) {
-			expect(getSignInBlock({ ...passkey, authMethod })).toBe(
-				PASSKEY_REQUIRED,
-			);
+			expect(getSignInBlock({ ...passkey, authMethod })).toBe(PASSKEY_REQUIRED);
 		}
 		expect(
 			getSignInBlock({
@@ -141,9 +141,7 @@ describe("resolveAuthMethod", () => {
 		["/admin/impersonate-user", "impersonation"],
 		["/something-else", "other"],
 	])("maps %s to %s", (path, expected) => {
-		expect(resolveAuthMethod({ incoming: {}, path }).authMethod).toBe(
-			expected,
-		);
+		expect(resolveAuthMethod({ incoming: {}, path }).authMethod).toBe(expected);
 	});
 
 	it.each([
