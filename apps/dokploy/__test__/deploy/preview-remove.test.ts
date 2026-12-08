@@ -2,12 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
 
+const mocks = vi.hoisted(() => ({
+	lockPreview: vi.fn(),
+	findApplicationById: vi.fn(),
+	syncPullRequestComment: vi.fn(),
+}));
+
 vi.mock("@dokploy/server/db", () => {
 	const tx = {
 		select: () => ({
 			from: () => ({
 				where: () => ({
-					for: async () => [{ id: "pd-1" }],
+					for: mocks.lockPreview,
 				}),
 			}),
 		}),
@@ -26,6 +32,7 @@ vi.mock("@dokploy/server/db", () => {
 						previewDeploymentId: "pd-1",
 						applicationId: "app-1",
 						appName: "preview-app-abc123",
+						pullRequestNumber: "42",
 					}),
 				},
 			},
@@ -34,11 +41,11 @@ vi.mock("@dokploy/server/db", () => {
 });
 
 vi.mock("@dokploy/server/services/application", () => ({
-	findApplicationById: vi.fn().mockResolvedValue({
-		applicationId: "app-1",
-		appName: "app",
-		serverId: "server-1",
-	}),
+	findApplicationById: mocks.findApplicationById,
+}));
+
+vi.mock("@dokploy/server/services/preview-pull-request-comment", () => ({
+	syncPullRequestComment: mocks.syncPullRequestComment,
 }));
 
 vi.mock("@dokploy/server/services/deployment", () => ({
@@ -89,6 +96,17 @@ import { removePreviewDeployment } from "@dokploy/server/services/preview-deploy
 describe("removePreviewDeployment", () => {
 	beforeEach(() => {
 		calls.length = 0;
+		vi.clearAllMocks();
+		mocks.lockPreview.mockResolvedValue([{ id: "pd-1" }]);
+		mocks.findApplicationById.mockResolvedValue({
+			applicationId: "app-1",
+			appName: "app",
+			serverId: "server-1",
+			githubId: null,
+		});
+		mocks.syncPullRequestComment.mockImplementation(async () => {
+			calls.push("syncComment");
+		});
 	});
 
 	it("removes the Swarm service before deleting the preview row", async () => {
@@ -101,5 +119,44 @@ describe("removePreviewDeployment", () => {
 			"removeDirectoryCode",
 			"removeTraefikConfig",
 		]);
+	});
+
+	it("redraws the shared comment without the removed preview", async () => {
+		mocks.findApplicationById.mockResolvedValue({
+			applicationId: "app-1",
+			appName: "app",
+			serverId: "server-1",
+			githubId: "gh-1",
+			owner: "acme",
+			repository: "web",
+		});
+
+		await removePreviewDeployment("pd-1");
+
+		expect(calls.indexOf("syncComment")).toBeGreaterThan(
+			calls.indexOf("deleteRow"),
+		);
+		expect(mocks.syncPullRequestComment).toHaveBeenCalledWith({
+			githubId: "gh-1",
+			owner: "acme",
+			repository: "web",
+			pullRequestNumber: "42",
+		});
+	});
+
+	it("leaves the comment alone when the preview was already removed", async () => {
+		mocks.findApplicationById.mockResolvedValue({
+			applicationId: "app-1",
+			appName: "app",
+			serverId: "server-1",
+			githubId: "gh-1",
+			owner: "acme",
+			repository: "web",
+		});
+		mocks.lockPreview.mockResolvedValue([]);
+
+		await removePreviewDeployment("pd-1");
+
+		expect(mocks.syncPullRequestComment).not.toHaveBeenCalled();
 	});
 });

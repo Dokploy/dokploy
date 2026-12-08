@@ -132,6 +132,16 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 					);
 				}
 			},
+			async () => {
+				if (application.githubId) {
+					await syncPullRequestComment({
+						githubId: application.githubId,
+						owner: application.owner || "",
+						repository: application.repository || "",
+						pullRequestNumber: preview.pullRequestNumber,
+					});
+				}
+			},
 		];
 		for (const operation of cleanupOperations) {
 			try {
