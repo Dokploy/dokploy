@@ -65,6 +65,7 @@ const externalizeRuntimeDependencies = (): Plugin => ({
 await esbuild.build({
 	entryPoints: {
 		server: "server/server.ts",
+		autoscaler: "server/autoscaler.ts",
 		migration: "migration.ts",
 		"wait-for-postgres": "wait-for-postgres.ts",
 		"reset-password": "reset-password.ts",

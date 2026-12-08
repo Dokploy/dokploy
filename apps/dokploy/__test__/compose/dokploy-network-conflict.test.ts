@@ -7,6 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@dokploy/server/utils/docker/domain", () => ({
 	writeDomainsToCompose: vi.fn().mockResolvedValue(""),
+	renderDomainsToCompose: vi
+		.fn()
+		.mockResolvedValue({ command: "", spec: null }),
 }));
 
 const container = (

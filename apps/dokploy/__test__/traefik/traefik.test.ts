@@ -138,6 +138,7 @@ const baseApp: ApplicationNested = {
 	stopGracePeriodSwarm: null,
 	shmSize: null,
 	ulimitsSwarm: null,
+	blueGreenEnabled: false,
 };
 
 const baseDomain: Domain = {

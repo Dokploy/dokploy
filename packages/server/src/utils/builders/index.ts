@@ -4,10 +4,17 @@ import {
 } from "@dokploy/server/db/schema/utils";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
+import { findReplicaSettings } from "@dokploy/server/services/scaling/replicas";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
+import { canRunBlueGreen, rolloutBlueGreen } from "../docker/blue-green";
 import { buildDokployLabels } from "../docker/dokploy-labels";
+import { withDefaultEndpointMode } from "../docker/endpoint-mode";
+import {
+	createOrUpdateSwarmService,
+	type ServiceInspectInfo,
+} from "../docker/swarm-service";
 import {
 	getSwarmServiceUpdateTimeoutMs,
 	waitForSwarmServiceUpdate,
@@ -17,12 +24,14 @@ import {
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
+	generateServiceMode,
 	generateShmMount,
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
 } from "../docker/utils";
 import { sleep } from "../process/execAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
+import { ensureApplicationTransport } from "../traefik/vip-transport";
 import { withResolvedVaultRefs } from "../vault";
 import { getDockerCommand } from "./docker-file";
 import { getHerokuCommand } from "./heroku";
@@ -157,7 +166,6 @@ export const mechanizeDockerContainer = async (
 		RestartPolicy,
 		Placement,
 		Labels,
-		Mode,
 		RollbackConfig,
 		UpdateConfig,
 		StopGracePeriod,
@@ -165,6 +173,11 @@ export const mechanizeDockerContainer = async (
 		Ulimits,
 		LogDriver,
 	} = generateConfigContainer(application);
+	const resolveMode = async () =>
+		generateServiceMode(
+			(await findReplicaSettings(application.applicationId)) ?? application,
+		);
+	const Mode = await resolveMode();
 
 	const bindsMount = generateBindMounts(mounts);
 	const filesMount = generateFileMounts(appName, application);
@@ -229,57 +242,79 @@ export const mechanizeDockerContainer = async (
 		},
 		Mode,
 		RollbackConfig,
-		EndpointSpec: EndpointSpec
-			? EndpointSpec
-			: {
-					Ports: ports.map((port) => ({
-						PublishMode: port.publishMode,
-						Protocol: port.protocol,
-						TargetPort: port.targetPort,
-						PublishedPort: port.publishedPort,
-					})),
-				},
+		EndpointSpec: withDefaultEndpointMode(
+			EndpointSpec
+				? EndpointSpec
+				: {
+						Ports: ports.map((port) => ({
+							PublishMode: port.publishMode,
+							Protocol: port.protocol,
+							TargetPort: port.targetPort,
+							PublishedPort: port.publishedPort,
+						})),
+					},
+		),
 		UpdateConfig,
 	};
 
-	const service = docker.getService(appName);
-	const inspect = await service.inspect().catch((error) => {
-		console.log(error);
-		return null;
-	});
-	const forceUpdate = inspect
-		? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
-		: 0;
-	const hadRunningTasks = inspect
-		? await docker
-				.listTasks({
-					filters: JSON.stringify({
-						service: [appName],
-						"desired-state": ["running"],
-					}),
-				})
-				.then((tasks) => tasks.length > 0)
-				.catch(() => true)
-		: false;
+	const run = {
+		inspect: null as ServiceInspectInfo | null,
+		forceUpdate: 0,
+		hadRunningTasks: false,
+	};
+	const updateService = () =>
+		createOrUpdateSwarmService({
+			docker,
+			serviceName: appName,
+			create: () =>
+				authConfig
+					? docker.createService(authConfig, settings)
+					: docker.createService(settings),
+			update: async (service, inspect) => {
+				run.inspect = inspect;
+				run.forceUpdate = Number(inspect.Spec?.TaskTemplate?.ForceUpdate ?? 0) + 1;
+				run.hadRunningTasks = await docker
+					.listTasks({
+						filters: JSON.stringify({
+							service: [appName],
+							"desired-state": ["running"],
+						}),
+					})
+					.then((tasks) => tasks.length > 0)
+					.catch(() => true);
+				return service.update({
+					version: Number(inspect.Version.Index),
+					...settings,
+					Mode: await resolveMode(),
+					// Dokploy sets no service-level labels of its own. A service update
+					// replaces the whole spec, so labels added outside Dokploy (e.g.
+					// traefik.* for the Swarm provider) are dropped unless carried over.
+					Labels: inspect.Spec?.Labels ?? {},
+					TaskTemplate: {
+						...settings.TaskTemplate,
+						ForceUpdate: run.forceUpdate,
+					},
+				});
+			},
+		});
 
 	const mutateService = async () => {
-		if (inspect) {
-			await service.update({
-				version: Number(inspect.Version.Index),
-				...settings,
-				// Dokploy sets no service-level labels of its own. A service update
-				// replaces the whole spec, so labels added outside Dokploy (e.g.
-				// traefik.* for the Swarm provider) are dropped unless carried over.
-				Labels: inspect.Spec?.Labels ?? {},
-				TaskTemplate: {
-					...settings.TaskTemplate,
-					ForceUpdate: forceUpdate,
-				},
+		const existing = application.blueGreenEnabled
+			? await docker
+					.getService(appName)
+					.inspect()
+					.catch(() => null)
+			: null;
+		if (canRunBlueGreen({ existing, settings })) {
+			await rolloutBlueGreen({
+				docker,
+				serverId: application.serverId,
+				appName,
+				settings,
+				updateService,
 			});
-		} else if (authConfig) {
-			await docker.createService(authConfig, settings);
 		} else {
-			await docker.createService(settings);
+			await updateService();
 		}
 		return true as const;
 	};
@@ -287,6 +322,14 @@ export const mechanizeDockerContainer = async (
 		? await withServiceMutation(mutateService)
 		: await mutateService();
 	if (!applied) return false as const;
+
+	await ensureApplicationTransport(appName, application.serverId).catch(
+		(error) =>
+			console.error(
+				`Could not update the Traefik transport of ${appName}:`,
+				error,
+			),
+	);
 
 	// Swarm only reports a task it can't place (e.g. insufficient resources) on the task itself.
 	const deadline = Date.now() + 3000;
@@ -298,7 +341,7 @@ export const mechanizeDockerContainer = async (
 			}),
 		});
 		const newTasks = tasks.filter(
-			(task) => (task.Spec?.ForceUpdate ?? 0) === forceUpdate,
+			(task) => (task.Spec?.ForceUpdate ?? 0) === run.forceUpdate,
 		);
 		const unscheduled = newTasks.find(
 			(task) => task.Status?.State === "pending" && task.Status?.Err,
@@ -317,17 +360,18 @@ export const mechanizeDockerContainer = async (
 		await sleep(300);
 	}
 
+	const { inspect } = run;
 	if (
 		!inspect ||
-		!hadRunningTasks ||
+		!run.hadRunningTasks ||
 		settings.Mode?.ReplicatedJob ||
 		settings.Mode?.GlobalJob
 	) {
 		return;
 	}
 
-	await waitForSwarmServiceUpdate(docker, service, {
-		expectedForceUpdate: forceUpdate,
+	await waitForSwarmServiceUpdate(docker, docker.getService(appName), {
+		expectedForceUpdate: run.forceUpdate,
 		previousVersion: Number(inspect.Version.Index),
 		timeoutMs: getSwarmServiceUpdateTimeoutMs({
 			replicas:

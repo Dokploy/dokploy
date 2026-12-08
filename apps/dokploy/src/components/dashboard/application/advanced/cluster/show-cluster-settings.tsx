@@ -145,6 +145,20 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 				<AlertBlock type="info">
 					Please remember to click Redeploy after modify the cluster settings to
 					apply the changes.
+					{type === "application" && (
+						<>
+							{" "}
+							To change the replica count without a redeploy, use the{" "}
+							<Link
+								to="."
+								search={(prev) => ({ ...prev, tab: "scaling" })}
+								className="underline"
+							>
+								Scaling tab
+							</Link>
+							.
+						</>
+					)}
 				</AlertBlock>
 				<Form {...form}>
 					<form
