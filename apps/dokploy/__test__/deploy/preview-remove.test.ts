@@ -78,7 +78,6 @@ vi.mock("@dokploy/server/utils/providers/github", () => ({
 vi.mock("@dokploy/server/services/domain", () => ({ createDomain: vi.fn() }));
 vi.mock("@dokploy/server/services/github", () => ({
 	findGithubById: vi.fn(),
-	getIssueComment: vi.fn(),
 }));
 vi.mock("@dokploy/server/services/web-server-settings", () => ({
 	getWebServerSettings: vi.fn(),
