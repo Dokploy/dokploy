@@ -164,7 +164,7 @@
 		"cmdk": "^1.1.1",
 		"copy-to-clipboard": "^3.3.3",
 		"country-flag-icons": "1.5.19",
-		"dompurify": "^3.4.17",
+		"dompurify": "^3.5.1",
 		"drizzle-kit": "^0.31.4",
 		"drizzle-zod": "0.8.3",
 		"esbuild": "0.25.0",
