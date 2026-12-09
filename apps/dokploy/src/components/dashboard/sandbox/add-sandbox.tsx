@@ -43,7 +43,7 @@ const schema = z
 		name: z.string().max(64).optional(),
 		source: z.enum(["template", "image"]),
 		template: z.string().min(1),
-		image: z.string().max(255).optional(),
+		image: z.string().optional(),
 		serverId: z.string().nullable(),
 		cpu: z.number().min(0.1).max(64),
 		memoryMb: z.number().int().min(64).max(262_144),
@@ -59,7 +59,15 @@ const schema = z
 	.refine((value) => value.source === "template" || !!value.image?.trim(), {
 		message: "Image is required",
 		path: ["image"],
-	});
+	})
+	.refine(
+		(value) =>
+			value.source === "template" || (value.image?.trim().length ?? 0) <= 255,
+		{
+			message: "Image must be at most 255 characters",
+			path: ["image"],
+		},
+	);
 
 type FormValues = z.infer<typeof schema>;
 
