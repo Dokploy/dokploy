@@ -48,6 +48,11 @@ export const copySelectionOnCtrlShiftC = (term: Terminal) => {
 		if (!selection) {
 			return true;
 		}
+		// Ctrl+Shift+C is also the browser's inspector shortcut on Windows and
+		// Linux. Returning false only stops xterm from sending the key, so the
+		// browser action has to be cancelled here or the inspector opens on
+		// every copy.
+		event.preventDefault();
 		copyToClipboard(selection);
 		return false;
 	});
