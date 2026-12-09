@@ -46,6 +46,8 @@ function TabsList({
 }: React.ComponentProps<typeof TabsPrimitive.List> &
 	VariantProps<typeof tabsListVariants>) {
 	const listRef = React.useRef<HTMLDivElement | null>(null);
+	const leftBtnRef = React.useRef<HTMLButtonElement | null>(null);
+	const rightBtnRef = React.useRef<HTMLButtonElement | null>(null);
 	const [canScrollLeft, setCanScrollLeft] = React.useState(false);
 	const [canScrollRight, setCanScrollRight] = React.useState(false);
 	const isDefaultVariant = (variant ?? "default") === "default";
@@ -70,8 +72,38 @@ function TabsList({
 			return;
 		}
 		const { scrollLeft, scrollWidth, clientWidth } = el;
-		setCanScrollLeft(scrollLeft > 1);
-		setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 1);
+		const nextCanLeft = scrollLeft > 1;
+		const nextCanRight = scrollLeft + clientWidth < scrollWidth - 1;
+
+		const moveFocusFrom = (
+			hidingBtn: HTMLButtonElement | null,
+			oppositeBtn: HTMLButtonElement | null,
+		) => {
+			if (!hidingBtn || document.activeElement !== hidingBtn) return;
+			const target =
+				oppositeBtn ??
+				el.querySelector<HTMLElement>(
+					'[role="tab"][data-active], [role="tab"][aria-selected="true"]',
+				) ??
+				el.querySelector<HTMLElement>('[role="tab"]');
+			target?.focus({ preventScroll: true });
+		};
+
+		if (!nextCanLeft) {
+			moveFocusFrom(
+				leftBtnRef.current,
+				nextCanRight ? rightBtnRef.current : null,
+			);
+		}
+		if (!nextCanRight) {
+			moveFocusFrom(
+				rightBtnRef.current,
+				nextCanLeft ? leftBtnRef.current : null,
+			);
+		}
+
+		setCanScrollLeft(nextCanLeft);
+		setCanScrollRight(nextCanRight);
 	}, [isDefaultVariant]);
 
 	React.useEffect(() => {
@@ -115,6 +147,7 @@ function TabsList({
 			{isDefaultVariant && canScrollLeft && (
 				<div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center rounded-l-lg bg-linear-to-r from-muted via-muted/90 to-transparent pl-1 pr-3">
 					<button
+						ref={leftBtnRef}
 						type="button"
 						aria-label="Scroll tabs left"
 						onClick={() => scrollByDirection("left")}
@@ -134,6 +167,7 @@ function TabsList({
 			{isDefaultVariant && canScrollRight && (
 				<div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center rounded-r-lg bg-linear-to-l from-muted via-muted/90 to-transparent pr-1 pl-3">
 					<button
+						ref={rightBtnRef}
 						type="button"
 						aria-label="Scroll tabs right"
 						onClick={() => scrollByDirection("right")}
