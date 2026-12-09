@@ -6,7 +6,10 @@ import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
 import { useTheme } from "next-themes";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { fixMacOsAltKeys } from "~/lib/terminal-keyboard";
+import {
+	copySelectionOnCtrlShiftC,
+	fixMacOsAltKeys,
+} from "~/lib/terminal-keyboard";
 
 interface Props {
 	id: string;
@@ -64,6 +67,7 @@ export const DockerTerminal: React.FC<Props> = ({
 			const clipboardAddon = new ClipboardAddon();
 			term.loadAddon(clipboardAddon);
 			fixMacOsAltKeys(term);
+			copySelectionOnCtrlShiftC(term);
 			// @ts-expect-error
 			term.open(termRef.current);
 			term.loadAddon(addonFit);
