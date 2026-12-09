@@ -3,6 +3,7 @@ import { TrashIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { ProviderFormFooter } from "~/components/shared/provider-form-footer";
 import { Button } from "~/components/ui/button";
 import { Dropzone } from "~/components/ui/dropzone";
 import {
@@ -14,14 +15,16 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { useUnsavedChangesWarning } from "~/hooks/use-provider-form";
 import { api } from "~/utils/api";
 import { type UploadFile, uploadFileSchema } from "~/utils/schema";
 
 interface Props {
 	applicationId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveDragNDrop = ({ applicationId }: Props) => {
+export const SaveDragNDrop = ({ applicationId, onDirtyChange }: Props) => {
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
 	const { mutateAsync, isPending } =
@@ -40,6 +43,11 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 		}
 	}, [data, form, form.reset, form.formState.isSubmitSuccessful]);
 	const zip = form.watch("zip");
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
 
 	const onSubmit = async (values: UploadFile) => {
 		const formData = new FormData();
@@ -125,16 +133,12 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 					</div>
 				</div>
 
-				<div className="flex flex-row justify-end">
-					<Button
-						type="submit"
-						className="w-fit"
-						isLoading={isPending}
-						disabled={!zip || isPending}
-					>
-						Deploy{" "}
-					</Button>
-				</div>
+				<ProviderFormFooter
+					isDirty={form.formState.isDirty}
+					isLoading={isPending}
+					disabled={!zip || isPending}
+					submitLabel="Deploy"
+				/>
 			</form>
 		</Form>
 	);

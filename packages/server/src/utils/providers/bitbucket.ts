@@ -144,6 +144,7 @@ export const getBitbucketRepositories = async (bitbucketId?: string) => {
 		name: string;
 		url: string;
 		slug: string;
+		defaultBranch?: string;
 		owner: { username: string };
 	}[] = [];
 
@@ -167,6 +168,8 @@ export const getBitbucketRepositories = async (bitbucketId?: string) => {
 				name: repo.name,
 				url: repo.links.html.href,
 				slug: repo.slug,
+				defaultBranch:
+					(repo.mainbranch?.name as string | undefined) || undefined,
 				owner: {
 					username: repo.workspace.slug,
 				},

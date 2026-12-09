@@ -9,6 +9,7 @@ export interface Repository {
 	name: string;
 	url: string;
 	id: number;
+	defaultBranch?: string;
 	owner: {
 		username: string;
 	};

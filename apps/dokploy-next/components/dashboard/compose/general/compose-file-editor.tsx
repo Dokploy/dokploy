@@ -12,11 +12,14 @@ import {
 	FormItem,
 	FormMessage,
 } from "@/components/ui/form";
+import { useUnsavedChangesWarning } from "@/hooks/use-provider-form";
+import { resetFormAfterSave } from "@/lib/provider-form";
 import { api } from "@/utils/api";
 import { validateAndFormatYAML } from "../../application/advanced/traefik/update-traefik-config";
 
 interface Props {
 	composeId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
 const AddComposeFile = z.object({
@@ -25,7 +28,7 @@ const AddComposeFile = z.object({
 
 type AddComposeFile = z.infer<typeof AddComposeFile>;
 
-export const ComposeFileEditor = ({ composeId }: Props) => {
+export const ComposeFileEditor = ({ composeId, onDirtyChange }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canUpdate = permissions?.service.create ?? false;
 	const utils = api.useUtils();
@@ -47,9 +50,11 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 	});
 
 	const composeFile = form.watch("composeFile");
+	// Subscribe to isDirty so data refetches never overwrite newer in-flight edits.
+	const { isDirty } = form.formState;
 
 	useEffect(() => {
-		if (data) {
+		if (data && !isDirty && !form.formState.isDirty) {
 			form.reset({
 				composeFile: data.composeFile || "",
 			});
@@ -62,8 +67,13 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 		}
 	}, [composeFile, data?.composeFile]);
 
-	const onSubmit = async (data: AddComposeFile) => {
-		const { valid, error } = validateAndFormatYAML(data.composeFile);
+	useUnsavedChangesWarning({
+		isDirty: hasUnsavedChanges,
+		onDirtyChange,
+	});
+
+	const onSubmit = async (submittedData: AddComposeFile) => {
+		const { valid, error } = validateAndFormatYAML(submittedData.composeFile);
 		if (!valid) {
 			form.setError("composeFile", {
 				type: "manual",
@@ -75,13 +85,14 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 		form.clearErrors("composeFile");
 		await mutateAsync({
 			composeId,
-			composeFile: data.composeFile,
+			composeFile: submittedData.composeFile,
 			composePath: "./docker-compose.yml",
 			sourceType: "raw",
 		})
 			.then(async () => {
 				toast.success("Compose config Updated");
-				setHasUnsavedChanges(false);
+				const hasNewerEdits = resetFormAfterSave(form, submittedData);
+				setHasUnsavedChanges(hasNewerEdits);
 				refetch();
 				await utils.compose.getConvertedCompose.invalidate({
 					composeId,
