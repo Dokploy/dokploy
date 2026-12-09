@@ -1,3 +1,4 @@
+import { getPostgresDataPath } from "@dokploy/server/utils/databases/mount-path";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
@@ -18,17 +19,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { api } from "@/utils/api";
 import type { ServiceType } from "../../application/advanced/show-resources";
-
-const getPostgresMountPath = (dockerImage: string): string => {
-	const versionMatch = dockerImage.match(/postgres:(\d+)/);
-	if (versionMatch?.[1]) {
-		const version = Number.parseInt(versionMatch[1], 10);
-		if (version >= 18) {
-			return `/var/lib/postgresql/${version}/docker`;
-		}
-	}
-	return "/var/lib/postgresql/data";
-};
 
 const POSTGRES_DATA_PATH_REGEX = /^\/var\/lib\/postgresql(\/|$)/;
 
@@ -116,7 +106,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 				POSTGRES_DATA_PATH_REGEX.test(mount.mountPath),
 		);
 		if (dataMounts.length === 0) return null;
-		const expectedPath = getPostgresMountPath(dockerImage);
+		const expectedPath = getPostgresDataPath(dockerImage);
 		if (dataMounts.some((mount) => mount.mountPath === expectedPath)) {
 			return null;
 		}
