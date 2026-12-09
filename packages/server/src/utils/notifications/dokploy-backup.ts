@@ -31,7 +31,12 @@ export const sendDokployBackupNotifications = async ({
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({
-		where: eq(notifications.dokployBackup, true),
+		where: eq(
+			type === "success"
+				? notifications.dokployBackupSuccess
+				: notifications.dokployBackupFailure,
+			true,
+		),
 		with: {
 			email: true,
 			discord: true,

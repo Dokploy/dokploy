@@ -40,7 +40,12 @@ export const sendDatabaseBackupNotifications = async ({
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({
 		where: and(
-			eq(notifications.databaseBackup, true),
+			eq(
+				type === "success"
+					? notifications.databaseBackupSuccess
+					: notifications.databaseBackupFailure,
+				true,
+			),
 			eq(notifications.organizationId, organizationId),
 		),
 		with: {
