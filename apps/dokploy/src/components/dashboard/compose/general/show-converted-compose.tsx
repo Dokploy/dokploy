@@ -1,6 +1,5 @@
 import { Loader2, Puzzle, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
@@ -24,25 +23,15 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 		data: compose,
 		error,
 		isError,
+		isFetching,
 		refetch,
 	} = api.compose.getConvertedCompose.useQuery(
 		{ composeId },
 		{
 			retry: false,
+			enabled: isOpen,
 		},
 	);
-
-	const { mutateAsync, isPending } = api.compose.fetchSourceType.useMutation();
-
-	useEffect(() => {
-		if (isOpen) {
-			mutateAsync({ composeId })
-				.then(() => {
-					refetch();
-				})
-				.catch(() => {});
-		}
-	}, [isOpen]);
 
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -62,7 +51,7 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 				</DialogHeader>
 				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
-				{isPending ? (
+				{isFetching ? (
 					<div className="flex flex-row items-center justify-center min-h-100 border p-4 rounded-md">
 						<Loader2 className="h-8 w-8 text-muted-foreground mb-2 animate-spin" />
 					</div>
@@ -78,18 +67,9 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 						<div className="flex flex-row gap-2 justify-end">
 							<Button
 								variant="secondary"
-								isLoading={isPending}
+								isLoading={isFetching}
 								onClick={() => {
-									mutateAsync({ composeId })
-										.then(() => {
-											refetch();
-											toast.success("Fetched source type");
-										})
-										.catch((err) => {
-											toast.error("Error fetching source type", {
-												description: err.message,
-											});
-										});
+									refetch();
 								}}
 							>
 								Refresh <RefreshCw className="ml-2 h-4 w-4" />
