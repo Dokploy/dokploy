@@ -181,8 +181,10 @@ export const AddSandbox = ({ serverId }: Props) => {
 							)}
 						/>
 
+						{/* The keys give each field its own Controller. A shared one gets renamed, and react-hook-form then drops the old field's value. */}
 						{source === "template" ? (
 							<FormField
+								key="template"
 								control={form.control}
 								name="template"
 								render={({ field }) => (
@@ -209,6 +211,7 @@ export const AddSandbox = ({ serverId }: Props) => {
 							/>
 						) : (
 							<FormField
+								key="image"
 								control={form.control}
 								name="image"
 								render={({ field }) => (
