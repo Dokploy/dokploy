@@ -383,9 +383,7 @@ export const applicationRouter = createTRPCRouter({
 				await findPreviewDeploymentsByApplicationId(input.applicationId);
 
 			for (const previewDeployment of previewDeploymentsList) {
-				try {
-					await removePreviewDeployment(previewDeployment.previewDeploymentId);
-				} catch (_) {}
+				await removePreviewDeployment(previewDeployment.previewDeploymentId);
 			}
 
 			const result = await db
