@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -40,16 +41,109 @@ const tabsListVariants = cva(
 function TabsList({
 	className,
 	variant = "default",
+	ref,
 	...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
 	VariantProps<typeof tabsListVariants>) {
+	const listRef = React.useRef<HTMLDivElement | null>(null);
+	const [canScrollLeft, setCanScrollLeft] = React.useState(false);
+	const [canScrollRight, setCanScrollRight] = React.useState(false);
+	const isDefaultVariant = (variant ?? "default") === "default";
+
+	const setRefs = React.useCallback(
+		(node: HTMLDivElement | null) => {
+			listRef.current = node;
+			if (typeof ref === "function") {
+				ref(node);
+			} else if (ref && typeof ref === "object") {
+				(ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
+			}
+		},
+		[ref],
+	);
+
+	const updateScrollState = React.useCallback(() => {
+		const el = listRef.current;
+		if (!el || !isDefaultVariant || el.dataset.orientation === "vertical") {
+			setCanScrollLeft(false);
+			setCanScrollRight(false);
+			return;
+		}
+		const { scrollLeft, scrollWidth, clientWidth } = el;
+		setCanScrollLeft(scrollLeft > 1);
+		setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 1);
+	}, [isDefaultVariant]);
+
+	React.useEffect(() => {
+		const el = listRef.current;
+		if (!el || !isDefaultVariant) return;
+
+		updateScrollState();
+
+		el.addEventListener("scroll", updateScrollState, { passive: true });
+		const resizeObserver = new ResizeObserver(updateScrollState);
+		resizeObserver.observe(el);
+		const mutationObserver = new MutationObserver(updateScrollState);
+		mutationObserver.observe(el, { childList: true, subtree: true });
+
+		return () => {
+			el.removeEventListener("scroll", updateScrollState);
+			resizeObserver.disconnect();
+			mutationObserver.disconnect();
+		};
+	}, [isDefaultVariant, updateScrollState]);
+
+	const scrollByDirection = (direction: "left" | "right") => {
+		const el = listRef.current;
+		if (!el) return;
+		const offset = Math.max(el.clientWidth * 0.6, 150);
+		el.scrollBy({
+			left: direction === "left" ? -offset : offset,
+			behavior: "smooth",
+		});
+	};
+
 	return (
-		<TabsPrimitive.List
-			data-slot="tabs-list"
-			data-variant={variant}
-			className={cn(tabsListVariants({ variant }), className)}
-			{...props}
-		/>
+		<div
+			className={cn(
+				"relative inline-flex max-w-full items-center",
+				className?.includes("w-full") && "w-full",
+				className?.includes("shrink-0") && "shrink-0",
+				className?.includes("self-start") && "self-start",
+			)}
+		>
+			{isDefaultVariant && canScrollLeft && (
+				<div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center rounded-l-lg bg-linear-to-r from-muted via-muted/90 to-transparent pl-1 pr-3">
+					<button
+						type="button"
+						aria-label="Scroll tabs left"
+						onClick={() => scrollByDirection("left")}
+						className="pointer-events-auto inline-flex size-7 items-center justify-center rounded-md bg-background/80 text-muted-foreground shadow-sm ring-1 ring-border/50 transition-colors hover:bg-background hover:text-foreground"
+					>
+						<ChevronLeftIcon className="size-4" />
+					</button>
+				</div>
+			)}
+			<TabsPrimitive.List
+				ref={setRefs}
+				data-slot="tabs-list"
+				data-variant={variant}
+				className={cn(tabsListVariants({ variant }), className)}
+				{...props}
+			/>
+			{isDefaultVariant && canScrollRight && (
+				<div className="pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center rounded-r-lg bg-linear-to-l from-muted via-muted/90 to-transparent pr-1 pl-3">
+					<button
+						type="button"
+						aria-label="Scroll tabs right"
+						onClick={() => scrollByDirection("right")}
+						className="pointer-events-auto inline-flex size-7 items-center justify-center rounded-md bg-background/80 text-muted-foreground shadow-sm ring-1 ring-border/50 transition-colors hover:bg-background hover:text-foreground"
+					>
+						<ChevronRightIcon className="size-4" />
+					</button>
+				</div>
+			)}
+		</div>
 	);
 }
 
