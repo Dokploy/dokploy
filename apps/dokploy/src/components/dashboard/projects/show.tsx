@@ -338,8 +338,8 @@ export const ShowProjects = () => {
 													>
 														<Card className="group relative w-full h-full bg-transparent transition-colors hover:bg-border flex flex-col">
 															<CardHeader>
-																<CardTitle className="flex items-center justify-between gap-2 overflow-clip">
-																	<span className="flex flex-col gap-1.5 ">
+																<CardTitle className="flex min-w-0 items-center justify-between gap-2 overflow-clip">
+																	<span className="flex min-w-0 flex-col gap-1.5">
 																		<div className="flex items-center gap-2">
 																			<BookIcon className="size-4 text-muted-foreground" />
 																			<span className="text-base font-medium leading-none">
