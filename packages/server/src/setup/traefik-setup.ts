@@ -39,6 +39,23 @@ export interface TraefikOptions {
 	}[];
 }
 
+export const applyAdditionalPortBindings = (
+	exposedPorts: Record<string, {}>,
+	portBindings: Record<string, Array<{ HostPort: string }>>,
+	additionalPorts: NonNullable<TraefikOptions["additionalPorts"]>,
+) => {
+	for (const port of additionalPorts) {
+		const portKey = `${port.targetPort}/${port.protocol ?? "tcp"}`;
+		const hostPort = port.publishedPort.toString();
+		exposedPorts[portKey] = {};
+		const bindings = portBindings[portKey] ?? [];
+		if (!bindings.some((binding) => binding.HostPort === hostPort)) {
+			bindings.push({ HostPort: hostPort });
+		}
+		portBindings[portKey] = bindings;
+	}
+};
+
 // Overlapping recreates and restores of one server would remove each other's containers.
 const recreateQueue = new Map<string, Promise<void>>();
 
@@ -93,11 +110,7 @@ const recreateStandaloneTraefik = async ({
 		portBindings["8080/tcp"] = [{ HostPort: "8080" }];
 	}
 
-	for (const port of additionalPorts) {
-		const portKey = `${port.targetPort}/${port.protocol ?? "tcp"}`;
-		exposedPorts[portKey] = {};
-		portBindings[portKey] = [{ HostPort: port.publishedPort.toString() }];
-	}
+	applyAdditionalPortBindings(exposedPorts, portBindings, additionalPorts);
 
 	const settings: ContainerCreateOptions = {
 		name: NEXT_TRAEFIK_CONTAINER,
