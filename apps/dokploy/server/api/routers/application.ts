@@ -957,7 +957,11 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const application = await findApplicationById(input.applicationId);
-			await killDockerBuild("application", application.serverId);
+			// The build runs on the build server when one is set, not on the deploy server.
+			await killDockerBuild(
+				"application",
+				application.buildServerId || application.serverId,
+			);
 			await audit(ctx, {
 				action: "stop",
 				resourceType: "application",
