@@ -38,6 +38,8 @@ func New(r chi.Router, queries *db.Queries, authClient *auth.Client, isCloud boo
 	a := &API{huma: humachi.New(r, cfg), queries: queries, auth: authClient, isCloud: isCloud}
 	a.registerHealth()
 	a.registerUser()
+	a.registerOrganization()
+	a.registerSettings()
 	return a.huma
 }
 
@@ -77,4 +79,15 @@ func (a *API) protected(p policy) func(huma.Context, func(huma.Context)) {
 			next(huma.WithContext(ctx, auth.WithResult(ctx.Context(), res)))
 		}
 	}
+}
+
+// public does what tRPC's publicProcedure does: the session is looked up but not required.
+func (a *API) public(ctx huma.Context, next func(huma.Context)) {
+	r, _ := humachi.Unwrap(ctx)
+	res, err := a.auth.Resolve(ctx.Context(), r)
+	if err != nil {
+		_ = huma.WriteErr(a.huma, ctx, http.StatusBadGateway, "Could not verify the session", err)
+		return
+	}
+	next(huma.WithContext(ctx, auth.WithResult(ctx.Context(), res)))
 }

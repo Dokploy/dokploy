@@ -21,4 +21,8 @@ LIMIT 1;
 -- name: ListUserAPIKeys :many
 SELECT id, name, prefix, enabled, expires_at, created_at
 FROM apikey
-WHERE reference_id = $1;
+WHERE reference_id = $1
+ORDER BY created_at, id;
+
+-- name: GetCredentialPassword :one
+SELECT password FROM account WHERE user_id = $1 AND provider_id = 'credential' LIMIT 1;

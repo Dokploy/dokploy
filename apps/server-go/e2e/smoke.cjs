@@ -6,6 +6,36 @@ const { chromium } = require("playwright");
 
 const BASE = process.env.BASE_URL || "http://127.0.0.1:3000";
 
+// tRPC procedure served by Node -> the same thing served by Go.
+const PAIRS = [
+	["user.get", "/api/v2/user"],
+	["user.session", "/api/v2/user/session"],
+	["user.hasPassword", "/api/v2/user/has-password"],
+	["organization.all", "/api/v2/organizations"],
+	["organization.active", "/api/v2/organizations/active"],
+	["settings.isCloud", "/api/v2/settings/is-cloud"],
+];
+
+// Node returns a user's API keys in whatever order Postgres does, and every API key request
+// rewrites the key's row, so compare them as a set.
+const sortKeys = (body) => {
+	body?.user?.apiKeys?.sort((a, b) => a.id.localeCompare(b.id));
+	return body;
+};
+
+async function compareAll(request, label, headers) {
+	for (const [procedure, path] of PAIRS) {
+		const nodeRes = await request.get(`${BASE}/api/trpc/${procedure}`, { headers });
+		const goRes = await request.get(`${BASE}${path}`, { headers });
+		const node = await nodeRes.json();
+		const go = sortKeys(await goRes.json());
+		sortKeys(node.result?.data.json);
+		const message = `${procedure} with ${label}\nnode ${nodeRes.status()}: ${JSON.stringify(node)}\ngo ${goRes.status()}: ${JSON.stringify(go)}`;
+		assert.deepEqual(go, node.result?.data.json, message);
+		console.log(`ok   ${procedure} matches ${path} (${label})`);
+	}
+}
+
 async function main() {
 	const browser = await chromium.launch();
 	const page = await browser.newPage();
@@ -19,37 +49,23 @@ async function main() {
 	await page.waitForURL("**/dashboard/**");
 	console.log("ok   login through Go lands on", new URL(page.url()).pathname);
 
-	const getJson = (url, headers) =>
-		page.evaluate(
-			([url, headers]) => fetch(url, { headers }).then((r) => r.json()),
-			[url, headers],
-		);
+	// page.request shares the browser's cookies.
+	await compareAll(page.request, "session cookie");
 
-	const node = await getJson("/api/trpc/user.get");
-	const go = await getJson("/api/v2/user");
-	assert.deepEqual(go, node.result.data.json);
-	console.log("ok   user.get: Go matches Node with the session cookie");
+	const me = await (await page.request.get(`${BASE}/api/v2/user`)).json();
+	const created = await page.request.post(`${BASE}/api/trpc/user.createApiKey`, {
+		data: { json: { name: "e2e", metadata: { organizationId: me.organizationId } } },
+	});
+	const key = (await created.json()).result.data.json.key;
 
-	const created = await page.evaluate((organizationId) =>
-		fetch("/api/trpc/user.createApiKey", {
-			method: "POST",
-			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ json: { name: "e2e", metadata: { organizationId } } }),
-		}).then((r) => r.json()),
-	go.organizationId);
-	const key = created.result.data.json.key;
+	const api = (await browser.newContext()).request;
+	await compareAll(api, "API key", { "x-api-key": key });
 
-	const api = await browser.newContext();
-	const withKey = { headers: { "x-api-key": key } };
-	const nodeByKey = await (await api.request.get(`${BASE}/api/trpc/user.get`, withKey)).json();
-	const goByKey = await (await api.request.get(`${BASE}/api/v2/user`, withKey)).json();
-	assert.deepEqual(goByKey, nodeByKey.result.data.json);
-	console.log("ok   user.get: Go matches Node with an API key");
-
-	assert.equal((await api.request.get(`${BASE}/api/v2/user`)).status(), 401);
-	assert.equal((await api.request.get(`${BASE}/api/v2/user`, { headers: { "x-api-key": "nope" } })).status(), 401);
-	assert.equal((await api.request.get(`${BASE}/api/internal/session`)).status(), 404);
-	console.log("ok   anonymous and bad keys get 401, internal routes 404");
+	assert.equal((await api.get(`${BASE}/api/v2/user`)).status(), 401);
+	assert.equal((await api.get(`${BASE}/api/v2/user`, { headers: { "x-api-key": "nope" } })).status(), 401);
+	assert.equal((await api.get(`${BASE}/api/v2/user/session`)).status(), 204);
+	assert.equal((await api.get(`${BASE}/api/internal/session`)).status(), 404);
+	console.log("ok   anonymous: 401 on protected routes, 204 on user/session, 404 on internal routes");
 
 	await browser.close();
 }

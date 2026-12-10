@@ -39,32 +39,10 @@ type MemberUser struct {
 
 // CurrentMember has the same fields, under the same names, as tRPC user.get.
 type CurrentMember struct {
-	ID                      string     `json:"id"`
-	OrganizationID          string     `json:"organizationId"`
-	UserID                  string     `json:"userId"`
-	Role                    string     `json:"role"`
-	CreatedAt               *Timestamp `json:"createdAt"`
-	TeamID                  *string    `json:"teamId"`
-	IsDefault               bool       `json:"isDefault"`
-	CanCreateProjects       bool       `json:"canCreateProjects"`
-	CanAccessToSSHKeys      bool       `json:"canAccessToSSHKeys"`
-	CanCreateServices       bool       `json:"canCreateServices"`
-	CanDeleteProjects       bool       `json:"canDeleteProjects"`
-	CanDeleteServices       bool       `json:"canDeleteServices"`
-	CanAccessToDocker       bool       `json:"canAccessToDocker"`
-	CanAccessToAPI          bool       `json:"canAccessToAPI"`
-	CanAccessToGitProviders bool       `json:"canAccessToGitProviders"`
-	CanAccessToTraefikFiles bool       `json:"canAccessToTraefikFiles"`
-	CanDeleteEnvironments   bool       `json:"canDeleteEnvironments"`
-	CanCreateEnvironments   bool       `json:"canCreateEnvironments"`
-	AccessedProjects        []string   `json:"accessedProjects"`
-	AccessedEnvironments    []string   `json:"accessedEnvironments"`
-	AccessedServices        []string   `json:"accessedServices"`
-	AccessedGitProviders    []string   `json:"accessedGitProviders"`
-	AccessedServers         []string   `json:"accessedServers"`
-	User                    MemberUser `json:"user"`
-	IsInstanceOwner         bool       `json:"isInstanceOwner"`
-	SignInBlock             *string    `json:"signInBlock"`
+	Member
+	User            MemberUser `json:"user"`
+	IsInstanceOwner bool       `json:"isInstanceOwner"`
+	SignInBlock     *string    `json:"signInBlock"`
 }
 
 type GetUserOutput struct {
@@ -84,6 +62,59 @@ func (a *API) registerUser() {
 		Middlewares: huma.Middlewares{a.protected(policy{allowWhenSignInBlocked: true, withoutPlan: true})},
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusTooManyRequests},
 	}, a.getUser)
+
+	huma.Register(a.huma, huma.Operation{
+		OperationID: "user-session",
+		Method:      http.MethodGet,
+		Path:        "/user/session",
+		Summary:     "The caller's user and active organization ids",
+		Description: "Equivalent of the tRPC procedure user.session. Answers 204 where tRPC returns null.",
+		Tags:        []string{"user"},
+		Middlewares: huma.Middlewares{a.public},
+	}, func(ctx context.Context, _ *struct{}) (*UserSessionOutput, error) {
+		res := auth.FromContext(ctx)
+		if res.User == nil || res.Session == nil || res.Session.ActiveOrganizationID == "" {
+			return &UserSessionOutput{Status: http.StatusNoContent}, nil
+		}
+		out := &UserSessionOutput{Status: http.StatusOK, Body: &UserSession{}}
+		out.Body.User.ID = res.User.ID
+		out.Body.Session.ActiveOrganizationID = res.Session.ActiveOrganizationID
+		return out, nil
+	})
+
+	huma.Register(a.huma, huma.Operation{
+		OperationID: "user-has-password",
+		Method:      http.MethodGet,
+		Path:        "/user/has-password",
+		Summary:     "Whether the caller can sign in with a password",
+		Description: "Equivalent of the tRPC procedure user.hasPassword.",
+		Tags:        []string{"user"},
+		Middlewares: huma.Middlewares{a.protected(policy{withoutPlan: true})},
+	}, func(ctx context.Context, _ *struct{}) (*BoolOutput, error) {
+		password, err := a.queries.GetCredentialPassword(ctx, auth.FromContext(ctx).User.ID)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+		return &BoolOutput{Body: password.Valid && password.String != ""}, nil
+	})
+}
+
+type UserSession struct {
+	User struct {
+		ID string `json:"id"`
+	} `json:"user"`
+	Session struct {
+		ActiveOrganizationID string `json:"activeOrganizationId"`
+	} `json:"session"`
+}
+
+type UserSessionOutput struct {
+	Status int
+	Body   *UserSession
+}
+
+type BoolOutput struct {
+	Body bool
 }
 
 func (a *API) getUser(ctx context.Context, _ *struct{}) (*GetUserOutput, error) {
@@ -124,31 +155,8 @@ func (a *API) getUser(ctx context.Context, _ *struct{}) (*GetUserOutput, error) 
 		}
 	}
 
-	m := row.Member
 	return &GetUserOutput{Body: &CurrentMember{
-		ID:                      m.ID,
-		OrganizationID:          m.OrganizationID,
-		UserID:                  m.UserID,
-		Role:                    m.Role,
-		CreatedAt:               timestampPtr(m.CreatedAt),
-		TeamID:                  textPtr(m.TeamID),
-		IsDefault:               m.IsDefault,
-		CanCreateProjects:       m.CanCreateProjects,
-		CanAccessToSSHKeys:      m.CanAccessToSSHKeys,
-		CanCreateServices:       m.CanCreateServices,
-		CanDeleteProjects:       m.CanDeleteProjects,
-		CanDeleteServices:       m.CanDeleteServices,
-		CanAccessToDocker:       m.CanAccessToDocker,
-		CanAccessToAPI:          m.CanAccessToAPI,
-		CanAccessToGitProviders: m.CanAccessToGitProviders,
-		CanAccessToTraefikFiles: m.CanAccessToTraefikFiles,
-		CanDeleteEnvironments:   m.CanDeleteEnvironments,
-		CanCreateEnvironments:   m.CanCreateEnvironments,
-		AccessedProjects:        nonNil(m.AccesedProjects),
-		AccessedEnvironments:    nonNil(m.AccessedEnvironments),
-		AccessedServices:        nonNil(m.AccesedServices),
-		AccessedGitProviders:    nonNil(m.AccessedGitProviders),
-		AccessedServers:         nonNil(m.AccessedServers),
+		Member: toMember(row.Member),
 		User: MemberUser{
 			ID:                       row.UserID,
 			FirstName:                row.UserFirstName,

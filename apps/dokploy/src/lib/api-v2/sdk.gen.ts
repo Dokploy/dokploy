@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthErrors, HealthResponses, UserGetData, UserGetErrors, UserGetResponses } from './types.gen';
+import type { HealthData, HealthErrors, HealthResponses, OrganizationActiveData, OrganizationActiveErrors, OrganizationActiveResponses, OrganizationAllData, OrganizationAllErrors, OrganizationAllResponses, SettingsIsCloudData, SettingsIsCloudErrors, SettingsIsCloudResponses, UserGetData, UserGetErrors, UserGetResponses, UserHasPasswordData, UserHasPasswordErrors, UserHasPasswordResponses, UserSessionData, UserSessionErrors, UserSessionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -24,6 +24,27 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
 export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/health', ...options });
 
 /**
+ * Organizations the caller belongs to
+ *
+ * Equivalent of the tRPC procedure organization.all.
+ */
+export const organizationAll = <ThrowOnError extends boolean = false>(options?: Options<OrganizationAllData, ThrowOnError>): RequestResult<OrganizationAllResponses, OrganizationAllErrors, ThrowOnError> => (options?.client ?? client).get<OrganizationAllResponses, OrganizationAllErrors, ThrowOnError>({ url: '/organizations', ...options });
+
+/**
+ * The caller's active organization
+ *
+ * Equivalent of the tRPC procedure organization.active. Answers 404 where tRPC returns null.
+ */
+export const organizationActive = <ThrowOnError extends boolean = false>(options?: Options<OrganizationActiveData, ThrowOnError>): RequestResult<OrganizationActiveResponses, OrganizationActiveErrors, ThrowOnError> => (options?.client ?? client).get<OrganizationActiveResponses, OrganizationActiveErrors, ThrowOnError>({ url: '/organizations/active', ...options });
+
+/**
+ * Whether this is Dokploy Cloud
+ *
+ * Equivalent of the tRPC procedure settings.isCloud.
+ */
+export const settingsIsCloud = <ThrowOnError extends boolean = false>(options?: Options<SettingsIsCloudData, ThrowOnError>): RequestResult<SettingsIsCloudResponses, SettingsIsCloudErrors, ThrowOnError> => (options?.client ?? client).get<SettingsIsCloudResponses, SettingsIsCloudErrors, ThrowOnError>({ url: '/settings/is-cloud', ...options });
+
+/**
  * Current user's membership in the active organization
  *
  * Equivalent of the tRPC procedure user.get. Answers 404 when the caller is not a member of the active organization, where tRPC returns undefined.
@@ -37,3 +58,17 @@ export const userGet = <ThrowOnError extends boolean = false>(options?: Options<
     url: '/user',
     ...options
 });
+
+/**
+ * Whether the caller can sign in with a password
+ *
+ * Equivalent of the tRPC procedure user.hasPassword.
+ */
+export const userHasPassword = <ThrowOnError extends boolean = false>(options?: Options<UserHasPasswordData, ThrowOnError>): RequestResult<UserHasPasswordResponses, UserHasPasswordErrors, ThrowOnError> => (options?.client ?? client).get<UserHasPasswordResponses, UserHasPasswordErrors, ThrowOnError>({ url: '/user/has-password', ...options });
+
+/**
+ * The caller's user and active organization ids
+ *
+ * Equivalent of the tRPC procedure user.session. Answers 204 where tRPC returns null.
+ */
+export const userSession = <ThrowOnError extends boolean = false>(options?: Options<UserSessionData, ThrowOnError>): RequestResult<UserSessionResponses, UserSessionErrors, ThrowOnError> => (options?.client ?? client).get<UserSessionResponses, UserSessionErrors, ThrowOnError>({ url: '/user/session', ...options });

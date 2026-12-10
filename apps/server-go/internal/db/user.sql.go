@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getCredentialPassword = `-- name: GetCredentialPassword :one
+SELECT password FROM account WHERE user_id = $1 AND provider_id = 'credential' LIMIT 1
+`
+
+func (q *Queries) GetCredentialPassword(ctx context.Context, userID string) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, getCredentialPassword, userID)
+	var password pgtype.Text
+	err := row.Scan(&password)
+	return password, err
+}
+
 const getMemberWithUser = `-- name: GetMemberWithUser :one
 SELECT
     m.id, m.organization_id, m.user_id, m.role, m.created_at, m."canCreateProjects", m."canAccessToSSHKeys", m."canCreateServices", m."canDeleteProjects", m."canDeleteServices", m."canAccessToDocker", m."canAccessToAPI", m."canAccessToGitProviders", m."canAccessToTraefikFiles", m."accesedProjects", m."accesedServices", m.team_id, m."accessedEnvironments", m."canCreateEnvironments", m."canDeleteEnvironments", m.is_default, m."accessedGitProviders", m."accessedServers",
@@ -100,6 +111,7 @@ const listUserAPIKeys = `-- name: ListUserAPIKeys :many
 SELECT id, name, prefix, enabled, expires_at, created_at
 FROM apikey
 WHERE reference_id = $1
+ORDER BY created_at, id
 `
 
 type ListUserAPIKeysRow struct {

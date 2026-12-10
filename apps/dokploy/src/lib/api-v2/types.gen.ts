@@ -88,6 +88,32 @@ export type HealthOutputBody = {
     ok: boolean;
 };
 
+export type Member = {
+    accessedEnvironments: Array<string>;
+    accessedGitProviders: Array<string>;
+    accessedProjects: Array<string>;
+    accessedServers: Array<string>;
+    accessedServices: Array<string>;
+    canAccessToAPI: boolean;
+    canAccessToDocker: boolean;
+    canAccessToGitProviders: boolean;
+    canAccessToSSHKeys: boolean;
+    canAccessToTraefikFiles: boolean;
+    canCreateEnvironments: boolean;
+    canCreateProjects: boolean;
+    canCreateServices: boolean;
+    canDeleteEnvironments: boolean;
+    canDeleteProjects: boolean;
+    canDeleteServices: boolean;
+    createdAt: string;
+    id: string;
+    isDefault: boolean;
+    organizationId: string;
+    role: string;
+    teamId: string | null;
+    userId: string;
+};
+
 export type MemberUser = {
     allowImpersonation: boolean;
     apiKeys: Array<ApiKey>;
@@ -102,6 +128,46 @@ export type MemberUser = {
     stripeCustomerId: string | null;
     stripeSubscriptionId: string | null;
     twoFactorEnabled: boolean;
+};
+
+export type Organization = {
+    createdAt: string;
+    defaultRole: string | null;
+    id: string;
+    logo: string | null;
+    metadata: string | null;
+    name: string;
+    ownerId: string;
+    requireSensitiveActionVerification: boolean;
+    signInRequirement: string;
+    slug: string | null;
+};
+
+export type OrganizationWithMembers = {
+    createdAt: string;
+    defaultRole: string | null;
+    id: string;
+    logo: string | null;
+    members: Array<Member>;
+    metadata: string | null;
+    name: string;
+    ownerId: string;
+    requireSensitiveActionVerification: boolean;
+    signInRequirement: string;
+    slug: string | null;
+};
+
+export type UserSession = {
+    session: UserSessionSessionStruct;
+    user: UserSessionUserStruct;
+};
+
+export type UserSessionSessionStruct = {
+    activeOrganizationId: string;
+};
+
+export type UserSessionUserStruct = {
+    id: string;
 };
 
 export type HealthData = {
@@ -128,6 +194,81 @@ export type HealthResponses = {
 };
 
 export type HealthResponse = HealthResponses[keyof HealthResponses];
+
+export type OrganizationAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/organizations';
+};
+
+export type OrganizationAllErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OrganizationAllError = OrganizationAllErrors[keyof OrganizationAllErrors];
+
+export type OrganizationAllResponses = {
+    /**
+     * OK
+     */
+    200: Array<OrganizationWithMembers>;
+};
+
+export type OrganizationAllResponse = OrganizationAllResponses[keyof OrganizationAllResponses];
+
+export type OrganizationActiveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/organizations/active';
+};
+
+export type OrganizationActiveErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type OrganizationActiveError = OrganizationActiveErrors[keyof OrganizationActiveErrors];
+
+export type OrganizationActiveResponses = {
+    /**
+     * OK
+     */
+    200: Organization;
+};
+
+export type OrganizationActiveResponse = OrganizationActiveResponses[keyof OrganizationActiveResponses];
+
+export type SettingsIsCloudData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/settings/is-cloud';
+};
+
+export type SettingsIsCloudErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type SettingsIsCloudError = SettingsIsCloudErrors[keyof SettingsIsCloudErrors];
+
+export type SettingsIsCloudResponses = {
+    /**
+     * OK
+     */
+    200: boolean;
+};
+
+export type SettingsIsCloudResponse = SettingsIsCloudResponses[keyof SettingsIsCloudResponses];
 
 export type UserGetData = {
     body?: never;
@@ -165,3 +306,53 @@ export type UserGetResponses = {
 };
 
 export type UserGetResponse = UserGetResponses[keyof UserGetResponses];
+
+export type UserHasPasswordData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/has-password';
+};
+
+export type UserHasPasswordErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UserHasPasswordError = UserHasPasswordErrors[keyof UserHasPasswordErrors];
+
+export type UserHasPasswordResponses = {
+    /**
+     * OK
+     */
+    200: boolean;
+};
+
+export type UserHasPasswordResponse = UserHasPasswordResponses[keyof UserHasPasswordResponses];
+
+export type UserSessionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/session';
+};
+
+export type UserSessionErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UserSessionError = UserSessionErrors[keyof UserSessionErrors];
+
+export type UserSessionResponses = {
+    /**
+     * OK
+     */
+    200: UserSession;
+};
+
+export type UserSessionResponse = UserSessionResponses[keyof UserSessionResponses];

@@ -33,3 +33,16 @@ type Member struct {
 	AccessedGitProviders    []string
 	AccessedServers         []string
 }
+
+type Organization struct {
+	ID                                 string
+	Name                               string
+	Slug                               pgtype.Text
+	Logo                               pgtype.Text
+	CreatedAt                          pgtype.Timestamp
+	Metadata                           pgtype.Text
+	OwnerID                            string
+	DefaultRole                        pgtype.Text
+	RequireSensitiveActionVerification bool
+	SignInRequirement                  string
+}

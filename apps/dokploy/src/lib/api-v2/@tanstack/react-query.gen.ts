@@ -3,8 +3,8 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { health, type Options, userGet } from '../sdk.gen';
-import type { HealthData, HealthError, HealthResponse, UserGetData, UserGetError, UserGetResponse } from '../types.gen';
+import { health, type Options, organizationActive, organizationAll, settingsIsCloud, userGet, userHasPassword, userSession } from '../sdk.gen';
+import type { HealthData, HealthError, HealthResponse, OrganizationActiveData, OrganizationActiveError, OrganizationActiveResponse, OrganizationAllData, OrganizationAllError, OrganizationAllResponse, SettingsIsCloudData, SettingsIsCloudError, SettingsIsCloudResponse, UserGetData, UserGetError, UserGetResponse, UserHasPasswordData, UserHasPasswordError, UserHasPasswordResponse, UserSessionData, UserSessionError, UserSessionResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -57,6 +57,66 @@ export const healthOptions = (options?: Options<HealthData>) => queryOptions<Hea
     queryKey: healthQueryKey(options)
 });
 
+export const organizationAllQueryKey = (options?: Options<OrganizationAllData>) => createQueryKey('organizationAll', options);
+
+/**
+ * Organizations the caller belongs to
+ *
+ * Equivalent of the tRPC procedure organization.all.
+ */
+export const organizationAllOptions = (options?: Options<OrganizationAllData>) => queryOptions<OrganizationAllResponse, OrganizationAllError, OrganizationAllResponse, ReturnType<typeof organizationAllQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await organizationAll({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: organizationAllQueryKey(options)
+});
+
+export const organizationActiveQueryKey = (options?: Options<OrganizationActiveData>) => createQueryKey('organizationActive', options);
+
+/**
+ * The caller's active organization
+ *
+ * Equivalent of the tRPC procedure organization.active. Answers 404 where tRPC returns null.
+ */
+export const organizationActiveOptions = (options?: Options<OrganizationActiveData>) => queryOptions<OrganizationActiveResponse, OrganizationActiveError, OrganizationActiveResponse, ReturnType<typeof organizationActiveQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await organizationActive({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: organizationActiveQueryKey(options)
+});
+
+export const settingsIsCloudQueryKey = (options?: Options<SettingsIsCloudData>) => createQueryKey('settingsIsCloud', options);
+
+/**
+ * Whether this is Dokploy Cloud
+ *
+ * Equivalent of the tRPC procedure settings.isCloud.
+ */
+export const settingsIsCloudOptions = (options?: Options<SettingsIsCloudData>) => queryOptions<SettingsIsCloudResponse, SettingsIsCloudError, SettingsIsCloudResponse, ReturnType<typeof settingsIsCloudQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await settingsIsCloud({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: settingsIsCloudQueryKey(options)
+});
+
 export const userGetQueryKey = (options?: Options<UserGetData>) => createQueryKey('userGet', options);
 
 /**
@@ -75,4 +135,44 @@ export const userGetOptions = (options?: Options<UserGetData>) => queryOptions<U
         return data;
     },
     queryKey: userGetQueryKey(options)
+});
+
+export const userHasPasswordQueryKey = (options?: Options<UserHasPasswordData>) => createQueryKey('userHasPassword', options);
+
+/**
+ * Whether the caller can sign in with a password
+ *
+ * Equivalent of the tRPC procedure user.hasPassword.
+ */
+export const userHasPasswordOptions = (options?: Options<UserHasPasswordData>) => queryOptions<UserHasPasswordResponse, UserHasPasswordError, UserHasPasswordResponse, ReturnType<typeof userHasPasswordQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await userHasPassword({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: userHasPasswordQueryKey(options)
+});
+
+export const userSessionQueryKey = (options?: Options<UserSessionData>) => createQueryKey('userSession', options);
+
+/**
+ * The caller's user and active organization ids
+ *
+ * Equivalent of the tRPC procedure user.session. Answers 204 where tRPC returns null.
+ */
+export const userSessionOptions = (options?: Options<UserSessionData>) => queryOptions<UserSessionResponse, UserSessionError, UserSessionResponse, ReturnType<typeof userSessionQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await userSession({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: userSessionQueryKey(options)
 });
