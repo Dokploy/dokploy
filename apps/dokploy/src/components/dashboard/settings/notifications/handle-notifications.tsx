@@ -53,13 +53,24 @@ const notificationBaseSchema = z.object({
 	}),
 	appDeploy: z.boolean().default(false),
 	appBuildError: z.boolean().default(false),
-	databaseBackup: z.boolean().default(false),
-	dokployBackup: z.boolean().default(false),
-	volumeBackup: z.boolean().default(false),
+	databaseBackupSuccess: z.boolean().default(false),
+	databaseBackupFailure: z.boolean().default(true),
+	dokployBackupSuccess: z.boolean().default(false),
+	dokployBackupFailure: z.boolean().default(true),
+	volumeBackupSuccess: z.boolean().default(false),
+	volumeBackupFailure: z.boolean().default(true),
 	dokployRestart: z.boolean().default(false),
 	dockerCleanup: z.boolean().default(false),
 	serverThreshold: z.boolean().default(false),
 });
+
+// The zod defaults only apply on submit; without these the failure switches
+// would render off for a new notification and still save as on.
+const backupFailureDefaults = {
+	databaseBackupFailure: true,
+	dokployBackupFailure: true,
+	volumeBackupFailure: true,
+};
 
 export const notificationSchema = z.discriminatedUnion("type", [
 	z
@@ -324,6 +335,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			webhookUrl: "",
 			channel: "",
 			name: "",
+			...backupFailureDefaults,
 		},
 		resolver: zodResolver(notificationSchema),
 	});
@@ -356,9 +368,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					dockerCleanup: notification.dockerCleanup,
 					webhookUrl: notification.slack?.webhookUrl,
 					channel: notification.slack?.channel || "",
@@ -371,9 +386,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					botToken: notification.telegram?.botToken,
 					messageThreadId: notification.telegram?.messageThreadId || "",
 					chatId: notification.telegram?.chatId,
@@ -387,9 +405,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					webhookUrl: notification.discord?.webhookUrl,
 					decoration: notification.discord?.decoration ?? undefined,
@@ -402,9 +423,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					smtpServer: notification.email?.smtpServer,
 					smtpPort: notification.email?.smtpPort,
@@ -421,9 +445,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					apiKey: notification.resend?.apiKey,
 					toAddresses: notification.resend?.toAddresses,
@@ -437,9 +464,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					appToken: notification.gotify?.appToken,
 					decoration: notification.gotify?.decoration ?? undefined,
@@ -454,9 +484,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					accessToken: notification.ntfy?.accessToken || "",
 					topic: notification.ntfy?.topic,
@@ -471,9 +504,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					webhookUrl: notification.mattermost?.webhookUrl,
 					channel: notification.mattermost?.channel || "",
@@ -487,13 +523,16 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
 					type: notification.notificationType,
 					webhookUrl: notification.lark?.webhookUrl,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
-					volumeBackup: notification.volumeBackup,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "teams") {
@@ -501,9 +540,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					webhookUrl: notification.teams?.webhookUrl,
 					name: notification.name,
@@ -515,8 +557,10 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
 					type: notification.notificationType,
 					endpoint: notification.custom?.endpoint || "",
 					headers: notification.custom?.headers
@@ -528,7 +572,8 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 							)
 						: [],
 					name: notification.name,
-					volumeBackup: notification.volumeBackup,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
 				});
@@ -537,9 +582,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					appBuildError: notification.appBuildError,
 					appDeploy: notification.appDeploy,
 					dokployRestart: notification.dokployRestart,
-					databaseBackup: notification.databaseBackup,
-					dokployBackup: notification.dokployBackup,
-					volumeBackup: notification.volumeBackup,
+					databaseBackupSuccess: notification.databaseBackupSuccess,
+					databaseBackupFailure: notification.databaseBackupFailure,
+					dokployBackupSuccess: notification.dokployBackupSuccess,
+					dokployBackupFailure: notification.dokployBackupFailure,
+					volumeBackupSuccess: notification.volumeBackupSuccess,
+					volumeBackupFailure: notification.volumeBackupFailure,
 					type: notification.notificationType,
 					userKey: notification.pushover?.userKey,
 					apiToken: notification.pushover?.apiToken,
@@ -576,9 +624,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			appBuildError,
 			appDeploy,
 			dokployRestart,
-			databaseBackup,
-			dokployBackup,
-			volumeBackup,
+			databaseBackupSuccess,
+			databaseBackupFailure,
+			dokployBackupSuccess,
+			dokployBackupFailure,
+			volumeBackupSuccess,
+			volumeBackupFailure,
 			dockerCleanup,
 			serverThreshold,
 		} = data;
@@ -588,9 +639,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				webhookUrl: data.webhookUrl,
 				channel: data.channel,
 				name: data.name,
@@ -604,9 +658,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				botToken: data.botToken,
 				messageThreadId: data.messageThreadId || "",
 				chatId: data.chatId,
@@ -621,9 +678,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				webhookUrl: data.webhookUrl,
 				decoration: data.decoration,
 				name: data.name,
@@ -637,9 +697,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				smtpServer: data.smtpServer,
 				smtpPort: data.smtpPort,
 				username: data.username,
@@ -657,9 +720,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				apiKey: data.apiKey,
 				fromAddress: data.fromAddress,
 				toAddresses: data.toAddresses,
@@ -674,9 +740,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				serverUrl: data.serverUrl,
 				appToken: data.appToken,
 				priority: data.priority,
@@ -692,9 +761,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				serverUrl: data.serverUrl,
 				accessToken: data.accessToken || "",
 				topic: data.topic,
@@ -710,9 +782,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				webhookUrl: data.webhookUrl,
 				channel: data.channel || undefined,
 				username: data.username || undefined,
@@ -727,9 +802,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				webhookUrl: data.webhookUrl,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
@@ -742,9 +820,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				webhookUrl: data.webhookUrl,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
@@ -769,9 +850,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				endpoint: data.endpoint,
 				headers: headersRecord,
 				name: data.name,
@@ -789,9 +873,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				appBuildError: appBuildError,
 				appDeploy: appDeploy,
 				dokployRestart: dokployRestart,
-				databaseBackup: databaseBackup,
-				dokployBackup: dokployBackup,
-				volumeBackup: volumeBackup,
+				databaseBackupSuccess: databaseBackupSuccess,
+				databaseBackupFailure: databaseBackupFailure,
+				dokployBackupSuccess: dokployBackupSuccess,
+				dokployBackupFailure: dokployBackupFailure,
+				volumeBackupSuccess: volumeBackupSuccess,
+				volumeBackupFailure: volumeBackupFailure,
 				userKey: data.userKey,
 				apiToken: data.apiToken,
 				priority: data.priority,
@@ -814,6 +901,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					form.reset({
 						type: "slack",
 						webhookUrl: "",
+						...backupFailureDefaults,
 					});
 					setVisible(false);
 					await utils.notification.all.invalidate();
@@ -1867,13 +1955,13 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 								<FormField
 									control={form.control}
-									name="databaseBackup"
+									name="databaseBackupSuccess"
 									render={({ field }) => (
 										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
 											<div className="space-y-0.5">
-												<FormLabel>Database Backup</FormLabel>
+												<FormLabel>Database Backup Success</FormLabel>
 												<FormDescription>
-													Trigger the action when a database backup is created.
+													Trigger the action when a database backup succeeds.
 												</FormDescription>
 											</div>
 											<FormControl>
@@ -1888,13 +1976,13 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 								<FormField
 									control={form.control}
-									name="dokployBackup"
+									name="databaseBackupFailure"
 									render={({ field }) => (
 										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
 											<div className="space-y-0.5">
-												<FormLabel>Dokploy Backup</FormLabel>
+												<FormLabel>Database Backup Failure</FormLabel>
 												<FormDescription>
-													Trigger the action when a Dokploy backup is created.
+													Trigger the action when a database backup fails.
 												</FormDescription>
 											</div>
 											<FormControl>
@@ -1909,13 +1997,76 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 								<FormField
 									control={form.control}
-									name="volumeBackup"
+									name="dokployBackupSuccess"
 									render={({ field }) => (
 										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
 											<div className="space-y-0.5">
-												<FormLabel>Volume Backup</FormLabel>
+												<FormLabel>Dokploy Backup Success</FormLabel>
 												<FormDescription>
-													Trigger the action when a volume backup is created.
+													Trigger the action when a Dokploy backup succeeds.
+												</FormDescription>
+											</div>
+											<FormControl>
+												<Switch
+													checked={field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="dokployBackupFailure"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
+											<div className="space-y-0.5">
+												<FormLabel>Dokploy Backup Failure</FormLabel>
+												<FormDescription>
+													Trigger the action when a Dokploy backup fails.
+												</FormDescription>
+											</div>
+											<FormControl>
+												<Switch
+													checked={field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="volumeBackupSuccess"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
+											<div className="space-y-0.5">
+												<FormLabel>Volume Backup Success</FormLabel>
+												<FormDescription>
+													Trigger the action when a volume backup succeeds.
+												</FormDescription>
+											</div>
+											<FormControl>
+												<Switch
+													checked={field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="volumeBackupFailure"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
+											<div className="space-y-0.5">
+												<FormLabel>Volume Backup Failure</FormLabel>
+												<FormDescription>
+													Trigger the action when a volume backup fails.
 												</FormDescription>
 											</div>
 											<FormControl>

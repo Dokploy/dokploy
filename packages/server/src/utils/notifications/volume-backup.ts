@@ -50,7 +50,12 @@ export const sendVolumeBackupNotifications = async ({
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({
 		where: and(
-			eq(notifications.volumeBackup, true),
+			eq(
+				type === "success"
+					? notifications.volumeBackupSuccess
+					: notifications.volumeBackupFailure,
+				true,
+			),
 			eq(notifications.organizationId, organizationId),
 		),
 		with: {
