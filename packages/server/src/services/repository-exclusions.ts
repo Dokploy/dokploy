@@ -63,21 +63,26 @@ class RepositoryLookupError extends TRPCError {
 const assertNotExcluded = async (
 	provider: ExclusionScope,
 	resolveIds: () => Promise<(string | number)[]>,
+	knownIds: (string | number)[] = [],
 ) => {
 	const excluded = await getActiveRepositoryExclusions(provider);
 	if (excluded.size === 0) return;
+	const assertIds = (ids: (string | number)[]) => {
+		if (ids.some((id) => excluded.has(String(id)))) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "This repository is excluded from this Git provider",
+			});
+		}
+	};
+	assertIds(knownIds);
 	let ids: (string | number)[];
 	try {
 		ids = await resolveIds();
 	} catch (error) {
 		throw new RepositoryLookupError(error);
 	}
-	if (ids.some((id) => excluded.has(String(id)))) {
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "This repository is excluded from this Git provider",
-		});
-	}
+	assertIds(ids);
 };
 
 const fetchRepositoryJson = async (url: string, headers: HeadersInit) => {
@@ -110,9 +115,10 @@ export const assertGitlabRepositoryAllowed = async (
 	pathNamespace: string | null | undefined,
 ) => {
 	const gitlab = await findGitlabById(gitlabId);
-	await assertNotExcluded(gitlab.gitProvider, async () => {
-		const ids: (string | number)[] = projectId ? [projectId] : [];
-		if (pathNamespace) {
+	await assertNotExcluded(
+		gitlab.gitProvider,
+		async () => {
+			if (!pathNamespace) return [];
 			await refreshGitlabToken(gitlabId);
 			const refreshed = await findGitlabById(gitlabId);
 			const baseUrl = (
@@ -122,10 +128,10 @@ export const assertGitlabRepositoryAllowed = async (
 				`${baseUrl}/api/v4/projects/${encodeURIComponent(pathNamespace)}`,
 				{ Authorization: `Bearer ${refreshed.accessToken}` },
 			);
-			ids.push(data.id);
-		}
-		return ids;
-	});
+			return [data.id];
+		},
+		projectId ? [projectId] : [],
+	);
 };
 
 export const assertGiteaRepositoryAllowed = async (

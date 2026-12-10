@@ -299,6 +299,20 @@ describe("assertServiceRepositoryAllowed", () => {
 			}),
 		).resolves.toBeUndefined();
 	});
+
+	it("blocks a duplicate of a stored excluded GitLab project even if the path lookup fails", async () => {
+		state.excluded = [{ id: "12", name: "group/secret" }];
+		fetchMock.mockRejectedValueOnce(new Error("Network down"));
+		await expect(
+			assertServiceRepositoryAllowed({
+				sourceType: "gitlab",
+				gitlabId: "gl-1",
+				gitlabProjectId: 12,
+				gitlabPathNamespace: "group/secret",
+			}),
+		).rejects.toThrow("excluded");
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
 });
 
 describe("legacy Bitbucket services without a stored slug", () => {
