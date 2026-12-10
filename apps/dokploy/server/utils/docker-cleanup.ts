@@ -21,8 +21,11 @@ export const applyDockerCleanupSchedule = async (
 			});
 		} else {
 			scheduleJob(serverId, CLEANUP_CRON_JOB, async () => {
-				await cleanupAll(serverId);
-				await sendDockerCleanupNotifications(organizationId);
+				const failedCommands = await cleanupAll(serverId);
+				await sendDockerCleanupNotifications({
+					organizationId,
+					failedCommands,
+				});
 			});
 		}
 	} else {

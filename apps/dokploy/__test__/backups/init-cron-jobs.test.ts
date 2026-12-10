@@ -68,9 +68,28 @@ describe("initCronJobs (#5403)", () => {
 		const job = mocks.scheduleJob.mock.calls[0]?.[2] as () => Promise<void>;
 
 		mocks.findOwner.mockResolvedValue({ organizationId: "org-1" });
+		mocks.cleanupAll.mockResolvedValue([]);
 		await job();
 
 		expect(mocks.cleanupAll).toHaveBeenCalled();
-		expect(mocks.sendDockerCleanupNotifications).toHaveBeenCalledWith("org-1");
+		expect(mocks.sendDockerCleanupNotifications).toHaveBeenCalledWith({
+			organizationId: "org-1",
+			failedCommands: [],
+		});
+	});
+
+	it("passes the failed cleanup steps to the notification", async () => {
+		mocks.findOwner.mockResolvedValue(undefined);
+		await initCronJobs();
+		const job = mocks.scheduleJob.mock.calls[0]?.[2] as () => Promise<void>;
+
+		mocks.findOwner.mockResolvedValue({ organizationId: "org-1" });
+		mocks.cleanupAll.mockResolvedValue(["images", "builders"]);
+		await job();
+
+		expect(mocks.sendDockerCleanupNotifications).toHaveBeenCalledWith({
+			organizationId: "org-1",
+			failedCommands: ["images", "builders"],
+		});
 	});
 });

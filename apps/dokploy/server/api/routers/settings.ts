@@ -484,9 +484,12 @@ export const settingsRouter = createTRPCRouter({
 								`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
 							);
 
-							await cleanupAll(server.serverId);
+							const failedCommands = await cleanupAll(server.serverId);
 
-							await sendDockerCleanupNotifications(server.organizationId);
+							await sendDockerCleanupNotifications({
+								organizationId: server.organizationId,
+								failedCommands,
+							});
 						});
 					}
 				} else {
@@ -512,11 +515,12 @@ export const settingsRouter = createTRPCRouter({
 							`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
 						);
 
-						await cleanupAll();
+						const failedCommands = await cleanupAll();
 
-						await sendDockerCleanupNotifications(
-							ctx.session.activeOrganizationId,
-						);
+						await sendDockerCleanupNotifications({
+							organizationId: ctx.session.activeOrganizationId,
+							failedCommands,
+						});
 					});
 				} else {
 					const currentJob = scheduledJobs["docker-cleanup"];

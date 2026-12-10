@@ -32,13 +32,16 @@ export const initCronJobs = async () => {
 					`Docker Cleanup ${new Date().toLocaleString()}]  Running docker cleanup`,
 				);
 
-				await cleanupAll();
+				const failedCommands = await cleanupAll();
 
 				const owner = await db.query.member.findFirst({
 					where: eq(member.role, "owner"),
 				});
 				if (owner) {
-					await sendDockerCleanupNotifications(owner.organizationId);
+					await sendDockerCleanupNotifications({
+						organizationId: owner.organizationId,
+						failedCommands,
+					});
 				}
 			});
 		} catch (error) {
@@ -57,12 +60,13 @@ export const initCronJobs = async () => {
 						`SERVER-BACKUP[${new Date().toLocaleString()}] Running Cleanup ${name}`,
 					);
 
-					await cleanupAll(serverId);
+					const failedCommands = await cleanupAll(serverId);
 
-					await sendDockerCleanupNotifications(
+					await sendDockerCleanupNotifications({
 						organizationId,
-						`Docker cleanup for Server ${name} (${serverId})`,
-					);
+						message: `Docker cleanup for Server ${name} (${serverId})`,
+						failedCommands,
+					});
 				});
 			} catch (error) {
 				console.error(`[Backup] ${error}`);

@@ -379,6 +379,7 @@ const excludedCleanupAllCommands: (keyof typeof cleanupCommands)[] = [
 ];
 
 export const cleanupAll = async (serverId?: string) => {
+	const failedCommands: string[] = [];
 	for (const [key, command] of Object.entries(cleanupCommands) as [
 		keyof typeof cleanupCommands,
 		string,
@@ -396,8 +397,10 @@ export const cleanupAll = async (serverId?: string) => {
 				`Docker cleanup: "${key}" failed${serverId ? ` on server ${serverId}` : ""}`,
 				error,
 			);
+			failedCommands.push(key);
 		}
 	}
+	return failedCommands;
 };
 
 export const cleanupAllBackground = async (serverId?: string) => {

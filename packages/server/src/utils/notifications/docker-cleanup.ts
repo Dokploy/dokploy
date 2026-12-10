@@ -1,7 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
 	escapeHtml,
 	sendCustomNotification,
@@ -18,15 +18,24 @@ import {
 	sendTelegramNotification,
 } from "./utils";
 
-export const sendDockerCleanupNotifications = async (
-	organizationId: string,
+export const sendDockerCleanupNotifications = async ({
+	organizationId,
 	message = "Docker cleanup for dokploy",
-) => {
+	failedCommands = [],
+}: {
+	organizationId: string;
+	message?: string;
+	failedCommands?: string[];
+}) => {
+	const type = failedCommands.length > 0 ? "error" : "success";
+	const errorMessage = `Failed to prune: ${failedCommands.join(", ")}`;
+	const title = type === "error" ? "Docker Cleanup Failed" : "Docker Cleanup";
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({
 		where: and(
 			eq(notifications.dockerCleanup, true),
+			inArray(notifications.dockerCleanupOn, ["both", type]),
 			eq(notifications.organizationId, organizationId),
 		),
 		with: {
@@ -67,7 +76,12 @@ export const sendDockerCleanupNotifications = async (
 					"@dokploy/server/emails/emails/docker-cleanup"
 				);
 				const template = await render(
-					DockerCleanupEmail({ message, date: date.toLocaleString() }),
+					DockerCleanupEmail({
+						message,
+						type,
+						errorMessage,
+						date: date.toLocaleString(),
+					}),
 				).catch();
 
 				if (email) {
@@ -92,8 +106,11 @@ export const sendDockerCleanupNotifications = async (
 					`${discord.decoration ? decoration : ""} ${text}`.trim();
 
 				await sendDiscordNotification(discord, {
-					title: decorate(">", "`✅` Docker Cleanup"),
-					color: 0x57f287,
+					title:
+						type === "success"
+							? decorate(">", "`✅` Docker Cleanup")
+							: decorate(">", "`❌` Docker Cleanup Failed"),
+					color: type === "success" ? 0x57f287 : 0xed4245,
 					fields: [
 						{
 							name: decorate("`📅`", "Date"),
@@ -107,13 +124,21 @@ export const sendDockerCleanupNotifications = async (
 						},
 						{
 							name: decorate("`❓`", "Type"),
-							value: "Successful",
+							value: type === "success" ? "Successful" : "Failed",
 							inline: true,
 						},
 						{
 							name: decorate("`📜`", "Message"),
 							value: `\`\`\`${message}\`\`\``,
 						},
+						...(type === "error"
+							? [
+									{
+										name: decorate("`⚠️`", "Error Message"),
+										value: `\`\`\`${errorMessage}\`\`\``,
+									},
+								]
+							: []),
 					],
 					timestamp: date.toISOString(),
 					footer: {
@@ -127,26 +152,29 @@ export const sendDockerCleanupNotifications = async (
 					`${gotify.decoration ? decoration : ""} ${text}\n`;
 				await sendGotifyNotification(
 					gotify,
-					decorate("✅", "Docker Cleanup"),
+					decorate(type === "success" ? "✅" : "❌", title),
 					`${decorate("🕒", `Date: ${date.toLocaleString()}`)}` +
-						`${decorate("📜", `Message:\n${message}`)}`,
+						`${decorate("📜", `Message:\n${message}`)}` +
+						`${type === "error" ? decorate("❌", `Error:\n${errorMessage}`) : ""}`,
 				);
 			}
 
 			if (ntfy) {
 				await sendNtfyNotification(
 					ntfy,
-					"Docker Cleanup",
-					"white_check_mark",
+					title,
+					type === "success" ? "white_check_mark" : "x",
 					"",
-					`🕒Date: ${date.toLocaleString()}\n` + `📜Message:\n${message}`,
+					`🕒Date: ${date.toLocaleString()}\n` +
+						`📜Message:\n${message}` +
+						`${type === "error" ? `\n❌Error:\n${errorMessage}` : ""}`,
 				);
 			}
 
 			if (telegram) {
 				await sendTelegramNotification(
 					telegram,
-					`<b>✅ Docker Cleanup</b>\n\n<b>Message:</b> ${escapeHtml(message)}\n<b>Date:</b> ${format(date, "PP")}\n<b>Time:</b> ${format(date, "pp")}`,
+					`<b>${type === "success" ? "✅" : "❌"} ${title}</b>\n\n<b>Message:</b> ${escapeHtml(message)}\n<b>Date:</b> ${format(date, "PP")}\n<b>Time:</b> ${format(date, "pp")}${type === "error" ? `\n<b>Error:</b> ${escapeHtml(errorMessage)}` : ""}`,
 				);
 			}
 
@@ -156,13 +184,19 @@ export const sendDockerCleanupNotifications = async (
 					channel: channel,
 					attachments: [
 						{
-							color: "#00FF00",
-							pretext: ":white_check_mark: *Docker Cleanup*",
+							color: type === "success" ? "#00FF00" : "#FF0000",
+							pretext:
+								type === "success"
+									? ":white_check_mark: *Docker Cleanup*"
+									: ":x: *Docker Cleanup Failed*",
 							fields: [
 								{
 									title: "Message",
 									value: message,
 								},
+								...(type === "error"
+									? [{ title: "Error Message", value: errorMessage }]
+									: []),
 								{
 									title: "Time",
 									value: date.toLocaleString(),
@@ -176,7 +210,7 @@ export const sendDockerCleanupNotifications = async (
 
 			if (mattermost) {
 				await sendMattermostNotification(mattermost, {
-					text: `**✅ Docker Cleanup**\n\n**Message:** ${message}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}`,
+					text: `**${type === "success" ? "✅" : "❌"} ${title}**\n\n**Message:** ${message}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}${type === "error" ? `\n**Error:** ${errorMessage}` : ""}`,
 					channel: mattermost.channel,
 					username: mattermost.username || "Dokploy",
 				});
@@ -184,12 +218,16 @@ export const sendDockerCleanupNotifications = async (
 
 			if (custom) {
 				await sendCustomNotification(custom, {
-					title: "Docker Cleanup",
-					message: "Docker cleanup completed successfully",
+					title,
+					message:
+						type === "success"
+							? "Docker cleanup completed successfully"
+							: "Docker cleanup failed",
 					cleanupMessage: message,
+					...(type === "error" ? { errorMessage } : {}),
 					timestamp: date.toISOString(),
 					date: date.toLocaleString(),
-					status: "success",
+					status: type,
 					type: "docker-cleanup",
 				});
 			}
@@ -214,13 +252,13 @@ export const sendDockerCleanupNotifications = async (
 						header: {
 							title: {
 								tag: "plain_text",
-								content: "✅ Docker Cleanup",
+								content: `${type === "success" ? "✅" : "❌"} ${title}`,
 							},
 							subtitle: {
 								tag: "plain_text",
 								content: "",
 							},
-							template: "green",
+							template: type === "success" ? "green" : "red",
 							padding: "12px 12px 12px 12px",
 						},
 						body: {
@@ -236,13 +274,13 @@ export const sendDockerCleanupNotifications = async (
 											elements: [
 												{
 													tag: "markdown",
-													content: "**Status:**\nSuccessful",
+													content: `**Status:**\n${type === "success" ? "Successful" : "Failed"}`,
 													text_align: "left",
 													text_size: "normal_v2",
 												},
 												{
 													tag: "markdown",
-													content: `**Cleanup Details:**\n${message}`,
+													content: `**Cleanup Details:**\n${message}${type === "error" ? `\n\n**Error:**\n${errorMessage}` : ""}`,
 													text_align: "left",
 													text_size: "normal_v2",
 												},
@@ -275,17 +313,20 @@ export const sendDockerCleanupNotifications = async (
 			if (pushover) {
 				await sendPushoverNotification(
 					pushover,
-					"Docker Cleanup",
-					`Date: ${date.toLocaleString()}\nMessage: ${message}`,
+					title,
+					`Date: ${date.toLocaleString()}\nMessage: ${message}${type === "error" ? `\nError: ${errorMessage}` : ""}`,
 				);
 			}
 
 			if (teams) {
 				await sendTeamsNotification(teams, {
-					title: "✅ Docker Cleanup",
+					title: `${type === "success" ? "✅" : "❌"} ${title}`,
 					facts: [
 						{ name: "Date", value: format(date, "PP pp") },
 						{ name: "Message", value: message },
+						...(type === "error"
+							? [{ name: "Error Message", value: errorMessage }]
+							: []),
 					],
 				});
 			}

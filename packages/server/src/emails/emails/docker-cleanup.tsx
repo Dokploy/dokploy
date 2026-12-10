@@ -14,11 +14,15 @@ import { emailTailwindConfig } from "../tailwind-config";
 
 export type TemplateProps = {
 	message: string;
+	type: "error" | "success";
+	errorMessage?: string;
 	date: string;
 };
 
 export const DockerCleanupEmail = ({
 	message = "Docker cleanup for dokploy",
+	type = "success",
+	errorMessage,
 	date = "2023-05-01T00:00:00.000Z",
 }: TemplateProps) => {
 	const previewText = "Docker cleanup for dokploy";
@@ -48,7 +52,8 @@ export const DockerCleanupEmail = ({
 							Hello,
 						</Text>
 						<Text className="text-black text-[14px] leading-[24px]">
-							The docker cleanup for <strong>dokploy</strong> was successful ✅
+							The docker cleanup for <strong>dokploy</strong>{" "}
+							{type === "success" ? "was successful ✅" : "failed ❌"}
 						</Text>
 
 						<Section className="flex text-black text-[14px]  leading-[24px] bg-[#F4F4F5] rounded-lg p-2">
@@ -60,6 +65,14 @@ export const DockerCleanupEmail = ({
 								Date: <strong>{date}</strong>
 							</Text>
 						</Section>
+						{type === "error" && errorMessage ? (
+							<Section className="flex text-black text-[14px] mt-4 leading-[24px] bg-[#F4F4F5] rounded-lg p-2">
+								<Text className="!leading-3 font-bold">Reason: </Text>
+								<Text className="text-[12px] leading-[24px]">
+									{errorMessage}
+								</Text>
+							</Section>
+						) : null}
 					</Container>
 				</Body>
 			</Tailwind>

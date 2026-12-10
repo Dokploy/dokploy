@@ -55,6 +55,9 @@ export const notifications = pgTable("notification", {
 		.notNull()
 		.default("both"),
 	dockerCleanup: boolean("dockerCleanup").notNull().default(false),
+	dockerCleanupOn: notificationTrigger("dockerCleanupOn")
+		.notNull()
+		.default("both"),
 	serverThreshold: boolean("serverThreshold").notNull().default(false),
 	notificationType: notificationType("notificationType").notNull(),
 	createdAt: text("createdAt")
@@ -282,6 +285,7 @@ const notificationTriggerFields = {
 	databaseBackupOn: z.enum(notificationTrigger.enumValues).optional(),
 	dokployBackupOn: z.enum(notificationTrigger.enumValues).optional(),
 	volumeBackupOn: z.enum(notificationTrigger.enumValues).optional(),
+	dockerCleanupOn: z.enum(notificationTrigger.enumValues).optional(),
 };
 
 export const apiCreateSlack = notificationsSchema

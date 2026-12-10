@@ -6097,6 +6097,14 @@
           "notNull": true,
           "default": false
         },
+        "dockerCleanupOn": {
+          "name": "dockerCleanupOn",
+          "type": "notificationTrigger",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'both'"
+        },
         "serverThreshold": {
           "name": "serverThreshold",
           "type": "boolean",
