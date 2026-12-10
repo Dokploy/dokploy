@@ -44,6 +44,13 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
@@ -54,8 +61,11 @@ const notificationBaseSchema = z.object({
 	appDeploy: z.boolean().default(false),
 	appBuildError: z.boolean().default(false),
 	databaseBackup: z.boolean().default(false),
+	databaseBackupOn: z.enum(["both", "success", "error"]).default("both"),
 	dokployBackup: z.boolean().default(false),
+	dokployBackupOn: z.enum(["both", "success", "error"]).default("both"),
 	volumeBackup: z.boolean().default(false),
+	volumeBackupOn: z.enum(["both", "success", "error"]).default("both"),
 	dokployRestart: z.boolean().default(false),
 	dockerCleanup: z.boolean().default(false),
 	serverThreshold: z.boolean().default(false),
@@ -360,6 +370,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					dokployBackup: notification.dokployBackup,
 					volumeBackup: notification.volumeBackup,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					webhookUrl: notification.slack?.webhookUrl,
 					channel: notification.slack?.channel || "",
 					name: notification.name,
@@ -380,6 +393,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					type: notification.notificationType,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "discord") {
@@ -395,6 +411,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					decoration: notification.discord?.decoration ?? undefined,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "email") {
@@ -414,6 +433,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					fromAddress: notification.email?.fromAddress,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "resend") {
@@ -430,6 +452,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					fromAddress: notification.resend?.fromAddress,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "gotify") {
@@ -447,6 +472,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					serverUrl: notification.gotify?.serverUrl,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "ntfy") {
@@ -464,6 +492,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					serverUrl: notification.ntfy?.serverUrl,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "mattermost") {
@@ -480,6 +511,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					username: notification.mattermost?.username || "",
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "lark") {
@@ -493,6 +527,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					webhookUrl: notification.lark?.webhookUrl,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					volumeBackup: notification.volumeBackup,
 					serverThreshold: notification.serverThreshold,
 				});
@@ -508,6 +545,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					webhookUrl: notification.teams?.webhookUrl,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "custom") {
@@ -530,6 +570,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					volumeBackup: notification.volumeBackup,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			} else if (notification.notificationType === "pushover") {
@@ -548,6 +591,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					expire: notification.pushover?.expire ?? undefined,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
+					databaseBackupOn: notification.databaseBackupOn,
+					dokployBackupOn: notification.dokployBackupOn,
+					volumeBackupOn: notification.volumeBackupOn,
 					serverThreshold: notification.serverThreshold,
 				});
 			}
@@ -580,6 +626,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			dokployBackup,
 			volumeBackup,
 			dockerCleanup,
+			databaseBackupOn,
+			dokployBackupOn,
+			volumeBackupOn,
 			serverThreshold,
 		} = data;
 		let promise: Promise<unknown> | null = null;
@@ -595,6 +644,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				channel: data.channel,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				slackId: notification?.slackId || "",
 				notificationId: notificationId || "",
 				serverThreshold: serverThreshold,
@@ -612,6 +664,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				chatId: data.chatId,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				telegramId: notification?.telegramId || "",
 				serverThreshold: serverThreshold,
@@ -628,6 +683,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				decoration: data.decoration,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				discordId: notification?.discordId || "",
 				serverThreshold: serverThreshold,
@@ -648,6 +706,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				toAddresses: data.toAddresses,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				emailId: notification?.emailId || "",
 				serverThreshold: serverThreshold,
@@ -665,6 +726,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				toAddresses: data.toAddresses,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				resendId: notification?.resendId || "",
 				serverThreshold: serverThreshold,
@@ -682,6 +746,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				priority: data.priority,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				decoration: data.decoration,
 				serverThreshold: serverThreshold,
 				notificationId: notificationId || "",
@@ -701,6 +768,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				priority: data.priority,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				serverThreshold: serverThreshold,
 				notificationId: notificationId || "",
 				ntfyId: notification?.ntfyId || "",
@@ -718,6 +788,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				username: data.username || undefined,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				mattermostId: notification?.mattermostId || "",
 				serverThreshold: serverThreshold,
@@ -733,6 +806,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				webhookUrl: data.webhookUrl,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				larkId: notification?.larkId || "",
 				serverThreshold: serverThreshold,
@@ -748,6 +824,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				webhookUrl: data.webhookUrl,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				notificationId: notificationId || "",
 				teamsId: notification?.teamsId || "",
 				serverThreshold: serverThreshold,
@@ -776,6 +855,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				headers: headersRecord,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				serverThreshold: serverThreshold,
 				notificationId: notificationId || "",
 				customId: notification?.customId || "",
@@ -799,6 +881,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				expire: data.priority === 2 ? data.expire : undefined,
 				name: data.name,
 				dockerCleanup: dockerCleanup,
+				databaseBackupOn: databaseBackupOn,
+				dokployBackupOn: dokployBackupOn,
+				volumeBackupOn: volumeBackupOn,
 				serverThreshold: serverThreshold,
 				notificationId: notificationId || "",
 				pushoverId: notification?.pushoverId || "",
@@ -830,6 +915,27 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				});
 		}
 	};
+	const renderTriggerSelect = (
+		name: "databaseBackupOn" | "dokployBackupOn" | "volumeBackupOn",
+	) => (
+		<FormField
+			control={form.control}
+			name={name}
+			render={({ field }) => (
+				<Select value={field.value ?? "both"} onValueChange={field.onChange}>
+					<SelectTrigger className="mt-2 w-[180px]">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="both">Success and failure</SelectItem>
+						<SelectItem value="success">Success only</SelectItem>
+						<SelectItem value="error">Failure only</SelectItem>
+					</SelectContent>
+				</Select>
+			)}
+		/>
+	);
+
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
 			<DialogTrigger className="" asChild>
@@ -1875,6 +1981,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a database backup is created.
 												</FormDescription>
+												{field.value && renderTriggerSelect("databaseBackupOn")}
 											</div>
 											<FormControl>
 												<Switch
@@ -1896,6 +2003,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a Dokploy backup is created.
 												</FormDescription>
+												{field.value && renderTriggerSelect("dokployBackupOn")}
 											</div>
 											<FormControl>
 												<Switch
@@ -1917,6 +2025,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a volume backup is created.
 												</FormDescription>
+												{field.value && renderTriggerSelect("volumeBackupOn")}
 											</div>
 											<FormControl>
 												<Switch

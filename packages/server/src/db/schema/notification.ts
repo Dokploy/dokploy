@@ -27,6 +27,12 @@ export const notificationType = pgEnum("notificationType", [
 	"teams",
 ]);
 
+export const notificationTrigger = pgEnum("notificationTrigger", [
+	"both",
+	"success",
+	"error",
+]);
+
 export const notifications = pgTable("notification", {
 	notificationId: text("notificationId")
 		.notNull()
@@ -36,9 +42,18 @@ export const notifications = pgTable("notification", {
 	appDeploy: boolean("appDeploy").notNull().default(false),
 	appBuildError: boolean("appBuildError").notNull().default(false),
 	databaseBackup: boolean("databaseBackup").notNull().default(false),
+	databaseBackupOn: notificationTrigger("databaseBackupOn")
+		.notNull()
+		.default("both"),
 	volumeBackup: boolean("volumeBackup").notNull().default(false),
+	volumeBackupOn: notificationTrigger("volumeBackupOn")
+		.notNull()
+		.default("both"),
 	dokployRestart: boolean("dokployRestart").notNull().default(false),
 	dokployBackup: boolean("dokployBackup").notNull().default(false),
+	dokployBackupOn: notificationTrigger("dokployBackupOn")
+		.notNull()
+		.default("both"),
 	dockerCleanup: boolean("dockerCleanup").notNull().default(false),
 	serverThreshold: boolean("serverThreshold").notNull().default(false),
 	notificationType: notificationType("notificationType").notNull(),
@@ -263,6 +278,12 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
 
 export const notificationsSchema = createInsertSchema(notifications);
 
+const notificationTriggerFields = {
+	databaseBackupOn: z.enum(notificationTrigger.enumValues).optional(),
+	dokployBackupOn: z.enum(notificationTrigger.enumValues).optional(),
+	volumeBackupOn: z.enum(notificationTrigger.enumValues).optional(),
+};
+
 export const apiCreateSlack = notificationsSchema
 	.pick({
 		appBuildError: true,
@@ -279,7 +300,8 @@ export const apiCreateSlack = notificationsSchema
 		webhookUrl: z.string().min(1),
 		channel: z.string(),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateSlack = apiCreateSlack.partial().extend({
 	notificationId: z.string().min(1),
@@ -309,7 +331,8 @@ export const apiCreateTelegram = notificationsSchema
 		chatId: z.string().min(1),
 		messageThreadId: z.string(),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateTelegram = apiCreateTelegram.partial().extend({
 	notificationId: z.string().min(1),
@@ -339,7 +362,8 @@ export const apiCreateDiscord = notificationsSchema
 		webhookUrl: z.string().min(1),
 		decoration: z.boolean(),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateDiscord = apiCreateDiscord.partial().extend({
 	notificationId: z.string().min(1),
@@ -375,7 +399,8 @@ export const apiCreateEmail = notificationsSchema
 		fromAddress: z.string().min(1),
 		toAddresses: z.array(z.string()).min(1),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateEmail = apiCreateEmail.partial().extend({
 	notificationId: z.string().min(1),
@@ -409,7 +434,8 @@ export const apiCreateResend = notificationsSchema
 		fromAddress: z.string().min(1),
 		toAddresses: z.array(z.string()).min(1),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateResend = apiCreateResend.partial().extend({
 	notificationId: z.string().min(1),
@@ -441,7 +467,8 @@ export const apiCreateGotify = notificationsSchema
 		priority: z.number().min(1),
 		decoration: z.boolean(),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateGotify = apiCreateGotify.partial().extend({
 	notificationId: z.string().min(1),
@@ -477,7 +504,8 @@ export const apiCreateNtfy = notificationsSchema
 		accessToken: z.string().optional(),
 		priority: z.number().min(1),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateNtfy = apiCreateNtfy.partial().extend({
 	notificationId: z.string().min(1),
@@ -520,7 +548,8 @@ export const apiCreateMattermost = notificationsSchema
 		appDeploy: true,
 		dockerCleanup: true,
 		serverThreshold: true,
-	});
+	})
+	.extend(notificationTriggerFields);
 
 export const apiUpdateMattermost = apiCreateMattermost.partial().extend({
 	notificationId: z.string().min(1),
@@ -556,6 +585,7 @@ export const apiCreateCustom = notificationsSchema
 		serverThreshold: true,
 	})
 	.extend({
+		...notificationTriggerFields,
 		endpoint: z.string().min(1),
 		headers: z.record(z.string(), z.string()).optional(),
 	});
@@ -586,7 +616,8 @@ export const apiCreateLark = notificationsSchema
 	.extend({
 		webhookUrl: z.string().min(1),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateLark = apiCreateLark.partial().extend({
 	notificationId: z.string().min(1),
@@ -613,7 +644,8 @@ export const apiCreateTeams = notificationsSchema
 	.extend({
 		webhookUrl: z.string().min(1),
 	})
-	.required();
+	.required()
+	.extend(notificationTriggerFields);
 
 export const apiUpdateTeams = apiCreateTeams.partial().extend({
 	notificationId: z.string().min(1),
@@ -638,6 +670,7 @@ export const apiCreatePushover = notificationsSchema
 		serverThreshold: true,
 	})
 	.extend({
+		...notificationTriggerFields,
 		userKey: z.string().min(1),
 		apiToken: z.string().min(1),
 		priority: z.number().min(-2).max(2).default(0),
@@ -671,6 +704,7 @@ export const apiUpdatePushover = z.object({
 	appDeploy: z.boolean().optional(),
 	dockerCleanup: z.boolean().optional(),
 	serverThreshold: z.boolean().optional(),
+	...notificationTriggerFields,
 });
 
 export const apiTestPushoverConnection = z

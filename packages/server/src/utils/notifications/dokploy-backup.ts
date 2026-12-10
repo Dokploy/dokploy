@@ -1,7 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
 	escapeHtml,
 	formatTelegramErrorMessage,
@@ -31,7 +31,10 @@ export const sendDokployBackupNotifications = async ({
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
 	const notificationList = await db.query.notifications.findMany({
-		where: eq(notifications.dokployBackup, true),
+		where: and(
+			eq(notifications.dokployBackup, true),
+			inArray(notifications.dokployBackupOn, ["both", type]),
+		),
 		with: {
 			email: true,
 			discord: true,

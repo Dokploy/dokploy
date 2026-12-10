@@ -1,7 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
 	escapeHtml,
 	formatTelegramErrorMessage,
@@ -51,6 +51,7 @@ export const sendVolumeBackupNotifications = async ({
 	const notificationList = await db.query.notifications.findMany({
 		where: and(
 			eq(notifications.volumeBackup, true),
+			inArray(notifications.volumeBackupOn, ["both", type]),
 			eq(notifications.organizationId, organizationId),
 		),
 		with: {
