@@ -41,6 +41,7 @@ import {
 	type PreviewDeployment,
 	updatePreviewDeployment,
 } from "./preview-deployment";
+import { syncPullRequestCommentForPreview } from "./preview-pull-request-comment";
 import { removeRollbackById } from "./rollbacks";
 import { findScheduleById } from "./schedule";
 import { findServerById, type Server } from "./server";
@@ -280,6 +281,7 @@ export const createDeploymentPreview = async (
 		await updatePreviewDeployment(deployment.previewDeploymentId, {
 			previewStatus: "error",
 		});
+		await syncPullRequestCommentForPreview(deployment.previewDeploymentId);
 		console.log(error);
 		throw new TRPCError({
 			code: "BAD_REQUEST",

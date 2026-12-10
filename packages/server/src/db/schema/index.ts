@@ -29,6 +29,7 @@ export * from "./patch";
 export * from "./port";
 export * from "./postgres";
 export * from "./preview-deployments";
+export * from "./preview-pull-request-comment";
 export * from "./project";
 export * from "./redirects";
 export * from "./redis";

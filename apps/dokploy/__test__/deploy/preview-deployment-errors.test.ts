@@ -10,7 +10,11 @@ const mocks = vi.hoisted(() => ({
 	manageDomain: vi.fn(),
 	createRedirectMiddleware: vi.fn(),
 	insertReturning: vi.fn(),
+	insertValues: vi.fn(),
+	updateSet: vi.fn(),
 	updateWhere: vi.fn(),
+	ensurePullRequestComment: vi.fn(),
+	syncPullRequestComment: vi.fn(),
 	organizationFindFirst: vi.fn(),
 	applicationFindFirst: vi.fn(),
 	getWebServerSettings: vi.fn(),
@@ -40,14 +44,16 @@ vi.mock("@dokploy/server/db", () => ({
 			}),
 		),
 		insert: vi.fn(() => ({
-			values: vi.fn(() => ({
-				returning: mocks.insertReturning,
-			})),
+			values: vi.fn((values: unknown) => {
+				mocks.insertValues(values);
+				return { returning: mocks.insertReturning };
+			}),
 		})),
 		update: vi.fn(() => ({
-			set: vi.fn(() => ({
-				where: mocks.updateWhere,
-			})),
+			set: vi.fn((values: unknown) => {
+				mocks.updateSet(values);
+				return { where: mocks.updateWhere };
+			}),
 		})),
 	},
 }));
@@ -64,10 +70,11 @@ vi.mock("@dokploy/server/services/domain", () => ({
 
 vi.mock("@dokploy/server/services/github", () => ({
 	findGithubById: mocks.findGithubById,
-	getIssueComment: vi.fn(
-		(appName: string, status: string, previewDomain: string) =>
-			`${appName}:${status}:${previewDomain}`,
-	),
+}));
+
+vi.mock("@dokploy/server/services/preview-pull-request-comment", () => ({
+	ensurePullRequestComment: mocks.ensurePullRequestComment,
+	syncPullRequestComment: mocks.syncPullRequestComment,
 }));
 
 vi.mock("@dokploy/server/services/web-server-settings", () => ({
@@ -142,8 +149,21 @@ describe("Traefik write failures", () => {
 			domainId: "domain-1",
 			uniqueConfigKey: 1,
 		});
-		mocks.updateWhere.mockResolvedValue(undefined);
+		mocks.updateWhere.mockImplementation(() =>
+			Object.assign(Promise.resolve(undefined), {
+				returning: vi.fn().mockResolvedValue([]),
+			}),
+		);
+		mocks.ensurePullRequestComment.mockResolvedValue("999");
+		mocks.syncPullRequestComment.mockResolvedValue(undefined);
 	});
+
+	const key = {
+		githubId: "gh-1",
+		owner: "acme",
+		repository: "web",
+		pullRequestNumber: "42",
+	};
 
 	const preview = {
 		applicationId: "app-1",
@@ -154,7 +174,7 @@ describe("Traefik write failures", () => {
 		pullRequestURL: "https://github.com/acme/web/pull/42",
 	};
 
-	it("marks the PR comment as error and rethrows when manageDomain throws", async () => {
+	it("marks the preview failed, then syncs the shared comment, when manageDomain throws", async () => {
 		mocks.manageDomain.mockRejectedValue(
 			new Error("Failed to write remote traefik config"),
 		);
@@ -163,20 +183,21 @@ describe("Traefik write failures", () => {
 			"Failed to write remote traefik config",
 		);
 
-		expect(mocks.updateComment).toHaveBeenCalledWith(
-			expect.objectContaining({
-				comment_id: 999,
-				body: expect.stringContaining(":error:"),
-			}),
+		expect(mocks.updateSet).toHaveBeenCalledWith({ previewStatus: "error" });
+		expect(mocks.syncPullRequestComment).toHaveBeenCalledWith(key);
+		expect(mocks.updateSet.mock.invocationCallOrder.at(-1)).toBeLessThan(
+			mocks.syncPullRequestComment.mock.invocationCallOrder[0] as number,
 		);
-		expect(mocks.updateWhere).not.toHaveBeenCalled();
+		expect(mocks.createComment).not.toHaveBeenCalled();
 	});
 
-	it("keeps the original error when the comment update fails too", async () => {
+	it("keeps the original error when marking the preview failed fails too", async () => {
 		mocks.manageDomain.mockRejectedValue(
 			new Error("Failed to write remote traefik config"),
 		);
-		mocks.updateComment.mockRejectedValue(new Error("GitHub is down"));
+		mocks.updateWhere.mockImplementation(() => {
+			throw new Error("Database is down");
+		});
 		const consoleErrorSpy = vi
 			.spyOn(console, "error")
 			.mockImplementation(() => undefined);
@@ -184,18 +205,43 @@ describe("Traefik write failures", () => {
 		await expect(createPreviewDeployment(preview)).rejects.toThrow(
 			"Failed to write remote traefik config",
 		);
+		expect(mocks.syncPullRequestComment).toHaveBeenCalledWith(key);
 
 		consoleErrorSpy.mockRestore();
 	});
 
-	it("leaves the comment alone when the preview is created", async () => {
+	it("records the shared comment id on the new preview", async () => {
+		mocks.manageDomain.mockResolvedValue(undefined);
+
+		await createPreviewDeployment(preview);
+
+		expect(mocks.ensurePullRequestComment).toHaveBeenCalledWith(key);
+		expect(mocks.insertValues).toHaveBeenCalledWith(
+			expect.objectContaining({ pullRequestCommentId: "999" }),
+		);
+	});
+
+	it("creates nothing when the shared comment cannot be made", async () => {
+		mocks.ensurePullRequestComment.mockRejectedValue(new Error("Forbidden"));
+
+		await expect(createPreviewDeployment(preview)).rejects.toThrow("Forbidden");
+
+		expect(mocks.insertReturning).not.toHaveBeenCalled();
+		expect(mocks.syncPullRequestComment).not.toHaveBeenCalled();
+	});
+
+	it("syncs the shared comment once the preview is created", async () => {
 		mocks.manageDomain.mockResolvedValue(undefined);
 
 		await expect(createPreviewDeployment(preview)).resolves.toEqual({
 			previewDeploymentId: "preview-1",
 		});
 
-		expect(mocks.updateComment).not.toHaveBeenCalled();
+		expect(mocks.syncPullRequestComment).toHaveBeenCalledTimes(1);
+		expect(mocks.syncPullRequestComment).toHaveBeenCalledWith(key);
+		expect(mocks.updateSet).not.toHaveBeenCalledWith({
+			previewStatus: "error",
+		});
 	});
 
 	it("awaits createRedirectMiddleware inside createRedirect transaction so write failures reject and roll back", async () => {

@@ -11,7 +11,6 @@ import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { generatePassword } from "../templates";
 import { removeDirectoryCode } from "../utils/filesystem/directory";
-import { authGithub } from "../utils/providers/github";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { removeTraefikConfig } from "../utils/traefik/application";
 import { manageDomain, removeDomain } from "../utils/traefik/domain";
@@ -19,7 +18,10 @@ import { removeForwardAuthMiddleware } from "../utils/traefik/forward-auth";
 import { findApplicationById } from "./application";
 import { removeDeploymentsByPreviewDeploymentId } from "./deployment";
 import { createDomain, findDomainById, updateDomainById } from "./domain";
-import { findGithubById, getIssueComment } from "./github";
+import {
+	ensurePullRequestComment,
+	syncPullRequestComment,
+} from "./preview-pull-request-comment";
 import { getWebServerSettings } from "./web-server-settings";
 
 export type PreviewDeployment = typeof previewDeployments.$inferSelect;
@@ -69,7 +71,10 @@ export const withPreviewDeploymentLock = <T>(
 		}
 	});
 
-export const removePreviewDeployment = async (previewDeploymentId: string) => {
+export const removePreviewDeployment = async (
+	previewDeploymentId: string,
+	{ syncComment = true }: { syncComment?: boolean } = {},
+) => {
 	try {
 		const preview = await lookupPreviewDeployment(previewDeploymentId);
 		if (!preview) return;
@@ -128,6 +133,16 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 						application.appName,
 						application.buildServerId,
 					);
+				}
+			},
+			async () => {
+				if (syncComment && application.githubId) {
+					await syncPullRequestComment({
+						githubId: application.githubId,
+						owner: application.owner || "",
+						repository: application.repository || "",
+						pullRequestNumber: preview.pullRequestNumber,
+					});
 				}
 			},
 		];
@@ -205,35 +220,26 @@ export const createPreviewDeployment = async (
 		});
 	}
 
-	// `findApplicationById` redacts `githubPrivateKey` from the `github`
-	// relation, so the provider must be refetched to authenticate.
-	const githubProvider = await findGithubById(application.githubId);
-	const octokit = authGithub(githubProvider);
+	const commentKey = {
+		githubId: application.githubId,
+		owner: application.owner || "",
+		repository: application.repository || "",
+		pullRequestNumber: schema.pullRequestNumber,
+	};
+	const pullRequestCommentId = await ensurePullRequestComment(commentKey);
 
-	const previewUrl = `${application.previewHttps ? "https" : "http"}://${generateDomain}`;
-	const runningComment = getIssueComment(
-		application.name,
-		"initializing",
-		previewUrl,
-	);
-
-	const issue = await octokit.rest.issues.createComment({
-		owner: application?.owner || "",
-		repo: application?.repository || "",
-		issue_number: Number.parseInt(schema.pullRequestNumber),
-		body: `### Dokploy Preview Deployment\n\n${runningComment}`,
-	});
-
+	let previewDeploymentId: string | undefined;
 	try {
 		const previewDeployment = await db
 			.insert(previewDeployments)
 			.values({
 				...schema,
 				appName: appName,
-				pullRequestCommentId: `${issue.data.id}`,
+				pullRequestCommentId,
 			})
 			.returning()
 			.then((value) => value[0]);
+		previewDeploymentId = previewDeployment?.previewDeploymentId;
 
 		if (!previewDeployment) {
 			throw new TRPCError({
@@ -303,19 +309,17 @@ export const createPreviewDeployment = async (
 			}
 		}
 
+		await syncPullRequestComment(commentKey);
 		return previewDeployment;
 	} catch (error) {
-		const errorComment = getIssueComment(application.name, "error", previewUrl);
-		await octokit.rest.issues
-			.updateComment({
-				owner: application?.owner || "",
-				repo: application?.repository || "",
-				comment_id: issue.data.id,
-				body: `### Dokploy Preview Deployment\n\n${errorComment}`,
-			})
-			.catch((commentError) =>
-				console.error("Failed to update preview comment:", commentError),
+		if (previewDeploymentId) {
+			await updatePreviewDeployment(previewDeploymentId, {
+				previewStatus: "error",
+			}).catch((statusError) =>
+				console.error("Failed to mark the preview as failed:", statusError),
 			);
+		}
+		await syncPullRequestComment(commentKey);
 		throw error;
 	}
 };

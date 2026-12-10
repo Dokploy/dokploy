@@ -43,11 +43,13 @@ vi.mock("@dokploy/server/services/server", () => ({
 }));
 
 vi.mock("@dokploy/server/services/github", () => ({
-	issueCommentExists: vi.fn().mockResolvedValue(true),
-	createPreviewDeploymentComment: vi.fn(),
-	getIssueComment: vi.fn().mockReturnValue(""),
-	updateIssueComment: vi.fn(),
 	findGithubById: vi.fn(),
+}));
+
+vi.mock("@dokploy/server/services/preview-pull-request-comment", () => ({
+	ensurePullRequestComment: vi.fn(),
+	syncPullRequestComment: vi.fn(),
+	syncPullRequestCommentForPreview: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/utils/providers/github", async () => {
@@ -100,6 +102,7 @@ import {
 } from "@dokploy/server/services/application";
 import { createDeploymentPreview } from "@dokploy/server/services/deployment";
 import { removePreviewDeployment } from "@dokploy/server/services/preview-deployment";
+import { syncPullRequestCommentForPreview } from "@dokploy/server/services/preview-pull-request-comment";
 import {
 	getBuildCommand,
 	mechanizeDockerContainer,
@@ -386,5 +389,87 @@ describe("preview deployments without a build server", () => {
 		expect(
 			remoteCalls().every(({ serverId }) => serverId === "deploy-server"),
 		).toBe(true);
+	});
+});
+
+describe("shared pull request comment", () => {
+	const previewStatusWrites = () => {
+		const { set } = vi.mocked(db.update).mock.results[0]?.value;
+		return set.mock.calls
+			.map(([values]: [Record<string, unknown>], index: number) => ({
+				previewStatus: values.previewStatus,
+				order: set.mock.invocationCallOrder[index],
+			}))
+			.filter(({ previewStatus }: { previewStatus: unknown }) => previewStatus);
+	};
+
+	const syncOrders = () =>
+		vi.mocked(syncPullRequestCommentForPreview).mock.invocationCallOrder;
+
+	it.each([deployPreviewApplication, rebuildPreviewApplication])(
+		"marks the preview running and then done, syncing the comment after each",
+		async (deploy) => {
+			setup();
+
+			await deploy({
+				applicationId: "app-1",
+				titleLog: "Preview",
+				descriptionLog: "",
+				previewDeploymentId: "preview-1",
+			});
+
+			const writes = previewStatusWrites();
+			expect(writes.map(({ previewStatus }) => previewStatus)).toEqual([
+				"running",
+				"done",
+			]);
+			expect(syncPullRequestCommentForPreview).toHaveBeenCalledWith(
+				"preview-1",
+			);
+			const [first, last] = [syncOrders()[0], syncOrders().at(-1)];
+			expect(writes[0]?.order).toBeLessThan(first as number);
+			expect(writes[1]?.order).toBeLessThan(last as number);
+			expect(first).not.toBe(last);
+		},
+	);
+
+	it.each([deployPreviewApplication, rebuildPreviewApplication])(
+		"marks the preview failed before syncing the comment when the build fails",
+		async (deploy) => {
+			setup();
+			vi.mocked(getBuildCommand).mockRejectedValueOnce(new Error("boom"));
+
+			await expect(
+				deploy({
+					applicationId: "app-1",
+					titleLog: "Preview",
+					descriptionLog: "",
+					previewDeploymentId: "preview-1",
+				}),
+			).rejects.toThrow("boom");
+
+			const writes = previewStatusWrites();
+			expect(writes.at(-1)?.previewStatus).toBe("error");
+			expect(writes.at(-1)?.order).toBeLessThan(syncOrders().at(-1) as number);
+		},
+	);
+
+	it("syncs the comment when the deployment record cannot be created", async () => {
+		setup();
+		const chain = vi
+			.mocked(db.insert)()
+			.values({} as never) as any;
+		vi.mocked(db.insert).mockClear();
+		chain.returning.mockResolvedValueOnce([]);
+
+		await expect(
+			createDeploymentPreview({
+				title: "Preview",
+				description: "",
+				previewDeploymentId: "preview-1",
+			}),
+		).rejects.toThrow();
+
+		expect(syncPullRequestCommentForPreview).toHaveBeenCalledWith("preview-1");
 	});
 });
