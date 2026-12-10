@@ -115,7 +115,7 @@ export const stopService = async (appName: string) => {
 		await execAsync(`docker service scale ${appName}=0 `);
 	} catch (error) {
 		console.error(error);
-		return error;
+		throw error;
 	}
 };
 
@@ -124,7 +124,7 @@ export const stopServiceRemote = async (serverId: string, appName: string) => {
 		await execAsyncRemote(serverId, `docker service scale ${appName}=0 `);
 	} catch (error) {
 		console.error(error);
-		return error;
+		throw error;
 	}
 };
 
