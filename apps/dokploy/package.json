@@ -18,6 +18,7 @@
 		"transfer-ownership": "node -r dotenv/config dist-server/transfer-ownership.mjs",
 		"migrate-auth-secret": "node -r dotenv/config dist-server/migrate-auth-secret.mjs",
 		"studio": "drizzle-kit studio --config ./server/db/drizzle.config.ts",
+		"generate:api-v2": "cd ../server-go && go run ./cmd/server openapi > openapi.json && cd ../dokploy && pnpm dlx --package=@hey-api/openapi-ts@0.99.0 --package=typescript@5.9.3 openapi-ts --no-log-file -i ../server-go/openapi.json -o src/lib/api-v2 -c @hey-api/client-fetch -p @hey-api/typescript @hey-api/sdk @tanstack/react-query",
 		"migration:generate": "drizzle-kit generate --config ./server/db/drizzle.config.ts",
 		"migration:run": "tsx -r dotenv/config migration.ts",
 		"migration:up": "drizzle-kit up --config ./server/db/drizzle.config.ts",

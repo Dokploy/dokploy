@@ -1,0 +1,61 @@
+name: Go Server
+
+on:
+  pull_request:
+    branches: [main, canary]
+    paths:
+      - "apps/server-go/**"
+      - "apps/dokploy/drizzle/**"
+      - "apps/dokploy/server/routes/internal-session.ts"
+      - ".github/workflows/server-go.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dokploy
+          POSTGRES_PASSWORD: dokploy
+          POSTGRES_DB: dokploy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dokploy"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://dokploy:dokploy@localhost:5432/dokploy
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+          cache: "pnpm"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/server-go/go.mod
+          cache-dependency-path: apps/server-go/go.sum
+
+      - run: pnpm install --frozen-lockfile
+      - name: Apply the drizzle migrations
+        run: pnpm --filter=dokploy migration:run
+        env:
+          NODE_ENV: test
+
+      - name: Vet
+        working-directory: apps/server-go
+        run: go vet ./...
+      - name: Test
+        working-directory: apps/server-go
+        run: go test -count=1 ./...
+        env:
+          DOKPLOY_TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+      - name: OpenAPI spec is up to date
+        working-directory: apps/server-go
+        run: go run ./cmd/server openapi | diff -u openapi.json -

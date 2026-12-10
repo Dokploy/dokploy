@@ -73,6 +73,7 @@ type ApiRoute = () => Promise<{
 
 const staticApiRoutes: Record<string, ApiRoute> = {
 	"/api/health": () => import("./routes/health"),
+	"/api/internal/session": () => import("./routes/internal-session"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
 	"/api/stripe/webhook": () => import("./routes/stripe/webhook"),
 	"/api/providers/github/setup": () =>

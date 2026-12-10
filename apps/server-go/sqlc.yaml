@@ -1,0 +1,12 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/db/schema.sql
+    queries: internal/db/queries
+    gen:
+      go:
+        package: db
+        out: internal/db
+        sql_package: pgx/v5
+        # Only models used by queries; the full schema has clashing legacy columns (user."createdAt" vs created_at).
+        omit_unused_structs: true
