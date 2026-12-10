@@ -42,6 +42,7 @@ import {
 	writeConfigRemote,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { getApplicationRuntimeStatus } from "@dokploy/server/services/application-runtime";
 import { canEditDeployGitSource } from "@dokploy/server/services/git-provider";
 import {
 	addNewService,
@@ -331,6 +332,13 @@ export const applicationRouter = createTRPCRouter({
 				hasGitProviderAccess,
 				unauthorizedProvider,
 			};
+		}),
+
+	runtimeStatus: protectedProcedure
+		.input(apiFindOneApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServiceAccess(ctx, input.applicationId, "read");
+			return getApplicationRuntimeStatus(input.applicationId);
 		}),
 
 	reload: protectedProcedure

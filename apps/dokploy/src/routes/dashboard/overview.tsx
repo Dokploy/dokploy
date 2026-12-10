@@ -1,3 +1,7 @@
+import {
+	type ApplicationRuntimeFilter,
+	parseApplicationRuntimeFilter,
+} from "@dokploy/server/services/application-runtime-summary";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { ShowOverviewBackups } from "~/components/dashboard/overview/show-overview-backups";
 import { ShowOverviewDeployments } from "~/components/dashboard/overview/show-overview-deployments";
@@ -11,9 +15,14 @@ const DEFAULT_TAB = "services";
 export const Route = createFileRoute("/dashboard/overview")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { tab?: string; subtab?: string } => ({
+	): {
+		tab?: string;
+		subtab?: string;
+		replicaStatus?: ApplicationRuntimeFilter;
+	} => ({
 		tab: typeof search.tab === "string" ? search.tab : undefined,
 		subtab: typeof search.subtab === "string" ? search.subtab : undefined,
+		replicaStatus: parseApplicationRuntimeFilter(search.replicaStatus),
 	}),
 	beforeLoad: async ({ context }) => {
 		const permissions = await context.trpc.user.getPermissions
@@ -27,7 +36,7 @@ export const Route = createFileRoute("/dashboard/overview")({
 });
 
 function Overview() {
-	const { tab: queryTab = DEFAULT_TAB } = Route.useSearch();
+	const { tab: queryTab = DEFAULT_TAB, replicaStatus } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canSeeBackups =
@@ -61,7 +70,15 @@ function Overview() {
 				)}
 			</TabsList>
 			<TabsContent value="services">
-				<ShowOverviewServices />
+				<ShowOverviewServices
+					replicaStatus={replicaStatus}
+					onReplicaStatusChange={(replicaStatus) =>
+						navigate({
+							search: (prev) => ({ ...prev, replicaStatus }),
+							replace: true,
+						})
+					}
+				/>
 			</TabsContent>
 			{canSeeBackups && (
 				<TabsContent value="backups">

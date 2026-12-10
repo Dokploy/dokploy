@@ -27,6 +27,7 @@ import Head from "next/head";
 import Link from "next/link";
 import { type ReactElement, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ApplicationRuntimeStatus } from "@/components/dashboard/application/application-runtime-status";
 import superjson from "superjson";
 import { AddAiAssistant } from "@/components/dashboard/project/add-ai-assistant";
 import { AddApplication } from "@/components/dashboard/project/add-application";
@@ -304,6 +305,18 @@ const EnvironmentPage = (
 	const { projectId, environmentId } = props;
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const showRuntime = isCloud === false && !!permissions?.service.read;
+	const { data: runtime, isFetching: isReadingRuntime } =
+		api.overview.applicationRuntime.useQuery(
+			{ environmentId },
+			{
+				enabled: showRuntime,
+				refetchOnMount: "always",
+				refetchOnWindowFocus: false,
+				refetchOnReconnect: false,
+			},
+		);
 
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId: projectId,
@@ -1370,8 +1383,19 @@ const EnvironmentPage = (
 																		<CardTitle className="flex items-center justify-between">
 																			<div className="flex flex-row items-center gap-2 justify-between w-full min-w-0">
 																				<div className="flex flex-col gap-2 min-w-0 flex-1">
-																					<span className="text-base flex items-center gap-2 font-medium leading-none flex-wrap break-words">
-																						{service.name}
+																					<span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-medium leading-tight">
+																						<span className="min-w-0 wrap-anywhere">
+																							{service.name}
+																						</span>
+																						{showRuntime &&
+																							!isReadingRuntime &&
+																							service.type ===
+																								"application" && (
+																								<ApplicationRuntimeStatus
+																									status={runtime?.[service.id]}
+																									showDetails={false}
+																								/>
+																							)}
 																					</span>
 																					{service.description && (
 																						<span className="text-sm font-medium text-muted-foreground wrap-anywhere line-clamp-3">
