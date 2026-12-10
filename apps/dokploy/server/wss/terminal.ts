@@ -5,7 +5,6 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
-import { publicIpv4, publicIpv6 } from "public-ip";
 import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
@@ -38,7 +37,7 @@ export const getPublicIpWithFallback = async () => {
 	// @ts-ignore
 	let ip = null;
 	try {
-		ip = await publicIpv4();
+		ip = await (await import("public-ip")).publicIpv4();
 	} catch (error) {
 		console.log(
 			"Error to obtain public IPv4 address, falling back to IPv6",
@@ -46,7 +45,7 @@ export const getPublicIpWithFallback = async () => {
 			error.message,
 		);
 		try {
-			ip = await publicIpv6();
+			ip = await (await import("public-ip")).publicIpv6();
 		} catch (error) {
 			// @ts-ignore
 			console.error("Error to obtain public IPv6 address", error.message);
