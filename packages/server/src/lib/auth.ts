@@ -34,6 +34,14 @@ import {
 	SENSITIVE_VERIFICATION_REQUIRED,
 } from "../services/sensitive-action";
 import {
+	canChangeSignInFactors,
+	computeSignInBlock,
+	getSignInBlockForOrg,
+	getUserOrganizationsRequiring,
+	resolveAuthMethod,
+	type SignInBlock,
+} from "../services/sign-in-requirement";
+import {
 	getWebServerSettings,
 	updateWebServerSettings,
 } from "../services/web-server-settings";
@@ -167,6 +175,130 @@ const SENSITIVE_AUTH_GET_PATHS = [
 ];
 
 type AuthHookContext = Parameters<typeof getSessionFromCtx>[0];
+
+// better-auth endpoints that read or change an organization without going through tRPC.
+const SIGN_IN_GATED_AUTH_PATHS = [
+	"/organization/remove-member",
+	"/organization/cancel-invitation",
+	"/organization/create-role",
+	"/organization/update-role",
+	"/organization/delete-role",
+	"/organization/list-members",
+	"/organization/list-roles",
+	"/organization/get-role",
+	"/sso/register",
+	"/sso/update-provider",
+	"/sso/delete-provider",
+	"/sso/get-provider",
+	"/sso/request-domain-verification",
+	"/sso/verify-domain",
+];
+
+// Changing second factors from a password-only session would let someone with just the password satisfy a passkey requirement.
+const SIGN_IN_FACTOR_PATHS = [
+	"/passkey/generate-register-options",
+	"/passkey/verify-registration",
+	"/passkey/delete-passkey",
+	"/two-factor/enable",
+];
+
+type HookSession = NonNullable<Awaited<ReturnType<typeof getSessionFromCtx>>>;
+
+const resolveAuthPathOrganizationIds = async (
+	ctx: AuthHookContext,
+	current: HookSession,
+): Promise<string[]> => {
+	const body = (ctx.body ?? {}) as Record<string, unknown>;
+	const query = (ctx.query ?? {}) as Record<string, unknown>;
+	const active = current.session.activeOrganizationId ?? undefined;
+
+	if (ctx.path === "/organization/cancel-invitation") {
+		const invitationId = body.invitationId;
+		if (typeof invitationId !== "string") return [];
+		const row = await db.query.invitation.findFirst({
+			where: eq(schema.invitation.id, invitationId),
+			columns: { organizationId: true },
+		});
+		return row ? [row.organizationId] : [];
+	}
+
+	if (ctx.path === "/sso/providers") {
+		return active ? [active] : [];
+	}
+
+	if (ctx.path.startsWith("/sso/") && ctx.path !== "/sso/register") {
+		const providerId = body.providerId ?? query.providerId;
+		if (typeof providerId !== "string") return [];
+		const provider = await db.query.ssoProvider.findFirst({
+			where: eq(schema.ssoProvider.providerId, providerId),
+			columns: { organizationId: true },
+		});
+		return provider?.organizationId ? [provider.organizationId] : [];
+	}
+
+	const target = body.organizationId ?? query.organizationId ?? active;
+	return typeof target === "string" && target ? [target] : [];
+};
+
+const enforceSignInRequirementOnAuthPath = async (ctx: AuthHookContext) => {
+	const isGated =
+		SIGN_IN_GATED_AUTH_PATHS.includes(ctx.path) ||
+		ctx.path === "/sso/providers";
+	const isUnlinkPassword =
+		ctx.path === "/unlink-account" &&
+		(ctx.body as { providerId?: string } | undefined)?.providerId ===
+			"credential";
+	const isFactorChange = SIGN_IN_FACTOR_PATHS.includes(ctx.path);
+	if (!isGated && !isUnlinkPassword && !isFactorChange) return;
+
+	const current = await getSessionFromCtx(ctx);
+	if (!current) return;
+	const sessionInfo = current.session as typeof current.session & {
+		authMethod?: string | null;
+		authProviderId?: string | null;
+	};
+
+	if (isGated) {
+		const organizationIds = await resolveAuthPathOrganizationIds(ctx, current);
+		for (const organizationId of organizationIds) {
+			const block = await getSignInBlockForOrg({
+				organizationId,
+				user: current.user,
+				session: sessionInfo,
+				isApiKeyRequest: false,
+			});
+			if (block) throw new APIError("FORBIDDEN", { message: block });
+		}
+		return;
+	}
+
+	if (isUnlinkPassword) {
+		if (current.user.twoFactorEnabled) return;
+		const orgs = await getUserOrganizationsRequiring(
+			current.user.id,
+			"two_factor",
+		);
+		if (orgs.length > 0) {
+			throw new APIError("FORBIDDEN", {
+				message: `You can't remove your password while ${orgs[0]?.name} requires two-factor authentication. Enable two-factor authentication first.`,
+			});
+		}
+		return;
+	}
+
+	if (
+		!current.session.impersonatedBy &&
+		!(await canChangeSignInFactors({
+			user: current.user,
+			session: sessionInfo,
+		}))
+	) {
+		throw new APIError("FORBIDDEN", {
+			message:
+				"An organization you belong to requires passkey sign-in. Sign in again with your passkey, or with your password and authenticator code, to change your passkeys or two-factor authentication.",
+		});
+	}
+};
 
 // Only HTTP calls: server-side auth.api calls (getSession, verifyApiKey) have no request.
 const auditAuthRequest = async (ctx: AuthHookContext, outcome: unknown) => {
@@ -318,6 +450,8 @@ const createBetterAuth = () =>
 							: []),
 						...(await resolveTrustedOrigins()),
 					].filter(Boolean);
+
+					await enforceSignInRequirementOnAuthPath(ctx);
 
 					if (
 						SENSITIVE_AUTH_PATHS.includes(ctx.path) ||
@@ -627,7 +761,7 @@ const createBetterAuth = () =>
 			},
 			session: {
 				create: {
-					before: async (session) => {
+					before: async (session, context) => {
 						if (IS_CLOUD) {
 							const dbUser = await db.query.user.findFirst({
 								where: eq(schema.user.id, session.userId),
@@ -653,11 +787,33 @@ const createBetterAuth = () =>
 								organization: true,
 							},
 						});
+						const sessionUser =
+							context?.path === "/sign-in/email"
+								? await db.query.user.findFirst({
+										where: eq(schema.user.id, session.userId),
+										columns: { twoFactorEnabled: true },
+									})
+								: undefined;
+
+						const { authMethod, authProviderId } = resolveAuthMethod({
+							incoming: session as typeof session & {
+								authMethod?: string | null;
+								authProviderId?: string | null;
+							},
+							path: context?.path,
+							params: context?.params as Record<string, string> | undefined,
+							currentSession: context?.context?.session?.session as
+								| { authMethod?: string | null; authProviderId?: string | null }
+								| undefined,
+							twoFactorEnabled: sessionUser?.twoFactorEnabled,
+						});
 
 						return {
 							data: {
 								...session,
 								activeOrganizationId: member?.organization.id,
+								authMethod,
+								authProviderId,
 							},
 						};
 					},
@@ -719,6 +875,10 @@ const createBetterAuth = () =>
 		session: {
 			expiresIn: 60 * 60 * 24 * 3,
 			updateAge: 60 * 60 * 24,
+			additionalFields: {
+				authMethod: { type: "string", required: false, input: false },
+				authProviderId: { type: "string", required: false, input: false },
+			},
 		},
 		user: {
 			modelName: "user",
@@ -940,6 +1100,7 @@ const resolveRequest = async (request: IncomingMessage) => {
 					userId: apiKeyRecord.user.id,
 					activeOrganizationId: organizationId || "",
 					apiKeyId: apiKeyRecord.id,
+					signInBlock: null as SignInBlock,
 				},
 				user: {
 					id: userFromDb.id,
@@ -981,6 +1142,7 @@ const resolveRequest = async (request: IncomingMessage) => {
 		};
 	}
 
+	let signInBlock: SignInBlock = null;
 	if (session?.user) {
 		const member = await db.query.member.findFirst({
 			where: and(
@@ -1019,7 +1181,16 @@ const resolveRequest = async (request: IncomingMessage) => {
 		} else {
 			session.user.ownerId = session.user.id;
 		}
+		if (member) {
+			signInBlock = await computeSignInBlock({
+				requirement: member.organization.signInRequirement,
+				organizationId: member.organization.id,
+				user: session.user,
+				session: session.session,
+				isApiKeyRequest: false,
+			});
+		}
 	}
 
-	return session;
+	return { ...session, session: { ...session.session, signInBlock } };
 };

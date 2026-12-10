@@ -1,5 +1,5 @@
 {
-  "id": "08caf6e2-6017-465f-af8e-ac9ba64e43d0",
+  "id": "14b6e577-7530-4e5f-89e7-c9d9ac87bcc9",
   "prevId": "201919e5-9541-47f2-9a72-98a456d41ce4",
   "version": "7",
   "dialect": "postgresql",
@@ -642,6 +642,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "sign_in_requirement": {
+          "name": "sign_in_requirement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
         },
         "owner_id": {
           "name": "owner_id",
@@ -3993,13 +4000,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "excludedRepositories": {
-          "name": "excludedRepositories",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         }
       },
       "indexes": {},
@@ -8412,6 +8412,18 @@
         "sensitive_verified_at": {
           "name": "sensitive_verified_at",
           "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auth_method": {
+          "name": "auth_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auth_provider_id": {
+          "name": "auth_provider_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         }
