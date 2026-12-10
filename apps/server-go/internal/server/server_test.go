@@ -24,6 +24,7 @@ type fakeNode struct {
 	session      atomic.Value
 	sessionCalls atomic.Int32
 	lastCookie   atomic.Value
+	lastQuery    atomic.Value
 	proxied      atomic.Int32
 }
 
@@ -31,10 +32,12 @@ func newFakeNode(t *testing.T) *fakeNode {
 	f := &fakeNode{}
 	f.session.Store(`{"session":null,"user":null}`)
 	f.lastCookie.Store("")
+	f.lastQuery.Store("")
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/internal/session" {
 			f.sessionCalls.Add(1)
 			f.lastCookie.Store(r.Header.Get("Cookie"))
+			f.lastQuery.Store(r.URL.RawQuery)
 			_, _ = io.WriteString(w, f.session.Load().(string))
 			return
 		}
@@ -122,9 +125,25 @@ func TestUserGetAuthErrors(t *testing.T) {
 	}
 }
 
-// Operations that need the Cloud plan check panic at startup; every current one skips it.
-func TestCloudStartsWhenNoOperationNeedsThePlanCheck(t *testing.T) {
-	_ = newHandler(t, newFakeNode(t), nil, true)
+const loggedIn = `"session":{"id":"s","userId":"u","activeOrganizationId":"o"},"user":{"id":"u"}`
+
+func TestPermissionAndPlanAreDecidedByNode(t *testing.T) {
+	node := newFakeNode(t)
+	node.session.Store(`{` + loggedIn + `,"planAccess":true,"denied":"unauthorized to access resource \"sshKeys\""}`)
+	rec := get(newHandler(t, node, nil, false), "/api/v2/ssh-keys", nil)
+	var body struct{ Detail string }
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if rec.Code != http.StatusUnauthorized || body.Detail != `unauthorized to access resource "sshKeys"` {
+		t.Errorf("denied: %d %s", rec.Code, rec.Body)
+	}
+	if q := node.lastQuery.Load(); q != "access=1&check=sshKeys%3Aread" {
+		t.Errorf("query sent to node: %q", q)
+	}
+
+	node.session.Store(`{` + loggedIn + `,"planAccess":false}`)
+	if rec := get(newHandler(t, node, nil, true), "/api/v2/ssh-keys/for-apps", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("no plan on cloud: %d %s", rec.Code, rec.Body)
+	}
 }
 
 const seedSQL = `

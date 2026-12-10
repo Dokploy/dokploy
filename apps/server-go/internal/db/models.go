@@ -5,8 +5,53 @@
 package db
 
 import (
+	"database/sql/driver"
+	"fmt"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type RegistryType string
+
+const (
+	RegistryTypeSelfHosted RegistryType = "selfHosted"
+	RegistryTypeCloud      RegistryType = "cloud"
+)
+
+func (e *RegistryType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RegistryType(s)
+	case string:
+		*e = RegistryType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RegistryType: %T", src)
+	}
+	return nil
+}
+
+type NullRegistryType struct {
+	RegistryType RegistryType
+	Valid        bool // Valid is true if RegistryType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRegistryType) Scan(value interface{}) error {
+	if value == nil {
+		ns.RegistryType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RegistryType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRegistryType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RegistryType), nil
+}
 
 type Member struct {
 	ID                      string

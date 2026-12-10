@@ -157,6 +157,32 @@ export type OrganizationWithMembers = {
     slug: string | null;
 };
 
+export type Registry = {
+    createdAt: string;
+    imagePrefix: string | null;
+    organizationId: string;
+    registryId: string;
+    registryName: string;
+    registryType: 'selfHosted' | 'cloud';
+    registryUrl: string;
+    username: string;
+};
+
+export type SshKey = {
+    createdAt: string;
+    description: string | null;
+    lastUsedAt: string | null;
+    name: string;
+    organizationId: string;
+    publicKey: string;
+    sshKeyId: string;
+};
+
+export type SshKeyName = {
+    name: string;
+    sshKeyId: string;
+};
+
 export type UserSession = {
     session: UserSessionSessionStruct;
     user: UserSessionUserStruct;
@@ -245,6 +271,31 @@ export type OrganizationActiveResponses = {
 
 export type OrganizationActiveResponse = OrganizationActiveResponses[keyof OrganizationActiveResponses];
 
+export type RegistryAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/registries';
+};
+
+export type RegistryAllErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type RegistryAllError = RegistryAllErrors[keyof RegistryAllErrors];
+
+export type RegistryAllResponses = {
+    /**
+     * OK
+     */
+    200: Array<Registry>;
+};
+
+export type RegistryAllResponse = RegistryAllResponses[keyof RegistryAllResponses];
+
 export type SettingsIsCloudData = {
     body?: never;
     path?: never;
@@ -269,6 +320,56 @@ export type SettingsIsCloudResponses = {
 };
 
 export type SettingsIsCloudResponse = SettingsIsCloudResponses[keyof SettingsIsCloudResponses];
+
+export type SshKeyAllData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ssh-keys';
+};
+
+export type SshKeyAllErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type SshKeyAllError = SshKeyAllErrors[keyof SshKeyAllErrors];
+
+export type SshKeyAllResponses = {
+    /**
+     * OK
+     */
+    200: Array<SshKey>;
+};
+
+export type SshKeyAllResponse = SshKeyAllResponses[keyof SshKeyAllResponses];
+
+export type SshKeyAllForAppsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/ssh-keys/for-apps';
+};
+
+export type SshKeyAllForAppsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type SshKeyAllForAppsError = SshKeyAllForAppsErrors[keyof SshKeyAllForAppsErrors];
+
+export type SshKeyAllForAppsResponses = {
+    /**
+     * OK
+     */
+    200: Array<SshKeyName>;
+};
+
+export type SshKeyAllForAppsResponse = SshKeyAllForAppsResponses[keyof SshKeyAllForAppsResponses];
 
 export type UserGetData = {
     body?: never;
@@ -331,6 +432,35 @@ export type UserHasPasswordResponses = {
 };
 
 export type UserHasPasswordResponse = UserHasPasswordResponses[keyof UserHasPasswordResponses];
+
+export type UserPermissionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/user/permissions';
+};
+
+export type UserPermissionsErrors = {
+    /**
+     * Error
+     */
+    default: ErrorModel;
+};
+
+export type UserPermissionsError = UserPermissionsErrors[keyof UserPermissionsErrors];
+
+export type UserPermissionsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        [key: string]: {
+            [key: string]: boolean;
+        };
+    };
+};
+
+export type UserPermissionsResponse = UserPermissionsResponses[keyof UserPermissionsResponses];
 
 export type UserSessionData = {
     body?: never;

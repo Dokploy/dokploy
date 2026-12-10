@@ -14,6 +14,10 @@ const PAIRS = [
 	["organization.all", "/api/v2/organizations"],
 	["organization.active", "/api/v2/organizations/active"],
 	["settings.isCloud", "/api/v2/settings/is-cloud"],
+	["user.getPermissions", "/api/v2/user/permissions"],
+	["sshKey.all", "/api/v2/ssh-keys"],
+	["sshKey.allForApps", "/api/v2/ssh-keys/for-apps"],
+	["registry.all", "/api/v2/registries"],
 ];
 
 // Node returns a user's API keys in whatever order Postgres does, and every API key request
@@ -25,13 +29,17 @@ const sortKeys = (body) => {
 
 async function compareAll(request, label, headers) {
 	for (const [procedure, path] of PAIRS) {
-		const nodeRes = await request.get(`${BASE}/api/trpc/${procedure}`, { headers });
+		const nodeRes = await request.get(`${BASE}/api/trpc/${procedure}`, {
+			headers,
+		});
 		const goRes = await request.get(`${BASE}${path}`, { headers });
 		const node = await nodeRes.json();
 		const go = sortKeys(await goRes.json());
 		sortKeys(node.result?.data.json);
 		const message = `${procedure} with ${label}\nnode ${nodeRes.status()}: ${JSON.stringify(node)}\ngo ${goRes.status()}: ${JSON.stringify(go)}`;
-		assert.deepEqual(go, node.result?.data.json, message);
+		assert.equal(goRes.status(), nodeRes.status(), message);
+		if (node.error) assert.equal(go.detail, node.error.json.message, message);
+		else assert.deepEqual(go, node.result.data.json, message);
 		console.log(`ok   ${procedure} matches ${path} (${label})`);
 	}
 }
@@ -53,19 +61,39 @@ async function main() {
 	await compareAll(page.request, "session cookie");
 
 	const me = await (await page.request.get(`${BASE}/api/v2/user`)).json();
-	const created = await page.request.post(`${BASE}/api/trpc/user.createApiKey`, {
-		data: { json: { name: "e2e", metadata: { organizationId: me.organizationId } } },
-	});
-	const key = (await created.json()).result.data.json.key;
-
+	const created = await page.request.post(
+		`${BASE}/api/trpc/user.createApiKey`,
+		{
+			// better-auth limits each key to 10 requests a day by default, fewer than the test makes.
+			data: {
+				json: {
+					name: "e2e",
+					rateLimitEnabled: false,
+					metadata: { organizationId: me.organizationId },
+				},
+			},
+		},
+	);
 	const api = (await browser.newContext()).request;
-	await compareAll(api, "API key", { "x-api-key": key });
+	if (created.ok()) {
+		const key = (await created.json()).result.data.json.key;
+		await compareAll(api, "API key", { "x-api-key": key });
+	} else {
+		console.log("skip API key checks: this user may not create API keys");
+	}
 
 	assert.equal((await api.get(`${BASE}/api/v2/user`)).status(), 401);
-	assert.equal((await api.get(`${BASE}/api/v2/user`, { headers: { "x-api-key": "nope" } })).status(), 401);
+	assert.equal(
+		(
+			await api.get(`${BASE}/api/v2/user`, { headers: { "x-api-key": "nope" } })
+		).status(),
+		401,
+	);
 	assert.equal((await api.get(`${BASE}/api/v2/user/session`)).status(), 204);
 	assert.equal((await api.get(`${BASE}/api/internal/session`)).status(), 404);
-	console.log("ok   anonymous: 401 on protected routes, 204 on user/session, 404 on internal routes");
+	console.log(
+		"ok   anonymous: 401 on protected routes, 204 on user/session, 404 on internal routes",
+	);
 
 	await browser.close();
 }

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthErrors, HealthResponses, OrganizationActiveData, OrganizationActiveErrors, OrganizationActiveResponses, OrganizationAllData, OrganizationAllErrors, OrganizationAllResponses, SettingsIsCloudData, SettingsIsCloudErrors, SettingsIsCloudResponses, UserGetData, UserGetErrors, UserGetResponses, UserHasPasswordData, UserHasPasswordErrors, UserHasPasswordResponses, UserSessionData, UserSessionErrors, UserSessionResponses } from './types.gen';
+import type { HealthData, HealthErrors, HealthResponses, OrganizationActiveData, OrganizationActiveErrors, OrganizationActiveResponses, OrganizationAllData, OrganizationAllErrors, OrganizationAllResponses, RegistryAllData, RegistryAllErrors, RegistryAllResponses, SettingsIsCloudData, SettingsIsCloudErrors, SettingsIsCloudResponses, SshKeyAllData, SshKeyAllErrors, SshKeyAllForAppsData, SshKeyAllForAppsErrors, SshKeyAllForAppsResponses, SshKeyAllResponses, UserGetData, UserGetErrors, UserGetResponses, UserHasPasswordData, UserHasPasswordErrors, UserHasPasswordResponses, UserPermissionsData, UserPermissionsErrors, UserPermissionsResponses, UserSessionData, UserSessionErrors, UserSessionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -38,11 +38,32 @@ export const organizationAll = <ThrowOnError extends boolean = false>(options?: 
 export const organizationActive = <ThrowOnError extends boolean = false>(options?: Options<OrganizationActiveData, ThrowOnError>): RequestResult<OrganizationActiveResponses, OrganizationActiveErrors, ThrowOnError> => (options?.client ?? client).get<OrganizationActiveResponses, OrganizationActiveErrors, ThrowOnError>({ url: '/organizations/active', ...options });
 
 /**
+ * Registries of the active organization, without passwords
+ *
+ * Equivalent of the tRPC procedure registry.all.
+ */
+export const registryAll = <ThrowOnError extends boolean = false>(options?: Options<RegistryAllData, ThrowOnError>): RequestResult<RegistryAllResponses, RegistryAllErrors, ThrowOnError> => (options?.client ?? client).get<RegistryAllResponses, RegistryAllErrors, ThrowOnError>({ url: '/registries', ...options });
+
+/**
  * Whether this is Dokploy Cloud
  *
  * Equivalent of the tRPC procedure settings.isCloud.
  */
 export const settingsIsCloud = <ThrowOnError extends boolean = false>(options?: Options<SettingsIsCloudData, ThrowOnError>): RequestResult<SettingsIsCloudResponses, SettingsIsCloudErrors, ThrowOnError> => (options?.client ?? client).get<SettingsIsCloudResponses, SettingsIsCloudErrors, ThrowOnError>({ url: '/settings/is-cloud', ...options });
+
+/**
+ * SSH keys of the active organization, without private keys
+ *
+ * Equivalent of the tRPC procedure sshKey.all.
+ */
+export const sshKeyAll = <ThrowOnError extends boolean = false>(options?: Options<SshKeyAllData, ThrowOnError>): RequestResult<SshKeyAllResponses, SshKeyAllErrors, ThrowOnError> => (options?.client ?? client).get<SshKeyAllResponses, SshKeyAllErrors, ThrowOnError>({ url: '/ssh-keys', ...options });
+
+/**
+ * Id and name of the active organization's SSH keys
+ *
+ * Equivalent of the tRPC procedure sshKey.allForApps.
+ */
+export const sshKeyAllForApps = <ThrowOnError extends boolean = false>(options?: Options<SshKeyAllForAppsData, ThrowOnError>): RequestResult<SshKeyAllForAppsResponses, SshKeyAllForAppsErrors, ThrowOnError> => (options?.client ?? client).get<SshKeyAllForAppsResponses, SshKeyAllForAppsErrors, ThrowOnError>({ url: '/ssh-keys/for-apps', ...options });
 
 /**
  * Current user's membership in the active organization
@@ -65,6 +86,13 @@ export const userGet = <ThrowOnError extends boolean = false>(options?: Options<
  * Equivalent of the tRPC procedure user.hasPassword.
  */
 export const userHasPassword = <ThrowOnError extends boolean = false>(options?: Options<UserHasPasswordData, ThrowOnError>): RequestResult<UserHasPasswordResponses, UserHasPasswordErrors, ThrowOnError> => (options?.client ?? client).get<UserHasPasswordResponses, UserHasPasswordErrors, ThrowOnError>({ url: '/user/has-password', ...options });
+
+/**
+ * Every permission the caller has in the active organization
+ *
+ * Equivalent of the tRPC procedure user.getPermissions.
+ */
+export const userPermissions = <ThrowOnError extends boolean = false>(options?: Options<UserPermissionsData, ThrowOnError>): RequestResult<UserPermissionsResponses, UserPermissionsErrors, ThrowOnError> => (options?.client ?? client).get<UserPermissionsResponses, UserPermissionsErrors, ThrowOnError>({ url: '/user/permissions', ...options });
 
 /**
  * The caller's user and active organization ids

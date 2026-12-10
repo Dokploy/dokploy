@@ -40,6 +40,8 @@ func New(r chi.Router, queries *db.Queries, authClient *auth.Client, isCloud boo
 	a.registerUser()
 	a.registerOrganization()
 	a.registerSettings()
+	a.registerSSHKey()
+	a.registerRegistry()
 	return a.huma
 }
 
@@ -53,16 +55,24 @@ type policy struct {
 	allowWhenSignInBlocked bool
 	// The tRPC path is in PATHS_WITHOUT_PLAN, so Cloud skips the plan check.
 	withoutPlan bool
+	// withPermission(resource, action); empty for a plain protectedProcedure.
+	resource, action string
+	// Loads resolvePermissions for the handler even when no permission is checked.
+	permissions bool
 }
 
-// protected does what tRPC's protectedProcedure does: sign-in requirement, Cloud plan, then login.
+// protected does what tRPC's protectedProcedure and withPermission do, in the same order:
+// sign-in requirement, Cloud plan, login, permission.
 func (a *API) protected(p policy) func(huma.Context, func(huma.Context)) {
-	if a.isCloud && !p.withoutPlan {
-		panic("api: the Cloud plan check is not ported to Go yet")
-	}
+	needsAccess := p.resource != "" || p.permissions || (a.isCloud && !p.withoutPlan)
 	return func(ctx huma.Context, next func(huma.Context)) {
 		r, _ := humachi.Unwrap(ctx)
-		res, err := a.auth.Resolve(ctx.Context(), r)
+		check := ""
+		if p.resource != "" {
+			check = p.resource + ":" + p.action
+		}
+		res, err := a.auth.Resolve(ctx.Context(), r, needsAccess, check)
+		loggedIn := res.Session != nil && res.User != nil
 		switch {
 		case err != nil:
 			_ = huma.WriteErr(a.huma, ctx, http.StatusBadGateway, "Could not verify the session", err)
@@ -73,8 +83,12 @@ func (a *API) protected(p policy) func(huma.Context, func(huma.Context)) {
 			_ = huma.WriteErr(a.huma, ctx, http.StatusTooManyRequests, "Rate limit exceeded")
 		case res.Session != nil && res.Session.SignInBlock != nil && !p.allowWhenSignInBlocked:
 			_ = huma.WriteErr(a.huma, ctx, http.StatusForbidden, *res.Session.SignInBlock)
-		case res.Session == nil || res.User == nil:
+		case !p.withoutPlan && res.PlanAccess != nil && !*res.PlanAccess:
+			_ = huma.WriteErr(a.huma, ctx, http.StatusForbidden, "Subscribe to a plan in Settings → Billing to use Dokploy")
+		case !loggedIn:
 			_ = huma.WriteErr(a.huma, ctx, http.StatusUnauthorized, "Unauthorized")
+		case res.Denied != nil:
+			_ = huma.WriteErr(a.huma, ctx, http.StatusUnauthorized, *res.Denied)
 		default:
 			next(huma.WithContext(ctx, auth.WithResult(ctx.Context(), res)))
 		}
@@ -84,7 +98,7 @@ func (a *API) protected(p policy) func(huma.Context, func(huma.Context)) {
 // public does what tRPC's publicProcedure does: the session is looked up but not required.
 func (a *API) public(ctx huma.Context, next func(huma.Context)) {
 	r, _ := humachi.Unwrap(ctx)
-	res, err := a.auth.Resolve(ctx.Context(), r)
+	res, err := a.auth.Resolve(ctx.Context(), r, false, "")
 	if err != nil {
 		_ = huma.WriteErr(a.huma, ctx, http.StatusBadGateway, "Could not verify the session", err)
 		return

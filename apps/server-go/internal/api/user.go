@@ -97,6 +97,27 @@ func (a *API) registerUser() {
 		}
 		return &BoolOutput{Body: password.Valid && password.String != ""}, nil
 	})
+
+	huma.Register(a.huma, huma.Operation{
+		OperationID: "user-permissions",
+		Method:      http.MethodGet,
+		Path:        "/user/permissions",
+		Summary:     "Every permission the caller has in the active organization",
+		Description: "Equivalent of the tRPC procedure user.getPermissions.",
+		Tags:        []string{"user"},
+		Middlewares: huma.Middlewares{a.protected(policy{allowWhenSignInBlocked: true, withoutPlan: true, permissions: true})},
+	}, func(ctx context.Context, _ *struct{}) (*PermissionsOutput, error) {
+		perms := auth.FromContext(ctx).Permissions
+		// Node's resolvePermissions throws UNAUTHORIZED when the caller is not a member.
+		if perms == nil {
+			return nil, huma.Error401Unauthorized("Permission denied")
+		}
+		return &PermissionsOutput{Body: perms}, nil
+	})
+}
+
+type PermissionsOutput struct {
+	Body map[string]map[string]bool
 }
 
 type UserSession struct {

@@ -3,8 +3,8 @@
 import { queryOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { health, type Options, organizationActive, organizationAll, settingsIsCloud, userGet, userHasPassword, userSession } from '../sdk.gen';
-import type { HealthData, HealthError, HealthResponse, OrganizationActiveData, OrganizationActiveError, OrganizationActiveResponse, OrganizationAllData, OrganizationAllError, OrganizationAllResponse, SettingsIsCloudData, SettingsIsCloudError, SettingsIsCloudResponse, UserGetData, UserGetError, UserGetResponse, UserHasPasswordData, UserHasPasswordError, UserHasPasswordResponse, UserSessionData, UserSessionError, UserSessionResponse } from '../types.gen';
+import { health, type Options, organizationActive, organizationAll, registryAll, settingsIsCloud, sshKeyAll, sshKeyAllForApps, userGet, userHasPassword, userPermissions, userSession } from '../sdk.gen';
+import type { HealthData, HealthError, HealthResponse, OrganizationActiveData, OrganizationActiveError, OrganizationActiveResponse, OrganizationAllData, OrganizationAllError, OrganizationAllResponse, RegistryAllData, RegistryAllError, RegistryAllResponse, SettingsIsCloudData, SettingsIsCloudError, SettingsIsCloudResponse, SshKeyAllData, SshKeyAllError, SshKeyAllForAppsData, SshKeyAllForAppsError, SshKeyAllForAppsResponse, SshKeyAllResponse, UserGetData, UserGetError, UserGetResponse, UserHasPasswordData, UserHasPasswordError, UserHasPasswordResponse, UserPermissionsData, UserPermissionsError, UserPermissionsResponse, UserSessionData, UserSessionError, UserSessionResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -97,6 +97,26 @@ export const organizationActiveOptions = (options?: Options<OrganizationActiveDa
     queryKey: organizationActiveQueryKey(options)
 });
 
+export const registryAllQueryKey = (options?: Options<RegistryAllData>) => createQueryKey('registryAll', options);
+
+/**
+ * Registries of the active organization, without passwords
+ *
+ * Equivalent of the tRPC procedure registry.all.
+ */
+export const registryAllOptions = (options?: Options<RegistryAllData>) => queryOptions<RegistryAllResponse, RegistryAllError, RegistryAllResponse, ReturnType<typeof registryAllQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await registryAll({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: registryAllQueryKey(options)
+});
+
 export const settingsIsCloudQueryKey = (options?: Options<SettingsIsCloudData>) => createQueryKey('settingsIsCloud', options);
 
 /**
@@ -115,6 +135,46 @@ export const settingsIsCloudOptions = (options?: Options<SettingsIsCloudData>) =
         return data;
     },
     queryKey: settingsIsCloudQueryKey(options)
+});
+
+export const sshKeyAllQueryKey = (options?: Options<SshKeyAllData>) => createQueryKey('sshKeyAll', options);
+
+/**
+ * SSH keys of the active organization, without private keys
+ *
+ * Equivalent of the tRPC procedure sshKey.all.
+ */
+export const sshKeyAllOptions = (options?: Options<SshKeyAllData>) => queryOptions<SshKeyAllResponse, SshKeyAllError, SshKeyAllResponse, ReturnType<typeof sshKeyAllQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await sshKeyAll({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: sshKeyAllQueryKey(options)
+});
+
+export const sshKeyAllForAppsQueryKey = (options?: Options<SshKeyAllForAppsData>) => createQueryKey('sshKeyAllForApps', options);
+
+/**
+ * Id and name of the active organization's SSH keys
+ *
+ * Equivalent of the tRPC procedure sshKey.allForApps.
+ */
+export const sshKeyAllForAppsOptions = (options?: Options<SshKeyAllForAppsData>) => queryOptions<SshKeyAllForAppsResponse, SshKeyAllForAppsError, SshKeyAllForAppsResponse, ReturnType<typeof sshKeyAllForAppsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await sshKeyAllForApps({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: sshKeyAllForAppsQueryKey(options)
 });
 
 export const userGetQueryKey = (options?: Options<UserGetData>) => createQueryKey('userGet', options);
@@ -155,6 +215,26 @@ export const userHasPasswordOptions = (options?: Options<UserHasPasswordData>) =
         return data;
     },
     queryKey: userHasPasswordQueryKey(options)
+});
+
+export const userPermissionsQueryKey = (options?: Options<UserPermissionsData>) => createQueryKey('userPermissions', options);
+
+/**
+ * Every permission the caller has in the active organization
+ *
+ * Equivalent of the tRPC procedure user.getPermissions.
+ */
+export const userPermissionsOptions = (options?: Options<UserPermissionsData>) => queryOptions<UserPermissionsResponse, UserPermissionsError, UserPermissionsResponse, ReturnType<typeof userPermissionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await userPermissions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: userPermissionsQueryKey(options)
 });
 
 export const userSessionQueryKey = (options?: Options<UserSessionData>) => createQueryKey('userSession', options);

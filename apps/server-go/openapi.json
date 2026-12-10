@@ -1,0 +1,1161 @@
+{
+  "components": {
+    "schemas": {
+      "APIKey": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prefix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "enabled",
+          "expiresAt",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "CurrentMember": {
+        "additionalProperties": false,
+        "properties": {
+          "accessedEnvironments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedGitProviders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedProjects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedServers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "canAccessToAPI": {
+            "type": "boolean"
+          },
+          "canAccessToDocker": {
+            "type": "boolean"
+          },
+          "canAccessToGitProviders": {
+            "type": "boolean"
+          },
+          "canAccessToSSHKeys": {
+            "type": "boolean"
+          },
+          "canAccessToTraefikFiles": {
+            "type": "boolean"
+          },
+          "canCreateEnvironments": {
+            "type": "boolean"
+          },
+          "canCreateProjects": {
+            "type": "boolean"
+          },
+          "canCreateServices": {
+            "type": "boolean"
+          },
+          "canDeleteEnvironments": {
+            "type": "boolean"
+          },
+          "canDeleteProjects": {
+            "type": "boolean"
+          },
+          "canDeleteServices": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "isInstanceOwner": {
+            "type": "boolean"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "signInBlock": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/MemberUser"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user",
+          "isInstanceOwner",
+          "signInBlock",
+          "id",
+          "organizationId",
+          "userId",
+          "role",
+          "createdAt",
+          "teamId",
+          "isDefault",
+          "canCreateProjects",
+          "canAccessToSSHKeys",
+          "canCreateServices",
+          "canDeleteProjects",
+          "canDeleteServices",
+          "canAccessToDocker",
+          "canAccessToAPI",
+          "canAccessToGitProviders",
+          "canAccessToTraefikFiles",
+          "canDeleteEnvironments",
+          "canCreateEnvironments",
+          "accessedProjects",
+          "accessedEnvironments",
+          "accessedServices",
+          "accessedGitProviders",
+          "accessedServers"
+        ],
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "description": "Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id'",
+            "type": "string"
+          },
+          "message": {
+            "description": "Error message text",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value at the given location"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorModel": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "A human-readable explanation specific to this occurrence of the problem.",
+            "examples": [
+              "Property foo is required but is missing."
+            ],
+            "type": "string"
+          },
+          "errors": {
+            "description": "Optional list of individual error details",
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array"
+          },
+          "instance": {
+            "description": "A URI reference that identifies the specific occurrence of the problem.",
+            "examples": [
+              "https://example.com/error-log/abc123"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code",
+            "examples": [
+              400
+            ],
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "A short, human-readable summary of the problem type. This value should not change between occurrences of the error.",
+            "examples": [
+              "Bad Request"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "default": "about:blank",
+            "description": "A URI reference to human-readable documentation for the error.",
+            "examples": [
+              "https://example.com/errors/example"
+            ],
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HealthOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "Member": {
+        "additionalProperties": false,
+        "properties": {
+          "accessedEnvironments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedGitProviders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedProjects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedServers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "accessedServices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "canAccessToAPI": {
+            "type": "boolean"
+          },
+          "canAccessToDocker": {
+            "type": "boolean"
+          },
+          "canAccessToGitProviders": {
+            "type": "boolean"
+          },
+          "canAccessToSSHKeys": {
+            "type": "boolean"
+          },
+          "canAccessToTraefikFiles": {
+            "type": "boolean"
+          },
+          "canCreateEnvironments": {
+            "type": "boolean"
+          },
+          "canCreateProjects": {
+            "type": "boolean"
+          },
+          "canCreateServices": {
+            "type": "boolean"
+          },
+          "canDeleteEnvironments": {
+            "type": "boolean"
+          },
+          "canDeleteProjects": {
+            "type": "boolean"
+          },
+          "canDeleteServices": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "role",
+          "createdAt",
+          "teamId",
+          "isDefault",
+          "canCreateProjects",
+          "canAccessToSSHKeys",
+          "canCreateServices",
+          "canDeleteProjects",
+          "canDeleteServices",
+          "canAccessToDocker",
+          "canAccessToAPI",
+          "canAccessToGitProviders",
+          "canAccessToTraefikFiles",
+          "canDeleteEnvironments",
+          "canCreateEnvironments",
+          "accessedProjects",
+          "accessedEnvironments",
+          "accessedServices",
+          "accessedGitProviders",
+          "accessedServers"
+        ],
+        "type": "object"
+      },
+      "MemberUser": {
+        "additionalProperties": false,
+        "properties": {
+          "allowImpersonation": {
+            "type": "boolean"
+          },
+          "apiKeys": {
+            "items": {
+              "$ref": "#/components/schemas/APIKey"
+            },
+            "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isEnterpriseCloud": {
+            "type": "boolean"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "sendInvoiceNotifications": {
+            "type": "boolean"
+          },
+          "serversQuantity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "stripeCustomerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stripeSubscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "twoFactorEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "image",
+          "allowImpersonation",
+          "twoFactorEnabled",
+          "stripeCustomerId",
+          "stripeSubscriptionId",
+          "serversQuantity",
+          "isEnterpriseCloud",
+          "sendInvoiceNotifications",
+          "apiKeys"
+        ],
+        "type": "object"
+      },
+      "Organization": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "defaultRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "requireSensitiveActionVerification": {
+            "type": "boolean"
+          },
+          "signInRequirement": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "logo",
+          "createdAt",
+          "metadata",
+          "defaultRole",
+          "requireSensitiveActionVerification",
+          "signInRequirement",
+          "ownerId"
+        ],
+        "type": "object"
+      },
+      "OrganizationWithMembers": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "defaultRole": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "logo": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/Member"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "requireSensitiveActionVerification": {
+            "type": "boolean"
+          },
+          "signInRequirement": {
+            "type": "string"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "members",
+          "id",
+          "name",
+          "slug",
+          "logo",
+          "createdAt",
+          "metadata",
+          "defaultRole",
+          "requireSensitiveActionVerification",
+          "signInRequirement",
+          "ownerId"
+        ],
+        "type": "object"
+      },
+      "Registry": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "imagePrefix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "registryId": {
+            "type": "string"
+          },
+          "registryName": {
+            "type": "string"
+          },
+          "registryType": {
+            "enum": [
+              "selfHosted",
+              "cloud"
+            ],
+            "type": "string"
+          },
+          "registryUrl": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registryId",
+          "registryName",
+          "imagePrefix",
+          "username",
+          "registryUrl",
+          "createdAt",
+          "registryType",
+          "organizationId"
+        ],
+        "type": "object"
+      },
+      "SSHKey": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastUsedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "sshKeyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sshKeyId",
+          "publicKey",
+          "name",
+          "description",
+          "createdAt",
+          "lastUsedAt",
+          "organizationId"
+        ],
+        "type": "object"
+      },
+      "SSHKeyName": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sshKeyId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sshKeyId",
+          "name"
+        ],
+        "type": "object"
+      },
+      "UserSession": {
+        "additionalProperties": false,
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/UserSessionSessionStruct"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSessionUserStruct"
+          }
+        },
+        "required": [
+          "user",
+          "session"
+        ],
+        "type": "object"
+      },
+      "UserSessionSessionStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "activeOrganizationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "activeOrganizationId"
+        ],
+        "type": "object"
+      },
+      "UserSessionUserStruct": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "in": "header",
+        "name": "x-api-key",
+        "type": "apiKey"
+      },
+      "session": {
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "Dokploy API",
+    "version": "2.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Health check of the Go server",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/organizations": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure organization.all.",
+        "operationId": "organization-all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationWithMembers"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Organizations the caller belongs to",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/organizations/active": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure organization.active. Answers 404 where tRPC returns null.",
+        "operationId": "organization-active",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "The caller's active organization",
+        "tags": [
+          "organization"
+        ]
+      }
+    },
+    "/registries": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure registry.all.",
+        "operationId": "registry-all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Registry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Registries of the active organization, without passwords",
+        "tags": [
+          "registry"
+        ]
+      }
+    },
+    "/settings/is-cloud": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure settings.isCloud.",
+        "operationId": "settings-is-cloud",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Whether this is Dokploy Cloud",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/ssh-keys": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure sshKey.all.",
+        "operationId": "ssh-key-all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SSHKey"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "SSH keys of the active organization, without private keys",
+        "tags": [
+          "ssh-key"
+        ]
+      }
+    },
+    "/ssh-keys/for-apps": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure sshKey.allForApps.",
+        "operationId": "ssh-key-all-for-apps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SSHKeyName"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Id and name of the active organization's SSH keys",
+        "tags": [
+          "ssh-key"
+        ]
+      }
+    },
+    "/user": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure user.get. Answers 404 when the caller is not a member of the active organization, where tRPC returns undefined.",
+        "operationId": "user-get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentMember"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiKey": []
+          }
+        ],
+        "summary": "Current user's membership in the active organization",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/user/has-password": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure user.hasPassword.",
+        "operationId": "user-has-password",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Whether the caller can sign in with a password",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/user/permissions": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure user.getPermissions.",
+        "operationId": "user-permissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "boolean"
+                    },
+                    "type": "object"
+                  },
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Every permission the caller has in the active organization",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/user/session": {
+      "get": {
+        "description": "Equivalent of the tRPC procedure user.session. Answers 204 where tRPC returns null.",
+        "operationId": "user-session",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSession"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "The caller's user and active organization ids",
+        "tags": [
+          "user"
+        ]
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/api/v2"
+    }
+  ]
+}

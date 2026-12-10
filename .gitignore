@@ -14,6 +14,7 @@ node_modules
 .env.production.local
 
 openapi.json
+!apps/server-go/openapi.json
 
 # Testing
 coverage

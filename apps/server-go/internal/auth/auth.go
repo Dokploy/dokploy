@@ -29,6 +29,12 @@ type Result struct {
 	RateLimited *struct {
 		RetryAfterSeconds *int `json:"retryAfterSeconds"`
 	} `json:"rateLimited"`
+
+	// Only filled when Resolve is asked for access: resolvePermissions and the Cloud plan check.
+	Permissions map[string]map[string]bool `json:"permissions"`
+	PlanAccess  *bool                      `json:"planAccess"`
+	// Set when Resolve is given a check that withPermission would reject: the rejection message.
+	Denied *string `json:"denied"`
 }
 
 type Client struct {
@@ -43,8 +49,14 @@ func NewClient(node *url.URL) *Client {
 	}
 }
 
-func (c *Client) Resolve(ctx context.Context, in *http.Request) (Result, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url, nil)
+// Resolve asks Node for the caller's session. With withAccess it also gets permissions and the plan
+// check; check ("resource:action") additionally runs Node's checkPermission.
+func (c *Client) Resolve(ctx context.Context, in *http.Request, withAccess bool, check string) (Result, error) {
+	u := c.url
+	if withAccess {
+		u += "?access=1&check=" + url.QueryEscape(check)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return Result{}, err
 	}
