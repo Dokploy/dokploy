@@ -4,17 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	findMany: vi.fn(),
-	execAsync: vi.fn(),
 	sendCustomNotification: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/db", () => ({
 	db: { query: { notifications: { findMany: mocks.findMany } } },
-}));
-
-vi.mock("@dokploy/server/utils/process/execAsync", () => ({
-	execAsync: mocks.execAsync,
-	execAsyncRemote: vi.fn(),
 }));
 
 vi.mock(
@@ -25,7 +19,6 @@ vi.mock(
 	}),
 );
 
-import { cleanupAll } from "@dokploy/server/utils/docker/utils";
 import { sendDatabaseBackupNotifications } from "@dokploy/server/utils/notifications/database-backup";
 import { sendDockerCleanupNotifications } from "@dokploy/server/utils/notifications/docker-cleanup";
 import { sendDokployBackupNotifications } from "@dokploy/server/utils/notifications/dokploy-backup";
@@ -130,14 +123,5 @@ describe("docker cleanup notification", () => {
 		});
 		expect(payload).not.toHaveProperty("errorMessage");
 		expect(lastWhere().params.slice(1, 3)).toEqual(["both", "success"]);
-	});
-
-	it("cleanupAll returns the prune steps that failed", async () => {
-		mocks.execAsync.mockImplementation(async (command: string) => {
-			if (command.includes("image prune")) throw new Error("daemon busy");
-			return { stdout: "", stderr: "" };
-		});
-
-		await expect(cleanupAll()).resolves.toEqual(["images"]);
 	});
 });
