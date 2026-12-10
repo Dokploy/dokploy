@@ -16,6 +16,11 @@ answers 404 to `/api/internal/*` from outside, and Node only answers it over loo
 
 ## Running
 
+In the Docker image, set `DOKPLOY_GO_SERVER=true` on the dokploy service: `start.sh` then runs Node
+on `127.0.0.1:3001` and Go on `:3000`. Without it the image runs Node alone, as before.
+
+Locally:
+
 ```sh
 # Node on an internal port
 PORT=3001 pnpm --filter=dokploy dev
@@ -39,7 +44,7 @@ API docs: `/api/v2/docs`. Spec: `/api/v2/openapi.json` (also committed as `opena
 1. Write the SQL in `internal/db/queries/*.sql` and run `sqlc generate`.
 2. Register the operation in `internal/api`, with `a.protected(procedurePolicy{...})` mirroring the
    tRPC procedure's middleware (sign-in requirement allowlist, Cloud plan check).
-3. Add the tRPC/Go pair to `scripts/parity.py` and compare both against a running stack.
+3. Add a Node vs Go comparison to `e2e/smoke.cjs` and run it against a running stack.
 4. Regenerate the typed frontend client: `pnpm --filter=dokploy generate:api-v2`
    (writes `apps/dokploy/src/lib/api-v2`, with TanStack Query options).
 
@@ -51,5 +56,5 @@ when migrations change. Drizzle remains the owner of the schema.
 ```sh
 go test ./...                                                     # unit tests
 DOKPLOY_TEST_DATABASE_URL=postgres://... go test ./...            # plus Postgres tests (disposable, migrated DB)
-python3 scripts/parity.py http://localhost:3000 --cookie-jar jar  # Node vs Go on a running stack
+E2E_EMAIL=... E2E_PASSWORD=... node e2e/smoke.cjs                  # Playwright: log in through Go, compare with Node
 ```

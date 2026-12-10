@@ -36,7 +36,7 @@ func New(opts Options) http.Handler {
 
 	r.Route(api.Prefix, func(r chi.Router) {
 		r.Use(withSecurityHeaders)
-		api.Mount(r, opts.Queries, auth.NewClient(opts.NodeUpstream), opts.IsCloud)
+		api.New(r, opts.Queries, auth.NewClient(opts.NodeUpstream), opts.IsCloud)
 	})
 	// Node's session endpoint answers for whoever reaches it; only Go may call it.
 	r.Handle("/api/internal/*", withSecurityHeaders(http.NotFoundHandler()))

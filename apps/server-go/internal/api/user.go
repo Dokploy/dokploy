@@ -81,13 +81,13 @@ func (a *API) registerUser() {
 		Description: "Equivalent of the tRPC procedure user.get. Answers 404 when the caller is not a member of the active organization, where tRPC returns undefined.",
 		Tags:        []string{"user"},
 		Security:    []map[string][]string{{"session": {}}, {"apiKey": {}}},
-		Middlewares: huma.Middlewares{a.protected(procedurePolicy{allowWhenSignInBlocked: true, withoutPlan: true})},
+		Middlewares: huma.Middlewares{a.protected(policy{allowWhenSignInBlocked: true, withoutPlan: true})},
 		Errors:      []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusTooManyRequests},
 	}, a.getUser)
 }
 
 func (a *API) getUser(ctx context.Context, _ *struct{}) (*GetUserOutput, error) {
-	session, _ := auth.FromContext(ctx)
+	session := auth.FromContext(ctx)
 	userID := session.User.ID
 
 	row, err := a.queries.GetMemberWithUser(ctx, db.GetMemberWithUserParams{
@@ -107,14 +107,13 @@ func (a *API) getUser(ctx context.Context, _ *struct{}) (*GetUserOutput, error) 
 	}
 	apiKeys := make([]APIKey, 0, len(keys))
 	for _, k := range keys {
-		created := timestampPtr(k.CreatedAt)
 		apiKeys = append(apiKeys, APIKey{
 			ID:        k.ID,
 			Name:      textPtr(k.Name),
 			Prefix:    textPtr(k.Prefix),
 			Enabled:   boolPtr(k.Enabled),
 			ExpiresAt: timestampPtr(k.ExpiresAt),
-			CreatedAt: *created,
+			CreatedAt: Timestamp(k.CreatedAt.Time),
 		})
 	}
 

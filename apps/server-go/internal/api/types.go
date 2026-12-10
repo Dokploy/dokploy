@@ -8,8 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Timestamp serializes like JavaScript's Date.toISOString (millisecond precision, UTC), which is
-// what the Node API returns for the same columns.
+// Timestamp prints like JavaScript's Date.toISOString(), which is what Node returns.
 type Timestamp time.Time
 
 func (t Timestamp) MarshalJSON() ([]byte, error) {
@@ -20,13 +19,12 @@ func (Timestamp) Schema(huma.Registry) *huma.Schema {
 	return &huma.Schema{Type: huma.TypeString, Format: "date-time"}
 }
 
-// Drizzle reads "timestamp without time zone" columns as UTC; pgx returns them with no location.
+// pgx reads "timestamp without time zone" as UTC, the same way drizzle does.
 func timestampPtr(ts pgtype.Timestamp) *Timestamp {
 	if !ts.Valid {
 		return nil
 	}
-	t := Timestamp(time.Date(ts.Time.Year(), ts.Time.Month(), ts.Time.Day(), ts.Time.Hour(),
-		ts.Time.Minute(), ts.Time.Second(), ts.Time.Nanosecond(), time.UTC))
+	t := Timestamp(ts.Time)
 	return &t
 }
 

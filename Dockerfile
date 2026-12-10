@@ -23,6 +23,13 @@ RUN cd /prod/app/node_modules/.pnpm && rm -rf \
     next@* @next+* prisma@* @prisma+* effect@* typescript@* @typescript+* \
     @electric-sql+pglite@* better-sqlite3@* sharp@* @img+* rolldown@* @rolldown+* drizzle-kit@*
 
+FROM golang:1.26-bookworm AS go-build
+WORKDIR /src
+COPY apps/server-go/go.mod apps/server-go/go.sum ./
+RUN go mod download
+COPY apps/server-go/ ./
+RUN CGO_ENABLED=0 go build -o /dokploy-go ./cmd/server
+
 FROM base AS dokploy
 WORKDIR /app
 ENV NODE_ENV=production
@@ -56,6 +63,8 @@ COPY --from=build /usr/src/app/apps/dokploy/dist ./dist
 COPY --from=build /usr/src/app/apps/dokploy/dist-server ./dist-server
 COPY --from=build /usr/src/app/apps/dokploy/drizzle ./drizzle
 COPY apps/dokploy/.env.production.example ./.env
+COPY --from=go-build /dokploy-go ./dokploy-go
+COPY apps/dokploy/docker/start.sh ./start.sh
 
 EXPOSE 3000
 
@@ -63,6 +72,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
   CMD curl -fs http://localhost:3000/api/trpc/settings.health || exit 1
 
 # tini reaps HEALTHCHECK child processes that Node (as PID 1) leaves defunct.
-ENTRYPOINT ["/usr/bin/tini", "--"]
+# -g sends SIGTERM to Node and Go too when start.sh runs both (DOKPLOY_GO_SERVER=true).
+ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 
-CMD ["sh", "-c", "node -r dotenv/config dist-server/wait-for-postgres.mjs && node -r dotenv/config dist-server/migration.mjs && exec node dist-server/server.mjs"]
+CMD ["./start.sh"]
