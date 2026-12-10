@@ -113,10 +113,22 @@ export const OvhIcon = ({ className }: Props) => (
 	</svg>
 );
 
+export const HostingerIcon = ({ className }: Props) => (
+	<svg
+		viewBox="0 0 24 24"
+		fill="currentColor"
+		xmlns="http://www.w3.org/2000/svg"
+		className={className}
+	>
+		<path d="M10.999 1.002 1.006 6.496v11.01l9.993 5.492 9.992-5.492V6.496L10.999 1.002Zm0 2.31 7.68 4.22v8.936l-7.68 4.22-7.68-4.22V7.532l7.68-4.22Zm-4.17 5.53v6.316l4.17 2.291 4.17-2.291V8.842l-4.17-2.292-4.17 2.292Z" />
+	</svg>
+);
+
 export const dnsProviderIcons = {
 	cloudflare: CloudflareIcon,
 	route53: Route53Icon,
 	porkbun: PorkbunIcon,
 	infomaniak: InfomaniakIcon,
 	ovh: OvhIcon,
+	hostinger: HostingerIcon,
 } as const;
