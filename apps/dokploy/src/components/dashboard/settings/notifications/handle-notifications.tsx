@@ -947,13 +947,17 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			| "dokployBackupOn"
 			| "volumeBackupOn"
 			| "dockerCleanupOn",
+		label: string,
 	) => (
 		<FormField
 			control={form.control}
 			name={name}
 			render={({ field }) => (
 				<Select value={field.value ?? "both"} onValueChange={field.onChange}>
-					<SelectTrigger className="mt-2 w-[180px]">
+					<SelectTrigger
+						aria-label={`${label} notifications`}
+						className="mt-2 w-[180px]"
+					>
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -2011,7 +2015,11 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a database backup is created.
 												</FormDescription>
-												{field.value && renderTriggerSelect("databaseBackupOn")}
+												{field.value &&
+													renderTriggerSelect(
+														"databaseBackupOn",
+														"Database Backup",
+													)}
 											</div>
 											<FormControl>
 												<Switch
@@ -2033,7 +2041,11 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a Dokploy backup is created.
 												</FormDescription>
-												{field.value && renderTriggerSelect("dokployBackupOn")}
+												{field.value &&
+													renderTriggerSelect(
+														"dokployBackupOn",
+														"Dokploy Backup",
+													)}
 											</div>
 											<FormControl>
 												<Switch
@@ -2055,7 +2067,11 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when a volume backup is created.
 												</FormDescription>
-												{field.value && renderTriggerSelect("volumeBackupOn")}
+												{field.value &&
+													renderTriggerSelect(
+														"volumeBackupOn",
+														"Volume Backup",
+													)}
 											</div>
 											<FormControl>
 												<Switch
@@ -2077,7 +2093,11 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 												<FormDescription>
 													Trigger the action when Docker cleanup is performed.
 												</FormDescription>
-												{field.value && renderTriggerSelect("dockerCleanupOn")}
+												{field.value &&
+													renderTriggerSelect(
+														"dockerCleanupOn",
+														"Docker Cleanup",
+													)}
 											</div>
 											<FormControl>
 												<Switch
