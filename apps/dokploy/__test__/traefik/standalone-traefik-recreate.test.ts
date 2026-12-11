@@ -257,7 +257,13 @@ describe("initializeStandaloneTraefik", () => {
 		expect(fake.createdWith()).toMatchObject({
 			name: "dokploy-traefik-next",
 			Image: `traefik:v${TRAEFIK_VERSION}`,
-			HostConfig: { PortBindings: { "8080/tcp": [{ HostPort: "8080" }] } },
+			HostConfig: {
+				PortBindings: { "8080/tcp": [{ HostPort: "8080" }] },
+				LogConfig: {
+					Type: "json-file",
+					Config: { "max-size": "50m", "max-file": "3" },
+				},
+			},
 		});
 	});
 

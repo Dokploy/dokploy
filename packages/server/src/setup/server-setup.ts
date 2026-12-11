@@ -786,6 +786,8 @@ export const createTraefikInstance = () => {
 			$SUDO_CMD docker run -d \
 				--name dokploy-traefik \
 				--restart always \
+				--log-opt max-size=50m \
+				--log-opt max-file=3 \
 				-v /etc/dokploy/traefik/traefik.yml:/etc/traefik/traefik.yml \
 				-v /etc/dokploy/traefik/dynamic:/etc/dokploy/traefik/dynamic \
 				-v /var/run/docker.sock:/var/run/docker.sock \
