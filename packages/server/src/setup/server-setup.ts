@@ -802,25 +802,35 @@ export const createTraefikInstance = () => {
 	return command;
 };
 
-// Docker can start dokploy-traefik at boot before swarm has created
-// dokploy-network; that start fails once and is never retried (#5960).
 export const enableTraefikBootStart = () => `
 	if [ -d /run/systemd/system ]; then
 		$SUDO_CMD tee /etc/systemd/system/dokploy-traefik.service > /dev/null <<'EOF'
 [Unit]
-Description=Start dokploy-traefik once the swarm network exists
+Description=Start dokploy-traefik when Docker failed to start it
 After=docker.service
-Requires=docker.service
+Requisite=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'for i in $$(seq 1 90); do if docker network inspect dokploy-network >/dev/null 2>&1; then docker start dokploy-traefik >/dev/null 2>&1 && exit 0; fi; sleep 2; done; exit 1'
+ExecStart=/bin/sh -c 'for i in $$(seq 1 90); do [ -z "$$(docker inspect -f "{{.State.Error}}" dokploy-traefik 2>/dev/null)" ] && exit 0; docker start dokploy-traefik >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
 
 [Install]
 WantedBy=multi-user.target
 EOF
+		$SUDO_CMD tee /etc/systemd/system/dokploy-traefik.timer > /dev/null <<'EOF'
+[Unit]
+Description=Check dokploy-traefik every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+EOF
 		$SUDO_CMD systemctl daemon-reload
 		$SUDO_CMD systemctl enable dokploy-traefik.service > /dev/null 2>&1
+		$SUDO_CMD systemctl enable --now dokploy-traefik.timer > /dev/null 2>&1
 		echo "Traefik start at boot enabled ✅"
 	else
 		echo "Traefik start at boot skipped, systemd not found"
