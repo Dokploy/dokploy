@@ -39,6 +39,7 @@ import { checkServicePermissionAndAccess } from "@dokploy/server/services/permis
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
 	getS3Credentials,
+	isOtherServiceFolder,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import {
@@ -658,24 +659,38 @@ export const backupRouter = createTRPCRouter({
 			const queue: string[] = [];
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
-			const assertBackupFileInService = (
-				backups: { appName: string }[],
+			const assertBackupFileInService = async (
+				backups: {
+					appName: string;
+					prefix: string;
+					customName: string | null;
+				}[],
 				...folders: string[]
 			) => {
 				const name = input.backupFile.split("/").at(-1) ?? "";
-				if (
-					input.backupFile.split("/").includes("..") ||
-					// new files start with their backup's appName, older ones sit in <service>/
-					!(
-						backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+				const dir = input.backupFile.slice(
+					0,
+					input.backupFile.length - name.length,
+				);
+				const belongsToService =
+					backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+					folders.some(
+						(folder) =>
+							dir === `${folder}/` ||
+							backups.some(
+								(b) => dir === `${normalizeS3Path(b.prefix)}${folder}/`,
+							),
+					) ||
+					((!name.startsWith("backup-") ||
+						backups.some(
+							(b) => b.customName && name.startsWith(`${b.customName}-`),
+						)) &&
 						folders.some(
 							(folder) =>
-								input.backupFile.startsWith(`${folder}/`) &&
-								(input.backupFile === `${folder}/${name}` ||
-									!name.startsWith("backup-")),
-						)
-					)
-				) {
+								dir.startsWith(`${folder}/`) || dir.endsWith(`/${folder}/`),
+						) &&
+						!(await isOtherServiceFolder(dir, folders)));
+				if (input.backupFile.split("/").includes("..") || !belongsToService) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "Backup file does not belong to this service",
@@ -686,23 +701,23 @@ export const backupRouter = createTRPCRouter({
 				if (input.backupType === "database") {
 					if (input.databaseType === "postgres") {
 						const postgres = await findPostgresById(input.databaseId);
-						assertBackupFileInService(postgres.backups, postgres.appName);
+						await assertBackupFileInService(postgres.backups, postgres.appName);
 						await restorePostgresBackup(postgres, destination, input, onLog);
 					} else if (input.databaseType === "mysql") {
 						const mysql = await findMySqlById(input.databaseId);
-						assertBackupFileInService(mysql.backups, mysql.appName);
+						await assertBackupFileInService(mysql.backups, mysql.appName);
 						await restoreMySqlBackup(mysql, destination, input, onLog);
 					} else if (input.databaseType === "mariadb") {
 						const mariadb = await findMariadbById(input.databaseId);
-						assertBackupFileInService(mariadb.backups, mariadb.appName);
+						await assertBackupFileInService(mariadb.backups, mariadb.appName);
 						await restoreMariadbBackup(mariadb, destination, input, onLog);
 					} else if (input.databaseType === "mongo") {
 						const mongo = await findMongoById(input.databaseId);
-						assertBackupFileInService(mongo.backups, mongo.appName);
+						await assertBackupFileInService(mongo.backups, mongo.appName);
 						await restoreMongoBackup(mongo, destination, input, onLog);
 					} else if (input.databaseType === "libsql") {
 						const libsql = await findLibsqlById(input.databaseId);
-						assertBackupFileInService(libsql.backups, libsql.appName);
+						await assertBackupFileInService(libsql.backups, libsql.appName);
 						await restoreLibsqlBackup(libsql, destination, input, onLog);
 					} else if (input.databaseType === "web-server") {
 						await restoreWebServerBackup(destination, input.backupFile, onLog);
@@ -710,7 +725,7 @@ export const backupRouter = createTRPCRouter({
 				} else if (input.backupType === "compose") {
 					const compose = await findComposeById(input.databaseId);
 					const serviceName = input.metadata?.serviceName;
-					assertBackupFileInService(
+					await assertBackupFileInService(
 						compose.backups,
 						compose.appName,
 						...(serviceName ? [`${compose.appName}_${serviceName}`] : []),

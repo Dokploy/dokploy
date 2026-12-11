@@ -44,6 +44,7 @@ vi.mock("@dokploy/server/utils/backups/utils", () => ({
 	getBackupTimestamp: vi.fn(() => "2024"),
 	getBackupFileName: vi.fn(() => "2024.sql.gz"),
 	getBackupFolder: vi.fn(() => ""),
+	getDatabaseBackupPath: vi.fn(async () => "2024.sql.gz"),
 	getRcloneFlags: vi.fn(() => []),
 	getS3Credentials: vi.fn(() => []),
 	getUploadRemote: vi.fn(() => ""),
