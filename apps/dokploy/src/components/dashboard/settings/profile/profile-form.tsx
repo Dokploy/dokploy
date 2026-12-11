@@ -280,8 +280,12 @@ export const ProfileForm = () => {
 														<FormLabel>Avatar</FormLabel>
 														<FormControl>
 															<RadioGroup
-																onValueChange={(e) => {
-																	field.onChange(e);
+																onValueChange={(value) => {
+																	// "upload" and "color" only open a picker; the picked
+																	// file or color sets the avatar.
+																	if (value === "upload" || value === "color")
+																		return;
+																	field.onChange(value);
 																}}
 																defaultValue={getAvatarType(field.value)}
 																value={getAvatarType(field.value)}

@@ -3,6 +3,7 @@
 import { Avatar as AvatarPrimitive } from "radix-ui";
 import type * as React from "react";
 
+import { getSolidColorAvatarSrc } from "~/lib/avatar-utils";
 import { cn } from "~/lib/utils";
 
 function Avatar({
@@ -27,6 +28,7 @@ function Avatar({
 
 function AvatarImage({
 	className,
+	src,
 	...props
 }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
 	return (
@@ -36,6 +38,7 @@ function AvatarImage({
 				"aspect-square size-full rounded-full object-cover",
 				className,
 			)}
+			src={getSolidColorAvatarSrc(src) ?? src}
 			{...props}
 		/>
 	);
