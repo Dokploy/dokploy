@@ -13,7 +13,11 @@ import {
 } from "@dokploy/server/utils/process/execAsync";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
-import { getS3Credentials, normalizeS3Path } from "../backups/utils";
+import {
+	getS3Credentials,
+	normalizeS3Path,
+	runIsolatedScheduledJob,
+} from "../backups/utils";
 import { sendVolumeBackupNotifications } from "../notifications/volume-backup";
 import { backupVolume, getVolumeServiceAppName } from "./backup";
 
@@ -67,7 +71,11 @@ const getOrganizationId = (
 export const scheduleVolumeBackup = async (volumeBackupId: string) => {
 	const volumeBackup = await findVolumeBackupById(volumeBackupId);
 	scheduleJob(volumeBackupId, volumeBackup.cronExpression, async () => {
-		await runVolumeBackup(volumeBackupId);
+		// Same isolation as database backups (#6304): a failed volume backup
+		// must not terminate the process via an unhandled job error.
+		await runIsolatedScheduledJob(volumeBackupId, async () => {
+			await runVolumeBackup(volumeBackupId);
+		});
 	});
 };
 
