@@ -31,6 +31,7 @@ export const infisicalVaultConfigSchema = z.object({
 	projectId: z.string().min(1),
 	environmentSlug: z.string().min(1),
 	secretPath: z.string().default("/"),
+	includeSubfolders: z.boolean().optional(),
 });
 
 export const awsVaultConfigSchema = z.object({

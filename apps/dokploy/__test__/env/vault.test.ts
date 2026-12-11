@@ -470,6 +470,95 @@ describe("infisical client", () => {
 		expect(params.get("workspaceId")).toBe("workspace-1");
 		expect(params.get("environment")).toBe("prod");
 		expect(params.get("secretPath")).toBe("/frontend");
+		expect(params.get("recursive")).toBeNull();
+	});
+
+	const recursiveConfig = { ...config, includeSubfolders: true };
+	const recursiveFlagOf = (callIndex: number) => {
+		const [url] = mockFetch.mock.calls[callIndex] as [string];
+		return new URL(url).searchParams.get("recursive");
+	};
+	const recursiveList = () =>
+		jsonResponse({
+			secrets: [
+				{ secretKey: "TOKEN", secretValue: "one", secretPath: "/frontend/one" },
+				{ secretKey: "TOKEN", secretValue: "two", secretPath: "/frontend/two" },
+				{
+					secretKey: "NESTED",
+					secretValue: "nested",
+					secretPath: "/frontend/one",
+				},
+			],
+		});
+
+	it("looks in subfolders for bare refs missing from the configured folder", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({ DB_URL: "base" }))
+			.mockResolvedValueOnce(recursiveList());
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["DB_URL", "NESTED"]),
+		).resolves.toEqual({ DB_URL: "base", NESTED: "nested" });
+		expect(recursiveFlagOf(1)).toBeNull();
+		expect(recursiveFlagOf(2)).toBe("true");
+		expect(listPathOf(2)).toBe("/frontend");
+		expect(mockFetch).toHaveBeenCalledTimes(3);
+	});
+
+	it("rejects ambiguous bare refs", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({}))
+			.mockResolvedValueOnce(recursiveList());
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["TOKEN"]),
+		).rejects.toThrow('secret "TOKEN" matches multiple secrets');
+	});
+
+	it("keeps refs with explicit paths scoped to their folder", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({ TOKEN: "one" }));
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["one:TOKEN"]),
+		).resolves.toEqual({ "one:TOKEN": "one" });
+		expect(recursiveFlagOf(1)).toBeNull();
+		expect(listPathOf(1)).toBe("/frontend/one");
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("includes only resolvable bare names in autocomplete", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({ DB_URL: "base" }))
+			.mockResolvedValueOnce(recursiveList());
+
+		await expect(
+			infisicalClient.listSecretNames?.(recursiveConfig),
+		).resolves.toEqual(["DB_URL", "NESTED"]);
+	});
+
+	it("preserves the configured folder's value when a nested name matches", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({ TOKEN: "" }))
+			.mockResolvedValueOnce(recursiveList());
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["TOKEN", "NESTED"]),
+		).resolves.toEqual({ TOKEN: "", NESTED: "nested" });
+	});
+
+	it("tests recursive listing when subfolders are enabled", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(recursiveList());
+
+		await infisicalClient.testConnection(recursiveConfig);
+		expect(recursiveFlagOf(1)).toBe("true");
 	});
 
 	it("asks for imported secrets and merges them", async () => {
