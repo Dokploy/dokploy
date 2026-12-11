@@ -23,6 +23,9 @@ export default async function handler(
 	if (!user || !session?.activeOrganizationId) {
 		return sendJson(res, 401, { error: "Unauthorized" });
 	}
+	if (session.signInBlock) {
+		return sendJson(res, 403, { error: session.signInBlock });
+	}
 
 	const gitlab = await findGitlabById(gitlabId as string);
 
