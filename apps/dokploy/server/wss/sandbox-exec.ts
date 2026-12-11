@@ -12,7 +12,7 @@ import { checkPermission } from "@dokploy/server/services/permission";
 import { type RawData, type WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import { apiExecSandbox, SANDBOX_DEFAULTS } from "@/server/db/schema";
-import { hasPlanOverWss } from "./plan";
+import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import { auditWssConnection } from "./utils";
 
 const execMessage = apiExecSandbox.omit({ sandboxId: true }).extend({
@@ -57,6 +57,7 @@ export const setupSandboxExecWebSocketServer = (
 			const { user, session } = await validateRequest(req);
 			if (!user || !session?.activeOrganizationId) return null;
 			if (!(await hasPlanOverWss(user, session))) return null;
+			if (isSignInBlockedOverWss(session)) return null;
 			const organizationId = session.activeOrganizationId;
 			try {
 				await checkPermission(
