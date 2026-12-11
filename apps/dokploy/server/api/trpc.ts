@@ -7,6 +7,7 @@
  * need to use are documented accordingly near the end.
  */
 
+import { ServerResponse } from "node:http";
 import { IS_CLOUD } from "@dokploy/server/constants";
 // import { getServerAuthSession } from "@/server/auth";
 import { db } from "@dokploy/server/db";
@@ -40,6 +41,7 @@ import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
 import { hasPlanAccess } from "@/server/utils/billing";
+import { sendSessionCookies } from "@/server/utils/session-cookies";
 import { shouldAuditProcedure } from "./utils/audit";
 
 type Resource = keyof typeof statements;
@@ -104,8 +106,11 @@ const createInnerTRPCContext = (opts: CreateContextOptions) => {
 export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 	const { req, res } = opts;
 
-	// Get from the request
-	const { session, user } = await validateRequest(req);
+	// The drawer logs WebSocket reuses this context and passes the socket as res.
+	const { session, user } = await validateRequest(
+		req,
+		res instanceof ServerResponse ? sendSessionCookies(req, res) : undefined,
+	);
 
 	return createInnerTRPCContext({
 		req,

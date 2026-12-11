@@ -1004,16 +1004,22 @@ const validatedRequests = new WeakMap<
 	ReturnType<typeof resolveRequest>
 >();
 
-export const validateRequest = (request: IncomingMessage) => {
+export const validateRequest = (
+	request: IncomingMessage,
+	sendSessionCookies?: (cookies: string[]) => void,
+) => {
 	let result = validatedRequests.get(request);
 	if (!result) {
-		result = resolveRequest(request);
+		result = resolveRequest(request, sendSessionCookies);
 		validatedRequests.set(request, result);
 	}
 	return result;
 };
 
-const resolveRequest = async (request: IncomingMessage) => {
+const resolveRequest = async (
+	request: IncomingMessage,
+	sendSessionCookies?: (cookies: string[]) => void,
+) => {
 	const apiKey = request.headers["x-api-key"] as string;
 	if (apiKey) {
 		try {
@@ -1128,12 +1134,20 @@ const resolveRequest = async (request: IncomingMessage) => {
 		}
 	}
 
-	// If no API key, proceed with normal session validation
-	const session = await api.getSession({
+	// A refresh extends the session in the database and returns a cookie with the
+	// new expiry, so only refresh when the caller can send that cookie to the browser.
+	const { headers: sessionHeaders, response: session } = await api.getSession({
 		headers: new Headers({
 			cookie: request.headers.cookie || "",
 		}),
+		query: { disableRefresh: !sendSessionCookies },
+		returnHeaders: true,
 	});
+
+	const sessionCookies = sessionHeaders.getSetCookie();
+	if (sessionCookies.length > 0) {
+		sendSessionCookies?.(sessionCookies);
+	}
 
 	if (!session?.session || !session.user) {
 		return {
