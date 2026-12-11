@@ -1,5 +1,6 @@
 import {
 	assertPreviewMatchesAuthSettings,
+	assertRepositorySourceAllowed,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	createApplication,
@@ -567,6 +568,10 @@ export const applicationRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				{ ...input, sourceType: "github" },
+				await findApplicationById(input.applicationId),
+			);
 			await updateApplication(input.applicationId, {
 				repository: input.repository,
 				branch: input.branch,
@@ -594,6 +599,10 @@ export const applicationRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				{ ...input, sourceType: "gitlab" },
+				await findApplicationById(input.applicationId),
+			);
 			await updateApplication(input.applicationId, {
 				gitlabRepository: input.gitlabRepository,
 				gitlabOwner: input.gitlabOwner,
@@ -622,6 +631,10 @@ export const applicationRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				{ ...input, sourceType: "bitbucket" },
+				await findApplicationById(input.applicationId),
+			);
 			await updateApplication(input.applicationId, {
 				bitbucketRepository: input.bitbucketRepository,
 				bitbucketRepositorySlug: input.bitbucketRepositorySlug,
@@ -649,6 +662,10 @@ export const applicationRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				{ ...input, sourceType: "gitea" },
+				await findApplicationById(input.applicationId),
+			);
 			await updateApplication(input.applicationId, {
 				giteaRepository: input.giteaRepository,
 				giteaOwner: input.giteaOwner,
@@ -789,6 +806,10 @@ export const applicationRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			await assertServiceCredentialAccess(ctx.session, input);
+			await assertRepositorySourceAllowed(
+				input,
+				await findApplicationById(input.applicationId),
+			);
 			await assertNoTraefikLabels(ctx, input.labelsSwarm, () =>
 				findApplicationById(input.applicationId),
 			);
