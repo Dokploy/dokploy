@@ -12,6 +12,10 @@ vi.mock("@dokploy/server/db", () => ({
 	},
 }));
 
+import {
+	mergeVaultProviderConfig,
+	VAULT_SECRET_MASK,
+} from "@dokploy/server/services/vault-provider";
 import { prepareEnvironmentVariables } from "@dokploy/server/utils/docker/utils";
 import {
 	resolveVaultReferences,
@@ -559,6 +563,146 @@ describe("infisical client", () => {
 
 		await infisicalClient.testConnection(recursiveConfig);
 		expect(recursiveFlagOf(1)).toBe("true");
+	});
+
+	it("skips recursive lookup when all bare refs exist in the configured folder", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({ DB_URL: "base" }));
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["DB_URL"]),
+		).resolves.toEqual({ DB_URL: "base" });
+		expect(recursiveFlagOf(1)).toBeNull();
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not fall back to subfolders for missing explicit path refs", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({}));
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["one:ABSENT"]),
+		).rejects.toThrow('secret "ABSENT" not found at "/frontend/one"');
+		expect(recursiveFlagOf(1)).toBeNull();
+		expect(mockFetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("deduplicates an intra-subtree imported secret with the same id and value", async () => {
+		const recursiveWithIntraImport = () =>
+			jsonResponse({
+				secrets: [
+					{
+						id: "sec-shared-1",
+						secretKey: "SHARED",
+						secretValue: "shared-val",
+						secretPath: "/frontend/shared",
+					},
+				],
+				imports: [
+					{
+						secretPath: "/frontend/shared",
+						secrets: [
+							{
+								id: "sec-shared-1",
+								secretKey: "SHARED",
+								secretValue: "shared-val",
+								secretPath: "/frontend/app",
+							},
+						],
+					},
+				],
+			});
+
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({}))
+			.mockResolvedValueOnce(recursiveWithIntraImport());
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["SHARED"]),
+		).resolves.toEqual({ SHARED: "shared-val" });
+
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({}))
+			.mockResolvedValueOnce(recursiveWithIntraImport());
+
+		await expect(
+			infisicalClient.listSecretNames?.(recursiveConfig),
+		).resolves.toEqual(["SHARED"]);
+	});
+
+	it("rejects recursive collisions between distinct imported and local secrets", async () => {
+		mockFetch
+			.mockResolvedValueOnce(loginResponse())
+			.mockResolvedValueOnce(list({}))
+			.mockResolvedValueOnce(
+				jsonResponse({
+					secrets: [
+						{
+							id: "sec-local",
+							secretKey: "API_KEY",
+							secretValue: "local",
+							secretPath: "/frontend/app",
+						},
+					],
+					imports: [
+						{
+							secretPath: "/shared",
+							secrets: [
+								{
+									id: "sec-imported",
+									secretKey: "API_KEY",
+									secretValue: "imported",
+									secretPath: "/frontend/app",
+								},
+							],
+						},
+					],
+				}),
+			);
+
+		await expect(
+			infisicalClient.getSecrets(recursiveConfig, ["API_KEY"]),
+		).rejects.toThrow('secret "API_KEY" matches multiple secrets');
+	});
+
+	it("merges legacy Infisical config without includeSubfolders when credentials stay masked", () => {
+		const maskedWithFalse = {
+			...config,
+			clientSecret: VAULT_SECRET_MASK,
+			includeSubfolders: false,
+		};
+		expect(mergeVaultProviderConfig(maskedWithFalse, config)).toEqual({
+			...config,
+			includeSubfolders: false,
+		});
+
+		const maskedWithoutFlag = {
+			...config,
+			clientSecret: VAULT_SECRET_MASK,
+		};
+		expect(
+			mergeVaultProviderConfig(maskedWithoutFlag, {
+				...config,
+				includeSubfolders: false,
+			}),
+		).toEqual(config);
+
+		expect(() =>
+			mergeVaultProviderConfig(
+				{
+					...config,
+					clientSecret: VAULT_SECRET_MASK,
+					includeSubfolders: true,
+				},
+				config,
+			),
+		).toThrow(
+			"Credentials must be re-entered when changing the connection settings",
+		);
 	});
 
 	it("asks for imported secrets and merges them", async () => {

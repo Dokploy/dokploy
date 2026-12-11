@@ -102,24 +102,54 @@ const readPath = async (
 	}
 
 	const body = (await response.json()) as {
-		secrets?: { secretKey: string; secretValue: string }[];
-		imports?: { secrets?: { secretKey: string; secretValue: string }[] }[];
+		secrets?: {
+			id?: string;
+			_id?: string;
+			secretKey: string;
+			secretValue: string;
+		}[];
+		imports?: {
+			secrets?: {
+				id?: string;
+				_id?: string;
+				secretKey: string;
+				secretValue: string;
+			}[];
+		}[];
 	};
 
-	const secrets = new Map<string, string | null>();
+	const secrets = new Map<string, { id?: string; value: string } | null>();
 	// A recursive response flattens imports from all folders, so their
 	// precedence relative to other folders' secrets cannot be determined.
+	// When a subfolder imports another folder in the same subtree, Infisical
+	// returns that secret in both `secrets` and `imports` with the same id;
+	// keep it unambiguous when both id and value match.
 	const addSecret = ({
+		id,
+		_id,
 		secretKey,
 		secretValue,
 	}: {
+		id?: string;
+		_id?: string;
 		secretKey: string;
 		secretValue: string;
 	}) => {
-		secrets.set(
-			secretKey,
-			recursive && secrets.has(secretKey) ? null : secretValue,
-		);
+		const secretId = id ?? _id;
+		if (!recursive || !secrets.has(secretKey)) {
+			secrets.set(secretKey, { id: secretId, value: secretValue });
+			return;
+		}
+		const existing = secrets.get(secretKey);
+		if (
+			existing &&
+			secretId !== undefined &&
+			existing.id === secretId &&
+			existing.value === secretValue
+		) {
+			return;
+		}
+		secrets.set(secretKey, null);
 	};
 	// In a single folder, local secrets override imported ones.
 	for (const imported of body.imports ?? []) {
@@ -130,7 +160,12 @@ const readPath = async (
 	for (const secret of body.secrets ?? []) {
 		addSecret(secret);
 	}
-	return secrets;
+	return new Map(
+		[...secrets.entries()].map(([key, entry]) => [
+			key,
+			entry === null ? null : entry.value,
+		]),
+	);
 };
 
 export const infisicalClient: VaultClient<InfisicalConfig> = {
@@ -195,18 +230,17 @@ export const infisicalClient: VaultClient<InfisicalConfig> = {
 
 	async listSecretNames(config) {
 		const accessToken = await login(config);
-		const secrets = await readPath(config, accessToken, config.secretPath);
-		if (config.includeSubfolders) {
-			const descendants = await readPath(
-				config,
-				accessToken,
-				config.secretPath,
-				true,
-			);
-			for (const [key, value] of descendants) {
-				if (value !== null && !secrets.has(key)) {
-					secrets.set(key, value);
-				}
+		if (!config.includeSubfolders) {
+			const secrets = await readPath(config, accessToken, config.secretPath);
+			return [...secrets.keys()];
+		}
+		const [secrets, descendants] = await Promise.all([
+			readPath(config, accessToken, config.secretPath),
+			readPath(config, accessToken, config.secretPath, true),
+		]);
+		for (const [key, value] of descendants) {
+			if (value !== null && !secrets.has(key)) {
+				secrets.set(key, value);
 			}
 		}
 		return [...secrets.keys()];

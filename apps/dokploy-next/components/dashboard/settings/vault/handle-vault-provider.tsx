@@ -327,7 +327,7 @@ const buildConfig = (data: VaultProviderForm) => {
 				projectId: data.projectId,
 				environmentSlug: data.environmentSlug,
 				secretPath: data.secretPath || "/",
-				includeSubfolders: data.includeSubfolders,
+				includeSubfolders: data.includeSubfolders || undefined,
 			};
 		case "aws":
 			return {
@@ -810,8 +810,8 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											</div>
 											<FormDescription>
 												Search subfolders when a secret is absent from the
-												configured path. Use path:KEY if a name matches multiple
-												secrets.
+												configured path. Use <code>path:KEY</code> if a name
+												matches multiple secrets.
 											</FormDescription>
 										</FormItem>
 									)}

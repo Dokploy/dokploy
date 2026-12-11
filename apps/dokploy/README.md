@@ -28,16 +28,6 @@ pnpm start   # migrations + single production process on :3000
 - Dev and production are a single process on :3000. In dev, `server/server.ts` runs Vite in middleware mode for the UI and HMR.
 - The root `Dockerfile` builds the production image: `docker build .`. Only the API server's externals (`dependencies` in `package.json`) are installed; everything else is bundled.
 
-## Infisical subfolders
-
-Enable **Include subfolders** in the Infisical provider settings to resolve names
-such as `${{vault.infisical-prod.API_KEY}}` below the configured **Secret Path**.
-The configured folder and its imports take priority. If a name is missing
-there and matches multiple results in the subtree, use an explicit folder
-reference such as `${{vault.infisical-prod.payments:API_KEY}}`. Relative paths
-like `payments` are resolved under **Secret Path**. References with an explicit
-folder only search that folder, including its imports.
-
 ## Headless
 
 `DOKPLOY_HEADLESS=true` serves only the API (`/api/*`: tRPC, OpenAPI REST, auth, webhooks) and the websockets; any other path returns 404 and the UI is never loaded. Create the first admin through the API, the same call `/register` makes:
