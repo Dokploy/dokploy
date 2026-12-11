@@ -1,14 +1,19 @@
 import { db } from "@dokploy/server/db";
 import {
+	computeSignInBlock,
+	countActiveApiKeysByUser,
 	deleteOrganization,
 	findCloudServersByOrg,
+	getWebServerSettings,
 	hasValidLicense,
 	IS_CLOUD,
+	PASSKEY_REQUIRED,
 	sendInvitationEmail,
+	TWO_FACTOR_REQUIRED,
 	withInstanceOwnerLock,
 } from "@dokploy/server/index";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, exists } from "drizzle-orm";
+import { and, desc, eq, exists, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -17,13 +22,17 @@ import {
 	assertOrganizationLimit,
 } from "@/server/api/utils/plan-limits";
 import {
+	account,
 	invitation,
 	member,
 	organization,
 	organizationRole,
+	passkey,
+	ssoProvider,
 	user,
 } from "@/server/db/schema";
 import {
+	assertSignInRequirementForOrganization,
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
@@ -145,6 +154,8 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
+			await assertSignInRequirementForOrganization(ctx, input.organizationId);
+
 			return await db.query.organization.findFirst({
 				where: eq(organization.id, input.organizationId),
 			});
@@ -185,6 +196,8 @@ export const organizationRouter = createTRPCRouter({
 					message: "You are not a member of this organization",
 				});
 			}
+
+			await assertSignInRequirementForOrganization(ctx, input.organizationId);
 
 			// Only owners can update the organization
 			// Verify the user is either the organization owner or has the owner role
@@ -260,7 +273,9 @@ export const organizationRouter = createTRPCRouter({
 					eq(member.organizationId, organizationId),
 					eq(member.userId, ctx.user.id),
 				),
-				with: { organization: { columns: { ownerId: true } } },
+				with: {
+					organization: { columns: { ownerId: true, signInRequirement: true } },
+				},
 			});
 
 			if (
@@ -286,6 +301,126 @@ export const organizationRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	updateSignInRequirement: protectedProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ requirement: z.enum(["none", "two_factor", "passkey"]) }))
+		.mutation(async ({ ctx, input }) => {
+			const organizationId = ctx.session.activeOrganizationId;
+			const userMember = await db.query.member.findFirst({
+				where: and(
+					eq(member.organizationId, organizationId),
+					eq(member.userId, ctx.user.id),
+				),
+				with: {
+					organization: { columns: { ownerId: true, signInRequirement: true } },
+				},
+			});
+
+			if (
+				!userMember ||
+				(userMember.role !== "owner" &&
+					userMember.organization.ownerId !== ctx.user.id)
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Only the organization owner can change this setting",
+				});
+			}
+
+			// The owner must already meet the new requirement, or they would lock themselves out.
+			const ownerBlock = await computeSignInBlock({
+				requirement: input.requirement,
+				organizationId,
+				user: ctx.user,
+				session: ctx.session,
+				isApiKeyRequest: false,
+			});
+			if (ownerBlock === TWO_FACTOR_REQUIRED) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Enable two-factor authentication on your account first.",
+				});
+			}
+			if (ownerBlock === PASSKEY_REQUIRED) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"Sign in with a passkey or with this organization's SSO first.",
+				});
+			}
+
+			await db
+				.update(organization)
+				.set({ signInRequirement: input.requirement })
+				.where(eq(organization.id, organizationId));
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "organization",
+				resourceName: "sign-in-requirement",
+				resourceId: organizationId,
+				metadata: {
+					before: userMember.organization.signInRequirement,
+					after: input.requirement,
+				},
+			});
+			return true;
+		}),
+	signInCompliance: withPermission("member", "read").query(async ({ ctx }) => {
+		const organizationId = ctx.session.activeOrganizationId;
+		const settings = IS_CLOUD ? null : await getWebServerSettings();
+		const passwordSignInDisabled = !!settings?.enforceSSO;
+
+		const members = await db.query.member.findMany({
+			where: eq(member.organizationId, organizationId),
+			columns: { userId: true },
+			with: { user: { columns: { email: true, twoFactorEnabled: true } } },
+		});
+		const userIds = members.map((m) => m.userId);
+		const accounts = userIds.length
+			? await db.query.account.findMany({
+					where: inArray(account.userId, userIds),
+					columns: { userId: true, providerId: true, password: true },
+				})
+			: [];
+		const passkeys = userIds.length
+			? await db.query.passkey.findMany({
+					where: inArray(passkey.userId, userIds),
+					columns: { userId: true },
+				})
+			: [];
+		const orgSsoProviders = await db.query.ssoProvider.findMany({
+			where: eq(ssoProvider.organizationId, organizationId),
+			columns: { providerId: true },
+		});
+		const orgSsoProviderIds = new Set(orgSsoProviders.map((p) => p.providerId));
+		const apiKeys = await countActiveApiKeysByUser(organizationId);
+
+		return members.map((m) => {
+			const userAccounts = accounts.filter((a) => a.userId === m.userId);
+			const hasPasswordAccount = userAccounts.some(
+				(a) => a.providerId === "credential" && !!a.password,
+			);
+			const hasPassword = hasPasswordAccount && !passwordSignInDisabled;
+			const hasPasskey = passkeys.some((p) => p.userId === m.userId);
+			const hasOrgSso = userAccounts.some((a) =>
+				orgSsoProviderIds.has(a.providerId),
+			);
+			const twoFactorEnabled = !!m.user.twoFactorEnabled;
+			return {
+				userId: m.userId,
+				email: m.user.email,
+				hasPasswordAccount,
+				hasPassword,
+				hasPasskey,
+				hasOrgSso,
+				twoFactorEnabled,
+				meetsTwoFactor: twoFactorEnabled || !hasPassword,
+				meetsPasskey: hasPasskey || hasOrgSso,
+				apiKeysCount: apiKeys.get(m.userId) ?? 0,
+			};
+		});
+	}),
 	delete: protectedProcedure
 		.use(requireSensitiveVerification)
 		.input(
@@ -320,6 +455,8 @@ export const organizationRouter = createTRPCRouter({
 					message: "You are not a member of this organization",
 				});
 			}
+
+			await assertSignInRequirementForOrganization(ctx, input.organizationId);
 
 			// Only owners can delete the organization
 			// Verify the user is either the organization owner or has the owner role
