@@ -181,6 +181,7 @@ export const backupRouter = createTRPCRouter({
 					resourceType: "backup",
 					resourceId: backup.backupId,
 				});
+				return newBackup;
 			} catch (error) {
 				console.error(error);
 				throw new TRPCError({
