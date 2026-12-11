@@ -78,6 +78,7 @@ const VaultProviderSchema = z
 		projectId: z.string(),
 		environmentSlug: z.string(),
 		secretPath: z.string(),
+		includeSubfolders: z.boolean(),
 		region: z.string(),
 		accessKeyId: z.string(),
 		secretAccessKey: z.string(),
@@ -282,6 +283,7 @@ const defaultValues: VaultProviderForm = {
 	projectId: "",
 	environmentSlug: "",
 	secretPath: "/",
+	includeSubfolders: false,
 	region: "",
 	accessKeyId: "",
 	secretAccessKey: "",
@@ -325,6 +327,7 @@ const buildConfig = (data: VaultProviderForm) => {
 				projectId: data.projectId,
 				environmentSlug: data.environmentSlug,
 				secretPath: data.secretPath || "/",
+				includeSubfolders: data.includeSubfolders || undefined,
 			};
 		case "aws":
 			return {
@@ -472,6 +475,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 					projectId: provider.config.projectId,
 					environmentSlug: provider.config.environmentSlug,
 					secretPath: provider.config.secretPath,
+					includeSubfolders: provider.config.includeSubfolders ?? false,
 				}),
 				...((provider.config.providerType === "aws" ||
 					provider.config.providerType === "aws-parameter-store") && {
@@ -785,6 +789,30 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												<Input placeholder="/" {...field} />
 											</FormControl>
 											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="includeSubfolders"
+									render={({ field }) => (
+										<FormItem>
+											<div className="flex items-center gap-2">
+												<FormControl>
+													<Checkbox
+														checked={field.value}
+														onCheckedChange={(checked) =>
+															field.onChange(checked === true)
+														}
+													/>
+												</FormControl>
+												<FormLabel>Include subfolders</FormLabel>
+											</div>
+											<FormDescription>
+												Search subfolders when a secret is absent from the
+												configured path. Use <code>path:KEY</code> if a name
+												matches multiple secrets.
+											</FormDescription>
 										</FormItem>
 									)}
 								/>
