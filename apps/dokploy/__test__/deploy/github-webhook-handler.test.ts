@@ -650,6 +650,36 @@ describe("GitHub app webhook preview deployments", () => {
 		expect(res.status).toHaveBeenCalledWith(200);
 	});
 
+	it("creates every preview before queueing any build", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([
+			createApplication({ applicationId: "web-id", name: "web" }),
+			createApplication({ applicationId: "api-id", name: "api" }),
+		]);
+		const calls: string[] = [];
+		mocks.createPreviewDeployment.mockImplementation(
+			async ({ applicationId }: { applicationId: string }) => {
+				calls.push(`create:${applicationId}`);
+				return { previewDeploymentId: `${applicationId}-preview` };
+			},
+		);
+		mocks.queueAdd.mockImplementation(
+			async (_name: string, job: { applicationId: string }) => {
+				calls.push(`queue:${job.applicationId}`);
+				return { id: "job-id" };
+			},
+		);
+		const res = createResponse();
+
+		await callHandler(createPullRequestRequest("opened"), res);
+
+		expect(calls).toEqual([
+			"create:web-id",
+			"create:api-id",
+			"queue:web-id",
+			"queue:api-id",
+		]);
+	});
+
 	it("deploys the other apps and still fails the delivery when one app fails", async () => {
 		mocks.applicationsFindMany.mockResolvedValue([
 			createApplication({
