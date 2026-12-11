@@ -67,6 +67,11 @@ export const Configure2FA = () => {
 	const [password, setPassword] = useState("");
 	const [backupCodes, setBackupCodes] = useState<string[]>([]);
 	const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+	const { data: requiringOrgs } = api.user.signInRequirementOrgs.useQuery(
+		undefined,
+		{ enabled: showDisableConfirm },
+	);
+	const twoFactorOrgNames = requiringOrgs?.twoFactor.map((o) => o.name) ?? [];
 	const [isDisabling, setIsDisabling] = useState(false);
 	const [isRegenerating, setIsRegenerating] = useState(false);
 
@@ -413,6 +418,8 @@ export const Configure2FA = () => {
 						<AlertDialogDescription>
 							This will permanently disable Two-Factor Authentication for your
 							account. Your account will be less secure without 2FA enabled.
+							{twoFactorOrgNames.length > 0 &&
+								` ${twoFactorOrgNames.join(", ")} ${twoFactorOrgNames.length === 1 ? "requires" : "require"} two-factor authentication: you won't be able to use ${twoFactorOrgNames.length === 1 ? "it" : "them"} until you set it up again.`}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
 					<AlertDialogFooter>
