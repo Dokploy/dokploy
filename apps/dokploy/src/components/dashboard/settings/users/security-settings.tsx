@@ -10,6 +10,7 @@ import {
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
+import { SignInRequirementSettings } from "./sign-in-requirement-settings";
 
 export const SecuritySettings = () => {
 	const { data: organization, refetch } = api.organization.active.useQuery();
@@ -67,6 +68,9 @@ export const SecuritySettings = () => {
 								disabled={isPending || !organization}
 							/>
 						</div>
+					</CardContent>
+					<CardContent className="py-6 border-t">
+						<SignInRequirementSettings />
 					</CardContent>
 				</div>
 			</Card>

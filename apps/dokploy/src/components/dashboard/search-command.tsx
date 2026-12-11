@@ -1,6 +1,6 @@
 "use client";
 
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { BookIcon, CircuitBoard, GlobeIcon } from "lucide-react";
 import React from "react";
 import {
@@ -23,6 +23,7 @@ import {
 	CommandList,
 	CommandSeparator,
 } from "~/components/ui/command";
+import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { api } from "~/utils/api";
 import { StatusTooltip } from "../shared/status-tooltip";
 
@@ -55,13 +56,13 @@ export const SearchCommand = () => {
 	const navigate = useNavigate();
 	const [open, setOpen] = React.useState(false);
 	const [search, setSearch] = React.useState("");
+	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const { data: session } = api.user.session.useQuery();
-	const { data } = api.project.all.useQuery(undefined, {
-		enabled: !!session,
-	});
+	const enabled = !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
+	const { data } = api.project.all.useQuery(undefined, { enabled });
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
-		enabled: !!session,
+		enabled,
 	});
 
 	React.useEffect(() => {

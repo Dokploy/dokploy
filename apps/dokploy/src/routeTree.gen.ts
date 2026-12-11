@@ -16,6 +16,7 @@ import { Route as OwnershipTransferRouteImport } from './routes/ownership-transf
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
+import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
 import { Route as V2RouteRouteImport } from './routes/v2/route'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
@@ -106,6 +107,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const SendResetPasswordRoute = SendResetPasswordRouteImport.update({
   id: '/send-reset-password',
   path: '/send-reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRequirementRoute = SignInRequirementRouteImport.update({
+  id: '/sign-in-requirement',
+  path: '/sign-in-requirement',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SwaggerRoute = SwaggerRouteImport.update({
@@ -446,6 +452,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
+  '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
@@ -510,6 +517,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
+  '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
@@ -576,6 +584,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
+  '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
@@ -643,6 +652,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
+    | '/sign-in-requirement'
     | '/swagger'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
@@ -707,6 +717,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
+    | '/sign-in-requirement'
     | '/swagger'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
@@ -772,6 +783,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
+    | '/sign-in-requirement'
     | '/swagger'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
@@ -838,6 +850,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SendResetPasswordRoute: typeof SendResetPasswordRoute
+  SignInRequirementRoute: typeof SignInRequirementRoute
   SwaggerRoute: typeof SwaggerRoute
   AcceptInvitationAcceptInvitationRoute: typeof AcceptInvitationAcceptInvitationRoute
 }
@@ -891,6 +904,13 @@ declare module '@tanstack/react-router' {
       path: '/send-reset-password'
       fullPath: '/send-reset-password'
       preLoaderRoute: typeof SendResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in-requirement': {
+      id: '/sign-in-requirement'
+      path: '/sign-in-requirement'
+      fullPath: '/sign-in-requirement'
+      preLoaderRoute: typeof SignInRequirementRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/swagger': {
@@ -1433,6 +1453,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SendResetPasswordRoute: SendResetPasswordRoute,
+  SignInRequirementRoute: SignInRequirementRoute,
   SwaggerRoute: SwaggerRoute,
   AcceptInvitationAcceptInvitationRoute: AcceptInvitationAcceptInvitationRoute,
 }
