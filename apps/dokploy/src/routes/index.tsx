@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -91,6 +92,7 @@ function Home() {
 	const { IS_CLOUD, enforceSSO } = Route.useLoaderData();
 	const { error: queryError } = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
+	const queryClient = useQueryClient();
 	const { config: whitelabeling } = useWhitelabelingPublic();
 	const { data: showSignInWithSSO } = api.sso.showSignInWithSSO.useQuery();
 	const [isLoginLoading, setIsLoginLoading] = useState(false);
@@ -138,6 +140,11 @@ function Home() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [queryError]);
 
+	const goToDashboard = async () => {
+		await queryClient.invalidateQueries({ refetchType: "none" });
+		await navigate({ to: "/dashboard/home" });
+	};
+
 	const onSubmit = async (values: LoginForm) => {
 		setIsLoginLoading(true);
 		try {
@@ -170,7 +177,7 @@ function Home() {
 			}
 
 			toast.success("Logged in successfully");
-			navigate({ to: "/dashboard/home" });
+			await goToDashboard();
 		} catch {
 			toast.error("An error occurred while logging in");
 		} finally {
@@ -196,7 +203,7 @@ function Home() {
 
 			if (data) {
 				toast.success("Logged in successfully");
-				navigate({ to: "/dashboard/home" });
+				await goToDashboard();
 			}
 		} catch {
 			toast.error("An error occurred while signing in with passkey");
@@ -228,7 +235,7 @@ function Home() {
 			}
 
 			toast.success("Logged in successfully");
-			navigate({ to: "/dashboard/home" });
+			await goToDashboard();
 		} catch {
 			toast.error("An error occurred while verifying 2FA code");
 		} finally {
@@ -258,7 +265,7 @@ function Home() {
 			}
 
 			toast.success("Logged in successfully");
-			navigate({ to: "/dashboard/home" });
+			await goToDashboard();
 		} catch {
 			toast.error("An error occurred while verifying backup code");
 		} finally {
