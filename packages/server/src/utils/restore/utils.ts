@@ -127,7 +127,9 @@ export const getRestoreCommand = ({
 		serviceName,
 	);
 	const restoreCommand = generateRestoreCommand(type, credentials);
-	let cmd = `CONTAINER_ID=$(${containerSearch})`;
+	// Without pipefail a failed rclone/gunzip is hidden by the client, which
+	// exits 0 after reading an empty stream.
+	let cmd = `set -o pipefail; CONTAINER_ID=$(${containerSearch})`;
 
 	if (type === "mysql" || type === "mariadb") {
 		cmd += ` && ${rcloneCommand} | ${stripDatabaseSwitchCommand} | ${restoreCommand}`;

@@ -40,7 +40,7 @@ export const restorePostgresBackup = async (
 		if (serverId) {
 			await execAsyncRemote(serverId, command);
 		} else {
-			await execAsync(command);
+			await execAsync(command, { shell: "/bin/bash" });
 		}
 
 		emit("Restore completed successfully!");
