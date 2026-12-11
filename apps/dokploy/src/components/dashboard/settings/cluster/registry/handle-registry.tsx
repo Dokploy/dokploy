@@ -363,13 +363,21 @@ export const HandleRegistry = ({ registryId }: Props) => {
 									<FormItem>
 										<FormLabel>Server {!isCloud && "(Optional)"}</FormLabel>
 										<FormDescription>
+											{registryId && (
+												<>
+													The server is not saved with this registry. It
+													only chooses where Docker logs in when you save or
+													test — pick a server again here if you want to log
+													in from a different server.{" "}
+												</>
+											)}
 											{!isCloud ? (
 												<>
 													{serverId && serverId !== "none" && selectedServer ? (
 														<>
-															Authentication will be performed on{" "}
-															<strong>{selectedServer.name}</strong>. This
-															registry will be available on this server.
+															Docker will log in on{" "}
+															<strong>{selectedServer.name}</strong> when
+															you save or test.
 														</>
 													) : (
 														<>
@@ -384,9 +392,9 @@ export const HandleRegistry = ({ registryId }: Props) => {
 												<>
 													{serverId && serverId !== "none" && selectedServer ? (
 														<>
-															Authentication will be performed on{" "}
-															<strong>{selectedServer.name}</strong>. This
-															registry will be available on this server.
+															Docker will log in on{" "}
+															<strong>{selectedServer.name}</strong> when
+															you save or test.
 														</>
 													) : (
 														<>
