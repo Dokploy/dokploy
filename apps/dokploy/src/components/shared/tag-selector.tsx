@@ -74,7 +74,7 @@ export function TagSelector({
 						)}
 						disabled={disabled}
 					>
-						<div className="flex flex-wrap gap-1 flex-1">
+						<div className="flex min-w-0 flex-1 flex-wrap gap-1">
 							{selectedTagObjects.length > 0 ? (
 								selectedTagObjects.map((tag) => (
 									<TagBadge
