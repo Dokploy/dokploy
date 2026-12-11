@@ -59,6 +59,11 @@ vi.mock("@dokploy/server/services/destination", () => ({
 	}),
 }));
 
+vi.mock("@dokploy/server/utils/backups/utils", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	isBackupFolderShared: async (backup: { shared?: boolean }) => !!backup.shared,
+}));
+
 // run the real retention command with real rclone, on a local folder instead of S3
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
 	execAsyncRemote: vi.fn(),
@@ -68,10 +73,16 @@ vi.mock("@dokploy/server/utils/process/execAsync", () => ({
 	},
 }));
 
-const backup = (appName: string, customName: string | null, keep: number) =>
+const backup = (
+	appName: string,
+	customName: string | null,
+	keep: number,
+	shared = false,
+) =>
 	({
 		appName,
 		customName,
+		shared,
 		keepLatestCount: keep,
 		prefix: "/",
 		destinationId: "dest",
@@ -118,6 +129,62 @@ describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
 			"weekly",
 			"weekly-2026-08-04T00-00-00-000Z.sql.gz",
 			"weekly/2026-08-01T00-00-00-000Z.sql.gz",
+		]);
+	}, 120_000);
+
+	it("counts plain, short id and appName files of a backup alone in its folder", async () => {
+		const folder = path.join(state.dir, "pg-app");
+		rmSync(folder, { recursive: true, force: true });
+		mkdirSync(folder, { recursive: true });
+		const put = (name: string, day: number) => {
+			const file = path.join(folder, name);
+			writeFileSync(file, "x");
+			const time = new Date(Date.UTC(2026, 9, day));
+			utimesSync(file, time, time);
+		};
+		put("2026-10-01T00-00-00-000Z.sql.gz", 1);
+		put("backup-a-aaaaaa-2026-10-02T00-00-00-000Z.sql.gz", 2);
+		put("2026-10-03T00-00-00-000Z-aaaaaa.sql.gz", 3);
+		put("2026-10-04T00-00-00-000Z.sql.gz", 4);
+		put("2026-10-05T00-00-00-000Z-bbbbbb.sql.gz", 5);
+
+		await keepLatestNBackups(backup("backup-a-aaaaaa", null, 2));
+
+		expect(readdirSync(folder).sort()).toEqual([
+			"2026-10-03T00-00-00-000Z-aaaaaa.sql.gz",
+			"2026-10-04T00-00-00-000Z.sql.gz",
+			"2026-10-05T00-00-00-000Z-bbbbbb.sql.gz",
+		]);
+	}, 120_000);
+
+	it("only rotates each backup's short id files when they share a folder", async () => {
+		const folder = path.join(state.dir, "pg-app");
+		rmSync(folder, { recursive: true, force: true });
+		mkdirSync(folder, { recursive: true });
+		const put = (name: string, day: number) => {
+			const file = path.join(folder, name);
+			writeFileSync(file, "x");
+			const time = new Date(Date.UTC(2026, 10, day));
+			utimesSync(file, time, time);
+		};
+		put("2026-11-01T00-00-00-000Z.sql.gz", 1);
+		put("2026-11-02T00-00-00-000Z-aaaaaa.sql.gz", 2);
+		put("2026-11-03T00-00-00-000Z-bbbbbb.sql.gz", 3);
+		put("2026-11-04T00-00-00-000Z-aaaaaa.sql.gz", 4);
+		put("2026-11-05T00-00-00-000Z-bbbbbb.sql.gz", 5);
+		put("2026-11-06T00-00-00-000Z-aaaaaa.sql.gz", 6);
+		put("analytics-2026-11-07T00-00-00-000Z.sql.gz", 7);
+
+		await keepLatestNBackups(backup("backup-a-aaaaaa", null, 2, true));
+		await keepLatestNBackups(backup("backup-b-bbbbbb", null, 1, true));
+		await keepLatestNBackups(backup("backup-c-cccccc", "analytics", 1));
+
+		expect(readdirSync(folder).sort()).toEqual([
+			"2026-11-01T00-00-00-000Z.sql.gz",
+			"2026-11-04T00-00-00-000Z-aaaaaa.sql.gz",
+			"2026-11-05T00-00-00-000Z-bbbbbb.sql.gz",
+			"2026-11-06T00-00-00-000Z-aaaaaa.sql.gz",
+			"analytics-2026-11-07T00-00-00-000Z.sql.gz",
 		]);
 	}, 120_000);
 

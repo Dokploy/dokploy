@@ -1,8 +1,19 @@
 import { createCipheriv, randomBytes } from "node:crypto";
+import { db } from "@dokploy/server/db";
+import {
+	backups,
+	compose as composeTable,
+	libsql as libsqlTable,
+	mariadb as mariadbTable,
+	mongo as mongoTable,
+	mysql as mysqlTable,
+	postgres as postgresTable,
+} from "@dokploy/server/db/schema";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { logger } from "@dokploy/server/lib/logger";
 import type { BackupSchedule } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { keepLatestNBackups } from ".";
@@ -67,17 +78,48 @@ export const getBackupFileName = (
 	customName: string | null | undefined,
 	extension: string,
 	fixedPrefix?: string,
+	suffix?: string,
 ) =>
-	`${[fixedPrefix, customName, getBackupTimestamp()].filter(Boolean).join("-")}.${extension}`;
+	`${[fixedPrefix, customName, getBackupTimestamp(), suffix].filter(Boolean).join("-")}.${extension}`;
 
-// files start with the backup's appName; older ones only with the timestamp or custom name
-export const getBackupFilesInclude = (backup: BackupSchedule) => {
-	if (backup.databaseType === "web-server") return "{*.zip,*.zip.bin}";
-	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*";
-	const legacy = backup.customName
-		? `${date},${backup.customName}-${date}`
-		: date;
-	return `{${backup.appName}-*,${legacy}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
+export const getBackupShortId = (appName: string) =>
+	appName.slice(appName.lastIndexOf("-") + 1);
+
+type BackupFilesSource = Pick<
+	BackupSchedule,
+	"appName" | "customName" | "databaseType"
+>;
+
+const PLAIN_DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
+const WEB_SERVER_FILES = "{*.zip,*.zip.bin}";
+
+const toInclude = (patterns: string[]) =>
+	`{${patterns.join(",")}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
+
+const getOwnPatterns = (backup: BackupFilesSource) => [
+	`${backup.appName}-*`,
+	`*-${getBackupShortId(backup.appName)}`,
+];
+
+export const getBackupFilesInclude = (
+	backup: BackupFilesSource,
+	sharedFolder: boolean,
+) => {
+	if (backup.databaseType === "web-server") return WEB_SERVER_FILES;
+	const patterns = getOwnPatterns(backup);
+	if (!sharedFolder) {
+		patterns.push(
+			backup.customName ? `${backup.customName}-${PLAIN_DATE}` : PLAIN_DATE,
+		);
+	}
+	return toInclude(patterns);
+};
+
+export const getBackupListInclude = (backup: BackupFilesSource) => {
+	if (backup.databaseType === "web-server") return WEB_SERVER_FILES;
+	const patterns = [...getOwnPatterns(backup), PLAIN_DATE];
+	if (backup.customName) patterns.push(`${backup.customName}-${PLAIN_DATE}`);
+	return toInclude(patterns);
 };
 
 export const normalizeS3Path = (prefix: string) => {
@@ -395,3 +437,77 @@ const getServiceAppName = (backup: BackupSchedule) => {
 // the prefix is the top folder, each service keeps its own folder inside it
 export const getBackupFolder = (backup: BackupSchedule) =>
 	`${normalizeS3Path(backup.prefix)}${getServiceAppName(backup)}/`;
+
+const SERVICE_IDS = [
+	"postgresId",
+	"mysqlId",
+	"mariadbId",
+	"mongoId",
+	"libsqlId",
+	"composeId",
+] as const;
+
+export const isBackupFolderShared = async (backup: BackupSchedule) => {
+	const serviceId = SERVICE_IDS.find((id) => backup[id]);
+	if (!serviceId) return false;
+	const others = await db.query.backups.findMany({
+		where: and(
+			eq(backups[serviceId], backup[serviceId] as string),
+			ne(backups.backupId, backup.backupId),
+		),
+		columns: { prefix: true, customName: true, serviceName: true },
+		with: { destination: { columns: { bucket: true } } },
+	});
+	return others.some(
+		(other) =>
+			other.destination.bucket === backup.destination.bucket &&
+			normalizeS3Path(other.prefix) === normalizeS3Path(backup.prefix) &&
+			(other.customName || "") === (backup.customName || "") &&
+			(other.serviceName || "") === (backup.serviceName || ""),
+	);
+};
+
+export const getDatabaseBackupPath = async (
+	backup: BackupSchedule,
+	extension: string,
+) => {
+	const suffix = (await isBackupFolderShared(backup))
+		? getBackupShortId(backup.appName)
+		: undefined;
+	return `${getBackupFolder(backup)}${getBackupFileName(backup.customName, extension, undefined, suffix)}`;
+};
+
+const SERVICE_TABLES = [
+	postgresTable,
+	mysqlTable,
+	mariadbTable,
+	mongoTable,
+	libsqlTable,
+	composeTable,
+];
+
+export const isOtherServiceFolder = async (
+	dir: string,
+	ownFolders: string[],
+) => {
+	const names = dir
+		.split("/")
+		.flatMap((segment) => [
+			segment,
+			...[...segment.matchAll(/_/g)].map((match) =>
+				segment.slice(0, match.index),
+			),
+		])
+		.filter((name) => name && !ownFolders.includes(name));
+	if (!names.length) return false;
+	const found = await Promise.all(
+		SERVICE_TABLES.map((table) =>
+			db
+				.select({ appName: table.appName })
+				.from(table)
+				.where(inArray(table.appName, names))
+				.limit(1),
+		),
+	);
+	return found.some((rows) => rows.length > 0);
+};

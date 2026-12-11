@@ -113,6 +113,7 @@ export const ShowBackups = ({
 								databaseType={databaseType}
 								backupType={backupType}
 								refetch={refetch}
+								backups={postgres?.backups}
 							/>
 						)}
 						<RestoreBackup
@@ -154,6 +155,7 @@ export const ShowBackups = ({
 										databaseType={databaseType}
 										backupType={backupType}
 										refetch={refetch}
+										backups={postgres?.backups}
 									/>
 									<RestoreBackup
 										id={id}
@@ -343,6 +345,7 @@ export const ShowBackups = ({
 															backupId={backup.backupId}
 															databaseType={backup.databaseType}
 															refetch={refetch}
+															backups={postgres?.backups}
 														/>
 														<DialogAction
 															title="Delete Backup"

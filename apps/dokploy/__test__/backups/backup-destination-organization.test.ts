@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 	restorePostgresBackup: vi.fn(),
 	restoreWebServerBackup: vi.fn(),
 	findDestinationRow: vi.fn(),
+	isOtherServiceFolder: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/services/sensitive-action", () => ({
@@ -49,7 +50,8 @@ vi.mock("@dokploy/server/utils/backups/compose", () => ({
 
 vi.mock("@dokploy/server/utils/backups/utils", () => ({
 	getS3Credentials: vi.fn(),
-	normalizeS3Path: vi.fn(),
+	isOtherServiceFolder: mocks.isOtherServiceFolder,
+	normalizeS3Path: (prefix: string) => prefix.trim().replace(/^\/+|\/+$/g, ""),
 }));
 
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
@@ -220,8 +222,16 @@ describe("restore access by role", () => {
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
-			backups: [{ appName: "backup-a1" }],
+			backups: [
+				{
+					backupId: "b-1",
+					appName: "backup-a1",
+					prefix: "dokploy/server1",
+					customName: null,
+				},
+			],
 		});
+		mocks.isOtherServiceFolder.mockResolvedValue(false);
 	});
 
 	const webServerRestore = {
@@ -266,6 +276,10 @@ describe("restore access by role", () => {
 		"old-prefix/app/backup-a1-2024.sql.gz",
 		"app/dokploy/server1/2024.sql.gz",
 		"app/backup-deleted-2024.sql.gz",
+		"dokploy/server1/app/2024.sql.gz",
+		"dokploy/server1/app/daily-2024-a1.sql.gz",
+		"app/2024-a1.sql.gz",
+		"old-prefix/app/2024.sql.gz",
 	])("restores its own backup from %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -279,8 +293,10 @@ describe("restore access by role", () => {
 
 	it.each([
 		"dokploy/server1/other-app/backup-b1-2024.sql.gz",
-		"other-app/app/2024.sql.gz",
 		"app/other-app/backup-b1-2024.sql.gz",
+		"other-app/app/backup-b1-2024.sql.gz",
+		"dokploy/server1/other-app/2024.sql.gz",
+		"old-prefix/app/backup-b1-2024.sql.gz",
 	])("rejects another service's backup at %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -294,5 +310,50 @@ describe("restore access by role", () => {
 			"Error: Backup file does not belong to this service",
 		);
 		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
+	});
+	it.each([
+		["app/other-app/2024.sql.gz", "app/other-app/"],
+		["other-app/app/2024.sql.gz", "other-app/app/"],
+	])(
+		"rejects %s when another service's folder is in the path",
+		async (backupFile, dir) => {
+			mocks.findDestinationRow.mockResolvedValue(ownDestination);
+			mocks.isOtherServiceFolder.mockResolvedValue(true);
+			const stream = await callerAs("member").restoreBackupWithLogs({
+				...restoreInput,
+				destinationId: "dest-a",
+				backupFile,
+			});
+			const logs: string[] = [];
+			for await (const log of stream as AsyncIterable<string>) logs.push(log);
+			expect(mocks.isOtherServiceFolder).toHaveBeenCalledWith(dir, ["app"]);
+			expect(logs).toContain(
+				"Error: Backup file does not belong to this service",
+			);
+			expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
+		},
+	);
+
+	it("restores its own custom name starting with backup from an old prefix", async () => {
+		mocks.findPostgresById.mockResolvedValue({
+			postgresId: "pg-1",
+			appName: "app",
+			backups: [
+				{
+					backupId: "b-1",
+					appName: "backup-a1",
+					prefix: "nightly",
+					customName: "backup-prod",
+				},
+			],
+		});
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile: "daily/app/backup-prod-2026-12-07T00-00-00-000Z.sql.gz",
+		});
+		await drain(stream);
+		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
 	});
 });
