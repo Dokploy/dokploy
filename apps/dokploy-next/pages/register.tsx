@@ -290,7 +290,7 @@ const Register = ({ isCloud }: Props) => {
 									Need help?
 									<Link
 										className="underline"
-										href="https://dokploy.com"
+										href="https://dokploy.com/contact"
 										target="_blank"
 									>
 										Contact us

@@ -49,6 +49,9 @@ export default async function handler(
 	if (!user || !session?.activeOrganizationId) {
 		return redirectWithError(res, "Unauthorized");
 	}
+	if (session.signInBlock) {
+		return redirectWithError(res, session.signInBlock);
+	}
 
 	const giteaId = state.split(":")[0];
 	if (!giteaId || state !== getCookie(req, "gitea_oauth_state")) {
