@@ -9,6 +9,7 @@ import {
 import { createOpenApiNodeHttpHandler } from "@dokploy/trpc-openapi";
 import { appRouter } from "@/server/api/root";
 import { createTRPCContext } from "@/server/api/trpc";
+import { sendSessionCookies } from "@/server/utils/session-cookies";
 import { sendJson } from "../http";
 
 const openApiHandler = createOpenApiNodeHttpHandler({
@@ -48,7 +49,7 @@ export default async function handler(
 	res: ServerResponse,
 	procedurePath: string,
 ) {
-	const result = await validateRequest(req);
+	const result = await validateRequest(req, sendSessionCookies(req, res));
 
 	if ("rateLimited" in result && result.rateLimited) {
 		const { retryAfterSeconds } = result.rateLimited;

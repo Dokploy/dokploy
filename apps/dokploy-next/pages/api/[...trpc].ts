@@ -9,6 +9,7 @@ import { createOpenApiNextHandler } from "@dokploy/trpc-openapi";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { appRouter } from "@/server/api/root";
 import { createTRPCContext } from "@/server/api/trpc";
+import { sendSessionCookies } from "@/server/utils/session-cookies";
 
 // Rejected here, these requests never reach the tRPC audit middleware.
 const auditRejected = (
@@ -29,7 +30,7 @@ const auditRejected = (
 	});
 
 const handler = async (req: NextApiRequest, res: NextApiResponse) => {
-	const result = await validateRequest(req);
+	const result = await validateRequest(req, sendSessionCookies(req, res));
 
 	if ("rateLimited" in result && result.rateLimited) {
 		const { retryAfterSeconds } = result.rateLimited;
