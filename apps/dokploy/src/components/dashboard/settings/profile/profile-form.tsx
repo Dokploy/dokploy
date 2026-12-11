@@ -30,7 +30,11 @@ import {
 import { Input } from "~/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { Switch } from "~/components/ui/switch";
-import { getAvatarType, isSolidColorAvatar } from "~/lib/avatar-utils";
+import {
+	getAvatarFromSelection,
+	getAvatarType,
+	isSolidColorAvatar,
+} from "~/lib/avatar-utils";
 import { generateSHA256Hash, getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Configure2FA } from "./configure-2fa";
@@ -281,11 +285,9 @@ export const ProfileForm = () => {
 														<FormControl>
 															<RadioGroup
 																onValueChange={(value) => {
-																	// "upload" and "color" only open a picker; the picked
-																	// file or color sets the avatar.
-																	if (value === "upload" || value === "color")
-																		return;
-																	field.onChange(value);
+																	field.onChange(
+																		getAvatarFromSelection(value, field.value),
+																	);
 																}}
 																defaultValue={getAvatarType(field.value)}
 																value={getAvatarType(field.value)}

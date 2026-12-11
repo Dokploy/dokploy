@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	getAvatarFromSelection,
 	getAvatarType,
 	getSolidColorAvatarSrc,
 	isSolidColorAvatar,
@@ -48,6 +49,32 @@ describe("getAvatarType", () => {
 		expect(getAvatarType("/avatars/avatar-1.png")).toBe(
 			"/avatars/avatar-1.png",
 		);
+	});
+});
+
+describe("getAvatarFromSelection", () => {
+	it("keeps the current avatar when the upload or color picker is opened and cancelled", () => {
+		for (const current of [
+			"#e11d48",
+			"/avatars/avatar-3.png",
+			"data:image/png;base64,AAAA",
+			"",
+		]) {
+			expect(getAvatarFromSelection("upload", current)).toBe(current);
+			expect(getAvatarFromSelection("color", current)).toBe(current);
+		}
+	});
+
+	it("never stores the option names themselves", () => {
+		expect(getAvatarFromSelection("upload", undefined)).toBe("");
+		expect(getAvatarFromSelection("color", null)).toBe("");
+	});
+
+	it("stores a preset avatar or no avatar as selected", () => {
+		expect(getAvatarFromSelection("/avatars/avatar-3.png", "#e11d48")).toBe(
+			"/avatars/avatar-3.png",
+		);
+		expect(getAvatarFromSelection("", "#e11d48")).toBe("");
 	});
 });
 

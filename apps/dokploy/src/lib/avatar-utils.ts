@@ -51,3 +51,22 @@ export function getAvatarType(value?: string | null) {
 
 	return value;
 }
+
+/**
+ * Gets the avatar value to store after an option is selected in the form.
+ * The "upload" and "color" options only open a picker; the picked file or
+ * color sets the avatar, so selecting them keeps the current one.
+ *
+ * @param selected RadioGroup value that was selected.
+ * @param current Avatar value currently in the form.
+ *
+ * @return The avatar value to store.
+ */
+export function getAvatarFromSelection(
+	selected: string,
+	current?: string | null,
+) {
+	if (selected === "upload" || selected === "color") return current ?? "";
+
+	return selected;
+}
