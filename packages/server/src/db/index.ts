@@ -4,8 +4,8 @@ import postgres from "postgres";
 import { dbUrl } from "./constants";
 import * as schema from "./schema";
 
-export { and, eq };
 export * from "./schema";
+export { and, eq };
 
 type Database = PostgresJsDatabase<typeof schema>;
 
@@ -17,7 +17,8 @@ const globalForDb = globalThis as unknown as {
 };
 
 if (!globalForDb.db) {
-	globalForDb.db = drizzle(postgres(dbUrl), {
+	// Release idle backends so dokploy-postgres doesn't hold memory for an idle pool.
+	globalForDb.db = drizzle(postgres(dbUrl, { idle_timeout: 30 }), {
 		schema,
 	});
 }

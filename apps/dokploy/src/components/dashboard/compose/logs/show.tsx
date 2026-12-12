@@ -48,7 +48,7 @@ export const ShowDockerLogsCompose = ({
 		},
 		{
 			enabled: !!appName,
-			refetchInterval: 5000,
+			refetchInterval: 15000,
 		},
 	);
 	const [containerId, setContainerId] = useState<string | undefined>();

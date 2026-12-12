@@ -45,9 +45,9 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 
 	const cacheKey = cleanCache ? nanoid(10) : undefined;
 	// Build command.
-	// Use a unique builder name per build so concurrent deployments don't race
-	// on a shared "builder-containerd" instance (create/use/rm collisions).
-	const builderName = `railpack-${appName}-${nanoid(6)}`;
+	// A persistent builder keeps BuildKit's layer cache between deploys; concurrent
+	// builds share it safely, and creation tolerates a parallel create.
+	const builderName = "dokploy-railpack";
 	const buildArgs = [
 		"buildx",
 		"build",
@@ -84,8 +84,6 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 
 	const bashCommand = `
 
-# Ensure we have a builder with containerd (isolated per build)
-
 export RAILPACK_VERSION=${application.railpackVersion}
 # use sudo for non-root so the install can write to /usr/local/bin
 if [ "$(id -u)" -eq 0 ]; then
@@ -95,13 +93,14 @@ elif sudo -n true 2>/dev/null; then
 else
 	SUDO_CMD=""
 fi
-$SUDO_CMD bash -c "$(curl -fsSL https://railpack.com/install.sh)"
-docker buildx create --name ${builderName} --driver docker-container || true
+if ! railpack --version 2>/dev/null | grep -qwF "$RAILPACK_VERSION"; then
+	$SUDO_CMD bash -c "$(curl -fsSL https://railpack.com/install.sh)"
+fi
+docker buildx inspect ${builderName} >/dev/null 2>&1 || docker buildx create --name ${builderName} --driver docker-container || true
 
 echo "Preparing Railpack build plan..." ;
 railpack ${prepareArgs.join(" ")} || {
 	echo "❌ Railpack prepare failed" ;
-	docker buildx rm ${builderName} || true
 	exit 1;
 }
 echo "✅ Railpack prepare completed." ;
@@ -111,11 +110,11 @@ echo "Building with Railpack frontend..." ;
 ${exportEnvs.join("\n")}
 docker ${buildArgs.join(" ")} || {
 	echo "❌ Railpack build failed" ;
-	docker buildx rm ${builderName} || true
 	exit 1;
 }
 echo "✅ Railpack build completed." ;
-docker buildx rm ${builderName} || true
+# The nightly cleanup only prunes the default builder, so cap this one's cache here.
+docker buildx prune --builder ${builderName} --keep-storage 5gb --force >/dev/null 2>&1 || true
 `;
 
 	return bashCommand;

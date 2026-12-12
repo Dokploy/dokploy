@@ -109,8 +109,6 @@ export const setupDockerContainerTerminalWebSocketServer = (
 
 				const conn = new Client();
 				ws.once("close", () => conn.destroy());
-				let _stdout = "";
-				let _stderr = "";
 				conn
 					.once("ready", () => {
 						// Use array-style arguments to prevent shell injection
@@ -138,13 +136,10 @@ export const setupDockerContainerTerminalWebSocketServer = (
 									ws.close();
 								})
 								.on("data", (data: string) => {
-									_stdout += data.toString();
 									ws.send(data.toString());
 								})
 								.stderr.on("data", (data) => {
-									_stderr += data.toString();
 									ws.send(data.toString());
-									console.error("Error: ", data.toString());
 								});
 
 							ws.on("message", (message) => {

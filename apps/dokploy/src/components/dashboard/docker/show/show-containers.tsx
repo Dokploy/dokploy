@@ -68,7 +68,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 				serverId,
 			},
 			{
-				refetchInterval: 10_000,
+				refetchInterval: 30_000,
 			},
 		);
 

@@ -13,7 +13,8 @@ export function getRouter() {
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			// Without it, what a loader just fetched is refetched as soon as the component mounts.
-			queries: { staleTime: 5000 },
+			// Pages that need fresh data poll explicitly; focus refetches would re-run every mounted query.
+			queries: { staleTime: 5000, refetchOnWindowFocus: false },
 		},
 	});
 	const ssrApi = import.meta.env.SSR ? globalThis.__DOKPLOY_SSR_API : undefined;

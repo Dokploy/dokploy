@@ -1,5 +1,6 @@
 import type { CreateServiceOptions } from "dockerode";
 import { docker } from "../constants";
+import { CAPPED_SERVICE_LOGS } from "../utils/docker/log-config";
 import { pullImage } from "../utils/docker/utils";
 export const initializePostgres = async () => {
 	const imageName = "postgres:16";
@@ -9,6 +10,8 @@ export const initializePostgres = async () => {
 		TaskTemplate: {
 			ContainerSpec: {
 				Image: imageName,
+				// Dokploy's own database is small; the stock defaults are sized for a dedicated host.
+				Args: ["-c", "max_connections=50", "-c", "shared_buffers=64MB"],
 				Env: [
 					"POSTGRES_USER=dokploy",
 					"POSTGRES_DB=dokploy",
@@ -26,6 +29,7 @@ export const initializePostgres = async () => {
 			Placement: {
 				Constraints: ["node.role==manager"],
 			},
+			LogDriver: CAPPED_SERVICE_LOGS,
 		},
 		Mode: {
 			Replicated: {

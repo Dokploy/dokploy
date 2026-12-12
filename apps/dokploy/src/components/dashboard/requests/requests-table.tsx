@@ -122,7 +122,8 @@ export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
 				: undefined,
 		},
 		{
-			refetchInterval: 1333,
+			// A date range has no line cap, so each poll can parse the whole range.
+			refetchInterval: dateRange ? 30000 : 5000,
 		},
 	);
 

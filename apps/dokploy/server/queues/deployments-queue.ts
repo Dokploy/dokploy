@@ -2,6 +2,10 @@ import {
 	deployApplication,
 	deployCompose,
 	deployPreviewApplication,
+	execAsync,
+	execAsyncRemote,
+	findServerById,
+	getWebServerSettings,
 	rebuildApplication,
 	rebuildCompose,
 	rebuildPreviewApplication,
@@ -10,6 +14,27 @@ import {
 	updatePreviewDeployment,
 } from "@dokploy/server";
 import type { InMemoryJob } from "./in-memory-queue";
+
+// The nightly cleanup alone lets each deploy's superseded image and build cache pile up all day.
+// Dangling images only, so tagged rollback images survive; the cache cap keeps recent layers warm.
+const POST_DEPLOY_PRUNE =
+	"docker image prune --force >/dev/null 2>&1; docker builder prune --force --keep-storage 5gb >/dev/null 2>&1; true";
+
+const pruneAfterDeploy = async (serverId?: string) => {
+	try {
+		const enabled = serverId
+			? (await findServerById(serverId)).enableDockerCleanup
+			: (await getWebServerSettings())?.enableDockerCleanup;
+		if (!enabled) return;
+		if (serverId) {
+			await execAsyncRemote(serverId, POST_DEPLOY_PRUNE);
+		} else {
+			await execAsync(POST_DEPLOY_PRUNE);
+		}
+	} catch (error) {
+		console.error("Post-deploy prune failed", error);
+	}
+};
 
 /**
  * Processes a single deployment job. Shared by the in-memory queue worker and
@@ -76,4 +101,5 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 	} catch (error) {
 		console.log("Error", error);
 	}
+	void pruneAfterDeploy(job.data.serverId);
 };

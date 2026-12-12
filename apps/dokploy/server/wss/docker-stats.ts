@@ -8,10 +8,10 @@ import {
 	validateRequest,
 } from "@dokploy/server";
 import { quote } from "shell-quote";
-import { WebSocketServer } from "ws";
+import { type WebSocket, WebSocketServer } from "ws";
 import { canAccessDockerOverWss, isServiceContainerName } from "./authorize";
-import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import { findServiceAppName } from "./container-ownership";
+import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 
 type AppType = "application" | "stack" | "docker-compose";
 
@@ -58,6 +58,76 @@ const findRemoteSwarmNode = async (
 	}
 
 	return null;
+};
+
+const SAMPLE_INTERVAL_MS = 3000;
+
+class SamplerStop extends Error {}
+
+interface Sampler {
+	subscribers: Set<WebSocket>;
+	timer: NodeJS.Timeout;
+}
+
+// One poller per monitored container, shared by every open tab watching it.
+const samplers = new Map<string, Sampler>();
+
+const subscribeToSampler = (
+	key: string,
+	ws: WebSocket,
+	sample: () => Promise<string | null>,
+) => {
+	const existing = samplers.get(key);
+	if (existing) {
+		existing.subscribers.add(ws);
+	} else {
+		const subscribers = new Set<WebSocket>([ws]);
+		let isPolling = false;
+		const stop = () => {
+			clearInterval(timer);
+			samplers.delete(key);
+		};
+		const tick = async () => {
+			if (isPolling) return;
+			if (![...subscribers].some((sub) => sub.readyState === sub.OPEN)) {
+				return;
+			}
+			isPolling = true;
+			try {
+				const message = await sample();
+				if (message === null) return;
+				for (const subscriber of subscribers) {
+					if (subscriber.readyState === subscriber.OPEN) {
+						subscriber.send(message);
+					}
+				}
+			} catch (error) {
+				const reason =
+					error instanceof SamplerStop
+						? error.message
+						: `Error: ${(error as Error).message}`.slice(0, 123);
+				stop();
+				for (const subscriber of subscribers) {
+					subscriber.close(4000, reason);
+				}
+			} finally {
+				isPolling = false;
+			}
+		};
+		const timer = setInterval(tick, SAMPLE_INTERVAL_MS);
+		samplers.set(key, { subscribers, timer });
+		void tick();
+	}
+
+	ws.on("close", () => {
+		const sampler = samplers.get(key);
+		if (!sampler) return;
+		sampler.subscribers.delete(ws);
+		if (sampler.subscribers.size === 0) {
+			clearInterval(sampler.timer);
+			samplers.delete(key);
+		}
+	});
 };
 
 export const setupDockerStatsMonitoringSocketServer = (
@@ -147,90 +217,69 @@ export const setupDockerStatsMonitoringSocketServer = (
 			return;
 		}
 
-		let isPolling = false;
+		const samplerKey = [
+			appName,
+			appType,
+			serviceId ? "service" : "",
+			serviceAppName ?? "",
+		].join("|");
 
-		const intervalId = setInterval(async () => {
-			if (isPolling || ws.readyState !== ws.OPEN) {
-				return;
-			}
-			isPolling = true;
-			try {
-				// Special case: when monitoring "dokploy", get host system stats instead of container stats
-				if (appName === "dokploy" && !serviceId) {
-					const stat = await getHostSystemStats();
-
-					const data = await recordAdvancedStats(stat, appName);
-
-					ws.send(
-						JSON.stringify({
-							data,
-						}),
-					);
-					return;
-				}
-
-				const filter = {
-					status: ["running"],
-					...(appType === "application" && {
-						label: [`com.docker.swarm.service.name=${appName}`],
-					}),
-					...(appType === "stack" && {
-						label: [
-							`com.docker.swarm.task.name=${appName}`,
-							...(serviceAppName
-								? [`com.docker.stack.namespace=${serviceAppName}`]
-								: []),
-						],
-					}),
-					...(appType === "docker-compose" && {
-						name: [appName],
-						...(serviceAppName && {
-							label: [`com.docker.compose.project=${serviceAppName}`],
-						}),
-					}),
-				};
-
-				const containers = await docker.listContainers({
-					filters: JSON.stringify(filter),
-				});
-
-				const container = containers[0];
-				if (!container || container?.State !== "running") {
-					const remoteNode = await findRemoteSwarmNode(appName, appType);
-					ws.close(
-						4000,
-						remoteNode
-							? `Container running on remote node "${remoteNode}"`.slice(0, 123)
-							: "Container not running",
-					);
-					return;
-				}
-				const { stdout, stderr } = await execAsync(
-					`docker stats ${container.Id} --no-stream --format \'{"BlockIO":"{{.BlockIO}}","CPUPerc":"{{.CPUPerc}}","Container":"{{.Container}}","ID":"{{.ID}}","MemPerc":"{{.MemPerc}}","MemUsage":"{{.MemUsage}}","Name":"{{.Name}}","NetIO":"{{.NetIO}}"}\'`,
-				);
-				if (stderr) {
-					console.error("Docker stats error:", stderr);
-					return;
-				}
-				const stat = JSON.parse(stdout);
+		subscribeToSampler(samplerKey, ws, async () => {
+			// Special case: when monitoring "dokploy", get host system stats instead of container stats
+			if (appName === "dokploy" && !serviceId) {
+				const stat = await getHostSystemStats();
 
 				const data = await recordAdvancedStats(stat, appName);
 
-				ws.send(
-					JSON.stringify({
-						data,
-					}),
-				);
-			} catch (error) {
-				// @ts-ignore
-				ws.close(4000, `Error: ${error.message}`);
-			} finally {
-				isPolling = false;
+				return JSON.stringify({ data });
 			}
-		}, 1300);
 
-		ws.on("close", () => {
-			clearInterval(intervalId);
+			const filter = {
+				status: ["running"],
+				...(appType === "application" && {
+					label: [`com.docker.swarm.service.name=${appName}`],
+				}),
+				...(appType === "stack" && {
+					label: [
+						`com.docker.swarm.task.name=${appName}`,
+						...(serviceAppName
+							? [`com.docker.stack.namespace=${serviceAppName}`]
+							: []),
+					],
+				}),
+				...(appType === "docker-compose" && {
+					name: [appName],
+					...(serviceAppName && {
+						label: [`com.docker.compose.project=${serviceAppName}`],
+					}),
+				}),
+			};
+
+			const containers = await docker.listContainers({
+				filters: JSON.stringify(filter),
+			});
+
+			const container = containers[0];
+			if (!container || container?.State !== "running") {
+				const remoteNode = await findRemoteSwarmNode(appName, appType);
+				throw new SamplerStop(
+					remoteNode
+						? `Container running on remote node "${remoteNode}"`.slice(0, 123)
+						: "Container not running",
+				);
+			}
+			const { stdout, stderr } = await execAsync(
+				`docker stats ${container.Id} --no-stream --format '{"BlockIO":"{{.BlockIO}}","CPUPerc":"{{.CPUPerc}}","Container":"{{.Container}}","ID":"{{.ID}}","MemPerc":"{{.MemPerc}}","MemUsage":"{{.MemUsage}}","Name":"{{.Name}}","NetIO":"{{.NetIO}}"}'`,
+			);
+			if (stderr) {
+				console.error("Docker stats error:", stderr);
+				return null;
+			}
+			const stat = JSON.parse(stdout);
+
+			const data = await recordAdvancedStats(stat, appName);
+
+			return JSON.stringify({ data });
 		});
 	});
 };

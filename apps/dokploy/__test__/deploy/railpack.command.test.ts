@@ -59,6 +59,25 @@ describe("getRailpackCommand", () => {
 		expect(command).toContain("sudo -n true 2>/dev/null");
 	});
 
+	it("reuses one persistent builder so the layer cache survives between deploys", () => {
+		const command = getRailpackCommand(createApplication());
+
+		expect(command).toContain("--builder dokploy-railpack");
+		expect(command).toContain("docker buildx inspect dokploy-railpack");
+		expect(command).not.toContain("docker buildx rm");
+		expect(command).toContain(
+			"docker buildx prune --builder dokploy-railpack --keep-storage 5gb",
+		);
+	});
+
+	it("skips the Railpack install when the requested version is already present", () => {
+		const command = getRailpackCommand(createApplication());
+
+		expect(command).toContain(
+			'if ! railpack --version 2>/dev/null | grep -qwF "$RAILPACK_VERSION"; then',
+		);
+	});
+
 	it("changes secrets-hash when an environment value changes", () => {
 		const firstCommand = getRailpackCommand(
 			createApplication({

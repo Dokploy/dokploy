@@ -69,7 +69,7 @@ export function ShowQueueTable(props: { embedded?: boolean }) {
 	const { embedded: _embedded = false } = props;
 	const { data: queueList, isLoading } = api.deployment.queueList.useQuery(
 		undefined,
-		{ refetchInterval: 3000 },
+		{ refetchInterval: 5000 },
 	);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const utils = api.useUtils();

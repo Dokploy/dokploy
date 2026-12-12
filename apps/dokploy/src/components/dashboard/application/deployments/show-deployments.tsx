@@ -74,7 +74,9 @@ export const ShowDeployments = ({
 			},
 			{
 				enabled: !!id,
-				refetchInterval: 1000,
+				// Fast only while a build is in progress; idle lists rarely change.
+				refetchInterval: (query) =>
+					query.state.data?.some((d) => d.status === "running") ? 2000 : 5000,
 			},
 		);
 
