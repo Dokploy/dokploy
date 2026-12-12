@@ -412,7 +412,10 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 									<FormDescription>
 										Leave both keys empty to authenticate using an IAM role
 										(such as an AWS EC2 instance profile) or environment
-										credentials.
+										credentials. Credentials must be available on every server
+										running backups with this destination (including remote
+										servers); test the connection from each server that runs
+										backups.
 									</FormDescription>
 									<FormMessage />
 								</FormItem>
