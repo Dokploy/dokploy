@@ -158,7 +158,7 @@ export const ShowImport = ({ composeId }: Props) => {
 					<Form {...form}>
 						<form
 							onSubmit={form.handleSubmit(onSubmit)}
-							className="grid w-full gap-4"
+							className="grid w-full grid-cols-1 gap-4"
 						>
 							<FormField
 								control={form.control}
@@ -189,7 +189,7 @@ export const ShowImport = ({ composeId }: Props) => {
 								</Button>
 							</div>
 							<Dialog open={showModal} onOpenChange={setShowModal}>
-								<DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col">
+								<DialogContent className="sm:max-w-3xl max-h-[85dvh] flex flex-col">
 									<DialogHeader>
 										<DialogTitle className="text-2xl font-bold">
 											Template Information
@@ -211,7 +211,7 @@ export const ShowImport = ({ composeId }: Props) => {
 													Docker Compose
 												</h3>
 											</div>
-											<div className="max-h-[45vh] overflow-auto rounded-md border">
+											<div className="max-h-[45dvh] overflow-auto rounded-md border">
 												<CodeEditor
 													language="yaml"
 													value={templateInfo?.compose || ""}
@@ -326,7 +326,7 @@ export const ShowImport = ({ composeId }: Props) => {
 			</Card>
 
 			<Dialog open={showMountContent} onOpenChange={setShowMountContent}>
-				<DialogContent className="max-w-[50vw]">
+				<DialogContent className="sm:max-w-[50vw]">
 					<DialogHeader>
 						<DialogTitle className="text-xl font-bold">
 							{selectedMount?.filePath}

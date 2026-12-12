@@ -28,8 +28,8 @@ export const AiForm = () => {
 		<div className="w-full">
 			<Card className="h-full bg-sidebar  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="flex flex-row gap-2 justify-between">
-						<div>
+					<CardHeader className="flex flex-row gap-2 justify-between flex-wrap">
+						<div className="min-w-52 flex-1">
 							<CardTitle className="text-xl flex flex-row gap-2">
 								<BotIcon className="size-6 text-muted-foreground self-center" />
 								AI Settings

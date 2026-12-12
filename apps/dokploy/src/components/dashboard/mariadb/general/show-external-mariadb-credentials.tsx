@@ -148,7 +148,7 @@ export const ShowExternalMariadbCredentials = ({ mariadbId }: Props) => {
 									</div>
 								</div>
 								{!!data?.externalPort && (
-									<div className="grid w-full gap-8">
+									<div className="grid w-full grid-cols-1 gap-8">
 										<div className="flex flex-col gap-3">
 											{/* jdbc:mariadb://5.161.59.207:3306/pixel-calculate?user=mariadb&password=HdVXfq6hM7W7F1 */}
 											<Label>External Host</Label>

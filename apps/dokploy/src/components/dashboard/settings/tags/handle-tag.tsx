@@ -159,7 +159,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 							e.stopPropagation();
 							form.handleSubmit(onSubmit)(e);
 						}}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}

@@ -207,37 +207,39 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 					<span>Template</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-[90vw] p-0">
-				<DialogHeader className="sticky top-0 z-10 bg-background p-6 border-b">
-					<div className="flex flex-col space-y-6">
-						<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+			<DialogContent className="sm:max-w-[90vw] h-[90dvh] gap-0 overflow-hidden p-0">
+				<DialogHeader className="z-20 shrink-0 bg-background p-4 sm:p-6 border-b">
+					<div className="flex flex-col space-y-4 sm:space-y-6">
+						<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-6">
 							<div>
 								<DialogTitle>Create from Template</DialogTitle>
-								<DialogDescription>
+								<DialogDescription className="max-sm:sr-only">
 									Create an open source application from a template
 								</DialogDescription>
 							</div>
-							<div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-								<Input
-									placeholder="Search Template"
-									onChange={(e) => setQuery(e.target.value)}
-									className="w-full"
-									value={query}
-								/>
-								<Input
-									placeholder="Base URL (optional)"
-									onChange={(e) =>
-										setCustomBaseUrl(e.target.value || undefined)
-									}
-									className="w-full sm:w-[300px]"
-									value={customBaseUrl || ""}
-								/>
+							<div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-4">
+								<div className="grid w-full grid-cols-2 gap-2 sm:contents">
+									<Input
+										placeholder="Search Template"
+										onChange={(e) => setQuery(e.target.value)}
+										className="w-full"
+										value={query}
+									/>
+									<Input
+										placeholder="Base URL (optional)"
+										onChange={(e) =>
+											setCustomBaseUrl(e.target.value || undefined)
+										}
+										className="w-full sm:w-[300px]"
+										value={customBaseUrl || ""}
+									/>
+								</div>
 								<Popover modal={true}>
 									<PopoverTrigger asChild>
 										<Button
 											variant="outline"
 											className={cn(
-												"w-full sm:w-[200px] justify-between bg-input!",
+												"min-w-0 flex-1 justify-between bg-input! sm:w-[200px] sm:flex-none",
 											)}
 										>
 											{isLoadingTags
@@ -323,7 +325,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 							</div>
 						</div>
 						{selectedTags.length > 0 && (
-							<div className="flex flex-wrap justify-end gap-2">
+							<div className="flex max-h-16 flex-wrap justify-end gap-2 overflow-y-auto">
 								{selectedTags.map((tag) => (
 									<Badge
 										key={tag}
@@ -341,7 +343,7 @@ export const AddTemplate = ({ environmentId, baseUrl }: Props) => {
 					</div>
 				</DialogHeader>
 
-				<ScrollArea className="h-[calc(98vh-8rem)]">
+				<ScrollArea className="min-h-0 flex-1">
 					<div className="p-6">
 						{isError && (
 							<AlertBlock type="error" className="mb-4">

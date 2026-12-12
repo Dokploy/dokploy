@@ -136,7 +136,7 @@ export const AddSandbox = ({ serverId }: Props) => {
 					Create Sandbox
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl md:max-h-[90vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-2xl md:max-h-[90dvh] overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Box className="size-5 text-muted-foreground" />

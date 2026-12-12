@@ -225,7 +225,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 			<form
 				id="hook-form-connect-server"
 				onSubmit={form.handleSubmit(onSubmit)}
-				className="grid w-full gap-4"
+				className="grid w-full grid-cols-1 gap-4"
 			>
 				<FormField
 					control={form.control}

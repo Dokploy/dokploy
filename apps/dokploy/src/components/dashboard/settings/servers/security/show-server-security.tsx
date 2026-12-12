@@ -30,7 +30,7 @@ export const ShowServerSecurity = ({ serverId, children }: Props) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
 			<DialogContent
-				className="sm:max-w-5xl max-h-[90vh] overflow-y-auto"
+				className="sm:max-w-5xl max-h-[90dvh] overflow-y-auto"
 				onCloseAutoFocus={(e) => e.preventDefault()}
 			>
 				<DialogHeader>

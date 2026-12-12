@@ -152,7 +152,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 								<form
 									onSubmit={form.handleSubmit(onSubmit)}
 									id="hook-form-fresh-volumes"
-									className="grid w-full gap-4"
+									className="grid w-full grid-cols-1 gap-4"
 								>
 									<FormField
 										control={form.control}
@@ -163,7 +163,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 													<span>
 														To confirm, type{" "}
 														<Badge
-															className="p-2 rounded-md ml-1 mr-1 hover:border-primary hover:text-primary-foreground hover:bg-primary hover:cursor-pointer"
+															className="p-2 rounded-md ml-1 mr-1 max-w-full shrink whitespace-normal break-all hover:border-primary hover:text-primary-foreground hover:bg-primary hover:cursor-pointer"
 															variant="outline"
 															onClick={() => {
 																if (data?.name && data?.appName) {

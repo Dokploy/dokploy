@@ -522,7 +522,7 @@ export function ShowDeploymentsTable({
 											colSpan={columns.length}
 											className=" text-center"
 										>
-											<div className="flex flex-col min-h-[45vh] items-center justify-center gap-2 text-muted-foreground">
+											<div className="sticky left-0 flex min-h-[45vh] w-full max-w-[calc(100vw-7.5rem)] flex-col whitespace-normal items-center justify-center gap-2 text-muted-foreground">
 												<SquareStack className="size-8" />
 												<p className="font-medium">No deployments found</p>
 												<p className="text-sm">

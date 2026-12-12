@@ -220,7 +220,7 @@ export const ShowResources = ({ id, type }: Props) => {
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full grid-cols-1 gap-8"
 					>
 						<div className="grid w-full md:grid-cols-2 gap-4">
 							<FormField

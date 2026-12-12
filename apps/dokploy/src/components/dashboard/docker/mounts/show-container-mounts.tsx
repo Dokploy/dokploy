@@ -64,7 +64,7 @@ export const ShowContainerMounts = ({ containerId, serverId }: Props) => {
 						Volume and bind mounts for this container
 					</DialogDescription>
 				</DialogHeader>
-				<div className="overflow-auto max-h-[70vh]">
+				<div className="overflow-auto max-h-[70dvh]">
 					{mounts.length === 0 ? (
 						<div className="text-center text-muted-foreground py-8">
 							No mounts found for this container.

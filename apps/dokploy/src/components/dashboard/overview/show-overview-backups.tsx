@@ -108,7 +108,7 @@ export const ShowOverviewBackups = () => {
 
 	return (
 		<Card className="bg-sidebar p-1.5 sm:p-2.5 rounded-xl w-full">
-			<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-4">
+			<div className="rounded-xl bg-background shadow-md p-4 sm:p-6 flex flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-3 justify-between">
 					<h3 className="text-lg font-medium">
 						Backups{" "}
@@ -118,11 +118,11 @@ export const ShowOverviewBackups = () => {
 							</span>
 						)}
 					</h3>
-					<div className="flex flex-wrap items-center gap-2">
+					<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>*:last-child:nth-child(odd)]:col-span-2">
 						{isFetched && (
 							<>
 								<Select value={destinationId} onValueChange={setDestinationId}>
-									<SelectTrigger className="w-[180px]">
+									<SelectTrigger className="w-full sm:w-[180px]">
 										<SelectValue placeholder="Destination" />
 									</SelectTrigger>
 									<SelectContent>
@@ -138,7 +138,7 @@ export const ShowOverviewBackups = () => {
 									value={serviceOwnerId}
 									onValueChange={setServiceOwnerId}
 								>
-									<SelectTrigger className="w-[180px]">
+									<SelectTrigger className="w-full sm:w-[180px]">
 										<SelectValue placeholder="Service" />
 									</SelectTrigger>
 									<SelectContent>

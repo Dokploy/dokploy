@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { Tabs as TabsPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -40,14 +40,59 @@ const tabsListVariants = cva(
 function TabsList({
 	className,
 	variant = "default",
+	ref,
 	...props
 }: React.ComponentProps<typeof TabsPrimitive.List> &
 	VariantProps<typeof tabsListVariants>) {
+	const listRef = React.useRef<HTMLDivElement | null>(null);
+	const [fade, setFade] = React.useState<"none" | "start" | "end" | "both">(
+		"none",
+	);
+
+	React.useEffect(() => {
+		const el = listRef.current;
+		if (!el) return;
+
+		const update = () => {
+			const start = el.scrollLeft > 4;
+			const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+			setFade(start && end ? "both" : start ? "start" : end ? "end" : "none");
+		};
+
+		const active = el.querySelector<HTMLElement>('[data-state="active"]');
+		if (active && el.scrollWidth > el.clientWidth) {
+			const offset =
+				active.getBoundingClientRect().left - el.getBoundingClientRect().left;
+			el.scrollLeft += offset - (el.clientWidth - active.offsetWidth) / 2;
+		}
+		update();
+
+		el.addEventListener("scroll", update, { passive: true });
+		const observer = new ResizeObserver(update);
+		observer.observe(el);
+		return () => {
+			el.removeEventListener("scroll", update);
+			observer.disconnect();
+		};
+	}, []);
+
 	return (
 		<TabsPrimitive.List
+			ref={(node) => {
+				listRef.current = node;
+				if (typeof ref === "function") ref(node);
+				else if (ref && typeof ref === "object") {
+					(ref as { current: HTMLDivElement | null }).current = node;
+				}
+			}}
 			data-slot="tabs-list"
 			data-variant={variant}
-			className={cn(tabsListVariants({ variant }), className)}
+			data-fade={fade}
+			className={cn(
+				tabsListVariants({ variant }),
+				"data-[fade=end]:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] data-[fade=start]:[mask-image:linear-gradient(to_left,black_calc(100%-2.5rem),transparent)] data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)]",
+				className,
+			)}
 			{...props}
 		/>
 	);

@@ -63,7 +63,7 @@ export const EditPatchDialog = ({
 					<Pencil className="h-4 w-4" />
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0">
+			<DialogContent className="sm:max-w-4xl max-h-[85dvh] flex flex-col p-0">
 				<DialogHeader className="px-6 pt-6 pb-4">
 					<DialogTitle>Edit Patch</DialogTitle>
 					<DialogDescription>

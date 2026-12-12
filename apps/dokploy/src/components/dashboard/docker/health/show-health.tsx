@@ -185,7 +185,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 	return (
 		<div className="flex flex-col gap-4 w-full">
 			<Card className="bg-sidebar p-1.5 sm:p-2.5 rounded-xl w-full">
-				<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-4">
+				<div className="rounded-xl bg-background shadow-md p-4 sm:p-6 flex flex-col gap-4">
 					<div className="flex items-center justify-between gap-4 flex-wrap">
 						<div>
 							<h3 className="text-lg font-medium">Server diagnostics</h3>
@@ -195,12 +195,12 @@ export const ShowHealth = ({ serverId }: Props) => {
 								this tab — click Re-check to refresh.
 							</p>
 						</div>
-						<div className="flex items-center gap-2">
+						<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center [&>*:last-child:nth-child(odd)]:col-span-2">
 							<Select
 								value={String(sinceHours)}
 								onValueChange={(v) => setSinceHours(Number(v))}
 							>
-								<SelectTrigger className="w-[160px]">
+								<SelectTrigger className="w-full sm:w-[160px]">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>

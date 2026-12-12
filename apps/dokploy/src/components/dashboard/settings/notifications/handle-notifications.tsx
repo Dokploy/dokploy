@@ -863,7 +863,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full grid-cols-1 gap-8"
 					>
 						<FormField
 							control={form.control}

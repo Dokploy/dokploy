@@ -100,10 +100,15 @@ export function LineCountFilter({
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					className="h-9 min-w-0 bg-input text-sm placeholder-gray-400 w-full sm:w-auto max-sm:h-auto max-sm:flex-col max-sm:gap-1 max-sm:px-1.5 max-sm:py-1.5"
 				>
-					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
+					<span className="max-sm:text-[11px] max-sm:leading-none max-sm:font-normal max-sm:text-muted-foreground">
+						{title}
+					</span>
+					<Separator
+						orientation="vertical"
+						className="mx-2 h-4 max-sm:hidden"
+					/>
 					<div className="space-x-1 flex">
 						<Badge variant="blank" className="rounded-sm px-1 font-normal">
 							{displayValue}
@@ -111,7 +116,7 @@ export function LineCountFilter({
 					</div>
 				</Button>
 			</PopoverTrigger>
-			<PopoverContent className="w-[200px] p-0" align="start">
+			<PopoverContent className="w-[208px] p-0" align="start">
 				<CommandPrimitive className="overflow-hidden rounded-md border border-none bg-popover text-popover-foreground">
 					<div className="flex items-center border-b px-3">
 						<Hash className="mr-2 h-4 w-4 shrink-0 opacity-50" />

@@ -126,7 +126,7 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 					View
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="max-w-lg">
+			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Metadata</DialogTitle>
 				</DialogHeader>

@@ -123,6 +123,7 @@ export const ComposeFreeMonitoring = ({
 					</Button>
 				</div>
 				<ContainerFreeMonitoring
+					hideHeader
 					appName={containerAppName || ""}
 					appType={appType}
 					serviceId={serviceId}

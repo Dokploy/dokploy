@@ -71,7 +71,7 @@ export const ShowContainerNetworks = ({ containerId, serverId }: Props) => {
 						Networks attached to this container
 					</DialogDescription>
 				</DialogHeader>
-				<div className="overflow-auto max-h-[70vh]">
+				<div className="overflow-auto max-h-[70dvh]">
 					{entries.length === 0 ? (
 						<div className="text-center text-muted-foreground py-8">
 							No networks found for this container.

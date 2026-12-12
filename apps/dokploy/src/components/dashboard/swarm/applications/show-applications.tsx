@@ -94,7 +94,7 @@ export const ShowNodeApplications = ({ serverId }: Props) => {
 						See in detail the applications running on this node
 					</DialogDescription>
 				</DialogHeader>
-				<div className="max-h-[80vh]">
+				<div className="max-h-[80dvh]">
 					<DataTable columns={columns} data={combinedData ?? []} />
 				</div>
 			</DialogContent>

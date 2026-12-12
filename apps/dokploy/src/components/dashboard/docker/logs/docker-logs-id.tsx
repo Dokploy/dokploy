@@ -302,7 +302,7 @@ export const DockerLogsId: React.FC<Props> = ({
 			<div className="rounded-lg">
 				<div className="space-y-4">
 					<div className="flex flex-wrap justify-between items-start sm:items-center gap-4">
-						<div className="flex flex-wrap gap-4">
+						<div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:gap-4">
 							<LineCountFilter value={lines} onValueChange={handleLines} />
 
 							<SinceLogsFilter
@@ -319,16 +319,18 @@ export const DockerLogsId: React.FC<Props> = ({
 								options={priorities}
 							/>
 
-							<Input
-								type="search"
-								placeholder="Search logs..."
-								value={search}
-								onChange={handleSearch}
-								className="inline-flex h-9 text-sm placeholder-gray-400 w-full sm:w-auto"
-							/>
+							<div className="col-span-3 max-sm:order-first sm:contents">
+								<Input
+									type="search"
+									placeholder="Search logs..."
+									value={search}
+									onChange={handleSearch}
+									className="inline-flex h-9 text-sm placeholder-gray-400 w-full sm:w-auto"
+								/>
+							</div>
 						</div>
 
-						<div className="flex flex-wrap gap-2">
+						<div className="grid w-full grid-cols-4 gap-2 sm:flex sm:w-auto sm:flex-wrap">
 							<Button
 								variant="outline"
 								size="sm"

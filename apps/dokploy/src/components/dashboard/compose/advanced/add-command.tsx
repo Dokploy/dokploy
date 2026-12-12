@@ -93,8 +93,8 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
+			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
+				<div className="min-w-52 flex-1">
 					<CardTitle className="text-xl">Run Command</CardTitle>
 					<CardDescription>
 						Override a custom command to the compose file
@@ -105,7 +105,7 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full grid-cols-1 gap-4"
 					>
 						<AlertBlock type="warning">
 							Modifying the default command may affect deployment stability,

@@ -140,7 +140,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 												?.setFilterValue(value === "all" ? undefined : value)
 										}
 									>
-										<SelectTrigger className="w-40 max-sm:w-full capitalize">
+										<SelectTrigger className="w-40 max-sm:w-auto max-sm:flex-1 capitalize">
 											<SelectValue placeholder="Filter by state" />
 										</SelectTrigger>
 										<SelectContent>
@@ -170,7 +170,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 									</Button>
 									<DropdownMenu>
 										<DropdownMenuTrigger asChild>
-											<Button variant="outline" className="max-sm:w-full">
+											<Button variant="outline">
 												Columns <ChevronDown className="ml-2 h-4 w-4" />
 											</Button>
 										</DropdownMenuTrigger>

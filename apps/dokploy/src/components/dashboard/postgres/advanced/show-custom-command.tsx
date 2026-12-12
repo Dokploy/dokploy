@@ -157,9 +157,9 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 						<Form {...form}>
 							<form
 								onSubmit={form.handleSubmit(onSubmit)}
-								className="grid w-full gap-4 "
+								className="grid w-full grid-cols-1 gap-4"
 							>
-								<div className="grid w-full gap-4">
+								<div className="grid w-full grid-cols-1 gap-4">
 									<FormField
 										control={form.control}
 										name="dockerImage"

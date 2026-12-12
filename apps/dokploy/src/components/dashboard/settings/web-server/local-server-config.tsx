@@ -84,7 +84,7 @@ const LocalServerConfig = ({ onSave }: Props) => {
 						<form
 							id="hook-form-add-server"
 							onSubmit={form.handleSubmit(onSubmit)}
-							className="w-full grid grid-cols-2 gap-4"
+							className="w-full grid grid-cols-1 sm:grid-cols-2 gap-4"
 						>
 							<FormField
 								control={form.control}
