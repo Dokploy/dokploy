@@ -101,3 +101,29 @@ describe("docker cleanup keeps a stopped dokploy-traefik", () => {
 		]);
 	});
 });
+
+describe("cleanupAll result", () => {
+	afterEach(() => {
+		execAsync.mockReset();
+	});
+
+	it("reports no failed steps when every prune succeeds", async () => {
+		execAsync.mockResolvedValue({ stdout: "", stderr: "" });
+		await expect(cleanupAll()).resolves.toEqual({ failed: [] });
+	});
+
+	it("keeps going after a failed step and reports it", async () => {
+		execAsync.mockImplementation(async (command: string) => {
+			if (command.includes("builder prune")) throw new Error("daemon gone");
+			return { stdout: "", stderr: "" };
+		});
+		vi.spyOn(console, "error").mockImplementation(() => {});
+
+		await expect(cleanupAll()).resolves.toEqual({ failed: ["builders"] });
+		expect(
+			execAsync.mock.calls.some(([command]) =>
+				String(command).includes("system prune"),
+			),
+		).toBe(true);
+	});
+});
