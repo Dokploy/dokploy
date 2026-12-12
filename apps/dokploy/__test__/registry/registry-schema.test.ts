@@ -73,3 +73,42 @@ describe("Registry Schema - Username case preservation (#4632)", () => {
 		}
 	});
 });
+
+describe("Registry Schema - registryType default (#4724)", () => {
+	const base = {
+		registryName: "Docker Hub",
+		username: "user",
+		password: "secret",
+		registryUrl: "",
+		imagePrefix: null,
+	};
+
+	it.each([
+		["apiCreateRegistry", apiCreateRegistry],
+		["apiTestRegistry", apiTestRegistry],
+	])("%s defaults registryType to cloud", (_name, schema) => {
+		const result = schema.safeParse(base);
+		expect(result.success).toBe(true);
+		if (result.success) {
+			expect(result.data.registryType).toBe("cloud");
+		}
+	});
+
+	it.each([
+		["apiCreateRegistry", apiCreateRegistry],
+		["apiTestRegistry", apiTestRegistry],
+	])("%s accepts explicit cloud", (_name, schema) => {
+		expect(schema.safeParse({ ...base, registryType: "cloud" }).success).toBe(
+			true,
+		);
+	});
+
+	it.each([
+		["apiCreateRegistry", apiCreateRegistry],
+		["apiTestRegistry", apiTestRegistry],
+	])("%s rejects selfHosted", (_name, schema) => {
+		expect(
+			schema.safeParse({ ...base, registryType: "selfHosted" }).success,
+		).toBe(false);
+	});
+});

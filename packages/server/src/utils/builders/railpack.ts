@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { DEFAULT_RAILPACK_VERSION } from "@dokploy/server/db/schema/application";
 import { nanoid } from "nanoid";
 import { quote } from "shell-quote";
 import {
@@ -44,6 +45,9 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 	const secretsHash = calculateSecretsHash(envVariables);
 
 	const cacheKey = cleanCache ? nanoid(10) : undefined;
+	const railpackVersion =
+		application.railpackVersion || DEFAULT_RAILPACK_VERSION;
+
 	// Build command.
 	// Use a unique builder name per build so concurrent deployments don't race
 	// on a shared "builder-containerd" instance (create/use/rm collisions).
@@ -57,7 +61,7 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 		`secrets-hash=${secretsHash}`,
 		...(cacheKey ? ["--build-arg", `cache-key=${cacheKey}`] : []),
 		"--build-arg",
-		`BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v${application.railpackVersion}`,
+		`BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v${railpackVersion}`,
 		"-f",
 		`${buildAppDirectory}/railpack-plan.json`,
 		"--output",
@@ -86,7 +90,7 @@ export const getRailpackCommand = (application: ApplicationNested) => {
 
 # Ensure we have a builder with containerd (isolated per build)
 
-export RAILPACK_VERSION=${application.railpackVersion}
+export RAILPACK_VERSION=${railpackVersion}
 # use sudo for non-root so the install can write to /usr/local/bin
 if [ "$(id -u)" -eq 0 ]; then
 	SUDO_CMD=""
