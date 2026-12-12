@@ -439,7 +439,9 @@ export const deployPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
@@ -449,7 +451,9 @@ export const deployPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
@@ -555,7 +559,9 @@ export const rebuildPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
@@ -568,7 +574,9 @@ export const rebuildPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
