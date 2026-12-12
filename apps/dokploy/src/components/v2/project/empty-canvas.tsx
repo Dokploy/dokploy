@@ -12,7 +12,7 @@ export const EmptyCanvas = ({
 	projectName,
 }: Props) => (
 	<div className="absolute inset-0 flex items-center justify-center p-6">
-		<div className="v2-fade-up flex w-[640px] max-w-full flex-col gap-5 border border-v2-border bg-v2-surface/90 p-7 backdrop-blur-sm">
+		<div className="v2-fade-up flex w-[640px] max-w-full flex-col gap-5 border border-v2-border bg-v2-surface/90 p-7 backdrop-blur-sm rounded-lg">
 			<span className="v2-label">
 				{projectName} · {environmentName} · empty
 			</span>

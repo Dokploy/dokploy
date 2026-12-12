@@ -86,12 +86,12 @@ export const Overview = ({ serverId }: Props) => {
 	return (
 		<>
 			{healthPending && permissions?.server.read && canReadDocker && (
-				<div className="flex h-[98px] items-center justify-center gap-2 border border-v2-line-2 bg-v2-surface text-sm text-v2-muted">
+				<div className="flex h-[98px] items-center justify-center gap-2 border border-v2-line-2 bg-v2-surface text-sm text-v2-muted rounded-lg">
 					Checking server <Loader2 className="size-4 animate-spin" />
 				</div>
 			)}
 			{tiles && (
-				<div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] border border-v2-line-2 bg-v2-surface">
+				<div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] border border-v2-line-2 bg-v2-surface overflow-hidden rounded-lg">
 					{tiles.map((tile) => (
 						<div
 							key={tile.label}
@@ -118,7 +118,7 @@ export const Overview = ({ serverId }: Props) => {
 				<div
 					key={network.name}
 					role="status"
-					className="flex flex-wrap items-center gap-x-[18px] gap-y-3 border border-v2-build/40 bg-v2-build/8 px-[18px] py-4"
+					className="flex flex-wrap items-center gap-x-[18px] gap-y-3 border border-v2-build/40 bg-v2-build/8 px-[18px] py-4 rounded-lg"
 				>
 					<AlertTriangle className="size-[18px] text-v2-build" />
 					<div className="flex flex-[1_1_320px] flex-col gap-1">
@@ -149,7 +149,7 @@ export const Overview = ({ serverId }: Props) => {
 							View all →
 						</Link>
 					</div>
-					<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface">
+					<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
 						<table className="w-full min-w-[720px] border-collapse text-sm">
 							<thead>
 								<tr>

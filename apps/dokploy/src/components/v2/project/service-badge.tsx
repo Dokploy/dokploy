@@ -17,7 +17,7 @@ export const ServiceBadge = ({
 }) => (
 	<span
 		className={cn(
-			"flex size-8 flex-none items-center justify-center ring-1 ring-inset",
+			"flex size-8 flex-none items-center justify-center ring-1 ring-inset rounded-md",
 			service.type === "application" || service.type === "compose"
 				? TINT[service.type]
 				: TINT.database,

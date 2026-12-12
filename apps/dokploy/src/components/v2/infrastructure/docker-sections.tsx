@@ -64,7 +64,7 @@ export const SwarmSection = ({ serverId }: Props) => (
 			<SwarmMonitorCard serverId={serverId} />
 		</TabsContent>
 		<TabsContent value="containers">
-			<div className="border border-v2-line-2 bg-v2-surface p-4 sm:p-6">
+			<div className="border border-v2-line-2 bg-v2-surface p-4 sm:p-6 rounded-lg">
 				<ShowSwarmContainers serverId={serverId} />
 			</div>
 		</TabsContent>

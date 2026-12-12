@@ -17,7 +17,7 @@ html.v2 {
 	--border: #262626;
 	--input: #262626;
 	--ring: #525252;
-	--radius: 0px;
+	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
 	--sidebar: #000000;
 	--sidebar-foreground: #fafafa;

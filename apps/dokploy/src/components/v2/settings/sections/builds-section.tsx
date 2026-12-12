@@ -50,7 +50,7 @@ export function BuildsSection() {
 								))}
 							</div>
 						) : (
-							<p className="border border-dashed p-4 text-center text-sm text-muted-foreground">
+							<p className="border border-dashed p-4 text-center text-sm text-muted-foreground rounded-lg">
 								No remote servers added yet.
 							</p>
 						)}

@@ -45,7 +45,7 @@ export const DeleteProject = ({ projectId, hasServices }: Props) => {
 				<AlertDialogHeader>
 					<AlertDialogTitle>Delete this project?</AlertDialogTitle>
 					{hasServices ? (
-						<div className="flex items-center gap-3 border border-v2-warn/30 bg-v2-warn/10 p-3 text-sm text-v2-warn">
+						<div className="flex items-center gap-3 border border-v2-warn/30 bg-v2-warn/10 p-3 text-sm text-v2-warn rounded-lg">
 							<AlertTriangle className="size-4 flex-none" />
 							This project still has services. Delete them first.
 						</div>

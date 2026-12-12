@@ -22,7 +22,7 @@ export function SettingsNav({
 			aria-label="Settings"
 			className="box-border flex max-w-full flex-[0_0_288px] flex-col gap-[18px] border-v2-line border-r px-4 pt-6 pb-10 max-[760px]:basis-full max-[760px]:border-r-0 max-[760px]:border-b"
 		>
-			<label className="flex h-9 items-center gap-2 border border-v2-border bg-v2-surface-2 px-2.5">
+			<label className="flex h-9 items-center gap-2 border border-v2-border bg-v2-surface-2 px-2.5 rounded-md">
 				<Search className="size-3.5 text-v2-muted" aria-hidden />
 				<span className="sr-only">Search settings</span>
 				<input

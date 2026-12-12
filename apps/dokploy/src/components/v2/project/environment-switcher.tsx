@@ -23,7 +23,7 @@ export const EnvironmentSwitcher = ({
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				aria-label="Switch environment"
-				className="inline-flex h-8 items-center gap-2 border border-v2-border bg-v2-surface px-2.5 text-[13px] hover:border-white/25 hover:bg-v2-hover"
+				className="inline-flex h-8 items-center gap-2 border border-v2-border bg-v2-surface px-2.5 text-[13px] hover:border-white/25 hover:bg-v2-hover rounded-md"
 			>
 				{current?.name}
 				<ChevronDown className="size-3 text-v2-muted" />

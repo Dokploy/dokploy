@@ -62,7 +62,7 @@ export const RecentDeployments = () => {
 					View all →
 				</Link>
 			</div>
-			<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface">
+			<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
 				<table className="w-full min-w-[760px] border-collapse text-sm">
 					<thead>
 						<tr className="text-left">

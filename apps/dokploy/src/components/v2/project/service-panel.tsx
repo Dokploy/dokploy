@@ -75,7 +75,7 @@ export const ServicePanel = ({
 				</div>
 				<ServiceStatus
 					status={service.status}
-					className="h-[26px] bg-v2-hover px-2.5 text-xs ring-1 ring-v2-border ring-inset max-md:order-last"
+					className="h-[26px] bg-v2-hover px-2.5 text-xs ring-1 ring-v2-border ring-inset max-md:order-last rounded-md"
 				/>
 				{expanded && <div className="max-md:order-last">{menu}</div>}
 				<Button
@@ -116,7 +116,7 @@ export const ServicePanel = ({
 			<div className="flex flex-col gap-1.5 font-mono-v2 text-xs text-v2-muted">
 				<span className="flex flex-wrap items-center gap-2">
 					<span className="text-v2-faint">{appName}</span>
-					<span className="inline-flex h-[22px] items-center border border-v2-border px-1.5 text-[11px]">
+					<span className="inline-flex h-[22px] items-center border border-v2-border px-1.5 text-[11px] rounded-md">
 						{service.serverName ?? "Dokploy server"}
 					</span>
 				</span>

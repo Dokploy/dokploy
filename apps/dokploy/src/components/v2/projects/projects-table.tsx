@@ -12,7 +12,7 @@ const TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
 const TD = "border-b border-v2-hover px-[18px] py-3.5";
 
 export const ProjectsTable = ({ rows }: Props) => (
-	<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface">
+	<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">

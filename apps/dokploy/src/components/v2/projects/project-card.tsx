@@ -11,9 +11,9 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 	const envCount = project.environments.length;
 
 	return (
-		<article className="relative flex flex-col gap-[18px] border border-v2-line-2 bg-v2-surface p-[22px] transition-[border-color,transform] duration-200 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-0.5 hover:border-white/30">
+		<article className="relative flex flex-col gap-[18px] border border-v2-line-2 bg-v2-surface p-[22px] transition-[border-color,transform] duration-200 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-0.5 hover:border-white/30 rounded-lg">
 			<div className="flex items-start gap-3">
-				<span className="flex size-10 flex-none items-center justify-center bg-muted text-[15px] font-medium uppercase ring-1 ring-v2-border ring-inset">
+				<span className="flex size-10 flex-none items-center justify-center bg-muted text-[15px] font-medium uppercase ring-1 ring-v2-border ring-inset rounded-md">
 					{project.name.slice(0, 2)}
 				</span>
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -39,21 +39,21 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 
 			<div className="flex flex-wrap gap-1.5">
 				{services.length === 0 && (
-					<span className="inline-flex h-[26px] items-center px-2 text-xs text-v2-faint ring-1 ring-v2-line-2 ring-inset">
+					<span className="inline-flex h-[26px] items-center px-2 text-xs text-v2-faint ring-1 ring-v2-line-2 ring-inset rounded-md">
 						No services yet
 					</span>
 				)}
 				{services.slice(0, MAX_CHIPS).map((service) => (
 					<span
 						key={service.id}
-						className="inline-flex h-[26px] items-center gap-1.5 bg-muted px-2 text-xs text-v2-text-2 ring-1 ring-v2-line-2 ring-inset"
+						className="inline-flex h-[26px] items-center gap-1.5 bg-muted px-2 text-xs text-v2-text-2 ring-1 ring-v2-line-2 ring-inset rounded-md"
 					>
 						<StatusDot status={service.status} />
 						{service.name}
 					</span>
 				))}
 				{services.length > MAX_CHIPS && (
-					<span className="inline-flex h-[26px] items-center px-2 text-xs text-v2-muted ring-1 ring-v2-line-2 ring-inset">
+					<span className="inline-flex h-[26px] items-center px-2 text-xs text-v2-muted ring-1 ring-v2-line-2 ring-inset rounded-md">
 						+{services.length - MAX_CHIPS}
 					</span>
 				)}

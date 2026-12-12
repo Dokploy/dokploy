@@ -35,7 +35,7 @@ export function SettingsView({ section }: { section?: string }) {
 					<span className="text-v2-text">{current.label}</span>
 				</nav>
 				<span className="flex-1" />
-				<span className="v2-label inline-flex h-7 items-center border border-v2-border px-2.5 max-sm:hidden">
+				<span className="v2-label inline-flex h-7 items-center border border-v2-border px-2.5 max-sm:hidden rounded-md">
 					{isCloud ? "Cloud" : "Self-hosted"} · {auth?.role}
 				</span>
 			</div>

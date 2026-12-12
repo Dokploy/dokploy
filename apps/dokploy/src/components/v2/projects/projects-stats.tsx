@@ -22,7 +22,7 @@ export const ProjectsStats = ({ rows }: Props) => {
 		servers?.filter((s) => s.serverStatus === "active").length ?? 0;
 
 	return (
-		<div className="v2-fade-up grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px border border-v2-line-2 bg-v2-line">
+		<div className="v2-fade-up grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-px border border-v2-line-2 bg-v2-line rounded-lg overflow-hidden">
 			<Stat
 				label="Services"
 				value={services.length}

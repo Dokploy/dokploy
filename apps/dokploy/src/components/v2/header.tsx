@@ -52,7 +52,7 @@ export const Header = () => {
 				</span>
 
 				<DropdownMenu>
-					<DropdownMenuTrigger className="flex h-[34px] items-center gap-2 border border-transparent px-2 text-sm font-semibold hover:border-v2-border-strong hover:bg-v2-hover">
+					<DropdownMenuTrigger className="flex h-[34px] items-center gap-2 border border-transparent px-2 text-sm font-semibold hover:border-v2-border-strong hover:bg-v2-hover rounded-md">
 						<span className="flex size-5 items-center justify-center bg-v2-text text-[11px] font-bold text-black">
 							{activeOrganization?.name?.charAt(0).toUpperCase()}
 						</span>
@@ -76,7 +76,7 @@ export const Header = () => {
 									window.location.reload();
 								}}
 							>
-								<span className="flex size-7 flex-none items-center justify-center bg-v2-border text-xs font-bold">
+								<span className="flex size-7 flex-none items-center justify-center bg-v2-border text-xs font-bold rounded-md">
 									{org.name.charAt(0).toUpperCase()}
 								</span>
 								<span className="flex-1 truncate font-medium">{org.name}</span>
@@ -118,11 +118,11 @@ export const Header = () => {
 					type="button"
 					aria-label="Search"
 					onClick={openSearch}
-					className="flex h-[34px] flex-none items-center gap-2.5 border border-v2-line-2 bg-v2-surface px-2.5 text-left text-sm text-v2-muted hover:border-v2-border-strong hover:text-v2-text max-md:hidden lg:w-64"
+					className="flex h-[34px] flex-none items-center gap-2.5 border border-v2-line-2 bg-v2-surface px-2.5 text-left text-sm text-v2-muted hover:border-v2-border-strong hover:text-v2-text max-md:hidden lg:w-64 rounded-md"
 				>
 					<Search className="size-3.5" />
 					<span className="flex-1 max-lg:hidden">Search or jump to…</span>
-					<kbd className="border border-v2-border px-1.5 font-mono-v2 text-[11px] max-lg:hidden">
+					<kbd className="border border-v2-border px-1.5 font-mono-v2 text-[11px] max-lg:hidden rounded-md">
 						⌘J
 					</kbd>
 				</button>
@@ -132,7 +132,7 @@ export const Header = () => {
 					aria-label={menuOpen ? "Close menu" : "Open menu"}
 					aria-expanded={menuOpen}
 					onClick={() => setMenuOpen(!menuOpen)}
-					className="flex size-9 items-center justify-center border border-v2-border hover:border-v2-border-strong hover:bg-v2-hover md:hidden"
+					className="flex size-9 items-center justify-center border border-v2-border hover:border-v2-border-strong hover:bg-v2-hover md:hidden rounded-md"
 				>
 					{menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
 				</button>
@@ -140,7 +140,7 @@ export const Header = () => {
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						aria-label="Account menu"
-						className="flex size-9 flex-none items-center justify-center border border-v2-border bg-v2-line text-xs font-semibold hover:border-v2-border-strong"
+						className="flex size-9 flex-none items-center justify-center border border-v2-border bg-v2-line text-xs font-semibold hover:border-v2-border-strong rounded-full"
 					>
 						{getFallbackAvatarInitials(fullName || user?.user?.email)}
 					</DropdownMenuTrigger>
@@ -218,7 +218,7 @@ export const Header = () => {
 							setMenuOpen(false);
 							openSearch();
 						}}
-						className="mt-4 flex h-11 items-center gap-2 border border-v2-border bg-v2-surface px-3 text-left text-sm text-v2-muted hover:text-v2-text"
+						className="mt-4 flex h-11 items-center gap-2 border border-v2-border bg-v2-surface px-3 text-left text-sm text-v2-muted hover:text-v2-text rounded-md"
 					>
 						<Search className="size-4" />
 						Search

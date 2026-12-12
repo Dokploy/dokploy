@@ -215,7 +215,7 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					<div className="absolute right-6 bottom-5 flex border border-v2-border bg-v2-surface">
+					<div className="absolute right-6 bottom-5 flex border border-v2-border bg-v2-surface overflow-hidden rounded-lg">
 						<button
 							type="button"
 							aria-label="Zoom out"

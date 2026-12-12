@@ -49,7 +49,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	if (isCloud && !server) {
 		return (
 			<div className="flex flex-1 items-center justify-center p-8">
-				<div className="flex max-w-xl flex-col items-start gap-3 border border-dashed border-v2-border p-8">
+				<div className="flex max-w-xl flex-col items-start gap-3 border border-dashed border-v2-border p-8 rounded-lg">
 					<span className="text-[15px] font-semibold">No servers yet</span>
 					<span className="text-[13px] leading-relaxed text-v2-muted">
 						Infrastructure works on your remote servers. Add your first server

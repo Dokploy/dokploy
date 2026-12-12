@@ -23,7 +23,7 @@ interface Props {
 }
 
 const CHIP =
-	"h-9 border px-3 font-mono-v2 text-[11px] tracking-[0.08em] uppercase transition-colors";
+	"h-9 border px-3 font-mono-v2 text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
 const CHIP_OFF =
 	"border-v2-border text-v2-muted hover:border-[#404040] hover:text-v2-text";
 const CHIP_ON = "border-v2-text bg-v2-text text-black";
@@ -42,7 +42,7 @@ export const ProjectsToolbar = ({
 
 	return (
 		<div className="flex flex-wrap items-center gap-3">
-			<label className="flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border border-v2-border bg-v2-surface-2 px-3 focus-within:border-v2-border-strong">
+			<label className="flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border border-v2-border bg-v2-surface-2 px-3 focus-within:border-v2-border-strong rounded-md">
 				<Search className="size-4 flex-none text-v2-muted" />
 				<span className="sr-only">Search projects</span>
 				<input
@@ -79,7 +79,7 @@ export const ProjectsToolbar = ({
 				/>
 			)}
 			<span className="flex-1" />
-			<div className="flex border border-v2-border">
+			<div className="flex border border-v2-border overflow-hidden rounded-lg">
 				<ViewButton
 					label="Grid view"
 					active={view === "grid"}

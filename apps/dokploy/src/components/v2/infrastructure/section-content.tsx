@@ -20,7 +20,7 @@ export const SectionContent = ({ section, serverId }: Props) => {
 	switch (section) {
 		case "monitoring":
 			return (
-				<div className="border border-v2-line-2 bg-v2-surface p-5">
+				<div className="border border-v2-line-2 bg-v2-surface p-5 rounded-lg">
 					<ContainerFreeMonitoring appName="dokploy" />
 				</div>
 			);

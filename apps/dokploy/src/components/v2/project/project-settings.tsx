@@ -47,7 +47,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				</h1>
 			</div>
 			<form
-				className="flex flex-col gap-4 border border-v2-border bg-v2-surface p-6 max-sm:p-4"
+				className="flex flex-col gap-4 border border-v2-border bg-v2-surface p-6 max-sm:p-4 rounded-lg"
 				onSubmit={async (e) => {
 					e.preventDefault();
 					await update
@@ -95,7 +95,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 			</form>
 			<section className="flex flex-col gap-3">
 				<h2 className="text-lg font-semibold">Environments</h2>
-				<div className="border border-v2-border">
+				<div className="border border-v2-border overflow-hidden rounded-lg">
 					{environments?.map((environment) => (
 						<div
 							key={environment.environmentId}
@@ -116,7 +116,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				</div>
 			</section>
 			{permissions?.project.delete && (
-				<div className="flex flex-wrap items-center gap-4 border border-v2-err/40 p-5">
+				<div className="flex flex-wrap items-center gap-4 border border-v2-err/40 p-5 rounded-lg">
 					<div className="flex flex-1 flex-col gap-1">
 						<span className="text-sm font-semibold">Delete project</span>
 						<span className="text-[13px] text-v2-muted">

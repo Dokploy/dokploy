@@ -106,7 +106,7 @@ const VariablesSection = ({
 				</div>
 				{edit}
 			</div>
-			<div className="border border-v2-border">
+			<div className="border border-v2-border overflow-hidden rounded-lg">
 				<Table>
 					<TableHeader>
 						<TableRow>

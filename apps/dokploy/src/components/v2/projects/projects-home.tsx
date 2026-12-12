@@ -108,7 +108,7 @@ export const ProjectsHome = () => {
 						<Loader2 className="size-4 animate-spin" />
 					</div>
 				) : shown.length === 0 ? (
-					<div className="border border-dashed border-v2-border p-12 text-center text-sm text-v2-muted">
+					<div className="border border-dashed border-v2-border p-12 text-center text-sm text-v2-muted rounded-lg">
 						{rows.length === 0
 							? "No projects yet. Create one to get started."
 							: "No projects match this search."}
