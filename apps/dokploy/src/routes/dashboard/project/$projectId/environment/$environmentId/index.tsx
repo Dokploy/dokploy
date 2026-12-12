@@ -4,9 +4,7 @@ import {
 	Check,
 	CheckCircle2,
 	ChevronsUpDown,
-	CircuitBoard,
 	FolderInput,
-	GlobeIcon,
 	Loader2,
 	Play,
 	PlusIcon,
@@ -29,20 +27,15 @@ import { AdvancedEnvironmentSelector } from "~/components/dashboard/project/adva
 import { DuplicateProject } from "~/components/dashboard/project/duplicate-project";
 import { EnvironmentVariables } from "~/components/dashboard/project/environment-variables";
 import { ProjectEnvironment } from "~/components/dashboard/projects/project-environment";
-import {
-	LibsqlIcon,
-	MariadbIcon,
-	MongodbIcon,
-	MysqlIcon,
-	PostgresqlIcon,
-	RedisIcon,
-} from "~/components/icons/data-tools-icons";
 import { AdvanceBreadcrumb } from "~/components/shared/advance-breadcrumb";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { FocusShortcutInput } from "~/components/shared/focus-shortcut-input";
-import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
+import {
+	SERVICE_TYPE_OPTIONS,
+	ServiceTypeIcon,
+} from "~/components/shared/service-type-icon";
 import { StatusTooltip } from "~/components/shared/status-tooltip";
 import { Button } from "~/components/ui/button";
 import {
@@ -122,6 +115,7 @@ type Services = {
 	status?: "idle" | "running" | "done" | "error";
 	lastDeployDate?: Date | null;
 	icon?: string | null;
+	autoIcon?: string | null;
 };
 
 type Environment = RouterOutputs["environment"]["one"];
@@ -161,6 +155,7 @@ const extractServicesFromEnvironment = (
 				serverName: item?.server?.name || null,
 				lastDeployDate,
 				icon: item.icon || null,
+				autoIcon: item.autoIcon,
 			};
 		}) || [];
 
@@ -252,6 +247,7 @@ const extractServicesFromEnvironment = (
 				serverName: item?.server?.name || null,
 				lastDeployDate,
 				icon: item.icon || null,
+				autoIcon: item.autoIcon,
 			};
 		}) || [];
 
@@ -1412,46 +1408,23 @@ function EnvironmentPage() {
 																				</div>
 
 																				<span className="text-sm font-medium text-muted-foreground self-start shrink-0">
-																					{service.type === "postgres" && (
-																						<PostgresqlIcon className="h-7 w-7" />
-																					)}
-																					{service.type === "redis" && (
-																						<RedisIcon className="h-7 w-7" />
-																					)}
-																					{service.type === "mariadb" && (
-																						<MariadbIcon className="h-7 w-7" />
-																					)}
-																					{service.type === "mongo" && (
-																						<MongodbIcon className="h-7 w-7" />
-																					)}
-																					{service.type === "mysql" && (
-																						<MysqlIcon className="h-7 w-7" />
-																					)}
-																					{service.type === "application" &&
-																						(service.icon ? (
-																							// biome-ignore lint/performance/noImgElement: application icon is data URL
-																							<img
-																								src={service.icon}
-																								alt={service.name}
-																								className="size-7 object-contain"
-																							/>
-																						) : (
-																							<GlobeIcon className="h-6 w-6" />
-																						))}
-																					{service.type === "compose" &&
-																						(service.icon ? (
-																							// biome-ignore lint/performance/noImgElement: compose icon is data URL
-																							<img
-																								src={service.icon}
-																								alt={service.name}
-																								className="size-7 object-contain rounded-sm"
-																							/>
-																						) : (
-																							<CircuitBoard className="h-6 w-6" />
-																						))}
-																					{service.type === "libsql" && (
-																						<LibsqlIcon className="h-6 w-6" />
-																					)}
+																					<ServiceTypeIcon
+																						type={service.type}
+																						icon={service.icon}
+																						autoIcon={service.autoIcon}
+																						className={
+																							service.type === "application" ||
+																							service.type === "compose" ||
+																							service.type === "libsql"
+																								? "size-6"
+																								: "size-7"
+																						}
+																						imageClassName={cn(
+																							"size-7",
+																							service.type === "compose" &&
+																								"rounded-sm",
+																						)}
+																					/>
 																				</span>
 																			</div>
 																		</CardTitle>

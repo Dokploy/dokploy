@@ -32,11 +32,13 @@ type ServiceItem = {
 	name: string;
 	type: ServiceType;
 	icon: string | null;
+	autoIcon: string | null;
 };
 
 type NamedService = {
 	name: string;
 	icon?: string | null;
+	autoIcon?: string | null;
 };
 
 type EnvironmentServiceCollections = {
@@ -100,6 +102,7 @@ const mapServices = <T extends NamedService>(
 		name: item.name,
 		type,
 		icon: item.icon ?? null,
+		autoIcon: item.autoIcon ?? null,
 	}));
 
 const extractServicesFromEnvironment = (
@@ -526,6 +529,7 @@ export const AdvanceBreadcrumb = () => {
 										<ServiceTypeIcon
 											type={currentService.type}
 											icon={currentService.icon}
+											autoIcon={currentService.autoIcon}
 										/>
 										<span className="font-medium max-w-[88px] md:max-w-[150px] truncate">
 											{currentService.name}
@@ -568,6 +572,7 @@ export const AdvanceBreadcrumb = () => {
 																		<ServiceTypeIcon
 																			type={service.type}
 																			icon={service.icon}
+																			autoIcon={service.autoIcon}
 																		/>
 																	</div>
 																	<div className="flex flex-col">

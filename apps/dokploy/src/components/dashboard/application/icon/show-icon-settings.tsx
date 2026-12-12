@@ -1,10 +1,12 @@
-import { CircuitBoard, GlobeIcon, Pencil, Search, X } from "lucide-react";
+import { Pencil, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
+	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -17,8 +19,11 @@ import { sanitizeSvg } from "~/utils/sanitize-svg";
 
 interface ShowIconSettingsProps {
 	serviceId: string;
+	environmentId: string;
 	serviceType: "application" | "compose";
+	canEdit: boolean;
 	icon?: string | null;
+	autoIcon?: string | null;
 }
 
 const svgToDataUrl = (icon: BundledIcon): string => {
@@ -28,8 +33,11 @@ const svgToDataUrl = (icon: BundledIcon): string => {
 
 export const ShowIconSettings = ({
 	serviceId,
+	environmentId,
 	serviceType,
+	canEdit,
 	icon,
+	autoIcon,
 }: ShowIconSettingsProps) => {
 	const [open, setOpen] = useState(false);
 	const [iconSearchQuery, setIconSearchQuery] = useState("");
@@ -52,14 +60,41 @@ export const ShowIconSettings = ({
 		api.application.update.useMutation();
 	const { mutateAsync: updateCompose } = api.compose.update.useMutation();
 
+	const invalidateIcon = () =>
+		Promise.all([
+			serviceType === "compose"
+				? utils.compose.one.invalidate({ composeId: serviceId })
+				: utils.application.one.invalidate({ applicationId: serviceId }),
+			utils.environment.one.invalidate({ environmentId }),
+			utils.overview.services.invalidate(),
+			utils.deployment.allCentralized.invalidate(),
+		]);
+	const refresh = api.project.refreshServiceIcon.useMutation({
+		onSuccess: async (result) => {
+			if (result === "unavailable") {
+				toast.error("Couldn’t check the favicon. Try again later.");
+				return;
+			}
+			await invalidateIcon();
+			if (result === "found") {
+				toast.success("Favicon updated");
+				setOpen(false);
+			} else {
+				toast.info(
+					"No favicon found in the source or on a public service domain.",
+				);
+			}
+		},
+		onError: () => toast.error("Couldn’t refresh the favicon"),
+	});
+
 	const updateIcon = async (newIcon: string | null) => {
 		if (serviceType === "compose") {
 			await updateCompose({ composeId: serviceId, icon: newIcon });
-			await utils.compose.one.invalidate({ composeId: serviceId });
 		} else {
 			await updateApplication({ applicationId: serviceId, icon: newIcon });
-			await utils.application.one.invalidate({ applicationId: serviceId });
 		}
+		await invalidateIcon();
 	};
 
 	useEffect(() => {
@@ -83,7 +118,8 @@ export const ShowIconSettings = ({
 	const handleRemoveIcon = async () => {
 		try {
 			await updateIcon(null);
-			toast.success("Icon removed");
+			toast.success("Automatic icon restored");
+			setOpen(false);
 		} catch (_error) {
 			toast.error("Error removing icon");
 		}
@@ -149,25 +185,26 @@ export const ShowIconSettings = ({
 		reader.readAsDataURL(file);
 	};
 
+	const preview = (
+		<ServiceTypeIcon
+			type={serviceType}
+			icon={icon}
+			autoIcon={autoIcon}
+			className="size-6 text-muted-foreground"
+			imageClassName="size-8"
+		/>
+	);
+	if (!canEdit) return preview;
+
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<button
 					type="button"
+					aria-label="Change service icon"
 					className="relative group flex items-center justify-center"
 				>
-					{icon ? (
-						// biome-ignore lint/performance/noImgElement: icon is data URL or base64
-						<img
-							src={icon}
-							alt="Service icon"
-							className="h-8 w-8 object-contain"
-						/>
-					) : serviceType === "compose" ? (
-						<CircuitBoard className="h-6 w-6 text-muted-foreground" />
-					) : (
-						<GlobeIcon className="h-6 w-6 text-muted-foreground" />
-					)}
+					{preview}
 					<div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded opacity-0 group-hover:opacity-100 transition-opacity">
 						<Pencil className="h-3 w-3 text-white" />
 					</div>
@@ -175,9 +212,9 @@ export const ShowIconSettings = ({
 			</DialogTrigger>
 			<DialogContent className="max-w-2xl">
 				<DialogHeader>
-					<DialogTitle className="flex items-center justify-between">
+					<DialogTitle className="flex flex-wrap items-center justify-between gap-2 pr-6">
 						Change Icon
-						{icon && (
+						{icon ? (
 							<Button
 								variant="ghost"
 								size="sm"
@@ -185,10 +222,29 @@ export const ShowIconSettings = ({
 								className="text-muted-foreground"
 							>
 								<X className="size-4 mr-1" />
-								Remove icon
+								Remove custom icon
+							</Button>
+						) : (
+							<Button
+								variant="ghost"
+								size="sm"
+								disabled={refresh.isPending}
+								onClick={() => refresh.mutate({ serviceType, serviceId })}
+							>
+								<RefreshCw
+									className={
+										refresh.isPending ? "size-4 animate-spin" : "size-4"
+									}
+								/>
+								{refresh.isPending ? "Checking…" : "Refresh favicon"}
 							</Button>
 						)}
 					</DialogTitle>
+					<DialogDescription>
+						{icon
+							? "Remove the custom icon to use the service’s favicon when available."
+							: "Dokploy checks for a favicon after each deployment. Choose an icon below to override it."}
+					</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">

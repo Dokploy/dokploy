@@ -102,6 +102,7 @@ export const compose = pgTable("compose", {
 	triggerType: triggerType("triggerType").default("push"),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
 	icon: text("icon"),
+	autoIcon: text("autoIcon"),
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
@@ -291,7 +292,12 @@ export const apiUpdateCompose = createSchema
 		composeFile: z.string().optional(),
 		command: z.string().optional(),
 	})
-	.omit({ serverId: true, environmentId: true, assignedTo: true });
+	.omit({
+		autoIcon: true,
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+	});
 
 export const apiSaveEnvironmentVariablesCompose = createSchema
 	.pick({

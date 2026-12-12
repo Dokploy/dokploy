@@ -18,7 +18,7 @@ import {
 	server as serverTable,
 	volumeBackups,
 } from "@dokploy/server/db/schema";
-import { and, desc, eq, inArray, isNull, max, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type {
 	OverviewBackup,
@@ -59,20 +59,18 @@ async function getServicesOfType(
 	const statusCol = (table as unknown as Record<string, unknown>)[
 		config.statusColumn.name
 	] as typeof applications.applicationStatus;
-	const iconCol = config.hasIcon
-		? ((table as unknown as Record<string, unknown>)
-				.icon as typeof applications.icon)
-		: null;
 
 	const conditions = [
 		eq(projects.organizationId, orgId),
 		...(accessedServices !== null ? [inArray(idCol, accessedServices)] : []),
 	];
 
-	const baseSelect = {
+	const columns = {
 		id: idCol,
 		name: table.name,
 		appName: table.appName,
+		icon: config.hasIcon ? table.icon : sql<null>`null`,
+		autoIcon: config.hasIcon ? table.autoIcon : sql<null>`null`,
 		status: statusCol,
 		createdAt: table.createdAt,
 		serverId: table.serverId,
@@ -83,9 +81,8 @@ async function getServicesOfType(
 		environmentName: environments.name,
 	};
 
-	// Only select icon when the table has that column — other service tables don't.
 	const rows = await db
-		.select(iconCol ? { ...baseSelect, icon: iconCol } : baseSelect)
+		.select(columns)
 		.from(table)
 		.innerJoin(
 			environments,
@@ -97,7 +94,6 @@ async function getServicesOfType(
 
 	return rows.map((row) => ({
 		...row,
-		icon: "icon" in row ? (row.icon as string | null) : null,
 		type: config.type,
 		lastDeployAt: null,
 	}));

@@ -62,6 +62,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 					description: true,
 					serverId: true,
 					icon: true,
+					autoIcon: true,
 				},
 			},
 			mariadb: {
@@ -171,6 +172,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 					description: true,
 					serverId: true,
 					icon: true,
+					autoIcon: true,
 				},
 			},
 			libsql: {

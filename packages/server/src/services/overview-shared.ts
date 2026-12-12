@@ -20,6 +20,7 @@ export interface OverviewService {
 	serverId: string | null;
 	serverName: string | null;
 	icon: string | null;
+	autoIcon: string | null;
 	projectId: string;
 	projectName: string;
 	environmentId: string;
@@ -78,6 +79,7 @@ export const DB_ENGINE_ICON_TYPES = new Set([
 export const getServiceOverviewIcon = (service: {
 	type: OverviewServiceType;
 	icon: string | null;
+	autoIcon?: string | null;
 }):
 	| { kind: "db"; engine: string }
 	| { kind: "custom"; url: string }
@@ -85,8 +87,9 @@ export const getServiceOverviewIcon = (service: {
 	if (DB_ENGINE_ICON_TYPES.has(service.type)) {
 		return { kind: "db", engine: service.type };
 	}
-	if (service.icon) {
-		return { kind: "custom", url: service.icon };
+	const icon = service.icon || service.autoIcon;
+	if (icon) {
+		return { kind: "custom", url: icon };
 	}
 	return { kind: "generic", type: service.type as "application" | "compose" };
 };

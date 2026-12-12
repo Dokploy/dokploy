@@ -52,6 +52,7 @@ import {
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { validUniqueServerAppName } from "./project";
+import { refreshServiceIcon } from "./service-icon";
 export type Application = typeof applications.$inferSelect;
 
 export const createApplication = async (
@@ -235,6 +236,7 @@ export const deployApplication = async ({
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
+		void refreshServiceIcon(application, deployment.deploymentId);
 
 		await sendBuildSuccessNotifications({
 			projectName: application.environment.project.name,
@@ -316,6 +318,7 @@ export const rebuildApplication = async ({
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
+		void refreshServiceIcon(application, deployment.deploymentId);
 
 		await sendBuildSuccessNotifications({
 			projectName: application.environment.project.name,

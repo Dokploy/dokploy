@@ -120,9 +120,12 @@ function Service() {
 								<CardTitle className="text-xl flex min-w-0 flex-row gap-2 items-center">
 									<div className="relative flex flex-row gap-4 items-center">
 										<ShowIconSettings
+											canEdit={!!permissions?.service.create}
 											serviceId={applicationId}
+											environmentId={environmentId}
 											serviceType="application"
 											icon={data?.icon}
+											autoIcon={data?.autoIcon}
 										/>
 										<div className="absolute -right-1 -top-2 z-10">
 											<StatusTooltip status={data?.applicationStatus} />
@@ -371,6 +374,7 @@ function Service() {
 										<TabsContent value="deployments" className="w-full pt-2.5">
 											<div className="flex flex-col gap-4 ">
 												<ShowDeployments
+													environmentId={environmentId}
 													id={applicationId}
 													type="application"
 													serverId={data?.serverId || ""}

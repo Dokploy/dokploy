@@ -139,6 +139,7 @@ export const applications = pgTable("application", {
 	command: text("command"),
 	args: text("args").array(),
 	icon: text("icon"),
+	autoIcon: text("autoIcon"),
 	refreshToken: text("refreshToken").$defaultFn(() => nanoid()),
 	sourceType: sourceType("sourceType").notNull().default("github"),
 	cleanCache: boolean("cleanCache").default(false),
@@ -580,6 +581,7 @@ export const apiUpdateApplication = createSchema
 		applicationId: z.string().min(1),
 	})
 	.omit({
+		autoIcon: true,
 		serverId: true,
 		environmentId: true,
 		assignedTo: true,

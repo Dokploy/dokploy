@@ -49,6 +49,7 @@ import {
 import { generateApplyPatchesCommand } from "./patch";
 import { validUniqueServerAppName } from "./project";
 import { loginOrganizationRegistries } from "./registry";
+import { refreshServiceIcon } from "./service-icon";
 
 export type Compose = typeof compose.$inferSelect;
 
@@ -322,6 +323,7 @@ export const deployCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
+		void refreshServiceIcon(compose, deployment.deploymentId);
 
 		await sendBuildSuccessNotifications({
 			projectName: compose.environment.project.name,
@@ -443,6 +445,7 @@ export const rebuildCompose = async ({
 		await updateCompose(composeId, {
 			composeStatus: "done",
 		});
+		void refreshServiceIcon(compose, deployment.deploymentId);
 	} catch (error) {
 		await writeDeploymentErrorLog(deployment, compose.serverId, error);
 		await updateDeploymentStatus(deployment.deploymentId, "error");

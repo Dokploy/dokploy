@@ -26,6 +26,7 @@ export class ProjectNotFoundError extends Error {
 
 const DROPPED_FIELDS = [
 	"createdAt",
+	"autoIcon",
 	"serverId",
 	"buildServerId",
 	"githubId",

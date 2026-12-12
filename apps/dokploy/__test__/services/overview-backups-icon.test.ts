@@ -36,6 +36,22 @@ describe("getServiceOverviewIcon", () => {
 		).toEqual({ kind: "custom", url: "data:image/png;base64,y" });
 	});
 
+	test.each(["application", "compose"] as const)(
+		"uses the detected favicon only if %s has no custom icon",
+		(type) => {
+			const autoIcon = "data:image/png;base64,auto";
+			const icon = "data:image/png;base64,manual";
+			expect(getServiceOverviewIcon({ type, icon: null, autoIcon })).toEqual({
+				kind: "custom",
+				url: autoIcon,
+			});
+			expect(getServiceOverviewIcon({ type, icon, autoIcon })).toEqual({
+				kind: "custom",
+				url: icon,
+			});
+		},
+	);
+
 	test("falls back to a generic icon for application/compose without a service icon", () => {
 		expect(getServiceOverviewIcon({ type: "application", icon: null })).toEqual(
 			{

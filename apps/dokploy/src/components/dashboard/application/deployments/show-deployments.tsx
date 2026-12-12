@@ -45,6 +45,7 @@ interface Props {
 		| "volumeBackup";
 	refreshToken?: string;
 	serverId?: string;
+	environmentId?: string;
 }
 
 const formatDuration = (seconds: number) => {
@@ -59,6 +60,7 @@ export const ShowDeployments = ({
 	type,
 	refreshToken,
 	serverId,
+	environmentId,
 }: Props) => {
 	const [activeLog, setActiveLog] = useState<
 		RouterOutputs["deployment"]["all"][number] | null
@@ -77,6 +79,34 @@ export const ShowDeployments = ({
 				refetchInterval: 1000,
 			},
 		);
+
+	const utils = api.useUtils();
+	const finishedAt =
+		deployments?.[0]?.status === "done" ? deployments[0].finishedAt : null;
+	useEffect(() => {
+		if (
+			!finishedAt ||
+			!environmentId ||
+			(type !== "application" && type !== "compose")
+		)
+			return;
+		// Icon discovery finishes after the deploy and can retry while the domain starts.
+		const elapsed = Date.now() - Date.parse(finishedAt);
+		if (elapsed > 20_000) return;
+		const refresh = () => {
+			if (type === "compose")
+				void utils.compose.one.invalidate({ composeId: id });
+			else void utils.application.one.invalidate({ applicationId: id });
+			void utils.environment.one.invalidate({ environmentId });
+			void utils.overview.services.invalidate();
+		};
+		const timers = [3000, 20_000].map((ms) =>
+			setTimeout(refresh, Math.max(0, ms - Math.max(0, elapsed))),
+		);
+		return () => {
+			for (const timer of timers) clearTimeout(timer);
+		};
+	}, [environmentId, finishedAt, id, type, utils]);
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 
