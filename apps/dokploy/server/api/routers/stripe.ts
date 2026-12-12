@@ -215,6 +215,9 @@ export const stripeRouter = createTRPCRouter({
 					? {
 							customer: stripeCustomerId,
 							customer_update: { name: "auto", address: "auto" },
+							saved_payment_method_options: {
+								allow_redisplay_filters: ["always", "limited", "unspecified"],
+							},
 						}
 					: { customer_email: owner.email }),
 				metadata: {
