@@ -23,7 +23,7 @@ export function SettingsView({ section }: { section?: string }) {
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="box-border flex min-h-14 flex-wrap items-center gap-3 border-v2-line border-b px-4 py-2 sm:px-8">
+			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-v2-line border-b bg-black/85 px-4 py-2 backdrop-blur-md sm:px-8">
 				<nav
 					aria-label="Breadcrumb"
 					className="v2-label flex items-center gap-2.5"
