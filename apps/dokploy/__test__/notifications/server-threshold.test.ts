@@ -1,3 +1,4 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -78,6 +79,10 @@ describe("sendServerThresholdNotifications (issue #5830)", () => {
 		const callArgs = mocks.findMany.mock.calls[0]?.[0];
 		expect(callArgs).toBeDefined();
 		expect(callArgs.where).toBeDefined();
+		const query = new PgDialect().sqlToQuery(callArgs.where);
+		expect(query.sql).toContain('"notification"."serverThreshold"');
+		expect(query.sql).toContain('"notification"."organizationId"');
+		expect(query.params).toEqual([true, "org-123"]);
 	});
 
 	it("does not drop notifications when organizationId is empty string for the main Dokploy server", async () => {
@@ -101,6 +106,11 @@ describe("sendServerThresholdNotifications (issue #5830)", () => {
 		});
 
 		expect(mocks.findMany).toHaveBeenCalledOnce();
+		const callArgs = mocks.findMany.mock.calls[0]?.[0];
+		const query = new PgDialect().sqlToQuery(callArgs.where);
+		expect(query.sql).toContain('"notification"."serverThreshold"');
+		expect(query.sql).not.toContain('"notification"."organizationId"');
+		expect(query.params).toEqual([true]);
 		expect(mocks.sendSlackNotification).toHaveBeenCalledOnce();
 	});
 
@@ -125,6 +135,11 @@ describe("sendServerThresholdNotifications (issue #5830)", () => {
 		});
 
 		expect(mocks.findMany).toHaveBeenCalledOnce();
+		const callArgs = mocks.findMany.mock.calls[0]?.[0];
+		const query = new PgDialect().sqlToQuery(callArgs.where);
+		expect(query.sql).toContain('"notification"."serverThreshold"');
+		expect(query.sql).not.toContain('"notification"."organizationId"');
+		expect(query.params).toEqual([true]);
 		expect(mocks.sendDiscordNotification).toHaveBeenCalledOnce();
 	});
 

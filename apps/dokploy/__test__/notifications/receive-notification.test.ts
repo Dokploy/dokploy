@@ -1,7 +1,9 @@
+import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	findFirstMember: vi.fn(),
+	getInstanceOwnerId: vi.fn(),
 	getWebServerSettings: vi.fn(),
 	sendServerThresholdNotifications: vi.fn(),
 	dbSelect: vi.fn(),
@@ -21,6 +23,7 @@ vi.mock("@dokploy/server", () => ({
 	createTeamsNotification: vi.fn(),
 	createTelegramNotification: vi.fn(),
 	findNotificationById: vi.fn(),
+	getInstanceOwnerId: mocks.getInstanceOwnerId,
 	getWebServerSettings: mocks.getWebServerSettings,
 	IS_CLOUD: false,
 	removeNotificationById: vi.fn(),
@@ -83,7 +86,7 @@ describe("receiveNotification router (issue #5830)", () => {
 		vi.clearAllMocks();
 	});
 
-	it("resolves owner organization and Dokploy ServerName for main Dokploy server alerts", async () => {
+	it("resolves instance owner organization and Dokploy ServerName for main Dokploy server alerts", async () => {
 		mocks.getWebServerSettings.mockResolvedValue({
 			metricsConfig: {
 				server: {
@@ -91,9 +94,11 @@ describe("receiveNotification router (issue #5830)", () => {
 				},
 			},
 		});
+		mocks.getInstanceOwnerId.mockResolvedValue("owner-user-1");
 
 		mocks.findFirstMember.mockResolvedValue({
 			id: "member-1",
+			userId: "owner-user-1",
 			role: "owner",
 			organizationId: "org-owner-123",
 		});
@@ -108,7 +113,15 @@ describe("receiveNotification router (issue #5830)", () => {
 			Token: "valid-dokploy-token",
 		});
 
+		expect(mocks.getInstanceOwnerId).toHaveBeenCalledOnce();
 		expect(mocks.findFirstMember).toHaveBeenCalledOnce();
+		const callArgs = mocks.findFirstMember.mock.calls[0]?.[0];
+		expect(callArgs?.where).toBeDefined();
+		expect(callArgs?.orderBy).toHaveLength(2);
+		const query = new PgDialect().sqlToQuery(callArgs.where);
+		expect(query.sql).toContain('"member"."user_id"');
+		expect(query.sql).toContain('"member"."role"');
+		expect(query.params).toEqual(["owner-user-1", "owner"]);
 		expect(mocks.sendServerThresholdNotifications).toHaveBeenCalledWith(
 			"org-owner-123",
 			expect.objectContaining({
@@ -116,6 +129,37 @@ describe("receiveNotification router (issue #5830)", () => {
 				Type: "Memory",
 				Value: 88.5,
 				Threshold: 85.0,
+			}),
+		);
+	});
+
+	it("falls back to empty organizationId when no instance owner exists", async () => {
+		mocks.getWebServerSettings.mockResolvedValue({
+			metricsConfig: {
+				server: {
+					token: "valid-dokploy-token",
+				},
+			},
+		});
+		mocks.getInstanceOwnerId.mockResolvedValue(null);
+
+		await caller.receiveNotification({
+			ServerType: "Dokploy",
+			Type: "Memory",
+			Value: 88.5,
+			Threshold: 85.0,
+			Message: "Memory high on Dokploy host",
+			Timestamp: "2026-10-31T00:00:00.000Z",
+			Token: "valid-dokploy-token",
+		});
+
+		expect(mocks.getInstanceOwnerId).toHaveBeenCalledOnce();
+		expect(mocks.findFirstMember).not.toHaveBeenCalled();
+		expect(mocks.sendServerThresholdNotifications).toHaveBeenCalledWith(
+			"",
+			expect.objectContaining({
+				ServerName: "Dokploy",
+				Type: "Memory",
 			}),
 		);
 	});
