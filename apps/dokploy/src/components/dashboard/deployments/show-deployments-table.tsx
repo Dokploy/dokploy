@@ -132,7 +132,7 @@ export function ShowDeploymentsTable({
 
 	const { data: deploymentsList, isLoading } =
 		api.deployment.allCentralized.useQuery(undefined, {
-			refetchInterval: 5000,
+			refetchInterval: 10000,
 		});
 
 	const filteredData = useMemo(() => {

@@ -90,7 +90,9 @@ function Service() {
 	const { data } = api.application.one.useQuery(
 		{ applicationId },
 		{
-			refetchInterval: 5000,
+			// The deploy buttons refetch on their own; idle polling only catches webhook deploys.
+			refetchInterval: (query) =>
+				query.state.data?.applicationStatus === "running" ? 5000 : 15000,
 		},
 	);
 

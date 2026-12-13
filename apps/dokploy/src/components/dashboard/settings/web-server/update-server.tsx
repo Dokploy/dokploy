@@ -57,7 +57,7 @@ export const UpdateServer = ({
 
 	const handleCheckUpdates = async () => {
 		try {
-			const updateData = await getUpdateData();
+			const updateData = await getUpdateData({ force: true });
 			const versionToUpdate = updateData.latestVersion || "";
 			setHasCheckedUpdate(true);
 			setIsUpdateAvailable(updateData.updateAvailable);

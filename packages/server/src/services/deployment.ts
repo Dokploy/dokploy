@@ -26,7 +26,7 @@ import {
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -748,12 +748,7 @@ const removeLastTenDeployments = async (
 						await removeRollbackById(oldDeployment.rollbackId);
 					}
 					const logPath = path.join(oldDeployment.logPath);
-					if (
-						logPath &&
-						logPath !== "." &&
-						existsSync(logPath) &&
-						!oldDeployment.errorMessage
-					) {
+					if (logPath && logPath !== "." && existsSync(logPath)) {
 						await fsPromises.unlink(logPath);
 					}
 					await removeDeployment(oldDeployment.deploymentId);
@@ -923,6 +918,7 @@ async function getComposeIdsInOrg(
 export const findAllDeploymentsCentralized = async (
 	orgId: string,
 	accessedServices: string[] | null,
+	window?: { recentLimit: number; sinceDays: number },
 ) => {
 	if (accessedServices !== null && accessedServices.length === 0) {
 		return [];
@@ -948,11 +944,36 @@ export const findAllDeploymentsCentralized = async (
 				? conditions[0]
 				: or(...conditions);
 
-	return db.query.deployments.findMany({
-		where: whereClause,
-		orderBy: desc(deployments.createdAt),
-		with: centralizedDeploymentsWith,
-	});
+	if (!window) {
+		return db.query.deployments.findMany({
+			where: whereClause,
+			orderBy: desc(deployments.createdAt),
+			with: centralizedDeploymentsWith,
+		});
+	}
+
+	// createdAt is an ISO string, so lexical comparison orders it correctly.
+	const since = new Date(
+		Date.now() - window.sinceDays * 24 * 60 * 60 * 1000,
+	).toISOString();
+	const [recent, inWindow] = await Promise.all([
+		db.query.deployments.findMany({
+			where: whereClause,
+			orderBy: desc(deployments.createdAt),
+			limit: window.recentLimit,
+			with: centralizedDeploymentsWith,
+		}),
+		db.query.deployments.findMany({
+			where: and(whereClause, gte(deployments.createdAt, since)),
+			orderBy: desc(deployments.createdAt),
+			with: centralizedDeploymentsWith,
+		}),
+	]);
+	const byId = new Map(inWindow.map((d) => [d.deploymentId, d]));
+	for (const d of recent) byId.set(d.deploymentId, d);
+	return [...byId.values()].sort((a, b) =>
+		b.createdAt.localeCompare(a.createdAt),
+	);
 };
 
 export const updateDeployment = async (

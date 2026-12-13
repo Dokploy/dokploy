@@ -16,6 +16,10 @@ import type {
 } from "dockerode";
 import { parse, stringify } from "yaml";
 import { paths } from "../constants";
+import {
+	CAPPED_CONTAINER_LOGS,
+	CAPPED_SERVICE_LOGS,
+} from "../utils/docker/log-config";
 import { sleep } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import type { FileConfig } from "../utils/traefik/file-types";
@@ -118,6 +122,7 @@ const recreateStandaloneTraefik = async ({
 				"/var/run/docker.sock:/var/run/docker.sock",
 			],
 			PortBindings: portBindings,
+			LogConfig: CAPPED_CONTAINER_LOGS,
 		},
 		Env: env,
 	};
@@ -337,6 +342,7 @@ export const initializeTraefikService = async ({
 			Placement: {
 				Constraints: ["node.role==manager"],
 			},
+			LogDriver: CAPPED_SERVICE_LOGS,
 		},
 		Mode: {
 			Replicated: {

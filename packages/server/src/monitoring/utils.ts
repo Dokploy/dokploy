@@ -19,15 +19,14 @@ export interface Container {
 	Name: string;
 	NetIO: string;
 }
+// Disk usage shells out and barely changes between live samples.
+const DISK_SAMPLE_INTERVAL_MS = 60_000;
+let lastDiskSampleAt = 0;
+
 export const recordAdvancedStats = async (
 	stats: Container,
 	appName: string,
 ) => {
-	const { MONITORING_PATH } = paths();
-	const path = `${MONITORING_PATH}/${appName}`;
-
-	await promises.mkdir(path, { recursive: true });
-
 	const cpu = await updateStatsFile(appName, "cpu", stats.CPUPerc);
 	const memory = await updateStatsFile(appName, "memory", {
 		used: stats.MemUsage.split(" ")[0],
@@ -46,7 +45,13 @@ export const recordAdvancedStats = async (
 
 	let disk: StatsEntry | null = null;
 
-	if (appName === "dokploy") {
+	if (
+		appName === "dokploy" &&
+		Date.now() - lastDiskSampleAt < DISK_SAMPLE_INTERVAL_MS
+	) {
+		disk = await readLastValueStatsFile(appName, "disk");
+	} else if (appName === "dokploy") {
+		lastDiskSampleAt = Date.now();
 		const osutils = new OSUtils();
 		const diskResult = await osutils.disk.usageByMountPoint("/");
 
@@ -204,56 +209,108 @@ export const getAdvancedStats = async (appName: string) => {
 	};
 };
 
-export const readStatsFile = async (
+type StatType = "cpu" | "memory" | "disk" | "network" | "block";
+
+const MAX_ENTRIES = 288;
+const FLUSH_INTERVAL_MS = 30_000;
+
+// Live monitoring records a sample every few seconds; rewriting every history file on each
+// sample was the main disk cost, so history lives in memory and is flushed periodically.
+const statsCache = new Map<string, StatsEntry[]>();
+const dirtyStats = new Set<string>();
+let flushTimer: NodeJS.Timeout | null = null;
+
+const statsKey = (appName: string, statType: StatType) =>
+	`${appName}/${statType}`;
+
+const readStatsFromDisk = async (
 	appName: string,
-	statType: "cpu" | "memory" | "disk" | "network" | "block",
-) => {
+	statType: StatType,
+): Promise<StatsEntry[]> => {
 	try {
 		const { MONITORING_PATH } = paths();
 		const filePath = `${MONITORING_PATH}/${appName}/${statType}.json`;
 		const data = await promises.readFile(filePath, "utf-8");
-		return JSON.parse(data);
+		const parsed = JSON.parse(data);
+		return Array.isArray(parsed) ? parsed : [];
 	} catch {
 		return [];
 	}
 };
 
+export const flushStatsToDisk = async () => {
+	const { MONITORING_PATH } = paths();
+	const keys = [...dirtyStats];
+	dirtyStats.clear();
+	for (const key of keys) {
+		const stats = statsCache.get(key);
+		if (!stats) continue;
+		const [appName] = key.split("/");
+		try {
+			await promises.mkdir(`${MONITORING_PATH}/${appName}`, {
+				recursive: true,
+			});
+			await promises.writeFile(
+				`${MONITORING_PATH}/${key}.json`,
+				JSON.stringify(stats),
+			);
+		} catch (error) {
+			console.error(`Failed to persist monitoring stats for ${key}`, error);
+		}
+	}
+};
+
+const scheduleFlush = () => {
+	if (flushTimer) return;
+	flushTimer = setTimeout(() => {
+		flushTimer = null;
+		void flushStatsToDisk();
+	}, FLUSH_INTERVAL_MS);
+	flushTimer.unref();
+};
+
+const getCachedStats = async (appName: string, statType: StatType) => {
+	const key = statsKey(appName, statType);
+	let stats = statsCache.get(key);
+	if (!stats) {
+		stats = await readStatsFromDisk(appName, statType);
+		statsCache.set(key, stats);
+	}
+	return stats;
+};
+
+// Callers type the entries themselves, as they did when this returned parsed JSON.
+export const readStatsFile = async (
+	appName: string,
+	statType: StatType,
+): Promise<any[]> => {
+	const cached = statsCache.get(statsKey(appName, statType));
+	if (cached) return [...cached];
+	return readStatsFromDisk(appName, statType);
+};
+
 export const updateStatsFile = async (
 	appName: string,
-	statType: "cpu" | "memory" | "disk" | "network" | "block",
+	statType: StatType,
 	value: number | string | unknown,
 ): Promise<StatsEntry> => {
-	const { MONITORING_PATH } = paths();
-	const stats = await readStatsFile(appName, statType);
+	const stats = await getCachedStats(appName, statType);
 	const entry: StatsEntry = { value, time: new Date() };
 	stats.push(entry);
-
-	if (stats.length > 288) {
-		stats.shift();
+	if (stats.length > MAX_ENTRIES) {
+		stats.splice(0, stats.length - MAX_ENTRIES);
 	}
-
-	const content = JSON.stringify(stats);
-	await promises.writeFile(
-		`${MONITORING_PATH}/${appName}/${statType}.json`,
-		content,
-	);
-
+	dirtyStats.add(statsKey(appName, statType));
+	scheduleFlush();
 	return entry;
 };
 
 export const readLastValueStatsFile = async (
 	appName: string,
-	statType: "cpu" | "memory" | "disk" | "network" | "block",
+	statType: StatType,
 ) => {
-	try {
-		const { MONITORING_PATH } = paths();
-		const filePath = `${MONITORING_PATH}/${appName}/${statType}.json`;
-		const data = await promises.readFile(filePath, "utf-8");
-		const stats = JSON.parse(data);
-		return stats[stats.length - 1] || null;
-	} catch {
-		return null;
-	}
+	const stats = await readStatsFile(appName, statType);
+	return stats[stats.length - 1] || null;
 };
 
 export const getLastAdvancedStatsFile = async (appName: string) => {

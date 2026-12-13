@@ -65,7 +65,7 @@ export const ShowSwarmContainers = ({ serverId }: Props) => {
 		api.swarm.getContainerStats.useQuery(
 			{ serverId },
 			{
-				refetchInterval: 5000,
+				refetchInterval: 10000,
 				enabled: applicationList.length > 0 && !nodesError && !appsError,
 			},
 		);

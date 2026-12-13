@@ -127,6 +127,12 @@ const resolveTraefikFilePath = (
 const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
+const UPDATE_CHECK_TTL_MS = 60 * 60 * 1000;
+let updateDataCache: {
+	data: Awaited<ReturnType<typeof getUpdateData>>;
+	expiresAt: number;
+} | null = null;
+
 export const settingsRouter = createTRPCRouter({
 	getWebServerSettings: protectedProcedure.query(async ({ ctx }) => {
 		if (IS_CLOUD) {
@@ -666,13 +672,23 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	getUpdateData: protectedProcedure.mutation(async () => {
-		if (IS_CLOUD) {
-			return DEFAULT_UPDATE_DATA;
-		}
+	getUpdateData: protectedProcedure
+		.input(z.object({ force: z.boolean().optional() }).optional())
+		.mutation(async ({ input }) => {
+			if (IS_CLOUD) {
+				return DEFAULT_UPDATE_DATA;
+			}
 
-		return await getUpdateData(packageInfo.version);
-	}),
+			// Every open tab checks on load and every few minutes, and each check pages
+			// through all Docker Hub tags; an update restarts the server, clearing this.
+			const cached = updateDataCache;
+			if (!input?.force && cached && cached.expiresAt > Date.now()) {
+				return cached.data;
+			}
+			const data = await getUpdateData(packageInfo.version);
+			updateDataCache = { data, expiresAt: Date.now() + UPDATE_CHECK_TTL_MS };
+			return data;
+		}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;

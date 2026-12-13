@@ -50,7 +50,7 @@ export const ShowDockerLogsStack = ({
 			},
 			{
 				enabled: !!appName && option === "swarm",
-				refetchInterval: 5000,
+				refetchInterval: 15000,
 			},
 		);
 
@@ -63,7 +63,7 @@ export const ShowDockerLogsStack = ({
 			},
 			{
 				enabled: !!appName && option === "native",
-				refetchInterval: 5000,
+				refetchInterval: 15000,
 			},
 		);
 

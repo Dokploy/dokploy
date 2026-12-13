@@ -201,8 +201,6 @@ export const setupTerminalWebSocketServer = (
 
 		const conn = new Client();
 		ws.once("close", () => conn.destroy());
-		let _stdout = "";
-		let _stderr = "";
 
 		ws.send("Connecting...\n");
 
@@ -226,13 +224,10 @@ export const setupTerminalWebSocketServer = (
 							ws.close();
 						})
 						.on("data", (data: string) => {
-							_stdout += data.toString();
 							ws.send(data.toString());
 						})
 						.stderr.on("data", (data) => {
-							_stderr += data.toString();
 							ws.send(data.toString());
-							console.error("Error: ", data.toString());
 						});
 
 					ws.on("message", (message) => {

@@ -57,7 +57,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 		{ applicationId },
 		{
 			enabled: !!applicationId,
-			refetchInterval: 2000,
+			refetchInterval: 5000,
 		},
 	);
 

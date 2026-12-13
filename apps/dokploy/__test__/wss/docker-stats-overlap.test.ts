@@ -56,15 +56,36 @@ const flush = async () => {
 	}
 };
 
-const createSocket = () => ({
-	OPEN: 1,
-	readyState: 1,
-	send: vi.fn(),
-	close: vi.fn(),
-	on: vi.fn(),
-});
+const SAMPLE_INTERVAL_MS = 3000;
 
-const connect = async (ws: ReturnType<typeof createSocket>) => {
+interface FakeSocket {
+	OPEN: number;
+	readyState: number;
+	send: ReturnType<typeof vi.fn>;
+	close: ReturnType<typeof vi.fn>;
+	on: ReturnType<typeof vi.fn>;
+	emitClose: () => void;
+}
+
+const openSockets: FakeSocket[] = [];
+
+const createSocket = (): FakeSocket => {
+	const listeners = new Map<string, () => void>();
+	const ws: FakeSocket = {
+		OPEN: 1,
+		readyState: 1,
+		send: vi.fn(),
+		close: vi.fn(),
+		on: vi.fn((event: string, handler: () => void) => {
+			listeners.set(event, handler);
+		}),
+		emitClose: () => listeners.get("close")?.(),
+	};
+	openSockets.push(ws);
+	return ws;
+};
+
+const connect = async (ws: FakeSocket) => {
 	setupDockerStatsMonitoringSocketServer({ on: vi.fn() } as never);
 	const onConnection = mocks.handlers.get("connection");
 	if (!onConnection) throw new Error("connection handler was never registered");
@@ -94,6 +115,8 @@ describe("Docker stats monitoring socket", () => {
 	});
 
 	afterEach(() => {
+		// Samplers are shared module state; closing every socket tears them down.
+		for (const ws of openSockets.splice(0)) ws.emitClose();
 		vi.useRealTimers();
 	});
 
@@ -110,7 +133,7 @@ describe("Docker stats monitoring socket", () => {
 		await connect(ws);
 
 		for (let tick = 0; tick < 5; tick++) {
-			await vi.advanceTimersByTimeAsync(1300);
+			await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 		}
 
 		expect(mocks.execAsync).toHaveBeenCalledTimes(1);
@@ -118,7 +141,7 @@ describe("Docker stats monitoring socket", () => {
 		releaseStats({ stdout: STATS_JSON, stderr: "" });
 		await flush();
 
-		await vi.advanceTimersByTimeAsync(1300);
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 		expect(mocks.execAsync).toHaveBeenCalledTimes(2);
 	});
 
@@ -126,28 +149,51 @@ describe("Docker stats monitoring socket", () => {
 		const ws = createSocket();
 		await connect(ws);
 
-		await vi.advanceTimersByTimeAsync(1300);
-		await vi.advanceTimersByTimeAsync(1300);
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
 
-		expect(mocks.execAsync).toHaveBeenCalledTimes(2);
-		expect(ws.send).toHaveBeenCalledTimes(2);
+		expect(mocks.execAsync).toHaveBeenCalledTimes(3);
+		expect(ws.send).toHaveBeenCalledTimes(3);
 	});
 
 	it("skips polling when the socket is no longer open", async () => {
 		const ws = createSocket();
 		await connect(ws);
 
-		ws.readyState = 3;
-		await vi.advanceTimersByTimeAsync(1300 * 3);
+		expect(mocks.execAsync).toHaveBeenCalledTimes(1);
 
-		expect(mocks.execAsync).not.toHaveBeenCalled();
+		ws.readyState = 3;
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 3);
+
+		expect(mocks.execAsync).toHaveBeenCalledTimes(1);
+	});
+
+	it("shares one poller between every socket watching the same container", async () => {
+		const first = createSocket();
+		const second = createSocket();
+		await connect(first);
+		await connect(second);
+
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS);
+
+		expect(mocks.execAsync).toHaveBeenCalledTimes(2);
+		expect(first.send).toHaveBeenCalledTimes(2);
+		expect(second.send).toHaveBeenCalledTimes(1);
+	});
+
+	it("stops polling once the last socket closes", async () => {
+		const ws = createSocket();
+		await connect(ws);
+
+		ws.emitClose();
+		await vi.advanceTimersByTimeAsync(SAMPLE_INTERVAL_MS * 3);
+
+		expect(mocks.execAsync).toHaveBeenCalledTimes(1);
 	});
 
 	it("sends the freshly recorded sample without reading it back from disk", async () => {
 		const ws = createSocket();
 		await connect(ws);
-
-		await vi.advanceTimersByTimeAsync(1300);
 
 		expect(mocks.recordAdvancedStats).toHaveBeenCalledTimes(1);
 		expect(mocks.getLastAdvancedStatsFile).not.toHaveBeenCalled();

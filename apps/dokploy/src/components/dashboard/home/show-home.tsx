@@ -129,11 +129,12 @@ export const ShowHome = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canReadDeployments = !!permissions?.deployment.read;
 	const canReadLogs = !!permissions?.logs.read;
+	// Only the 10 most recent and the last 14 days feed this page.
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
+		{ recentLimit: 10, sinceDays: 14 },
 		{
 			enabled: canReadDeployments,
-			refetchInterval: 10000,
+			refetchInterval: 15000,
 		},
 	);
 

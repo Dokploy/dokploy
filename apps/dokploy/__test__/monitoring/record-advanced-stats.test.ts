@@ -1,6 +1,7 @@
 import { promises } from "node:fs";
 import {
 	type Container,
+	flushStatsToDisk,
 	getLastAdvancedStatsFile,
 	paths,
 	recordAdvancedStats,
@@ -59,6 +60,8 @@ describe("recordAdvancedStats", () => {
 		expect(returned.memory.value).toEqual({ used: "12MiB", total: "64MiB" });
 		expect(returned.disk).toBeNull();
 
+		await flushStatsToDisk();
+
 		const { MONITORING_PATH } = paths();
 		const cpu = JSON.parse(
 			await promises.readFile(
@@ -67,5 +70,21 @@ describe("recordAdvancedStats", () => {
 			),
 		);
 		expect(cpu.at(-1).value).toBe("1.25%");
+	});
+
+	it("batches disk writes instead of writing every sample", async () => {
+		const appName = uniqueAppName();
+		const { MONITORING_PATH } = paths();
+		const cpuFile = `${MONITORING_PATH}/${appName}/cpu.json`;
+
+		await recordAdvancedStats(sample, appName);
+		await recordAdvancedStats(sample, appName);
+
+		await expect(promises.access(cpuFile)).rejects.toThrow();
+		expect((await getLastAdvancedStatsFile(appName)).cpu.value).toBe("1.25%");
+
+		await flushStatsToDisk();
+		const cpu = JSON.parse(await promises.readFile(cpuFile, "utf-8"));
+		expect(cpu).toHaveLength(2);
 	});
 });

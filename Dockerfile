@@ -26,6 +26,8 @@ RUN cd /prod/app/node_modules/.pnpm && rm -rf \
 FROM base AS dokploy
 WORKDIR /app
 ENV NODE_ENV=production
+# Without a cap V8 sizes its heap from host RAM and grows lazily; override via the service env if needed.
+ENV NODE_OPTIONS=--max-old-space-size=512
 
 RUN apt-get update && apt-get install -y tini curl unzip zip apache2-utils iproute2 rsync git-lfs && git lfs install && rm -rf /var/lib/apt/lists/*
 
