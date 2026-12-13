@@ -470,15 +470,14 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
-			const ownerOrgs = await db.query.organization.findMany({
-				where: eq(organization.ownerId, ctx.user.id),
+			const memberships = await db.query.member.findMany({
+				where: eq(member.userId, ctx.user.id),
 			});
 
-			if (ownerOrgs.length <= 1) {
+			if (memberships.length <= 1) {
 				throw new TRPCError({
 					code: "FORBIDDEN",
-					message:
-						"You must maintain at least one organization where you are the owner",
+					message: "You can't delete your only organization",
 				});
 			}
 

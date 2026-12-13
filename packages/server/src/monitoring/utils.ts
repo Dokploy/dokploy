@@ -1,4 +1,5 @@
 import { promises } from "node:fs";
+import { cpus } from "node:os";
 import { OSUtils } from "node-os-utils";
 import { paths } from "../constants";
 import { parseIoToMb } from "./units";
@@ -83,6 +84,27 @@ const NON_PHYSICAL_DEVICE_PATTERNS = [
 export const isPhysicalDisk = (device: string) =>
 	!NON_PHYSICAL_DEVICE_PATTERNS.some((pattern) => pattern.test(device));
 
+const readCpuTimes = () => {
+	let idle = 0;
+	let total = 0;
+	for (const { times } of cpus()) {
+		idle += times.idle;
+		total += times.user + times.nice + times.sys + times.idle + times.irq;
+	}
+	return { idle, total };
+};
+
+// Measured since the previous tick: a short sample window turns sub-second bursts into 100% spikes.
+let previousCpuTimes = readCpuTimes();
+
+const getCpuUsage = () => {
+	const current = readCpuTimes();
+	const idle = current.idle - previousCpuTimes.idle;
+	const total = current.total - previousCpuTimes.total;
+	previousCpuTimes = current;
+	return total > 0 ? ((total - idle) / total) * 100 : 0;
+};
+
 /**
  * Get host system statistics using node-os-utils
  * This is used when monitoring "dokploy" to show host stats instead of container stats
@@ -94,9 +116,7 @@ export const getHostSystemStats = async (): Promise<Container> => {
 		},
 	});
 
-	// Get CPU usage
-	const cpuResult = await osutils.cpu.usage();
-	const cpuUsage = cpuResult.success ? cpuResult.data : 0;
+	const cpuUsage = getCpuUsage();
 
 	// Get memory info
 	const memResult = await osutils.memory.info();
