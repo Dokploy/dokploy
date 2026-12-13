@@ -28,7 +28,7 @@ export const AiForm = () => {
 		<div className="w-full">
 			<Card className="h-full bg-sidebar  p-1.5 sm:p-2.5 rounded-xl  max-w-5xl mx-auto">
 				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="flex flex-row gap-2 justify-between">
+					<CardHeader className="flex flex-col gap-2 sm:flex-row sm:justify-between">
 						<div>
 							<CardTitle className="text-xl flex flex-row gap-2">
 								<BotIcon className="size-6 text-muted-foreground self-center" />
@@ -36,7 +36,7 @@ export const AiForm = () => {
 							</CardTitle>
 							<CardDescription>Manage your AI configurations</CardDescription>
 						</div>
-						<div className="flex flex-row gap-2">
+						<div className="flex flex-wrap gap-2">
 							{isOrgAdmin && <HandleAiProviders />}
 							{permissions?.ai.create && aiConfigs && aiConfigs?.length > 0 && (
 								<HandleAi />
@@ -67,13 +67,15 @@ export const AiForm = () => {
 												className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
 											>
 												<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border  w-full">
-													<div>
-														<span className="text-sm font-medium">
+													<div className="min-w-0">
+														<span className="text-sm font-medium break-all">
 															{config.name}
 														</span>
-														<CardDescription>{config.model}</CardDescription>
+														<CardDescription className="break-all">
+															{config.model}
+														</CardDescription>
 													</div>
-													<div className="flex justify-between items-center">
+													<div className="flex shrink-0 items-center">
 														{permissions?.ai.update && (
 															<HandleAi aiId={config.aiId} />
 														)}
