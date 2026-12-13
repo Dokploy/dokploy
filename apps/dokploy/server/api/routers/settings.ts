@@ -7,7 +7,6 @@ import {
 	checkPostgresHealth,
 	checkTraefikHealth,
 	cleanupAll,
-	cleanupAllBackground,
 	cleanupBuilders,
 	cleanupContainers,
 	cleanupImages,
@@ -338,14 +337,19 @@ export const settingsRouter = createTRPCRouter({
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
 			await assertServerAccess(ctx.session, input?.serverId);
-			// Execute cleanup in background and return immediately to avoid gateway timeouts
-			const result = await cleanupAllBackground(input?.serverId);
+			const { failed } = await cleanupAll(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "settings",
 				resourceName: "clean-all",
 			});
-			return result;
+			if (failed.length > 0) {
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: `Some cleanup steps failed: ${failed.join(", ")}. Check the server logs for details.`,
+				});
+			}
+			return true;
 		}),
 	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {

@@ -23,7 +23,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		isPending: cleanDockerBuilderIsPending,
 	} = api.settings.cleanDockerBuilder.useMutation();
 
-	const { mutateAsync: cleanMonitoring } =
+	const { mutateAsync: cleanMonitoring, isPending: cleanMonitoringIsPending } =
 		api.settings.cleanMonitoring.useMutation();
 	const {
 		mutateAsync: cleanUnusedImages,
@@ -53,6 +53,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 					cleanUnusedImagesIsPending ||
 					cleanUnusedVolumesIsPending ||
 					cleanStoppedContainersIsPending ||
+					cleanMonitoringIsPending ||
 					cleanPatchReposIsLoading
 				}
 			>
@@ -63,6 +64,7 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 						cleanUnusedImagesIsPending ||
 						cleanUnusedVolumesIsPending ||
 						cleanStoppedContainersIsPending ||
+						cleanMonitoringIsPending ||
 						cleanPatchReposIsLoading
 					}
 					variant="outline"
@@ -181,10 +183,12 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 								serverId: serverId,
 							})
 								.then(async () => {
-									toast.success("Cleaning in progress... Please wait");
+									toast.success("Cleaned all");
 								})
-								.catch(() => {
-									toast.error("Error cleaning all");
+								.catch((error) => {
+									toast.error("Error cleaning all", {
+										description: error?.message,
+									});
 								});
 						}}
 					>
