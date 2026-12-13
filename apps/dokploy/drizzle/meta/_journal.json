@@ -1499,6 +1499,13 @@
       "when": 1796399572168,
       "tag": "0213_org_sign_in_requirement",
       "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1796930898479,
+      "tag": "0214_wait_for_github_checks",
+      "breakpoints": true
     }
   ]
 }
