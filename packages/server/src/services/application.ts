@@ -232,6 +232,13 @@ export const deployApplication = async ({
 			await execAsync(commandWithLog);
 		}
 
+		// The application can be deleted while it builds.
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
+
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
@@ -313,6 +320,13 @@ export const rebuildApplication = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+		// The application can be deleted while it builds.
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
+
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");

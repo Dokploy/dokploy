@@ -396,6 +396,12 @@ export const applicationRouter = createTRPCRouter({
 			}
 
 			const cleanupOperations = [
+				async () =>
+					await killDockerBuild(
+						"application",
+						application.appName,
+						application.buildServerId || application.serverId,
+					),
 				async () => await deleteAllMiddlewares(application),
 				async () => await removeDeployments(application),
 				async () =>
@@ -957,7 +963,11 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const application = await findApplicationById(input.applicationId);
-			await killDockerBuild("application", application.serverId);
+			await killDockerBuild(
+				"application",
+				application.appName,
+				application.buildServerId || application.serverId,
+			);
 			await audit(ctx, {
 				action: "stop",
 				resourceType: "application",
