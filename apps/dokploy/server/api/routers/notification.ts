@@ -12,6 +12,7 @@ import {
 	createTeamsNotification,
 	createTelegramNotification,
 	findNotificationById,
+	getInstanceOwnerId,
 	getWebServerSettings,
 	removeNotificationById,
 	sendCustomNotification,
@@ -42,7 +43,7 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
 	createTRPCRouter,
@@ -88,6 +89,7 @@ import {
 	apiUpdateSlack,
 	apiUpdateTeams,
 	apiUpdateTelegram,
+	member,
 	notifications,
 	server,
 } from "@/server/db/schema";
@@ -546,7 +548,18 @@ export const notificationRouter = createTRPCRouter({
 						});
 					}
 
-					organizationId = "";
+					const instanceOwnerId = await getInstanceOwnerId();
+					const owner = instanceOwnerId
+						? await db.query.member.findFirst({
+								where: and(
+									eq(member.userId, instanceOwnerId),
+									eq(member.role, "owner"),
+								),
+								orderBy: [desc(member.isDefault), asc(member.createdAt)],
+							})
+						: null;
+
+					organizationId = owner?.organizationId ?? "";
 					ServerName = "Dokploy";
 				} else {
 					const result = await db
