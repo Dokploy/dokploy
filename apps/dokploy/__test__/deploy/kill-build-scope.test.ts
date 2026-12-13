@@ -46,6 +46,12 @@ describe("killDockerBuild", () => {
 				"docker build -t other-team-app-x1y2z3 -f Dockerfile .",
 			),
 		).toBe(false);
+		expect(
+			signalledBy(
+				lastCommand(),
+				"docker buildx build --builder railpack-my-app-a1b2c3-k9j8h7 -f /plan.json --output type=docker,name=my-app-a1b2c3 /code",
+			),
+		).toBe(true);
 	});
 
 	it("only signals the deployment of the given compose stack", async () => {
@@ -63,5 +69,17 @@ describe("killDockerBuild", () => {
 				"docker compose -p other-team-stack-a1b2c3 up -d --build --remove-orphans",
 			),
 		).toBe(false);
+		expect(
+			signalledBy(
+				lastCommand(),
+				"docker compose --project-name my-stack-a1b2c3 up --build",
+			),
+		).toBe(true);
+		expect(
+			signalledBy(
+				lastCommand(),
+				"docker compose --project-name=my-stack-a1b2c3 up --build",
+			),
+		).toBe(true);
 	});
 });
