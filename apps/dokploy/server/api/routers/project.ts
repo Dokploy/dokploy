@@ -53,6 +53,7 @@ import {
 	findOrganizationProjectTree,
 	serviceColumns,
 } from "@dokploy/server/services/project";
+import { refreshServiceIcon } from "@dokploy/server/services/service-icon";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -429,6 +430,23 @@ export const projectRouter = createTRPCRouter({
 		});
 	}),
 
+	refreshServiceIcon: protectedProcedure
+		.input(
+			z.object({
+				serviceId: z.string().min(1),
+				serviceType: z.enum(["application", "compose"]),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.serviceId, {
+				service: ["create"],
+			});
+			const service =
+				input.serviceType === "application"
+					? await findApplicationById(input.serviceId)
+					: await findComposeById(input.serviceId);
+			return refreshServiceIcon(service);
+		}),
 	reassign: adminProcedure
 		.input(
 			z.object({
@@ -915,6 +933,7 @@ export const projectRouter = createTRPCRouter({
 									mounts,
 									appName,
 									refreshToken,
+									autoIcon: _autoIcon,
 									...application
 								} = await findApplicationById(id);
 								const newAppName = appName.substring(
@@ -1007,6 +1026,7 @@ export const projectRouter = createTRPCRouter({
 									domains,
 									appName,
 									refreshToken,
+									autoIcon: _autoIcon,
 									...compose
 								} = await findComposeById(id);
 

@@ -15,15 +15,14 @@ import {
 	ArrowUpDown,
 	ChevronLeft,
 	ChevronRight,
-	CircuitBoard,
 	ExternalLink,
-	GlobeIcon,
 	Loader2,
 	Server,
 	SquareStack,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { AppRouter } from "@/server/api/root";
+import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -67,7 +66,7 @@ function getServiceInfo(d: DeploymentRow) {
 	const comp = d.compose;
 	if (app?.environment?.project && app.environment) {
 		return {
-			type: "Application" as const,
+			type: "application" as const,
 			name: app.name,
 			icon: app.icon,
 			projectId: app.environment.project.projectId,
@@ -88,7 +87,7 @@ function getServiceInfo(d: DeploymentRow) {
 	}
 	if (comp?.environment?.project && comp.environment) {
 		return {
-			type: "Compose" as const,
+			type: "compose" as const,
 			name: comp.name,
 			icon: comp.icon,
 			projectId: comp.environment.project.projectId,
@@ -134,6 +133,25 @@ export function ShowDeploymentsTable({
 		api.deployment.allCentralized.useQuery(undefined, {
 			refetchInterval: 5000,
 		});
+
+	// Fetch each favicon once per service, not once per row on every history poll.
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: services } = api.overview.services.useQuery(undefined, {
+		enabled: !!permissions?.service.read,
+		refetchInterval: () =>
+			deploymentsList?.some(
+				(row) =>
+					row.status === "done" &&
+					row.finishedAt &&
+					Date.now() - Date.parse(row.finishedAt) < 20_000,
+			)
+				? 10_000
+				: false,
+	});
+	const favicons = useMemo(
+		() => new Map(services?.map((service) => [service.id, service.autoIcon])),
+		[services],
+	);
 
 	const filteredData = useMemo(() => {
 		if (!deploymentsList) return [];
@@ -198,20 +216,18 @@ export function ShowDeploymentsTable({
 					if (!info) return <span className="text-muted-foreground">—</span>;
 					return (
 						<div className="flex items-center gap-2">
-							{info.icon ? (
-								<img
-									src={info.icon}
-									alt={info.name}
-									className="size-4 object-contain shrink-0"
-								/>
-							) : info.type === "Application" ? (
-								<GlobeIcon className="size-4 text-muted-foreground shrink-0" />
-							) : (
-								<CircuitBoard className="size-4 text-muted-foreground shrink-0" />
-							)}
+							<ServiceTypeIcon
+								type={info.type}
+								icon={info.icon}
+								autoIcon={favicons.get(info.serviceId)}
+								className="size-4 text-muted-foreground shrink-0"
+							/>
 							<div className="flex flex-col min-w-0">
 								<span className="font-medium truncate">{info.name}</span>
-								<Badge variant="outline" className="w-fit text-[10px]">
+								<Badge
+									variant="outline"
+									className="w-fit text-[10px] capitalize"
+								>
 									{info.type}
 								</Badge>
 							</div>
@@ -458,7 +474,7 @@ export function ShowDeploymentsTable({
 				},
 			},
 		],
-		[],
+		[favicons],
 	);
 
 	const table = useReactTable({

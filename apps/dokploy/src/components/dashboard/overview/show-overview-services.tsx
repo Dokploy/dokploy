@@ -6,8 +6,6 @@ import { sortOverviewServices } from "@dokploy/server/services/overview-shared";
 import { Link } from "@tanstack/react-router";
 import {
 	Ban,
-	CircuitBoard,
-	GlobeIcon,
 	Loader2,
 	MoreHorizontal,
 	RefreshCw,
@@ -16,9 +14,9 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { DB_ENGINE_ICONS } from "~/components/icons/data-tools-icons";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { StatusTooltip } from "~/components/shared/status-tooltip";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -246,28 +244,6 @@ export const ShowOverviewServices = () => {
 		currentPageIndex * pageSize + pageSize,
 	);
 
-	const renderIcon = (service: NonNullable<typeof services>[number]) => {
-		if (service.type in DB_ENGINE_ICONS) {
-			const Icon =
-				DB_ENGINE_ICONS[service.type as keyof typeof DB_ENGINE_ICONS];
-			return <Icon className="h-5 w-5" />;
-		}
-		if (service.icon) {
-			return (
-				<img
-					src={service.icon}
-					alt={service.name}
-					className="size-5 object-contain rounded-sm"
-				/>
-			);
-		}
-		return service.type === "compose" ? (
-			<CircuitBoard className="h-5 w-5" />
-		) : (
-			<GlobeIcon className="h-5 w-5" />
-		);
-	};
-
 	return (
 		<Card className="bg-sidebar p-1.5 sm:p-2.5 rounded-xl w-full">
 			<div className="rounded-xl bg-background shadow-md p-6 flex flex-col gap-4">
@@ -406,7 +382,13 @@ export const ShowOverviewServices = () => {
 										<TableRow key={service.id}>
 											<TableCell>
 												<Link to={href} className="flex items-center gap-2">
-													{renderIcon(service)}
+													<ServiceTypeIcon
+														type={service.type}
+														icon={service.icon}
+														autoIcon={service.autoIcon}
+														className="size-5"
+														imageClassName="size-5 rounded-sm"
+													/>
 													<div className="flex flex-col min-w-0">
 														<span className="font-medium truncate">
 															{service.name}
