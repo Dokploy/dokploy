@@ -666,7 +666,6 @@ export const handleCloudServerEvent = async (
 			return true;
 		}
 		case "customer.subscription.created":
-		case "customer.subscription.trial_will_end":
 			return isCloudServerSubscription(event.data.object);
 		case "customer.subscription.updated": {
 			if (!isCloudServerSubscription(event.data.object)) return false;

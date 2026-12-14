@@ -7,7 +7,6 @@ import {
 	getCurrentPlan as getCurrentPlanForOrganization,
 	isCloudServerSubscription,
 	LIVE_SUBSCRIPTION_STATUSES,
-	TRIAL_SERVER_LIMITS,
 } from "@/server/utils/billing";
 import { canOwnerCreateMoreServers } from "@/server/utils/connect-server";
 import {
@@ -297,25 +296,16 @@ export const stripeRouter = createTRPCRouter({
 				{ expand: ["items.data.price"] },
 			);
 
-			if (
-				subscription.status !== "active" &&
-				subscription.status !== "trialing"
-			) {
+			if (subscription.status !== "active") {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Subscription is not active",
 				});
 			}
 
-			const isTrialing = subscription.status === "trialing";
-			// Trials are capped at the plan's included servers; paid plans can scale.
-			const serverQuantity = isTrialing
-				? TRIAL_SERVER_LIMITS[input.tier]
-				: input.serverQuantity;
-
 			const newItems = getStripeItems(
 				input.tier as BillingTier,
-				serverQuantity,
+				input.serverQuantity,
 				input.isAnnual,
 			);
 			const currentItems = subscription.items.data;
@@ -341,10 +331,7 @@ export const stripeRouter = createTRPCRouter({
 
 			await stripe.subscriptions.update(owner.stripeSubscriptionId, {
 				items: updateItems,
-				proration_behavior: isTrialing ? "none" : "create_prorations",
-				...(isTrialing && subscription.trial_end
-					? { trial_end: subscription.trial_end }
-					: {}),
+				proration_behavior: "create_prorations",
 			});
 
 			return { ok: true };

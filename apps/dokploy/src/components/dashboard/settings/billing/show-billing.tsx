@@ -166,7 +166,6 @@ export const ShowBilling = () => {
 	const canSubscribe =
 		!isEnterpriseCloud &&
 		(data?.subscriptions?.length ?? 0) === 0 &&
-		!billingStatus?.isOnTrial &&
 		!billingStatus?.hasPaymentIssue;
 	const maxServers = admin?.user.serversQuantity ?? 1;
 	const percentage = ((servers ?? 0) / maxServers) * 100;

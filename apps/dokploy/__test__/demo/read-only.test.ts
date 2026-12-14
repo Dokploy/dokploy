@@ -32,7 +32,7 @@ const date = new Date("2026-01-01");
 const certificate = {
 	name: "Demo certificate",
 	privateKey: secret,
-	server: { metricsConfig: { server: { port: 3001, token: secret } } },
+	server: { agentConfig: { interval: 60, token: secret } },
 	createdAt: date,
 };
 const write = vi.fn(() => true);
@@ -79,9 +79,7 @@ describe("demo API boundary", () => {
 			{
 				name: certificate.name,
 				privateKey: "********",
-				server: {
-					metricsConfig: { server: { port: 3001, token: "********" } },
-				},
+				server: { agentConfig: { interval: 60, token: "********" } },
 				createdAt: date,
 			},
 		]);

@@ -11,6 +11,7 @@ import {
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
 	IS_DEMO,
+	initAgentMetricsJob,
 	initCancelDeployments,
 	initCronJobs,
 	initEnterpriseBackupCronJobs,
@@ -27,7 +28,6 @@ import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
 import { setupDockerContainerLogsWebSocketServer } from "@/server/wss/docker-container-logs";
 import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
-import { setupDockerStatsMonitoringSocketServer } from "@/server/wss/docker-stats";
 import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
 import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
@@ -75,6 +75,7 @@ type ApiRoute = () => Promise<{
 
 const staticApiRoutes: Record<string, ApiRoute> = {
 	"/api/health": () => import("./routes/health"),
+	"/api/agent/metrics": () => import("./routes/agent/metrics"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
 	"/api/stripe/webhook": () => import("./routes/stripe/webhook"),
 	"/api/providers/github/setup": () =>
@@ -107,7 +108,11 @@ const isBlockedInDemo = (method: string, pathname: string) => {
 	if (first === "auth") {
 		return !DEMO_AUTH_REQUESTS.has(`${method} ${routePath}`);
 	}
-	if (first === "trpc" || routePath === "/api/health") {
+	if (
+		first === "trpc" ||
+		routePath === "/api/health" ||
+		routePath === "/api/agent/metrics"
+	) {
 		return false;
 	}
 	return (
@@ -324,9 +329,6 @@ const main = async () => {
 	setupDockerContainerTerminalWebSocketServer(server);
 	setupTerminalWebSocketServer(server);
 	setupSandboxExecWebSocketServer(server);
-	if (!IS_CLOUD) {
-		setupDockerStatsMonitoringSocketServer(server);
-	}
 	handleUi = isHeadless
 		? (_req: http.IncomingMessage, res: http.ServerResponse) =>
 				sendJson(res, 404, {
@@ -353,6 +355,7 @@ const main = async () => {
 		await sendDokployRestartNotifications();
 	}
 	await initEnterpriseBackupCronJobs();
+	initAgentMetricsJob();
 	if (IS_CLOUD) {
 		initOnboardingEmailJobs();
 		initInactiveAccountsJob();

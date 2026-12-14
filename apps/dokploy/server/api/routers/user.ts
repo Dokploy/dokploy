@@ -11,7 +11,6 @@ import {
 	findPasskeysByUserId,
 	findUserById,
 	getDokployUrl,
-	getMetricsEndpoint,
 	getRootAdminIds,
 	getUserByToken,
 	getWebServerSettings,
@@ -42,7 +41,6 @@ import {
 	ssoProvider,
 	user,
 } from "@dokploy/server/db/schema";
-import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
 import {
 	checkPermission,
 	hasPermission,
@@ -538,14 +536,13 @@ export const userRouter = createTRPCRouter({
 		.query(async ({ input }) => {
 			return await getUserByToken(input.token);
 		}),
-	getMetricsToken: withPermission("monitoring", "read").query(
+	getMonitoringStatus: withPermission("monitoring", "read").query(
 		async ({ ctx }) => {
 			const user = await findUserById(ctx.user.ownerId);
 			const settings = await getWebServerSettings();
 			return {
-				serverIp: settings?.serverIp,
 				enabledFeatures: user.enablePaidFeatures,
-				metricsConfig: settings?.metricsConfig,
+				enabled: !!settings?.agentConfig.token,
 			};
 		},
 	),
@@ -783,69 +780,6 @@ export const userRouter = createTRPCRouter({
 			},
 		});
 	}),
-
-	getContainerMetrics: withPermission("monitoring", "read")
-		.input(
-			z.object({
-				url: z.string(),
-				token: z.string(),
-				appName: z.string(),
-				dataPoints: z.string(),
-			}),
-		)
-		.query(async ({ input, ctx }) => {
-			try {
-				if (!input.appName) {
-					throw new Error(
-						[
-							"No Application Selected:",
-							"",
-							"Make Sure to select an application to monitor.",
-						].join("\n"),
-					);
-				}
-				const { origin, token } = await getMetricsEndpoint(
-					ctx.session,
-					input.url,
-				);
-				const url = new URL(`${origin}/metrics/containers`);
-				url.searchParams.append("limit", input.dataPoints);
-				url.searchParams.append("appName", input.appName);
-				const response = await providerFetch(url.toString(), {
-					headers: {
-						Authorization: `Bearer ${IS_DEMO ? (token ?? "") : input.token}`,
-					},
-				});
-				if (!response.ok) {
-					throw new Error(
-						`Error ${response.status}: ${response.statusText}. Please verify that the application "${input.appName}" is running and this service is included in the monitoring configuration.`,
-					);
-				}
-
-				const data = await response.json();
-				if (!Array.isArray(data) || data.length === 0) {
-					throw new Error(
-						[
-							`No monitoring data available for "${input.appName}". This could be because:`,
-							"",
-							"1. The container was recently started - wait a few minutes for data to be collected",
-							"2. The container is not running - verify its status",
-							"3. The service is not included in your monitoring configuration",
-						].join("\n"),
-					);
-				}
-				return data as {
-					containerId: string;
-					containerName: string;
-					containerImage: string;
-					containerLabels: string;
-					containerCommand: string;
-					containerCreated: string;
-				}[];
-			} catch (error) {
-				throw error;
-			}
-		}),
 
 	generateToken: protectedProcedure.mutation(async () => {
 		return "token";

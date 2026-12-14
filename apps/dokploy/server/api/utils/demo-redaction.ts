@@ -3,7 +3,7 @@ import { isNode, isScalar, parseAllDocuments, visit } from "yaml";
 export const DEMO_MASK = "********";
 
 const SENSITIVE_KEY =
-	/password|passphrase|secret|token|credential|authorization|cookie|^key$|(?:api|access|private|encryption|license|user|consumer|application)key$|accesskeyid|backupcodes|^otp$|env$|envvariables|envvars|buildargs|^args$|^cmd$|command$|^script$|composefile|^content$|^headers$|^(?:oidc|saml|extra)config$|additionalflags|healthcheck|webhookurl|urlcallback|^endpoint$|connectionstring|dsn|^topic$|^metadata$|^errormessage$|labels(?:swarm)?$/i;
+	/password|passphrase|secret|token|credential|authorization|cookie|^key$|(?:api|access|private|encryption|license|user|consumer|application)key$|accesskeyid|backupcodes|^otp$|env$|envvariables|envvars|buildargs|^args$|^cmd$|command$|^script$|composefile|^content$|^headers$|^(?:oidc|saml|extra)config$|additionalflags|healthcheck|webhookurl|^endpoint$|connectionstring|dsn|^topic$|^metadata$|^errormessage$|labels(?:swarm)?$/i;
 const ENV_KEY = /env$|envvariables|envvars|buildargs|buildsecrets/i;
 const ENV_ASSIGNMENT = /^(\s*(?:export\s+)?[A-Za-z_][\w.-]*\s*=\s*)(.*)$/;
 const PRIVATE_KEY = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----/;
