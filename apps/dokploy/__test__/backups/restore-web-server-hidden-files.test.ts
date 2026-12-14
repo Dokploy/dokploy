@@ -30,8 +30,11 @@ describe("web server restore with hidden files", () => {
 	beforeEach(() => {
 		mocks.execAsync.mockReset();
 		mocks.execAsync.mockImplementation(async (command: string) => {
-			if (command.includes("ls -d") && command.includes("/filesystem")) {
-				return { stdout: "/tmp/dokploy-restore-1/filesystem\n", stderr: "" };
+			if (command.includes("ls -ld") && command.includes("/filesystem")) {
+				return {
+					stdout: "drwxr-xr-x 2 root root 4096 Jan 1 00:00 filesystem\n",
+					stderr: "",
+				};
 			}
 			if (command.includes("ls ") && command.includes("/database.sql")) {
 				return { stdout: "/tmp/dokploy-restore-1/database.sql\n", stderr: "" };
@@ -76,7 +79,9 @@ describe("web server restore with hidden files", () => {
 		expect(cleanCommand).toContain("-exec rm -rf {} +");
 		// A glob would leave .env and friends behind.
 		expect(
-			allCommands.some((command) => command.includes('rm -rf "/') && command.includes('"*')),
+			allCommands.some(
+				(command) => command.includes('rm -rf "/') && command.includes('"*'),
+			),
 		).toBe(false);
 
 		const copyIndex = allCommands.findIndex((command) =>
