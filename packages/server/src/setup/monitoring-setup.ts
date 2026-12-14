@@ -1,53 +1,102 @@
-import { findServerById } from "@dokploy/server/services/server";
-import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
+import type { AgentConfig } from "@dokploy/server/db/schema";
+import { getDokployUrl } from "@dokploy/server/services/admin";
+import {
+	findServerById,
+	updateServerById,
+} from "@dokploy/server/services/server";
+import {
+	getWebServerSettings,
+	updateWebServerSettings,
+} from "@dokploy/server/services/web-server-settings";
 import type { CreateServiceOptions } from "dockerode";
 import { IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
 import { pullImage, pullRemoteImage } from "../utils/docker/utils";
-import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 
-const getMonitoringImage = () => {
-	let imageName = "dokploy/monitoring:latest";
+const SERVICE_NAME = "dokploy-agent";
 
+const getAgentImage = () => {
 	if (
 		(getDokployImageTag() !== "latest" ||
 			process.env.NODE_ENV === "development") &&
 		!IS_CLOUD
 	) {
-		imageName = "dokploy/monitoring:canary";
+		return "dokploy/agent:canary";
 	}
-
-	return imageName;
+	return "dokploy/agent:latest";
 };
 
-// Swarm tasks are dokploy-monitoring.<slot>.<id>, so this only matches the
-// pre-v0.30.0 standalone container. A cleanup failure must not block the deploy.
-const removeLegacyContainer = async (
+const getAgentServiceSpec = (config: AgentConfig): CreateServiceOptions => ({
+	Name: SERVICE_NAME,
+	TaskTemplate: {
+		ContainerSpec: {
+			Image: getAgentImage(),
+			Hostname: "{{.Node.Hostname}}",
+			Env: [
+				`DOKPLOY_URL=${config.url}`,
+				`TOKEN=${config.token}`,
+				`INTERVAL=${config.interval}`,
+				`HEADERS=${config.headers}`,
+				"HOST_PROC=/host/proc",
+				"HOST_SYS=/host/sys",
+			],
+			Mounts: [
+				{
+					Type: "bind",
+					Source: "/var/run/docker.sock",
+					Target: "/var/run/docker.sock",
+					ReadOnly: true,
+				},
+				{ Type: "bind", Source: "/proc", Target: "/host/proc", ReadOnly: true },
+				{ Type: "bind", Source: "/sys", Target: "/host/sys", ReadOnly: true },
+				{
+					Type: "bind",
+					Source: "/etc/os-release",
+					Target: "/etc/os-release",
+					ReadOnly: true,
+				},
+			],
+		},
+		Networks: [{ Target: "host" }],
+		Placement: {
+			Constraints: ["node.role==manager"],
+		},
+	},
+	Mode: {
+		Replicated: {
+			Replicas: 1,
+		},
+	},
+});
+
+const removeOldMonitoring = async (
 	docker: Awaited<ReturnType<typeof getRemoteDocker>>,
-	serviceName: string,
 ) => {
-	try {
-		await docker.getContainer(serviceName).remove({ force: true });
-		console.log("Removed legacy monitoring container ✅");
-	} catch (error: any) {
-		if (error?.statusCode !== 404) {
-			console.warn(
-				`Could not remove legacy monitoring container: ${error?.message ?? error}`,
-			);
+	for (const remove of [
+		() => docker.getService("dokploy-monitoring").remove(),
+		() => docker.getContainer("dokploy-monitoring").remove({ force: true }),
+	]) {
+		try {
+			await remove();
+		} catch (error: any) {
+			if (error?.statusCode !== 404) {
+				console.warn(
+					`Could not remove old monitoring: ${error?.message ?? error}`,
+				);
+			}
 		}
 	}
 };
 
-const deployMonitoringService = async (
+const deployAgentService = async (
 	docker: Awaited<ReturnType<typeof getRemoteDocker>>,
-	serviceName: string,
 	settings: CreateServiceOptions,
 ) => {
-	await removeLegacyContainer(docker, serviceName);
+	await removeOldMonitoring(docker);
 
 	try {
-		const service = docker.getService(serviceName);
+		const service = docker.getService(SERVICE_NAME);
 		const inspect = await service.inspect();
 		await service.update({
 			version: Number.parseInt(inspect.Version.Index),
@@ -57,155 +106,97 @@ const deployMonitoringService = async (
 				ForceUpdate: (inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1,
 			},
 		});
-		console.log("Monitoring Updated ✅");
+		console.log("Agent Updated ✅");
 	} catch (error: any) {
 		if (error?.statusCode && error.statusCode !== 404) {
 			throw error;
 		}
 		await docker.createService(settings);
-		console.log("Monitoring Started ✅");
+		console.log("Agent Started ✅");
+	}
+};
+
+const pullAgentImage = async (
+	docker: Awaited<ReturnType<typeof getRemoteDocker>>,
+	pull: () => Promise<unknown>,
+) => {
+	try {
+		await pull();
+	} catch (error) {
+		try {
+			await docker.getImage(getAgentImage()).inspect();
+		} catch {
+			throw error;
+		}
 	}
 };
 
 export const setupMonitoring = async (serverId: string) => {
 	const server = await findServerById(serverId);
-
-	const serviceName = "dokploy-monitoring";
-	const imageName = getMonitoringImage();
-
-	const settings: CreateServiceOptions = {
-		Name: serviceName,
-		TaskTemplate: {
-			ContainerSpec: {
-				Image: imageName,
-				Env: [`METRICS_CONFIG=${JSON.stringify(server?.metricsConfig)}`],
-				Mounts: [
-					{
-						Type: "bind",
-						Source: "/var/run/docker.sock",
-						Target: "/var/run/docker.sock",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/sys",
-						Target: "/host/sys",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/etc/os-release",
-						Target: "/etc/os-release",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/proc",
-						Target: "/host/proc",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/etc/dokploy/monitoring/monitoring.db",
-						Target: "/app/monitoring.db",
-					},
-				],
-			},
-			Networks: [{ Target: "host" }],
-			Placement: {
-				Constraints: ["node.role==manager"],
-			},
-		},
-		Mode: {
-			Replicated: {
-				Replicas: 1,
-			},
-		},
-	};
-
 	const docker = await getRemoteDocker(serverId);
 
-	await execAsyncRemote(
-		serverId,
-		"mkdir -p /etc/dokploy/monitoring && touch /etc/dokploy/monitoring/monitoring.db",
+	await pullAgentImage(docker, () =>
+		pullRemoteImage(getAgentImage(), serverId),
 	);
-	await pullRemoteImage(imageName, serverId);
-	await deployMonitoringService(docker, serviceName, settings);
+	await deployAgentService(docker, getAgentServiceSpec(server.agentConfig));
 };
 
 export const setupWebMonitoring = async () => {
-	const webServerSettings = await getWebServerSettings();
-
-	const serviceName = "dokploy-monitoring";
-	const imageName = getMonitoringImage();
-	const port = webServerSettings?.metricsConfig?.server?.port;
-
-	const settings: CreateServiceOptions = {
-		Name: serviceName,
-		TaskTemplate: {
-			ContainerSpec: {
-				Image: imageName,
-				Env: [
-					`METRICS_CONFIG=${JSON.stringify(webServerSettings?.metricsConfig)}`,
-				],
-				Mounts: [
-					{
-						Type: "bind",
-						Source: "/var/run/docker.sock",
-						Target: "/var/run/docker.sock",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/sys",
-						Target: "/host/sys",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/etc/os-release",
-						Target: "/etc/os-release",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/proc",
-						Target: "/host/proc",
-						ReadOnly: true,
-					},
-					{
-						Type: "bind",
-						Source: "/etc/dokploy/monitoring/monitoring.db",
-						Target: "/app/monitoring.db",
-					},
-				],
-			},
-			Placement: {
-				Constraints: ["node.role==manager"],
-			},
-		},
-		Mode: {
-			Replicated: {
-				Replicas: 1,
-			},
-		},
-		EndpointSpec: {
-			Ports: [
-				{
-					TargetPort: port,
-					PublishedPort: port,
-					Protocol: "tcp",
-					PublishMode: "host",
-				},
-			],
-		},
-	};
-
+	const settings = await getWebServerSettings();
+	if (!settings) {
+		throw new Error("Web server settings not found");
+	}
 	const docker = await getRemoteDocker();
 
-	await execAsync(
-		"mkdir -p /etc/dokploy/monitoring && touch /etc/dokploy/monitoring/monitoring.db",
+	await pullAgentImage(docker, () => pullImage(getAgentImage()));
+	await deployAgentService(docker, getAgentServiceSpec(settings.agentConfig));
+};
+
+const generateToken = () => {
+	const array = new Uint8Array(64);
+	crypto.getRandomValues(array);
+	return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(
+		"",
 	);
-	await pullImage(imageName);
-	await deployMonitoringService(docker, serviceName, settings);
+};
+
+const withDefaults = async (config: AgentConfig): Promise<AgentConfig> => ({
+	...config,
+	url: config.url || `${await getDokployUrl()}/api/agent/metrics`,
+	token: config.token || generateToken(),
+});
+
+export const findAgentSettings = async (serverId: string | null) => {
+	const config = serverId
+		? (await findServerById(serverId)).agentConfig
+		: (await getWebServerSettings())?.agentConfig;
+	if (!config) {
+		throw new Error("Agent config not found");
+	}
+	return withDefaults(config);
+};
+
+export const deployAgent = async (
+	serverId: string | null,
+	settings?: AgentConfig,
+) => {
+	if (serverId) {
+		const server = await findServerById(serverId);
+		await updateServerById(serverId, {
+			agentConfig: await withDefaults({ ...server.agentConfig, ...settings }),
+		});
+		await setupMonitoring(serverId);
+		return;
+	}
+	const webSettings = await getWebServerSettings();
+	if (!webSettings) {
+		throw new Error("Web server settings not found");
+	}
+	await updateWebServerSettings({
+		agentConfig: await withDefaults({
+			...webSettings.agentConfig,
+			...settings,
+		}),
+	});
+	await setupWebMonitoring();
 };

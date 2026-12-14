@@ -15,8 +15,7 @@ import { ShowExternalMariadbCredentials } from "~/components/dashboard/mariadb/g
 import { ShowGeneralMariadb } from "~/components/dashboard/mariadb/general/show-general-mariadb";
 import { ShowInternalMariadbCredentials } from "~/components/dashboard/mariadb/general/show-internal-mariadb-credentials";
 import { UpdateMariadb } from "~/components/dashboard/mariadb/update-mariadb";
-import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
-import { ContainerPaidMonitoring } from "~/components/dashboard/monitoring/paid/container/show-paid-container-monitoring";
+import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
 import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
 import { TransferService } from "~/components/dashboard/shared/transfer-service";
 import { MariadbIcon } from "~/components/icons/data-tools-icons";
@@ -264,46 +263,11 @@ function Mariadb() {
 										<TabsContent value="monitoring">
 											<div className="pt-2.5">
 												<div className="flex flex-col gap-4 border rounded-lg p-6">
-													{data?.serverId && isCloud ? (
-														<ContainerPaidMonitoring
-															appName={data?.appName || ""}
-															baseUrl={`${data?.serverId ? `http://${data?.server?.ipAddress}:${data?.server?.metricsConfig?.server?.port}` : "http://localhost:4500"}`}
-															token={
-																data?.server?.metricsConfig?.server?.token || ""
-															}
-														/>
-													) : (
-														<>
-															{/* {monitoring?.enabledFeatures && (
-															<div className="flex flex-row border w-fit p-4 rounded-lg items-center gap-2">
-																<Label className="text-muted-foreground">
-																	Change Monitoring
-																</Label>
-																<Switch
-																	checked={toggleMonitoring}
-																	onCheckedChange={setToggleMonitoring}
-																/>
-															</div>
-														)}
-
-														{toggleMonitoring ? (
-															<ContainerPaidMonitoring
-																appName={data?.appName || ""}
-																baseUrl={`http://${monitoring?.serverIp}:${monitoring?.metricsConfig?.server?.port}`}
-																token={
-																	monitoring?.metricsConfig?.server?.token || ""
-																}
-															/>
-														) : (
-															<div> */}
-															<ContainerFreeMonitoring
-																appName={data?.appName || ""}
-																serviceId={data?.mariadbId}
-															/>
-															{/* </div> */}
-															{/* )} */}
-														</>
-													)}
+													<ContainerMonitoring
+														serviceId={mariadbId}
+														appName={data?.appName || ""}
+														serverId={data?.serverId || undefined}
+													/>
 												</div>
 											</div>
 										</TabsContent>

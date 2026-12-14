@@ -28,7 +28,6 @@ import { ShowDeployment } from "../../application/deployments/show-deployment";
 import { type LogLine, parseLogs } from "../../docker/logs/utils";
 import { EditScript } from "./edit-script";
 import { GPUSupport } from "./gpu-support";
-import { SetupMonitoring } from "./setup-monitoring";
 import { ValidateServer } from "./validate-server";
 
 interface Props {
@@ -59,7 +58,6 @@ export const SetupServer = ({
 	);
 
 	const [activeLog, setActiveLog] = useState<string | null>(null);
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const isBuildServer = server?.serverType === "build";
 	const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
@@ -132,11 +130,7 @@ export const SetupServer = ({
 							<TabsList
 								className={cn(
 									"w-full md:grid md:w-[700px]",
-									isBuildServer
-										? "md:grid-cols-3"
-										: isCloud
-											? "md:grid-cols-5"
-											: "md:grid-cols-4",
+									isBuildServer ? "md:grid-cols-3" : "md:grid-cols-4",
 								)}
 							>
 								<TabsTrigger value="ssh-keys">SSH Keys</TabsTrigger>
@@ -144,12 +138,7 @@ export const SetupServer = ({
 								<TabsTrigger value="validate">Validate</TabsTrigger>
 
 								{!isBuildServer && (
-									<>
-										{isCloud && (
-											<TabsTrigger value="monitoring">Monitoring</TabsTrigger>
-										)}
-										<TabsTrigger value="gpu-setup">GPU Setup</TabsTrigger>
-									</>
+									<TabsTrigger value="gpu-setup">GPU Setup</TabsTrigger>
 								)}
 							</TabsList>
 							<TabsContent
@@ -337,16 +326,6 @@ export const SetupServer = ({
 							</TabsContent>
 							{!isBuildServer && (
 								<>
-									<TabsContent
-										value="monitoring"
-										className="outline-hidden ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
-									>
-										<div className="flex flex-col gap-2 text-sm pt-3">
-											<div className="rounded-xl bg-background shadow-md border">
-												<SetupMonitoring serverId={serverId} />
-											</div>
-										</div>
-									</TabsContent>
 									<TabsContent
 										value="gpu-setup"
 										className="outline-hidden ring-0 focus-visible:ring-0 focus-visible:ring-offset-0"
