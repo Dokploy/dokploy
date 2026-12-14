@@ -377,6 +377,14 @@ export const applicationRouter = createTRPCRouter({
 				});
 			}
 
+			if (application.applicationStatus === "running") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"The application is being deployed. Wait for it to finish or kill the build before deleting it.",
+				});
+			}
+
 			const previewDeploymentsList =
 				await findPreviewDeploymentsByApplicationId(input.applicationId);
 
@@ -981,7 +989,11 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const application = await findApplicationById(input.applicationId);
-			await killDockerBuild("application", application.serverId);
+			await killDockerBuild(
+				"application",
+				application.appName,
+				application.buildServerId || application.serverId,
+			);
 			await audit(ctx, {
 				action: "stop",
 				resourceType: "application",
