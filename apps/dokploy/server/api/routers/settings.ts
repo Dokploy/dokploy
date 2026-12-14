@@ -44,7 +44,6 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
-	recreateDirectory,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
 	sendDockerCleanupNotifications,
@@ -140,13 +139,9 @@ export const settingsRouter = createTRPCRouter({
 		if (ctx.user.role === "owner" || ctx.user.role === "admin") {
 			return settings;
 		}
-		const { metricsConfig } = settings;
 		return {
 			...settings,
-			metricsConfig: {
-				...metricsConfig,
-				server: { ...metricsConfig.server, token: "" },
-			},
+			agentConfig: { ...settings.agentConfig, token: "" },
 		};
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
@@ -347,19 +342,6 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
-			return true;
-		}
-		const { MONITORING_PATH } = paths();
-		await recreateDirectory(MONITORING_PATH);
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "clean-monitoring",
-		});
-		return true;
-	}),
 	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
 		if (IS_CLOUD) {
 			return [];

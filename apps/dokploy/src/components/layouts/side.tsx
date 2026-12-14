@@ -193,11 +193,7 @@ const MENU: Menu = {
 			title: "Monitoring",
 			url: "/dashboard/monitoring",
 			icon: BarChartHorizontalBigIcon,
-			// Only enabled in non-cloud environments (product decision) and if user has monitoring.read and docker.read
-			isEnabled: ({ isCloud, permissions }) =>
-				!isCloud &&
-				!!permissions?.monitoring.read &&
-				!!permissions?.docker.read,
+			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
 			isSingle: true,

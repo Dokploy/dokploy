@@ -97,7 +97,7 @@ export const SENSITIVE_QUERY_PATHS = new Set([
 	"user.one",
 	"user.listSessions",
 	"user.getUserByToken",
-	"user.getMetricsToken",
+	"user.getMonitoringStatus",
 	"organization.allInvitations",
 	"auditLog.all",
 	"auditLog.export",
