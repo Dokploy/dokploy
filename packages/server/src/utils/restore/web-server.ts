@@ -50,35 +50,7 @@ export const restoreWebServerBackup = async (
 				`cd ${quote([tempDir])} && unzip ${quote([backupFile])} > /dev/null 2>&1`,
 			);
 
-			// The install directory is wiped below, so make sure the archive really
-			// has something to copy back. A plain `ls -d` also accepts a regular
-			// file called filesystem, and an empty directory would wipe the install
-			// directory and copy nothing over it.
-			const { stdout: filesystemEntry } = await execAsync(
-				`find ${quote([`${tempDir}/filesystem`])} -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true`,
-			);
-			if (!filesystemEntry.trim()) {
-				throw new Error("Backup does not contain a filesystem directory");
-			}
-
-			// Restore filesystem first
-			emit("Restoring filesystem...");
-			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
-
-			// First clean the target directory
-			emit("Cleaning target directory...");
-			await execAsync(`rm -rf "${BASE_PATH}/"*`);
-
-			// Ensure the target directory exists
-			emit("Setting up target directory...");
-			await execAsync(`mkdir -p "${BASE_PATH}"`);
-
-			// Copy files preserving permissions
-			emit("Copying files...");
-			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
-
-			// Now handle database restore
-			emit("Starting database restore...");
+			emit("Validating backup before wiping target directory...");
 
 			// Check if database.sql.gz exists and decompress it
 			const { stdout: hasGzFile } = await execAsync(
@@ -97,6 +69,17 @@ export const restoreWebServerBackup = async (
 				throw new Error("Database file not found after extraction");
 			}
 
+			// The install directory is wiped below, so make sure the archive really
+			// has something to copy back. `ls -ld` would accept a regular file called
+			// filesystem, and an empty directory would wipe the install directory and
+			// copy nothing over it.
+			const { stdout: filesystemEntry } = await execAsync(
+				`find ${quote([`${tempDir}/filesystem`])} -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true`,
+			);
+			if (!filesystemEntry.trim()) {
+				throw new Error("Backup does not contain a filesystem directory");
+			}
+
 			const { stdout: postgresContainer } = await execAsync(
 				`docker ps --filter "name=dokploy-postgres" --filter "status=running" -q | head -n 1`,
 			);
@@ -106,6 +89,34 @@ export const restoreWebServerBackup = async (
 			}
 
 			const postgresContainerId = postgresContainer.trim();
+
+			emit("Copying backup file into container...");
+			await execAsync(
+				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
+			);
+
+			emit("Checking database backup...");
+			try {
+				await execAsync(
+					`docker exec ${postgresContainerId} pg_restore --list /tmp/database.sql > /dev/null`,
+				);
+			} catch {
+				throw new Error("Database file is not a valid backup");
+			}
+
+			emit("Restoring filesystem...");
+			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
+
+			emit("Cleaning target directory...");
+			await execAsync(`rm -rf "${BASE_PATH}/"*`);
+
+			emit("Setting up target directory...");
+			await execAsync(`mkdir -p "${BASE_PATH}"`);
+
+			emit("Copying files...");
+			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
+
+			emit("Starting database restore...");
 
 			// Drop and recreate database
 			emit("Disconnecting all users from database...");
@@ -121,18 +132,6 @@ export const restoreWebServerBackup = async (
 			emit("Creating fresh database...");
 			await execAsync(
 				`docker exec ${postgresContainerId} psql -U dokploy postgres -c "CREATE DATABASE dokploy;"`,
-			);
-
-			// Copy the backup file into the container
-			emit("Copying backup file into container...");
-			await execAsync(
-				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
-			);
-
-			// Verify file in container
-			emit("Verifying file in container...");
-			await execAsync(
-				`docker exec ${postgresContainerId} ls -l /tmp/database.sql`,
 			);
 
 			// Restore from the copied file

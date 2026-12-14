@@ -2,7 +2,15 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	execAsync: vi.fn(),
@@ -34,9 +42,26 @@ const destination = {
 	additionalFlags: [],
 };
 
-const commands = () => mocks.execAsync.mock.calls.map(([command]) => String(command));
+const commands = () =>
+	mocks.execAsync.mock.calls.map(([command]) => String(command));
 
-const isGuardCommand = (command: string) => command.includes("find") && command.includes("/filesystem");
+const isGuardCommand = (command: string) =>
+	command.includes("find") && command.includes("/filesystem");
+
+// The archive checks run before the guard, so every case reports a dump that is
+// present and lets the mocked filesystem lookup decide the outcome.
+const respond = (command: string, filesystem: string) => {
+	if (command.includes("database.sql")) {
+		return "/tmp/dokploy-restore-test/database.sql\n";
+	}
+	if (isGuardCommand(command)) {
+		return filesystem;
+	}
+	if (command.startsWith("docker ps")) {
+		return "abc123\n";
+	}
+	return "";
+};
 
 describe("web server restore", () => {
 	beforeEach(() => {
@@ -44,41 +69,64 @@ describe("web server restore", () => {
 	});
 
 	it("does not wipe the install directory when the archive has no filesystem", async () => {
-		mocks.execAsync.mockImplementation(async () => ({ stdout: "", stderr: "" }));
+		mocks.execAsync.mockImplementation(async (command: string) => ({
+			stdout: respond(String(command), ""),
+			stderr: "",
+		}));
 
 		await expect(
-			restoreWebServerBackup(destination as never, "webserver-backup.zip", () => {}),
+			restoreWebServerBackup(
+				destination as never,
+				"webserver-backup.zip",
+				() => {},
+			),
 		).rejects.toThrow("Backup does not contain a filesystem directory");
 
 		// The install directory wipe is quoted; the temp dir cleanup is not.
-		expect(commands().some((command) => command.startsWith('rm -rf "'))).toBe(false);
+		expect(commands().some((command) => command.startsWith('rm -rf "'))).toBe(
+			false,
+		);
 	});
 
 	it("does not wipe the install directory when filesystem has no entries", async () => {
-		mocks.execAsync.mockImplementation(async () => ({ stdout: "", stderr: "" }));
+		mocks.execAsync.mockImplementation(async (command: string) => ({
+			stdout: respond(String(command), ""),
+			stderr: "",
+		}));
 
 		await expect(
-			restoreWebServerBackup(destination as never, "webserver-backup.zip", () => {}),
+			restoreWebServerBackup(
+				destination as never,
+				"webserver-backup.zip",
+				() => {},
+			),
 		).rejects.toThrow("Backup does not contain a filesystem directory");
 
-		expect(commands().some((command) => command.startsWith('rm -rf "'))).toBe(false);
+		expect(commands().some((command) => command.startsWith('rm -rf "'))).toBe(
+			false,
+		);
 	});
 
 	it("clears the install directory only after the archive filesystem is found", async () => {
-		mocks.execAsync.mockImplementation(async (command: string) => {
-			if (isGuardCommand(command)) {
-				return { stdout: "/tmp/dokploy-restore-test/filesystem/etc\n", stderr: "" };
-			}
-			return { stdout: "", stderr: "" };
-		});
+		mocks.execAsync.mockImplementation(async (command: string) => ({
+			stdout: respond(
+				String(command),
+				"/tmp/dokploy-restore-test/filesystem/etc\n",
+			),
+			stderr: "",
+		}));
 
-		await expect(
-			restoreWebServerBackup(destination as never, "webserver-backup.zip", () => {}),
-		).rejects.toThrow("Database file not found after extraction");
+		await restoreWebServerBackup(
+			destination as never,
+			"webserver-backup.zip",
+			() => {},
+		).catch(() => {});
 
 		const allCommands = commands();
 		const guardIndex = allCommands.findIndex(isGuardCommand);
-		const wipeIndex = allCommands.findIndex((command) => command.startsWith('rm -rf "'));
+		const wipeIndex = allCommands.findIndex((command) =>
+			command.startsWith('rm -rf "'),
+		);
 
 		expect(guardIndex).toBeGreaterThan(-1);
 		expect(wipeIndex).toBeGreaterThan(guardIndex);
@@ -102,7 +150,10 @@ describe("the filesystem guard command", () => {
 
 	const guardFindsAnEntry = (target: string) => {
 		const command = `find ${quote([target])} -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true`;
-		return execFileSync("bash", ["-c", command], { encoding: "utf8" }).trim().length > 0;
+		return (
+			execFileSync("bash", ["-c", command], { encoding: "utf8" }).trim()
+				.length > 0
+		);
 	};
 
 	it("rejects a missing filesystem directory", () => {
