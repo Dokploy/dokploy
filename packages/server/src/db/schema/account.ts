@@ -72,6 +72,11 @@ export const organization = pgTable("organization", {
 	)
 		.notNull()
 		.default(false),
+	signInRequirement: text("sign_in_requirement", {
+		enum: ["none", "two_factor", "passkey"],
+	})
+		.notNull()
+		.default("none"),
 	ownerId: text("owner_id")
 		.notNull()
 		.references(() => user.id, { onDelete: "cascade" }),
