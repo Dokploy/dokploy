@@ -59,6 +59,17 @@ describe("findOwner", () => {
 		expect(found?.projectId).toBe("shop");
 	});
 
+	it("credits a preview deployment to its parent application", () => {
+		const found = findOwner(
+			container({ service: "preview-shop-web-abc123-x7Kq2p" }),
+			owners,
+		);
+		expect(found?.serviceName).toBe("web");
+		expect(
+			findOwner(container({ service: "preview-other-app-x7Kq2p" }), owners),
+		).toBe(undefined);
+	});
+
 	it("leaves containers Dokploy does not manage unmatched", () => {
 		expect(findOwner(container({ service: "dokploy-traefik" }), owners)).toBe(
 			undefined,

@@ -29,13 +29,20 @@ export const listServiceOwners = (projects: RouterOutputs["project"]["all"]) =>
 
 export type ServiceOwner = ReturnType<typeof listServiceOwners>[number];
 
-export const findOwner = (container: Container, owners: ServiceOwner[]) =>
-	owners.find(
-		(owner) =>
-			container.service === owner.appName ||
-			container.project === owner.appName,
-	) ??
-	owners.find((owner) => !!container.service?.startsWith(`${owner.appName}_`));
+export const findOwner = (container: Container, owners: ServiceOwner[]) => {
+	const previewParent = container.service?.match(/^preview-(.+)-[^-]+$/)?.[1];
+	return (
+		owners.find(
+			(owner) =>
+				container.service === owner.appName ||
+				container.project === owner.appName,
+		) ??
+		owners.find(
+			(owner) => !!container.service?.startsWith(`${owner.appName}_`),
+		) ??
+		owners.find((owner) => owner.appName === previewParent)
+	);
+};
 
 export const sumByProject = (
 	containers: Container[],
