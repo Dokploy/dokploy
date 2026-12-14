@@ -20,6 +20,7 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
+import { DEMO_EDITING_MESSAGE, DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { HandleCertificate } from "./handle-certificate";
 import {
@@ -33,6 +34,7 @@ export const ShowCertificates = () => {
 	const { mutateAsync, isPending: isRemoving } =
 		api.certificates.remove.useMutation();
 	const { data, isPending, refetch } = api.certificates.all.useQuery();
+	const { data: demo } = api.settings.demo.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [expandedChains, setExpandedChains] = useState<Set<string>>(new Set());
 
@@ -46,7 +48,9 @@ export const ShowCertificates = () => {
 							Certificates
 						</CardTitle>
 						<CardDescription>
-							Create certificates in the Traefik directory
+							{demo
+								? `Private keys: ${DEMO_HIDDEN_MESSAGE}. ${DEMO_EDITING_MESSAGE}.`
+								: "Create certificates in the Traefik directory"}
 						</CardDescription>
 
 						<AlertBlock type="warning">
@@ -70,7 +74,9 @@ export const ShowCertificates = () => {
 										<span className="text-base text-muted-foreground text-center">
 											You don't have any certificates created
 										</span>
-										{permissions?.certificate.create && <HandleCertificate />}
+										{demo === null && permissions?.certificate.create && (
+											<HandleCertificate />
+										)}
 									</div>
 								) : (
 									<div className="flex flex-col gap-4  min-h-[25vh]">
@@ -189,45 +195,47 @@ export const ShowCertificates = () => {
 															</div>
 
 															<div className="flex flex-row gap-1">
-																{permissions?.certificate.update && (
-																	<HandleCertificate
-																		certificateId={certificate.certificateId}
-																	/>
-																)}
+																{demo === null &&
+																	permissions?.certificate.update && (
+																		<HandleCertificate
+																			certificateId={certificate.certificateId}
+																		/>
+																	)}
 
-																{permissions?.certificate.delete && (
-																	<DialogAction
-																		title="Delete Certificate"
-																		description="Are you sure you want to delete this certificate?"
-																		type="destructive"
-																		onClick={async () => {
-																			await mutateAsync({
-																				certificateId:
-																					certificate.certificateId,
-																			})
-																				.then(() => {
-																					toast.success(
-																						"Certificate deleted successfully",
-																					);
-																					refetch();
+																{demo === null &&
+																	permissions?.certificate.delete && (
+																		<DialogAction
+																			title="Delete Certificate"
+																			description="Are you sure you want to delete this certificate?"
+																			type="destructive"
+																			onClick={async () => {
+																				await mutateAsync({
+																					certificateId:
+																						certificate.certificateId,
 																				})
-																				.catch(() => {
-																					toast.error(
-																						"Error deleting certificate",
-																					);
-																				});
-																		}}
-																	>
-																		<Button
-																			variant="ghost"
-																			size="icon"
-																			className="group hover:bg-red-500/10"
-																			isLoading={isRemoving}
+																					.then(() => {
+																						toast.success(
+																							"Certificate deleted successfully",
+																						);
+																						refetch();
+																					})
+																					.catch(() => {
+																						toast.error(
+																							"Error deleting certificate",
+																						);
+																					});
+																			}}
 																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-																		</Button>
-																	</DialogAction>
-																)}
+																			<Button
+																				variant="ghost"
+																				size="icon"
+																				className="group hover:bg-red-500/10"
+																				isLoading={isRemoving}
+																			>
+																				<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																			</Button>
+																		</DialogAction>
+																	)}
 															</div>
 														</div>
 													</div>
@@ -235,7 +243,7 @@ export const ShowCertificates = () => {
 											})}
 										</div>
 
-										{permissions?.certificate.create && (
+										{demo === null && permissions?.certificate.create && (
 											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
 												<HandleCertificate />
 											</div>

@@ -12,6 +12,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
+import { api } from "~/utils/api";
 import { type LogLine, parseLogs } from "../../docker/logs/utils";
 import { VirtualLogList } from "../../docker/logs/virtual-log-list";
 
@@ -29,6 +31,7 @@ export const ShowDeployment = ({
 	serverId,
 	errorMessage,
 }: Props) => {
+	const { data: demo } = api.settings.demo.useQuery();
 	const [data, setData] = useState("");
 	const [showExtraLogs, setShowExtraLogs] = useState(false);
 	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
@@ -36,7 +39,7 @@ export const ShowDeployment = ({
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
-		if (!open || !logPath) return;
+		if (!open || !logPath || demo !== null) return;
 
 		setData("");
 		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -63,7 +66,7 @@ export const ShowDeployment = ({
 				wsRef.current = null;
 			}
 		};
-	}, [logPath, open]);
+	}, [logPath, open, demo, serverId]);
 
 	useEffect(() => {
 		const logs = parseLogs(data);
@@ -123,7 +126,9 @@ export const ShowDeployment = ({
 					<DialogTitle>Deployment</DialogTitle>
 					<DialogDescription className="flex items-center gap-2">
 						<span className="flex items-center gap-2">
-							See all the details of this deployment |{" "}
+							{demo
+								? DEMO_HIDDEN_MESSAGE
+								: "See all the details of this deployment"}{" "}
 							<Badge variant="blank" className="text-xs tabular-nums">
 								{filteredLogs.length} lines
 							</Badge>

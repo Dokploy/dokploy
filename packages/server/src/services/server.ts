@@ -368,7 +368,7 @@ const toOrigin = (ip?: string | null, port?: number) => {
 	}
 };
 
-export const getMetricsOrigin = async (
+export const getMetricsEndpoint = async (
 	session: { userId: string; activeOrganizationId: string },
 	url: string,
 ) => {
@@ -378,24 +378,38 @@ export const getMetricsOrigin = async (
 	});
 	const allowed = servers
 		.filter((s) => accessible.has(s.serverId))
-		.map((s) => toOrigin(s.ipAddress, s.metricsConfig?.server?.port));
+		.map((s) => ({
+			origin: toOrigin(s.ipAddress, s.metricsConfig?.server?.port),
+			token: s.metricsConfig?.server?.token,
+		}));
 
 	if (!IS_CLOUD) {
 		const settings = await getWebServerSettings();
-		allowed.push(
-			toOrigin(settings?.serverIp, settings?.metricsConfig?.server?.port),
-		);
+		allowed.push({
+			origin: toOrigin(
+				settings?.serverIp,
+				settings?.metricsConfig?.server?.port,
+			),
+			token: settings?.metricsConfig?.server?.token ?? "",
+		});
 	}
 	if (process.env.NODE_ENV !== "production") {
-		allowed.push("http://localhost:3001");
+		allowed.push({ origin: "http://localhost:3001", token: "" });
 	}
 
 	const origin = URL.canParse(url) ? new URL(url).origin : null;
-	if (!origin || !allowed.includes(origin)) {
+	const endpoint =
+		origin && allowed.find((candidate) => candidate.origin === origin);
+	if (!origin || !endpoint) {
 		throw new TRPCError({
 			code: "UNAUTHORIZED",
 			message: "This URL is not a monitoring endpoint of your servers",
 		});
 	}
-	return origin;
+	return { origin, token: endpoint.token };
 };
+
+export const getMetricsOrigin = async (
+	session: Parameters<typeof getMetricsEndpoint>[0],
+	url: string,
+) => (await getMetricsEndpoint(session, url)).origin;

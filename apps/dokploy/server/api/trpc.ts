@@ -39,9 +39,10 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
-import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { redactDemoResponse } from "./utils/demo-redaction";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -202,24 +203,58 @@ const auditedProcedure = t.procedure.use(
 
 const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
 
+// These reads return unstructured files or logs that can contain arbitrary
+// secrets, including values without a recognizable key or format.
 const DEMO_BLOCKED_QUERIES = new Set([
+	"application.readLogs",
+	"application.readTraefikConfig",
 	"cluster.addManager",
 	"cluster.addWorker",
+	"compose.readLogs",
+	"deployment.readLogs",
 	"docker.listContainerFiles",
 	"docker.readContainerFile",
+	"dockerImage.getImageConfig",
+	"dockerVolume.getVolumeConfig",
+	"libsql.readLogs",
+	"mariadb.readLogs",
+	"mongo.readLogs",
+	"mounts.readFileContent",
+	"mysql.readLogs",
+	"patch.readRepoFile",
+	"postgres.readLogs",
+	"redis.readLogs",
+	"sandbox.readFile",
+	"server.setupLog",
+	"settings.readMiddlewareTraefikConfig",
+	"settings.readStatsLogs",
+	"settings.readTraefikConfig",
 	"settings.readTraefikEnv",
+	"settings.readTraefikFile",
+	"settings.readWebServerTraefikConfig",
 ]);
 
-const readOnlyDemoProcedure = auditedProcedure.use(({ path, type, next }) => {
-	const blocked =
-		type === "query"
-			? DEMO_BLOCKED_QUERIES.has(path)
-			: !DEMO_ALLOWED_MUTATIONS.has(path);
-	if (IS_DEMO && blocked) {
-		throw new TRPCError({ code: "FORBIDDEN", message: DEMO_READ_ONLY_MESSAGE });
-	}
-	return next();
-});
+const readOnlyDemoProcedure = auditedProcedure.use(
+	async ({ path, type, next }) => {
+		if (!IS_DEMO) return next();
+		const blocked =
+			type === "query"
+				? DEMO_BLOCKED_QUERIES.has(path)
+				: !DEMO_ALLOWED_MUTATIONS.has(path);
+		if (blocked) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message:
+					type === "query" ? DEMO_HIDDEN_MESSAGE : DEMO_READ_ONLY_MESSAGE,
+			});
+		}
+
+		const result = await next();
+		// This one response intentionally contains the public demo login.
+		if (!result.ok || path === "settings.demo") return result;
+		return { ...result, data: redactDemoResponse(result.data) };
+	},
+);
 
 const ROUTERS_WITHOUT_PLAN = ["stripe.", "cloudServer.", "sensitiveAction."];
 

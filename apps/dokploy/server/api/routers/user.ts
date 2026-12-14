@@ -11,11 +11,12 @@ import {
 	findPasskeysByUserId,
 	findUserById,
 	getDokployUrl,
-	getMetricsOrigin,
+	getMetricsEndpoint,
 	getRootAdminIds,
 	getUserByToken,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	isDisposableEmail,
 	isInstanceOwner,
 	removeUserById,
@@ -797,13 +798,16 @@ export const userRouter = createTRPCRouter({
 						].join("\n"),
 					);
 				}
-				const origin = await getMetricsOrigin(ctx.session, input.url);
+				const { origin, token } = await getMetricsEndpoint(
+					ctx.session,
+					input.url,
+				);
 				const url = new URL(`${origin}/metrics/containers`);
 				url.searchParams.append("limit", input.dataPoints);
 				url.searchParams.append("appName", input.appName);
 				const response = await providerFetch(url.toString(), {
 					headers: {
-						Authorization: `Bearer ${input.token}`,
+						Authorization: `Bearer ${IS_DEMO ? (token ?? "") : input.token}`,
 					},
 				});
 				if (!response.ok) {

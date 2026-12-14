@@ -235,8 +235,48 @@ export const dockerRouter = createTRPCRouter({
 				}
 			}
 			const config = await getConfig(input.containerId, input.serverId);
-			if (IS_DEMO && config?.Config) config.Config.Env = [];
-			return config;
+			if (!IS_DEMO || !config) return config;
+
+			// Inspect also contains command arguments, labels, and health checks.
+			// Only return the fields used by the demo's Docker views.
+			return {
+				Id: config.Id,
+				Name: config.Name,
+				Created: config.Created,
+				Image: config.Config?.Image,
+				Mounts: config.Mounts?.map(
+					({
+						Type,
+						Name,
+						Source,
+						Destination,
+						Mode,
+						RW,
+					}: {
+						Type: string;
+						Name?: string;
+						Source: string;
+						Destination: string;
+						Mode: string;
+						RW: boolean;
+					}) => ({ Type, Name, Source, Destination, Mode, RW }),
+				),
+				NetworkSettings: {
+					Networks: Object.fromEntries(
+						Object.entries<{
+							IPAddress?: string;
+							IPPrefixLen?: number;
+							Gateway?: string;
+							MacAddress?: string;
+						}>(config.NetworkSettings?.Networks ?? {}).map(
+							([name, { IPAddress, IPPrefixLen, Gateway, MacAddress }]) => [
+								name,
+								{ IPAddress, IPPrefixLen, Gateway, MacAddress },
+							],
+						),
+					),
+				},
+			};
 		}),
 
 	getContainersByAppNameMatch: withPermission("service", "read")

@@ -1,11 +1,15 @@
 import { Sparkles } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import { DEMO_CLOUD_URL, DEMO_SELF_HOST_URL } from "~/lib/demo";
+import {
+	DEMO_CLOUD_URL,
+	DEMO_EDITING_MESSAGE,
+	DEMO_SELF_HOST_URL,
+} from "~/lib/demo";
 
 export const DemoBanner = () => (
 	<div className="sticky top-0 z-20 mx-4 mt-4 rounded-lg border border-primary/20 bg-primary/10 px-4 py-2 text-center text-sm leading-8">
 		<Sparkles className="mr-2 inline h-4 w-4 align-[-3px] text-primary" />
-		You're in the Dokploy demo. For the full experience, use{" "}
+		{DEMO_EDITING_MESSAGE}. For the full experience, use{" "}
 		<Button
 			size="sm"
 			variant="default"

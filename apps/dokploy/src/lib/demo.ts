@@ -1,3 +1,5 @@
+export const DEMO_HIDDEN_MESSAGE = "Hidden in demo mode";
+export const DEMO_EDITING_MESSAGE = "Editing is disabled in demo mode";
 export const DEMO_READ_ONLY_MESSAGE = "This is a read-only demo instance.";
 export const DEMO_CLOUD_URL = "https://app.dokploy.com";
 export const DEMO_SELF_HOST_URL = "https://dokploy.com";
