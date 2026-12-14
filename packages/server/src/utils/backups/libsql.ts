@@ -42,7 +42,9 @@ export const runLibsqlBackup = async (
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+			serverId: libsql.serverId,
+		});
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

@@ -86,7 +86,7 @@ const cleanupOldVolumeBackups = async (
 	if (!keepLatestCount) return;
 
 	try {
-		const rcloneFlags = getS3Credentials(destination);
+		const rcloneFlags = getS3Credentials(destination, { serverId });
 		const s3AppName = getVolumeServiceAppName(volumeBackup);
 		const backupFilesPath = `:s3:${destination.bucket}/${normalizeS3Path(prefix || "")}${s3AppName}/`;
 		const listCommand = `rclone lsf ${rcloneFlags.join(" ")} --include "${volumeName}-*.{tar,tar.bin}" ${quote([backupFilesPath])}`;

@@ -41,7 +41,9 @@ export const runMariadbBackup = async (
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+			serverId: mariadb.serverId,
+		});
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

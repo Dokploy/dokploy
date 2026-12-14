@@ -42,7 +42,9 @@ export const runPostgresBackup = async (
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+			serverId: postgres.serverId,
+		});
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

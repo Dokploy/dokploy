@@ -80,7 +80,9 @@ export const backupVolume = async (
 	const backupFileName = `${volumeName}-${getBackupTimestamp()}.tar`;
 	const bucketDestination = `${normalizeS3Path(prefix || "")}${s3AppName}/${backupFileName}`;
 	const rcloneDestination = getUploadRemote(destination, bucketDestination);
-	const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+	const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+		serverId,
+	});
 	const volumeBackupPath = path.join(VOLUME_BACKUPS_PATH, volumeBackup.appName);
 
 	const archiveName = `${randomUUID()}.tar`;

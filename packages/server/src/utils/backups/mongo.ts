@@ -38,7 +38,9 @@ export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+			serverId: mongo.serverId,
+		});
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
