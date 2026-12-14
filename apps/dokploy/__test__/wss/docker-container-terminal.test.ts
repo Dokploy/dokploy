@@ -14,6 +14,7 @@ vi.mock("node-pty", () => ({ spawn: mockSpawn }));
 
 const mockFindServerById = vi.hoisted(() => vi.fn());
 vi.mock("@dokploy/server", () => ({
+	isAuditStreamEnabled: () => false,
 	IS_CLOUD: false,
 	findServerById: mockFindServerById,
 	validateRequest: vi.fn(async () => ({
