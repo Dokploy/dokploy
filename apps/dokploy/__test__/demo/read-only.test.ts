@@ -35,18 +35,28 @@ const certificate = {
 };
 const write = vi.fn(() => true);
 const readLogs = vi.fn(() => secret);
+const permissions = { envVars: { read: true, write: true } };
 
 const router = createTRPCRouter({
 	certificates: createTRPCRouter({
 		all: publicProcedure.query(() => [certificate]),
 	}),
-	compose: createTRPCRouter({ readLogs: publicProcedure.query(readLogs) }),
+	compose: createTRPCRouter({
+		readLogs: publicProcedure.query(readLogs),
+		one: publicProcedure.query(() => ({
+			name: "Demo Compose",
+			env: `APP_SECRET=${secret}`,
+		})),
+	}),
 	docker: dockerRouter,
 	project: createTRPCRouter({
 		create: publicProcedure.mutation(write),
 	}),
 	settings: createTRPCRouter({
 		demo: publicProcedure.query(() => ({ password: "public-demo-password" })),
+	}),
+	user: createTRPCRouter({
+		getPermissions: publicProcedure.query(() => permissions),
 	}),
 });
 const context = {
@@ -82,6 +92,22 @@ describe("demo API boundary", () => {
 		expect(response.status).toBe(200);
 		const body = await response.text();
 		expect(body).toContain("Demo certificate");
+		expect(body).not.toContain(secret);
+	});
+
+	it("keeps Environment tab permissions and masks service env on the wire", async () => {
+		await expect(caller.user.getPermissions()).resolves.toEqual(permissions);
+
+		const response = await fetchRequestHandler({
+			endpoint: "/api/trpc",
+			req: new Request("http://localhost/api/trpc/compose.one"),
+			router,
+			createContext: () => context,
+		});
+
+		expect(response.status).toBe(200);
+		const body = await response.text();
+		expect(body).toContain('"env":""');
 		expect(body).not.toContain(secret);
 	});
 

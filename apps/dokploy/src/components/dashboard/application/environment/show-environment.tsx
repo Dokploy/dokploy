@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -26,6 +27,7 @@ import {
 } from "~/components/ui/form";
 import { Switch } from "~/components/ui/switch";
 import { Toggle } from "~/components/ui/toggle";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import type { ServiceType } from "../advanced/show-resources";
 
@@ -43,7 +45,8 @@ interface Props {
 
 export const ShowEnvironment = ({ id, type }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canWrite = permissions?.envVars.write ?? false;
+	const { data: demo } = api.settings.demo.useQuery();
+	const canWrite = demo === null && (permissions?.envVars.write ?? false);
 	const queryMap = {
 		compose: () =>
 			api.compose.one.useQuery({ composeId: id }, { enabled: !!id }),
@@ -157,6 +160,10 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			document.removeEventListener("keydown", handleKeyDown);
 		};
 	}, [form, onSubmit, isPending]);
+
+	if (demo) {
+		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
+	}
 
 	return (
 		<div className="flex w-full flex-col gap-5 ">

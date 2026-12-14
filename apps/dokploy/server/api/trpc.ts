@@ -251,8 +251,15 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 		}
 
 		const result = await next();
-		// This one response intentionally contains the public demo login.
-		if (!result.ok || path === "settings.demo") return result;
+		// The demo login is public. Permissions are only capability flags,
+		// including envVars.read, which controls the Environment tab.
+		if (
+			!result.ok ||
+			path === "settings.demo" ||
+			path === "user.getPermissions"
+		) {
+			return result;
+		}
 		return { ...result, data: redactDemoResponse(result.data) };
 	},
 );
