@@ -17,15 +17,18 @@ export type ComposeNested = InferResultType<
 	{ environment: { with: { project: true } }; mounts: true; domains: true }
 >;
 
-export const getBuildComposeCommand = async (rawCompose: ComposeNested) => {
+export const getBuildComposeCommand = async (compose: ComposeNested) =>
+	(await getComposeDeploymentCommands(compose)).command;
+
+export const getComposeDeploymentCommands = async (
+	rawCompose: ComposeNested,
+) => {
 	const compose = await withResolvedVaultRefs(rawCompose);
 	const { COMPOSE_PATH } = paths(!!compose.serverId);
 	const { sourceType, appName, mounts, composeType, domains } = compose;
 	const projectPath = join(COMPOSE_PATH, compose.appName, "code");
-	const command = createCommand(
-		compose,
-		mounts.length > 0 ? projectPath : undefined,
-	);
+	const projectDirectory = mounts.length > 0 ? projectPath : undefined;
+	const command = createCommand(compose, projectDirectory);
 	const envCommand = compose.createEnvFile
 		? getCreateEnvFileCommand(compose)
 		: "";
@@ -73,7 +76,16 @@ Compose Type: ${composeType} ✅`;
 	}
 	`;
 
-	return bashCommand;
+	// Ask Compose to resolve tags, includes and interpolation in the same
+	// directory and environment as the deploy. Custom commands may use different files.
+	const imagesCommand =
+		composeType === "docker-compose" && !compose.command?.trim() && !newCompose
+			? `set -e;
+			${envCommand}
+			cd ${quote([projectPath])};
+			env -i PATH="$PATH" HOME="$HOME" docker ${composeCommandBase(compose, projectDirectory)} config --images`
+			: undefined;
+	return { command: bashCommand, imagesCommand };
 };
 
 const CONTAINER_FORMAT = `{{.Label "com.docker.compose.project"}}{{.Label "com.docker.stack.namespace"}}|{{.Label "com.docker.compose.service"}}|{{.Label "com.docker.swarm.service.name"}}|{{.Networks}}`;
@@ -149,6 +161,18 @@ const sanitizeCommand = (command: string) => {
 	return restCommand.join(" ");
 };
 
+function composeCommandBase(compose: ComposeNested, projectPath?: string) {
+	const path =
+		compose.sourceType === "raw" ? "docker-compose.yml" : compose.composePath;
+	const projectDirectoryFlag = projectPath
+		? `--project-directory ${quote([projectPath])} `
+		: "";
+	const envFileFlag = compose.createEnvFile
+		? `--env-file ${quote([join(dirname(compose.composePath || "docker-compose.yml"), ".env")])} `
+		: "";
+	return `compose -p ${quote([compose.appName])} ${projectDirectoryFlag}${envFileFlag}-f ${quote([path])}`;
+}
+
 export const createCommand = (
 	compose: ComposeNested,
 	projectPath?: string,
@@ -159,22 +183,16 @@ export const createCommand = (
 		return `${sanitizeCommand(compose.command)}`;
 	}
 
-	const path =
-		sourceType === "raw" ? "docker-compose.yml" : compose.composePath;
 	let command = "";
 
 	if (composeType === "docker-compose") {
-		const projectDirectoryFlag = projectPath
-			? `--project-directory ${quote([projectPath])} `
-			: "";
-		const envFileFlag = compose.createEnvFile
-			? `--env-file ${quote([join(dirname(compose.composePath || "docker-compose.yml"), ".env")])} `
-			: "";
 		const buildFlags = build
 			? ` --build --remove-orphans${compose.pullImages ? " --pull always" : ""}`
 			: "";
-		command = `compose -p ${quote([appName])} ${projectDirectoryFlag}${envFileFlag}-f ${quote([path])} up -d${buildFlags}`;
+		command = `${composeCommandBase(compose, projectPath)} up -d${buildFlags}`;
 	} else if (composeType === "stack") {
+		const path =
+			sourceType === "raw" ? "docker-compose.yml" : compose.composePath;
 		command = `stack deploy -c ${quote([path])} ${quote([appName])} --prune --with-registry-auth`;
 	}
 
