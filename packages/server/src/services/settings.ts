@@ -20,6 +20,8 @@ import {
 export interface IUpdateData {
 	latestVersion: string | null;
 	updateAvailable: boolean;
+	/** Docker tag to pull when it differs from `latestVersion` (custom images). */
+	imageTag?: string;
 }
 
 export const DEFAULT_UPDATE_DATA: IUpdateData = {
@@ -30,6 +32,18 @@ export const DEFAULT_UPDATE_DATA: IUpdateData = {
 /** Returns current Dokploy docker image tag or `latest` by default. */
 export const getDokployImageTag = () => {
 	return process.env.RELEASE_TAG || "latest";
+};
+
+/**
+ * Full image reference (repository + tag) for this Dokploy instance.
+ *
+ * Set DOKPLOY_IMAGE to a custom registry/repository to keep the panel pinned to
+ * a self-built image. Without it this resolves to upstream `dokploy/dokploy`,
+ * which is the default drop-in behaviour.
+ */
+export const getDokployImage = (tag: string = getDokployImageTag()) => {
+	const repository = process.env.DOKPLOY_IMAGE || "dokploy/dokploy";
+	return `${repository}:${tag}`;
 };
 
 /** Returns Dokploy docker service image digest */
@@ -47,11 +61,134 @@ export const getServiceImageDigest = async () => {
 	return currentDigest;
 };
 
+/** Parses `ghcr.io/owner/name` into its registry host and repository path. */
+const parseImageRepository = (image: string) => {
+	const withoutTag = image.split(":")[0] ?? "";
+	const [host, ...rest] = withoutTag.split("/");
+	if (rest.length < 2) {
+		return null;
+	}
+	return { host, repository: rest.join("/") };
+};
+
+const MANIFEST_ACCEPT = [
+	"application/vnd.oci.image.index.v1+json",
+	"application/vnd.docker.distribution.manifest.list.v2+json",
+	"application/vnd.oci.image.manifest.v1+json",
+	"application/vnd.docker.distribution.manifest.v2+json",
+].join(", ");
+
+interface GhcrImageInfo {
+	digest: string;
+	version: string | null;
+}
+
+/**
+ * Returns the manifest digest published for `tag` in GHCR, plus the version the
+ * CI build stamped into the `org.opencontainers.image.version` label.
+ *
+ * Image digests are content-addressed, so comparing the digest against the
+ * running service digest tells us whether a newer build of a custom image
+ * exists. Returns null when the registry is unsupported or the tag is missing.
+ */
+const getGhcrImageInfo = async (
+	image: string,
+	tag: string,
+): Promise<GhcrImageInfo | null> => {
+	const parsed = parseImageRepository(image);
+	if (!parsed || parsed.host !== "ghcr.io") {
+		return null;
+	}
+
+	const { repository } = parsed;
+	const tokenResponse = await fetch(
+		`https://ghcr.io/token?scope=repository:${repository}:pull&service=ghcr.io`,
+	);
+	if (!tokenResponse.ok) {
+		return null;
+	}
+	const { token } = (await tokenResponse.json()) as { token?: string };
+	if (!token) {
+		return null;
+	}
+
+	const headers = { Authorization: `Bearer ${token}`, Accept: MANIFEST_ACCEPT };
+	const manifestUrl = (reference: string) =>
+		`https://ghcr.io/v2/${repository}/manifests/${reference}`;
+
+	const headResponse = await fetch(manifestUrl(tag), {
+		method: "HEAD",
+		headers,
+	});
+	if (!headResponse.ok) {
+		return null;
+	}
+	const digest = headResponse.headers.get("docker-content-digest");
+	if (!digest) {
+		return null;
+	}
+
+	// The version label is cosmetic, so any failure here must not hide the update.
+	let version: string | null = null;
+	try {
+		const index = (await (
+			await fetch(manifestUrl(tag), { headers })
+		).json()) as {
+			manifests?: {
+				digest: string;
+				platform?: { architecture?: string };
+			}[];
+		};
+		const imageManifest = index.manifests?.find(
+			(m) => m.platform?.architecture && m.platform.architecture !== "unknown",
+		);
+		if (imageManifest) {
+			const manifest = (await (
+				await fetch(manifestUrl(imageManifest.digest), { headers })
+			).json()) as { config?: { digest?: string } };
+			if (manifest.config?.digest) {
+				const config = (await (
+					await fetch(
+						`https://ghcr.io/v2/${repository}/blobs/${manifest.config.digest}`,
+						{ headers: { Authorization: `Bearer ${token}` } },
+					)
+				).json()) as { config?: { Labels?: Record<string, string> } };
+				version =
+					config.config?.Labels?.["org.opencontainers.image.version"] ?? null;
+			}
+		}
+	} catch {
+		version = null;
+	}
+
+	return { digest, version };
+};
+
 /** Returns latest version number and information whether server update is available by comparing current image's digest against digest for provided image tag via Docker hub API. */
 export const getUpdateData = async (
 	currentVersion: string,
 ): Promise<IUpdateData> => {
 	try {
+		const currentImageTag = getDokployImageTag();
+
+		// A self-built image has no upstream version to compare against, so the
+		// only meaningful signal is whether the registry digest moved.
+		if (process.env.DOKPLOY_IMAGE) {
+			const currentDigest = await getServiceImageDigest();
+			const remote = await getGhcrImageInfo(
+				process.env.DOKPLOY_IMAGE,
+				currentImageTag,
+			);
+			if (!remote) {
+				return DEFAULT_UPDATE_DATA;
+			}
+			return {
+				latestVersion: remote.version ?? currentImageTag,
+				updateAvailable: currentDigest !== remote.digest,
+				imageTag: currentImageTag,
+			};
+		}
+
 		const baseUrl =
 			"https://hub.docker.com/v2/repositories/dokploy/dokploy/tags";
 		let url: string | null = `${baseUrl}?page_size=100`;
@@ -72,8 +209,6 @@ export const getUpdateData = async (
 			allResults = allResults.concat(data.results);
 			url = data?.next;
 		}
-
-		const currentImageTag = getDokployImageTag();
 
 		// Special handling for canary and feature branches
 		// For development versions (canary/feature), don't perform update checks
@@ -298,7 +433,9 @@ export const reloadDockerResource = async (
 				imageTag = currentImageTag;
 			}
 
-			command = `docker service update --force --image dokploy/dokploy:${imageTag} ${resourceName}`;
+			command = `docker service update --force --image ${getDokployImage(
+				imageTag,
+			)} ${resourceName}`;
 		} else {
 			command = `docker service update --force ${resourceName}`;
 		}
