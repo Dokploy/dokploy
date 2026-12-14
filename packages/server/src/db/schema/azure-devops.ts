@@ -49,6 +49,12 @@ export const apiFindOneAzureDevops = z.object({
 	azureDevopsId: z.string().min(1),
 });
 
+export const apiTestAzureDevopsConnection = z.object({
+	azureDevopsId: z.string().optional(),
+	organizationUrl,
+	personalAccessToken: z.string().optional(),
+});
+
 export const apiFindAzureDevopsBranches = z.object({
 	azureDevopsId: z.string().optional(),
 	project: z.string().min(1),

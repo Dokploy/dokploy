@@ -21,6 +21,7 @@ import {
 	apiCreateAzureDevops,
 	apiFindAzureDevopsBranches,
 	apiFindOneAzureDevops,
+	apiTestAzureDevopsConnection,
 	apiUpdateAzureDevops,
 } from "@/server/db/schema";
 
@@ -78,13 +79,26 @@ export const azureDevopsRouter = createTRPCRouter({
 			}
 			return await getAzureDevopsBranches(input);
 		}),
-	testConnection: protectedProcedure
-		.input(apiFindOneAzureDevops)
+	testConnection: withPermission("gitProviders", "create")
+		.input(apiTestAzureDevopsConnection)
 		.mutation(async ({ input, ctx }) => {
-			const provider = await findAzureDevopsById(input.azureDevopsId);
-			await assertGitProviderAccess(ctx.session, provider.gitProvider);
+			let personalAccessToken = input.personalAccessToken;
+			if (input.azureDevopsId) {
+				const provider = await findAzureDevopsById(input.azureDevopsId);
+				await assertGitProviderAccess(ctx.session, provider.gitProvider);
+				personalAccessToken ||= provider.personalAccessToken;
+			}
+			if (!personalAccessToken) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Personal Access Token is required",
+				});
+			}
 			try {
-				const count = await testAzureDevopsConnection(input.azureDevopsId);
+				const count = await testAzureDevopsConnection({
+					organizationUrl: input.organizationUrl,
+					personalAccessToken,
+				});
 				return `Found ${count} repositories`;
 			} catch (error) {
 				throw new TRPCError({

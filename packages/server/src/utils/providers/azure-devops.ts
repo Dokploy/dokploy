@@ -13,7 +13,10 @@ import { getGitTokenAuthConfig } from "./git";
 // 5.0 is the newest version Azure DevOps Server 2019 understands.
 const API_VERSION = "5.0";
 
-const azureFetch = async (provider: AzureDevops, path: string) => {
+const azureFetch = async (
+	provider: Pick<AzureDevops, "organizationUrl" | "personalAccessToken">,
+	path: string,
+) => {
 	const response = await fetch(
 		`${provider.organizationUrl}${path}${path.includes("?") ? "&" : "?"}api-version=${API_VERSION}`,
 		{
@@ -78,9 +81,11 @@ export const getAzureDevopsBranches = async (
 	})) as { name: string; commit: { id: string } }[];
 };
 
-export const testAzureDevopsConnection = async (azureDevopsId: string) => {
-	const repositories = await getAzureDevopsRepositories(azureDevopsId);
-	return repositories.length;
+export const testAzureDevopsConnection = async (
+	provider: Pick<AzureDevops, "organizationUrl" | "personalAccessToken">,
+) => {
+	const data = await azureFetch(provider, "/_apis/git/repositories");
+	return data.value.length as number;
 };
 
 interface CloneAzureDevopsRepository {

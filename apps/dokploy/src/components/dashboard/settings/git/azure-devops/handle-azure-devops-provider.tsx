@@ -176,23 +176,26 @@ export const HandleAzureDevopsProvider = ({ azureDevopsId }: Props) => {
 							)}
 						/>
 						<div className="flex w-full justify-between gap-4">
-							{azureDevopsId ? (
-								<Button
-									type="button"
-									variant="secondary"
-									isLoading={testConnection.isPending}
-									onClick={async () => {
-										await testConnection
-											.mutateAsync({ azureDevopsId })
-											.then((message) => toast.info(message))
-											.catch((error) => toast.error(error.message));
-									}}
-								>
-									Test Connection
-								</Button>
-							) : (
-								<div />
-							)}
+							<Button
+								type="button"
+								variant="secondary"
+								isLoading={testConnection.isPending}
+								onClick={async () => {
+									if (!(await form.trigger("organizationUrl"))) return;
+									const { organizationUrl, personalAccessToken } =
+										form.getValues();
+									await testConnection
+										.mutateAsync({
+											azureDevopsId,
+											organizationUrl,
+											personalAccessToken,
+										})
+										.then((message) => toast.info(message))
+										.catch((error) => toast.error(error.message));
+								}}
+							>
+								Test Connection
+							</Button>
 							<Button type="submit" isLoading={form.formState.isSubmitting}>
 								{azureDevopsId ? "Update" : "Configure"}
 							</Button>
