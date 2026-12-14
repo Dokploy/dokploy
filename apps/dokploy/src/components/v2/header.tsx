@@ -159,9 +159,6 @@ export const Header = () => {
 								Profile
 							</Link>
 						</DropdownMenuItem>
-						<DropdownMenuItem asChild>
-							<Link to="/dashboard/projects">Switch to classic design</Link>
-						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild>
 							<a

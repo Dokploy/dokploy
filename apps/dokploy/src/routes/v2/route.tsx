@@ -8,6 +8,12 @@ export const Route = createFileRoute("/v2")({
 		if (!session) {
 			throw redirect({ to: "/" });
 		}
+		const onboarding = await context.trpc.project.onboardingStatus
+			.fetch()
+			.catch(() => null);
+		if (onboarding?.shouldShowOnboarding || onboarding?.requiresPlan) {
+			throw redirect({ to: "/dashboard/home" });
+		}
 	},
 	loader: async ({ context: { trpc } }) => {
 		await Promise.allSettled([

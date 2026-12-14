@@ -63,7 +63,7 @@ export const Route = createFileRoute("/")({
 		}
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (session) {
-			throw redirect({ to: "/dashboard/home" });
+			throw redirect({ to: "/v2/projects" });
 		}
 		return { isCloud };
 	},
@@ -142,7 +142,7 @@ function Home() {
 
 	const goToDashboard = async () => {
 		await queryClient.invalidateQueries({ refetchType: "none" });
-		await navigate({ to: "/dashboard/home" });
+		await navigate({ to: "/v2/projects" });
 	};
 
 	const onSubmit = async (values: LoginForm) => {

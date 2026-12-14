@@ -71,10 +71,7 @@ export const RemoteServerActions = ({ server }: Props) => {
 						</ShowServerSecurity>
 					)}
 					{isCloud && server.sshKeyId && !isBuildServer && (
-						<ShowMonitoringModal
-							url={`http://${server.ipAddress}:${server.metricsConfig?.server?.port}/metrics`}
-							token={server.metricsConfig?.server?.token}
-						>
+						<ShowMonitoringModal serverId={server.serverId}>
 							<DropdownMenuItem onSelect={keepMenuOpen}>
 								Monitoring
 							</DropdownMenuItem>
