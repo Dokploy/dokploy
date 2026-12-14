@@ -20,6 +20,7 @@ import {
 	uploadFileToContainer,
 	writeContainerFile,
 } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -233,7 +234,9 @@ export const dockerRouter = createTRPCRouter({
 					throw new TRPCError({ code: "UNAUTHORIZED" });
 				}
 			}
-			return await getConfig(input.containerId, input.serverId);
+			const config = await getConfig(input.containerId, input.serverId);
+			if (IS_DEMO && config?.Config) config.Config.Env = [];
+			return config;
 		}),
 
 	getContainersByAppNameMatch: withPermission("service", "read")

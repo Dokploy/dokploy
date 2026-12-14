@@ -26,6 +26,7 @@ import {
 	getUpdateData,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
@@ -667,7 +668,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	getUpdateData: protectedProcedure.mutation(async () => {
-		if (IS_CLOUD) {
+		if (IS_CLOUD || IS_DEMO) {
 			return DEFAULT_UPDATE_DATA;
 		}
 
@@ -1091,6 +1092,13 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	demo: publicProcedure.query(() => {
+		if (!IS_DEMO) return null;
+		return {
+			email: process.env.DEMO_EMAIL ?? "",
+			password: process.env.DEMO_PASSWORD ?? "",
+		};
 	}),
 	isAdminPresent: publicProcedure.query(async () => {
 		return await isAdminPresent();

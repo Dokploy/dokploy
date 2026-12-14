@@ -117,6 +117,13 @@ function Home() {
 			password: "",
 		},
 	});
+	const { data: demo } = api.settings.demo.useQuery();
+
+	useEffect(() => {
+		if (demo?.email) {
+			loginForm.reset({ email: demo.email, password: demo.password });
+		}
+	}, [demo, loginForm]);
 
 	useEffect(() => {
 		if (!queryError) return;
@@ -319,16 +326,18 @@ function Home() {
 					</Button>
 				</form>
 			</Form>
-			<Button
-				variant="outline"
-				className="w-full mt-4"
-				type="button"
-				onClick={onPasskeySignIn}
-				isLoading={isPasskeyLoading}
-			>
-				<Fingerprint className="size-4" />
-				Sign in with Passkey
-			</Button>
+			{!demo && (
+				<Button
+					variant="outline"
+					className="w-full mt-4"
+					type="button"
+					onClick={onPasskeySignIn}
+					isLoading={isPasskeyLoading}
+				>
+					<Fingerprint className="size-4" />
+					Sign in with Passkey
+				</Button>
+			)}
 		</>
 	);
 
@@ -369,6 +378,14 @@ function Home() {
 					Enter your email and password to sign in
 				</p>
 			</div>
+			{demo?.email && (
+				<AlertBlock type="info" className="my-2">
+					<span>
+						This is the Dokploy demo. The login is already filled in, just press
+						Login.
+					</span>
+				</AlertBlock>
+			)}
 			{error && (
 				<AlertBlock type="error" className="my-2">
 					<span>{error}</span>
@@ -529,48 +546,50 @@ function Home() {
 					</>
 				)}
 
-				<div className="flex flex-row justify-between flex-wrap">
-					<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD && (
-							<Link
-								className="hover:underline text-muted-foreground"
-								to="/register"
-							>
-								Create an account
-							</Link>
-						)}
-					</div>
+				{!demo && (
+					<div className="flex flex-row justify-between flex-wrap">
+						<div className="mt-4 text-center text-sm flex flex-row justify-center gap-2">
+							{IS_CLOUD && (
+								<Link
+									className="hover:underline text-muted-foreground"
+									to="/register"
+								>
+									Create an account
+								</Link>
+							)}
+						</div>
 
-					<div className="mt-4 text-sm flex flex-row justify-center gap-2">
-						{IS_CLOUD ? (
-							<Link
-								className="hover:underline text-muted-foreground"
-								to="/send-reset-password"
-							>
-								Lost your password?
-							</Link>
-						) : hasCustomPasswordReset && !isTwoFactor ? (
-							<button
-								type="button"
-								className="hover:underline text-muted-foreground"
-								onClick={() => setShowForgotPassword((prev) => !prev)}
-							>
-								{showForgotPassword
-									? "Go back to login"
-									: "Lost your password?"}
-							</button>
-						) : !hasCustomPasswordReset ? (
-							<a
-								className="hover:underline text-muted-foreground"
-								href="https://docs.dokploy.com/docs/core/reset-password"
-								target="_blank"
-								rel="noreferrer"
-							>
-								Lost your password?
-							</a>
-						) : null}
+						<div className="mt-4 text-sm flex flex-row justify-center gap-2">
+							{IS_CLOUD ? (
+								<Link
+									className="hover:underline text-muted-foreground"
+									to="/send-reset-password"
+								>
+									Lost your password?
+								</Link>
+							) : hasCustomPasswordReset && !isTwoFactor ? (
+								<button
+									type="button"
+									className="hover:underline text-muted-foreground"
+									onClick={() => setShowForgotPassword((prev) => !prev)}
+								>
+									{showForgotPassword
+										? "Go back to login"
+										: "Lost your password?"}
+								</button>
+							) : !hasCustomPasswordReset ? (
+								<a
+									className="hover:underline text-muted-foreground"
+									href="https://docs.dokploy.com/docs/core/reset-password"
+									target="_blank"
+									rel="noreferrer"
+								>
+									Lost your password?
+								</a>
+							) : null}
+						</div>
 					</div>
-				</div>
+				)}
 				<div className="p-2" />
 			</CardContent>
 		</>

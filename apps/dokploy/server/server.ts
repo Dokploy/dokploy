@@ -10,6 +10,7 @@ import {
 	createDefaultTraefikConfig,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
+	IS_DEMO,
 	initCancelDeployments,
 	initCronJobs,
 	initEnterpriseBackupCronJobs,
@@ -32,6 +33,7 @@ import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployme
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
 import packageInfo from "../package.json";
+import { DEMO_READ_ONLY_MESSAGE } from "../src/lib/demo";
 import {
 	DOCUMENT_PROPS_ENDPOINT,
 	type DocumentProps,
@@ -89,8 +91,33 @@ const staticApiRoutes: Record<string, ApiRoute> = {
 		import("./routes/providers/gitea/callback"),
 };
 
+const DEMO_AUTH_REQUESTS = new Set([
+	"GET /api/auth/get-session",
+	"POST /api/auth/sign-in/email",
+	"POST /api/auth/sign-out",
+]);
+
+const toSegments = (pathname: string) =>
+	pathname.split("/").filter(Boolean).map(decodeURIComponent);
+
+const isBlockedInDemo = (method: string, pathname: string) => {
+	const segments = toSegments(pathname);
+	const routePath = `/${segments.join("/")}`;
+	const [, first] = segments;
+	if (first === "auth") {
+		return !DEMO_AUTH_REQUESTS.has(`${method} ${routePath}`);
+	}
+	if (first === "trpc" || routePath === "/api/health") {
+		return false;
+	}
+	return (
+		method !== "GET" ||
+		["deploy", "stripe", "providers", "connect"].includes(first ?? "")
+	);
+};
+
 const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
-	const segments = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+	const segments = toSegments(pathname);
 	const [, first, second, third] = segments;
 	const staticRoute = staticApiRoutes[`/${segments.join("/")}`];
 	if (staticRoute) return [staticRoute, ""];
@@ -199,6 +226,9 @@ const handleApi = async (
 	}
 	if (url.pathname === DOCUMENT_PROPS_ENDPOINT) {
 		return sendJson(res, 200, await getDocumentProps(req));
+	}
+	if (IS_DEMO && isBlockedInDemo(req.method ?? "GET", url.pathname)) {
+		return sendJson(res, 403, { message: DEMO_READ_ONLY_MESSAGE });
 	}
 	const route = findApiRoute(url.pathname);
 	if (!route) {
