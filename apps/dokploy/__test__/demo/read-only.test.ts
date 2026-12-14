@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	demo: true,
 	getConfig: vi.fn(),
+	getDockerEvents: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/constants", async (importOriginal) => ({
@@ -15,6 +16,7 @@ vi.mock("@dokploy/server/constants", async (importOriginal) => ({
 vi.mock("@dokploy/server/index", () => ({
 	assertServerAccess: vi.fn(),
 	getConfig: mocks.getConfig,
+	getDockerEvents: mocks.getDockerEvents,
 }));
 vi.mock("@dokploy/server/lib/auth", () => ({ validateRequest: vi.fn() }));
 vi.mock("@dokploy/server/db", () => ({ db: {} }));
@@ -70,14 +72,16 @@ const context = {
 const caller = router.createCaller(context);
 
 describe("demo API boundary", () => {
-	it("clears nested sensitive fields before the result reaches serialization", async () => {
+	it("masks nested sensitive fields before the result reaches serialization", async () => {
 		const data = await caller.certificates.all();
 
 		expect(data).toEqual([
 			{
 				name: certificate.name,
-				privateKey: "",
-				server: { metricsConfig: { server: { port: 3001, token: "" } } },
+				privateKey: "********",
+				server: {
+					metricsConfig: { server: { port: 3001, token: "********" } },
+				},
 				createdAt: date,
 			},
 		]);
@@ -99,7 +103,7 @@ describe("demo API boundary", () => {
 		expect(body).not.toContain(secret);
 	});
 
-	it("keeps Environment tab permissions and masks service env on the wire", async () => {
+	it("keeps permission flags and masks service env values on the wire", async () => {
 		await expect(caller.user.getPermissions()).resolves.toEqual(permissions);
 
 		const response = await fetchRequestHandler({
@@ -111,7 +115,7 @@ describe("demo API boundary", () => {
 
 		expect(response.status).toBe(200);
 		const body = await response.text();
-		expect(body).toContain('"env":""');
+		expect(body).toContain('"env":"APP_SECRET=********"');
 		expect(body).not.toContain(secret);
 	});
 
@@ -135,6 +139,43 @@ describe("demo API boundary", () => {
 			Image: "redis:8",
 			NetworkSettings: { Networks: { demo: { IPAddress: "10.0.0.2" } } },
 		});
+		expect(JSON.stringify(data)).not.toContain(secret);
+	});
+
+	it("masks exec commands and label values in Docker events", async () => {
+		mocks.getDockerEvents.mockResolvedValue({
+			events: [
+				{
+					Type: "container",
+					Action: `exec_start: sh -c PGPASSWORD=${secret} pg_dump`,
+					Actor: {
+						ID: "demo-db-id",
+						Attributes: {
+							name: "demo-db",
+							image: "postgres:16",
+							"traefik.http.middlewares.auth.basicauth.users": secret,
+						},
+					},
+					time: 1,
+					status: `exec_start: sh -c PGPASSWORD=${secret} pg_dump`,
+				},
+			],
+			fetchedAt: "2026-01-01T00:00:00.000Z",
+		});
+
+		const data = await caller.docker.getEvents({ minutes: 15 });
+
+		expect(data.events).toEqual([
+			{
+				Type: "container",
+				Action: "exec_start: ********",
+				Actor: {
+					ID: "demo-db-id",
+					Attributes: { name: "demo-db", image: "postgres:16" },
+				},
+				time: 1,
+			},
+		]);
 		expect(JSON.stringify(data)).not.toContain(secret);
 	});
 

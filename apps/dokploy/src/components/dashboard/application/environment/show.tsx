@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -17,7 +16,6 @@ import {
 } from "~/components/ui/form";
 import { Secrets } from "~/components/ui/secrets";
 import { Switch } from "~/components/ui/switch";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 const addEnvironmentSchema = z.object({
@@ -36,7 +34,7 @@ interface Props {
 export const ShowEnvironment = ({ applicationId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: demo } = api.settings.demo.useQuery();
-	const canWrite = demo === null && (permissions?.envVars.write ?? false);
+	const canWrite = !demo && (permissions?.envVars.write ?? false);
 	const utils = api.useUtils();
 	const { mutateAsync, isPending } =
 		api.application.saveEnvironment.useMutation();
@@ -136,10 +134,6 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 			document.removeEventListener("keydown", handleKeyDown);
 		};
 	}, [form, onSubmit, isPending]);
-
-	if (demo) {
-		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
-	}
 
 	return (
 		<Card className="bg-background px-6 pb-6">

@@ -203,8 +203,6 @@ const auditedProcedure = t.procedure.use(
 
 const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
 
-// These reads return unstructured files or logs that can contain arbitrary
-// secrets, including values without a recognizable key or format.
 const DEMO_BLOCKED_QUERIES = new Set([
 	"application.readLogs",
 	"application.readTraefikConfig",
@@ -228,13 +226,25 @@ const DEMO_BLOCKED_QUERIES = new Set([
 	"postgres.readLogs",
 	"redis.readLogs",
 	"sandbox.readFile",
+	"server.security",
 	"server.setupLog",
+	"serverSecurity.activity",
+	"serverSecurity.exposedPorts",
+	"serverSecurity.fail2banStatus",
+	"serverSecurity.pendingUpdates",
+	"serverSecurity.sshSecurity",
 	"settings.readMiddlewareTraefikConfig",
 	"settings.readStatsLogs",
 	"settings.readTraefikConfig",
 	"settings.readTraefikEnv",
 	"settings.readTraefikFile",
 	"settings.readWebServerTraefikConfig",
+]);
+
+const DEMO_UNREDACTED_QUERIES = new Set([
+	"customRole.all",
+	"customRole.getStatements",
+	"settings.demo",
 ]);
 
 const readOnlyDemoProcedure = auditedProcedure.use(
@@ -253,15 +263,7 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 		}
 
 		const result = await next();
-		// The demo login is public. Permissions are only capability flags,
-		// including envVars.read, which controls the Environment tab.
-		if (
-			!result.ok ||
-			path === "settings.demo" ||
-			path === "user.getPermissions"
-		) {
-			return result;
-		}
+		if (!result.ok || DEMO_UNREDACTED_QUERIES.has(path)) return result;
 		return { ...result, data: redactDemoResponse(result.data) };
 	},
 );
@@ -347,13 +349,6 @@ const planProcedure = signInRequirementProcedure.use(
 	},
 );
 
-/**
- * Public (unauthenticated) procedure
- *
- * This is the base piece you use to build new queries and mutations on your tRPC API. It does not
- * guarantee that a user querying is authorized, but you can still access user session data if they
- * are logged in.
- */
 export const publicProcedure = readOnlyDemoProcedure;
 
 /**

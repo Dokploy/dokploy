@@ -47,7 +47,7 @@ export const ShowDeployment = ({
 
 		const wsUrl = `${protocol}//${window.location.host}/listen-deployment?logPath=${logPath}${serverId ? `&serverId=${serverId}` : ""}`;
 		const ws = new WebSocket(wsUrl);
-		wsRef.current = ws; // Store WebSocket instance in ref
+		wsRef.current = ws;
 
 		ws.onmessage = (e) => {
 			setData((currentData) => currentData + e.data);
@@ -58,7 +58,7 @@ export const ShowDeployment = ({
 		};
 
 		ws.onclose = () => {
-			wsRef.current = null; // Clear reference on close
+			wsRef.current = null;
 		};
 
 		return () => {

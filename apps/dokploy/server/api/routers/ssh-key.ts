@@ -98,7 +98,6 @@ export const sshRouter = createTRPCRouter({
 					message: "You are not allowed to access this SSH key",
 				});
 			}
-			// encryptedText falls back to the ciphertext when decryption fails
 			if (
 				IS_DEMO ||
 				(ctx.user.role !== "owner" && ctx.user.role !== "admin") ||

@@ -137,7 +137,6 @@ export const DockerLogsId: React.FC<Props> = ({
 		setRawLogs("");
 		setFilteredLogs([]);
 		setMessageBuffer([]);
-		// Reset pause state when container changes
 		setIsPaused(false);
 		isPausedRef.current = false;
 

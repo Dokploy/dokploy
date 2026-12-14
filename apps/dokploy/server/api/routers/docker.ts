@@ -25,8 +25,18 @@ import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import { DEMO_MASK } from "@/server/api/utils/demo-redaction";
 import { uploadFileToContainerSchema } from "@/utils/schema";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+
+const DEMO_EVENT_ATTRIBUTES = new Set([
+	"container",
+	"exitCode",
+	"image",
+	"name",
+	"signal",
+	"type",
+]);
 
 export const containerIdRegex = /^[a-zA-Z0-9.\-_]+$/;
 
@@ -237,8 +247,6 @@ export const dockerRouter = createTRPCRouter({
 			const config = await getConfig(input.containerId, input.serverId);
 			if (!IS_DEMO || !config) return config;
 
-			// Inspect also contains command arguments, labels, and health checks.
-			// Only return the fields used by the demo's Docker views.
 			return {
 				Id: config.Id,
 				Name: config.Name,
@@ -527,6 +535,23 @@ export const dockerRouter = createTRPCRouter({
 					throw new TRPCError({ code: "UNAUTHORIZED" });
 				}
 			}
-			return await getDockerEvents(input.serverId, input.minutes);
+			const result = await getDockerEvents(input.serverId, input.minutes);
+			if (!IS_DEMO) return result;
+			return {
+				...result,
+				events: result.events.map(({ Type, Action, Actor, time }) => ({
+					Type,
+					Action: Action?.replace(/^(exec_\w+):.*$/s, `$1: ${DEMO_MASK}`),
+					Actor: {
+						ID: Actor?.ID,
+						Attributes: Object.fromEntries(
+							Object.entries(Actor?.Attributes ?? {}).filter(([key]) =>
+								DEMO_EVENT_ATTRIBUTES.has(key),
+							),
+						),
+					},
+					time,
+				})),
+			};
 		}),
 });

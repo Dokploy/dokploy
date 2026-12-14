@@ -15,8 +15,6 @@ const handler = toNodeHandler(async (request: Request) => {
 		return response;
 	}
 
-	// The browser authenticates with its session cookie. The token should not
-	// also appear in the sign-in or session JSON.
 	const headers = new Headers(response.headers);
 	headers.delete("content-length");
 	return Response.json(redactDemoResponse(await response.json()), {

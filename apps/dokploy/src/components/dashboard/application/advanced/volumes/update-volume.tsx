@@ -335,11 +335,7 @@ PORT=3000
 									)}
 								</div>
 								<DialogFooter>
-									<Button
-										isLoading={isPending || isReadingDisk}
-										// form="hook-form-update-volume"
-										type="submit"
-									>
+									<Button isLoading={isPending || isReadingDisk} type="submit">
 										Update
 									</Button>
 								</DialogFooter>
