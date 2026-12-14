@@ -69,7 +69,11 @@ interface Props {
 	serverId?: string;
 }
 
-export const ContainerMonitoring = ({ appName, serviceId, serverId }: Props) => {
+export const ContainerMonitoring = ({
+	appName,
+	serviceId,
+	serverId,
+}: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 
 	const {
