@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { and, eq } from "drizzle-orm";
 import {
 	escapeHtml,
+	filterNotificationsByProject,
 	formatTelegramErrorMessage,
 	sendCustomNotification,
 	sendDiscordNotification,
@@ -27,6 +28,7 @@ export const sendDatabaseBackupNotifications = async ({
 	errorMessage,
 	organizationId,
 	databaseName,
+	projectId,
 }: {
 	projectName: string;
 	applicationName: string;
@@ -35,6 +37,7 @@ export const sendDatabaseBackupNotifications = async ({
 	organizationId: string;
 	errorMessage?: string;
 	databaseName: string;
+	projectId?: string;
 }) => {
 	const date = new Date();
 	const unixDate = ~~(Number(date) / 1000);
@@ -56,10 +59,14 @@ export const sendDatabaseBackupNotifications = async ({
 			lark: true,
 			pushover: true,
 			teams: true,
+			notificationToProjects: { columns: { projectId: true } },
 		},
 	});
 
-	for (const notification of notificationList) {
+	for (const notification of filterNotificationsByProject(
+		notificationList,
+		projectId,
+	)) {
 		const {
 			email,
 			resend,
