@@ -19,7 +19,8 @@ import type { InMemoryJob } from "./in-memory-queue";
 export const processDeploymentJob = async (job: InMemoryJob) => {
 	try {
 		if (job.data.applicationType === "application") {
-			await updateApplicationStatus(job.data.applicationId, "running");
+			if (!job.data.imageDeployment)
+				await updateApplicationStatus(job.data.applicationId, "running");
 
 			if (job.data.type === "redeploy") {
 				await rebuildApplication({
@@ -85,7 +86,6 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 				"error",
 				"Could not start image deployment",
 			);
-			await updateApplicationStatus(job.data.applicationId, "error");
 		}
 		console.log("Error", error);
 	}

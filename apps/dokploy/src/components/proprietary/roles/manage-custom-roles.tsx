@@ -309,6 +309,11 @@ const ACTION_META: Record<
 			description: "Trigger new deployments manually",
 		},
 		cancel: { label: "Cancel", description: "Cancel running deployments" },
+		promote: {
+			label: "Promote image",
+			description:
+				"Deploy and save a digest from the configured Docker repository",
+		},
 	},
 	envVars: {
 		read: { label: "Read", description: "View environment variable values" },

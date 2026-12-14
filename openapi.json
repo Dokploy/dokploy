@@ -3932,7 +3932,7 @@
             }
           }
         },
-        "description": "Deploy a digest-pinned image from the configured repository (self-hosted). Poll deployment.all by deploymentId. Does not change the saved Docker source."
+        "description": "Deploy a digest-pinned image from the configured repository (self-hosted). Poll deployment.all by deploymentId. Requires deployment.create and deployment.promote. Saves the image atomically with done after a successful rollout."
       }
     },
     "/application.deploy": {

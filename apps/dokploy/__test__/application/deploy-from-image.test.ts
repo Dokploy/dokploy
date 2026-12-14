@@ -76,7 +76,7 @@ describe("application.deployFromImage", () => {
 		mocks.authorize.mockRejectedValueOnce(new Error("forbidden"));
 		await expect(caller.deployFromImage(input)).rejects.toThrow("forbidden");
 		expect(mocks.authorize).toHaveBeenCalledWith(expect.anything(), "app", {
-			deployment: ["create"],
+			deployment: ["create", "promote"],
 		});
 		expect(mocks.find).not.toHaveBeenCalled();
 		expect(mocks.insert).not.toHaveBeenCalled();

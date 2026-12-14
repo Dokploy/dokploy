@@ -29,7 +29,7 @@ import { cloneGithubRepository } from "@dokploy/server/utils/providers/github";
 import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
 import { createTraefikConfig } from "@dokploy/server/utils/traefik/application";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import { assertPinnedImage } from "../utils/docker/pinned-image";
@@ -49,7 +49,12 @@ import {
 	issueCommentExists,
 	updateIssueComment,
 } from "./github";
-import type { ImageDeployment } from "./image-deployment";
+import {
+	beginPromotion,
+	finishImageDeployment,
+	type ImageDeployment,
+	promoteImage,
+} from "./image-deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import {
 	findPreviewDeploymentById,
@@ -203,6 +208,13 @@ export const deployApplication = async ({
 			throw new Error("Application moved after the deployment was queued");
 		}
 	}
+	const version = imageDeployment
+		? await beginPromotion(
+				applicationId,
+				imageDeployment,
+				configured.dockerImage,
+			)
+		: undefined;
 	const application = imageDeployment
 		? { ...configured, dockerImage: imageDeployment.dockerImage }
 		: configured;
@@ -263,21 +275,35 @@ export const deployApplication = async ({
 				undefined,
 				imageDeployment.dockerImage,
 			);
+			if (!version || deployment.deploymentId !== imageDeployment.deploymentId)
+				throw new Error("Image deployment identity mismatch");
+			await promoteImage(
+				applicationId,
+				imageDeployment,
+				version,
+				descriptionLog,
+			);
 		} else {
 			await mechanizeDockerContainer(application);
+			await updateDeploymentStatus(deployment.deploymentId, "done");
+			await updateApplicationStatus(applicationId, "done");
 		}
-		await updateDeploymentStatus(deployment.deploymentId, "done");
-		await updateApplicationStatus(applicationId, "done");
 
-		await sendBuildSuccessNotifications({
-			projectName: application.environment.project.name,
-			applicationName: application.name,
-			applicationType: "application",
-			buildLink,
-			organizationId: application.environment.project.organizationId,
-			domains: application.domains,
-			environmentName: application.environment.name,
-		});
+		const notify = async () =>
+			sendBuildSuccessNotifications({
+				projectName: application.environment.project.name,
+				applicationName: application.name,
+				applicationType: "application",
+				buildLink,
+				organizationId: application.environment.project.organizationId,
+				domains: application.domains,
+				environmentName: application.environment.name,
+			});
+		if (imageDeployment)
+			await notify().catch((error) =>
+				console.error("Deployment notification failed", error),
+			);
+		else await notify();
 	} catch (error) {
 		const errorMessage = await getBuildErrorMessage(
 			error,
@@ -285,13 +311,28 @@ export const deployApplication = async ({
 			serverId,
 		);
 		await writeDeploymentErrorLog(deployment, serverId, error);
-		if (imageDeployment && error instanceof SwarmRollbackError) {
-			await updateDeployment(deployment.deploymentId, {
-				errorMessage: error.state,
-			});
+		if (imageDeployment) {
+			const failed = await finishImageDeployment(
+				imageDeployment.deploymentId,
+				"error",
+				error instanceof SwarmRollbackError
+					? error.state
+					: "Image deployment failed",
+			);
+			if (failed && version)
+				await db
+					.update(applications)
+					.set({ applicationStatus: "error" })
+					.where(
+						and(
+							eq(applications.applicationId, applicationId),
+							sql`xmin::text = ${version}`,
+						),
+					);
+		} else {
+			await updateDeploymentStatus(deployment.deploymentId, "error");
+			await updateApplicationStatus(applicationId, "error");
 		}
-		await updateDeploymentStatus(deployment.deploymentId, "error");
-		await updateApplicationStatus(applicationId, "error");
 
 		await sendBuildErrorNotifications({
 			projectName: application.environment.project.name,

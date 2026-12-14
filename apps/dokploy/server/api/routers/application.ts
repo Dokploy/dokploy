@@ -894,8 +894,9 @@ export const applicationRouter = createTRPCRouter({
 		.output(z.object({ deploymentId: z.string(), dockerImage: z.string() }))
 		.mutation(async ({ input, ctx }) => {
 			const { applicationId, dockerImage } = input;
+			const acceptedAt = new Date().toISOString();
 			await checkServicePermissionAndAccess(ctx, applicationId, {
-				deployment: ["create"],
+				deployment: ["create", "promote"],
 			});
 			const application = await findApplicationById(applicationId);
 			assertPinnedImage(application, dockerImage);
@@ -913,6 +914,9 @@ export const applicationRouter = createTRPCRouter({
 						server: !!serverId,
 						serverId: serverId ?? undefined,
 						imageDeployment: {
+							acceptedAt,
+							previousImage: application.dockerImage,
+							userId: ctx.user.id,
 							deploymentId,
 							dockerImage,
 							serverId,

@@ -43,7 +43,7 @@ Email links (invitations, password reset) and the GitHub/GitLab/Gitea OAuth call
 ## Deploy a prebuilt image from GitHub Actions
 
 On a self-hosted instance, configure a Docker application and its registry
-credentials once. Give CI access to that service with deployment create and
+credentials once. Give CI access to that service with deployment create, promote and
 read permissions. Use the digest output of the push step (here named `build`).
 
 ```yaml
@@ -78,5 +78,13 @@ while queued. A Swarm rollback returns `error` with `errorMessage` set to
 
 Use the exact configured repository, optionally a tag, and a SHA-256 digest.
 This operation targets replicated services with at least one replica. It pulls
-the image directly, skips build and registry push steps, and leaves the saved
-source unchanged. A subsequent ordinary deploy uses the saved image.
+the image directly, skips build and registry push steps, and saves the exact image only after
+Swarm confirms the rollout. The image and done status commit together. A
+subsequent Deploy or Redeploy uses this reference. Failed, cancelled and
+rolled-back releases do not replace it. Concurrent edits can prevent saving
+even if Swarm applied the release. Check the running service before retrying.
+
+The new endpoint requires both deployment.create and deployment.promote for
+the application. Owners and admins have both. Give CI a custom role with
+these permissions and deployment.read, without service.create. Ordinary
+members cannot promote by default. Preview deployments are unaffected.

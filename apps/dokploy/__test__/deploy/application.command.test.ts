@@ -8,6 +8,13 @@ import * as execProcess from "@dokploy/server/utils/process/execAsync";
 import * as gitProvider from "@dokploy/server/utils/providers/git";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const promotion = vi.hoisted(() => ({
+	beginPromotion: vi.fn(async () => "9"),
+	promoteImage: vi.fn(async () => {}),
+	finishImageDeployment: vi.fn(async () => true),
+}));
+vi.mock("@dokploy/server/services/image-deployment", () => promotion);
+
 vi.mock("@dokploy/server/db", () => {
 	const createChainableMock = (): any => {
 		const chain = {
@@ -177,6 +184,9 @@ describe("deployApplication - Command Generation Tests", () => {
 	});
 
 	const imageDeployment = {
+		userId: "u",
+		acceptedAt: new Date().toISOString(),
+		previousImage: "team/app:old",
 		deploymentId: "deployment-id",
 		dockerImage: "team/app:sha-abc@sha256:" + "a".repeat(64),
 		organizationId: "org-id",
@@ -189,7 +199,7 @@ describe("deployApplication - Command Generation Tests", () => {
 		descriptionLog: "",
 		imageDeployment,
 	};
-	it("uses the queued digest for pull and Swarm without mutating the Docker source", async () => {
+	it("promotes the queued digest only after Swarm confirms the rollout", async () => {
 		const configured = createMockApplication({
 			sourceType: "docker",
 			dockerImage: "team/app:newer",
@@ -206,6 +216,16 @@ describe("deployApplication - Command Generation Tests", () => {
 			undefined,
 			imageDeployment.dockerImage,
 		);
+		expect(promotion.promoteImage).toHaveBeenCalledWith(
+			request.applicationId,
+			imageDeployment,
+			"9",
+			"",
+		);
+		expect(builders.mechanizeDockerContainer).toHaveBeenCalledBefore(
+			promotion.promoteImage,
+		);
+		expect(deploymentService.updateDeploymentStatus).not.toHaveBeenCalled();
 		expect(configured).toHaveProperty("dockerImage", "team/app:newer");
 		expect(deploymentService.createDeployment).toHaveBeenCalledWith(
 			expect.anything(),
@@ -229,6 +249,23 @@ describe("deployApplication - Command Generation Tests", () => {
 		expect(execProcess.execAsync).not.toHaveBeenCalled();
 		expect(builders.mechanizeDockerContainer).not.toHaveBeenCalled();
 	});
+	it("does not turn a stale completion into success", async () => {
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			createMockApplication({
+				sourceType: "docker",
+				dockerImage: "team/app:old",
+			}) as never,
+		);
+		promotion.promoteImage.mockRejectedValueOnce(
+			new Error("Image deployment is no longer active"),
+		);
+		promotion.finishImageDeployment.mockResolvedValueOnce(false);
+		await expect(deployApplication(request)).rejects.toThrow(
+			"no longer active",
+		);
+		expect(deploymentService.updateDeploymentStatus).not.toHaveBeenCalled();
+		expect(notifications.sendBuildSuccessNotifications).not.toHaveBeenCalled();
+	});
 	it("records a Swarm rollback on the specific deployment", async () => {
 		const { SwarmRollbackError } = await import(
 			"@dokploy/server/utils/docker/swarm-update"
@@ -243,13 +280,11 @@ describe("deployApplication - Command Generation Tests", () => {
 			new SwarmRollbackError("rollback_completed", "rolled back"),
 		);
 		await expect(deployApplication(request)).rejects.toThrow("rolled back");
-		expect(deploymentService.updateDeployment).toHaveBeenCalledWith(
-			"deployment-id",
-			{ errorMessage: "rollback_completed" },
-		);
-		expect(deploymentService.updateDeploymentStatus).toHaveBeenCalledWith(
+		expect(promotion.promoteImage).not.toHaveBeenCalled();
+		expect(promotion.finishImageDeployment).toHaveBeenCalledWith(
 			"deployment-id",
 			"error",
+			"rollback_completed",
 		);
 	});
 	it("should generate correct git clone command for astro example", async () => {
