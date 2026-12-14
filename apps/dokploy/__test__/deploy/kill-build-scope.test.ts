@@ -10,7 +10,6 @@ vi.mock("@dokploy/server/utils/process/execAsync", async () => {
 import { execAsync } from "@dokploy/server/utils/process/execAsync";
 import { killDockerBuild } from "@/server/queues/queueSetup";
 
-// pkill -f matches its pattern, as a regular expression, against the full command line of every process.
 const signalledBy = (command: string, processCommandLine: string) => {
 	const pattern = command.match(/pkill\s+-2\s+-f\s+'([^']+)'/)?.[1];
 	if (!pattern) return false;
@@ -44,6 +43,12 @@ describe("killDockerBuild", () => {
 			signalledBy(
 				lastCommand(),
 				"docker build -t other-team-app-x1y2z3 -f Dockerfile .",
+			),
+		).toBe(false);
+		expect(
+			signalledBy(
+				lastCommand(),
+				"docker build -t worker-d4e5f6 -f Dockerfile . --build-arg UPSTREAM=my-app-a1b2c3",
 			),
 		).toBe(false);
 		expect(

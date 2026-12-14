@@ -383,7 +383,7 @@ export const applicationRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:
-						"The application is being deployed. Wait for it to finish, stop or kill the build before deleting it.",
+						"The application is being deployed. Wait for it to finish or kill the build before deleting it.",
 				});
 			}
 

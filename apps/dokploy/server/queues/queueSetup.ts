@@ -129,8 +129,8 @@ export const killDockerBuild = async (
 	try {
 		const pattern =
 			type === "application"
-				? `docker (buildx )?build .*[ =]${appName}( |$)`
-				: `docker compose .*[ =]${appName}( |$)`;
+				? `docker (buildx )?build .*(-t |,name=)${appName}( |$)`
+				: `docker compose .*(-p |--project-name[ =])${appName}( |$)`;
 		const command = `pkill -2 -f ${quote([pattern])}`;
 
 		if (serverId) {

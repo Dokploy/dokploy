@@ -281,7 +281,6 @@ export const ProfileForm = () => {
 														<FormControl>
 															<RadioGroup
 																onValueChange={(e) => {
-																	// "upload" and "color" only open a picker; the picker sets the value.
 																	if (e !== "upload" && e !== "color") {
 																		field.onChange(e);
 																	}
