@@ -88,6 +88,11 @@ export interface EndpointSpecSwarm {
 	Ports?: EndpointPortConfigSwarm[] | undefined;
 }
 
+export interface LogDriverSwarm {
+	Name?: string | undefined;
+	Options?: { [key: string]: string } | undefined;
+}
+
 export interface UlimitSwarm {
 	Name: string;
 	Soft: number;
@@ -200,6 +205,13 @@ export const EndpointSpecSwarmSchema = z
 	})
 	.strict();
 
+export const LogDriverSwarmSchema = z
+	.object({
+		Name: z.string().optional(),
+		Options: z.record(z.string(), z.string()).optional(),
+	})
+	.strict();
+
 export const UlimitSwarmSchema = z
 	.object({
 		Name: z.string().min(1),
@@ -209,3 +221,26 @@ export const UlimitSwarmSchema = z
 	.strict();
 
 export const UlimitsSwarmSchema = z.array(UlimitSwarmSchema);
+
+export const agentConfigSchema = z.object({
+	url: z.string().url(),
+	token: z.string().min(1),
+	interval: z.number().int().min(10),
+	headers: z.string(),
+	retentionDays: z.number().int().min(1),
+	thresholds: z.object({
+		cpu: z.number().min(0).max(100),
+		memory: z.number().min(0).max(100),
+	}),
+});
+
+export type AgentConfig = z.infer<typeof agentConfigSchema>;
+
+export const defaultAgentConfig: AgentConfig = {
+	url: "",
+	token: "",
+	interval: 60,
+	headers: "",
+	retentionDays: 30,
+	thresholds: { cpu: 0, memory: 0 },
+};

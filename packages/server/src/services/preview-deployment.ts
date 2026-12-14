@@ -10,9 +10,9 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { generatePassword } from "../templates";
-import { removeService } from "../utils/docker/utils";
 import { removeDirectoryCode } from "../utils/filesystem/directory";
 import { authGithub } from "../utils/providers/github";
+import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { removeTraefikConfig } from "../utils/traefik/application";
 import { manageDomain, removeDomain } from "../utils/traefik/domain";
 import { removeForwardAuthMiddleware } from "../utils/traefik/forward-auth";
@@ -24,10 +24,8 @@ import { getWebServerSettings } from "./web-server-settings";
 
 export type PreviewDeployment = typeof previewDeployments.$inferSelect;
 
-export const findPreviewDeploymentById = async (
-	previewDeploymentId: string,
-) => {
-	const application = await db.query.previewDeployments.findFirst({
+const lookupPreviewDeployment = (previewDeploymentId: string) =>
+	db.query.previewDeployments.findFirst({
 		where: eq(previewDeployments.previewDeploymentId, previewDeploymentId),
 		with: {
 			domain: true,
@@ -40,6 +38,11 @@ export const findPreviewDeploymentById = async (
 			},
 		},
 	});
+
+export const findPreviewDeploymentById = async (
+	previewDeploymentId: string,
+) => {
+	const application = await lookupPreviewDeployment(previewDeploymentId);
 	if (!application) {
 		throw new TRPCError({
 			code: "NOT_FOUND",
@@ -49,39 +52,72 @@ export const findPreviewDeploymentById = async (
 	return application;
 };
 
+type PreviewTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export const withPreviewDeploymentLock = <T>(
+	previewDeploymentId: string,
+	run: (tx: PreviewTransaction) => Promise<T>,
+) =>
+	db.transaction(async (tx) => {
+		const [preview] = await tx
+			.select({ id: previewDeployments.previewDeploymentId })
+			.from(previewDeployments)
+			.where(eq(previewDeployments.previewDeploymentId, previewDeploymentId))
+			.for("no key update");
+		if (preview) {
+			return run(tx);
+		}
+	});
+
 export const removePreviewDeployment = async (previewDeploymentId: string) => {
 	try {
-		const previewDeployment =
-			await findPreviewDeploymentById(previewDeploymentId);
-		const application = await findApplicationById(
-			previewDeployment.applicationId,
-		);
+		const preview = await lookupPreviewDeployment(previewDeploymentId);
+		if (!preview) return;
 
-		application.appName = previewDeployment.appName;
-		const cleanupOperations = [
-			async () =>
-				await removeService(application?.appName, application?.serverId),
-			async () =>
-				await removeDeploymentsByPreviewDeploymentId(
-					previewDeployment,
-					application?.serverId,
-				),
-			async () =>
-				await removeDirectoryCode(application?.appName, application?.serverId),
-			async () => {
-				if (previewDeployment.domain) {
-					await removeDomain(
-						application,
-						previewDeployment.domain.uniqueConfigKey,
+		const application = await findApplicationById(preview.applicationId);
+		application.appName = preview.appName;
+		const docker = await getRemoteDocker(application.serverId);
+
+		const removed = await withPreviewDeploymentLock(
+			previewDeploymentId,
+			async (tx) => {
+				try {
+					await docker.getService(preview.appName).remove();
+				} catch (error) {
+					if (
+						typeof error !== "object" ||
+						error === null ||
+						!("statusCode" in error) ||
+						error.statusCode !== 404
+					) {
+						throw error;
+					}
+				}
+
+				await tx
+					.delete(previewDeployments)
+					.where(
+						eq(previewDeployments.previewDeploymentId, previewDeploymentId),
 					);
+				return true;
+			},
+		);
+		if (!removed) return;
+
+		const cleanupOperations = [
+			() =>
+				removeDeploymentsByPreviewDeploymentId(preview, application.serverId),
+			() => removeDirectoryCode(application.appName, application.serverId),
+			async () => {
+				if (preview.domain) {
+					await removeDomain(application, preview.domain.uniqueConfigKey);
 				}
 			},
-			async () =>
-				await removeTraefikConfig(application?.appName, application?.serverId),
+			() => removeTraefikConfig(application.appName, application.serverId),
 			async () => {
 				if (application.buildServerId) {
 					await removeDeploymentsByPreviewDeploymentId(
-						previewDeployment,
+						preview,
 						application.buildServerId,
 					);
 				}
@@ -94,13 +130,6 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 					);
 				}
 			},
-			async () =>
-				await db
-					.delete(previewDeployments)
-					.where(
-						eq(previewDeployments.previewDeploymentId, previewDeploymentId),
-					)
-					.returning(),
 		];
 		for (const operation of cleanupOperations) {
 			try {
@@ -109,7 +138,7 @@ export const removePreviewDeployment = async (previewDeploymentId: string) => {
 				console.error(error);
 			}
 		}
-		return previewDeployment;
+		return preview;
 	} catch (error) {
 		const message =
 			error instanceof Error
@@ -181,10 +210,11 @@ export const createPreviewDeployment = async (
 	const githubProvider = await findGithubById(application.githubId);
 	const octokit = authGithub(githubProvider);
 
+	const previewUrl = `${application.previewHttps ? "https" : "http"}://${generateDomain}`;
 	const runningComment = getIssueComment(
 		application.name,
 		"initializing",
-		`${application.previewHttps ? "https" : "http"}://${generateDomain}`,
+		previewUrl,
 	);
 
 	const issue = await octokit.rest.issues.createComment({
@@ -194,85 +224,100 @@ export const createPreviewDeployment = async (
 		body: `### Dokploy Preview Deployment\n\n${runningComment}`,
 	});
 
-	const previewDeployment = await db
-		.insert(previewDeployments)
-		.values({
-			...schema,
-			appName: appName,
-			pullRequestCommentId: `${issue.data.id}`,
-		})
-		.returning()
-		.then((value) => value[0]);
+	try {
+		const previewDeployment = await db
+			.insert(previewDeployments)
+			.values({
+				...schema,
+				appName: appName,
+				pullRequestCommentId: `${issue.data.id}`,
+			})
+			.returning()
+			.then((value) => value[0]);
 
-	if (!previewDeployment) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "Error creating the preview deployment",
-		});
-	}
-
-	const newDomain = await createDomain({
-		host: generateDomain,
-		path: application.previewPath,
-		port: application.previewPort,
-		https: application.previewHttps,
-		certificateType: application.previewCertificateType,
-		customCertResolver: application.previewCustomCertResolver,
-		domainType: "preview",
-		previewDeploymentId: previewDeployment.previewDeploymentId,
-		forwardAuthEnabled: application.previewForwardAuthEnabled,
-	});
-
-	application.appName = appName;
-
-	await manageDomain(application, newDomain);
-
-	await db
-		.update(previewDeployments)
-		.set({
-			domainId: newDomain.domainId,
-		})
-		.where(
-			eq(
-				previewDeployments.previewDeploymentId,
-				previewDeployment.previewDeploymentId,
-			),
-		);
-
-	// The SSO toggle and allowlist skip previews without a linked domain, so catch a change made while this one was being created.
-	const current = await db.query.applications.findFirst({
-		where: eq(applications.applicationId, schema.applicationId),
-		columns: {
-			previewForwardAuthEnabled: true,
-			ssoAllowedEmails: true,
-			ssoAllowedGroups: true,
-			ssoAllowedEmailDomains: true,
-		},
-	});
-	if (current) {
-		const allowlistChanged = (
-			[
-				"ssoAllowedEmails",
-				"ssoAllowedGroups",
-				"ssoAllowedEmailDomains",
-			] as const
-		).some(
-			(key) =>
-				JSON.stringify(current[key]) !== JSON.stringify(application[key]),
-		);
-		Object.assign(application, current);
-		if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
-			await applyPreviewForwardAuth(
-				application,
-				newDomain.domainId,
-				current.previewForwardAuthEnabled,
-			);
-		} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
-			await manageDomain(application, newDomain);
+		if (!previewDeployment) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error creating the preview deployment",
+			});
 		}
-	}
 
-	return previewDeployment;
+		const newDomain = await createDomain({
+			host: generateDomain,
+			path: application.previewPath,
+			port: application.previewPort,
+			https: application.previewHttps,
+			certificateType: application.previewCertificateType,
+			customCertResolver: application.previewCustomCertResolver,
+			domainType: "preview",
+			previewDeploymentId: previewDeployment.previewDeploymentId,
+			forwardAuthEnabled: application.previewForwardAuthEnabled,
+		});
+
+		application.appName = appName;
+
+		await manageDomain(application, newDomain);
+
+		await db
+			.update(previewDeployments)
+			.set({
+				domainId: newDomain.domainId,
+			})
+			.where(
+				eq(
+					previewDeployments.previewDeploymentId,
+					previewDeployment.previewDeploymentId,
+				),
+			);
+
+		// The SSO toggle and allowlist skip previews without a linked domain, so catch a change made while this one was being created.
+		const current = await db.query.applications.findFirst({
+			where: eq(applications.applicationId, schema.applicationId),
+			columns: {
+				previewForwardAuthEnabled: true,
+				ssoAllowedEmails: true,
+				ssoAllowedGroups: true,
+				ssoAllowedEmailDomains: true,
+			},
+		});
+		if (current) {
+			const allowlistChanged = (
+				[
+					"ssoAllowedEmails",
+					"ssoAllowedGroups",
+					"ssoAllowedEmailDomains",
+				] as const
+			).some(
+				(key) =>
+					JSON.stringify(current[key]) !== JSON.stringify(application[key]),
+			);
+			Object.assign(application, current);
+			if (current.previewForwardAuthEnabled !== newDomain.forwardAuthEnabled) {
+				await applyPreviewForwardAuth(
+					application,
+					newDomain.domainId,
+					current.previewForwardAuthEnabled,
+				);
+			} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
+				await manageDomain(application, newDomain);
+			}
+		}
+
+		return previewDeployment;
+	} catch (error) {
+		const errorComment = getIssueComment(application.name, "error", previewUrl);
+		await octokit.rest.issues
+			.updateComment({
+				owner: application?.owner || "",
+				repo: application?.repository || "",
+				comment_id: issue.data.id,
+				body: `### Dokploy Preview Deployment\n\n${errorComment}`,
+			})
+			.catch((commentError) =>
+				console.error("Failed to update preview comment:", commentError),
+			);
+		throw error;
+	}
 };
 
 export const applyPreviewForwardAuth = async (

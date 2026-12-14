@@ -1,10 +1,9 @@
 import { db } from "@dokploy/server/db";
 import {
-	member,
 	organization,
 	session as sessionTable,
 } from "@dokploy/server/db/schema";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 export const SENSITIVE_VERIFICATION_REQUIRED =
 	"SENSITIVE_VERIFICATION_REQUIRED";
@@ -21,20 +20,13 @@ export const isSessionFresh = (
 	return now - lastVerifiedAt <= SENSITIVE_WINDOW_MS;
 };
 
-// Account-wide on purpose: switching the active org must not dodge the check.
-const isRequiredForUser = async (userId: string) => {
-	const [row] = await db
-		.select({ id: member.id })
-		.from(member)
-		.innerJoin(organization, eq(organization.id, member.organizationId))
-		.where(
-			and(
-				eq(member.userId, userId),
-				eq(organization.requireSensitiveActionVerification, true),
-			),
-		)
-		.limit(1);
-	return !!row;
+const isRequiredForOrganization = async (organizationId: string | null) => {
+	if (!organizationId) return false;
+	const org = await db.query.organization.findFirst({
+		where: eq(organization.id, organizationId),
+		columns: { requireSensitiveActionVerification: true },
+	});
+	return !!org?.requireSensitiveActionVerification;
 };
 
 export const isSensitiveActionAllowed = async ({
@@ -50,14 +42,14 @@ export const isSensitiveActionAllowed = async ({
 	const row = await db.query.session.findFirst({
 		where: eq(sessionTable.id, sessionId),
 		columns: {
-			userId: true,
+			activeOrganizationId: true,
 			createdAt: true,
 			sensitiveVerifiedAt: true,
 			impersonatedBy: true,
 		},
 	});
 	if (!row) return false;
-	if (!(await isRequiredForUser(row.userId))) return true;
+	if (!(await isRequiredForOrganization(row.activeOrganizationId))) return true;
 	return !row.impersonatedBy && isSessionFresh(row);
 };
 

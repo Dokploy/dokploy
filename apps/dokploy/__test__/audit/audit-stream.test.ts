@@ -280,6 +280,7 @@ describe("requestAuditFields", () => {
 describe("emitAuditEvent", () => {
 	afterEach(() => {
 		constants.IS_CLOUD = true;
+		delete process.env.DISABLE_AUDIT_STREAM;
 		vi.restoreAllMocks();
 	});
 
@@ -299,6 +300,15 @@ describe("emitAuditEvent", () => {
 
 	it("does nothing on self-hosted", () => {
 		constants.IS_CLOUD = false;
+		const write = vi
+			.spyOn(process.stdout, "write")
+			.mockImplementation(() => true);
+		emitAuditEvent({ source: "trpc" });
+		expect(write).not.toHaveBeenCalled();
+	});
+
+	it("does nothing on Cloud when DISABLE_AUDIT_STREAM=true", () => {
+		process.env.DISABLE_AUDIT_STREAM = "true";
 		const write = vi
 			.spyOn(process.stdout, "write")
 			.mockImplementation(() => true);

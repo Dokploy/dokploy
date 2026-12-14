@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
 	emitAuditEvent,
-	IS_CLOUD,
+	isAuditStreamEnabled,
 	requestNetworkFields,
 } from "@dokploy/server";
 
@@ -23,7 +23,7 @@ const WEBHOOK_EVENT_HEADERS = [
 ];
 
 export const auditHttpRequest = (req: IncomingMessage, res: ServerResponse) => {
-	if (!IS_CLOUD) return;
+	if (!isAuditStreamEnabled()) return;
 	const pathname = (req.url || "").split("?")[0] ?? "";
 	const route = AUDITED_ROUTES.find(([pattern]) => pattern.test(pathname));
 	if (!route) return;

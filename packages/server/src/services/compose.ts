@@ -27,6 +27,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { cloneAzureDevopsRepository } from "@dokploy/server/utils/providers/azure-devops";
 import { cloneBitbucketRepository } from "@dokploy/server/utils/providers/bitbucket";
 import {
 	cloneGitRepository,
@@ -48,6 +49,7 @@ import {
 } from "./deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import { validUniqueServerAppName } from "./project";
+import { loginOrganizationRegistries } from "./registry";
 
 export type Compose = typeof compose.$inferSelect;
 
@@ -147,6 +149,7 @@ export const findComposeById = async (composeId: string) => {
 					refreshToken: false,
 				},
 			},
+			azureDevops: { columns: { personalAccessToken: false } },
 			server: true,
 			backups: {
 				with: {
@@ -154,6 +157,7 @@ export const findComposeById = async (composeId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,
@@ -267,6 +271,8 @@ export const deployCompose = async ({
 			command += await cloneGitRepository(entity);
 		} else if (compose.sourceType === "gitea") {
 			command += await cloneGiteaRepository(entity);
+		} else if (compose.sourceType === "azure-devops") {
+			command += await cloneAzureDevopsRepository(entity);
 		} else if (compose.sourceType === "raw") {
 			command += getCreateComposeFileCommand(entity);
 		}
@@ -302,6 +308,11 @@ export const deployCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(entity);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
@@ -418,6 +429,11 @@ export const rebuildCompose = async ({
 			}
 		}
 
+		await loginOrganizationRegistries(
+			compose.environment.project.organizationId,
+			compose.serverId,
+			deployment.logPath,
+		);
 		command = "set -e;";
 		command += await getBuildComposeCommand(compose);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;

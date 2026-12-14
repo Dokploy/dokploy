@@ -3,6 +3,7 @@ import {
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 } from "@dokploy/server/services/permission";
+import { getScheduleServiceId } from "@dokploy/server/services/schedule";
 import { TRPCError } from "@trpc/server";
 
 type Ctx = Parameters<typeof checkServicePermissionAndAccess>[0];
@@ -13,8 +14,7 @@ const getOwningServiceId = (deployment: DeploymentOwner) => {
 		deployment.applicationId ??
 		deployment.composeId ??
 		deployment.previewDeployment?.applicationId ??
-		schedule?.applicationId ??
-		schedule?.composeId ??
+		(schedule && getScheduleServiceId(schedule)) ??
 		backup?.postgresId ??
 		backup?.mysqlId ??
 		backup?.mariadbId ??

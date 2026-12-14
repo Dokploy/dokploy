@@ -6,6 +6,7 @@ import {
 	updateSSHKeyById,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cloudServer } from "@dokploy/server/db/schema/cloud-server";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
@@ -31,15 +32,17 @@ export const sshRouter = createTRPCRouter({
 		.input(apiCreateSshKey)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createSshKey({
+				const sshKey = await createSshKey({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
 				});
 				await audit(ctx, {
 					action: "create",
 					resourceType: "sshKey",
+					resourceId: sshKey.sshKeyId,
 					resourceName: input.name,
 				});
+				return { ...sshKey, privateKey: "" };
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -58,6 +61,17 @@ export const sshRouter = createTRPCRouter({
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not allowed to delete this SSH key",
+					});
+				}
+
+				const linkedCloudServer = await db.query.cloudServer.findFirst({
+					where: eq(cloudServer.sshKeyId, input.sshKeyId),
+				});
+				if (linkedCloudServer) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"This SSH key is used by a cloud server and cannot be deleted.",
 					});
 				}
 

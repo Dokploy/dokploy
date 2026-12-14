@@ -1457,6 +1457,69 @@
       "when": 1795484082013,
       "tag": "0207_sensitive_action_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1796023094784,
+      "tag": "0208_black_johnny_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1796055664689,
+      "tag": "0209_fine_gideon",
+      "breakpoints": true
+    },
+    {
+      "idx": 210,
+      "version": "7",
+      "when": 1796111724040,
+      "tag": "0210_swarm_log_driver",
+      "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1796225454372,
+      "tag": "0211_backup_encryption",
+      "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1796383171915,
+      "tag": "0212_project_assignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1796399572168,
+      "tag": "0213_org_sign_in_requirement",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797238868152,
+      "tag": "0214_easy_fat_cobra",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797239516090,
+      "tag": "0215_agent_monitoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797240366065,
+      "tag": "0216_azure_devops",
+      "breakpoints": true
     }
   ]
 }

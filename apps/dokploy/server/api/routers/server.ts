@@ -1,14 +1,22 @@
 import {
 	CONNECT_TOKEN_TTL_SECONDS,
+	checkAgentMetricsAccess,
+	deployAgent,
+	findAgentSettings,
 	createConnectToken,
 	createSshKey,
 	defaultCommand,
 	deleteServer,
+	findCloudServerByServerId,
+	findCloudServerIds,
+	findPlanServersByUserId,
 	findServerById,
 	findUserById,
 	generateSSHKey,
 	getAccessibleServerIds,
-	getMetricsOrigin,
+	getAgentContainerMetrics,
+	getAgentHostMetrics,
+	getAgentLatestContainers,
 	getPostHogSessionId,
 	getPublicIpWithFallback,
 	getServicesByServerId,
@@ -20,12 +28,10 @@ import {
 	serverAudit,
 	serverSetup,
 	serverValidate,
-	setupMonitoring,
 	updateServerById,
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
-import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
 import {
 	findMemberByUserId,
 	hasPermission,
@@ -36,7 +42,6 @@ import { TRPCError } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import { and, desc, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
-import { updateServersBasedOnQuantity } from "@/pages/api/stripe/webhook";
 import {
 	createTRPCRouter,
 	protectedProcedure,
@@ -51,24 +56,24 @@ import {
 	apiRemoveServer,
 	apiUpdateServer,
 	apiUpdateServerBuildsConcurrency,
+	apiFindServerAgentConfig,
 	apiUpdateServerMonitoring,
 	applications,
 	compose,
 	mariadb,
 	mongo,
 	mysql,
-	organization,
 	postgres,
 	redis,
 	server,
 } from "@/server/db/schema";
+import { updateServersBasedOnQuantity } from "@/server/routes/stripe/webhook";
 import {
 	canOwnerCreateMoreServers,
 	createServerWithSideEffects,
 	readServerSetupLog,
 } from "@/server/utils/connect-server";
 import { applyDockerCleanupSchedule } from "@/server/utils/docker-cleanup";
-import { canConnectFirstServer } from "@/server/utils/first-server";
 
 // Users without server.read only get what the server pickers render
 const toServerOptions = async (
@@ -139,10 +144,7 @@ export const serverRouter = createTRPCRouter({
 		.input(apiGenerateConnectCommand)
 		.mutation(async ({ ctx, input }) => {
 			const onboarding = IS_CLOUD && input.onboarding;
-			const allowed = onboarding
-				? await canConnectFirstServer(ctx.user.ownerId)
-				: await canOwnerCreateMoreServers(ctx.user.ownerId);
-			if (!allowed) {
+			if (!(await canOwnerCreateMoreServers(ctx.user.ownerId))) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "You cannot create more servers",
@@ -239,7 +241,11 @@ export const serverRouter = createTRPCRouter({
 				});
 			}
 
-			return redactServerSshKey(server);
+			const { agentConfig: _, ...rest } = redactServerSshKey(server);
+			return {
+				...rest,
+				isCloudServer: !!(await findCloudServerByServerId(server.serverId)),
+			};
 		}),
 	getDefaultCommand: withPermission("server", "read")
 		.input(apiFindOneServer)
@@ -285,10 +291,11 @@ export const serverRouter = createTRPCRouter({
 		}),
 	all: withPermission("server", "read").query(async ({ ctx }) => {
 		const accessibleIds = await getAccessibleServerIds(ctx.session);
+		const { agentConfig: _, ...serverColumns } = getTableColumns(server);
 
 		const result = await db
 			.select({
-				...getTableColumns(server),
+				...serverColumns,
 				totalSum: sql<number>`cast(count(${applications.applicationId}) + count(${compose.composeId}) + count(${redis.redisId}) + count(${mariadb.mariadbId}) + count(${mongo.mongoId}) + count(${mysql.mysqlId}) + count(${postgres.postgresId}) as integer)`,
 			})
 			.from(server)
@@ -303,7 +310,12 @@ export const serverRouter = createTRPCRouter({
 			.orderBy(desc(server.createdAt))
 			.groupBy(server.serverId);
 
-		return result.filter((s) => accessibleIds.has(s.serverId));
+		const cloudServerIds = await findCloudServerIds(
+			ctx.session.activeOrganizationId,
+		);
+		return result
+			.filter((s) => accessibleIds.has(s.serverId))
+			.map((s) => ({ ...s, isCloudServer: cloudServerIds.has(s.serverId) }));
 	}),
 	allForPermissions: withPermission("member", "update")
 		.use(async ({ ctx, next }) => {
@@ -329,16 +341,8 @@ export const serverRouter = createTRPCRouter({
 			});
 		}),
 	count: protectedProcedure.query(async ({ ctx }) => {
-		const organizations = await db.query.organization.findMany({
-			where: eq(organization.ownerId, ctx.user.id),
-			with: {
-				servers: true,
-			},
-		});
-
-		const servers = organizations.flatMap((org) => org.servers);
-
-		return servers.length ?? 0;
+		const servers = await findPlanServersByUserId(ctx.user.id);
+		return servers.length;
 	}),
 	withSSHKey: protectedProcedure.query(async ({ ctx }) => {
 		const accessibleIds = await getAccessibleServerIds(ctx.session);
@@ -556,41 +560,29 @@ export const serverRouter = createTRPCRouter({
 					});
 				}
 
-				await updateServerById(input.serverId, {
-					metricsConfig: {
-						server: {
-							type: "Remote",
-							refreshRate: input.metricsConfig.server.refreshRate,
-							retentionDays: input.metricsConfig.server.retentionDays,
-							port: input.metricsConfig.server.port,
-							token: input.metricsConfig.server.token,
-							urlCallback: input.metricsConfig.server.urlCallback,
-							cronJob: input.metricsConfig.server.cronJob,
-							thresholds: {
-								cpu: input.metricsConfig.server.thresholds.cpu,
-								memory: input.metricsConfig.server.thresholds.memory,
-							},
-						},
-						containers: {
-							refreshRate: input.metricsConfig.containers.refreshRate,
-							services: {
-								include: input.metricsConfig.containers.services.include || [],
-								exclude: input.metricsConfig.containers.services.exclude || [],
-							},
-						},
-					},
-				});
-				const currentServer = await setupMonitoring(input.serverId);
+				await deployAgent(input.serverId, input.agentConfig);
 				await audit(ctx, {
 					action: "update",
 					resourceType: "server",
 					resourceId: input.serverId,
 					resourceName: server.name,
 				});
-				return currentServer;
+				return true;
 			} catch (error) {
 				throw error;
 			}
+		}),
+	getAgentSettings: withPermission("server", "create")
+		.input(apiFindServerAgentConfig)
+		.query(async ({ input, ctx }) => {
+			const server = await findServerById(input.serverId);
+			if (server.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "You are not authorized to access this server",
+				});
+			}
+			return findAgentSettings(input.serverId);
 		}),
 	remove: withPermission("server", "delete")
 		.use(requireSensitiveVerification)
@@ -602,6 +594,14 @@ export const serverRouter = createTRPCRouter({
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to delete this server",
+					});
+				}
+
+				if (await findCloudServerByServerId(input.serverId)) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"This server is a Cloud Server. Terminate it from Billing → Cloud Servers.",
 					});
 				}
 
@@ -633,8 +633,9 @@ export const serverRouter = createTRPCRouter({
 					await updateServersBasedOnQuantity(admin.id, admin.serversQuantity);
 				}
 
+				const { agentConfig: _, ...rest } = redactServerSshKey(currentServer);
 				return {
-					...redactServerSshKey(currentServer),
+					...rest,
 					vectorAgentRemovalWarning,
 				};
 			} catch (error) {
@@ -659,6 +660,22 @@ export const serverRouter = createTRPCRouter({
 						message: "Server is inactive",
 					});
 				}
+
+				// Connection settings belong to the droplet; changing them would orphan the server the customer pays for.
+				if (
+					(await findCloudServerByServerId(input.serverId)) &&
+					(input.ipAddress !== server.ipAddress ||
+						input.port !== server.port ||
+						input.username !== server.username ||
+						input.sshKeyId !== server.sshKeyId)
+				) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"The IP, port, username and SSH key of a Cloud Server can't be changed.",
+					});
+				}
+
 				await assertSshKeyInOrganization(
 					input.sshKeyId,
 					ctx.session.activeOrganizationId,
@@ -714,63 +731,42 @@ export const serverRouter = createTRPCRouter({
 			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		};
 	}),
-	getServerMetrics: withPermission("monitoring", "read")
+	getAgentMetrics: withPermission("monitoring", "read")
 		.input(
 			z.object({
-				url: z.string(),
-				token: z.string(),
-				dataPoints: z.string(),
+				serverId: z.string().optional(),
+				range: z.enum(["1h", "12h", "24h", "7d", "30d"]),
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			try {
-				const origin = await getMetricsOrigin(ctx.session, input.url);
-				const url = new URL(`${origin}/metrics`);
-				url.searchParams.append("limit", input.dataPoints);
-				const response = await providerFetch(url.toString(), {
-					headers: {
-						Authorization: `Bearer ${input.token}`,
-					},
-				});
-				if (!response.ok) {
-					throw new Error(
-						`Error ${response.status}: ${response.statusText}. Ensure the container is running and this service is included in the monitoring configuration.`,
-					);
-				}
-
-				const data = await response.json();
-				if (!Array.isArray(data) || data.length === 0) {
-					throw new Error(
-						[
-							"No monitoring data available. This could be because:",
-							"",
-							"1. You don't have setup the monitoring service, you can do in web server section.",
-							"2. If you already have setup the monitoring service, wait a few minutes and refresh the page.",
-						].join("\n"),
-					);
-				}
-				return data as {
-					cpu: string;
-					cpuModel: string;
-					cpuCores: number;
-					cpuPhysicalCores: number;
-					cpuSpeed: number;
-					os: string;
-					distro: string;
-					kernel: string;
-					arch: string;
-					memUsed: string;
-					memUsedGB: string;
-					memTotal: string;
-					uptime: number;
-					diskUsed: string;
-					totalDisk: string;
-					networkIn: string;
-					networkOut: string;
-					timestamp: string;
-				}[];
-			} catch (error) {
-				throw error;
-			}
+			const { serverId } = await checkAgentMetricsAccess(ctx, input);
+			return getAgentHostMetrics(serverId, input.range);
+		}),
+	getAgentLatestContainers: withPermission("monitoring", "read")
+		.input(z.object({ serverId: z.string().optional() }))
+		.query(async ({ input, ctx }) => {
+			const { serverId } = await checkAgentMetricsAccess(ctx, input);
+			return getAgentLatestContainers(serverId);
+		}),
+	getAgentContainerMetrics: withPermission("monitoring", "read")
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
+				appName: z.string().min(1),
+				range: z.enum(["1h", "12h", "24h", "7d", "30d"]),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			const { serverId, serviceAppName } = await checkAgentMetricsAccess(
+				ctx,
+				input,
+			);
+			return getAgentContainerMetrics(
+				serverId,
+				input.appName,
+				input.range,
+				serviceAppName,
+			);
 		}),
 });

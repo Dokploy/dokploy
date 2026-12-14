@@ -11,6 +11,7 @@ import { readValidDirectory } from "@dokploy/server/wss/utils";
 import { Client } from "ssh2";
 import { WebSocketServer } from "ws";
 import { assertDeploymentAccess } from "../api/utils/deployment-access";
+import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import { auditWssConnection } from "./utils";
 
 export const setupDeploymentLogsWebSocketServer = (
@@ -40,6 +41,14 @@ export const setupDeploymentLogsWebSocketServer = (
 		const serverId = url.searchParams.get("serverId");
 		const { user, session } = await validateRequest(req);
 		auditWssConnection(ws, req, { user, session });
+		if (!(await hasPlanOverWss(user, session))) {
+			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
+		if (isSignInBlockedOverWss(session)) {
+			ws.close(4003, "This organization requires a stronger sign-in method");
+			return;
+		}
 
 		// Client may have disconnected during the await; a later close handler would never fire.
 		if (ws.readyState !== ws.OPEN) {

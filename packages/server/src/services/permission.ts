@@ -13,6 +13,8 @@ import {
 	projects,
 	redis,
 } from "@dokploy/server/db/schema";
+import { setServicesAssignedTo } from "@dokploy/server/services/assignment";
+import { SERVICE_TYPES } from "@dokploy/server/services/project-export-import/queries";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -238,6 +240,19 @@ const serviceTables = [
 	[redis, redis.redisId],
 	[libsql, libsql.libsqlId],
 ] as const;
+
+export const findServiceSource = async (serviceId: string) => {
+	for (const [table, idColumn] of serviceTables) {
+		const [row] = await db
+			.select({ appName: table.appName, serverId: table.serverId })
+			.from(table)
+			.where(eq(idColumn, serviceId));
+		if (row) {
+			return row;
+		}
+	}
+	return undefined;
+};
 
 // Callers pass the id of any service type, so the owning table is unknown.
 const findServiceOrganizationId = async (serviceId: string) => {
@@ -530,6 +545,12 @@ export const addNewService = async (ctx: PermissionCtx, serviceId: string) => {
 				eq(member.organizationId, organizationId),
 			),
 		);
+	// Callers don't pass the service type; ids are unique, so only one table matches.
+	await Promise.all(
+		SERVICE_TYPES.map((type) =>
+			setServicesAssignedTo([serviceId], type, userId),
+		),
+	);
 };
 
 export type DomainRestriction = { patterns: string[]; requireHttps: boolean };

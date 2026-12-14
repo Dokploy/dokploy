@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const emitAuditEvent = vi.hoisted(() => vi.fn());
 
 vi.mock("@dokploy/server", async () => ({
-	IS_CLOUD: true,
+	isAuditStreamEnabled: () => true,
 	emitAuditEvent,
 	requestNetworkFields: (await import("@dokploy/server/lib/audit-stream"))
 		.requestNetworkFields,

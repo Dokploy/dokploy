@@ -731,7 +731,15 @@ const removeLastTenDeployments = async (
 			}
 
 			if (command) {
-				await execAsyncRemote(serverId, command);
+				// old logs that can't be removed must not block the new deployment
+				try {
+					await execAsyncRemote(serverId, command);
+				} catch (err) {
+					console.error(
+						`Failed to remove old deployment logs on ${serverId}:`,
+						err,
+					);
+				}
 			}
 		} else {
 			for (const oldDeployment of deploymentsToDelete) {
@@ -1113,7 +1121,12 @@ const deploymentOwnerQuery = {
 	with: {
 		server: { columns: { organizationId: true } },
 		schedule: {
-			columns: { organizationId: true, applicationId: true, composeId: true },
+			columns: {
+				organizationId: true,
+				scheduleType: true,
+				applicationId: true,
+				composeId: true,
+			},
 			with: { server: { columns: { organizationId: true } } },
 		},
 		previewDeployment: { columns: { applicationId: true } },

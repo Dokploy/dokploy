@@ -136,6 +136,7 @@ describe("backup endpoints scope destinations to the active organization", () =>
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
+			backups: [],
 		});
 	});
 
@@ -219,6 +220,7 @@ describe("restore access by role", () => {
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
+			backups: [{ appName: "backup-a1" }],
 		});
 	});
 
@@ -257,5 +259,40 @@ describe("restore access by role", () => {
 		});
 		await drain(stream);
 		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		"dokploy/server1/app/backup-a1-2024.sql.gz",
+		"old-prefix/app/backup-a1-2024.sql.gz",
+		"app/dokploy/server1/2024.sql.gz",
+		"app/backup-deleted-2024.sql.gz",
+	])("restores its own backup from %s", async (backupFile) => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile,
+		});
+		await drain(stream);
+		expect(mocks.restorePostgresBackup).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		"dokploy/server1/other-app/backup-b1-2024.sql.gz",
+		"other-app/app/2024.sql.gz",
+		"app/other-app/backup-b1-2024.sql.gz",
+	])("rejects another service's backup at %s", async (backupFile) => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			destinationId: "dest-a",
+			backupFile,
+		});
+		const logs: string[] = [];
+		for await (const log of stream as AsyncIterable<string>) logs.push(log);
+		expect(logs).toContain(
+			"Error: Backup file does not belong to this service",
+		);
+		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
 	});
 });

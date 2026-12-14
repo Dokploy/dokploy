@@ -13,8 +13,6 @@ import type {
 	telegram,
 } from "@dokploy/server/db/schema";
 import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
-import nodemailer from "nodemailer";
-import { Resend } from "resend";
 
 export const sendEmailNotification = async (
 	connection: typeof email.$inferInsert,
@@ -31,6 +29,7 @@ export const sendEmailNotification = async (
 			fromAddress,
 			toAddresses,
 		} = connection;
+		const { default: nodemailer } = await import("nodemailer");
 		const transporter = nodemailer.createTransport({
 			host: smtpServer,
 			port: smtpPort,
@@ -59,6 +58,7 @@ export const sendResendNotification = async (
 	htmlContent: string,
 ) => {
 	try {
+		const { Resend } = await import("resend");
 		const client = new Resend(connection.apiKey);
 
 		const result = await client.emails.send({
