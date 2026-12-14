@@ -26,7 +26,7 @@ import {
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -129,6 +129,7 @@ export const createDeployment = async (
 		z.infer<typeof apiCreateDeployment>,
 		"deploymentId" | "createdAt" | "status" | "logPath"
 	>,
+	reservedId?: string,
 ) => {
 	const application = await findApplicationById(deployment.applicationId);
 	await removeLastTenDeployments(
@@ -141,7 +142,7 @@ export const createDeployment = async (
 
 		const { LOGS_PATH } = paths(!!serverId);
 		const formattedDateTime = format(new Date(), "yyyy-MM-dd:HH:mm:ss");
-		const fileName = `${application.appName}-${formattedDateTime}.log`;
+		const fileName = `${application.appName}-${formattedDateTime}${reservedId ? `-${reservedId}` : ""}.log`;
 		const logFilePath = path.join(LOGS_PATH, application.appName, fileName);
 
 		if (serverId) {
@@ -161,6 +162,27 @@ export const createDeployment = async (
 			await fsPromises.writeFile(logFilePath, "Initializing deployment\n");
 		}
 
+		if (reservedId) {
+			const [claimed] = await db
+				.update(deployments)
+				.set({
+					logPath: logFilePath,
+					startedAt: new Date().toISOString(),
+					buildServerId: application.buildServerId,
+				})
+				.where(
+					and(
+						eq(deployments.applicationId, deployment.applicationId),
+						eq(deployments.deploymentId, reservedId),
+						eq(deployments.description, deployment.description ?? ""),
+						eq(deployments.status, "running"),
+						isNull(deployments.startedAt),
+					),
+				)
+				.returning();
+			if (!claimed) throw new Error("Image deployment is no longer queued");
+			return claimed;
+		}
 		const deploymentCreate = await db
 			.insert(deployments)
 			.values({
@@ -183,6 +205,7 @@ export const createDeployment = async (
 		}
 		return deploymentCreate[0];
 	} catch (error) {
+		if (reservedId) throw error;
 		await db
 			.insert(deployments)
 			.values({
@@ -708,7 +731,9 @@ const removeLastTenDeployments = async (
 ) => {
 	const deploymentList = await getDeploymentsByType(id, type);
 	if (deploymentList.length > 10) {
-		const deploymentsToDelete = deploymentList.slice(10);
+		const deploymentsToDelete = deploymentList
+			.slice(10)
+			.filter((row) => row.status !== "running");
 		if (serverId) {
 			let command = "";
 			for (const oldDeployment of deploymentsToDelete) {
@@ -1003,10 +1028,10 @@ export const writeDeploymentErrorLog = async (
 	const message = error instanceof Error ? error.message : String(error);
 	let command = "";
 	if (!(error instanceof ExecError)) {
-		command += `echo "${encodeBase64(message)}" | base64 -d >> "${deployment.logPath}";`;
+		command += `echo "${encodeBase64(message)}" | base64 -d >> ${quote([deployment.logPath])};`;
 	}
 
-	command += `echo "\nError occurred ❌, check the logs for details." >> ${deployment.logPath};`;
+	command += `echo "\nError occurred ❌, check the logs for details." >> ${quote([deployment.logPath])};`;
 	try {
 		if (serverId) {
 			await execAsyncRemote(serverId, command);

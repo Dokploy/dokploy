@@ -39,3 +39,44 @@ curl -X POST http://localhost:3000/api/auth/sign-up/email \
 ```
 
 Email links (invitations, password reset) and the GitHub/GitLab/Gitea OAuth callbacks still point at UI pages.
+
+## Deploy a prebuilt image from GitHub Actions
+
+On a self-hosted instance, configure a Docker application and its registry
+credentials once. Give CI access to that service with deployment create and
+read permissions. Use the digest output of the push step (here named `build`).
+
+```yaml
+- name: Deploy and wait for this release
+  timeout-minutes: 20
+  env:
+    API: ${{ vars.DOKPLOY_URL }}/api
+    KEY: ${{ secrets.DOKPLOY_API_KEY }}
+    APP: ${{ vars.DOKPLOY_APPLICATION_ID }}
+    IMAGE: ghcr.io/acme/web:sha-${{ github.sha }}@${{ steps.build.outputs.digest }}
+  run: |
+    body=$(jq -n --arg app "$APP" --arg image "$IMAGE" --arg id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+      '{applicationId:$app,dockerImage:$image,requestId:$id}')
+    id=$(curl -fsS -H "x-api-key: $KEY" --json "$body" "$API/application.deployFromImage" | jq -er .deploymentId)
+    while true; do
+      row=$(curl -fsSG -H "x-api-key: $KEY" --data-urlencode "applicationId=$APP" "$API/deployment.all" \
+        | jq -ec --arg id "$id" '.[] | select(.deploymentId == $id)')
+      case $(jq -r .status <<<"$row") in
+        done) break ;;
+        running) sleep 5 ;;
+        *) jq '{status,errorMessage}' <<<"$row"; exit 1 ;;
+      esac
+    done
+```
+
+The optional `requestId` deduplicates retries per application while the deployment
+is retained. A different image, title or description under that key returns 409.
+Without a key every call creates a deployment. The response contains
+`deploymentId` and `dockerImage`. The record is `running` with a null `startedAt`
+while queued. A Swarm rollback returns `error` with `errorMessage` set to
+`rollback_completed` or `rollback_paused`. Treat a missing record as unknown.
+
+Use the exact configured repository, optionally a tag, and a SHA-256 digest.
+This operation targets replicated services with at least one replica. It pulls
+the image directly, skips build and registry push steps, and leaves the saved
+source unchanged. A subsequent ordinary deploy uses the saved image.

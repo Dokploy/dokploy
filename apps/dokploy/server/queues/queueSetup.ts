@@ -1,4 +1,5 @@
 import { IS_CLOUD } from "@dokploy/server";
+import { finishImageDeployment } from "@dokploy/server/services/image-deployment";
 import {
 	execAsync,
 	execAsyncRemote,
@@ -43,6 +44,17 @@ const createNoopQueue = (): DeploymentQueue => ({
 const createInMemoryQueue = (): DeploymentQueue => {
 	const queue = new InMemoryQueue({
 		resolveConcurrency: resolveBuildsConcurrency,
+		onDiscard(data) {
+			if (data.applicationType === "application" && data.imageDeployment) {
+				void finishImageDeployment(
+					data.imageDeployment.deploymentId,
+					"cancelled",
+					"Removed from deployment queue",
+				).catch((error) =>
+					console.error("Failed to cancel queued image deployment", error),
+				);
+			}
+		},
 	});
 	queue.process(processDeploymentJob);
 

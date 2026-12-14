@@ -20,6 +20,7 @@ import {
 	generateShmMount,
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
+	waitForSwarmServiceConvergence,
 } from "../docker/utils";
 import { sleep } from "../process/execAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
@@ -125,6 +126,7 @@ export const mechanizeDockerContainer = async (
 	withServiceMutation?: (
 		mutate: () => Promise<true>,
 	) => Promise<true | undefined>,
+	expectedImage?: string,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	const {
@@ -242,6 +244,14 @@ export const mechanizeDockerContainer = async (
 		UpdateConfig,
 	};
 
+	if (
+		expectedImage &&
+		(image !== expectedImage || !settings.Mode?.Replicated?.Replicas)
+	) {
+		throw new Error(
+			"Image deployments require a replicated service with at least one replica and the requested image",
+		);
+	}
 	const service = docker.getService(appName);
 	const inspect = await service.inspect().catch((error) => {
 		console.log(error);
@@ -318,26 +328,32 @@ export const mechanizeDockerContainer = async (
 	}
 
 	if (
-		!inspect ||
-		!hadRunningTasks ||
-		settings.Mode?.ReplicatedJob ||
-		settings.Mode?.GlobalJob
+		inspect &&
+		hadRunningTasks &&
+		!settings.Mode?.ReplicatedJob &&
+		!settings.Mode?.GlobalJob
 	) {
-		return;
+		await waitForSwarmServiceUpdate(docker, service, {
+			expectedForceUpdate: forceUpdate,
+			previousVersion: Number(inspect.Version.Index),
+			timeoutMs: getSwarmServiceUpdateTimeoutMs({
+				replicas:
+					settings.Mode?.Replicated?.Replicas ??
+					inspect.ServiceStatus?.DesiredTasks ??
+					1,
+				rollbackConfig: settings.RollbackConfig,
+				updateConfig: settings.UpdateConfig,
+			}),
+		});
 	}
-
-	await waitForSwarmServiceUpdate(docker, service, {
-		expectedForceUpdate: forceUpdate,
-		previousVersion: Number(inspect.Version.Index),
-		timeoutMs: getSwarmServiceUpdateTimeoutMs({
-			replicas:
-				settings.Mode?.Replicated?.Replicas ??
-				inspect.ServiceStatus?.DesiredTasks ??
-				1,
-			rollbackConfig: settings.RollbackConfig,
-			updateConfig: settings.UpdateConfig,
-		}),
-	});
+	if (expectedImage) {
+		// Creation and scaling up from zero have no UpdateStatus. Also verify
+		// running tasks after updates, since an old rollout can report completed.
+		await waitForSwarmServiceConvergence(appName, application.serverId, {
+			expectedImage,
+			expectedForceUpdate: forceUpdate,
+		});
+	}
 };
 
 const getImageName = async (application: ApplicationNested) => {

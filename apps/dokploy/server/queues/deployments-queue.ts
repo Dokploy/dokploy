@@ -9,6 +9,7 @@ import {
 	updateCompose,
 	updatePreviewDeployment,
 } from "@dokploy/server";
+import { finishImageDeployment } from "@dokploy/server/services/image-deployment";
 import type { InMemoryJob } from "./in-memory-queue";
 
 /**
@@ -28,6 +29,7 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 				});
 			} else if (job.data.type === "deploy") {
 				await deployApplication({
+					imageDeployment: job.data.imageDeployment,
 					applicationId: job.data.applicationId,
 					titleLog: job.data.titleLog,
 					descriptionLog: job.data.descriptionLog,
@@ -74,6 +76,17 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 			}
 		}
 	} catch (error) {
+		if (
+			job.data.applicationType === "application" &&
+			job.data.imageDeployment
+		) {
+			await finishImageDeployment(
+				job.data.imageDeployment.deploymentId,
+				"error",
+				"Could not start image deployment",
+			);
+			await updateApplicationStatus(job.data.applicationId, "error");
+		}
 		console.log("Error", error);
 	}
 };

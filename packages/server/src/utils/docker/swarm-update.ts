@@ -42,6 +42,15 @@ type WaitForSwarmServiceUpdateOptions = {
 	nowFn?: () => number;
 };
 
+export class SwarmRollbackError extends Error {
+	constructor(
+		readonly state: string,
+		message: string,
+	) {
+		super(message);
+	}
+}
+
 const failedUpdateStates = new Set([
 	"paused",
 	"rollback_paused",
@@ -186,15 +195,16 @@ export const waitForSwarmServiceUpdate = async (
 
 			if (state === "completed") return;
 			if (state && failedUpdateStates.has(state)) {
-				throw new Error(
-					await getUpdateFailureMessage(
-						docker,
-						service.id,
-						state,
-						inspect.UpdateStatus?.Message,
-						options.expectedForceUpdate,
-					),
+				const message = await getUpdateFailureMessage(
+					docker,
+					service.id,
+					state,
+					inspect.UpdateStatus?.Message,
+					options.expectedForceUpdate,
 				);
+				if (state.startsWith("rollback_"))
+					throw new SwarmRollbackError(state, message);
+				throw new Error(message);
 			}
 		}
 

@@ -1,3 +1,5 @@
+import type { ImageDeployment } from "@dokploy/server/services/image-deployment";
+
 type DeployJob =
 	| {
 			applicationId: string;
@@ -6,6 +8,7 @@ type DeployJob =
 			server?: boolean;
 			type: "deploy" | "redeploy";
 			applicationType: "application";
+			imageDeployment?: ImageDeployment;
 			serverId?: string;
 	  }
 	| {

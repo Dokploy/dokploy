@@ -30,7 +30,10 @@ import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
 import { createTraefikConfig } from "@dokploy/server/utils/traefik/application";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
+import { assertPinnedImage } from "../utils/docker/pinned-image";
+import { SwarmRollbackError } from "../utils/docker/swarm-update";
 import { getDokployUrl } from "./admin";
 import {
 	createDeployment,
@@ -46,6 +49,7 @@ import {
 	issueCommentExists,
 	updateIssueComment,
 } from "./github";
+import type { ImageDeployment } from "./image-deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import {
 	findPreviewDeploymentById,
@@ -178,14 +182,30 @@ export const updateApplicationStatus = async (
 
 export const deployApplication = async ({
 	applicationId,
+	imageDeployment,
 	titleLog = "Manual deployment",
 	descriptionLog = "",
 }: {
 	applicationId: string;
 	titleLog: string;
 	descriptionLog: string;
+	imageDeployment?: ImageDeployment;
 }) => {
-	const application = await findApplicationById(applicationId);
+	const configured = await findApplicationById(applicationId);
+	if (imageDeployment) {
+		assertPinnedImage(configured, imageDeployment.dockerImage);
+		if (
+			configured.environment.project.organizationId !==
+				imageDeployment.organizationId ||
+			configured.environmentId !== imageDeployment.environmentId ||
+			configured.serverId !== imageDeployment.serverId
+		) {
+			throw new Error("Application moved after the deployment was queued");
+		}
+	}
+	const application = imageDeployment
+		? { ...configured, dockerImage: imageDeployment.dockerImage }
+		: configured;
 	const serverId = application.buildServerId || application.serverId;
 	const applicationEntity = {
 		...application,
@@ -193,11 +213,14 @@ export const deployApplication = async ({
 	};
 
 	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
-	const deployment = await createDeployment({
-		applicationId: applicationId,
-		title: titleLog,
-		description: descriptionLog,
-	});
+	const deployment = await createDeployment(
+		{
+			applicationId: applicationId,
+			title: titleLog,
+			description: descriptionLog,
+		},
+		imageDeployment?.deploymentId,
+	);
 
 	try {
 		let command = "set -e;";
@@ -223,16 +246,26 @@ export const deployApplication = async ({
 			});
 		}
 
-		command += await getBuildCommand(application);
+		// A pinned release pulls directly from the configured Docker source.
+		// Never retag or push the supplied reference through a build registry.
+		if (!imageDeployment) command += await getBuildCommand(application);
 
-		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
+		const commandWithLog = `(${command}) >> ${quote([deployment.logPath])} 2>&1`;
 		if (serverId) {
 			await execAsyncRemote(serverId, commandWithLog);
 		} else {
 			await execAsync(commandWithLog);
 		}
 
-		await mechanizeDockerContainer(application);
+		if (imageDeployment) {
+			await mechanizeDockerContainer(
+				application,
+				undefined,
+				imageDeployment.dockerImage,
+			);
+		} else {
+			await mechanizeDockerContainer(application);
+		}
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -252,6 +285,11 @@ export const deployApplication = async ({
 			serverId,
 		);
 		await writeDeploymentErrorLog(deployment, serverId, error);
+		if (imageDeployment && error instanceof SwarmRollbackError) {
+			await updateDeployment(deployment.deploymentId, {
+				errorMessage: error.state,
+			});
+		}
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
 

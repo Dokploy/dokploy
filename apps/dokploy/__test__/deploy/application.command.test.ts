@@ -16,9 +16,6 @@ vi.mock("@dokploy/server/db", () => {
 			returning: vi.fn().mockResolvedValue([{}] as any),
 			from: vi.fn(() => chain),
 			innerJoin: vi.fn(() => chain),
-			then: (resolve: (v: any) => void) => {
-				resolve([]);
-			},
 		} as any;
 		return chain;
 	};
@@ -61,6 +58,7 @@ vi.mock("@dokploy/server/services/admin", () => ({
 
 vi.mock("@dokploy/server/services/deployment", () => ({
 	createDeployment: vi.fn(),
+	writeDeploymentErrorLog: vi.fn(),
 	updateDeploymentStatus: vi.fn(),
 	updateDeployment: vi.fn(),
 }));
@@ -178,6 +176,82 @@ describe("deployApplication - Command Generation Tests", () => {
 		vi.mocked(deploymentService.updateDeployment).mockResolvedValue({} as any);
 	});
 
+	const imageDeployment = {
+		deploymentId: "deployment-id",
+		dockerImage: "team/app:sha-abc@sha256:" + "a".repeat(64),
+		organizationId: "org-id",
+		environmentId: "env-id",
+		serverId: null,
+	};
+	const request = {
+		applicationId: "test-app-id",
+		titleLog: "CI",
+		descriptionLog: "",
+		imageDeployment,
+	};
+	it("uses the queued digest for pull and Swarm without mutating the Docker source", async () => {
+		const configured = createMockApplication({
+			sourceType: "docker",
+			dockerImage: "team/app:newer",
+		});
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			configured as never,
+		);
+		await deployApplication(request);
+		expect(execProcess.execAsync).toHaveBeenCalledWith(
+			expect.stringContaining("a".repeat(64)),
+		);
+		expect(builders.mechanizeDockerContainer).toHaveBeenCalledWith(
+			expect.objectContaining({ dockerImage: imageDeployment.dockerImage }),
+			undefined,
+			imageDeployment.dockerImage,
+		);
+		expect(configured).toHaveProperty("dockerImage", "team/app:newer");
+		expect(deploymentService.createDeployment).toHaveBeenCalledWith(
+			expect.anything(),
+			imageDeployment.deploymentId,
+		);
+	});
+	it.each([
+		{ sourceType: "git" },
+		{ dockerImage: "other/app:latest" },
+		{ environmentId: "other" },
+		{ serverId: "other" },
+	])("rejects changed target %o before pulling", async (change) => {
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			createMockApplication({
+				sourceType: "docker",
+				dockerImage: "team/app:old",
+				...change,
+			}) as never,
+		);
+		await expect(deployApplication(request)).rejects.toThrow();
+		expect(execProcess.execAsync).not.toHaveBeenCalled();
+		expect(builders.mechanizeDockerContainer).not.toHaveBeenCalled();
+	});
+	it("records a Swarm rollback on the specific deployment", async () => {
+		const { SwarmRollbackError } = await import(
+			"@dokploy/server/utils/docker/swarm-update"
+		);
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			createMockApplication({
+				sourceType: "docker",
+				dockerImage: "team/app:old",
+			}) as never,
+		);
+		vi.mocked(builders.mechanizeDockerContainer).mockRejectedValueOnce(
+			new SwarmRollbackError("rollback_completed", "rolled back"),
+		);
+		await expect(deployApplication(request)).rejects.toThrow("rolled back");
+		expect(deploymentService.updateDeployment).toHaveBeenCalledWith(
+			"deployment-id",
+			{ errorMessage: "rollback_completed" },
+		);
+		expect(deploymentService.updateDeploymentStatus).toHaveBeenCalledWith(
+			"deployment-id",
+			"error",
+		);
+	});
 	it("should generate correct git clone command for astro example", async () => {
 		const app = createMockApplication();
 		const command = await cloneGitRepository(app);
