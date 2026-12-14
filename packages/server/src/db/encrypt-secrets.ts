@@ -66,7 +66,6 @@ const decodeJson = (value: unknown) =>
 		? JSON.parse(decryptValue(value[ENCRYPTED_JSON_KEY] as string))
 		: value;
 
-// Returns the value to store, or null when the row is already up to date.
 const reencode = (target: EncryptedColumn, raw: unknown): unknown => {
 	if (target.kind === "json") {
 		if (raw === null) return null;
@@ -113,8 +112,7 @@ const pendingFilter = (target: EncryptedColumn, decrypt: boolean) => {
 	if (decrypt) {
 		return sql`${column} LIKE 'enc:%'`;
 	}
-	// Every row is checked, not only plaintext ones: a value under a fallback
-	// key (legacy secret, restored backup) must move to the current key.
+	// Not only plaintext: values under a fallback key must move to the current one.
 	return sql`${column} IS NOT NULL AND ${column} <> ''`;
 };
 
@@ -136,8 +134,7 @@ const processColumn = async (
 	const pk = sql.identifier(target.primaryKey);
 	const isJson = target.kind === "json";
 	const cast = isJson ? sql`::jsonb` : sql``;
-	// jsonb is read and compared as text so a value that does not round-trip
-	// through JSON.parse exactly still matches the row it came from.
+	// Compared as text: jsonb values may not round-trip through JSON.parse.
 	const asText = isJson ? sql`::text` : sql``;
 	const result = {
 		table: target.table,
@@ -175,8 +172,7 @@ const processColumn = async (
 		}
 		await db.transaction(async (tx) => {
 			for (const update of updates) {
-				// Only overwrite the value that was read, so a concurrent write
-				// (or another instance running this) is never clobbered.
+				// Conditional so concurrent writes or instances are never clobbered.
 				const updated = rowsOf(
 					await tx.execute(
 						sql`UPDATE ${table} SET ${column} = ${update.next}${cast} WHERE ${pk} = ${update.id} AND ${column}${asText} = ${update.old} RETURNING ${pk}`,
@@ -189,11 +185,6 @@ const processColumn = async (
 	return result;
 };
 
-/**
- * Encrypts every encrypted column's plaintext rows and re-encrypts rows written
- * with an older scheme. Safe to run repeatedly: rows already in the current
- * format are skipped. With decrypt, writes plaintext back (before a downgrade).
- */
 export const encryptStoredSecrets = async (
 	db: Executor,
 	{ decrypt = false, dryRun = false } = {},

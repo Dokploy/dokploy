@@ -1,14 +1,4 @@
-/**
- * Encrypts every sensitive column that is still plaintext and re-encrypts
- * values written with an older encryption scheme. It also runs on every start
- * (migration.ts); running it again only finds what is still pending.
- *
- * Usage:
- *   pnpm encrypt-secrets             encrypt what is pending
- *   pnpm encrypt-secrets --dry-run   only count what is pending
- *   pnpm encrypt-secrets --decrypt   write plaintext back, before downgrading
- *                                    to a version without this encryption
- */
+// Usage: pnpm encrypt-secrets [--dry-run | --decrypt]
 import { dbUrl } from "@dokploy/server/db";
 import { encryptStoredSecrets } from "@dokploy/server/db/encrypt-secrets";
 import { drizzle } from "drizzle-orm/postgres-js";

@@ -837,8 +837,7 @@ const installRailpack = () => `
 	fi
 `;
 
-// Adds PQ ahead of the algorithms in effect now, so admin and crypto-policy
-// restrictions stay; "^" would prepend to OpenSSH's built-in list instead.
+// Prepends to the effective list, not "^", so admin restrictions stay.
 export const enablePostQuantumSshKex = () => `
 	SSHD=$(command -v sshd || echo /usr/sbin/sshd)
 	KEX_DROPIN=/etc/ssh/sshd_config.d/00-dokploy-kex.conf

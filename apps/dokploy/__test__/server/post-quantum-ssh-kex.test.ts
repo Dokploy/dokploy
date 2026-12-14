@@ -10,8 +10,7 @@ const sntrup761 = requireFromSsh2("./protocol/crypto/sntrup761.js");
 const { mlkem768Supported } = requireFromSsh2("./protocol/crypto/pq-kem.js");
 const { DEFAULT_KEX } = requireFromSsh2("./protocol/constants.js");
 
-// Same byte stream the C harness fed to OpenSSH's randombytes() when it
-// produced fixtures/sntrup761-vectors.txt: SHA-512(seed || be32(block)).
+// Matches the randombytes() of the C harness that produced the fixtures.
 const deterministicStream = (seed: string) => {
 	let counter = 0;
 	let block = Buffer.alloc(0);

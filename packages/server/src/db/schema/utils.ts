@@ -14,9 +14,7 @@ const decryptOrPassThrough = (value: string) => {
 	try {
 		return decryptValue(value);
 	} catch {
-		// Fail open so a key mismatch (e.g. restoring a backup under a
-		// different BETTER_AUTH_SECRET) degrades to showing ciphertext
-		// instead of breaking every query that touches the row.
+		// Fail open: a key mismatch must not break every query on the row.
 		console.error(
 			"Failed to decrypt an encrypted column; returning the raw value. This usually means BETTER_AUTH_SECRET changed after the value was encrypted.",
 		);
@@ -33,9 +31,7 @@ const encryptedColumns = new WeakMap<object, EncryptedColumnKind>();
 export const getEncryptedColumnKind = (column: object) =>
 	encryptedColumns.get(column);
 
-// Wraps a plain text/jsonb builder instead of using customType so drizzle-zod
-// and the inferred types still see a string/json column, and the SQL type in
-// the migrations stays the same.
+// Not customType, so drizzle-zod and inferred types keep the string/json type.
 const withEncryption = <B extends object>(
 	builder: B,
 	kind: EncryptedColumnKind,
@@ -55,10 +51,7 @@ const withEncryption = <B extends object>(
 	return builder;
 };
 
-/**
- * Text column encrypted at rest. Unlike encryptedText, it keeps drizzle-zod's
- * string type and encrypt-secrets backfills it, re-encrypting old rows on start.
- */
+// Unlike encryptedText, keeps the zod string type and is backfilled on start.
 export const secretText = <TName extends string>(name: TName) =>
 	withEncryption(
 		text(name),
@@ -85,11 +78,7 @@ export const isEncryptedJsonWrapper = (
 	return typeof inner === "string" && isEncrypted(inner);
 };
 
-/**
- * jsonb column stored as {"$enc": "<ciphertext of the JSON>"}. Keeping the jsonb
- * type means no column migration. Fields in lookupKeys are also stored next to
- * it with deterministic encryption, so SQL can still match them.
- */
+// Stored as {"$enc": ciphertext}; lookupKeys stay matchable next to it.
 export const secretJson =
 	<T>({ lookupKeys = [] }: { lookupKeys?: string[] } = {}) =>
 	<TName extends string>(name: TName) =>

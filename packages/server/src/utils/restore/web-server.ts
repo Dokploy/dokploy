@@ -139,8 +139,7 @@ export const restoreWebServerBackup = async (
 				`docker exec ${postgresContainerId} rm /tmp/database.sql`,
 			);
 
-			// Lookups (deploy webhooks, agent tokens) match by ciphertext, so
-			// plaintext or foreign-key rows from the backup must be re-encoded now.
+			// Lookup columns match by ciphertext, so the backup's rows must be re-encoded.
 			emit("Encrypting stored secrets...");
 			resetRestoredKeys();
 			const failedColumns = (await encryptStoredSecrets(db))

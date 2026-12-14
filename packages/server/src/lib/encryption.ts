@@ -81,9 +81,7 @@ interface EncryptionScheme {
 	usesPrimaryKey(payload: string): boolean;
 }
 
-// Deterministic mode derives the IV from the value, so equal inputs give equal
-// ciphertexts and a column can still be looked up with eq(). Only for random
-// tokens: it reveals which rows share a value.
+// Equal inputs give equal ciphertexts so eq() works; only for random tokens.
 const deterministicIvKey = createHmac("sha256", primaryKey)
 	.update("dokploy:db-encryption:v1:deterministic-iv")
 	.digest();
@@ -142,9 +140,7 @@ const aes256GcmV1: EncryptionScheme = {
 	usesPrimaryKey: (encoded) => aes256GcmDecrypt(encoded, primaryKey) !== null,
 };
 
-// Every stored value is tagged "enc:<scheme>:". To switch algorithms, add a
-// scheme and point CURRENT_SCHEME at it: new writes use it, old values still
-// decrypt, and `encrypt-secrets` re-encrypts them on the next start.
+// To switch algorithms, add a scheme and point CURRENT_SCHEME at it.
 const SCHEMES: Record<string, EncryptionScheme> = { v1: aes256GcmV1 };
 const CURRENT_SCHEME = "v1";
 
@@ -153,8 +149,7 @@ const ENCRYPTED_PATTERN = /^enc:(v\d+):/;
 
 export const isEncrypted = (value: string) => ENCRYPTED_PATTERN.test(value);
 
-// Current scheme and current key: values left under a fallback key (legacy,
-// auth-secret or restored) need re-encrypting before that key goes away.
+// Values under a fallback key need re-encrypting before that key goes away.
 export const isCurrentlyEncrypted = (value: string) =>
 	value.startsWith(CURRENT_ENCRYPTION_PREFIX) &&
 	(SCHEMES[CURRENT_SCHEME] as EncryptionScheme).usesPrimaryKey(
@@ -169,9 +164,7 @@ const encryptWithCurrentScheme = (value: string, deterministic: boolean) => {
 export const encryptValue = (value: string): string =>
 	!value || isEncrypted(value) ? value : encryptWithCurrentScheme(value, false);
 
-// Always encrypts, even input that looks like ciphertext: lookup values come
-// from requests, and passing "enc:..." through would let a leaked ciphertext
-// match its row as if it were the token.
+// Never passes "enc:..." through, or a leaked ciphertext would match as the token.
 export const encryptDeterministic = (value: string): string =>
 	value ? encryptWithCurrentScheme(value, true) : value;
 
