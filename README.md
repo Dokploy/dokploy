@@ -24,7 +24,7 @@ Dokploy is a free, self-hostable Platform as a Service (PaaS) that simplifies th
 On top of upstream Dokploy, this fork adds:
 
 - **Multi-arch custom builds**: Every push to `canary` builds and publishes a Docker image for both `linux/amd64` and `linux/arm64` to [`ghcr.io/umarsidiki/dokploy-custom`](https://github.com/UmarSidiki/dokploy/pkgs/container/dokploy-custom), tagged `latest`, `<base>-fork.<run>`, and `sha-<sha>`.
-- **Self-updating panel image**: The panel can update itself from this fork's image instead of the upstream one. Setting the `DOKPLOY_IMAGE` environment variable (see [Getting Started](#-getting-started)) makes the built-in update check and updater pull new versions of `ghcr.io/umarsidiki/dokploy-custom`, so the panel stays on the fork build across updates.
+- **Self-updating panel image**: Fork images check GHCR for updates and deploy the exact manifest they checked. The default channel is `latest`. Set `DOKPLOY_UPDATE_TAG` to an existing version tag to pin the panel to that build.
 - **Version-stamped images**: Each build stamps its fork version into the image, and that version is shown in the panel's update check, so you can always see exactly which fork build you are running.
 - **Monitoring on self-hosted servers**: The monitoring tab and modal are available for remote servers on self-hosted installs, not only on Dokploy Cloud.
 
@@ -64,19 +64,32 @@ Dokploy includes multiple features to make your life easier.
 
 ## 🚀 Getting Started
 
-To install this fork on a VPS, first run the standard Dokploy installer, which sets up Docker Swarm, Traefik, and the Dokploy service:
+For a new VPS, follow the [Dokploy installation guide](https://docs.dokploy.com/docs/core/installation) to set up Docker Swarm, Traefik, and the Dokploy service. For an existing install, back up the Dokploy database and configuration before switching images.
+
+On the Swarm manager, choose a tested version from the [fork's container package](https://github.com/UmarSidiki/dokploy/pkgs/container/dokploy-custom). Replace `YOUR_TESTED_TAG` below with that tag.
 
 ```bash
-curl -sSL https://dokploy.com/install.sh | bash
+docker service update \
+  --image ghcr.io/umarsidiki/dokploy-custom:YOUR_TESTED_TAG \
+  --env-add DOKPLOY_IMAGE=ghcr.io/umarsidiki/dokploy-custom \
+  --env-add DOKPLOY_UPDATE_TAG=YOUR_TESTED_TAG \
+  --update-failure-action rollback \
+  --update-monitor 4m \
+  dokploy
 ```
 
-Then switch the running panel to this fork's image:
+The panel displays the upstream version with a `-fork.<run>` suffix. To follow new builds from `canary`, set `DOKPLOY_UPDATE_TAG=latest`. For production, keep a tested version pinned and validate releases on a staging copy before promoting them.
+
+### Recovering after an update
+
+Check the failed task and startup logs on the Swarm manager.
 
 ```bash
-docker service update --image ghcr.io/umarsidiki/dokploy-custom:latest --env-add DOKPLOY_IMAGE=ghcr.io/umarsidiki/dokploy-custom dokploy
+docker service ps --no-trunc dokploy
+docker service logs --tail 100 dokploy
 ```
 
-The second command replaces the panel container image with the fork build and sets `DOKPLOY_IMAGE`, so future updates from inside the panel keep pulling this fork's image instead of reverting to the upstream one. That's it — open your server's IP/domain and finish the setup in the panel as usual.
+If the previous service spec was working and the update did not apply incompatible database migrations, run `docker service rollback dokploy`. Swarm restores the previous service spec. Database changes require a compatible image or recovery from a matching backup. Verify the panel is reachable before attempting another update.
 
 For detailed documentation, visit the upstream docs at [docs.dokploy.com](https://docs.dokploy.com).
 

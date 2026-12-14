@@ -22,6 +22,7 @@ export interface IUpdateData {
 	updateAvailable: boolean;
 	/** Docker tag to pull when it differs from `latestVersion` (custom images). */
 	imageTag?: string;
+	imageDigest?: string;
 }
 
 export const DEFAULT_UPDATE_DATA: IUpdateData = {
@@ -31,7 +32,9 @@ export const DEFAULT_UPDATE_DATA: IUpdateData = {
 
 /** Returns current Dokploy docker image tag or `latest` by default. */
 export const getDokployImageTag = () => {
-	return process.env.RELEASE_TAG || "latest";
+	return process.env.DOKPLOY_IMAGE
+		? process.env.DOKPLOY_UPDATE_TAG || "latest"
+		: process.env.RELEASE_TAG || "latest";
 };
 
 /**
@@ -96,7 +99,7 @@ const getGhcrImageInfo = async (
 	tag: string,
 ): Promise<GhcrImageInfo | null> => {
 	const parsed = parseImageRepository(image);
-	if (!parsed || parsed.host !== "ghcr.io") {
+	if (parsed?.host !== "ghcr.io") {
 		return null;
 	}
 
@@ -124,7 +127,7 @@ const getGhcrImageInfo = async (
 		return null;
 	}
 	const digest = headResponse.headers.get("docker-content-digest");
-	if (!digest) {
+	if (!digest || !/^sha256:[a-f0-9]{64}$/.test(digest)) {
 		return null;
 	}
 
@@ -132,7 +135,7 @@ const getGhcrImageInfo = async (
 	let version: string | null = null;
 	try {
 		const index = (await (
-			await fetch(manifestUrl(tag), { headers })
+			await fetch(manifestUrl(digest), { headers })
 		).json()) as {
 			manifests?: {
 				digest: string;
@@ -186,6 +189,7 @@ export const getUpdateData = async (
 				latestVersion: remote.version ?? currentImageTag,
 				updateAvailable: currentDigest !== remote.digest,
 				imageTag: currentImageTag,
+				imageDigest: remote.digest,
 			};
 		}
 
@@ -426,7 +430,7 @@ export const reloadDockerResource = async (
 	const resourceType = await getDockerResourceType(resourceName, serverId);
 	let command = "";
 	if (resourceType === "service") {
-		if (resourceName === "dokploy") {
+		if (resourceName === "dokploy" && !process.env.DOKPLOY_IMAGE) {
 			const currentImageTag = getDokployImageTag();
 			let imageTag = version;
 			if (currentImageTag === "canary" || currentImageTag === "feature") {

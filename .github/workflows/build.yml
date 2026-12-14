@@ -129,14 +129,11 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          docker buildx imagetools create -t ${IMAGE_NAME}:latest \
-            ${IMAGE_NAME}:latest-amd64 \
-            ${IMAGE_NAME}:latest-arm64
+          docker buildx imagetools create \
+            -t "${IMAGE_NAME}:${VERSION}" \
+            -t "${IMAGE_NAME}:sha-${GITHUB_SHA}" \
+            "${IMAGE_NAME}:sha-${GITHUB_SHA}-amd64" \
+            "${IMAGE_NAME}:sha-${GITHUB_SHA}-arm64"
 
-          docker buildx imagetools create -t ${IMAGE_NAME}:${VERSION} \
-            ${IMAGE_NAME}:latest-amd64 \
-            ${IMAGE_NAME}:latest-arm64
-
-          docker buildx imagetools create -t ${IMAGE_NAME}:sha-${GITHUB_SHA} \
-            ${IMAGE_NAME}:sha-${GITHUB_SHA}-amd64 \
-            ${IMAGE_NAME}:sha-${GITHUB_SHA}-arm64
+          docker buildx imagetools create -t "${IMAGE_NAME}:latest" \
+            "${IMAGE_NAME}:${VERSION}"

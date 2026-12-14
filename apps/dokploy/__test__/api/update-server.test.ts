@@ -150,11 +150,13 @@ describe("settings.updateServer", () => {
 
 	it("keeps the panel on DOKPLOY_IMAGE instead of replacing it with upstream", async () => {
 		process.env.DOKPLOY_IMAGE = "ghcr.io/umarsidiki/dokploy-custom";
+		const digest = `sha256:${"a".repeat(64)}`;
 		mockGetDockerResourceType.mockResolvedValue("service");
 		mockGetUpdateData.mockResolvedValue({
 			latestVersion: "v9.9.9-fork.4",
 			updateAvailable: true,
 			imageTag: "latest",
+			imageDigest: digest,
 		});
 		mockSpawnAsync.mockResolvedValue({ stdout: "", stderr: null });
 
@@ -166,7 +168,9 @@ describe("settings.updateServer", () => {
 				expect.arrayContaining([
 					"service",
 					"update",
-					"ghcr.io/umarsidiki/dokploy-custom:latest",
+					"--update-failure-action",
+					"rollback",
+					`ghcr.io/umarsidiki/dokploy-custom:latest@${digest}`,
 				]),
 			);
 			expect(mockSpawnAsync).not.toHaveBeenCalledWith(
