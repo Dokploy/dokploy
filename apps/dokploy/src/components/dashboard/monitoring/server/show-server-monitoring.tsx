@@ -34,6 +34,7 @@ import {
 	MetricChart,
 	seriesColor,
 } from "./metric-chart";
+import { ShowProjectUsage } from "./show-project-usage";
 import { ShowServerContainers } from "./show-server-containers";
 
 const RANGES = {
@@ -433,6 +434,7 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 							]}
 						/>
 					</div>
+					<ShowProjectUsage containers={latest?.containers ?? []} />
 					<ShowServerContainers
 						serverId={serverId}
 						containers={latest?.containers ?? []}
