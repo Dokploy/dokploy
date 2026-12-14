@@ -265,6 +265,7 @@ function Mongo() {
 											<div className="pt-2.5">
 												<div className="flex flex-col gap-4 border rounded-lg p-6">
 													<ContainerMonitoring
+														serviceId={mongoId}
 														appName={data?.appName || ""}
 														serverId={data?.serverId || undefined}
 													/>

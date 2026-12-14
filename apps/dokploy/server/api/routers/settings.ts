@@ -127,7 +127,7 @@ const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
 export const settingsRouter = createTRPCRouter({
-	getWebServerSettings: protectedProcedure.query(async ({ ctx }) => {
+	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
 			return null;
 		}
@@ -135,14 +135,8 @@ export const settingsRouter = createTRPCRouter({
 		if (!current) {
 			return current;
 		}
-		const { sshPrivateKey: _, ...settings } = current;
-		if (ctx.user.role === "owner" || ctx.user.role === "admin") {
-			return settings;
-		}
-		return {
-			...settings,
-			agentConfig: { ...settings.agentConfig, token: "" },
-		};
+		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
+		return settings;
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {

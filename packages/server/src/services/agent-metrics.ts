@@ -173,13 +173,16 @@ const bySource = (serverId: string | null) =>
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-const average = <T extends Record<string, unknown>>(items: T[]): T => {
+const average = <T extends Record<string, unknown>>(
+	items: T[],
+	count = items.length,
+): T => {
 	const result: Record<string, unknown> = { ...items[items.length - 1] };
 	for (const [key, value] of Object.entries(result)) {
 		if (typeof value === "number") {
 			result[key] = round(
 				items.reduce((sum, item) => sum + ((item[key] as number) ?? 0), 0) /
-					items.length,
+					count,
 			);
 		} else if (Array.isArray(value) && typeof value[0] === "number") {
 			result[key] = value.map((_, i) =>
@@ -187,7 +190,7 @@ const average = <T extends Record<string, unknown>>(items: T[]): T => {
 					items.reduce(
 						(sum, item) => sum + ((item[key] as number[])?.[i] ?? 0),
 						0,
-					) / items.length,
+					) / count,
 				),
 			);
 		}
@@ -205,9 +208,13 @@ const averageContainers = (rows: AgentContainerMetrics[][]) => {
 			]);
 		}
 	}
-	return [...byName.values()].map((samples) => average(samples));
+	// A container missing from a report used nothing then; otherwise a task
+	// replaced mid-window counts twice in the service total.
+	return [...byName.values()].map((samples) => average(samples, rows.length));
 };
 
+// Buckets are filled from the last rollup onward rather than only the newest
+// window, so reports the agent buffered during an outage still get rolled up.
 const rollupSource = async (serverId: string | null, now: Date) => {
 	for (const { from, to, window } of ROLLUPS) {
 		const [last] = await db
@@ -216,7 +223,6 @@ const rollupSource = async (serverId: string | null, now: Date) => {
 			.where(and(bySource(serverId), eq(agentMetrics.type, to)))
 			.orderBy(desc(agentMetrics.createdAt))
 			.limit(1);
-		if (last && now.getTime() - last.createdAt.getTime() < window) continue;
 
 		const rows = await db
 			.select()
@@ -225,20 +231,33 @@ const rollupSource = async (serverId: string | null, now: Date) => {
 				and(
 					bySource(serverId),
 					eq(agentMetrics.type, from),
-					gte(agentMetrics.createdAt, new Date(now.getTime() - window)),
+					last ? gte(agentMetrics.createdAt, last.createdAt) : undefined,
 				),
 			)
 			.orderBy(asc(agentMetrics.createdAt));
 		if (rows.length === 0) continue;
 
-		await db.insert(agentMetrics).values({
-			serverId,
-			type: to,
-			info: rows[rows.length - 1]!.info,
-			host: average(rows.map((row) => row.host)),
-			containers: averageContainers(rows.map((row) => row.containers)),
-			createdAt: now,
-		});
+		const start = (last?.createdAt ?? rows[0]!.createdAt).getTime();
+		const buckets = new Map<number, typeof rows>();
+		for (const row of rows) {
+			const end =
+				start +
+				(Math.floor((row.createdAt.getTime() - start) / window) + 1) * window;
+			if (end > now.getTime()) break;
+			buckets.set(end, [...(buckets.get(end) ?? []), row]);
+		}
+		if (buckets.size === 0) continue;
+
+		await db.insert(agentMetrics).values(
+			[...buckets].map(([end, bucket]) => ({
+				serverId,
+				type: to,
+				info: bucket[bucket.length - 1]!.info,
+				host: average(bucket.map((row) => row.host)),
+				containers: averageContainers(bucket.map((row) => row.containers)),
+				createdAt: new Date(end),
+			})),
+		);
 	}
 };
 
@@ -390,10 +409,19 @@ const matchesApp = (container: AgentContainerMetrics, appName: string) =>
 	container.service === appName ||
 	(!!container.service && appName.startsWith(`${container.service}.`));
 
+const belongsToService = (
+	container: AgentContainerMetrics,
+	serviceAppName: string,
+) =>
+	container.service === serviceAppName ||
+	container.project === serviceAppName ||
+	!!container.service?.startsWith(`${serviceAppName}_`);
+
 export const getAgentContainerMetrics = async (
 	serverId: string | null,
 	appName: string,
 	range: AgentMetricRange,
+	serviceAppName?: string,
 ) => {
 	const rows = await db.query.agentMetrics.findMany({
 		columns: { createdAt: true, containers: true },
@@ -401,7 +429,11 @@ export const getAgentContainerMetrics = async (
 		orderBy: asc(agentMetrics.createdAt),
 	});
 	const points = rows.flatMap((row) => {
-		const matching = row.containers.filter((c) => matchesApp(c, appName));
+		const matching = row.containers.filter(
+			(c) =>
+				matchesApp(c, appName) &&
+				(!serviceAppName || belongsToService(c, serviceAppName)),
+		);
 		if (matching.length === 0) return [];
 		const total = (key: keyof AgentContainerMetrics) =>
 			round(matching.reduce((sum, c) => sum + ((c[key] as number) ?? 0), 0));

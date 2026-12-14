@@ -32,6 +32,7 @@ const getAgentServiceSpec = (config: AgentConfig): CreateServiceOptions => ({
 	TaskTemplate: {
 		ContainerSpec: {
 			Image: getAgentImage(),
+			Hostname: "{{.Node.Hostname}}",
 			Env: [
 				`DOKPLOY_URL=${config.url}`,
 				`TOKEN=${config.token}`,

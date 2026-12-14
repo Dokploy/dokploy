@@ -332,6 +332,7 @@ function Service() {
 												<div className="flex flex-col border rounded-lg ">
 													<ComposeMonitoring
 														serverId={data?.serverId || undefined}
+														serviceId={composeId}
 														appName={data?.appName || ""}
 														appType={data?.composeType || "docker-compose"}
 													/>

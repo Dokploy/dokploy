@@ -65,10 +65,11 @@ interface ContainerMetric {
 
 interface Props {
 	appName: string;
+	serviceId?: string;
 	serverId?: string;
 }
 
-export const ContainerMonitoring = ({ appName, serverId }: Props) => {
+export const ContainerMonitoring = ({ appName, serviceId, serverId }: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 
 	const {
@@ -76,7 +77,7 @@ export const ContainerMonitoring = ({ appName, serverId }: Props) => {
 		isLoading,
 		error: queryError,
 	} = api.server.getAgentContainerMetrics.useQuery(
-		{ serverId, appName, range },
+		{ serverId, serviceId, appName, range },
 		{ refetchInterval: 60_000, enabled: !!appName },
 	);
 

@@ -26,12 +26,14 @@ import { ContainerMonitoring } from "./show-container-monitoring";
 
 interface Props {
 	appName: string;
+	serviceId: string;
 	serverId?: string;
 	appType: "stack" | "docker-compose";
 }
 
 export const ComposeMonitoring = ({
 	appName,
+	serviceId,
 	appType = "stack",
 	serverId,
 }: Props) => {
@@ -125,6 +127,7 @@ export const ComposeMonitoring = ({
 					<div className="flex flex-col gap-4">
 						<ContainerMonitoring
 							appName={containerAppName || ""}
+							serviceId={serviceId}
 							serverId={serverId || undefined}
 						/>
 					</div>

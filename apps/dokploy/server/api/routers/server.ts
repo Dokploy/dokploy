@@ -241,8 +241,9 @@ export const serverRouter = createTRPCRouter({
 				});
 			}
 
+			const { agentConfig: _, ...rest } = redactServerSshKey(server);
 			return {
-				...redactServerSshKey(server),
+				...rest,
 				isCloudServer: !!(await findCloudServerByServerId(server.serverId)),
 			};
 		}),
@@ -290,10 +291,11 @@ export const serverRouter = createTRPCRouter({
 		}),
 	all: withPermission("server", "read").query(async ({ ctx }) => {
 		const accessibleIds = await getAccessibleServerIds(ctx.session);
+		const { agentConfig: _, ...serverColumns } = getTableColumns(server);
 
 		const result = await db
 			.select({
-				...getTableColumns(server),
+				...serverColumns,
 				totalSum: sql<number>`cast(count(${applications.applicationId}) + count(${compose.composeId}) + count(${redis.redisId}) + count(${mariadb.mariadbId}) + count(${mongo.mongoId}) + count(${mysql.mysqlId}) + count(${postgres.postgresId}) as integer)`,
 			})
 			.from(server)
@@ -631,8 +633,9 @@ export const serverRouter = createTRPCRouter({
 					await updateServersBasedOnQuantity(admin.id, admin.serversQuantity);
 				}
 
+				const { agentConfig: _, ...rest } = redactServerSshKey(currentServer);
 				return {
-					...redactServerSshKey(currentServer),
+					...rest,
 					vectorAgentRemovalWarning,
 				};
 			} catch (error) {
@@ -736,34 +739,34 @@ export const serverRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			const serverId = await checkAgentMetricsAccess(
-				ctx.session,
-				input.serverId,
-			);
+			const { serverId } = await checkAgentMetricsAccess(ctx, input);
 			return getAgentHostMetrics(serverId, input.range);
 		}),
 	getAgentLatestContainers: withPermission("monitoring", "read")
 		.input(z.object({ serverId: z.string().optional() }))
 		.query(async ({ input, ctx }) => {
-			const serverId = await checkAgentMetricsAccess(
-				ctx.session,
-				input.serverId,
-			);
+			const { serverId } = await checkAgentMetricsAccess(ctx, input);
 			return getAgentLatestContainers(serverId);
 		}),
 	getAgentContainerMetrics: withPermission("monitoring", "read")
 		.input(
 			z.object({
 				serverId: z.string().optional(),
+				serviceId: z.string().optional(),
 				appName: z.string().min(1),
 				range: z.enum(["1h", "12h", "24h", "7d", "30d"]),
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			const serverId = await checkAgentMetricsAccess(
-				ctx.session,
-				input.serverId,
+			const { serverId, serviceAppName } = await checkAgentMetricsAccess(
+				ctx,
+				input,
 			);
-			return getAgentContainerMetrics(serverId, input.appName, input.range);
+			return getAgentContainerMetrics(
+				serverId,
+				input.appName,
+				input.range,
+				serviceAppName,
+			);
 		}),
 });

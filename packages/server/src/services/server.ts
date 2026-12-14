@@ -7,6 +7,12 @@ import {
 	server,
 } from "@dokploy/server/db/schema";
 import { isNotCloudServer } from "@dokploy/server/services/cloud-server";
+import {
+	checkPermission,
+	checkServiceAccess,
+	findServiceSource,
+	type PermissionCtx,
+} from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
@@ -360,9 +366,19 @@ export const assertServerAccess = async (
 };
 
 export const checkAgentMetricsAccess = async (
-	session: { userId: string; activeOrganizationId: string },
-	serverId?: string,
-) => {
+	ctx: PermissionCtx,
+	input: { serverId?: string; serviceId?: string },
+): Promise<{ serverId: string | null; serviceAppName?: string }> => {
+	if (input.serviceId) {
+		await checkServiceAccess(ctx, input.serviceId, "read");
+		const service = await findServiceSource(input.serviceId);
+		if (!service) {
+			throw new TRPCError({ code: "NOT_FOUND", message: "Service not found" });
+		}
+		return { serverId: service.serverId, serviceAppName: service.appName };
+	}
+	await checkPermission(ctx, { docker: ["read"] });
+	const { serverId } = input;
 	if (!serverId) {
 		if (IS_CLOUD) {
 			throw new TRPCError({
@@ -370,20 +386,23 @@ export const checkAgentMetricsAccess = async (
 				message: "Server is required",
 			});
 		}
-		return null;
+		return { serverId: null };
 	}
 	const target = await db.query.server.findFirst({
 		where: and(
 			eq(server.serverId, serverId),
-			eq(server.organizationId, session.activeOrganizationId),
+			eq(server.organizationId, ctx.session.activeOrganizationId),
 		),
 	});
-	const accessible = await getAccessibleServerIds(session);
+	const accessible = await getAccessibleServerIds({
+		userId: ctx.user.id,
+		activeOrganizationId: ctx.session.activeOrganizationId,
+	});
 	if (!target || !accessible.has(serverId)) {
 		throw new TRPCError({
 			code: "UNAUTHORIZED",
 			message: "You are not authorized to view this server",
 		});
 	}
-	return serverId;
+	return { serverId };
 };

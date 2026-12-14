@@ -299,6 +299,7 @@ function Service() {
 											<div className="pt-2.5">
 												<div className="flex flex-col gap-4 border rounded-lg p-6">
 													<ContainerMonitoring
+														serviceId={applicationId}
 														appName={data?.appName || ""}
 														serverId={data?.serverId || undefined}
 													/>
