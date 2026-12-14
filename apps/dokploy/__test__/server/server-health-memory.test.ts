@@ -62,9 +62,12 @@ describe("server health memory", () => {
 			"/bin/sh",
 			[
 				"-c",
-				`${memLines.replaceAll("/proc/meminfo", meminfoPath)}\necho "$memTotal $memUsed"`,
+				`${memLines.replaceAll("/proc/meminfo", '"$MEMINFO"')}\necho "$memTotal $memUsed"`,
 			],
-			{ env: { ...process.env, PATH: dir }, encoding: "utf-8" },
+			{
+				env: { ...process.env, PATH: dir, MEMINFO: meminfoPath },
+				encoding: "utf-8",
+			},
 		)
 			.trim()
 			.split(" ")
