@@ -69,8 +69,7 @@ export const getCurrentPlanForUser = async (
 		.autoPagingToArray({ limit: 1000 });
 
 	const relevantSubs = subscriptions.filter(
-		(sub) =>
-			!isCloudServerSubscription(sub) && sub.status === "active",
+		(sub) => !isCloudServerSubscription(sub) && sub.status === "active",
 	);
 	if (relevantSubs.length === 0) return null;
 
