@@ -117,6 +117,42 @@ describe("mechanizeDockerContainer", () => {
 		});
 	});
 
+	it("waits through a slow first pull on the Swarm worker for a pinned release", async () => {
+		vi.useFakeTimers();
+		try {
+			const dockerImage = "team/web@sha256:" + "a".repeat(64);
+			const spec = { ContainerSpec: { Image: dockerImage }, ForceUpdate: 0 };
+			inspectMock
+				.mockReset()
+				.mockRejectedValueOnce(new Error("service not found"))
+				.mockResolvedValue({
+					Spec: { TaskTemplate: spec, Mode: { Replicated: { Replicas: 1 } } },
+				} as never);
+			const start = Date.now();
+			listTasksMock.mockImplementation(async () => [
+				{
+					DesiredState: "running",
+					Spec: spec,
+					Status: {
+						State: Date.now() - start < 60_000 ? "preparing" : "running",
+					},
+				},
+			]);
+			const result = expect(
+				mechanizeDockerContainer(
+					createApplication({ dockerImage }),
+					undefined,
+					dockerImage,
+				),
+			).resolves.toBeUndefined();
+			await vi.advanceTimersByTimeAsync(62_000);
+			await result;
+			expect(createServiceMock).toHaveBeenCalledOnce();
+			expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 	it("fails when Swarm can't schedule the new task", async () => {
 		listTasksMock.mockResolvedValue([
 			{ Status: { State: "running" } },

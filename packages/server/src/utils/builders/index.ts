@@ -327,6 +327,14 @@ export const mechanizeDockerContainer = async (
 		await sleep(300);
 	}
 
+	const timeoutMs = getSwarmServiceUpdateTimeoutMs({
+		replicas:
+			settings.Mode?.Replicated?.Replicas ??
+			inspect?.ServiceStatus?.DesiredTasks ??
+			1,
+		rollbackConfig: settings.RollbackConfig,
+		updateConfig: settings.UpdateConfig,
+	});
 	if (
 		inspect &&
 		hadRunningTasks &&
@@ -336,20 +344,14 @@ export const mechanizeDockerContainer = async (
 		await waitForSwarmServiceUpdate(docker, service, {
 			expectedForceUpdate: forceUpdate,
 			previousVersion: Number(inspect.Version.Index),
-			timeoutMs: getSwarmServiceUpdateTimeoutMs({
-				replicas:
-					settings.Mode?.Replicated?.Replicas ??
-					inspect.ServiceStatus?.DesiredTasks ??
-					1,
-				rollbackConfig: settings.RollbackConfig,
-				updateConfig: settings.UpdateConfig,
-			}),
+			timeoutMs,
 		});
 	}
 	if (expectedImage) {
 		// Creation and scaling up from zero have no UpdateStatus. Also verify
 		// running tasks after updates, since an old rollout can report completed.
 		await waitForSwarmServiceConvergence(appName, application.serverId, {
+			timeoutMs,
 			expectedImage,
 			expectedForceUpdate: forceUpdate,
 		});
