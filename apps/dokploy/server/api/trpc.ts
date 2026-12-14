@@ -210,6 +210,7 @@ const DEMO_BLOCKED_QUERIES = new Set([
 	"application.readTraefikConfig",
 	"cluster.addManager",
 	"cluster.addWorker",
+	"compose.getConvertedCompose",
 	"compose.readLogs",
 	"deployment.readLogs",
 	"docker.listContainerFiles",
