@@ -17,9 +17,9 @@ import { getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const NAV = [
-	{ to: "/v2/projects", label: "Projects" },
-	{ to: "/v2/infrastructure", label: "Infrastructure" },
-	{ to: "/v2/settings", label: "Settings" },
+	{ to: "/projects", label: "Projects" },
+	{ to: "/infrastructure", label: "Infrastructure" },
+	{ to: "/settings", label: "Settings" },
 ] as const;
 
 const openSearch = () =>
@@ -41,7 +41,7 @@ export const Header = () => {
 	return (
 		<header className="sticky top-0 z-30 border-b border-v2-line bg-black/85 backdrop-blur-md">
 			<div className="flex h-14 items-center gap-4 px-5">
-				<Link to="/v2/projects" aria-label="Home" className="flex-none">
+				<Link to="/projects" aria-label="Home" className="flex-none">
 					<Logo className="size-6" />
 				</Link>
 				<span
@@ -87,7 +87,7 @@ export const Header = () => {
 						))}
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild>
-							<Link to="/v2/settings" search={{ section: "organization" }}>
+							<Link to="/settings" search={{ section: "organization" }}>
 								Organization settings
 							</Link>
 						</DropdownMenuItem>
@@ -155,7 +155,7 @@ export const Header = () => {
 						</DropdownMenuLabel>
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild>
-							<Link to="/v2/settings" search={{ section: "profile" }}>
+							<Link to="/settings" search={{ section: "profile" }}>
 								Profile
 							</Link>
 						</DropdownMenuItem>

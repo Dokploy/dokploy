@@ -5,7 +5,7 @@ import {
 	Infrastructure,
 } from "~/components/v2/infrastructure/infrastructure";
 
-export const Route = createFileRoute("/v2/infrastructure")({
+export const Route = createFileRoute("/_v2/infrastructure")({
 	validateSearch: (
 		search: Record<string, unknown>,
 	): { serverId?: string; section?: InfraSection } => ({

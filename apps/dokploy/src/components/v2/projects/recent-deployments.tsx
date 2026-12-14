@@ -95,7 +95,7 @@ export const RecentDeployments = () => {
 									<td className={TD}>
 										{project ? (
 											<Link
-												to="/v2/project/$projectId"
+												to="/project/$projectId"
 												params={{ projectId: project.projectId }}
 												className="font-semibold"
 											>

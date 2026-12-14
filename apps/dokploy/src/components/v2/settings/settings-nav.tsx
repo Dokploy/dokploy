@@ -47,7 +47,7 @@ export function SettingsNav({
 								return (
 									<Link
 										key={section.key}
-										to="/v2/settings"
+										to="/settings"
 										search={{ section: section.key }}
 										aria-current={active ? "page" : undefined}
 										className={cn(

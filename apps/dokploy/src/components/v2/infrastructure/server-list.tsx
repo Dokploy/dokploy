@@ -58,7 +58,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 				return (
 					<Link
 						key={item.serverId ?? "local"}
-						to="/v2/infrastructure"
+						to="/infrastructure"
 						search={{ serverId: item.serverId, section }}
 						aria-current={selected ? "page" : undefined}
 						className={cn(

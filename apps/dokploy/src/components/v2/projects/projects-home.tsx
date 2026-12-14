@@ -13,8 +13,8 @@ import { type Filter, ProjectsToolbar } from "./projects-toolbar";
 import { RecentDeployments } from "./recent-deployments";
 
 export const ProjectsHome = () => {
-	const { q = "" } = useSearch({ from: "/v2/projects" });
-	const navigate = useNavigate({ from: "/v2/projects" });
+	const { q = "" } = useSearch({ from: "/_v2/projects" });
+	const navigate = useNavigate({ from: "/projects" });
 	const { data: projects, isPending } = api.project.all.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();

@@ -85,7 +85,7 @@ export const Route = createFileRoute("/register")({
 		if (isCloud) {
 			const session = await context.trpc.user.session.fetch().catch(() => null);
 			if (session) {
-				throw redirect({ to: "/v2/projects" });
+				throw redirect({ to: "/projects" });
 			}
 		} else if (await context.trpc.settings.isAdminPresent.fetch()) {
 			throw redirect({ to: "/" });

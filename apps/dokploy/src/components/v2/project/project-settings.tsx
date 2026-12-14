@@ -135,7 +135,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 								.then(() => {
 									toast.success("Project deleted");
 									utils.project.all.invalidate();
-									navigate({ to: "/v2/projects" });
+									navigate({ to: "/projects" });
 								})
 								.catch((error) => toast.error(error.message));
 						}}

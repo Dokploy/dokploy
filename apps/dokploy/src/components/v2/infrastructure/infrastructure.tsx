@@ -116,7 +116,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 					{visibleSections.map((s) => (
 						<Link
 							key={s.id}
-							to="/v2/infrastructure"
+							to="/infrastructure"
 							search={{
 								serverId,
 								section: s.id === "overview" ? undefined : s.id,

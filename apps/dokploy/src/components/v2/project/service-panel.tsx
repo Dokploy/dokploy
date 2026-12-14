@@ -28,7 +28,7 @@ interface Props {
 	menu?: ReactNode;
 }
 
-const route = getRouteApi("/v2/project/$projectId");
+const route = getRouteApi("/_v2/project/$projectId");
 
 export const ServicePanel = ({
 	service,

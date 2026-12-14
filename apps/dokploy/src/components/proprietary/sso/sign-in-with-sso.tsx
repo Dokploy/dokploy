@@ -49,7 +49,7 @@ export function SignInWithSSO({
 		try {
 			const { data, error } = await authClient.signIn.sso({
 				email: values.email,
-				callbackURL: "/v2/projects",
+				callbackURL: "/projects",
 				errorCallbackURL: "/",
 			});
 			if (error) {

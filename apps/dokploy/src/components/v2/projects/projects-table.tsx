@@ -34,7 +34,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 					>
 						<td className={TD}>
 							<Link
-								to="/v2/project/$projectId"
+								to="/project/$projectId"
 								params={{ projectId: project.projectId }}
 								className="font-semibold after:absolute after:inset-0"
 							>

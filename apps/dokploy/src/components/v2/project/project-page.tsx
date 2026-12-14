@@ -9,7 +9,7 @@ import { ServiceDetails } from "./service-details";
 import { getEnvironmentServices } from "./services";
 import { SharedVariables } from "./shared-variables";
 
-const route = getRouteApi("/v2/project/$projectId");
+const route = getRouteApi("/_v2/project/$projectId");
 
 const VIEWS = [
 	{ id: "canvas", label: "Canvas" },
@@ -45,7 +45,7 @@ export const ProjectPage = () => {
 					aria-label="Breadcrumb"
 					className="v2-label flex items-center gap-2.5"
 				>
-					<Link to="/v2/projects" className="text-v2-muted hover:text-v2-text">
+					<Link to="/projects" className="text-v2-muted hover:text-v2-text">
 						Projects
 					</Link>
 					<span className="text-[#404040]">/</span>

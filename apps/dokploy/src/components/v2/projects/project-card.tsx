@@ -18,7 +18,7 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 				</span>
 				<div className="flex min-w-0 flex-1 flex-col gap-1">
 					<Link
-						to="/v2/project/$projectId"
+						to="/project/$projectId"
 						params={{ projectId: project.projectId }}
 						className="truncate text-base font-semibold tracking-[-0.01em] after:absolute after:inset-0"
 					>

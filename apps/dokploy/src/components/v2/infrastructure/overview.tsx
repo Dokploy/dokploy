@@ -142,7 +142,7 @@ export const Overview = ({ serverId }: Props) => {
 						</span>
 						<span className="flex-1" />
 						<Link
-							to="/v2/infrastructure"
+							to="/infrastructure"
 							search={{ serverId, section: "containers" }}
 							className="v2-label transition-colors hover:text-v2-text"
 						>

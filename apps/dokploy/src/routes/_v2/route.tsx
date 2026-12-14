@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { Header } from "~/components/v2/header";
 
-export const Route = createFileRoute("/v2")({
+export const Route = createFileRoute("/_v2")({
 	ssr: false,
 	beforeLoad: async ({ context }) => {
 		const session = await context.trpc.user.session.fetch().catch(() => null);

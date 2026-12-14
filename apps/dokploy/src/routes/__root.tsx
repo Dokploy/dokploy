@@ -32,7 +32,7 @@ const NavigationProgress = () => {
 
 const Providers = ({ children }: { children: ReactNode }) => {
 	const isV2 = useRouterState({
-		select: (s) => s.location.pathname.startsWith("/v2"),
+		select: (s) => s.matches.some((m) => m.routeId === "/_v2"),
 	});
 
 	useEffect(() => {
