@@ -1,3 +1,4 @@
+import { createWriteStream } from "node:fs";
 import path from "node:path";
 import { IS_CLOUD, paths } from "@dokploy/server/constants";
 import { getDokployUrl } from "@dokploy/server/services/admin";
@@ -46,7 +47,7 @@ export const slugify = (text: string | undefined) => {
 
 export const serverSetup = async (
 	serverId: string,
-	onData?: (data: any) => void,
+	onLog?: (data: any) => void,
 ) => {
 	const server = await findServerById(serverId);
 	const { LOGS_PATH } = paths();
@@ -62,6 +63,15 @@ export const serverSetup = async (
 		title: "Setup Server",
 		description: "Setup Server",
 	});
+
+	// Kept on disk too: a setup started by the connect command has no client
+	// listening, and the onboarding screen reads its progress from here.
+	const logFile = createWriteStream(deployment.logPath, { flags: "a" });
+	logFile.on("error", () => {});
+	const onData = (data: any) => {
+		logFile.write(String(data));
+		onLog?.(data);
+	};
 
 	try {
 		const isBuildServer = server.serverType === "build";
@@ -99,11 +109,15 @@ export const serverSetup = async (
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 
 		onData?.("\nSetup Server: ✅\n");
+		return true;
 	} catch (err) {
 		console.log(err);
 
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		onData?.(`${err} ❌\n`);
+		return false;
+	} finally {
+		logFile.end();
 	}
 };
 
@@ -248,6 +262,7 @@ ${createDefaultMiddlewares()}
 
 echo -e "10. Setting up Traefik Instance"
 ${createTraefikInstance()}
+${enableTraefikBootStart()}
 
 echo -e "11. Installing Nixpacks"
 ${installNixpacks()}
@@ -786,6 +801,41 @@ export const createTraefikInstance = () => {
 
 	return command;
 };
+
+export const enableTraefikBootStart = () => `
+	if [ -d /run/systemd/system ]; then
+		$SUDO_CMD tee /etc/systemd/system/dokploy-traefik.service > /dev/null <<'EOF'
+[Unit]
+Description=Start dokploy-traefik when Docker failed to start it
+After=docker.service
+Requisite=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'for i in $$(seq 1 90); do [ -z "$$(docker inspect -f "{{.State.Error}}" dokploy-traefik 2>/dev/null)" ] && exit 0; docker start dokploy-traefik >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+		$SUDO_CMD tee /etc/systemd/system/dokploy-traefik.timer > /dev/null <<'EOF'
+[Unit]
+Description=Check dokploy-traefik every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
+EOF
+		$SUDO_CMD systemctl daemon-reload
+		$SUDO_CMD systemctl enable dokploy-traefik.service > /dev/null 2>&1
+		$SUDO_CMD systemctl enable --now dokploy-traefik.timer > /dev/null 2>&1
+		echo "Traefik start at boot enabled ✅"
+	else
+		echo "Traefik start at boot skipped, systemd not found"
+	fi
+`;
 
 const installNixpacks = () => `
 	if command_exists nixpacks; then

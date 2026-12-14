@@ -76,6 +76,7 @@ export const findMariadbById = async (mariadbId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,

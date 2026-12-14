@@ -1,7 +1,5 @@
 import { db } from "@dokploy/server/db";
-import TrialExpiringEmail from "@dokploy/server/emails/emails/trial-expiring";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -55,6 +53,10 @@ export const sendTrialExpiringEmail = async (
 		subscription.items.data.map((item) => (item.price as Stripe.Price).id),
 	);
 
+	const { render } = await import("@react-email/components");
+	const { default: TrialExpiringEmail } = await import(
+		"@dokploy/server/emails/emails/trial-expiring"
+	);
 	const htmlContent = await render(
 		TrialExpiringEmail({
 			userName: owner.firstName || "User",

@@ -71,6 +71,7 @@ export const findMongoById = async (mongoId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,

@@ -4,26 +4,33 @@ import {
 	createAccountDeletionCode,
 	createApiKey,
 	createOrganizationUserWithCredentials,
+	DISPOSABLE_EMAIL_MESSAGE,
 	findCredentialAccount,
 	findNotificationById,
 	findOrganizationById,
 	findPasskeysByUserId,
 	findUserById,
 	getDokployUrl,
+	getMetricsOrigin,
+	getRootAdminIds,
 	getUserByToken,
 	getWebServerSettings,
 	IS_CLOUD,
+	isDisposableEmail,
+	isInstanceOwner,
 	removeUserById,
 	renderInvitationEmail,
 	sendAccountDeletionCodeEmail,
 	sendEmailNotification,
 	sendResendNotification,
+	transferGitProvidersToOrganizationOwner,
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import {
 	account,
 	apiAssignPermissions,
+	apiCreateUserWithCredentials,
 	apiFindOneToken,
 	apikey,
 	apiUpdateUser,
@@ -31,14 +38,26 @@ import {
 	member,
 	organization,
 	session,
+	ssoProvider,
 	user,
 } from "@dokploy/server/db/schema";
 import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
 import {
+	checkPermission,
 	hasPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
+import {
+	isSensitiveActionAllowed,
+	SENSITIVE_VERIFICATION_REQUIRED,
+} from "@dokploy/server/services/sensitive-action";
+import {
+	canChangeSignInFactors,
+	getUserOrganizationsRequiring,
+	userHasPasskey,
+	userHasPasswordAccount,
+} from "@dokploy/server/services/sign-in-requirement";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
@@ -48,9 +67,11 @@ import { audit } from "@/server/api/utils/audit";
 import { deleteAccount } from "@/server/utils/account-deletion";
 import {
 	adminProcedure,
+	assertSignInRequirementForOrganization,
 	createTRPCRouter,
 	protectedProcedure,
 	publicProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "../trpc";
 
@@ -75,11 +96,15 @@ const hasRootAccess = (ctx: {
 	user: { id: string };
 	session: { impersonatedBy?: string } | null;
 }) => {
-	const rootId = process.env.USER_ADMIN_ID;
-	if (!IS_CLOUD || !rootId) {
+	if (!IS_CLOUD) {
 		return false;
 	}
-	return rootId === ctx.user.id || ctx.session?.impersonatedBy === rootId;
+	const rootIds = getRootAdminIds();
+	return (
+		rootIds.includes(ctx.user.id) ||
+		(!!ctx.session?.impersonatedBy &&
+			rootIds.includes(ctx.session.impersonatedBy))
+	);
 };
 
 const assertCanDeleteOwnAccount = async (ctx: {
@@ -218,7 +243,61 @@ export const userRouter = createTRPCRouter({
 			},
 		});
 
-		return memberResult;
+		if (!memberResult) {
+			return memberResult;
+		}
+
+		return {
+			...memberResult,
+			isInstanceOwner: !IS_CLOUD && (await isInstanceOwner(ctx.user.id)),
+			signInBlock: ctx.session.signInBlock ?? null,
+		};
+	}),
+	signInRequirementStatus: protectedProcedure.query(async ({ ctx }) => {
+		const organizationId = ctx.session.activeOrganizationId;
+		const org = organizationId
+			? await db.query.organization.findFirst({
+					where: eq(organization.id, organizationId),
+					columns: { id: true, name: true, signInRequirement: true },
+				})
+			: undefined;
+		const settings = IS_CLOUD ? null : await getWebServerSettings();
+		const accounts = await db.query.account.findMany({
+			where: eq(account.userId, ctx.user.id),
+			columns: { providerId: true },
+		});
+		const orgSsoProviders = organizationId
+			? await db.query.ssoProvider.findMany({
+					where: eq(ssoProvider.organizationId, organizationId),
+					columns: { providerId: true },
+				})
+			: [];
+		const linkedProviderIds = new Set(accounts.map((a) => a.providerId));
+		const orgSsoProvider =
+			orgSsoProviders.find((p) => linkedProviderIds.has(p.providerId)) ??
+			orgSsoProviders[0];
+		const dbUser = await findUserById(ctx.user.id);
+
+		return {
+			block: ctx.session.signInBlock ?? null,
+			organization: org ? { id: org.id, name: org.name } : null,
+			userId: ctx.user.id,
+			twoFactorEnabled: !!dbUser.twoFactorEnabled,
+			hasPassword: await userHasPasswordAccount(ctx.user.id),
+			hasPasskey: await userHasPasskey(ctx.user.id),
+			canChangeSignInFactors: await canChangeSignInFactors({
+				user: { id: ctx.user.id, twoFactorEnabled: dbUser.twoFactorEnabled },
+				session: ctx.session,
+			}),
+			enforceSSO: !!settings?.enforceSSO,
+			ssoProviderId: orgSsoProvider?.providerId ?? null,
+		};
+	}),
+	signInRequirementOrgs: protectedProcedure.query(async ({ ctx }) => {
+		return {
+			twoFactor: await getUserOrganizationsRequiring(ctx.user.id, "two_factor"),
+			passkey: await getUserOrganizationsRequiring(ctx.user.id, "passkey"),
+		};
 	}),
 	getPermissions: protectedProcedure.query(async ({ ctx }) => {
 		return resolvePermissions(ctx);
@@ -241,7 +320,7 @@ export const userRouter = createTRPCRouter({
 						with: {
 							backups: {
 								with: {
-									destination: true,
+									destination: { columns: { encryptionKey: false } },
 									deployments: true,
 								},
 							},
@@ -278,6 +357,32 @@ export const userRouter = createTRPCRouter({
 	update: protectedProcedure
 		.input(apiUpdateUser)
 		.mutation(async ({ input, ctx }) => {
+			const isEmailChange = !!input.email && input.email !== ctx.user.email;
+			if (
+				isEmailChange &&
+				!(await isSensitiveActionAllowed({
+					sessionId: ctx.session.id,
+					isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+				}))
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: SENSITIVE_VERIFICATION_REQUIRED,
+				});
+			}
+
+			if (
+				IS_CLOUD &&
+				input.email &&
+				input.email !== ctx.user.email &&
+				(await isDisposableEmail(input.email))
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: DISPOSABLE_EMAIL_MESSAGE,
+				});
+			}
+
 			if (input.password || input.currentPassword) {
 				const currentAuth = await db.query.account.findFirst({
 					where: eq(account.userId, ctx.user.id),
@@ -438,6 +543,7 @@ export const userRouter = createTRPCRouter({
 		},
 	),
 	remove: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				userId: z.string(),
@@ -479,6 +585,13 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
+			if (await isInstanceOwner(input.userId)) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You cannot delete the instance owner",
+				});
+			}
+
 			// Admin self-protection: an admin cannot delete themselves
 			if (targetMember.role === "admin" && input.userId === ctx.user.id) {
 				throw new TRPCError({
@@ -498,6 +611,7 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
+			await transferGitProvidersToOrganizationOwner(input.userId);
 			const result = await removeUserById(input.userId);
 			await audit(ctx, {
 				action: "delete",
@@ -564,6 +678,7 @@ export const userRouter = createTRPCRouter({
 			return deleteAccount(ctx.user.id, ctx.user.id, { requestedAt });
 		}),
 	deleteAccountByEmail: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(z.object({ email: z.string().email() }))
 		.mutation(async ({ ctx, input }) => {
 			if (!hasRootAccess(ctx)) {
@@ -585,7 +700,7 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
-			if (target.id === process.env.USER_ADMIN_ID) {
+			if (getRootAdminIds().includes(target.id)) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "The root account cannot be deleted",
@@ -598,6 +713,7 @@ export const userRouter = createTRPCRouter({
 			);
 		}),
 	assignPermissions: withPermission("member", "update")
+		.use(requireSensitiveVerification)
 		.input(apiAssignPermissions)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -670,7 +786,7 @@ export const userRouter = createTRPCRouter({
 				dataPoints: z.string(),
 			}),
 		)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
 			try {
 				if (!input.appName) {
 					throw new Error(
@@ -681,7 +797,8 @@ export const userRouter = createTRPCRouter({
 						].join("\n"),
 					);
 				}
-				const url = new URL(`${input.url}/metrics/containers`);
+				const origin = await getMetricsOrigin(ctx.session, input.url);
+				const url = new URL(`${origin}/metrics/containers`);
 				url.searchParams.append("limit", input.dataPoints);
 				url.searchParams.append("appName", input.appName);
 				const response = await providerFetch(url.toString(), {
@@ -725,6 +842,7 @@ export const userRouter = createTRPCRouter({
 	}),
 
 	deleteApiKey: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				apiKeyId: z.string(),
@@ -764,6 +882,7 @@ export const userRouter = createTRPCRouter({
 		}),
 
 	createApiKey: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(apiCreateApiKey)
 		.mutation(async ({ input, ctx }) => {
 			// Verify user is a member of the organization specified in metadata
@@ -782,6 +901,14 @@ export const userRouter = createTRPCRouter({
 					});
 				}
 			}
+
+			const activeOrganizationId =
+				input.metadata?.organizationId || ctx.session.activeOrganizationId;
+			await assertSignInRequirementForOrganization(ctx, activeOrganizationId);
+			await checkPermission(
+				{ user: ctx.user, session: { activeOrganizationId } },
+				{ api: ["read"] },
+			);
 
 			const apiKey = await createApiKey(ctx.user.id, input);
 			await audit(ctx, {
@@ -835,13 +962,8 @@ export const userRouter = createTRPCRouter({
 			return organizations.length;
 		}),
 	createUserWithCredentials: withPermission("member", "create")
-		.input(
-			z.object({
-				email: z.string().email(),
-				password: z.string().min(8),
-				role: z.string().min(1),
-			}),
-		)
+		.use(requireSensitiveVerification)
+		.input(apiCreateUserWithCredentials)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
 				throw new TRPCError({
@@ -873,6 +995,7 @@ export const userRouter = createTRPCRouter({
 			});
 		}),
 	sendInvitation: withPermission("member", "create")
+		.use(requireSensitiveVerification)
 		.input(
 			z.object({
 				invitationId: z.string().min(1),
@@ -940,7 +1063,6 @@ export const userRouter = createTRPCRouter({
 			await audit(ctx, {
 				action: "create",
 				resourceType: "user",
-				resourceId: input.invitationId,
 				resourceName: currentInvitation?.email || "",
 				metadata: { type: "sendInvitation" },
 			});

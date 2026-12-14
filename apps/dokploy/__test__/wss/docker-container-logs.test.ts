@@ -5,9 +5,13 @@ import WebSocket from "ws";
 
 const mockSpawn = vi.hoisted(() => vi.fn());
 vi.mock("node-pty", () => ({ spawn: mockSpawn }));
+const mockFindServer = vi.hoisted(() => vi.fn());
+const mockSshClient = vi.hoisted(() => vi.fn());
+vi.mock("ssh2", () => ({ Client: mockSshClient }));
 vi.mock("@dokploy/server", () => ({
+	isAuditStreamEnabled: () => false,
 	IS_CLOUD: false,
-	findServerById: vi.fn(),
+	findServerById: mockFindServer,
 	validateRequest: vi.fn(async () => ({
 		user: { id: "user-1" },
 		session: { activeOrganizationId: "org-1" },
@@ -73,5 +77,37 @@ describe("docker container logs websocket", () => {
 			await closeCode("containerId=task1&runType=swarm&serviceId=svc-1"),
 		).toBeNull();
 		expect(mockSpawn).toHaveBeenCalled();
+	});
+
+	const leaveRightAway = async (query: string) => {
+		const ws = new WebSocket(`${base}?${query}`);
+		await new Promise((r) => ws.once("open", r));
+		ws.close();
+		await new Promise((r) => setTimeout(r, 400));
+	};
+
+	it("does not start docker logs when the browser leaves during the checks", async () => {
+		mockBelongs.mockImplementation(
+			() => new Promise((r) => setTimeout(() => r(true), 200)),
+		);
+		await leaveRightAway("containerId=task1&runType=swarm&serviceId=svc-1");
+		expect(mockSpawn).not.toHaveBeenCalled();
+	});
+
+	it("does not open the ssh session when the browser leaves first", async () => {
+		mockBelongs.mockResolvedValue(true);
+		mockFindServer.mockImplementation(
+			() =>
+				new Promise((r) =>
+					setTimeout(
+						() => r({ organizationId: "org-1", sshKeyId: "key-1" }),
+						200,
+					),
+				),
+		);
+		await leaveRightAway(
+			"containerId=task1&runType=swarm&serviceId=svc-1&serverId=srv-1",
+		);
+		expect(mockSshClient).not.toHaveBeenCalled();
 	});
 });
