@@ -1,32 +1,17 @@
-> [!IMPORTANT]
-> **Unofficial community fork of [Dokploy](https://github.com/Dokploy/dokploy) by UmarSidiki — not affiliated with Dokploy Technology, Inc.**
->
-> This fork tracks upstream Dokploy and adds custom multi-arch builds with a self-updating panel image (see [Fork Features](#-fork-features) below). For the official project, documentation, and support, visit [dokploy.com](https://dokploy.com).
+# Dokploy Community Fork
 
-<div align="center">
-  <a href="https://dokploy.com">
-    <img src=".github/sponsors/logo.png" alt="Dokploy - Open Source Alternative to Vercel, Heroku and Netlify." width="100%"  />
-  </a>
-  </br>
-  </br>
-  <p>Join the upstream Dokploy Discord for help, feedback, and discussions!</p>
-  <a href="https://discord.gg/2tBnJ3jDJc">
-    <img src="https://discordapp.com/api/guilds/1234073262418563112/widget.png?style=banner2" alt="Discord Shield"/>
-  </a>
-</div>
-<br />
+A self-hosted Dokploy distribution maintained by [UmarSidiki](https://github.com/UmarSidiki). It tracks [upstream Dokploy](https://github.com/Dokploy/dokploy) and publishes its own AMD64 and ARM64 images.
 
+[Container images](https://github.com/UmarSidiki/dokploy/pkgs/container/dokploy-custom) · [Build status](https://github.com/UmarSidiki/dokploy/actions/workflows/build.yml) · [Upstream documentation](https://docs.dokploy.com)
 
-Dokploy is a free, self-hostable Platform as a Service (PaaS) that simplifies the deployment and management of applications, databases, and servers, for your team and for your AI agents. This repository is UmarSidiki's community fork of Dokploy, with its own build and update pipeline.
+This is an independent community fork. Dokploy Technology, Inc. maintains the upstream project.
 
-## 🔀 Fork Features
+## Fork features
 
-On top of upstream Dokploy, this fork adds:
-
-- **Multi-arch custom builds**: Every push to `canary` builds and publishes a Docker image for both `linux/amd64` and `linux/arm64` to [`ghcr.io/umarsidiki/dokploy-custom`](https://github.com/UmarSidiki/dokploy/pkgs/container/dokploy-custom), tagged `latest`, `<base>-fork.<run>`, and `sha-<sha>`.
-- **Self-updating panel image**: Fork images check GHCR for updates and deploy the exact manifest they checked. The default channel is `latest`. Set `DOKPLOY_UPDATE_TAG` to an existing version tag to pin the panel to that build.
-- **Version-stamped images**: Each build stamps its fork version into the image, and that version is shown in the panel's update check, so you can always see exactly which fork build you are running.
-- **Monitoring on self-hosted servers**: The monitoring tab and modal are available for remote servers on self-hosted installs, not only on Dokploy Cloud.
+- **Enterprise options enabled for self-hosting.** The fork enables the Enterprise settings in the self-hosted panel, including options for SSO, SCIM, custom roles, audit logs, and whitelabeling. Individual features still need their own configuration. See the [repository license files](LICENSE.MD) and the [Enterprise license](LICENSE_PROPRIETARY.md).
+- **Remote-server monitoring.** The server monitoring tab and modal are available on self-hosted installations.
+- **Fork-specific updates.** The panel checks the fork’s GHCR image and uses the manifest it checked. Swarm can roll back failed image updates.
+- **Traceable releases.** Images include the upstream version and a fork build suffix such as `v0.31.12-fork.42`. Use the version tag to pin an installation, or `sha-<commit>` to trace an image to its source.
 
 ## ✨ Features
 
@@ -78,7 +63,11 @@ docker service update \
   dokploy
 ```
 
-The panel displays the upstream version with a `-fork.<run>` suffix. To follow new builds from `canary`, set `DOKPLOY_UPDATE_TAG=latest`. For production, keep a tested version pinned and validate releases on a staging copy before promoting them.
+The panel displays the upstream version with a `-fork.<run>` suffix. ## Release channels
+
+The fork tracks upstream on `canary`. Both architecture builds must start successfully with PostgreSQL and Redis before CI publishes their version and commit tags. Successful builds from `canary` or `main` also advance `latest`.
+
+Production installations can pin a version using the install command above. Validate an upgrade on staging with a copy of your database before promoting that version to production. To follow `latest`, set `DOKPLOY_UPDATE_TAG=latest`.
 
 ### Recovering after an update
 
