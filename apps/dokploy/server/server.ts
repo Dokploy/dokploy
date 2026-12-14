@@ -341,6 +341,14 @@ const main = async () => {
 	}
 };
 
+process.on("unhandledRejection", (reason) => {
+	console.error("Unhandled rejection", reason);
+});
+
+process.on("uncaughtException", (error) => {
+	console.error("Uncaught exception", error);
+});
+
 main().catch((error) => {
 	console.error("Failed to start the Dokploy server", error);
 	process.exit(1);
