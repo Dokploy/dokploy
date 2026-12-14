@@ -1,10 +1,15 @@
+> [!IMPORTANT]
+> **Unofficial community fork of [Dokploy](https://github.com/Dokploy/dokploy) by UmarSidiki — not affiliated with Dokploy Technology, Inc.**
+>
+> This fork tracks upstream Dokploy and adds custom multi-arch builds with a self-updating panel image (see [Fork Features](#-fork-features) below). For the official project, documentation, and support, visit [dokploy.com](https://dokploy.com).
+
 <div align="center">
   <a href="https://dokploy.com">
     <img src=".github/sponsors/logo.png" alt="Dokploy - Open Source Alternative to Vercel, Heroku and Netlify." width="100%"  />
   </a>
   </br>
   </br>
-  <p>Join us on Discord for help, feedback, and discussions!</p>
+  <p>Join the upstream Dokploy Discord for help, feedback, and discussions!</p>
   <a href="https://discord.gg/2tBnJ3jDJc">
     <img src="https://discordapp.com/api/guilds/1234073262418563112/widget.png?style=banner2" alt="Discord Shield"/>
   </a>
@@ -12,7 +17,16 @@
 <br />
 
 
-Dokploy is a free, self-hostable Platform as a Service (PaaS) that simplifies the deployment and management of applications, databases, and servers, for your team and for your AI agents.
+Dokploy is a free, self-hostable Platform as a Service (PaaS) that simplifies the deployment and management of applications, databases, and servers, for your team and for your AI agents. This repository is UmarSidiki's community fork of Dokploy, with its own build and update pipeline.
+
+## 🔀 Fork Features
+
+On top of upstream Dokploy, this fork adds:
+
+- **Multi-arch custom builds**: Every push to `canary` builds and publishes a Docker image for both `linux/amd64` and `linux/arm64` to [`ghcr.io/umarsidiki/dokploy-custom`](https://github.com/UmarSidiki/dokploy/pkgs/container/dokploy-custom), tagged `latest`, `<base>-fork.<run>`, and `sha-<sha>`.
+- **Self-updating panel image**: The panel can update itself from this fork's image instead of the upstream one. Setting the `DOKPLOY_IMAGE` environment variable (see [Getting Started](#-getting-started)) makes the built-in update check and updater pull new versions of `ghcr.io/umarsidiki/dokploy-custom`, so the panel stays on the fork build across updates.
+- **Version-stamped images**: Each build stamps its fork version into the image, and that version is shown in the panel's update check, so you can always see exactly which fork build you are running.
+- **Monitoring on self-hosted servers**: The monitoring tab and modal are available for remote servers on self-hosted installs, not only on Dokploy Cloud.
 
 ## ✨ Features
 
@@ -50,26 +64,35 @@ Dokploy includes multiple features to make your life easier.
 
 ## 🚀 Getting Started
 
-To get started, run the following command on a VPS:
-
-Want to skip the installation process? [Try the Dokploy Cloud](https://app.dokploy.com).
+To install this fork on a VPS, first run the standard Dokploy installer, which sets up Docker Swarm, Traefik, and the Dokploy service:
 
 ```bash
 curl -sSL https://dokploy.com/install.sh | bash
 ```
 
-For detailed documentation, visit [docs.dokploy.com](https://docs.dokploy.com).
+Then switch the running panel to this fork's image:
 
+```bash
+docker service update --image ghcr.io/umarsidiki/dokploy-custom:latest --env-add DOKPLOY_IMAGE=ghcr.io/umarsidiki/dokploy-custom dokploy
+```
 
-[Github Sponsors](https://github.com/sponsors/Siumauricio)
+The second command replaces the panel container image with the fork build and sets `DOKPLOY_IMAGE`, so future updates from inside the panel keep pulling this fork's image instead of reverting to the upstream one. That's it — open your server's IP/domain and finish the setup in the panel as usual.
+
+For detailed documentation, visit the upstream docs at [docs.dokploy.com](https://docs.dokploy.com).
+
+Support upstream Dokploy development: [GitHub Sponsors (upstream maintainer)](https://github.com/sponsors/Siumauricio)
 
 ### Contributors 🤝
 
-<a href="https://github.com/dokploy/dokploy/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=dokploy/dokploy" alt="Contributors" />
+<a href="https://github.com/UmarSidiki/dokploy/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=UmarSidiki/dokploy" alt="Contributors" />
 </a>
 
+This fork is built on the work of the [upstream Dokploy contributors](https://github.com/dokploy/dokploy/graphs/contributors).
+
 ## 📺 Video Tutorial
+
+Upstream Dokploy video tutorial:
 
 <a href="https://youtu.be/mznYKPvhcfw">
   <img src="https://dokploy.com/banner.png" alt="Watch the video" width="400"/>
@@ -77,4 +100,8 @@ For detailed documentation, visit [docs.dokploy.com](https://docs.dokploy.com).
 
 ## 🤝 Contributing
 
-Check out the [Contributing Guide](CONTRIBUTING.md) for more information.
+Check out the [Contributing Guide](CONTRIBUTING.md) for more information. Fork-specific changes (build workflow, `DOKPLOY_IMAGE` update logic) live on the `canary` branch; contributions to Dokploy itself should go to the [upstream repository](https://github.com/Dokploy/dokploy).
+
+## 📄 License
+
+This fork is based on Dokploy and keeps its original licensing: see [LICENSE.MD](LICENSE.MD) for the Apache-2.0 licensed parts and [LICENSE_PROPRIETARY.md](LICENSE_PROPRIETARY.md) for the proprietary parts, which remain under the Dokploy Source Available License. Dokploy is a trademark of its respective owner; this fork is not affiliated with or endorsed by Dokploy Technology, Inc.
