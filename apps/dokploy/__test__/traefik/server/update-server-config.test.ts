@@ -13,7 +13,10 @@ import {
 	updateServerTraefik,
 } from "@dokploy/server";
 import { paths } from "@dokploy/server/constants";
-import type { webServerSettings } from "@dokploy/server/db/schema";
+import {
+	defaultDockerCleanupConfig,
+	type webServerSettings,
+} from "@dokploy/server/db/schema";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { stringify } from "yaml";
 
@@ -28,6 +31,7 @@ const baseSettings: WebServerSettings = {
 	letsEncryptEmail: null,
 	sshPrivateKey: null,
 	enableDockerCleanup: false,
+	dockerCleanupConfig: defaultDockerCleanupConfig,
 	telemetryProviderIds: [],
 	vectorAgentOrganizationId: null,
 	instanceOwnerId: null,

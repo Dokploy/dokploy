@@ -15,7 +15,10 @@ import {
 	type AgentConfig,
 	agentConfigSchema,
 	certificateType,
+	type DockerCleanupConfig,
 	defaultAgentConfig,
+	defaultDockerCleanupConfig,
+	dockerCleanupConfigSchema,
 } from "./shared";
 import { user } from "./user";
 
@@ -32,6 +35,10 @@ export const webServerSettings = pgTable("webServerSettings", {
 	letsEncryptEmail: text("letsEncryptEmail"),
 	sshPrivateKey: text("sshPrivateKey"),
 	enableDockerCleanup: boolean("enableDockerCleanup").notNull().default(true),
+	dockerCleanupConfig: jsonb("dockerCleanupConfig")
+		.$type<DockerCleanupConfig>()
+		.notNull()
+		.default(defaultDockerCleanupConfig),
 	logCleanupCron: text("logCleanupCron").default("0 0 * * *"),
 	telemetryProviderIds: text("telemetryProviderIds")
 		.array()
@@ -133,6 +140,7 @@ export const apiUpdateWebServerSettings = createSchema
 		letsEncryptEmail: z.string().email().optional().nullable(),
 		sshPrivateKey: z.string().optional(),
 		enableDockerCleanup: z.boolean().optional(),
+		dockerCleanupConfig: dockerCleanupConfigSchema.optional(),
 		logCleanupCron: z.string().optional().nullable(),
 		agentConfig: agentConfigSchema.optional(),
 		cleanupCacheApplications: z.boolean().optional(),
@@ -178,6 +186,7 @@ export const apiSaveSSHKey = z
 
 export const apiUpdateDockerCleanup = z.object({
 	enableDockerCleanup: z.boolean(),
+	dockerCleanupConfig: dockerCleanupConfigSchema.optional(),
 	serverId: z.string().optional(),
 });
 

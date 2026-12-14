@@ -1,12 +1,11 @@
 import path from "node:path";
 import {
 	assertServerAccess,
-	CLEANUP_CRON_JOB,
+	cancelDockerCleanupJob,
 	checkGPUStatus,
 	checkPortInUse,
 	checkPostgresHealth,
 	checkTraefikHealth,
-	cleanupAll,
 	cleanupAllBackground,
 	cleanupBuilders,
 	cleanupContainers,
@@ -46,6 +45,7 @@ import {
 	readPorts,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
+	scheduleDockerCleanupJob,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
@@ -56,6 +56,7 @@ import {
 	updateServerById,
 	updateServerTraefik,
 	updateWebServerSettings,
+	WEB_SERVER_DOCKER_CLEANUP_JOB,
 	writeConfig,
 	writeMainConfig,
 	writeTraefikConfigInPath,
@@ -65,7 +66,6 @@ import { db } from "@dokploy/server/db";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
-import { scheduledJobs, scheduleJob } from "node-schedule";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -84,7 +84,7 @@ import {
 	server,
 } from "@/server/db/schema";
 import { cleanAllDeploymentQueue } from "@/server/queues/queueSetup";
-import { removeJob, schedule } from "@/server/utils/backup";
+import { applyDockerCleanupSchedule } from "@/server/utils/docker-cleanup";
 import packageInfo from "../../../package.json";
 import { appRouter } from "../root";
 import {
@@ -427,10 +427,6 @@ export const settingsRouter = createTRPCRouter({
 		.input(apiUpdateDockerCleanup)
 		.mutation(async ({ input, ctx }) => {
 			if (input.serverId) {
-				await updateServerById(input.serverId, {
-					enableDockerCleanup: input.enableDockerCleanup,
-				});
-
 				const server = await findServerById(input.serverId);
 
 				if (server.organizationId !== ctx.session?.activeOrganizationId) {
@@ -440,63 +436,43 @@ export const settingsRouter = createTRPCRouter({
 					});
 				}
 
-				if (server.enableDockerCleanup) {
-					const server = await findServerById(input.serverId);
-					if (server.serverStatus === "inactive") {
-						throw new TRPCError({
-							code: "NOT_FOUND",
-							message: "Server is inactive",
-						});
-					}
-					if (IS_CLOUD) {
-						await schedule({
-							cronSchedule: CLEANUP_CRON_JOB,
-							serverId: input.serverId,
-							type: "server",
-						});
-					} else {
-						scheduleJob(server.serverId, CLEANUP_CRON_JOB, async () => {
-							console.log(
-								`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
-							);
-
-							await cleanupAll(server.serverId);
-
-							await sendDockerCleanupNotifications(server.organizationId);
-						});
-					}
-				} else {
-					if (IS_CLOUD) {
-						await removeJob({
-							cronSchedule: CLEANUP_CRON_JOB,
-							serverId: input.serverId,
-							type: "server",
-						});
-					} else {
-						const currentJob = scheduledJobs[server.serverId];
-						currentJob?.cancel();
-					}
+				if (input.enableDockerCleanup && server.serverStatus === "inactive") {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "Server is inactive",
+					});
 				}
+
+				await updateServerById(input.serverId, {
+					enableDockerCleanup: input.enableDockerCleanup,
+					...(input.dockerCleanupConfig && {
+						dockerCleanupConfig: input.dockerCleanupConfig,
+					}),
+				});
+
+				await applyDockerCleanupSchedule(
+					input.serverId,
+					server.organizationId,
+					input.enableDockerCleanup,
+					{ previousCron: server.dockerCleanupConfig.cron },
+				);
 			} else if (!IS_CLOUD) {
 				const settingsUpdated = await updateWebServerSettings({
 					enableDockerCleanup: input.enableDockerCleanup,
+					...(input.dockerCleanupConfig && {
+						dockerCleanupConfig: input.dockerCleanupConfig,
+					}),
 				});
 
 				if (settingsUpdated?.enableDockerCleanup) {
-					scheduleJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
-						console.log(
-							`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
-						);
-
-						await cleanupAll();
-
-						await sendDockerCleanupNotifications(
-							ctx.session.activeOrganizationId,
-						);
+					scheduleDockerCleanupJob({
+						jobName: WEB_SERVER_DOCKER_CLEANUP_JOB,
+						config: settingsUpdated.dockerCleanupConfig,
+						onCompleted: () =>
+							sendDockerCleanupNotifications(ctx.session.activeOrganizationId),
 					});
 				} else {
-					const currentJob = scheduledJobs["docker-cleanup"];
-					currentJob?.cancel();
+					cancelDockerCleanupJob(WEB_SERVER_DOCKER_CLEANUP_JOB);
 				}
 			}
 

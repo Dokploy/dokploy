@@ -888,6 +888,7 @@ table server {
   username text [not null, default: 'root']
   appName text [not null]
   enableDockerCleanup boolean [not null, default: false]
+  dockerCleanupConfig jsonb [not null, default: `{"cron":"50 23 * * *","scope":["containers","images","buildCache","networks"],"diskThreshold":null}`]
   createdAt text [not null]
   organizationId text [not null]
   serverStatus serverStatus [not null, default: 'active']
@@ -962,6 +963,7 @@ table user_temp {
   letsEncryptEmail text
   sshPrivateKey text
   enableDockerCleanup boolean [not null, default: false]
+  dockerCleanupConfig jsonb [not null, default: `{"cron":"50 23 * * *","scope":["containers","images","buildCache","networks"],"diskThreshold":null}`]
   logCleanupCron text [default: '0 0 * * *']
   role text [not null, default: 'user']
   enablePaidFeatures boolean [not null, default: false]

@@ -7,7 +7,6 @@ const mockGetUpdateData = vi.hoisted(() => vi.fn());
 const noop = vi.fn();
 
 vi.mock("@dokploy/server", () => ({
-	CLEANUP_CRON_JOB: "0 0 * * *",
 	checkGPUStatus: noop,
 	checkPortInUse: noop,
 	checkPostgresHealth: noop,

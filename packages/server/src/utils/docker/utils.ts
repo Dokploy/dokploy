@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { docker, paths } from "@dokploy/server/constants";
+import type {
+	DockerCleanupConfig,
+	DockerCleanupScope,
+} from "@dokploy/server/db/schema/shared";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Compose } from "@dokploy/server/services/compose";
 import type { ContainerInfo, ResourceRequirements } from "dockerode";
@@ -398,6 +402,74 @@ export const cleanupAll = async (serverId?: string) => {
 			);
 		}
 	}
+};
+
+const scopedCleanupCommands: Record<DockerCleanupScope, string> = {
+	containers: cleanupCommands.containers,
+	images: cleanupCommands.images,
+	buildCache: cleanupCommands.builders,
+	networks: skipIfTraefikStopped("docker network prune --force"),
+	// Without --all only anonymous volumes are pruned; named volumes hold app data (#3267).
+	volumes: "docker volume prune --force",
+};
+
+const execOnHost = (command: string, serverId?: string | null) =>
+	serverId ? execAsyncRemote(serverId, command) : execAsync(command);
+
+export const getRootDiskUsagePercent = async (serverId?: string | null) => {
+	const { stdout } = await execOnHost(
+		'df -P / | awk \'NR==2 {gsub("%", "", $5); print $5}\'',
+		serverId,
+	);
+	const usage = Number.parseInt(stdout.trim(), 10);
+	if (Number.isNaN(usage)) {
+		throw new Error(`Unexpected df output: "${stdout.trim()}"`);
+	}
+	return usage;
+};
+
+export type DockerCleanupResult =
+	| {
+			status: "completed";
+			diskUsage: number | null;
+			failed: DockerCleanupScope[];
+	  }
+	| { status: "skipped"; diskUsage: number };
+
+/**
+ * Runs the scheduled cleanup with the user's scope. When a disk threshold is set the
+ * prune only happens if the root disk is at or above it, so a frequent schedule acts
+ * as a disk-pressure trigger.
+ */
+export const runDockerCleanup = async (
+	config: DockerCleanupConfig,
+	serverId?: string | null,
+): Promise<DockerCleanupResult> => {
+	let diskUsage: number | null = null;
+	if (config.diskThreshold !== null) {
+		diskUsage = await getRootDiskUsagePercent(serverId);
+		if (diskUsage < config.diskThreshold) {
+			return { status: "skipped", diskUsage };
+		}
+	}
+
+	const failed: DockerCleanupScope[] = [];
+	// Containers go first so the images and networks they held become prunable in the same run.
+	for (const scope of Object.keys(
+		scopedCleanupCommands,
+	) as DockerCleanupScope[]) {
+		if (!config.scope.includes(scope)) continue;
+		try {
+			await execOnHost(dockerSafeExec(scopedCleanupCommands[scope]), serverId);
+		} catch (error) {
+			failed.push(scope);
+			console.error(
+				`Docker cleanup: "${scope}" failed${serverId ? ` on server ${serverId}` : ""}`,
+				error,
+			);
+		}
+	}
+	return { status: "completed", diskUsage, failed };
 };
 
 export const cleanupAllBackground = async (serverId?: string) => {

@@ -1,6 +1,4 @@
 import {
-	CLEANUP_CRON_JOB,
-	cleanupAll,
 	findBackupById,
 	findScheduleById,
 	findServerById,
@@ -8,6 +6,7 @@ import {
 	keepLatestNBackups,
 	runCommand,
 	runComposeBackup,
+	runDockerCleanup,
 	runLibsqlBackup,
 	runMariadbBackup,
 	runMongoBackup,
@@ -102,7 +101,16 @@ export const runJobs = async (job: QueueJob) => {
 				logger.info("Server is inactive");
 				return;
 			}
-			await cleanupAll(serverId);
+			const result = await runDockerCleanup(
+				server.dockerCleanupConfig,
+				serverId,
+			);
+			if (result.status === "skipped") {
+				logger.info(
+					{ serverId, diskUsage: result.diskUsage },
+					"Docker cleanup skipped: disk usage below threshold",
+				);
+			}
 		} else if (job.type === "schedule") {
 			const { scheduleId } = job;
 			const schedule = await findScheduleById(scheduleId);
@@ -139,7 +147,7 @@ export const initializeJobs = async () => {
 			await scheduleJob({
 				serverId,
 				type: "server",
-				cronSchedule: CLEANUP_CRON_JOB,
+				cronSchedule: server.dockerCleanupConfig.cron,
 			});
 		} catch (error) {
 			logger.error(
