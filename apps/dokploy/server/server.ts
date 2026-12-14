@@ -307,6 +307,9 @@ const main = async () => {
 		console.error("Dokploy server error", error);
 		process.exit(1);
 	});
+	if (isProd && !IS_CLOUD) {
+		await initCancelDeployments();
+	}
 	server.listen(PORT, HOST);
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
 
@@ -316,7 +319,6 @@ const main = async () => {
 		reloadTraefikDynamicConfig();
 		await initCronJobs();
 		await initSchedules();
-		await initCancelDeployments();
 		await initVolumeBackupsCronJobs();
 		await sendDokployRestartNotifications();
 	}
@@ -338,6 +340,14 @@ const main = async () => {
 		await startDeploymentWorker();
 	}
 };
+
+process.on("unhandledRejection", (reason) => {
+	console.error("Unhandled rejection", reason);
+});
+
+process.on("uncaughtException", (error) => {
+	console.error("Uncaught exception", error);
+});
 
 main().catch((error) => {
 	console.error("Failed to start the Dokploy server", error);
