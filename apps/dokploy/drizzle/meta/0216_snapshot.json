@@ -1,6 +1,6 @@
 {
-  "id": "14b6e577-7530-4e5f-89e7-c9d9ac87bcc9",
-  "prevId": "201919e5-9541-47f2-9a72-98a456d41ce4",
+  "id": "7a7af933-44cd-41cb-83f1-f709586e148b",
+  "prevId": "6e75e963-e1a3-4c22-a28f-e932ec22e456",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1033,6 +1033,105 @@
       },
       "indexes": {},
       "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.agent_metric": {
+      "name": "agent_metric",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "serverId": {
+          "name": "serverId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "agentMetricType",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "info": {
+          "name": "info",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "host": {
+          "name": "host",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "containers": {
+          "name": "containers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "agentMetric_serverId_type_createdAt_idx": {
+          "name": "agentMetric_serverId_type_createdAt_idx",
+          "columns": [
+            {
+              "expression": "serverId",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "createdAt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "agent_metric_serverId_server_serverId_fk": {
+          "name": "agent_metric_serverId_server_serverId_fk",
+          "tableFrom": "agent_metric",
+          "tableTo": "server",
+          "columnsFrom": [
+            "serverId"
+          ],
+          "columnsTo": [
+            "serverId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -8302,12 +8401,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "metricsConfig": {
-          "name": "metricsConfig",
+        "agentConfig": {
+          "name": "agentConfig",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"server\":{\"type\":\"Remote\",\"refreshRate\":60,\"port\":4500,\"token\":\"\",\"urlCallback\":\"\",\"cronJob\":\"\",\"retentionDays\":2,\"thresholds\":{\"cpu\":0,\"memory\":0}},\"containers\":{\"refreshRate\":60,\"services\":{\"include\":[],\"exclude\":[]}}}'::jsonb"
+          "default": "'{\"url\":\"\",\"token\":\"\",\"interval\":60,\"headers\":\"\",\"retentionDays\":30,\"thresholds\":{\"cpu\":0,\"memory\":0}}'::jsonb"
         }
       },
       "indexes": {},
@@ -9076,12 +9175,6 @@
           "notNull": true,
           "default": 0
         },
-        "trialPlanPromptSubscriptionId": {
-          "name": "trialPlanPromptSubscriptionId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "serverSetupFailedEmailAt": {
           "name": "serverSetupFailedEmailAt",
           "type": "timestamp",
@@ -9552,12 +9645,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "metricsConfig": {
-          "name": "metricsConfig",
+        "agentConfig": {
+          "name": "agentConfig",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{\"server\":{\"type\":\"Dokploy\",\"refreshRate\":60,\"port\":4500,\"token\":\"\",\"retentionDays\":2,\"cronJob\":\"\",\"urlCallback\":\"\",\"thresholds\":{\"cpu\":0,\"memory\":0}},\"containers\":{\"refreshRate\":60,\"services\":{\"include\":[],\"exclude\":[]}}}'::jsonb"
+          "default": "'{\"url\":\"\",\"token\":\"\",\"interval\":60,\"headers\":\"\",\"retentionDays\":30,\"thresholds\":{\"cpu\":0,\"memory\":0}}'::jsonb"
         },
         "whitelabelingConfig": {
           "name": "whitelabelingConfig",
@@ -9691,6 +9784,17 @@
     }
   },
   "enums": {
+    "public.agentMetricType": {
+      "name": "agentMetricType",
+      "schema": "public",
+      "values": [
+        "1m",
+        "10m",
+        "20m",
+        "120m",
+        "480m"
+      ]
+    },
     "public.buildType": {
       "name": "buildType",
       "schema": "public",
@@ -9787,7 +9891,8 @@
         "route53",
         "porkbun",
         "infomaniak",
-        "ovh"
+        "ovh",
+        "hostinger"
       ]
     },
     "public.domainType": {

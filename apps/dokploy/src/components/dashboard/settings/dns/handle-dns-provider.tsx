@@ -46,6 +46,7 @@ const providerLabels = {
 	porkbun: "Porkbun",
 	infomaniak: "Infomaniak",
 	ovh: "OVHcloud",
+	hostinger: "Hostinger",
 } as const;
 
 const ovhEndpointLabels = {
@@ -60,36 +61,52 @@ const ovhEndpointLabels = {
 
 type ProviderType = keyof typeof providerLabels;
 
-const DnsProviderSchema = z.object({
-	name: z
-		.string()
-		.min(1, { message: "Name is required" })
-		.regex(/^[a-zA-Z0-9_-]+$/, {
-			message: "Only letters, numbers, dashes and underscores",
-		}),
-	providerType: z.enum([
-		"cloudflare",
-		"route53",
-		"porkbun",
-		"infomaniak",
-		"ovh",
-	]),
-	apiToken: z.string(),
-	accessKeyId: z.string(),
-	secretAccessKey: z.string(),
-	apiKey: z.string(),
-	secretApiKey: z.string(),
-	endpoint: z.enum(
-		Object.keys(ovhEndpointLabels) as [
-			keyof typeof ovhEndpointLabels,
-			...(keyof typeof ovhEndpointLabels)[],
-		],
-	),
-	applicationKey: z.string(),
-	applicationSecret: z.string(),
-	consumerKey: z.string(),
-	zone: z.string(),
-});
+const DnsProviderSchema = z
+	.object({
+		name: z
+			.string()
+			.min(1, { message: "Name is required" })
+			.regex(/^[a-zA-Z0-9_-]+$/, {
+				message: "Only letters, numbers, dashes and underscores",
+			}),
+		providerType: z.enum([
+			"cloudflare",
+			"route53",
+			"porkbun",
+			"infomaniak",
+			"ovh",
+			"hostinger",
+		]),
+		apiToken: z.string(),
+		accessKeyId: z.string(),
+		secretAccessKey: z.string(),
+		apiKey: z.string(),
+		secretApiKey: z.string(),
+		endpoint: z.enum(
+			Object.keys(ovhEndpointLabels) as [
+				keyof typeof ovhEndpointLabels,
+				...(keyof typeof ovhEndpointLabels)[],
+			],
+		),
+		applicationKey: z.string(),
+		applicationSecret: z.string(),
+		consumerKey: z.string(),
+		zone: z.string(),
+	})
+	.superRefine((data, ctx) => {
+		if (
+			(data.providerType === "cloudflare" ||
+				data.providerType === "infomaniak" ||
+				data.providerType === "hostinger") &&
+			!data.apiToken.trim()
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "API Token is required",
+				path: ["apiToken"],
+			});
+		}
+	});
 
 type DnsProviderForm = z.infer<typeof DnsProviderSchema>;
 
@@ -140,6 +157,11 @@ const buildConfig = (data: DnsProviderForm) => {
 				applicationSecret: data.applicationSecret,
 				consumerKey: data.consumerKey,
 				zone: data.zone.trim() || undefined,
+			};
+		case "hostinger":
+			return {
+				providerType: "hostinger" as const,
+				apiToken: data.apiToken,
 			};
 	}
 };
@@ -211,6 +233,9 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					applicationSecret: provider.config.applicationSecret,
 					consumerKey: provider.config.consumerKey,
 					zone: provider.config.zone ?? "",
+				}),
+				...(provider.config.providerType === "hostinger" && {
+					apiToken: provider.config.apiToken,
 				}),
 			});
 		} else if (!dnsProviderId) {
@@ -454,6 +479,27 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 											Create a token at manager.infomaniak.com with the{" "}
 											<code>domain:read</code>, <code>dns:read</code> and{" "}
 											<code>dns:write</code> scopes.
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
+
+						{providerType === "hostinger" && (
+							<FormField
+								control={form.control}
+								name="apiToken"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>API Token</FormLabel>
+										<FormControl>
+											<Input type="password" {...field} />
+										</FormControl>
+										<FormDescription>
+											Create a token in hPanel → API. Dokploy lists active
+											portfolio domains and manages their DNS records. ALIAS and
+											SOA records are not shown or editable here.
 										</FormDescription>
 										<FormMessage />
 									</FormItem>
