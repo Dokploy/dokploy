@@ -33,6 +33,7 @@ import { Switch } from "~/components/ui/switch";
 import { getAvatarType, isSolidColorAvatar } from "~/lib/avatar-utils";
 import { generateSHA256Hash, getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { resizeImage } from "~/utils/image-processing";
 import { Configure2FA } from "./configure-2fa";
 import { Enable2FA } from "./enable-2fa";
 import { ManagePasskeys } from "./manage-passkeys";
@@ -359,13 +360,16 @@ export const ProfileForm = () => {
 																						);
 																						return;
 																					}
-																					const reader = new FileReader();
-																					reader.onload = (event) => {
-																						const result = event.target
-																							?.result as string;
-																						field.onChange(result);
-																					};
-																					reader.readAsDataURL(file);
+																					// The avatar is stored inline and returned by user.get on every page, so keep it small.
+																					try {
+																						field.onChange(
+																							await resizeImage(file, 256),
+																						);
+																					} catch {
+																						toast.error(
+																							"Error processing image",
+																						);
+																					}
 																				}
 																			}}
 																		/>

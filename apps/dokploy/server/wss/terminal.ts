@@ -9,7 +9,7 @@ import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
-import { hasPlanOverWss } from "./plan";
+import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import {
 	auditWssConnection,
 	parseResizeMessage,
@@ -101,6 +101,10 @@ export const setupTerminalWebSocketServer = (
 		auditWssConnection(ws, req, { user, session });
 		if (!(await hasPlanOverWss(user, session))) {
 			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
+		if (isSignInBlockedOverWss(session)) {
+			ws.close(4003, "This organization requires a stronger sign-in method");
 			return;
 		}
 		if (!user || !session || !serverId) {

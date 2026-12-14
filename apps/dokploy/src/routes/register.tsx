@@ -3,6 +3,7 @@ import {
 	STRONG_PASSWORD_REGEX,
 } from "@dokploy/server/utils/password-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -110,6 +111,7 @@ function RegisterPage() {
 const Register = () => {
 	const { isCloud } = Route.useLoaderData();
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { config: whitelabeling } = useWhitelabelingPublic();
 	const [isError, setIsError] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -146,6 +148,7 @@ const Register = () => {
 				duration: 2000,
 			});
 			if (!isCloud) {
+				await queryClient.invalidateQueries({ refetchType: "none" });
 				navigate({ to: "/" });
 			} else {
 				pushToDataLayer("sign_up", { method: "email" });
@@ -315,7 +318,7 @@ const Register = () => {
 									Need help?
 									<a
 										className="underline"
-										href="https://dokploy.com"
+										href="https://dokploy.com/contact"
 										target="_blank"
 										rel="noreferrer"
 									>

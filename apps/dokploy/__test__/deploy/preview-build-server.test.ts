@@ -46,7 +46,7 @@ vi.mock("@dokploy/server/services/github", () => ({
 	issueCommentExists: vi.fn().mockResolvedValue(true),
 	createPreviewDeploymentComment: vi.fn(),
 	getIssueComment: vi.fn().mockReturnValue(""),
-	updateIssueComment: vi.fn(),
+	updateIssueComment: vi.fn(async () => undefined),
 	findGithubById: vi.fn(),
 }));
 
