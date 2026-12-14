@@ -1,9 +1,8 @@
-import { render } from "@react-email/components";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db";
 import { notifications } from "../../db/schema";
-import ServerThresholdEmail from "../../emails/emails/server-threshold";
 import {
+	escapeHtml,
 	sendCustomNotification,
 	sendDiscordNotification,
 	sendEmailNotification,
@@ -77,6 +76,10 @@ export const sendServerThresholdNotifications = async (
 
 		try {
 			if (email || resend) {
+				const { render } = await import("@react-email/components");
+				const { default: ServerThresholdEmail } = await import(
+					"../../emails/emails/server-threshold"
+				);
 				const template = await render(
 					ServerThresholdEmail({
 						serverName: payload.ServerName,
@@ -189,11 +192,11 @@ export const sendServerThresholdNotifications = async (
 					telegram,
 					`
 				<b>⚠️ Server ${payload.Type} Alert</b>
-                <b>Server Name:</b> ${payload.ServerName}
+                <b>Server Name:</b> ${escapeHtml(payload.ServerName)}
 				<b>Type:</b> ${payload.Type}
 				<b>Current Value:</b> ${payload.Value.toFixed(2)}%
 				<b>Threshold:</b> ${payload.Threshold.toFixed(2)}%
-				<b>Message:</b> ${payload.Message}
+				<b>Message:</b> ${escapeHtml(payload.Message)}
 				<b>Time:</b> ${date.toLocaleString()}
 			`,
 				);

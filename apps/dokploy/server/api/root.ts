@@ -29,12 +29,15 @@ import { networkRouter } from "./routers/network";
 import { notificationRouter } from "./routers/notification";
 import { organizationRouter } from "./routers/organization";
 import { overviewRouter } from "./routers/overview";
+import { ownershipTransferRouter } from "./routers/ownership-transfer";
 import { patchRouter } from "./routers/patch";
 import { portRouter } from "./routers/port";
 import { postgresRouter } from "./routers/postgres";
 import { previewDeploymentRouter } from "./routers/preview-deployment";
 import { projectRouter } from "./routers/project";
+import { projectExportImportRouter } from "./routers/project-export-import";
 import { auditLogRouter } from "./routers/proprietary/audit-log";
+import { cloudServerRouter } from "./routers/proprietary/cloud-server";
 import { customRoleRouter } from "./routers/proprietary/custom-role";
 import { forwardAuthRouter } from "./routers/proprietary/forward-auth";
 import { licenseKeyRouter } from "./routers/proprietary/license-key";
@@ -45,14 +48,19 @@ import { redirectsRouter } from "./routers/redirects";
 import { redisRouter } from "./routers/redis";
 import { registryRouter } from "./routers/registry";
 import { rollbackRouter } from "./routers/rollbacks";
+import { sandboxRouter } from "./routers/sandbox";
 import { scheduleRouter } from "./routers/schedule";
 import { securityRouter } from "./routers/security";
+import { sensitiveActionRouter } from "./routers/sensitive-action";
 import { serverRouter } from "./routers/server";
+import { serverSecurityRouter } from "./routers/server-security";
 import { settingsRouter } from "./routers/settings";
 import { sshRouter } from "./routers/ssh-key";
 import { stripeRouter } from "./routers/stripe";
 import { swarmRouter } from "./routers/swarm";
 import { tagRouter } from "./routers/tag";
+import { telemetryProviderRouter } from "./routers/telemetry-provider";
+import { transferRouter } from "./routers/transfer";
 import { userRouter } from "./routers/user";
 import { vaultProviderRouter } from "./routers/vault-provider";
 import { volumeBackupsRouter } from "./routers/volume-backups";
@@ -84,6 +92,7 @@ export const appRouter = createTRPCRouter({
 	github: githubRouter,
 	gitlab: gitlabRouter,
 	libsql: libsqlRouter,
+	telemetryProvider: telemetryProviderRouter,
 	mariadb: mariadbRouter,
 	mongo: mongoRouter,
 	mounts: mountRouter,
@@ -98,6 +107,7 @@ export const appRouter = createTRPCRouter({
 	registry: registryRouter,
 	security: securityRouter,
 	server: serverRouter,
+	serverSecurity: serverSecurityRouter,
 	settings: settingsRouter,
 	sshKey: sshRouter,
 	stripe: stripeRouter,
@@ -106,6 +116,8 @@ export const appRouter = createTRPCRouter({
 	vaultProvider: vaultProviderRouter,
 	ai: aiRouter,
 	organization: organizationRouter,
+	ownershipTransfer: ownershipTransferRouter,
+	sensitiveAction: sensitiveActionRouter,
 	licenseKey: licenseKeyRouter,
 	sso: ssoRouter,
 	scim: scimRouter,
@@ -120,6 +132,10 @@ export const appRouter = createTRPCRouter({
 	tag: tagRouter,
 	patch: patchRouter,
 	overview: overviewRouter,
+	transfer: transferRouter,
+	sandbox: sandboxRouter,
+	projectExportImport: projectExportImportRouter,
+	cloudServer: cloudServerRouter,
 });
 
 // export type definition of API
