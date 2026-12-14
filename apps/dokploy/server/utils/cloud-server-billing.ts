@@ -121,6 +121,10 @@ export const createCloudServerCheckout = async (params: {
 		payment_method_types: ["card", "link"],
 		customer,
 		customer_update: { name: "auto", address: "auto" },
+		// Checkout only offers cards saved with allow_redisplay "always", and cards saved by a subscription checkout are "limited".
+		saved_payment_method_options: {
+			allow_redisplay_filters: ["always", "limited", "unspecified"],
+		},
 		allow_promotion_codes: true,
 		line_items: [
 			{
@@ -662,7 +666,6 @@ export const handleCloudServerEvent = async (
 			return true;
 		}
 		case "customer.subscription.created":
-		case "customer.subscription.trial_will_end":
 			return isCloudServerSubscription(event.data.object);
 		case "customer.subscription.updated": {
 			if (!isCloudServerSubscription(event.data.object)) return false;
