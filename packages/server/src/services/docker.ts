@@ -63,7 +63,7 @@ export const getContainers = async (serverId?: string | null) => {
 			.filter(
 				(container) =>
 					!container.name.includes("dokploy") ||
-					container.name.includes("dokploy-monitoring"),
+					container.name.includes("dokploy-agent"),
 			);
 
 		return containers;

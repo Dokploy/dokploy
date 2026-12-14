@@ -8,10 +8,7 @@ import {
 	type ServiceType,
 } from "@dokploy/server/db/schema";
 import { removeService } from "@dokploy/server/utils/docker/utils";
-import {
-	removeDirectoryCode,
-	removeMonitoringDirectory,
-} from "@dokploy/server/utils/filesystem/directory";
+import { removeDirectoryCode } from "@dokploy/server/utils/filesystem/directory";
 import {
 	execAsync,
 	execAsyncRemote,
@@ -457,7 +454,6 @@ const cleanupSource = async (
 			() => removeSourceTraefikConfig(service),
 			() => removeService(service.appName, serverId),
 			() => removeDirectoryCode(service.appName, serverId),
-			() => removeMonitoringDirectory(service.appName, serverId),
 		);
 	} else if (isCompose(service)) {
 		steps.push(() => removeCompose(service, removeSourceData));

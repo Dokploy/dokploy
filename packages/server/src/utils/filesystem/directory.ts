@@ -82,25 +82,6 @@ export const removeComposeDirectory = async (
 	}
 };
 
-export const removeMonitoringDirectory = async (
-	appName: string,
-	serverId?: string | null,
-) => {
-	const { MONITORING_PATH } = paths(!!serverId);
-	const directoryPath = path.join(MONITORING_PATH, appName);
-	const command = `rm -rf ${directoryPath}`;
-	try {
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
-	} catch (error) {
-		console.error(`Error removing ${directoryPath}: ${error}`);
-		throw error;
-	}
-};
-
 export const getBuildAppDirectory = (application: Application) => {
 	const serverId = application.buildServerId || application.serverId;
 	const { APPLICATIONS_PATH } = paths(!!serverId);
@@ -116,6 +97,8 @@ export const getBuildAppDirectory = (application: Application) => {
 		buildPath = application?.bitbucketBuildPath || "";
 	} else if (sourceType === "gitea") {
 		buildPath = application?.giteaBuildPath || "";
+	} else if (sourceType === "azure-devops") {
+		buildPath = application?.azureDevopsBuildPath || "";
 	} else if (sourceType === "drop") {
 		buildPath = application?.dropBuildPath || "";
 	} else if (sourceType === "git") {

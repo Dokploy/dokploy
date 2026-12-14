@@ -234,9 +234,6 @@ importers:
       nanoid:
         specifier: 3.3.18
         version: 3.3.18
-      node-os-utils:
-        specifier: 2.0.1
-        version: 2.0.1
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -782,9 +779,6 @@ importers:
       nanoid:
         specifier: 3.3.18
         version: 3.3.18
-      node-os-utils:
-        specifier: 2.0.1
-        version: 2.0.1
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -7643,10 +7637,6 @@ packages:
 
   node-mock-http@1.0.4:
     resolution: {integrity: sha512-8DY+kFsDkNXy1sJglUfuODx1/opAGJGyrTuFqEoN90oRc2Vk0ZbD4K2qmKXBBEhZQzdKHIVfEJpDU8Ak2NJEvQ==}
-
-  node-os-utils@2.0.1:
-    resolution: {integrity: sha512-rH2N3qHZETLhdgTGhMMCE8zU3gsWO4we1MFtrSiAI7tYWrnJRc6dk2PseV4co3Lb0v/MbRONLQI2biHQYbpTpg==}
-    engines: {node: '>=18.0.0'}
 
   node-pty@1.1.0:
     resolution: {integrity: sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==}
@@ -17090,8 +17080,6 @@ snapshots:
   node-gyp-build@4.8.4: {}
 
   node-mock-http@1.0.4: {}
-
-  node-os-utils@2.0.1: {}
 
   node-pty@1.1.0:
     dependencies:

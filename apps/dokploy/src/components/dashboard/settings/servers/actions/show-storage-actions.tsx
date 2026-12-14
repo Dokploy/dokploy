@@ -23,8 +23,6 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 		isPending: cleanDockerBuilderIsPending,
 	} = api.settings.cleanDockerBuilder.useMutation();
 
-	const { mutateAsync: cleanMonitoring } =
-		api.settings.cleanMonitoring.useMutation();
 	const {
 		mutateAsync: cleanUnusedImages,
 		isPending: cleanUnusedImagesIsPending,
@@ -157,22 +155,6 @@ export const ShowStorageActions = ({ serverId }: Props) => {
 					>
 						<span>Clean Docker Builder & System</span>
 					</DropdownMenuItem>
-					{!serverId && (
-						<DropdownMenuItem
-							className="w-full cursor-pointer"
-							onClick={async () => {
-								await cleanMonitoring()
-									.then(async () => {
-										toast.success("Cleaned Monitoring");
-									})
-									.catch(() => {
-										toast.error("Error cleaning Monitoring");
-									});
-							}}
-						>
-							<span>Clean Monitoring</span>
-						</DropdownMenuItem>
-					)}
 
 					<DropdownMenuItem
 						className="w-full cursor-pointer"
