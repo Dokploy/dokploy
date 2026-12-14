@@ -10,6 +10,7 @@ import { eq, inArray } from "drizzle-orm";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
 import { execAsync, execAsyncRemote, writeFileRemote } from "../process/execAsync";
+import { cloneAzureDevopsRepository } from "../providers/azure-devops";
 import { cloneBitbucketRepository } from "../providers/bitbucket";
 import { cloneGitRepository } from "../providers/git";
 import { cloneGiteaRepository } from "../providers/gitea";
@@ -45,6 +46,8 @@ export const cloneCompose = async (
 		command += await cloneGitRepository(entity);
 	} else if (compose.sourceType === "gitea") {
 		command += await cloneGiteaRepository(entity);
+	} else if (compose.sourceType === "azure-devops") {
+		command += await cloneAzureDevopsRepository(entity);
 	} else if (compose.sourceType === "raw") {
 		command += getCreateComposeFileCommand(entity);
 	}

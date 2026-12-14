@@ -42,6 +42,14 @@ vi.mock("@dokploy/server/services/gitea", () => ({
 	updateGitea: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/azure-devops", () => ({
+	findAzureDevopsById: vi.fn(async () => ({
+		azureDevopsId: "az-1",
+		organizationUrl: "https://dev.azure.com/acme",
+		personalAccessToken: "az-token",
+	})),
+}));
+
 const { cloneGithubRepository } = await import(
 	"@dokploy/server/utils/providers/github"
 );
@@ -50,6 +58,10 @@ const { cloneGitlabRepository } = await import(
 );
 const { cloneGiteaRepository } = await import(
 	"@dokploy/server/utils/providers/gitea"
+);
+
+const { cloneAzureDevopsRepository } = await import(
+	"@dokploy/server/utils/providers/azure-devops"
 );
 
 const base = { appName: "my-app", enableSubmodules: true, serverId: null };
@@ -97,6 +109,20 @@ describe("clone commands keep the token out of the URL (#5618, #6228)", () => {
 					giteaId: "gt-1",
 					giteaOwner: "acme",
 					giteaRepository: "web",
+				}),
+		},
+		{
+			provider: "azure-devops",
+			token: "az-token",
+			origin: "https://dev.azure.com",
+			url: "https://dev.azure.com/acme/My%20Project/_git/web",
+			build: () =>
+				cloneAzureDevopsRepository({
+					...base,
+					azureDevopsId: "az-1",
+					azureDevopsProject: "My Project",
+					azureDevopsRepository: "web",
+					azureDevopsBranch: "main",
 				}),
 		},
 	])(

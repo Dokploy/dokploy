@@ -90,7 +90,7 @@ const InfoItem = ({
 	</span>
 );
 
-const Stat = ({
+export const Stat = ({
 	label,
 	value,
 	percent,
@@ -122,12 +122,13 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 		{ serverId, range },
 		{ refetchInterval: 60_000 },
 	);
-	const { data: latest } = api.server.getAgentLatestContainers.useQuery(
-		{ serverId },
-		{ refetchInterval: 60_000, enabled: !!data?.enabled },
-	);
+	const { data: latest, isLoading: isLoadingLatest } =
+		api.server.getAgentLatestContainers.useQuery(
+			{ serverId },
+			{ refetchInterval: 60_000, enabled: !!data?.enabled },
+		);
 
-	if (isLoading) {
+	if (isLoading || isLoadingLatest) {
 		return (
 			<div className="flex h-[400px] w-full items-center justify-center">
 				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
