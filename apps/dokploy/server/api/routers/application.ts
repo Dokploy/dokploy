@@ -13,7 +13,6 @@ import {
 	findProjectById,
 	generateTraefikMeDomain,
 	getAccessibleServerIds,
-	getApplicationStats,
 	getContainerLogs,
 	getForwardAuthSettings,
 	getHighAvailabilityReplicas,
@@ -26,7 +25,6 @@ import {
 	rebalanceHighAvailability,
 	removeDeployments,
 	removeDirectoryCode,
-	removeMonitoringDirectory,
 	removePreviewDeployment,
 	removeService,
 	removeTraefikConfig,
@@ -65,14 +63,11 @@ import {
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
-	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
-import { assertMonitoringAccess } from "@/server/api/utils/monitoring-access";
 import {
 	apiCreateApplication,
 	apiDeployApplication,
-	apiFindMonitoringStats,
 	apiFindOneApplication,
 	apiRedeployApplication,
 	apiReloadApplication,
@@ -400,11 +395,6 @@ export const applicationRouter = createTRPCRouter({
 				async () => await removeDeployments(application),
 				async () =>
 					await removeDirectoryCode(application.appName, application.serverId),
-				async () =>
-					await removeMonitoringDirectory(
-						application.appName,
-						application.serverId,
-					),
 				async () =>
 					await removeTraefikConfig(application.appName, application.serverId),
 				async () =>
@@ -1136,20 +1126,6 @@ export const applicationRouter = createTRPCRouter({
 				resourceName: application.appName,
 			});
 			return true;
-		}),
-	readAppMonitoring: withPermission("monitoring", "read")
-		.input(apiFindMonitoringStats)
-		.query(async ({ input, ctx }) => {
-			if (IS_CLOUD) {
-				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "Functionality not available in cloud version",
-				});
-			}
-			await assertMonitoringAccess(ctx, input.appName, input.serviceId);
-			const stats = await getApplicationStats(input.appName);
-
-			return stats;
 		}),
 	move: protectedProcedure
 		.input(

@@ -82,7 +82,6 @@ export const user = pgTable("user", {
 	onboardingReturnEmails: integer("onboardingReturnEmails")
 		.notNull()
 		.default(0),
-	trialPlanPromptSubscriptionId: text("trialPlanPromptSubscriptionId"),
 	serverSetupFailedEmailAt: timestamp("serverSetupFailedEmailAt"),
 	serverConnectFailure: text("serverConnectFailure"),
 	lastSessionAt: timestamp("lastSessionAt"),
@@ -114,7 +113,6 @@ const createSchema = createInsertSchema(user, {
 	onboardingCompletedAt: true,
 	onboardingStep: true,
 	onboardingReturnEmails: true,
-	trialPlanPromptSubscriptionId: true,
 	serverSetupFailedEmailAt: true,
 	serverConnectFailure: true,
 	lastSessionAt: true,

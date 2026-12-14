@@ -103,7 +103,6 @@ import { authClient } from "~/lib/auth-client";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { NoServerBanner } from "../dashboard/billing/no-server-banner";
-import { TrialBanner } from "../dashboard/billing/trial-banner";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
 import { DialogAction } from "../shared/dialog-action";
 import { Logo } from "../shared/logo";
@@ -193,11 +192,7 @@ const MENU: Menu = {
 			title: "Monitoring",
 			url: "/dashboard/monitoring",
 			icon: BarChartHorizontalBigIcon,
-			// Only enabled in non-cloud environments (product decision) and if user has monitoring.read and docker.read
-			isEnabled: ({ isCloud, permissions }) =>
-				!isCloud &&
-				!!permissions?.monitoring.read &&
-				!!permissions?.docker.read,
+			isEnabled: ({ permissions }) => !!permissions?.monitoring.read,
 		},
 		{
 			isSingle: true,
@@ -1258,7 +1253,6 @@ export default function Page({ children }: Props) {
 				<SidebarRail />
 			</Sidebar>
 			<SidebarInset>
-				{isCloud === true && <TrialBanner />}
 				{isCloud === true && <NoServerBanner />}
 				{!includesProjects && (
 					<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">

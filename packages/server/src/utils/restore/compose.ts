@@ -84,7 +84,7 @@ export const restoreComposeBackup = async (
 		if (serverId) {
 			await execAsyncRemote(serverId, restoreCommand);
 		} else {
-			await execAsync(restoreCommand);
+			await execAsync(restoreCommand, { shell: "/bin/bash" });
 		}
 
 		emit("Restore completed successfully!");
