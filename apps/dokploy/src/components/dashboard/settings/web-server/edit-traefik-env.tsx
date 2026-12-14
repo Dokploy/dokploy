@@ -75,7 +75,7 @@ export const EditTraefikEnv = ({ children, serverId }: Props) => {
 	}, [form, form.reset, data]);
 
 	const onSubmit = async (data: Schema) => {
-		if (demo !== null) return;
+		if (demo) return;
 		try {
 			await executeWithHealthCheck(() =>
 				mutateAsync({

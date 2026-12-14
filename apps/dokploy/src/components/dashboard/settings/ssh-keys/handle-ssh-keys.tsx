@@ -84,7 +84,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 	}, [data, form, form.reset]);
 
 	const onSubmit = async (data: SSHKey) => {
-		if (demo !== null) return;
+		if (demo) return;
 		await mutateAsync({
 			...data,
 			organizationId: "",
@@ -157,7 +157,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 				) : (
 					<Button
 						className="cursor-pointer space-x-3"
-						disabled={demo !== null}
+						disabled={!!demo}
 						title={demo ? DEMO_EDITING_MESSAGE : undefined}
 					>
 						<PlusIcon className="h-4 w-4" />
@@ -222,7 +222,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										<FormLabel>Name</FormLabel>
 										<FormControl>
 											<Input
-												readOnly={demo !== null}
+												readOnly={!!demo}
 												placeholder={"Personal projects"}
 												{...field}
 											/>
@@ -242,7 +242,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										<FormLabel>Description</FormLabel>
 										<FormControl>
 											<Input
-												readOnly={demo !== null}
+												readOnly={!!demo}
 												placeholder={"Used on my personal Hetzner VPS"}
 												{...field}
 											/>
@@ -262,7 +262,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									</div>
 									<FormControl>
 										<Textarea
-											readOnly={demo !== null}
+											readOnly={!!demo}
 											placeholder={
 												demo
 													? DEMO_HIDDEN_MESSAGE
@@ -286,7 +286,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									</div>
 									<FormControl>
 										<Input
-											readOnly={demo !== null}
+											readOnly={!!demo}
 											placeholder={"ssh-rsa AAAAB3NzaC1yc2E"}
 											{...field}
 										/>
@@ -326,11 +326,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									</Button>
 								)}
 							</div>
-							<Button
-								disabled={demo !== null}
-								isLoading={isPending}
-								type="submit"
-							>
+							<Button disabled={!!demo} isLoading={isPending} type="submit">
 								{sshKeyId ? "Update" : "Create"}
 							</Button>
 						</DialogFooter>

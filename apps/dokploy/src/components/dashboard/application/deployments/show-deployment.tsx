@@ -39,7 +39,7 @@ export const ShowDeployment = ({
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
-		if (!open || !logPath || demo !== null) return;
+		if (!open || !logPath || demo) return;
 
 		setData("");
 		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";

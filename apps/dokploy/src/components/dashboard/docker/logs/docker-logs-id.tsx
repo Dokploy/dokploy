@@ -128,7 +128,7 @@ export const DockerLogsId: React.FC<Props> = ({
 	};
 
 	useEffect(() => {
-		if (demo !== null) return;
+		if (demo) return;
 		if (!hasContainer) return;
 
 		let isCurrentConnection = true;
