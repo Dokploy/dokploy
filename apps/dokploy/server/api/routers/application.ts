@@ -44,6 +44,10 @@ import {
 import { db } from "@dokploy/server/db";
 import { canEditDeployGitSource } from "@dokploy/server/services/git-provider";
 import {
+	finishImageDeployment,
+	reserveImageDeployment,
+} from "@dokploy/server/services/image-deployment";
+import {
 	addNewService,
 	assertNoTraefikLabels,
 	checkEnvironmentAccess,
@@ -55,6 +59,7 @@ import {
 	isDomainAllowed,
 	previewViolation,
 } from "@dokploy/server/services/permission";
+import { assertPinnedImage } from "@dokploy/server/utils/docker/pinned-image";
 
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
@@ -65,6 +70,7 @@ import {
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
+	selfHostedProcedure,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -72,6 +78,7 @@ import { assertMonitoringAccess } from "@/server/api/utils/monitoring-access";
 import {
 	apiCreateApplication,
 	apiDeployApplication,
+	apiDeployApplicationFromImage,
 	apiFindMonitoringStats,
 	apiFindOneApplication,
 	apiRedeployApplication,
@@ -882,6 +889,60 @@ export const applicationRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	deployFromImage: selfHostedProcedure
+		.input(apiDeployApplicationFromImage)
+		.output(z.object({ deploymentId: z.string(), dockerImage: z.string() }))
+		.mutation(async ({ input, ctx }) => {
+			const { applicationId, dockerImage } = input;
+			const acceptedAt = new Date().toISOString();
+			await checkServicePermissionAndAccess(ctx, applicationId, {
+				deployment: ["create", "promote"],
+			});
+			const application = await findApplicationById(applicationId);
+			assertPinnedImage(application, dockerImage);
+			const { deploymentId, title, description, created } =
+				await reserveImageDeployment(input);
+			if (created) {
+				const { serverId, environmentId } = application;
+				try {
+					await myQueue.add("deployments", {
+						applicationId,
+						titleLog: title,
+						descriptionLog: description,
+						type: "deploy",
+						applicationType: "application",
+						server: !!serverId,
+						serverId: serverId ?? undefined,
+						imageDeployment: {
+							acceptedAt,
+							previousImage: application.dockerImage,
+							userId: ctx.user.id,
+							deploymentId,
+							dockerImage,
+							serverId,
+							environmentId,
+							organizationId: ctx.session.activeOrganizationId,
+						},
+					});
+				} catch (error) {
+					await finishImageDeployment(
+						deploymentId,
+						"error",
+						"Could not enqueue deployment",
+					);
+					throw error;
+				}
+				await audit(ctx, {
+					action: "deploy",
+					resourceType: "application",
+					resourceId: applicationId,
+					resourceName: application.appName,
+					metadata: { deploymentId, dockerImage },
+				});
+			}
+			return { deploymentId, dockerImage };
+		}),
+
 	deploy: protectedProcedure
 		.input(apiDeployApplication)
 		.mutation(async ({ input, ctx }) => {

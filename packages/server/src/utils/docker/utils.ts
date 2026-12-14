@@ -1052,7 +1052,12 @@ export class ServiceConvergenceError extends Error {}
 export const waitForSwarmServiceConvergence = async (
 	appName: string,
 	serverId?: string | null,
-	options?: { timeoutMs?: number; intervalMs?: number },
+	options?: {
+		timeoutMs?: number;
+		intervalMs?: number;
+		expectedImage?: string;
+		expectedForceUpdate?: number;
+	},
 ): Promise<void> => {
 	const timeoutMs = options?.timeoutMs ?? 45_000;
 	const intervalMs = options?.intervalMs ?? 2_000;
@@ -1064,6 +1069,18 @@ export const waitForSwarmServiceConvergence = async (
 	while (true) {
 		const info = await service.inspect();
 		const desiredTasksCount = info.Spec?.Mode?.Replicated?.Replicas ?? 1;
+		if (
+			options?.expectedImage &&
+			(info.Spec?.TaskTemplate?.ContainerSpec?.Image !==
+				options.expectedImage ||
+				(info.Spec?.TaskTemplate?.ForceUpdate ?? 0) !==
+					options.expectedForceUpdate ||
+				desiredTasksCount < 1)
+		) {
+			throw new ServiceConvergenceError(
+				"Swarm service no longer targets the requested image deployment",
+			);
+		}
 
 		const tasks = await remoteDocker.listTasks({
 			filters: JSON.stringify({ service: [appName] }),
@@ -1072,7 +1089,11 @@ export const waitForSwarmServiceConvergence = async (
 			(task) => task.DesiredState === "running",
 		);
 		const runningTasksCount = currentTasks.filter(
-			(task) => task.Status?.State === "running",
+			(task) =>
+				task.Status?.State === "running" &&
+				(!options?.expectedImage ||
+					(task.Spec?.ContainerSpec?.Image === options.expectedImage &&
+						(task.Spec?.ForceUpdate ?? 0) === options.expectedForceUpdate)),
 		).length;
 
 		if (runningTasksCount >= desiredTasksCount) {

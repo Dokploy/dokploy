@@ -81,6 +81,7 @@ export interface InMemoryQueueOptions {
 	resolveConcurrency: (partition: string) => Promise<number> | number;
 	/** Monotonic clock; injectable for tests. Defaults to Date.now. */
 	now?: () => number;
+	onDiscard?: (data: DeploymentJob) => void;
 }
 
 export class InMemoryQueue {
@@ -90,10 +91,12 @@ export class InMemoryQueue {
 	private seq = 0;
 	private readonly resolveConcurrency: InMemoryQueueOptions["resolveConcurrency"];
 	private readonly now: () => number;
+	private readonly onDiscard: InMemoryQueueOptions["onDiscard"];
 
 	constructor(options: InMemoryQueueOptions) {
 		this.resolveConcurrency = options.resolveConcurrency;
 		this.now = options.now ?? (() => Date.now());
+		this.onDiscard = options.onDiscard;
 	}
 
 	private getPartitionState(key: string): Partition {
@@ -173,7 +176,11 @@ export class InMemoryQueue {
 	remove(id: string): Promise<void> {
 		for (const partition of this.partitions.values()) {
 			const before = partition.waiting.length;
-			partition.waiting = partition.waiting.filter((job) => job.id !== id);
+			partition.waiting = partition.waiting.filter((job) => {
+				if (job.id !== id) return true;
+				this.onDiscard?.(job.data);
+				return false;
+			});
 			if (partition.waiting.length !== before) break;
 		}
 		return Promise.resolve();
@@ -185,7 +192,10 @@ export class InMemoryQueue {
 		for (const partition of this.partitions.values()) {
 			partition.waiting = partition.waiting.filter((job) => {
 				const match = predicate(job.data);
-				if (match) removed++;
+				if (match) {
+					this.onDiscard?.(job.data);
+					removed++;
+				}
 				return !match;
 			});
 		}
@@ -194,12 +204,7 @@ export class InMemoryQueue {
 
 	/** Drop every waiting job across all partitions. */
 	clearWaiting(): number {
-		let removed = 0;
-		for (const partition of this.partitions.values()) {
-			removed += partition.waiting.length;
-			partition.waiting = [];
-		}
-		return removed;
+		return this.removeWaiting(() => true);
 	}
 
 	on() {

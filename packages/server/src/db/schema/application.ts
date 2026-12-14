@@ -1,3 +1,4 @@
+import { pinnedDockerImage } from "@dokploy/server/utils/docker/pinned-image";
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { relations } from "drizzle-orm";
 import {
@@ -441,6 +442,21 @@ export const apiDeployApplication = createSchema
 		title: z.string().optional(),
 		description: z.string().optional(),
 	});
+
+export const apiDeployApplicationFromImage = apiDeployApplication
+	.extend({
+		dockerImage: pinnedDockerImage,
+		requestId: z
+			.string()
+			.min(1)
+			.max(128)
+			.regex(/^[a-zA-Z0-9._:-]+$/)
+			.optional()
+			.describe(
+				"Idempotency key scoped to this application while the deployment is retained",
+			),
+	})
+	.strict();
 
 export const apiRedeployApplication = createSchema
 	.pick({

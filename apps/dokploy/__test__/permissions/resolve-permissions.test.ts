@@ -47,7 +47,7 @@ vi.mock("@dokploy/server/services/proprietary/license-key", () => ({
 	hasValidLicense: vi.fn(() => Promise.resolve(false)),
 }));
 
-const { resolvePermissions } = await import(
+const { checkPermission, resolvePermissions } = await import(
 	"@dokploy/server/services/permission"
 );
 const { enterpriseOnlyResources, statements } = await import(
@@ -64,6 +64,15 @@ beforeEach(() => {
 });
 
 describe("enterprise resources for static roles", () => {
+	it("does not allow a member with deploy access to promote an image", async () => {
+		memberToReturn = mockMemberData("member");
+		await expect(
+			checkPermission(ctx, { deployment: ["create"] }),
+		).resolves.toBeUndefined();
+		await expect(
+			checkPermission(ctx, { deployment: ["create", "promote"] }),
+		).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+	});
 	it("owner gets true for all enterprise resources", async () => {
 		memberToReturn = mockMemberData("owner");
 		const perms = await resolvePermissions(ctx);
@@ -94,6 +103,7 @@ describe("enterprise resources for static roles", () => {
 
 		expect(perms.deployment.read).toBe(true);
 		expect(perms.deployment.create).toBe(true);
+		expect(perms.deployment.promote).toBe(false);
 		expect(perms.domain.read).toBe(true);
 		expect(perms.backup.read).toBe(true);
 		expect(perms.logs.read).toBe(true);

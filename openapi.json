@@ -3815,6 +3815,126 @@
         }
       }
     },
+    "/application.deployFromImage": {
+      "post": {
+        "operationId": "application-deployFromImage",
+        "tags": [
+          "application"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "dockerImage": {
+                    "type": "string",
+                    "maxLength": 456,
+                    "pattern": "@sha256:[a-f0-9]{64}$",
+                    "description": "Image in the configured repository, e.g. registry.example.com/team/app:sha-COMMIT@sha256:<64 lowercase hex digits>"
+                  },
+                  "requestId": {
+                    "description": "Idempotency key scoped to this application while the deployment is retained",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-zA-Z0-9._:-]+$"
+                  }
+                },
+                "required": [
+                  "applicationId",
+                  "dockerImage"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deploymentId": {
+                      "type": "string"
+                    },
+                    "dockerImage": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "deploymentId",
+                    "dockerImage"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.BAD_REQUEST"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization not provided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.UNAUTHORIZED"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.FORBIDDEN"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error.INTERNAL_SERVER_ERROR"
+                }
+              }
+            }
+          }
+        },
+        "description": "Deploy a digest-pinned image from the configured repository (self-hosted). Poll deployment.all by deploymentId. Requires deployment.create and deployment.promote. Saves the image atomically with done after a successful rollout."
+      }
+    },
     "/application.deploy": {
       "post": {
         "operationId": "application-deploy",

@@ -29,8 +29,11 @@ import { cloneGithubRepository } from "@dokploy/server/utils/providers/github";
 import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
 import { createTraefikConfig } from "@dokploy/server/utils/traefik/application";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
+import { assertPinnedImage } from "../utils/docker/pinned-image";
+import { SwarmRollbackError } from "../utils/docker/swarm-update";
 import { getDokployUrl } from "./admin";
 import {
 	createDeployment,
@@ -46,6 +49,12 @@ import {
 	issueCommentExists,
 	updateIssueComment,
 } from "./github";
+import {
+	beginPromotion,
+	finishImageDeployment,
+	type ImageDeployment,
+	promoteImage,
+} from "./image-deployment";
 import { generateApplyPatchesCommand } from "./patch";
 import {
 	findPreviewDeploymentById,
@@ -92,9 +101,12 @@ export const createApplication = async (
 	});
 };
 
-export const findApplicationById = async (applicationId: string) => {
+const readApplicationSnapshot = async (applicationId: string) => {
 	const application = await db.query.applications.findFirst({
 		where: eq(applications.applicationId, applicationId),
+		extras: {
+			rowVersion: sql<string>`"applications".xmin::text`.as("row_version"),
+		},
 		with: {
 			environment: { with: { project: true } },
 			domains: true,
@@ -134,6 +146,12 @@ export const findApplicationById = async (applicationId: string) => {
 			message: "Application not found",
 		});
 	}
+	return application;
+};
+
+export const findApplicationById = async (applicationId: string) => {
+	const { rowVersion: _, ...application } =
+		await readApplicationSnapshot(applicationId);
 	return application;
 };
 
@@ -178,14 +196,31 @@ export const updateApplicationStatus = async (
 
 export const deployApplication = async ({
 	applicationId,
+	imageDeployment,
 	titleLog = "Manual deployment",
 	descriptionLog = "",
 }: {
 	applicationId: string;
 	titleLog: string;
 	descriptionLog: string;
+	imageDeployment?: ImageDeployment;
 }) => {
-	const application = await findApplicationById(applicationId);
+	const { rowVersion, ...configured } =
+		await readApplicationSnapshot(applicationId);
+	if (imageDeployment) {
+		assertPinnedImage(configured, imageDeployment.dockerImage);
+		if (
+			configured.environment.project.organizationId !==
+				imageDeployment.organizationId ||
+			configured.environmentId !== imageDeployment.environmentId ||
+			configured.serverId !== imageDeployment.serverId
+		) {
+			throw new Error("Application moved after the deployment was queued");
+		}
+	}
+	const application = imageDeployment
+		? { ...configured, dockerImage: imageDeployment.dockerImage }
+		: configured;
 	const serverId = application.buildServerId || application.serverId;
 	const applicationEntity = {
 		...application,
@@ -193,13 +228,29 @@ export const deployApplication = async ({
 	};
 
 	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
-	const deployment = await createDeployment({
-		applicationId: applicationId,
-		title: titleLog,
-		description: descriptionLog,
-	});
+	const deployment = await createDeployment(
+		{
+			applicationId: applicationId,
+			title: titleLog,
+			description: descriptionLog,
+		},
+		imageDeployment?.deploymentId,
+	);
 
+	// Claim the log and deployment before marking the application running.
+	// The conditional write below also fences edits during setup.
+	let version: string | undefined;
 	try {
+		if (imageDeployment) {
+			if (deployment.deploymentId !== imageDeployment.deploymentId)
+				throw new Error("Image deployment identity mismatch");
+			version = await beginPromotion(
+				applicationId,
+				imageDeployment,
+				configured.dockerImage,
+				rowVersion,
+			);
+		}
 		let command = "set -e;";
 		if (application.sourceType === "github") {
 			command += await cloneGithubRepository(applicationEntity);
@@ -223,28 +274,51 @@ export const deployApplication = async ({
 			});
 		}
 
-		command += await getBuildCommand(application);
+		// A pinned release pulls directly from the configured Docker source.
+		// Never retag or push the supplied reference through a build registry.
+		if (!imageDeployment) command += await getBuildCommand(application);
 
-		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
+		const commandWithLog = `(${command}) >> ${quote([deployment.logPath])} 2>&1`;
 		if (serverId) {
 			await execAsyncRemote(serverId, commandWithLog);
 		} else {
 			await execAsync(commandWithLog);
 		}
 
-		await mechanizeDockerContainer(application);
-		await updateDeploymentStatus(deployment.deploymentId, "done");
-		await updateApplicationStatus(applicationId, "done");
+		if (imageDeployment) {
+			await mechanizeDockerContainer(
+				application,
+				undefined,
+				imageDeployment.dockerImage,
+			);
+			if (!version) throw new Error("Image deployment identity mismatch");
+			await promoteImage(
+				applicationId,
+				imageDeployment,
+				version,
+				descriptionLog,
+			);
+		} else {
+			await mechanizeDockerContainer(application);
+			await updateDeploymentStatus(deployment.deploymentId, "done");
+			await updateApplicationStatus(applicationId, "done");
+		}
 
-		await sendBuildSuccessNotifications({
-			projectName: application.environment.project.name,
-			applicationName: application.name,
-			applicationType: "application",
-			buildLink,
-			organizationId: application.environment.project.organizationId,
-			domains: application.domains,
-			environmentName: application.environment.name,
-		});
+		const notify = async () =>
+			sendBuildSuccessNotifications({
+				projectName: application.environment.project.name,
+				applicationName: application.name,
+				applicationType: "application",
+				buildLink,
+				organizationId: application.environment.project.organizationId,
+				domains: application.domains,
+				environmentName: application.environment.name,
+			});
+		if (imageDeployment)
+			await notify().catch((error) =>
+				console.error("Deployment notification failed", error),
+			);
+		else await notify();
 	} catch (error) {
 		const errorMessage = await getBuildErrorMessage(
 			error,
@@ -252,8 +326,28 @@ export const deployApplication = async ({
 			serverId,
 		);
 		await writeDeploymentErrorLog(deployment, serverId, error);
-		await updateDeploymentStatus(deployment.deploymentId, "error");
-		await updateApplicationStatus(applicationId, "error");
+		if (imageDeployment) {
+			const failed = await finishImageDeployment(
+				imageDeployment.deploymentId,
+				"error",
+				error instanceof SwarmRollbackError
+					? error.state
+					: "Image deployment failed",
+			);
+			if (failed && version)
+				await db
+					.update(applications)
+					.set({ applicationStatus: "error" })
+					.where(
+						and(
+							eq(applications.applicationId, applicationId),
+							sql`xmin::text = ${version}`,
+						),
+					);
+		} else {
+			await updateDeploymentStatus(deployment.deploymentId, "error");
+			await updateApplicationStatus(applicationId, "error");
+		}
 
 		await sendBuildErrorNotifications({
 			projectName: application.environment.project.name,
