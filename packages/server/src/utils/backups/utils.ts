@@ -1,7 +1,10 @@
 import { createCipheriv, randomBytes } from "node:crypto";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { logger } from "@dokploy/server/lib/logger";
-import type { BackupSchedule } from "@dokploy/server/services/backup";
+import {
+	type BackupSchedule,
+	findBackupById,
+} from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
@@ -15,19 +18,11 @@ import { runPostgresBackup } from "./postgres";
 import { redactRcloneCredentials } from "./redact";
 import { runWebServerBackup } from "./web-server";
 
-export const scheduleBackup = (backup: BackupSchedule) => {
-	const {
-		schedule,
-		backupId,
-		databaseType,
-		postgres,
-		mysql,
-		mongo,
-		mariadb,
-		libsql,
-		compose,
-	} = backup;
+export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
 	scheduleJob(backupId, schedule, async () => {
+		const backup = await findBackupById(backupId);
+		const { databaseType, postgres, mysql, mongo, mariadb, libsql, compose } =
+			backup;
 		if (backup.backupType === "database") {
 			if (databaseType === "postgres" && postgres) {
 				await runPostgresBackup(postgres, backup);
@@ -352,7 +347,9 @@ export const getBackupCommand = (
 		`Executing backup command: ${backup.databaseType} ${backup.backupType}`,
 	);
 
-	return `
+	// the script uses bash features (set -o pipefail, [[ ]]) and execAsyncRemote hands it to the
+	// SSH user's login shell, which can be dash and rejects them; run it under an explicit bash
+	const script = `
 	set -eo pipefail;
 	echo "[$(date)] Starting backup process..." >> ${logPath};
 	echo "[$(date)] Executing backup command..." >> ${logPath};
@@ -376,6 +373,8 @@ export const getBackupCommand = (
 	echo "[$(date)] ✅ Backup uploaded to S3 successfully" >> ${logPath};
 	echo "Backup done ✅" >> ${logPath};
 	`;
+
+	return `bash -c ${quote([script])}`;
 };
 
 const getServiceAppName = (backup: BackupSchedule) => {
