@@ -666,12 +666,18 @@ export const settingsRouter = createTRPCRouter({
 
 		const data = await getUpdateData(packageInfo.version);
 		if (data.updateAvailable) {
-			void spawnAsync("docker", [
+			const image = getDokployImage(
+				data.imageTag ?? data.latestVersion ?? undefined,
+			);
+			await spawnAsync("docker", [
 				"service",
 				"update",
-				"--force",
+				"--detach",
+				...(data.imageDigest
+					? ["--update-failure-action", "rollback", "--update-monitor", "4m"]
+					: []),
 				"--image",
-				getDokployImage(data.imageTag ?? data.latestVersion ?? undefined),
+				data.imageDigest ? `${image}@${data.imageDigest}` : image,
 				"dokploy",
 			]);
 			await audit(ctx, {

@@ -67,9 +67,12 @@ jobs:
           platforms: linux/amd64
           push: true
           labels: org.opencontainers.image.version=${{ needs.version.outputs.version }}
-          tags: |
-            ${{ env.IMAGE_NAME }}:latest-amd64
-            ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-amd64
+          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-amd64
+
+      - name: Smoke test packaged panel
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash .github/scripts/smoke-panel-image.sh "$IMAGE_NAME:sha-$GITHUB_SHA-amd64" "$VERSION"
 
   docker-arm64:
     needs: version
@@ -107,9 +110,12 @@ jobs:
           platforms: linux/arm64
           push: true
           labels: org.opencontainers.image.version=${{ needs.version.outputs.version }}
-          tags: |
-            ${{ env.IMAGE_NAME }}:latest-arm64
-            ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-arm64
+          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}-arm64
+
+      - name: Smoke test packaged panel
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash .github/scripts/smoke-panel-image.sh "$IMAGE_NAME:sha-$GITHUB_SHA-arm64" "$VERSION"
 
   combine-manifests:
     needs: [version, docker-amd64, docker-arm64]
@@ -129,14 +135,20 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          docker buildx imagetools create -t ${IMAGE_NAME}:latest \
-            ${IMAGE_NAME}:latest-amd64 \
-            ${IMAGE_NAME}:latest-arm64
+          docker buildx imagetools create \
+            -t "${IMAGE_NAME}:${VERSION}" \
+            -t "${IMAGE_NAME}:sha-${GITHUB_SHA}" \
+            "${IMAGE_NAME}:sha-${GITHUB_SHA}-amd64" \
+            "${IMAGE_NAME}:sha-${GITHUB_SHA}-arm64"
 
-          docker buildx imagetools create -t ${IMAGE_NAME}:${VERSION} \
-            ${IMAGE_NAME}:latest-amd64 \
-            ${IMAGE_NAME}:latest-arm64
-
-          docker buildx imagetools create -t ${IMAGE_NAME}:sha-${GITHUB_SHA} \
-            ${IMAGE_NAME}:sha-${GITHUB_SHA}-amd64 \
-            ${IMAGE_NAME}:sha-${GITHUB_SHA}-arm64
+      - name: Publish tested latest tags
+        if: github.ref == 'refs/heads/canary' || github.ref == 'refs/heads/main'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          for arch in amd64 arm64; do
+            docker buildx imagetools create -t "${IMAGE_NAME}:latest-${arch}" \
+              "${IMAGE_NAME}:sha-${GITHUB_SHA}-${arch}"
+          done
+          docker buildx imagetools create -t "${IMAGE_NAME}:latest" \
+            "${IMAGE_NAME}:${VERSION}"

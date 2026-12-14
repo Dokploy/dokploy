@@ -25,7 +25,9 @@ RUN cd /prod/app/node_modules/.pnpm && rm -rf \
 
 FROM base AS dokploy
 WORKDIR /app
+ARG DOKPLOY_IMAGE=ghcr.io/umarsidiki/dokploy-custom
 ENV NODE_ENV=production
+ENV DOKPLOY_IMAGE=${DOKPLOY_IMAGE}
 
 RUN apt-get update && apt-get install -y tini curl unzip zip apache2-utils iproute2 rsync git-lfs && git lfs install && rm -rf /var/lib/apt/lists/*
 
