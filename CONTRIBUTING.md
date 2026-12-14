@@ -1,6 +1,9 @@
 # Contributing
 
-Hey, thanks for your interest in contributing to Dokploy! We appreciate your help and taking your time to contribute.
+> [!IMPORTANT]
+> This is UmarSidiki's unofficial community fork of [Dokploy](https://github.com/Dokploy/dokploy), not affiliated with Dokploy Technology, Inc. Fork-specific changes (the build workflow and the `DOKPLOY_IMAGE` update logic) live on the `canary` branch of this repository; contributions to Dokploy itself should go to the [upstream repository](https://github.com/Dokploy/dokploy).
+
+Hey, thanks for your interest in contributing to this fork of Dokploy! We appreciate your help and taking your time to contribute.
 
 Before you start, please first discuss the feature/bug you want to add with the owners and community via github issues.
 
@@ -56,7 +59,7 @@ Before you start, please make the clone based on the `canary` branch, since the 
 We use Node v24.22.1 and recommend this specific version. If you have nvm installed, you can run `nvm install 24.22.1 && nvm use` in the root directory.
 
 ```bash
-git clone https://github.com/dokploy/dokploy.git
+git clone https://github.com/UmarSidiki/dokploy.git
 cd dokploy
 pnpm install
 cp apps/dokploy/.env.example apps/dokploy/.env
@@ -190,7 +193,7 @@ Thank you for your contribution!
 
 ## Templates
 
-To add a new template, go to `https://github.com/Dokploy/templates` repository and read the README.md file.
+To add a new template, go to the upstream `https://github.com/Dokploy/templates` repository and read the README.md file.
 
 ### Recommendations
 
@@ -201,4 +204,4 @@ To add a new template, go to `https://github.com/Dokploy/templates` repository a
 
 ## Docs & Website
 
-To contribute to the Dokploy docs or website, please go to this [repository](https://github.com/Dokploy/website).
+To contribute to the upstream Dokploy docs or website, please go to this [repository](https://github.com/Dokploy/website).
