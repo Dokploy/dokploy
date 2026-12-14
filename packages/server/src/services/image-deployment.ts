@@ -109,19 +109,11 @@ export async function beginPromotion(
 	applicationId: string,
 	job: ImageDeployment,
 	configuredImage: string | null,
+	snapshotVersion: string,
 ) {
 	await authorizePromotion(applicationId, job);
-	const [row] = await db
-		.select({
-			version: sql<string>`xmin::text`,
-			image: applications.dockerImage,
-			source: applications.sourceType,
-		})
-		.from(applications)
-		.where(eq(applications.applicationId, applicationId));
-	if (!row || row.source !== "docker" || row.image !== configuredImage)
-		throw new Error("Docker source changed before rollout");
-	if (row.image !== job.previousImage) {
+	if (configuredImage !== job.previousImage) {
+		// A promotion may have committed between the API read and queue insertion.
 		// A preceding FIFO release commits the source and its deployment in
 		// the same transaction. A manual edit cannot produce that pair.
 		const previous = await db.query.deployments.findFirst({
@@ -130,7 +122,7 @@ export async function beginPromotion(
 				eq(deployments.status, "done"),
 				eq(deployments.isPreviewDeployment, false),
 				sql`${deployments.finishedAt} >= ${job.acceptedAt}`,
-				sql`xmin::text = ${row.version}`,
+				sql`xmin::text = ${snapshotVersion}`,
 			),
 			columns: { deploymentId: true },
 		});
@@ -142,7 +134,7 @@ export async function beginPromotion(
 		.where(
 			and(
 				eq(applications.applicationId, applicationId),
-				sql`xmin::text = ${row.version}`,
+				sql`xmin::text = ${snapshotVersion}`,
 			),
 		)
 		.returning({ version: sql<string>`xmin::text` });

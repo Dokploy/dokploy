@@ -56,7 +56,7 @@ const createInMemoryQueue = (): DeploymentQueue => {
 			}
 		},
 	});
-	queue.process(processDeploymentJob);
+	queue.process((job) => processDeploymentJob(job, queue));
 
 	return {
 		add: (_name, data) => queue.add(data),

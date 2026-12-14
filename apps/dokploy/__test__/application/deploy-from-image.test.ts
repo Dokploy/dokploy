@@ -32,6 +32,12 @@ vi.mock("@/server/queues/queueSetup", () => ({
 	myQueue: { add: mocks.enqueue },
 }));
 
+vi.mock("@dokploy/server/services/image-deployment", async (original) => ({
+	...(await original<
+		typeof import("@dokploy/server/services/image-deployment")
+	>()),
+	finishImageDeployment: vi.fn(),
+}));
 const { applicationRouter } = await import("@/server/api/routers/application");
 const caller = applicationRouter.createCaller({
 	session: { activeOrganizationId: "org" },
@@ -121,9 +127,34 @@ describe("application.deployFromImage", () => {
 		).rejects.toMatchObject({ code: "CONFLICT" });
 		expect(mocks.enqueue).toHaveBeenCalledTimes(1);
 	});
+	it("keeps the successful baseline across a failed middle rollout", async () => {
+		const queue = new InMemoryQueue({ resolveConcurrency: () => 1 });
+		mocks.enqueue.mockImplementation((_name, data) => queue.add(data));
+		const a = await caller.deployFromImage(input);
+		await caller.deployFromImage({
+			...input,
+			requestId: "b",
+			dockerImage: repo + "@sha256:" + "b".repeat(64),
+		});
+		const c = await caller.deployFromImage({
+			...input,
+			requestId: "c",
+			dockerImage: repo + "@sha256:" + "c".repeat(64),
+		});
+		mocks.deploy
+			.mockResolvedValueOnce(true)
+			.mockRejectedValueOnce(new Error("pull failed"))
+			.mockResolvedValueOnce(true);
+		queue.process((job) => processDeploymentJob(job, queue));
+		await vi.waitFor(() => expect(mocks.deploy).toHaveBeenCalledTimes(3));
+		expect(mocks.deploy.mock.calls[2]?.[0].imageDeployment).toMatchObject({
+			...c,
+			previousImage: a.dockerImage,
+		});
+	});
 	it("hands each worker its own immutable reference and ID through the real FIFO", async () => {
 		const queue = new InMemoryQueue({ resolveConcurrency: () => 2 });
-		queue.process(processDeploymentJob);
+		queue.process((job) => processDeploymentJob(job, queue));
 		mocks.enqueue.mockImplementation((_name, data) => queue.add(data));
 		let release!: () => void;
 		mocks.deploy.mockReturnValueOnce(

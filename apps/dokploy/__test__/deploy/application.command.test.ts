@@ -199,6 +199,44 @@ describe("deployApplication - Command Generation Tests", () => {
 		descriptionLog: "",
 		imageDeployment,
 	};
+	it("does not mark the application running when log setup fails", async () => {
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			createMockApplication({
+				sourceType: "docker",
+				dockerImage: "team/app:old",
+				rowVersion: "7",
+			}) as never,
+		);
+		vi.mocked(deploymentService.createDeployment).mockRejectedValueOnce(
+			new Error("disk full"),
+		);
+		await expect(deployApplication(request)).rejects.toThrow("disk full");
+		expect(promotion.beginPromotion).not.toHaveBeenCalled();
+		expect(execProcess.execAsync).not.toHaveBeenCalled();
+	});
+	it("fences settings changed after loading the application snapshot", async () => {
+		vi.mocked(db.query.applications.findFirst).mockResolvedValue(
+			createMockApplication({
+				sourceType: "docker",
+				dockerImage: "team/app:old",
+				rowVersion: "7",
+			}) as never,
+		);
+		promotion.beginPromotion.mockRejectedValueOnce(
+			new Error("Application changed before rollout"),
+		);
+		await expect(deployApplication(request)).rejects.toThrow(
+			"changed before rollout",
+		);
+		expect(promotion.beginPromotion).toHaveBeenCalledWith(
+			request.applicationId,
+			imageDeployment,
+			"team/app:old",
+			"7",
+		);
+		expect(builders.mechanizeDockerContainer).not.toHaveBeenCalled();
+		expect(promotion.promoteImage).not.toHaveBeenCalled();
+	});
 	it("promotes the queued digest only after Swarm confirms the rollout", async () => {
 		const configured = createMockApplication({
 			sourceType: "docker",

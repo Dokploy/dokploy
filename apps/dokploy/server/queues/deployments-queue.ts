@@ -10,13 +10,16 @@ import {
 	updatePreviewDeployment,
 } from "@dokploy/server";
 import { finishImageDeployment } from "@dokploy/server/services/image-deployment";
-import type { InMemoryJob } from "./in-memory-queue";
+import type { InMemoryJob, InMemoryQueue } from "./in-memory-queue";
 
 /**
  * Processes a single deployment job. Shared by the in-memory queue worker and
  * (in cloud) the direct background execution path.
  */
-export const processDeploymentJob = async (job: InMemoryJob) => {
+export const processDeploymentJob = async (
+	job: InMemoryJob,
+	queue?: Pick<InMemoryQueue, "getJobs">,
+) => {
 	try {
 		if (job.data.applicationType === "application") {
 			if (!job.data.imageDeployment)
@@ -35,6 +38,28 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 					titleLog: job.data.titleLog,
 					descriptionLog: job.data.descriptionLog,
 				});
+				const committed = job.data.imageDeployment;
+				if (queue && committed) {
+					// Advance only the expected baseline. The queued target and ID are immutable.
+					// Failed jobs never advance the baseline or invalidate a previous success.
+					for (const { data } of await queue.getJobs(["waiting"])) {
+						if (
+							data.applicationType !== "application" ||
+							data.applicationId !== job.data.applicationId
+						)
+							continue;
+						const next = data.imageDeployment;
+						if (
+							next &&
+							next.previousImage === committed.previousImage &&
+							next.environmentId === committed.environmentId &&
+							next.organizationId === committed.organizationId &&
+							next.serverId === committed.serverId
+						) {
+							next.previousImage = committed.dockerImage;
+						}
+					}
+				}
 			}
 		} else if (job.data.applicationType === "compose") {
 			await updateCompose(job.data.composeId, {

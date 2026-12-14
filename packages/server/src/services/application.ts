@@ -101,9 +101,10 @@ export const createApplication = async (
 	});
 };
 
-export const findApplicationById = async (applicationId: string) => {
+const readApplicationSnapshot = async (applicationId: string) => {
 	const application = await db.query.applications.findFirst({
 		where: eq(applications.applicationId, applicationId),
+		extras: { rowVersion: sql<string>`"applications".xmin::text`.as("row_version") },
 		with: {
 			environment: { with: { project: true } },
 			domains: true,
@@ -143,6 +144,12 @@ export const findApplicationById = async (applicationId: string) => {
 			message: "Application not found",
 		});
 	}
+	return application;
+};
+
+export const findApplicationById = async (applicationId: string) => {
+	const { rowVersion: _, ...application } =
+		await readApplicationSnapshot(applicationId);
 	return application;
 };
 
@@ -196,7 +203,8 @@ export const deployApplication = async ({
 	descriptionLog: string;
 	imageDeployment?: ImageDeployment;
 }) => {
-	const configured = await findApplicationById(applicationId);
+	const { rowVersion, ...configured } =
+		await readApplicationSnapshot(applicationId);
 	if (imageDeployment) {
 		assertPinnedImage(configured, imageDeployment.dockerImage);
 		if (
@@ -208,13 +216,6 @@ export const deployApplication = async ({
 			throw new Error("Application moved after the deployment was queued");
 		}
 	}
-	const version = imageDeployment
-		? await beginPromotion(
-				applicationId,
-				imageDeployment,
-				configured.dockerImage,
-			)
-		: undefined;
 	const application = imageDeployment
 		? { ...configured, dockerImage: imageDeployment.dockerImage }
 		: configured;
@@ -234,7 +235,20 @@ export const deployApplication = async ({
 		imageDeployment?.deploymentId,
 	);
 
+	// Claim the log and deployment before marking the application running.
+	// The conditional write below also fences edits during setup.
+	let version: string | undefined;
 	try {
+		if (imageDeployment) {
+			if (deployment.deploymentId !== imageDeployment.deploymentId)
+				throw new Error("Image deployment identity mismatch");
+			version = await beginPromotion(
+				applicationId,
+				imageDeployment,
+				configured.dockerImage,
+				rowVersion,
+			);
+		}
 		let command = "set -e;";
 		if (application.sourceType === "github") {
 			command += await cloneGithubRepository(applicationEntity);
@@ -275,8 +289,7 @@ export const deployApplication = async ({
 				undefined,
 				imageDeployment.dockerImage,
 			);
-			if (!version || deployment.deploymentId !== imageDeployment.deploymentId)
-				throw new Error("Image deployment identity mismatch");
+			if (!version) throw new Error("Image deployment identity mismatch");
 			await promoteImage(
 				applicationId,
 				imageDeployment,
