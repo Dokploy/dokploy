@@ -106,11 +106,12 @@ describe("createRestartSafeBackupCommand", () => {
 		]);
 	});
 
-	it("restarts the service and skips upload when terminated by SIGTERM during backup", async () => {
+	it("restarts the service and terminates child processes when terminated by SIGTERM during backup", async () => {
 		const result = await runCommandWithSignal(
 			createRestartSafeBackupCommand({
 				stopCommand: 'echo "stop"',
-				backupCommand: 'echo "backup-started"; exec sleep 30',
+				backupCommand:
+					'echo "backup-started"; sleep 30; echo "backup-finished"',
 				startCommand: 'echo "start"',
 				uploadCommand: 'echo "upload"',
 			}),
@@ -129,7 +130,8 @@ describe("createRestartSafeBackupCommand", () => {
 		const result = await runCommandWithSignal(
 			createRestartSafeBackupCommand({
 				stopCommand: 'echo "stop"',
-				backupCommand: 'echo "backup-started"; exec sleep 30',
+				backupCommand:
+					'echo "backup-started"; sleep 30; echo "backup-finished"',
 				startCommand: 'echo "start"',
 				uploadCommand: 'echo "upload"',
 			}),
@@ -148,7 +150,8 @@ describe("createRestartSafeBackupCommand", () => {
 		const result = await runCommandWithSignal(
 			createRestartSafeBackupCommand({
 				stopCommand: 'echo "stop"',
-				backupCommand: 'echo "backup-started"; exec sleep 30',
+				backupCommand:
+					'echo "backup-started"; sleep 30; echo "backup-finished"',
 				startCommand: 'echo "start"',
 				uploadCommand: 'echo "upload"',
 			}),
@@ -161,6 +164,26 @@ describe("createRestartSafeBackupCommand", () => {
 			"stop",
 			"backup-started",
 			"start",
+		]);
+	});
+
+	it("restarts the service when SIGTERM arrives during stopCommand after arming restart", async () => {
+		const result = await runCommandWithSignal(
+			createRestartSafeBackupCommand({
+				stopCommand:
+					'ID=container-1; DOKPLOY_VOLUME_NEEDS_RESTART=1; echo "backup-started"; sleep 0.2',
+				backupCommand: 'echo "backup"',
+				startCommand: 'if [ -n "${ID:-}" ]; then echo "start:$ID"; fi',
+				uploadCommand: 'echo "upload"',
+			}),
+			"SIGTERM",
+			"sh",
+		);
+
+		expect(result.status).toBe(143);
+		expect(outputLines(result.stdout)).toEqual([
+			"backup-started",
+			"start:container-1",
 		]);
 	});
 });

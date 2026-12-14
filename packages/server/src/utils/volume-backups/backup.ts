@@ -41,6 +41,8 @@ export const createRestartSafeBackupCommand = ({
 		DOKPLOY_SIGNAL_CODE=$1
 		trap - HUP INT TERM
 		if [ -n "$DOKPLOY_VOLUME_BACKUP_PID" ]; then
+			kill -TERM -- -"$DOKPLOY_VOLUME_BACKUP_PID" 2>/dev/null || true
+			pkill -TERM -P "$DOKPLOY_VOLUME_BACKUP_PID" 2>/dev/null || true
 			kill -TERM "$DOKPLOY_VOLUME_BACKUP_PID" 2>/dev/null || true
 			wait "$DOKPLOY_VOLUME_BACKUP_PID" 2>/dev/null || true
 		fi
@@ -53,10 +55,12 @@ export const createRestartSafeBackupCommand = ({
 	${stopCommand}
 	DOKPLOY_VOLUME_NEEDS_RESTART=1
 	set +e
+	set -m
 	(
 		${backupCommand}
 	) &
 	DOKPLOY_VOLUME_BACKUP_PID=$!
+	set +m
 	wait "$DOKPLOY_VOLUME_BACKUP_PID"
 	DOKPLOY_VOLUME_BACKUP_STATUS=$?
 	DOKPLOY_VOLUME_BACKUP_PID=""
@@ -201,11 +205,14 @@ export const backupVolume = async (
 				echo "Stopping application to 0 replicas"
 				ACTUAL_REPLICAS=$(docker service inspect ${volumeBackup.application?.appName} --format "{{.Spec.Mode.Replicated.Replicas}}")
 				echo "Actual replicas: $ACTUAL_REPLICAS"
+				DOKPLOY_VOLUME_NEEDS_RESTART=1
 				docker service update --replicas=0 ${volumeBackup.application?.appName}`,
 					backupCommand,
 					startCommand: `
-				echo "Starting application to $ACTUAL_REPLICAS replicas"
-				docker service update --replicas=$ACTUAL_REPLICAS --with-registry-auth ${volumeBackup.application?.appName}`,
+				if [ -n "\${ACTUAL_REPLICAS:-}" ]; then
+					echo "Starting application to $ACTUAL_REPLICAS replicas"
+					docker service update --replicas=$ACTUAL_REPLICAS --with-registry-auth ${volumeBackup.application?.appName}
+				fi`,
 					uploadCommand,
 				}),
 			),
@@ -231,21 +238,27 @@ export const backupVolume = async (
 			echo ${quote([`Service name: ${compose.appName}_${volumeBackup.serviceName}`])}
             ACTUAL_REPLICAS=$(docker service inspect ${serviceName} --format "{{.Spec.Mode.Replicated.Replicas}}")
             echo "Actual replicas: $ACTUAL_REPLICAS"
+            DOKPLOY_VOLUME_NEEDS_RESTART=1
             docker service update --replicas=0 ${serviceName}`;
 
 			startCommand = `
-			echo "Starting compose to $ACTUAL_REPLICAS replicas"
-			docker service update --replicas=$ACTUAL_REPLICAS --with-registry-auth ${serviceName}`;
+			if [ -n "\${ACTUAL_REPLICAS:-}" ]; then
+				echo "Starting compose to $ACTUAL_REPLICAS replicas"
+				docker service update --replicas=$ACTUAL_REPLICAS --with-registry-auth ${serviceName}
+			fi`;
 		} else {
 			stopCommand = `
 			echo "Stopping compose container"
             ID=$(docker ps -q --filter "label=com.docker.compose.project=${compose.appName}" --filter ${serviceLabel})
+            DOKPLOY_VOLUME_NEEDS_RESTART=1
             docker stop $ID`;
 
 			startCommand = `
-            echo "Starting compose container"
-            docker start $ID
-			echo "Compose container started"
+            if [ -n "\${ID:-}" ]; then
+                echo "Starting compose container"
+                docker start $ID
+				echo "Compose container started"
+            fi
 			`;
 		}
 		return withArchiveCleanup(
