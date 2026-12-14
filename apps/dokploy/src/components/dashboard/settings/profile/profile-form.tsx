@@ -282,7 +282,9 @@ export const ProfileForm = () => {
 														<FormControl>
 															<RadioGroup
 																onValueChange={(e) => {
-																	field.onChange(e);
+																	if (e !== "upload" && e !== "color") {
+																		field.onChange(e);
+																	}
 																}}
 																defaultValue={getAvatarType(field.value)}
 																value={getAvatarType(field.value)}
