@@ -16,9 +16,10 @@ export function TagBadge({ name, color, className, children }: TagBadgeProps) {
 				color: color || undefined,
 				borderColor: color ? `${color}66` : undefined,
 			}}
-			className={cn("border", className)}
+			title={name}
+			className={cn("border max-w-full", className)}
 		>
-			{name}
+			<span className="truncate">{name}</span>
 			{children}
 		</Badge>
 	);
