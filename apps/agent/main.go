@@ -22,6 +22,8 @@ type Payload struct {
 
 const maxPending = 30
 
+const firstReport = 5 * time.Second
+
 func main() {
 	cfg, err := loadConfig()
 	if err != nil {
@@ -43,15 +45,16 @@ func main() {
 	log.Printf("dokploy agent started, sending to %s every %s", cfg.URL, cfg.Interval)
 
 	var pending []Payload
-	ticker := time.NewTicker(cfg.Interval)
-	defer ticker.Stop()
+	timer := time.NewTimer(firstReport)
+	defer timer.Stop()
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
+		case <-timer.C:
 		}
+		timer.Reset(cfg.Interval)
 
 		payload := Payload{
 			Timestamp: time.Now().UnixMilli(),

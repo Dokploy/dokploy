@@ -83,7 +83,10 @@ export const AgentSettings = ({ serverId }: Props) => {
 				await local.mutateAsync({ agentConfig });
 			}
 			toast.success("Monitoring settings saved and agent redeployed");
-			await utils.server.getAgentMetrics.invalidate();
+			setTimeout(() => {
+				utils.server.getAgentMetrics.invalidate();
+				utils.server.getAgentLatestContainers.invalidate();
+			}, 10_000);
 			setOpen(false);
 		} catch (error) {
 			toast.error("Error saving monitoring settings", {

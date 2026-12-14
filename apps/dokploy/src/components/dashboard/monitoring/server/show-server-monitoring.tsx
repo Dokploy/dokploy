@@ -1,4 +1,6 @@
+import { formatDistanceToNow } from "date-fns";
 import {
+	AlertTriangle,
 	Clock,
 	Cpu,
 	Globe,
@@ -190,6 +192,24 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 
 	return (
 		<div className="flex w-full flex-col gap-4 pt-5 pb-10 md:px-4">
+			{!isUp && (
+				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-500/50 bg-red-500/10 p-4">
+					<div className="flex items-start gap-3">
+						<AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-500" />
+						<div className="space-y-1">
+							<p className="font-semibold text-red-600 dark:text-red-400">
+								Server is down
+							</p>
+							<p className="text-sm text-muted-foreground">
+								{latest?.timestamp
+									? `No metrics received since ${formatDistanceToNow(latest.timestamp, { addSuffix: true })}. The server may be offline or the agent was removed.`
+									: "The agent has not reported yet. The server may be offline or the agent was removed."}
+							</p>
+						</div>
+					</div>
+					<RedeployAgentButton serverId={serverId} />
+				</div>
+			)}
 			<Card className="bg-transparent p-6">
 				<div className="flex flex-wrap items-start justify-between gap-4">
 					<div className="space-y-2">
@@ -201,10 +221,12 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 								<span
 									className={cn(
 										"size-2.5 rounded-full",
-										isUp ? "bg-green-500" : "bg-red-500",
+										isUp ? "bg-green-500" : "animate-pulse bg-red-500",
 									)}
 								/>
-								{isUp ? "Up" : "Down"}
+								<span className={cn(!isUp && "font-medium text-red-500")}>
+									{isUp ? "Up" : "Down"}
+								</span>
 							</span>
 							{data.ip && (
 								<InfoItem icon={<Globe className="size-4" />}>
@@ -241,9 +263,6 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 						</div>
 					</div>
 					<div className="flex items-center gap-2">
-						{!isUp && (
-							<RedeployAgentButton serverId={serverId} variant="outline" />
-						)}
 						<AgentSettings serverId={serverId} />
 						<Select
 							value={range}

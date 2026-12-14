@@ -26,8 +26,13 @@ export const RedeployAgentButton = ({
 			} else {
 				await local.mutateAsync();
 			}
-			toast.success("Monitoring agent deployed");
-			await utils.server.getAgentMetrics.invalidate();
+			toast.success("Monitoring agent deployed", {
+				description: "First metrics arrive in a few seconds.",
+			});
+			setTimeout(() => {
+				utils.server.getAgentMetrics.invalidate();
+				utils.server.getAgentLatestContainers.invalidate();
+			}, 10_000);
 		} catch (error) {
 			toast.error("Error deploying the monitoring agent", {
 				description: error instanceof Error ? error.message : undefined,
