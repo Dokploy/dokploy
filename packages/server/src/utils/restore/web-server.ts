@@ -50,9 +50,6 @@ export const restoreWebServerBackup = async (
 				`cd ${quote([tempDir])} && unzip ${quote([backupFile])} > /dev/null 2>&1`,
 			);
 
-			// Validate the backup before destroying the live state: a bad
-			// archive (or a stopped postgres container) must fail here,
-			// while BASE_PATH and the live database are still intact.
 			emit("Validating backup before wiping target directory...");
 
 			// Check if database.sql.gz exists and decompress it
@@ -72,10 +69,6 @@ export const restoreWebServerBackup = async (
 				throw new Error("Database file not found after extraction");
 			}
 
-			// Verify filesystem backup exists: the backup always zips
-			// `filesystem/` next to the dump, and the copy below fails
-			// after the wipe when it is missing. `ls -ld` also rejects
-			// a regular file named `filesystem` (only a directory copies).
 			const { stdout: hasFilesystem } = await execAsync(
 				`ls -ld ${tempDir}/filesystem || true`,
 			);
@@ -93,23 +86,32 @@ export const restoreWebServerBackup = async (
 
 			const postgresContainerId = postgresContainer.trim();
 
-			// Restore filesystem first
+			emit("Copying backup file into container...");
+			await execAsync(
+				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
+			);
+
+			emit("Checking database backup...");
+			try {
+				await execAsync(
+					`docker exec ${postgresContainerId} pg_restore --list /tmp/database.sql > /dev/null`,
+				);
+			} catch {
+				throw new Error("Database file is not a valid backup");
+			}
+
 			emit("Restoring filesystem...");
 			emit(`Copying from ${tempDir}/filesystem/* to ${BASE_PATH}/`);
 
-			// First clean the target directory
 			emit("Cleaning target directory...");
 			await execAsync(`rm -rf "${BASE_PATH}/"*`);
 
-			// Ensure the target directory exists
 			emit("Setting up target directory...");
 			await execAsync(`mkdir -p "${BASE_PATH}"`);
 
-			// Copy files preserving permissions
 			emit("Copying files...");
 			await execAsync(`cp -rp "${tempDir}/filesystem/"* "${BASE_PATH}/"`);
 
-			// Now handle database restore
 			emit("Starting database restore...");
 
 			// Drop and recreate database
@@ -126,18 +128,6 @@ export const restoreWebServerBackup = async (
 			emit("Creating fresh database...");
 			await execAsync(
 				`docker exec ${postgresContainerId} psql -U dokploy postgres -c "CREATE DATABASE dokploy;"`,
-			);
-
-			// Copy the backup file into the container
-			emit("Copying backup file into container...");
-			await execAsync(
-				`docker cp ${tempDir}/database.sql ${postgresContainerId}:/tmp/database.sql`,
-			);
-
-			// Verify file in container
-			emit("Verifying file in container...");
-			await execAsync(
-				`docker exec ${postgresContainerId} ls -l /tmp/database.sql`,
 			);
 
 			// Restore from the copied file

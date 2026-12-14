@@ -1,4 +1,3 @@
-// trinity D-01: a web-server restore must validate the archive before it destroys the live state
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -69,11 +68,34 @@ describe("web-server restore validates before it wipes", () => {
 	});
 
 	it("does not wipe BASE_PATH when the dokploy postgres container is not running", async () => {
-		const { commands, outcome } = await runRestore((command) =>
-			command.startsWith("ls ") && command.includes("database.sql")
-				? "/tmp/x/database.sql\n"
-				: "",
+		const { commands, outcome } = await runRestore((command) => {
+			if (command.startsWith("ls ") && command.includes("database.sql"))
+				return "/tmp/x/database.sql\n";
+			if (command.includes("filesystem"))
+				return "drwxr-xr-x 2 root root 4096 Jan 1 00:00 /tmp/x/filesystem\n";
+			return "";
+		});
+
+		expect(outcome).toBe("rejected");
+		expect(commands.some((command) => command.startsWith("docker ps"))).toBe(
+			true,
 		);
+		expect(commands.filter(isDestructive)).toEqual([]);
+	});
+
+	it("does not wipe BASE_PATH when the database dump is not a valid backup", async () => {
+		const { commands, outcome } = await runRestore((command) => {
+			if (command.startsWith("docker ps")) return "abc123\n";
+			if (command.startsWith("ls ") && command.includes("database.sql"))
+				return "/tmp/x/database.sql\n";
+			if (command.includes("filesystem"))
+				return "drwxr-xr-x 2 root root 4096 Jan 1 00:00 /tmp/x/filesystem\n";
+			if (command.includes("pg_restore --list"))
+				throw new Error(
+					"pg_restore: error: input file does not appear to be a valid archive",
+				);
+			return "";
+		});
 
 		expect(outcome).toBe("rejected");
 		expect(commands.filter(isDestructive)).toEqual([]);
@@ -116,7 +138,6 @@ describe("web-server restore validates before it wipes", () => {
 		});
 
 		expect(outcome).toBe("restored");
-		// A valid restore is unchanged: wipe and DROP DATABASE still run.
 		expect(commands.filter(isDestructive)).toEqual([
 			'rm -rf "/etc/dokploy/"*',
 			expect.stringContaining("DROP DATABASE"),
