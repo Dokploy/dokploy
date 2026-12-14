@@ -15,6 +15,8 @@ import {
 	cleanupVolumes,
 	DEFAULT_UPDATE_DATA,
 	findServerById,
+	findShadowedHostsSafely,
+	findShadowedLetsEncryptHosts,
 	getDockerDiskUsage,
 	getDockerResourceType,
 	getDokployImage,
@@ -25,6 +27,7 @@ import {
 	getUpdateData,
 	getWebServerSettings,
 	IS_CLOUD,
+	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
 	PANEL_PORT_RECOVERY_COMMAND,
@@ -42,8 +45,8 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
-	recreateDirectory,
 	reloadDockerResource,
+	removeShadowedLetsEncryptCertificates,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
@@ -61,7 +64,6 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { checkPermission } from "@dokploy/server/services/permission";
-import { generateOpenApiDocument } from "@dokploy/trpc-openapi";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { scheduledJobs, scheduleJob } from "node-schedule";
@@ -126,7 +128,7 @@ const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
 export const settingsRouter = createTRPCRouter({
-	getWebServerSettings: protectedProcedure.query(async ({ ctx }) => {
+	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
 			return null;
 		}
@@ -134,18 +136,8 @@ export const settingsRouter = createTRPCRouter({
 		if (!current) {
 			return current;
 		}
-		const { sshPrivateKey: _, ...settings } = current;
-		if (ctx.user.role === "owner" || ctx.user.role === "admin") {
-			return settings;
-		}
-		const { metricsConfig } = settings;
-		return {
-			...settings,
-			metricsConfig: {
-				...metricsConfig,
-				server: { ...metricsConfig.server, token: "" },
-			},
-		};
+		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
+		return settings;
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
@@ -187,6 +179,38 @@ export const settingsRouter = createTRPCRouter({
 				resourceName: "dokploy-traefik",
 			});
 			return true;
+		}),
+	certificateConflicts: adminProcedure
+		.input(apiServerSchema)
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
+			return findShadowedLetsEncryptHosts(
+				input?.serverId ?? null,
+				ctx.session.activeOrganizationId,
+			);
+		}),
+	fixCertificateConflicts: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+				hosts: z.array(z.string().min(1)).min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input.serverId);
+			const removed = await removeShadowedLetsEncryptCertificates(
+				input.serverId ?? null,
+				ctx.session.activeOrganizationId,
+				input.hosts,
+			);
+			if (removed.length > 0) {
+				await audit(ctx, {
+					action: "update",
+					resourceType: "settings",
+					resourceName: "dokploy-traefik",
+				});
+			}
+			return removed;
 		}),
 	toggleDashboard: adminProcedure
 		.input(apiEnableDashboard)
@@ -313,19 +337,6 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
-			return true;
-		}
-		const { MONITORING_PATH } = paths();
-		await recreateDirectory(MONITORING_PATH);
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "clean-monitoring",
-		});
-		return true;
-	}),
 	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
 		if (IS_CLOUD) {
 			return [];
@@ -390,7 +401,12 @@ export const settingsRouter = createTRPCRouter({
 				resourceType: "settings",
 				resourceName: "assign-domain-server",
 			});
-			return settings;
+			return {
+				...settings,
+				certificateConflicts: await findShadowedHostsSafely(null, {
+					host: input.host,
+				}),
+			};
 		}),
 	cleanSSHPrivateKey: adminProcedure
 		.use(requireSensitiveVerification)
@@ -768,6 +784,7 @@ export const settingsRouter = createTRPCRouter({
 		async ({ ctx }): Promise<unknown> => {
 			const protocol = ctx.req.headers["x-forwarded-proto"];
 			const url = `${protocol}://${ctx.req.headers.host}/api`;
+			const { generateOpenApiDocument } = await import("@dokploy/trpc-openapi");
 			const openApiDocument = generateOpenApiDocument(appRouter, {
 				title: "tRPC OpenAPI",
 				version: packageInfo.version,
@@ -805,6 +822,7 @@ export const settingsRouter = createTRPCRouter({
 					"github",
 					"gitlab",
 					"gitea",
+					"azureDevops",
 					"tag",
 					"patch",
 					"server",
@@ -1051,6 +1069,9 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	isAdminPresent: publicProcedure.query(async () => {
+		return await isAdminPresent();
 	}),
 	getPostHogConfig: publicProcedure.query(() => {
 		const key = getPostHogKey();
