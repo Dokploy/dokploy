@@ -26,8 +26,8 @@ export const restoreVolume = async (
 	// Command to download backup file from S3
 	const downloadCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([backupPath])} ${quote([`${volumeBackupPath}/${backupFileName}`])}`;
 
-	// Base restore command that creates the volume and restores data
-	const baseRestoreCommand = `
+	// Downloads the backup and checks it is a readable archive
+	const fetchBackupCommand = `
 	set -e
 	echo "Volume name: ${volumeName}"
 	echo ${quote([`Backup file name: ${backupFileName}`])}
@@ -36,6 +36,13 @@ export const restoreVolume = async (
 	mkdir -p ${volumeBackupPath}
 	${downloadCommand}
 	echo "Download completed ✅"
+	docker run --rm \
+		-v ${volumeBackupPath}:/backup \
+		ubuntu \
+		tar -tf ${quote([`/backup/${backupFileName}`])} > /dev/null
+	`;
+
+	const extractCommand = `
 	echo "Creating new volume and restoring data..."
 	docker run --rm \
 		-v ${volumeName}:/volume_data \
@@ -43,6 +50,22 @@ export const restoreVolume = async (
 		ubuntu \
 		tar -C /volume_data -xvf ${quote([`/backup/${backupFileName}`])}
 	echo "Volume restore completed ✅"
+	`;
+
+	// Base restore command that creates the volume and restores data
+	const baseRestoreCommand = `${fetchBackupCommand}${extractCommand}`;
+
+	// Recreates the volume with its original driver, options and labels,
+	// one argument per line so values with spaces stay intact
+	const replaceVolumeCommand = `
+	VOLUME_CREATE_ARGS=$(docker volume inspect --format '--driver={{.Driver}}{{range $k, $v := .Options}}{{println}}--opt={{$k}}={{$v}}{{end}}{{range $k, $v := .Labels}}{{println}}--label={{$k}}={{$v}}{{end}}' ${volumeName})
+	docker volume rm ${volumeName} --force
+	IFS='
+'
+	set -f
+	docker volume create $VOLUME_CREATE_ARGS ${volumeName} > /dev/null
+	set +f
+	unset IFS
 	`;
 
 	// Function to check if volume exists and get containers using it
@@ -63,8 +86,9 @@ export const restoreVolume = async (
 		if [ -z "$CONTAINERS_USING_VOLUME" ]; then
 			echo "Volume exists but no containers are using it"
 			echo "Removing existing volume and proceeding with restore"
-			docker volume rm ${volumeName} --force
-			${baseRestoreCommand}
+			${fetchBackupCommand}
+			${replaceVolumeCommand}
+			${extractCommand}
 		else
 			echo ""
 			echo "⚠️  WARNING: Cannot restore volume as it is currently in use!"
