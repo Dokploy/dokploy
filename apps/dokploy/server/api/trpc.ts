@@ -203,6 +203,8 @@ const auditedProcedure = t.procedure.use(
 const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
 
 const DEMO_BLOCKED_QUERIES = new Set([
+	"cluster.addManager",
+	"cluster.addWorker",
 	"docker.listContainerFiles",
 	"docker.readContainerFile",
 	"settings.readTraefikEnv",

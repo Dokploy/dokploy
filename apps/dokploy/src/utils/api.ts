@@ -13,7 +13,7 @@ import { observable } from "@trpc/server/observable";
 import superjson from "superjson";
 import type { AppRouter } from "@/server/api/root";
 import { isDemoReadOnlyError } from "~/lib/demo";
-import { showDemoNotice } from "~/lib/demo-notice";
+import { onDemoBlocked } from "~/lib/demo-notice";
 import {
 	isSensitiveVerificationError,
 	requestSensitiveVerification,
@@ -117,7 +117,7 @@ const demoReadOnlyLink: TRPCLink<AppRouter> =
 				next: (value) => observer.next(value),
 				complete: () => observer.complete(),
 				error: (error) => {
-					if (isDemoReadOnlyError(error)) showDemoNotice();
+					if (isDemoReadOnlyError(error)) onDemoBlocked();
 					observer.error(error);
 				},
 			}),

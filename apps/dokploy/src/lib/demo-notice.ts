@@ -6,7 +6,8 @@ import {
 	isDemoReadOnlyError,
 } from "./demo";
 
-let quietUntil = 0;
+let blockedErrors = 0;
+let blockedUntil = 0;
 let guardInstalled = false;
 
 const mentionsReadOnly = (node: ReactNode): boolean => {
@@ -18,8 +19,16 @@ const mentionsReadOnly = (node: ReactNode): boolean => {
 	return false;
 };
 
-export const showDemoNotice = () => {
-	quietUntil = Date.now() + 2000;
+const takeBlockedError = () => {
+	if (blockedErrors === 0 || Date.now() > blockedUntil) {
+		blockedErrors = 0;
+		return false;
+	}
+	blockedErrors -= 1;
+	return true;
+};
+
+const showDemoNotice = () => {
 	toast.info("You're in the Dokploy demo", {
 		id: "dokploy-demo-notice",
 		description:
@@ -31,6 +40,12 @@ export const showDemoNotice = () => {
 	});
 };
 
+export const onDemoBlocked = () => {
+	blockedErrors += 1;
+	blockedUntil = Date.now() + 2000;
+	showDemoNotice();
+};
+
 export const installDemoToastGuard = () => {
 	if (guardInstalled) return;
 	guardInstalled = true;
@@ -38,10 +53,11 @@ export const installDemoToastGuard = () => {
 	const showError = toast.error;
 	toast.error = ((...args: Parameters<typeof toast.error>) => {
 		if (typeof args[0] !== "function" && mentionsReadOnly(args[0])) {
+			takeBlockedError();
 			showDemoNotice();
 			return "";
 		}
-		return Date.now() < quietUntil ? "" : showError(...args);
+		return takeBlockedError() ? "" : showError(...args);
 	}) as typeof toast.error;
 
 	const showPromise = toast.promise;
@@ -50,7 +66,10 @@ export const installDemoToastGuard = () => {
 		const { error, ...rest } = data;
 		const pending = typeof promise === "function" ? promise() : promise;
 		pending.catch(async (reason: unknown) => {
-			if (isDemoReadOnlyError(reason)) return;
+			if (isDemoReadOnlyError(reason)) {
+				takeBlockedError();
+				return;
+			}
 			toast.error(typeof error === "function" ? await error(reason) : error);
 		});
 		return showPromise(pending, rest);
