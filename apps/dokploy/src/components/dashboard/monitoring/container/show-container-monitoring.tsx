@@ -1,6 +1,5 @@
-import { Cpu, HardDrive, Loader2, MemoryStick, Network } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { Card } from "~/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -9,6 +8,7 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
+import { Stat } from "../server/show-server-monitoring";
 import { SetupAgentNotice } from "../setup-agent-notice";
 import { ContainerBlockChart } from "./container-block-chart";
 import { ContainerCPUChart } from "./container-cpu-chart";
@@ -177,50 +177,21 @@ export const ContainerMonitoring = ({
 				</p>
 			) : (
 				<>
-					<div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<Cpu className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">CPU Usage</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">{metrics.CPU}%</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<MemoryStick className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Memory Usage</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.Memory?.percentage}%
-							</p>
-							<p className="mt-1 text-sm text-muted-foreground">
-								{metrics?.Memory?.used} {metrics?.Memory?.unit} /{" "}
-								{metrics?.Memory?.total} {metrics?.Memory?.unit}
-							</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<Network className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Network I/O</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.Network?.input} {metrics?.Network?.inputUnit} /{" "}
-								{metrics?.Network?.output} {metrics?.Network?.outputUnit}
-							</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<HardDrive className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Block I/O</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.BlockIO?.read} {metrics?.BlockIO?.readUnit} /{" "}
-								{metrics?.BlockIO?.write} {metrics?.BlockIO?.writeUnit}
-							</p>
-						</Card>
+					<div className="grid grid-cols-2 gap-4 rounded-xl border p-4 md:grid-cols-4">
+						<Stat label="CPU" value={`${metrics.CPU}%`} percent={metrics.CPU} />
+						<Stat
+							label="Memory"
+							value={`${metrics.Memory.used} MB / ${metrics.Memory.total} MB`}
+							percent={metrics.Memory.percentage}
+						/>
+						<Stat
+							label="Network"
+							value={`↓ ${metrics.Network.input} KB/s · ↑ ${metrics.Network.output} KB/s`}
+						/>
+						<Stat
+							label="Block I/O"
+							value={`R ${metrics.BlockIO.read} KB/s · W ${metrics.BlockIO.write} KB/s`}
+						/>
 					</div>
 
 					<div className="grid gap-4 grid-cols-1 md:grid-cols-1 xl:grid-cols-2">

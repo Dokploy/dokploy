@@ -90,7 +90,7 @@ const InfoItem = ({
 	</span>
 );
 
-const Stat = ({
+export const Stat = ({
 	label,
 	value,
 	percent,
