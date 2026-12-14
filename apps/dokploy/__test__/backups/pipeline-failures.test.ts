@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -33,6 +33,7 @@ vi.mock("@dokploy/server/utils/process/execAsync", async () => {
 import { getLibsqlBackupCommand } from "@dokploy/server/utils/backups/utils";
 import { restoreMariadbBackup } from "@dokploy/server/utils/restore/mariadb";
 import { restoreMySqlBackup } from "@dokploy/server/utils/restore/mysql";
+import { getRestoreCommand } from "@dokploy/server/utils/restore/utils";
 
 const writeScript = (name: string, body: string) => {
 	const file = path.join(state.bin, name);
@@ -126,6 +127,48 @@ describe.each(restores)("%s restore", (_type, restore) => {
 		expect(state.shells).toEqual(["/bin/bash"]);
 	});
 });
+
+describe.each(["mysql", "mariadb"] as const)(
+	"%s restore command under a POSIX sh login shell",
+	(type) => {
+		const run = (rcloneFails: boolean) =>
+			spawnSync(
+				"sh",
+				[
+					"-c",
+					getRestoreCommand({
+						appName: "app",
+						type,
+						restoreType: "database",
+						credentials: {
+							database: "app",
+							databaseUser: "u",
+							databasePassword: "p!a$s'x",
+						},
+						rcloneCommand: "rclone cat backup | gunzip",
+					}),
+				],
+				{
+					encoding: "utf8",
+					env: {
+						...process.env,
+						PATH: `${state.bin}:${process.env.PATH}`,
+						RCLONE_FAILS: rcloneFails ? "1" : "",
+					},
+				},
+			);
+
+		it("succeeds when every stage succeeds", () => {
+			const result = run(false);
+			expect(result.stderr).not.toContain("Illegal option");
+			expect(result.status).toBe(0);
+		});
+
+		it("fails when the backup download fails", () => {
+			expect(run(true).status).not.toBe(0);
+		});
+	},
+);
 
 describe("libsql backup command", () => {
 	const run = (database: string, dataDir: string) =>
