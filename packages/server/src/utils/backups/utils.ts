@@ -1,4 +1,9 @@
 import { createCipheriv, randomBytes } from "node:crypto";
+import { IS_CLOUD } from "@dokploy/server/constants";
+import {
+	DISALLOWED_ADDITIONAL_FLAG_ERROR,
+	isDisallowedAdditionalFlag,
+} from "@dokploy/server/db/validations/destination";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import { logger } from "@dokploy/server/lib/logger";
 import {
@@ -82,6 +87,10 @@ export const normalizeS3Path = (prefix: string) => {
 	return normalizedPrefix ? `${normalizedPrefix}/` : "";
 };
 
+export interface S3CredentialsOptions {
+	serverId?: string | null;
+}
+
 export const getS3Credentials = (
 	destination: Pick<
 		Destination,
@@ -92,6 +101,7 @@ export const getS3Credentials = (
 		| "provider"
 		| "additionalFlags"
 	>,
+	options?: S3CredentialsOptions,
 ) => {
 	const { accessKey, secretAccessKey, region, endpoint, provider } =
 		destination;
@@ -102,6 +112,10 @@ export const getS3Credentials = (
 		throw new Error(
 			"Both Access Key ID and Secret Access Key must be provided together, or both left empty to use IAM role / environment credentials",
 		);
+	}
+
+	if (destination.additionalFlags?.some(isDisallowedAdditionalFlag)) {
+		throw new Error(DISALLOWED_ADDITIONAL_FLAG_ERROR);
 	}
 
 	const rcloneFlags: string[] = [];
@@ -116,6 +130,16 @@ export const getS3Credentials = (
 			`--s3-secret-access-key=${quote([secretAccessKey])}`,
 		);
 	} else {
+		if (IS_CLOUD) {
+			throw new Error(
+				"IAM role / environment authentication is not supported on Dokploy Cloud",
+			);
+		}
+		if (!options?.serverId?.trim()) {
+			throw new Error(
+				"IAM role / environment authentication is only supported on remote servers",
+			);
+		}
 		rcloneFlags.push("--s3-env-auth=true");
 	}
 
@@ -141,8 +165,13 @@ const RCLONE_OBSCURE_KEY = Buffer.from(
 	"hex",
 );
 
-export const getRcloneFlags = (destination: Destination, remote: string) => {
-	if (!remote.startsWith(":crypt:")) return getS3Credentials(destination);
+export const getRcloneFlags = (
+	destination: Destination,
+	remote: string,
+	options?: S3CredentialsOptions,
+) => {
+	if (!remote.startsWith(":crypt:"))
+		return getS3Credentials(destination, options);
 	if (!destination.encryptionKey) {
 		throw new Error("The destination has no encryption key");
 	}
@@ -157,7 +186,7 @@ export const getRcloneFlags = (destination: Destination, remote: string) => {
 		cipher.final(),
 	]).toString("base64url");
 	return [
-		...getS3Credentials(destination),
+		...getS3Credentials(destination, options),
 		`--crypt-remote=${quote([`:s3:${destination.bucket}`])}`,
 		`--crypt-password=${quote([password])}`,
 		"--crypt-filename-encryption=off",

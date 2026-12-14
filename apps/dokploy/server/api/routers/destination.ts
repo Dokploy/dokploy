@@ -46,14 +46,34 @@ const withReadableKey = (destination: Destination) =>
 		? { ...destination, encryptionKey: "" }
 		: destination;
 
+const assertEnvAuthAllowed = (accessKey: string, secretAccessKey: string) => {
+	const hasAccessKey = Boolean(accessKey.trim());
+	const hasSecretAccessKey = Boolean(secretAccessKey.trim());
+	if (IS_CLOUD && !hasAccessKey && !hasSecretAccessKey) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				"Access Key ID and Secret Access Key are required on Dokploy Cloud",
+		});
+	}
+};
+
 const normalizeCredentials = <
-	T extends { accessKey: string; secretAccessKey: string },
+	T extends { accessKey?: string; secretAccessKey?: string },
 >(
 	input: T,
 ): T => ({
 	...input,
-	accessKey: input.accessKey.trim() ? input.accessKey : "",
-	secretAccessKey: input.secretAccessKey.trim() ? input.secretAccessKey : "",
+	...(input.accessKey !== undefined
+		? { accessKey: input.accessKey.trim() ? input.accessKey : "" }
+		: {}),
+	...(input.secretAccessKey !== undefined
+		? {
+				secretAccessKey: input.secretAccessKey.trim()
+					? input.secretAccessKey
+					: "",
+			}
+		: {}),
 });
 
 export const destinationRouter = createTRPCRouter({
@@ -62,6 +82,7 @@ export const destinationRouter = createTRPCRouter({
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
 			assertEncryptionKeyPresent(input.encryptionEnabled, input.encryptionKey);
+			assertEnvAuthAllowed(input.accessKey, input.secretAccessKey);
 			try {
 				const result = await createDestination(
 					normalizeCredentials(input),
@@ -85,7 +106,9 @@ export const destinationRouter = createTRPCRouter({
 	testConnection: withPermission("destination", "create")
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input.serverId ?? null);
+			const serverId = input.serverId?.trim() || null;
+			await assertServerAccess(ctx.session, serverId);
+			assertEnvAuthAllowed(input.accessKey, input.secretAccessKey);
 			const {
 				secretAccessKey,
 				bucket,
@@ -97,32 +120,34 @@ export const destinationRouter = createTRPCRouter({
 			} = input;
 			try {
 				const rcloneFlags = [
-					...getS3Credentials({
-						accessKey,
-						secretAccessKey,
-						region,
-						endpoint,
-						provider,
-						additionalFlags: [],
-					}),
+					...getS3Credentials(
+						{
+							accessKey,
+							secretAccessKey,
+							region,
+							endpoint,
+							provider,
+							additionalFlags,
+						},
+						{ serverId },
+					),
 					"--retries 1",
 					"--low-level-retries 1",
 					"--timeout 10s",
 					"--contimeout 5s",
-					...(additionalFlags ?? []),
 				];
 				const rcloneDestination = `:s3:${bucket}`;
 				const rcloneCommand = `rclone ls ${rcloneFlags.join(" ")} ${quote([rcloneDestination])}`;
 
-				if (IS_CLOUD && !input.serverId) {
+				if (IS_CLOUD && !serverId) {
 					throw new TRPCError({
 						code: "NOT_FOUND",
 						message: "Server not found",
 					});
 				}
 
-				if (IS_CLOUD) {
-					await execAsyncRemote(input.serverId || "", rcloneCommand);
+				if (serverId) {
+					await execAsyncRemote(serverId, rcloneCommand);
 				} else {
 					await execAsync(rcloneCommand);
 				}
@@ -210,6 +235,19 @@ export const destinationRouter = createTRPCRouter({
 					input.encryptionEnabled,
 					input.encryptionKey ?? destination.encryptionKey,
 				);
+				const nextAccessKey =
+					input.accessKey !== undefined
+						? input.accessKey.trim()
+							? input.accessKey
+							: ""
+						: destination.accessKey;
+				const nextSecretAccessKey =
+					input.secretAccessKey !== undefined
+						? input.secretAccessKey.trim()
+							? input.secretAccessKey
+							: ""
+						: destination.secretAccessKey;
+				assertEnvAuthAllowed(nextAccessKey, nextSecretAccessKey);
 				const result = await updateDestinationById(input.destinationId, {
 					...normalizeCredentials(input),
 					encryptionKey: destination.encryptionKey

@@ -17,7 +17,7 @@ export const restoreMongoBackup = async (
 		const { appName, databasePassword, databaseUser, serverId } = mongo;
 
 		const backupPath = getDownloadRemote(destination, backupInput.backupFile);
-		const rcloneFlags = getRcloneFlags(destination, backupPath);
+		const rcloneFlags = getRcloneFlags(destination, backupPath, { serverId });
 		const rcloneCommand = `rclone copy ${rcloneFlags.join(" ")} ${quote([backupPath])}`;
 
 		const command = getRestoreCommand({

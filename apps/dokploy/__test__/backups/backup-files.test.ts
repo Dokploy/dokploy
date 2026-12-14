@@ -225,6 +225,67 @@ describe("listBackupFilesByBackupId", () => {
 			[],
 		);
 	});
+
+	it("rejects keyless destinations when backup has no serverId", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(false);
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			listBackupFilesByBackupId(ctx, "backup-1"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message:
+				"IAM role / environment authentication is only supported on remote servers",
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
+
+	it("allows keyless destinations on remote servers on self-hosted", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(false);
+		mocks.findBackupById.mockResolvedValue({
+			...baseBackup,
+			postgres: { appName: "pg-app", serverId: "server-1" },
+		});
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		mocks.execAsyncRemote.mockResolvedValue({ stdout: "[]", stderr: "" });
+		await expect(listBackupFilesByBackupId(ctx, "backup-1")).resolves.toEqual(
+			[],
+		);
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
+		expect(serverId).toBe("server-1");
+		expect(command).toContain("--s3-env-auth=true");
+	});
+
+	it("rejects keyless destinations on Cloud even with a serverId", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(true);
+		mocks.findBackupById.mockResolvedValue({
+			...baseBackup,
+			postgres: { appName: "pg-app", serverId: "server-1" },
+		});
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			listBackupFilesByBackupId(ctx, "backup-1"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message:
+				"IAM role / environment authentication is not supported on Dokploy Cloud",
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
 });
 
 describe("getBackupDownloadUrl", () => {
@@ -309,5 +370,23 @@ describe("getBackupDownloadUrl", () => {
 			"SUPERSECRET",
 		);
 		consoleError.mockRestore();
+	});
+
+	it("rejects keyless destinations when backup has no serverId", async () => {
+		const { getBackupDownloadUrl } = await loadModule(false);
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			getBackupDownloadUrl(ctx, "backup-1", "x.sql.gz"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message:
+				"IAM role / environment authentication is only supported on remote servers",
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
 	});
 });

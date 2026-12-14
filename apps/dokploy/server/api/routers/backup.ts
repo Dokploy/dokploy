@@ -534,7 +534,9 @@ export const backupRouter = createTRPCRouter({
 						});
 					}
 				}
-				const rcloneFlags = getS3Credentials(destination);
+				const rcloneFlags = getS3Credentials(destination, {
+					serverId: input.serverId,
+				});
 				const bucketPath = `:s3:${destination.bucket}`;
 
 				const lastSlashIndex = input.search.lastIndexOf("/");

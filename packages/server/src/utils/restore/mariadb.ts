@@ -17,7 +17,7 @@ export const restoreMariadbBackup = async (
 		const { appName, serverId, databaseUser, databasePassword } = mariadb;
 
 		const backupPath = getDownloadRemote(destination, backupInput.backupFile);
-		const rcloneFlags = getRcloneFlags(destination, backupPath);
+		const rcloneFlags = getRcloneFlags(destination, backupPath, { serverId });
 
 		const rcloneCommand = `rclone cat ${rcloneFlags.join(" ")} ${quote([backupPath])} | gunzip`;
 

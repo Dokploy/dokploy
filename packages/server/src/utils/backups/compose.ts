@@ -43,7 +43,9 @@ export const runComposeBackup = async (
 
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(destination, rcloneDestination, {
+			serverId: compose.serverId,
+		});
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
