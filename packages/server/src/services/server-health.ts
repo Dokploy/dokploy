@@ -106,7 +106,7 @@ serviceCount=$(docker service ls --format '{{.Name}}' 2>/dev/null | wc -l | tr -
 
 # The Dokploy image has no procps (free); used = total - available, as free computes it.
 memTotal=$(awk '/^MemTotal:/{printf "%.0f", $2 * 1024}' /proc/meminfo 2>/dev/null); [ -z "$memTotal" ] && memTotal=0
-memUsed=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if (t && a) printf "%.0f", (t - a) * 1024}' /proc/meminfo 2>/dev/null); [ -z "$memUsed" ] && memUsed=0
+memUsed=$(awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2; found=1} END{if (t && found) printf "%.0f", (t - a) * 1024}' /proc/meminfo 2>/dev/null); [ -z "$memUsed" ] && memUsed=0
 cpuCount=$(nproc 2>/dev/null); [ -z "$cpuCount" ] && cpuCount=0
 
 inotifyMaxWatches=$(cat /proc/sys/fs/inotify/max_user_watches 2>/dev/null); [ -z "$inotifyMaxWatches" ] && inotifyMaxWatches=0
