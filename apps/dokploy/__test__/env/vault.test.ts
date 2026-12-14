@@ -14,6 +14,7 @@ vi.mock("@dokploy/server/db", () => ({
 
 import { prepareEnvironmentVariables } from "@dokploy/server/utils/docker/utils";
 import {
+	prepareEnvironmentVariablesWithVault,
 	resolveVaultReferences,
 	withResolvedVaultRefs,
 } from "@dokploy/server/utils/vault";
@@ -188,6 +189,30 @@ describe("resolveVaultReferences", () => {
 				organizationId: "org-1",
 			}),
 		).rejects.toThrow('Vault provider "missing" not found');
+	});
+
+	it("preserves secret values containing # and quotes when preparing Traefik env", async () => {
+		findMany.mockResolvedValue([
+			{
+				name: "vault",
+				providerType: "doppler",
+				config: { providerType: "doppler", serviceToken: "dp.st.token" },
+				assignments: [],
+			},
+		]);
+		mockFetch.mockResolvedValue(
+			jsonResponse({ IONOS_API_KEY: 'abc#def "quoted"' }),
+		);
+
+		const envs = await prepareEnvironmentVariablesWithVault(
+			"IONOS_API_KEY=${{vault.vault.IONOS_API_KEY}}\nAUTH=Bearer ${{IONOS_API_KEY}}",
+			{ organizationId: "org-1" },
+		);
+
+		expect(envs).toEqual([
+			'IONOS_API_KEY=abc#def "quoted"',
+			'AUTH=Bearer abc#def "quoted"',
+		]);
 	});
 });
 

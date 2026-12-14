@@ -34,6 +34,7 @@ import {
 	parseRawConfig,
 	paths,
 	prepareEnvironmentVariables,
+	prepareEnvironmentVariablesWithVault,
 	processLogs,
 	pullTraefikImage,
 	readConfig,
@@ -46,7 +47,6 @@ import {
 	readPorts,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
-	resolveVaultReferences,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
@@ -881,10 +881,9 @@ export const settingsRouter = createTRPCRouter({
 		.input(z.object({ env: z.string(), serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
 			await assertServerAccess(ctx.session, input?.serverId);
-			const resolvedEnv = await resolveVaultReferences(input.env, {
+			const envs = await prepareEnvironmentVariablesWithVault(input.env, {
 				organizationId: ctx.session.activeOrganizationId,
 			});
-			const envs = prepareEnvironmentVariables(resolvedEnv);
 			const ports = await readPorts("dokploy-traefik", input?.serverId);
 
 			// Run in background so the request returns immediately; client polls /api/health.
