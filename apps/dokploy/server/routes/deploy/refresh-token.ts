@@ -263,6 +263,12 @@ export default async function handler(
 				sendJson(res, 301, { message: "Branch Not Match" });
 				return;
 			}
+		} else if (sourceType === "azure-devops") {
+			const branchName = extractBranchName(req.headers, body);
+			if (!branchName || branchName !== application.azureDevopsBranch) {
+				sendJson(res, 301, { message: "Branch Not Match" });
+				return;
+			}
 		}
 
 		try {
@@ -491,6 +497,10 @@ export const extractCommitMessage = (headers: any, body: any) => {
 			: "NEW COMMIT";
 	}
 
+	if (body?.eventType === "git.push") {
+		return body.resource?.commits?.[0]?.comment || "NEW COMMIT";
+	}
+
 	if (headers["user-agent"]?.includes("Go-http-client")) {
 		if (body.push_data && body.repository) {
 			return `DockerHub image pushed: ${body.repository.repo_name}:${body.push_data.tag} by ${body.push_data.pusher}`;
@@ -533,6 +543,10 @@ export const extractHash = (headers: any, body: any) => {
 		return body.after || "NEW COMMIT";
 	}
 
+	if (body?.eventType === "git.push") {
+		return body.resource?.refUpdates?.[0]?.newObjectId || "NEW COMMIT";
+	}
+
 	return "";
 };
 
@@ -550,6 +564,10 @@ export const extractBranchName = (headers: any, body: any) => {
 
 	if (headers["x-event-key"]?.includes("repo:push")) {
 		return body?.push?.changes[0]?.new?.name;
+	}
+
+	if (body?.eventType === "git.push") {
+		return body.resource?.refUpdates?.[0]?.name?.replace("refs/heads/", "");
 	}
 
 	return null;

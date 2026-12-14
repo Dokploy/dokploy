@@ -13,7 +13,6 @@ import {
 	findProjectById,
 	generateTraefikMeDomain,
 	getAccessibleServerIds,
-	getApplicationStats,
 	getContainerLogs,
 	getForwardAuthSettings,
 	getHighAvailabilityReplicas,
@@ -26,7 +25,6 @@ import {
 	rebalanceHighAvailability,
 	removeDeployments,
 	removeDirectoryCode,
-	removeMonitoringDirectory,
 	removePreviewDeployment,
 	removeService,
 	removeTraefikConfig,
@@ -65,17 +63,15 @@ import {
 	createTRPCRouter,
 	protectedProcedure,
 	requireSensitiveVerification,
-	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
-import { assertMonitoringAccess } from "@/server/api/utils/monitoring-access";
 import {
 	apiCreateApplication,
 	apiDeployApplication,
-	apiFindMonitoringStats,
 	apiFindOneApplication,
 	apiRedeployApplication,
 	apiReloadApplication,
+	apiSaveAzureDevopsProvider,
 	apiSaveBitbucketProvider,
 	apiSaveBuildType,
 	apiSaveDockerProvider,
@@ -304,6 +300,8 @@ export const applicationRouter = createTRPCRouter({
 						return application.bitbucket?.gitProviderId;
 					case "gitea":
 						return application.gitea?.gitProviderId;
+					case "azure-devops":
+						return application.azureDevops?.gitProviderId;
 					default:
 						return null;
 				}
@@ -379,6 +377,14 @@ export const applicationRouter = createTRPCRouter({
 				});
 			}
 
+			if (application.applicationStatus === "running") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"The application is being deployed. Wait for it to finish or kill the build before deleting it.",
+				});
+			}
+
 			const previewDeploymentsList =
 				await findPreviewDeploymentsByApplicationId(input.applicationId);
 
@@ -400,11 +406,6 @@ export const applicationRouter = createTRPCRouter({
 				async () => await removeDeployments(application),
 				async () =>
 					await removeDirectoryCode(application.appName, application.serverId),
-				async () =>
-					await removeMonitoringDirectory(
-						application.appName,
-						application.serverId,
-					),
 				async () =>
 					await removeTraefikConfig(application.appName, application.serverId),
 				async () =>
@@ -668,6 +669,31 @@ export const applicationRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	saveAzureDevopsProvider: protectedProcedure
+		.input(apiSaveAzureDevopsProvider)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["create"],
+			});
+			await assertServiceCredentialAccess(ctx.session, input);
+			await updateApplication(input.applicationId, {
+				azureDevopsProject: input.azureDevopsProject,
+				azureDevopsRepository: input.azureDevopsRepository,
+				azureDevopsBranch: input.azureDevopsBranch,
+				azureDevopsBuildPath: input.azureDevopsBuildPath,
+				azureDevopsId: input.azureDevopsId,
+				enableSubmodules: input.enableSubmodules,
+				sourceType: "azure-devops",
+			});
+			const application = await findApplicationById(input.applicationId);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "application",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return true;
+		}),
 	saveDockerProvider: protectedProcedure
 		.input(apiSaveDockerProvider)
 		.mutation(async ({ input, ctx }) => {
@@ -748,6 +774,12 @@ export const applicationRouter = createTRPCRouter({
 				giteaBranch: null,
 				giteaBuildPath: null,
 				giteaId: null,
+
+				azureDevopsProject: null,
+				azureDevopsRepository: null,
+				azureDevopsBranch: null,
+				azureDevopsBuildPath: null,
+				azureDevopsId: null,
 
 				customGitBranch: null,
 				customGitBuildPath: null,
@@ -957,7 +989,11 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const application = await findApplicationById(input.applicationId);
-			await killDockerBuild("application", application.serverId);
+			await killDockerBuild(
+				"application",
+				application.appName,
+				application.buildServerId || application.serverId,
+			);
 			await audit(ctx, {
 				action: "stop",
 				resourceType: "application",
@@ -1136,20 +1172,6 @@ export const applicationRouter = createTRPCRouter({
 				resourceName: application.appName,
 			});
 			return true;
-		}),
-	readAppMonitoring: withPermission("monitoring", "read")
-		.input(apiFindMonitoringStats)
-		.query(async ({ input, ctx }) => {
-			if (IS_CLOUD) {
-				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "Functionality not available in cloud version",
-				});
-			}
-			await assertMonitoringAccess(ctx, input.appName, input.serviceId);
-			const stats = await getApplicationStats(input.appName);
-
-			return stats;
 		}),
 	move: protectedProcedure
 		.input(

@@ -15,6 +15,9 @@ export async function generateSHA256Hash(text: string) {
 
 export function formatTimestamp(timestamp: string | number | undefined) {
 	try {
+		if (typeof timestamp === "number") {
+			return new Date(timestamp).toLocaleString();
+		}
 		// Si es un string ISO, lo parseamos directamente
 		if (typeof timestamp === "string" && timestamp.includes("T")) {
 			const date = new Date(timestamp);
@@ -26,6 +29,14 @@ export function formatTimestamp(timestamp: string | number | undefined) {
 	} catch {
 		return "Fecha inválida";
 	}
+}
+
+export function formatChartTick(value: number, domain: [number, number]) {
+	const date = new Date(value);
+	if (domain[1] - domain[0] > 24 * 60 * 60 * 1000) {
+		return date.toLocaleDateString([], { month: "short", day: "numeric" });
+	}
+	return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
 export function getFallbackAvatarInitials(

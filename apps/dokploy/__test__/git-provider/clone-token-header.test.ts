@@ -1,3 +1,4 @@
+import { parse } from "shell-quote";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@dokploy/server/services/github", () => ({
@@ -41,6 +42,14 @@ vi.mock("@dokploy/server/services/gitea", () => ({
 	updateGitea: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/azure-devops", () => ({
+	findAzureDevopsById: vi.fn(async () => ({
+		azureDevopsId: "az-1",
+		organizationUrl: "https://dev.azure.com/acme",
+		personalAccessToken: "az-token",
+	})),
+}));
+
 const { cloneGithubRepository } = await import(
 	"@dokploy/server/utils/providers/github"
 );
@@ -51,12 +60,13 @@ const { cloneGiteaRepository } = await import(
 	"@dokploy/server/utils/providers/gitea"
 );
 
-const basic = (token: string) =>
-	Buffer.from(`oauth2:${token}`).toString("base64");
+const { cloneAzureDevopsRepository } = await import(
+	"@dokploy/server/utils/providers/azure-devops"
+);
 
 const base = { appName: "my-app", enableSubmodules: true, serverId: null };
 
-describe("clone commands keep the token out of the URL (#5618)", () => {
+describe("clone commands keep the token out of the URL (#5618, #6228)", () => {
 	it.each([
 		{
 			provider: "github",
@@ -101,16 +111,44 @@ describe("clone commands keep the token out of the URL (#5618)", () => {
 					giteaRepository: "web",
 				}),
 		},
+		{
+			provider: "azure-devops",
+			token: "az-token",
+			origin: "https://dev.azure.com",
+			url: "https://dev.azure.com/acme/My%20Project/_git/web",
+			build: () =>
+				cloneAzureDevopsRepository({
+					...base,
+					azureDevopsId: "az-1",
+					azureDevopsProject: "My Project",
+					azureDevopsRepository: "web",
+					azureDevopsBranch: "main",
+				}),
+		},
 	])(
-		"$provider sends the token as a host-scoped header",
+		"$provider sends the token via an origin-scoped credential helper",
 		async ({ token, origin, url, build }) => {
-			const command = (await build()).replace(/\\/g, "");
-
-			expect(command).not.toContain(`${token}@`);
-			expect(command).toContain(
-				`http.${origin}/.extraHeader=Authorization: Basic ${basic(token)}`,
+			const command = await build();
+			const tokens = parse(command).filter(
+				(t): t is string => typeof t === "string",
 			);
-			expect(command).toContain(`--recurse-submodules ${url} `);
+
+			// No Authorization extraHeader: git-lfs would send it on top of
+			// the header in Gitea's LFS download actions (#6228).
+			expect(command).not.toContain("extraHeader");
+			expect(command).not.toContain("Authorization");
+			expect(command).not.toContain(`${token}@`);
+			// An empty helper first clears saved credentials for this
+			// origin, so the selected token is the one used.
+			const helperIndex = tokens.indexOf(
+				`credential.${origin}.helper=!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${token}'; }; f`,
+			);
+			expect(helperIndex).toBeGreaterThan(-1);
+			expect(tokens.indexOf(`credential.${origin}.helper=`)).toBe(
+				helperIndex - 2,
+			);
+			expect(tokens).toContain(url);
+			expect(url).not.toContain(token);
 		},
 	);
 });

@@ -32,7 +32,7 @@ const cancelActiveSubscriptions = async (stripeCustomerId: string) => {
 	);
 
 	if (cancelable.length === 0) {
-		console.log("  (no active/trialing subscriptions found)");
+		console.log("  (no active subscriptions found)");
 		return;
 	}
 
@@ -101,11 +101,8 @@ const cancelActiveSubscriptions = async (stripeCustomerId: string) => {
 		onboardingCompletedAt: null,
 		onboardingStep: null,
 		onboardingReturnEmails: 0,
-		trialPlanPromptSubscriptionId: null,
 		serverConnectFailure: null,
 		stripeCustomerId: null,
-		// startFreeTrial sets these directly on the user row (not via webhook),
-		// so cancelling the subscription above doesn't clear them on its own.
 		stripeSubscriptionId: null,
 		serversQuantity: 0,
 	});

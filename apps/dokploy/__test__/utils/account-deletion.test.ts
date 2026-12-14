@@ -29,7 +29,7 @@ describe("cancelStripeSubscriptions", () => {
 	test("cancels every non-terminal subscription without invoicing", async () => {
 		const stripe = makeStripe([
 			{ id: "sub_active", status: "active" },
-			{ id: "sub_trial", status: "trialing" },
+			{ id: "sub_incomplete", status: "incomplete" },
 			{ id: "sub_past_due", status: "past_due" },
 			{ id: "sub_canceled", status: "canceled" },
 			{ id: "sub_expired", status: "incomplete_expired" },
@@ -48,7 +48,7 @@ describe("cancelStripeSubscriptions", () => {
 			prorate: false,
 		});
 		expect(result).toEqual({
-			cancelledSubscriptions: ["sub_active", "sub_trial", "sub_past_due"],
+			cancelledSubscriptions: ["sub_active", "sub_incomplete", "sub_past_due"],
 		});
 	});
 
