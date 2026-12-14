@@ -3,6 +3,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { quote } from "shell-quote";
 import { resolveBuildsConcurrency } from "./concurrency";
 import { processDeploymentJob } from "./deployments-queue";
 import { type InMemoryJob, InMemoryQueue } from "./in-memory-queue";
@@ -120,13 +121,28 @@ export const cleanAllDeploymentQueue = async () => {
 	return true;
 };
 
+/**
+ * Matches only this application's `docker build` / `docker buildx build`
+ * command line: the Dockerfile builder tags the image `-t <appName>`, Railpack
+ * outputs `name=<appName>`. Several applications can share a build server, so
+ * an unscoped pattern would cancel their builds too.
+ */
+export const applicationBuildPattern = (appName: string) => {
+	const escaped = appName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return `docker build.*[ =]${escaped}( |,|$)`;
+};
+
 export const killDockerBuild = async (
 	type: "application" | "compose",
 	serverId: string | null,
+	appName?: string,
 ) => {
 	try {
 		if (type === "application") {
-			const command = `pkill -2 -f "docker build"`;
+			const pattern = appName
+				? applicationBuildPattern(appName)
+				: "docker build";
+			const command = `pkill -2 -f ${quote([pattern])}`;
 
 			if (serverId) {
 				await execAsyncRemote(serverId, command);
