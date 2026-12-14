@@ -1,10 +1,36 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createRestartSafeBackupCommand } from "@dokploy/server/utils/volume-backups/backup";
 import { describe, expect, it } from "vitest";
 
-const runCommand = (command: string) =>
-	spawnSync("bash", ["-c", command], {
+const runCommand = (command: string, shell = "bash") =>
+	spawnSync(shell, ["-c", command], {
 		encoding: "utf8",
+	});
+
+const runCommandWithSignal = (
+	command: string,
+	signal: NodeJS.Signals,
+	shell = "bash",
+) =>
+	new Promise<{ status: number | null; stdout: string }>((resolve, reject) => {
+		const child = spawn(shell, ["-c", command], {
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		let stdout = "";
+		let signalSent = false;
+
+		child.stdout.on("data", (chunk: Buffer) => {
+			stdout += chunk.toString("utf8");
+			if (!signalSent && stdout.includes("backup-started")) {
+				signalSent = true;
+				child.kill(signal);
+			}
+		});
+
+		child.on("error", reject);
+		child.on("close", (code) => {
+			resolve({ status: code, stdout });
+		});
 	});
 
 const outputLines = (stdout: string) =>
@@ -77,6 +103,64 @@ describe("createRestartSafeBackupCommand", () => {
 			"backup",
 			"start",
 			"upload",
+		]);
+	});
+
+	it("restarts the service and skips upload when terminated by SIGTERM during backup", async () => {
+		const result = await runCommandWithSignal(
+			createRestartSafeBackupCommand({
+				stopCommand: 'echo "stop"',
+				backupCommand: 'echo "backup-started"; exec sleep 30',
+				startCommand: 'echo "start"',
+				uploadCommand: 'echo "upload"',
+			}),
+			"SIGTERM",
+		);
+
+		expect(result.status).toBe(143);
+		expect(outputLines(result.stdout)).toEqual([
+			"stop",
+			"backup-started",
+			"start",
+		]);
+	});
+
+	it("restarts the service and skips upload when interrupted by SIGINT during backup", async () => {
+		const result = await runCommandWithSignal(
+			createRestartSafeBackupCommand({
+				stopCommand: 'echo "stop"',
+				backupCommand: 'echo "backup-started"; exec sleep 30',
+				startCommand: 'echo "start"',
+				uploadCommand: 'echo "upload"',
+			}),
+			"SIGINT",
+		);
+
+		expect(result.status).toBe(130);
+		expect(outputLines(result.stdout)).toEqual([
+			"stop",
+			"backup-started",
+			"start",
+		]);
+	});
+
+	it("works with POSIX sh when terminated by SIGTERM during backup", async () => {
+		const result = await runCommandWithSignal(
+			createRestartSafeBackupCommand({
+				stopCommand: 'echo "stop"',
+				backupCommand: 'echo "backup-started"; exec sleep 30',
+				startCommand: 'echo "start"',
+				uploadCommand: 'echo "upload"',
+			}),
+			"SIGTERM",
+			"sh",
+		);
+
+		expect(result.status).toBe(143);
+		expect(outputLines(result.stdout)).toEqual([
+			"stop",
+			"backup-started",
+			"start",
 		]);
 	});
 });
