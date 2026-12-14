@@ -185,6 +185,12 @@ export default async function handler(
 				sendJson(res, 301, { message: "Branch Not Match" });
 				return;
 			}
+		} else if (sourceType === "azure-devops") {
+			const branchName = extractBranchName(req.headers, body);
+			if (!branchName || branchName !== composeResult.azureDevopsBranch) {
+				sendJson(res, 301, { message: "Branch Not Match" });
+				return;
+			}
 		}
 
 		try {
