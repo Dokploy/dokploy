@@ -89,6 +89,8 @@ export const getBuildAppDirectory = (application: Application) => {
 		buildPath = application?.bitbucketBuildPath || "";
 	} else if (sourceType === "gitea") {
 		buildPath = application?.giteaBuildPath || "";
+	} else if (sourceType === "azure-devops") {
+		buildPath = application?.azureDevopsBuildPath || "";
 	} else if (sourceType === "drop") {
 		buildPath = application?.dropBuildPath || "";
 	} else if (sourceType === "git") {
