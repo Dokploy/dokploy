@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import {
@@ -12,6 +13,7 @@ import {
 	FormItem,
 	FormMessage,
 } from "~/components/ui/form";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { validateAndFormatYAML } from "../../application/advanced/traefik/update-traefik-config";
 
@@ -26,6 +28,7 @@ const AddComposeFile = z.object({
 type AddComposeFile = z.infer<typeof AddComposeFile>;
 
 export const ComposeFileEditor = ({ composeId }: Props) => {
+	const { data: demo } = api.settings.demo.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canUpdate = permissions?.service.create ?? false;
 	const utils = api.useUtils();
@@ -106,6 +109,8 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 			document.removeEventListener("keydown", handleKeyDown);
 		};
 	}, [form, onSubmit, isPending]);
+
+	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
 
 	return (
 		<>

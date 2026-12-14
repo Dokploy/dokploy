@@ -2,6 +2,7 @@ import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { badgeStateColor } from "~/components/dashboard/application/logs/show";
 import { resolveContainerSelection } from "~/components/dashboard/docker/logs/utils";
+import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import {
 	Card,
@@ -20,6 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 export const DockerLogs = lazy(() =>
 	import("~/components/dashboard/docker/logs/docker-logs-id").then((e) => ({
@@ -40,6 +42,7 @@ export const ShowDockerLogsCompose = ({
 	serverId,
 	serviceId,
 }: Props) => {
+	const { data: demo } = api.settings.demo.useQuery();
 	const { data, isPending } = api.docker.getContainersByAppNameMatch.useQuery(
 		{
 			appName,
@@ -47,7 +50,7 @@ export const ShowDockerLogsCompose = ({
 			serverId,
 		},
 		{
-			enabled: !!appName,
+			enabled: !demo && !!appName,
 			refetchInterval: 5000,
 		},
 	);
@@ -58,6 +61,10 @@ export const ShowDockerLogsCompose = ({
 			resolveContainerSelection(currentContainerId, data),
 		);
 	}, [data]);
+
+	if (demo) {
+		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
+	}
 
 	return (
 		<Card className="bg-background">

@@ -27,6 +27,7 @@ import {
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 const updateEnvironmentSchema = z.object({
@@ -41,6 +42,7 @@ interface Props {
 }
 
 export const EnvironmentVariables = ({ environmentId, children }: Props) => {
+	const { data: demo } = api.settings.demo.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canRead = permissions?.environmentEnvVars.read ?? false;
 	const canWrite = permissions?.environmentEnvVars.write ?? false;
@@ -137,70 +139,78 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 						in this environment.
 					</DialogDescription>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				<AlertBlock type="info">
-					Use this syntax to reference environment-level variables in your
-					service environments:{" "}
-					<code>API_URL=${"{{environment.API_URL}}"}</code>. You can also
-					reference secrets from a configured vault provider:{" "}
-					<code>DB_URL=${"{{vault.<provider>.<secret>}}"}</code>
-				</AlertBlock>
-				<div className="grid gap-4">
-					<div className="grid items-center gap-4">
-						<Form {...form}>
-							<form
-								onSubmit={form.handleSubmit(onSubmit)}
-								className="grid w-full gap-4 "
-							>
-								<FormField
-									control={form.control}
-									name="env"
-									render={({ field }) => (
-										<FormItem>
-											<div className="flex items-center justify-between">
-												<FormLabel>Environment variables</FormLabel>
-												<VaultImportDialog
-													projectId={data?.projectId}
-													environmentId={environmentId}
-													currentEnv={field.value ?? ""}
-													onImport={(next) =>
-														form.setValue("env", next, { shouldDirty: true })
-													}
-												/>
-											</div>
-											<FormControl>
-												<CodeEditor
-													completionSource={completionSource}
-													lineWrapping
-													language="properties"
-													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
-													placeholder={`NODE_ENV=development
+				{demo ? (
+					<AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>
+				) : (
+					<>
+						{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+						<AlertBlock type="info">
+							Use this syntax to reference environment-level variables in your
+							service environments:{" "}
+							<code>API_URL=${"{{environment.API_URL}}"}</code>. You can also
+							reference secrets from a configured vault provider:{" "}
+							<code>DB_URL=${"{{vault.<provider>.<secret>}}"}</code>
+						</AlertBlock>
+						<div className="grid gap-4">
+							<div className="grid items-center gap-4">
+								<Form {...form}>
+									<form
+										onSubmit={form.handleSubmit(onSubmit)}
+										className="grid w-full gap-4 "
+									>
+										<FormField
+											control={form.control}
+											name="env"
+											render={({ field }) => (
+												<FormItem>
+													<div className="flex items-center justify-between">
+														<FormLabel>Environment variables</FormLabel>
+														<VaultImportDialog
+															projectId={data?.projectId}
+															environmentId={environmentId}
+															currentEnv={field.value ?? ""}
+															onImport={(next) =>
+																form.setValue("env", next, {
+																	shouldDirty: true,
+																})
+															}
+														/>
+													</div>
+													<FormControl>
+														<CodeEditor
+															completionSource={completionSource}
+															lineWrapping
+															language="properties"
+															readOnly={!canWrite}
+															wrapperClassName="h-140 font-mono"
+															placeholder={`NODE_ENV=development
 DATABASE_URL=postgresql://localhost:5432/mydb
 API_KEY=your-api-key-here
 
                                                     `}
-													{...field}
-												/>
-											</FormControl>
+															{...field}
+														/>
+													</FormControl>
 
-											<pre>
-												<FormMessage />
-											</pre>
-										</FormItem>
-									)}
-								/>
-								{canWrite && (
-									<DialogFooter>
-										<Button isLoading={isPending} type="submit">
-											Update
-										</Button>
-									</DialogFooter>
-								)}
-							</form>
-						</Form>
-					</div>
-				</div>
+													<pre>
+														<FormMessage />
+													</pre>
+												</FormItem>
+											)}
+										/>
+										{canWrite && (
+											<DialogFooter>
+												<Button isLoading={isPending} type="submit">
+													Update
+												</Button>
+											</DialogFooter>
+										)}
+									</form>
+								</Form>
+							</div>
+						</div>
+					</>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

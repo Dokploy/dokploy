@@ -300,10 +300,9 @@ export const DockerLogsId: React.FC<Props> = ({
 		setFilteredLogs(filtered);
 	}, [rawLogs, search, lines, since, typeFilter]);
 
-	if (demo)
-		return (
-			<p className="text-sm text-muted-foreground">{DEMO_HIDDEN_MESSAGE}</p>
-		);
+	if (demo) {
+		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
+	}
 
 	return (
 		<div className="flex flex-col gap-4">

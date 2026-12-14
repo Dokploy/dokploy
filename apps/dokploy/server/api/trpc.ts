@@ -217,6 +217,8 @@ const DEMO_BLOCKED_QUERIES = new Set([
 	"docker.readContainerFile",
 	"dockerImage.getImageConfig",
 	"dockerVolume.getVolumeConfig",
+	"dockerVolume.listVolumeFiles",
+	"dockerVolume.readVolumeFile",
 	"libsql.readLogs",
 	"mariadb.readLogs",
 	"mongo.readLogs",

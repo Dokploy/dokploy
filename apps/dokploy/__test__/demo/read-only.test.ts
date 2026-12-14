@@ -35,6 +35,7 @@ const certificate = {
 };
 const write = vi.fn(() => true);
 const readLogs = vi.fn(() => secret);
+const readVolumeFile = vi.fn(() => secret);
 const permissions = { envVars: { read: true, write: true } };
 
 const router = createTRPCRouter({
@@ -49,6 +50,9 @@ const router = createTRPCRouter({
 		})),
 	}),
 	docker: dockerRouter,
+	dockerVolume: createTRPCRouter({
+		readVolumeFile: publicProcedure.query(readVolumeFile),
+	}),
 	project: createTRPCRouter({
 		create: publicProcedure.mutation(write),
 	}),
@@ -145,6 +149,14 @@ describe("demo API boundary", () => {
 		});
 		expect(write).not.toHaveBeenCalled();
 		expect(readLogs).not.toHaveBeenCalled();
+	});
+
+	it("rejects a Docker volume file read before accessing the file", async () => {
+		await expect(caller.dockerVolume.readVolumeFile()).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "Hidden in demo mode",
+		});
+		expect(readVolumeFile).not.toHaveBeenCalled();
 	});
 
 	it("keeps the public demo autofill exception", async () => {

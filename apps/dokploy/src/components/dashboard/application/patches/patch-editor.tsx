@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import {
@@ -19,6 +20,7 @@ import {
 	CardTitle,
 } from "~/components/ui/card";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { CreateFileDialog } from "./create-file-dialog";
 
@@ -37,6 +39,7 @@ type DirectoryEntry = {
 };
 
 export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
+	const { data: demo } = api.settings.demo.useQuery();
 	const [selectedFile, setSelectedFile] = useState<string | null>(null);
 	const [fileContent, setFileContent] = useState<string>("");
 	const [createFolderPath, setCreateFolderPath] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 				filePath: selectedFile || "",
 			},
 			{
-				enabled: !!selectedFile,
+				enabled: !demo && !!selectedFile,
 			},
 		);
 
@@ -248,6 +251,8 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 		},
 		[expandedFolders, selectedFile, patches, handleCreateFile],
 	);
+
+	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
 
 	return (
 		<Card className="bg-background overflow-hidden">
