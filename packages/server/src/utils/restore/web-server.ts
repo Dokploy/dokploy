@@ -143,7 +143,14 @@ export const restoreWebServerBackup = async (
 			// plaintext or foreign-key rows from the backup must be re-encoded now.
 			emit("Encrypting stored secrets...");
 			resetRestoredKeys();
-			await encryptStoredSecrets(db);
+			const failedColumns = (await encryptStoredSecrets(db))
+				.filter((result) => result.failed !== 0)
+				.map((result) => `${result.table}.${result.column}`);
+			if (failedColumns.length > 0) {
+				emit(
+					`Warning: some stored secrets could not be decrypted or re-encrypted (${failedColumns.join(", ")}). If the backup comes from another server, it needs that server's encryption key; otherwise re-enter these credentials.`,
+				);
+			}
 
 			// Docker credentials are not part of the backup, restore them from the DB
 			emit("Re-authenticating registries...");

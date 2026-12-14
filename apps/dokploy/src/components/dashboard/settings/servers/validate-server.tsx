@@ -12,9 +12,6 @@ import {
 import { api } from "~/utils/api";
 import { StatusRow } from "./gpu-support";
 
-const isPostQuantumKex = (kex?: string) =>
-	!!kex && /^(mlkem768|sntrup761)x25519/.test(kex);
-
 interface Props {
 	serverId: string;
 }
@@ -187,15 +184,6 @@ export const ValidateServer = ({ serverId }: Props) => {
 													: data?.privilegeMode === "sudo"
 														? "Running with sudo"
 														: "No sudo access (required for non-root)"
-											}
-										/>
-										<StatusRow
-											label="Post-Quantum SSH"
-											isEnabled={isPostQuantumKex(data?.sshKex)}
-											description={
-												isPostQuantumKex(data?.sshKex)
-													? `Key exchange: ${data?.sshKex}`
-													: `Key exchange: ${data?.sshKex || "unknown"}. Requires OpenSSH 8.5+ on the server; Setup Server enables it when OpenSSH supports it`
 											}
 										/>
 										<StatusRow

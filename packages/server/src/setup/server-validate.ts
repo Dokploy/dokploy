@@ -116,12 +116,8 @@ export const serverValidate = async (serverId: string) => {
 		throw new Error("No SSH Key found");
 	}
 
-	let sshKex = "";
 	return new Promise<string>((resolve, reject) => {
 		client
-			.once("handshake", (negotiated) => {
-				sshKex = negotiated.kex;
-			})
 			.once("ready", () => {
 				const bashCommand = `
           command_exists() {
@@ -173,7 +169,7 @@ export const serverValidate = async (serverId: string) => {
 							client.end();
 							try {
 								const result = JSON.parse(output.trim());
-								resolve({ ...result, sshKex });
+								resolve(result);
 							} catch (parseError) {
 								reject(
 									new Error(
