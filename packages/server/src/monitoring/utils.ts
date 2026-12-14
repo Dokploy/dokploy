@@ -1,7 +1,13 @@
 import { promises } from "node:fs";
+import { cpus } from "node:os";
 import { OSUtils } from "node-os-utils";
 import { paths } from "../constants";
 import { parseIoToMb } from "./units";
+
+export interface StatsEntry {
+	value: unknown;
+	time: Date;
+}
 
 export interface Container {
 	BlockIO: string;
@@ -22,41 +28,47 @@ export const recordAdvancedStats = async (
 
 	await promises.mkdir(path, { recursive: true });
 
-	await updateStatsFile(appName, "cpu", stats.CPUPerc);
-	await updateStatsFile(appName, "memory", {
+	const cpu = await updateStatsFile(appName, "cpu", stats.CPUPerc);
+	const memory = await updateStatsFile(appName, "memory", {
 		used: stats.MemUsage.split(" ")[0],
 		total: stats.MemUsage.split(" ")[2],
 	});
 
-	await updateStatsFile(appName, "block", {
+	const block = await updateStatsFile(appName, "block", {
 		readMb: parseIoToMb(stats.BlockIO.split(" ")[0]),
 		writeMb: parseIoToMb(stats.BlockIO.split(" ")[2]),
 	});
 
-	await updateStatsFile(appName, "network", {
+	const network = await updateStatsFile(appName, "network", {
 		inputMb: parseIoToMb(stats.NetIO.split(" ")[0]),
 		outputMb: parseIoToMb(stats.NetIO.split(" ")[2]),
 	});
+
+	let disk: StatsEntry | null = null;
 
 	if (appName === "dokploy") {
 		const osutils = new OSUtils();
 		const diskResult = await osutils.disk.usageByMountPoint("/");
 
 		if (diskResult.success && diskResult.data) {
-			const disk = diskResult.data;
-			const diskUsage = disk.used.toGB().toFixed(2);
-			const diskTotal = disk.total.toGB().toFixed(2);
-			const diskUsedPercentage = disk.usagePercentage;
-			const diskFree = disk.available.toGB().toFixed(2);
+			const diskData = diskResult.data;
+			const diskUsage = diskData.used.toGB().toFixed(2);
+			const diskTotal = diskData.total.toGB().toFixed(2);
+			const diskUsedPercentage = diskData.usagePercentage;
+			const diskFree = diskData.available.toGB().toFixed(2);
 
-			await updateStatsFile(appName, "disk", {
+			disk = await updateStatsFile(appName, "disk", {
 				diskTotal: +diskTotal,
 				diskUsedPercentage: +diskUsedPercentage,
 				diskUsage: +diskUsage,
 				diskFree: +diskFree,
 			});
+		} else {
+			disk = await readLastValueStatsFile(appName, "disk");
 		}
 	}
+
+	return { cpu, memory, disk, network, block };
 };
 
 // Filter out virtual devices (loop, ram, sr, etc.) - only include real disk devices
@@ -72,6 +84,27 @@ const NON_PHYSICAL_DEVICE_PATTERNS = [
 export const isPhysicalDisk = (device: string) =>
 	!NON_PHYSICAL_DEVICE_PATTERNS.some((pattern) => pattern.test(device));
 
+const readCpuTimes = () => {
+	let idle = 0;
+	let total = 0;
+	for (const { times } of cpus()) {
+		idle += times.idle;
+		total += times.user + times.nice + times.sys + times.idle + times.irq;
+	}
+	return { idle, total };
+};
+
+// Measured since the previous tick: a short sample window turns sub-second bursts into 100% spikes.
+let previousCpuTimes = readCpuTimes();
+
+const getCpuUsage = () => {
+	const current = readCpuTimes();
+	const idle = current.idle - previousCpuTimes.idle;
+	const total = current.total - previousCpuTimes.total;
+	previousCpuTimes = current;
+	return total > 0 ? ((total - idle) / total) * 100 : 0;
+};
+
 /**
  * Get host system statistics using node-os-utils
  * This is used when monitoring "dokploy" to show host stats instead of container stats
@@ -83,9 +116,7 @@ export const getHostSystemStats = async (): Promise<Container> => {
 		},
 	});
 
-	// Get CPU usage
-	const cpuResult = await osutils.cpu.usage();
-	const cpuUsage = cpuResult.success ? cpuResult.data : 0;
+	const cpuUsage = getCpuUsage();
 
 	// Get memory info
 	const memResult = await osutils.memory.info();
@@ -191,10 +222,11 @@ export const updateStatsFile = async (
 	appName: string,
 	statType: "cpu" | "memory" | "disk" | "network" | "block",
 	value: number | string | unknown,
-) => {
+): Promise<StatsEntry> => {
 	const { MONITORING_PATH } = paths();
 	const stats = await readStatsFile(appName, statType);
-	stats.push({ value, time: new Date() });
+	const entry: StatsEntry = { value, time: new Date() };
+	stats.push(entry);
 
 	if (stats.length > 288) {
 		stats.shift();
@@ -205,6 +237,8 @@ export const updateStatsFile = async (
 		`${MONITORING_PATH}/${appName}/${statType}.json`,
 		content,
 	);
+
+	return entry;
 };
 
 export const readLastValueStatsFile = async (

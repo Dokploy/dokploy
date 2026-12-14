@@ -251,6 +251,7 @@ const rollbackApplication = async (
 		RollbackConfig,
 		UpdateConfig,
 		Ulimits,
+		LogDriver,
 	} = generateConfigContainer(
 		resolvedContext as Parameters<typeof generateConfigContainer>[0],
 	);
@@ -289,6 +290,7 @@ const rollbackApplication = async (
 				...(Ulimits && { Ulimits }),
 				Labels,
 			},
+			...(LogDriver && { LogDriver }),
 			Networks: resolvedNetworks,
 			RestartPolicy,
 			Placement,

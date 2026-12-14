@@ -14,9 +14,11 @@ import {
 } from "@dokploy/server/services/permission";
 import {
 	assertHostScheduleAccess,
+	assertScheduleTarget,
 	createSchedule,
 	deleteSchedule,
 	findScheduleById,
+	getScheduleServiceId,
 	updateSchedule,
 } from "@dokploy/server/services/schedule";
 import { findServerById } from "@dokploy/server/services/server";
@@ -32,9 +34,13 @@ export const scheduleRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(createScheduleSchema)
 		.mutation(async ({ input, ctx }) => {
+			assertScheduleTarget(input);
 			await assertHostScheduleAccess(ctx, input.scheduleType, input.serverId);
 
-			const serviceId = input.applicationId || input.composeId;
+			const serviceId = getScheduleServiceId({
+				...input,
+				scheduleType: input.scheduleType ?? "application",
+			});
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["create"],
@@ -89,36 +95,19 @@ export const scheduleRouter = createTRPCRouter({
 		.input(updateScheduleSchema)
 		.mutation(async ({ input, ctx }) => {
 			const existingSchedule = await findScheduleById(input.scheduleId);
-
-			if (
-				IS_CLOUD &&
-				input.scheduleType &&
-				input.scheduleType !== existingSchedule.scheduleType
-			) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Changing scheduleType is not allowed in the cloud version.",
-				});
-			}
-
+			const target = {
+				scheduleType: existingSchedule.scheduleType,
+				applicationId: existingSchedule.applicationId,
+				composeId: existingSchedule.composeId,
+				serverId: existingSchedule.serverId,
+			};
 			await assertHostScheduleAccess(
 				ctx,
 				existingSchedule.scheduleType,
 				existingSchedule.serverId,
 			);
-			if (
-				input.scheduleType &&
-				input.scheduleType !== existingSchedule.scheduleType
-			) {
-				await assertHostScheduleAccess(
-					ctx,
-					input.scheduleType,
-					input.serverId ?? existingSchedule.serverId,
-				);
-			}
 
-			const serviceId =
-				existingSchedule.applicationId || existingSchedule.composeId;
+			const serviceId = getScheduleServiceId(existingSchedule);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["update"],
@@ -126,7 +115,18 @@ export const scheduleRouter = createTRPCRouter({
 			} else {
 				await checkPermission(ctx, { schedule: ["update"] });
 			}
-			const updatedSchedule = await updateSchedule(input);
+			if (
+				(Object.keys(target) as (keyof typeof target)[]).some(
+					(key) =>
+						input[key] !== undefined && (input[key] || null) !== target[key],
+				)
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "The target of a schedule cannot be changed",
+				});
+			}
+			const updatedSchedule = await updateSchedule({ ...input, ...target });
 
 			if (IS_CLOUD) {
 				if (updatedSchedule?.enabled) {
@@ -171,7 +171,7 @@ export const scheduleRouter = createTRPCRouter({
 				scheduleItem.serverId,
 			);
 
-			const serviceId = scheduleItem.applicationId || scheduleItem.composeId;
+			const serviceId = getScheduleServiceId(scheduleItem);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["delete"],
@@ -235,17 +235,15 @@ export const scheduleRouter = createTRPCRouter({
 					}
 				}
 
-				if (input.scheduleType === "dokploy-server") {
-					const member = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (member.role !== "owner" && member.role !== "admin") {
-						throw new TRPCError({
-							code: "FORBIDDEN",
-							message: "Only owners and admins can list host-level schedules.",
-						});
-					}
+				const member = await findMemberByUserId(
+					ctx.user.id,
+					ctx.session.activeOrganizationId,
+				);
+				if (member.role !== "owner" && member.role !== "admin") {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: "Only owners and admins can list host-level schedules.",
+					});
 				}
 			}
 			const where = {
@@ -289,7 +287,7 @@ export const scheduleRouter = createTRPCRouter({
 		.input(z.object({ scheduleId: z.string() }))
 		.query(async ({ input, ctx }) => {
 			const schedule = await findScheduleById(input.scheduleId);
-			const serviceId = schedule.applicationId || schedule.composeId;
+			const serviceId = getScheduleServiceId(schedule);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["read"],
@@ -309,6 +307,11 @@ export const scheduleRouter = createTRPCRouter({
 					}
 				}
 			}
+			await assertHostScheduleAccess(
+				ctx,
+				schedule.scheduleType,
+				schedule.serverId,
+			);
 			return schedule;
 		}),
 
@@ -322,7 +325,7 @@ export const scheduleRouter = createTRPCRouter({
 				scheduleItem.serverId,
 			);
 
-			const serviceId = scheduleItem.applicationId || scheduleItem.composeId;
+			const serviceId = getScheduleServiceId(scheduleItem);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["create"],

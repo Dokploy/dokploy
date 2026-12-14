@@ -17,6 +17,7 @@ import type { RedisNested } from "../databases/redis";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { spawnAsync } from "../process/spawnAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
+import { normalizeSwarmHealthCheck } from "./health-check";
 
 interface RegistryAuth {
 	username: string;
@@ -186,7 +187,7 @@ echo "Execution completed."
 
 // A stopped Traefik must stay startable; keeping its container also keeps its image from `image prune --all`.
 const skipIfTraefikStopped = (command: string) => `
-if docker container inspect --format '{{.State.Running}}' dokploy-traefik dokploy-traefik-previous 2>/dev/null | grep -q false; then
+if docker container inspect --format '{{.State.Running}}' dokploy-traefik dokploy-traefik-previous dokploy-traefik-next 2>/dev/null | grep -q false; then
     echo "Skipping '${command}': dokploy-traefik is stopped"
 else
     ${command}
@@ -615,6 +616,38 @@ export const generateVolumeMounts = (mounts: ApplicationNested["mounts"]) => {
 		}));
 };
 
+export const generateShmMount = (
+	shmSize: string | null | undefined,
+	existingMounts: ReadonlyArray<{ Target?: string }>,
+) => {
+	if (!shmSize) {
+		return [];
+	}
+	if (!/^[1-9]\d*$/.test(shmSize)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+
+	const sizeBytes = Number(shmSize);
+	if (!Number.isSafeInteger(sizeBytes)) {
+		throw new Error("SHM size must be a positive safe integer in bytes");
+	}
+	if (existingMounts.some((mount) => mount.Target === "/dev/shm")) {
+		return [];
+	}
+
+	return [
+		{
+			Target: "/dev/shm",
+			Source: "",
+			Type: "tmpfs" as const,
+			TmpfsOptions: {
+				SizeBytes: sizeBytes,
+				Mode: 0o1777,
+			},
+		},
+	];
+};
+
 type Resources = {
 	memoryLimit: string | null;
 	memoryReservation: string | null;
@@ -656,14 +689,16 @@ export const generateConfigContainer = (
 		mounts,
 		stopGracePeriodSwarm,
 		endpointSpecSwarm,
+		logDriverSwarm,
 		ulimitsSwarm,
 	} = application;
 
 	const haveMounts = mounts && mounts.length > 0;
+	const normalizedHealthCheck = normalizeSwarmHealthCheck(healthCheckSwarm);
 
 	return {
-		...(healthCheckSwarm && {
-			HealthCheck: healthCheckSwarm,
+		...(normalizedHealthCheck && {
+			HealthCheck: normalizedHealthCheck,
 		}),
 		...(restartPolicySwarm && {
 			RestartPolicy: restartPolicySwarm,
@@ -732,6 +767,12 @@ export const generateConfigContainer = (
 			ulimitsSwarm.length > 0 && {
 				Ulimits: ulimitsSwarm,
 			}),
+		...(logDriverSwarm?.Name && {
+			LogDriver: {
+				Name: logDriverSwarm.Name,
+				...(logDriverSwarm.Options && { Options: logDriverSwarm.Options }),
+			},
+		}),
 	};
 };
 
@@ -795,6 +836,35 @@ const resolveMountFilePath = (outputPath: string, filePath: string) => {
 	return path.join(outputPath, filePath);
 };
 
+// The lexical path check can't see symlinks planted inside the directory by a container or a repository.
+export const assertNoSymlinkEscape = (basePath: string, fullPath: string) => {
+	const target = path.resolve(fullPath);
+	let existingDirectory = path.dirname(target);
+	while (!fs.existsSync(existingDirectory)) {
+		existingDirectory = path.dirname(existingDirectory);
+	}
+	const realBase = fs.realpathSync(basePath);
+	const realDirectory = fs.realpathSync(existingDirectory);
+	if (
+		!`${realDirectory}${path.sep}`.startsWith(`${realBase}${path.sep}`) ||
+		fs.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()
+	) {
+		throw new Error(`Path escapes its base directory: ${fullPath}`);
+	}
+};
+
+export const getSymlinkEscapeGuard = (basePath: string, fullPath: string) => {
+	const target = path.resolve(fullPath);
+	return `
+	existing_dir=${quote([path.dirname(target)])};
+	while [ ! -e "$existing_dir" ]; do existing_dir="$(dirname "$existing_dir")"; done;
+	real_dir="$(cd "$existing_dir" && pwd -P)";
+	real_base="$(cd ${quote([basePath])} && pwd -P)";
+	case "$real_dir/" in "$real_base/"*) ;; *) echo "Path escapes its base directory" >&2; exit 1;; esac;
+	if [ -L ${quote([target])} ]; then echo "Path escapes its base directory" >&2; exit 1; fi;
+`;
+};
+
 export const createFile = async (
 	outputPath: string,
 	filePath: string,
@@ -802,6 +872,8 @@ export const createFile = async (
 ) => {
 	try {
 		const fullPath = resolveMountFilePath(outputPath, filePath);
+		fs.mkdirSync(outputPath, { recursive: true });
+		assertNoSymlinkEscape(outputPath, fullPath);
 		if (fullPath.endsWith(path.sep) || filePath.endsWith("/")) {
 			fs.mkdirSync(fullPath, { recursive: true });
 			return;
@@ -827,13 +899,17 @@ export const getCreateFileCommand = (
 	content: string,
 ) => {
 	const fullPath = resolveMountFilePath(outputPath, filePath);
+	const guard = `
+		mkdir -p ${quote([outputPath])};
+		${getSymlinkEscapeGuard(outputPath, fullPath)}`;
 	if (fullPath.endsWith(path.sep) || filePath.endsWith("/")) {
-		return `mkdir -p ${quote([fullPath])};`;
+		return `${guard}
+		mkdir -p ${quote([fullPath])};`;
 	}
 
 	const directory = path.dirname(fullPath);
 	const encodedContent = encodeBase64(content);
-	return `
+	return `${guard}
 		mkdir -p ${quote([directory])};
 		if [ -d ${quote([fullPath])} ]; then rmdir ${quote([fullPath])}; fi;
 		echo "${encodedContent}" | base64 -d > ${quote([fullPath])};

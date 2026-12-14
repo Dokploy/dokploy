@@ -15,4 +15,18 @@ export const session = pgTable("session", {
 		.references(() => user.id, { onDelete: "cascade" }),
 	impersonatedBy: text("impersonated_by"),
 	activeOrganizationId: text("active_organization_id"),
+	sensitiveVerifiedAt: timestamp("sensitive_verified_at"),
+	authMethod: text("auth_method", {
+		enum: [
+			"password",
+			"password_2fa",
+			"passkey",
+			"sso",
+			"social",
+			"email_link",
+			"impersonation",
+			"other",
+		],
+	}),
+	authProviderId: text("auth_provider_id"),
 });

@@ -179,8 +179,88 @@ const formatBytes = (bytes: number) => {
 export const volumeExportCommand = (volume: string) =>
 	`docker run --rm -v ${q(volume)}:/data:ro alpine tar -czf - --numeric-owner -C /data .`;
 
-export const volumeImportCommand = (volume: string) =>
-	`docker volume create ${q(volume)} >/dev/null && docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+export interface VolumeMetadata {
+	driver?: string | null;
+	labels?: Record<string, string> | null;
+	options?: Record<string, string> | null;
+}
+
+export const volumeInspectCommand = (volume: string) =>
+	`docker volume inspect ${q(volume)} --format '{{json .}}'`;
+
+export const parseVolumeMetadata = (inspectOutput: string): VolumeMetadata => {
+	try {
+		const parsed = JSON.parse(inspectOutput.trim());
+		const volume = Array.isArray(parsed) ? parsed[0] : parsed;
+		return {
+			driver: volume?.Driver ?? null,
+			labels: volume?.Labels ?? null,
+			options: volume?.Options ?? null,
+		};
+	} catch {
+		return {};
+	}
+};
+
+export const volumeCreateCommand = (
+	volume: string,
+	metadata: VolumeMetadata = {},
+) => {
+	const args = ["docker", "volume", "create"];
+	if (metadata.driver) args.push("--driver", metadata.driver);
+	for (const [key, value] of Object.entries(metadata.options ?? {})) {
+		args.push("--opt", `${key}=${value}`);
+	}
+	for (const [key, value] of Object.entries(metadata.labels ?? {})) {
+		args.push("--label", `${key}=${value}`);
+	}
+	args.push(volume);
+	return `${quote(args)} >/dev/null`;
+};
+
+export const getBindVolumeDevice = (metadata: VolumeMetadata = {}) => {
+	if (metadata.driver && metadata.driver !== "local") return null;
+	const mountOptions = (metadata.options?.o ?? "")
+		.split(",")
+		.map((option) => option.trim());
+	if (!mountOptions.includes("bind") && !mountOptions.includes("rbind")) {
+		return null;
+	}
+	const device = metadata.options?.device;
+	return device?.startsWith("/") ? device : null;
+};
+
+// A bind-backed volume is extracted straight into its host directory instead of
+// through the volume: Docker does not create that directory (mounting the volume
+// would fail on a fresh target), and the volume may be read-only (o=bind,ro). The
+// host is reached through the target's own daemon because a local target runs this
+// inside the Dokploy container.
+const extractIntoBindDeviceCommand = (device: string) =>
+	quote([
+		"docker",
+		"run",
+		"--rm",
+		"-i",
+		"-v",
+		"/:/host",
+		"alpine",
+		"sh",
+		"-c",
+		'mkdir -p "$1" && tar -xzf - --numeric-owner -C "$1"',
+		"sh",
+		`/host${device}`,
+	]);
+
+export const volumeImportCommand = (
+	volume: string,
+	metadata: VolumeMetadata = {},
+) => {
+	const device = getBindVolumeDevice(metadata);
+	const extract = device
+		? extractIntoBindDeviceCommand(device)
+		: `docker run --rm -i -v ${q(volume)}:/data alpine tar -xzf - --numeric-owner -C /data`;
+	return `(docker volume inspect ${q(volume)} >/dev/null 2>&1 || ${volumeCreateCommand(volume, metadata)}) && ${extract}`;
+};
 
 export const directoryExportCommand = (directory: string) =>
 	`COPYFILE_DISABLE=1 tar -czf - --numeric-owner -C ${q(directory)} .`;
@@ -506,10 +586,18 @@ export const transferService = async (
 		);
 		for (const volume of volumes) {
 			log(`Copying volume ${volume}`);
+			const { stdout } = await runOn(
+				sourceServerId,
+				volumeInspectCommand(volume),
+			);
+			const metadata = parseVolumeMetadata(stdout);
 			await copyStream(
 				volume,
 				{ serverId: sourceServerId, command: volumeExportCommand(volume) },
-				{ serverId: targetServerId, command: volumeImportCommand(volume) },
+				{
+					serverId: targetServerId,
+					command: volumeImportCommand(volume, metadata),
+				},
 				log,
 			);
 		}

@@ -1,7 +1,7 @@
 import { createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { IS_CLOUD, paths } from "@dokploy/server/constants";
 import {
 	ENCRYPTION_KEY_BACKUP_FILE,
@@ -13,10 +13,16 @@ import {
 	updateDeploymentStatus,
 } from "@dokploy/server/services/deployment";
 import { findDestinationById } from "@dokploy/server/services/destination";
+import { quote } from "shell-quote";
 import { sendDokployBackupNotifications } from "../notifications/dokploy-backup";
 import { execAsync } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
-import { getBackupFileName, getS3Credentials, normalizeS3Path } from "./utils";
+import {
+	getBackupFileName,
+	getBackupFolder,
+	getRcloneFlags,
+	getUploadRemote,
+} from "./utils";
 
 function formatBytes(bytes?: number) {
 	if (bytes === undefined) return "Unknown size";
@@ -41,7 +47,6 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 	let computedBackupSize: number | undefined;
 	try {
 		const destination = await findDestinationById(backup.destinationId);
-		const rcloneFlags = getS3Credentials(destination);
 		const { BASE_PATH } = paths();
 		const tempDir = await mkdtemp(join(tmpdir(), "dokploy-backup-"));
 		const backupFileName = getBackupFileName(
@@ -49,7 +54,11 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			"zip",
 			"webserver-backup",
 		);
-		const s3Path = `:s3:${destination.bucket}/${backup.appName}/${normalizeS3Path(backup.prefix)}${backupFileName}`;
+		const s3Path = getUploadRemote(
+			destination,
+			`${getBackupFolder(backup)}${backupFileName}`,
+		);
+		const rcloneFlags = getRcloneFlags(destination, s3Path);
 
 		try {
 			await execAsync(`mkdir -p ${tempDir}/filesystem`);
@@ -68,21 +77,26 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			writeStream.write(`Dokploy postgres container ID: ${containerId}\n`);
 
 			const postgresContainerId = containerId.trim();
+			const containerDumpPath = `/tmp/${basename(tempDir)}.sql`;
 
-			// First dump the database inside the container
-			const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U dokploy -d dokploy -f /tmp/database.sql`;
-			writeStream.write(`Running dump command: ${dumpCommand}\n`);
-			await execAsync(dumpCommand);
+			const cleanupCommand = `docker exec ${postgresContainerId} rm -f ${containerDumpPath}`;
+			try {
+				// First dump the database inside the container
+				const dumpCommand = `docker exec ${postgresContainerId} pg_dump -v -Fc -U dokploy -d dokploy -f ${containerDumpPath}`;
+				writeStream.write(`Running dump command: ${dumpCommand}\n`);
+				await execAsync(dumpCommand);
 
-			// Then copy the file from the container to host
-			const copyCommand = `docker cp ${postgresContainerId}:/tmp/database.sql ${tempDir}/database.sql`;
-			writeStream.write(`Copying database dump: ${copyCommand}\n`);
-			await execAsync(copyCommand);
-
-			// Clean up the temp file in the container
-			const cleanupCommand = `docker exec ${postgresContainerId} rm -f /tmp/database.sql`;
-			writeStream.write(`Cleaning up temp file: ${cleanupCommand}\n`);
-			await execAsync(cleanupCommand);
+				// Then copy the file from the container to host
+				const copyCommand = `docker cp ${postgresContainerId}:${containerDumpPath} ${tempDir}/database.sql`;
+				writeStream.write(`Copying database dump: ${copyCommand}\n`);
+				await execAsync(copyCommand);
+			} finally {
+				// Clean up the temp file in the container
+				writeStream.write(`Cleaning up temp file: ${cleanupCommand}\n`);
+				await execAsync(cleanupCommand).catch((cleanupError) =>
+					console.error("Failed to remove the database dump:", cleanupError),
+				);
+			}
 
 			// Only .git: code/ can hold compose ./ bind mounts and drop uploads.
 			await execAsync(
@@ -118,7 +132,7 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 				// If stat fails, keep undefined
 			}
 
-			const uploadCommand = `rclone copyto ${rcloneFlags.join(" ")} "${zipPath}" "${s3Path}"`;
+			const uploadCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([zipPath, s3Path])}`;
 			writeStream.write("Running command to upload backup to S3\n");
 			await execAsync(uploadCommand);
 			writeStream.write("Uploaded backup to S3 ✅\n");
