@@ -51,6 +51,14 @@ describe("findOwner", () => {
 		expect(found?.projectId).toBe("blog");
 	});
 
+	it("prefers an exact app name over another service's prefix", () => {
+		const found = findOwner(container({ service: "shop_web" }), [
+			owner("blog", "short", "shop"),
+			owner("shop", "web", "shop_web"),
+		]);
+		expect(found?.projectId).toBe("shop");
+	});
+
 	it("leaves containers Dokploy does not manage unmatched", () => {
 		expect(findOwner(container({ service: "dokploy-traefik" }), owners)).toBe(
 			undefined,

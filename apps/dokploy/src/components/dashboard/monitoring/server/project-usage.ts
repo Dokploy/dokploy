@@ -33,9 +33,9 @@ export const findOwner = (container: Container, owners: ServiceOwner[]) =>
 	owners.find(
 		(owner) =>
 			container.service === owner.appName ||
-			container.project === owner.appName ||
-			!!container.service?.startsWith(`${owner.appName}_`),
-	);
+			container.project === owner.appName,
+	) ??
+	owners.find((owner) => !!container.service?.startsWith(`${owner.appName}_`));
 
 export const sumByProject = (
 	containers: Container[],
