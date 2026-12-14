@@ -4,6 +4,11 @@ import { OSUtils } from "node-os-utils";
 import { paths } from "../constants";
 import { parseIoToMb } from "./units";
 
+// One instance per process: OSUtils starts a cache cleanup timer in its
+// constructor that only destroy() clears, so building one per tick leaks a
+// timer and its cache for the life of the process.
+const osutils = new OSUtils({ disk: { includeStats: true } });
+
 export interface StatsEntry {
 	value: unknown;
 	time: Date;
@@ -47,7 +52,6 @@ export const recordAdvancedStats = async (
 	let disk: StatsEntry | null = null;
 
 	if (appName === "dokploy") {
-		const osutils = new OSUtils();
 		const diskResult = await osutils.disk.usageByMountPoint("/");
 
 		if (diskResult.success && diskResult.data) {
@@ -110,12 +114,6 @@ const getCpuUsage = () => {
  * This is used when monitoring "dokploy" to show host stats instead of container stats
  */
 export const getHostSystemStats = async (): Promise<Container> => {
-	const osutils = new OSUtils({
-		disk: {
-			includeStats: true, // Enable disk I/O statistics
-		},
-	});
-
 	const cpuUsage = getCpuUsage();
 
 	// Get memory info
