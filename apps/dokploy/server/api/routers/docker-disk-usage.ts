@@ -1,5 +1,6 @@
 import {
 	cleanupBuilders,
+	clearDockerDiskUsageCache,
 	findServerById,
 	getBuildCache,
 	getDockerDiskUsage,
@@ -56,6 +57,7 @@ export const dockerDiskUsageRouter = createTRPCRouter({
 				}
 			}
 			await cleanupBuilders(input.serverId);
+			clearDockerDiskUsageCache(input.serverId);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "docker",
