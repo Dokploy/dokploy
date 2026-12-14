@@ -179,6 +179,8 @@ export const composeRouter = createTRPCRouter({
 						return compose.bitbucket?.gitProviderId;
 					case "gitea":
 						return compose.gitea?.gitProviderId;
+					case "azure-devops":
+						return compose.azureDevops?.gitProviderId;
 					default:
 						return null;
 				}
@@ -326,7 +328,7 @@ export const composeRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const compose = await findComposeById(input.composeId);
-			await killDockerBuild("compose", compose.serverId);
+			await killDockerBuild("compose", compose.appName, compose.serverId);
 		}),
 
 	loadServices: protectedProcedure
@@ -781,6 +783,11 @@ export const composeRouter = createTRPCRouter({
 				giteaOwner: null,
 				giteaBranch: null,
 				giteaId: null,
+
+				azureDevopsProject: null,
+				azureDevopsRepository: null,
+				azureDevopsBranch: null,
+				azureDevopsId: null,
 
 				customGitBranch: null,
 				customGitUrl: null,

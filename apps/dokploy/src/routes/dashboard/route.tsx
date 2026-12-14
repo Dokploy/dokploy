@@ -8,6 +8,10 @@ export const Route = createFileRoute("/dashboard")({
 		if (!session) {
 			throw redirect({ to: "/" });
 		}
+		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		if (currentUser?.signInBlock) {
+			throw redirect({ to: "/sign-in-requirement" });
+		}
 	},
 	// What DashboardLayout renders on first paint (menu, breadcrumb, org switcher, banners).
 	loader: async ({ context: { trpc } }) => {

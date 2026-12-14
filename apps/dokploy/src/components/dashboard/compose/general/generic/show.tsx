@@ -2,8 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { CodeIcon, GitBranch, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { SaveAzureDevopsProvider } from "~/components/dashboard/application/general/generic/save-azure-devops-provider";
 import { UnauthorizedGitProvider } from "~/components/dashboard/application/general/generic/unauthorized-git-provider";
 import {
+	AzureDevopsIcon,
 	BitbucketIcon,
 	GiteaIcon,
 	GithubIcon,
@@ -21,7 +23,14 @@ import { SaveGiteaProviderCompose } from "./save-gitea-provider-compose";
 import { SaveGithubProviderCompose } from "./save-github-provider-compose";
 import { SaveGitlabProviderCompose } from "./save-gitlab-provider-compose";
 
-type TabState = "github" | "git" | "raw" | "gitlab" | "bitbucket" | "gitea";
+type TabState =
+	| "github"
+	| "git"
+	| "raw"
+	| "gitlab"
+	| "bitbucket"
+	| "gitea"
+	| "azure-devops";
 interface Props {
 	composeId: string;
 }
@@ -35,6 +44,8 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 		api.bitbucket.bitbucketProviders.useQuery();
 	const { data: giteaProviders, isPending: isLoadingGitea } =
 		api.gitea.giteaProviders.useQuery();
+	const { data: azureDevopsProviders, isPending: isLoadingAzureDevops } =
+		api.azureDevops.azureDevopsProviders.useQuery();
 
 	const { mutateAsync: disconnectGitProvider } =
 		api.compose.disconnectGitProvider.useMutation();
@@ -43,7 +54,11 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 	const [tab, setSab] = useState<TabState>(compose?.sourceType || "github");
 
 	const isLoading =
-		isLoadingGithub || isLoadingGitlab || isLoadingBitbucket || isLoadingGitea;
+		isLoadingGithub ||
+		isLoadingGitlab ||
+		isLoadingBitbucket ||
+		isLoadingGitea ||
+		isLoadingAzureDevops;
 
 	const handleDisconnect = async () => {
 		try {
@@ -175,6 +190,13 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 								<GiteaIcon className="size-4 text-current fill-current" /> Gitea
 							</TabsTrigger>
 							<TabsTrigger
+								value="azure-devops"
+								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
+							>
+								<AzureDevopsIcon className="size-4" />
+								Azure DevOps
+							</TabsTrigger>
+							<TabsTrigger
 								value="git"
 								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
 							>
@@ -260,6 +282,26 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 								<span className="text-base text-muted-foreground">
 									To deploy using Gitea, you need to configure your account
 									first. Please, go to{" "}
+									<Link
+										to="/dashboard/settings/git-providers"
+										className="text-foreground"
+									>
+										Settings
+									</Link>{" "}
+									to do so.
+								</span>
+							</div>
+						)}
+					</TabsContent>
+					<TabsContent value="azure-devops" className="w-full p-2">
+						{azureDevopsProviders && azureDevopsProviders.length > 0 ? (
+							<SaveAzureDevopsProvider id={composeId} type="compose" />
+						) : (
+							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
+								<AzureDevopsIcon className="size-8" />
+								<span className="text-base text-muted-foreground">
+									To deploy using Azure DevOps, you need to configure your
+									account first. Please, go to{" "}
 									<Link
 										to="/dashboard/settings/git-providers"
 										className="text-foreground"
