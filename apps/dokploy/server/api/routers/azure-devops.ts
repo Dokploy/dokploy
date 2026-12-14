@@ -1,5 +1,6 @@
 import {
 	assertGitProviderAccess,
+	canViewGitProviderSecrets,
 	createAzureDevops,
 	findAzureDevopsById,
 	getAccessibleGitProviderIds,
@@ -86,7 +87,12 @@ export const azureDevopsRouter = createTRPCRouter({
 			if (input.azureDevopsId) {
 				const provider = await findAzureDevopsById(input.azureDevopsId);
 				await assertGitProviderAccess(ctx.session, provider.gitProvider);
-				personalAccessToken ||= provider.personalAccessToken;
+				if (
+					!personalAccessToken &&
+					(await canViewGitProviderSecrets(ctx.session, provider.gitProvider))
+				) {
+					personalAccessToken = provider.personalAccessToken;
+				}
 			}
 			if (!personalAccessToken) {
 				throw new TRPCError({
@@ -113,6 +119,14 @@ export const azureDevopsRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			const existing = await findAzureDevopsById(input.azureDevopsId);
 			await assertGitProviderAccess(ctx.session, existing.gitProvider);
+			if (
+				!(await canViewGitProviderSecrets(ctx.session, existing.gitProvider))
+			) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Only the provider owner or an admin can edit it",
+				});
+			}
 			await updateAzureDevops(input);
 			await audit(ctx, {
 				action: "update",
