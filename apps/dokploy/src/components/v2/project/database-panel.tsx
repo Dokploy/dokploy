@@ -73,7 +73,6 @@ export const DatabasePanel = ({ service, type }: Props) => {
 							appName={data?.appName || ""}
 							serviceId={service.id}
 							serverId={data?.serverId}
-							server={data?.server}
 						/>
 					),
 				},

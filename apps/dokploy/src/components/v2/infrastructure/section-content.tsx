@@ -1,5 +1,5 @@
 import { ShowTraefikSystem } from "~/components/dashboard/file-system/show-traefik-system";
-import { ContainerFreeMonitoring } from "~/components/dashboard/monitoring/free/container/show-free-container-monitoring";
+import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
 import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
 import { ShowRequests } from "~/components/dashboard/requests/show-requests";
 import { AddSandbox } from "~/components/dashboard/sandbox/add-sandbox";
@@ -21,7 +21,7 @@ export const SectionContent = ({ section, serverId }: Props) => {
 		case "monitoring":
 			return (
 				<div className="border border-v2-line-2 bg-v2-surface p-5 rounded-lg">
-					<ContainerFreeMonitoring appName="dokploy" />
+					<ContainerMonitoring appName="dokploy" />
 				</div>
 			);
 		case "containers":

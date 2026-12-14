@@ -108,7 +108,6 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 							appName={data?.appName || ""}
 							serviceId={applicationId}
 							serverId={data?.serverId}
-							server={data?.server}
 						/>
 					),
 				},

@@ -119,7 +119,6 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 							appName={appName}
 							serviceId={composeId}
 							serverId={data?.serverId}
-							server={data?.server}
 							composeType={composeType}
 						/>
 					),
