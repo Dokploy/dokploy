@@ -38,6 +38,7 @@ import {
 	member,
 	organization,
 	session,
+	ssoProvider,
 	user,
 } from "@dokploy/server/db/schema";
 import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
@@ -51,6 +52,12 @@ import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
 } from "@dokploy/server/services/sensitive-action";
+import {
+	canChangeSignInFactors,
+	getUserOrganizationsRequiring,
+	userHasPasskey,
+	userHasPasswordAccount,
+} from "@dokploy/server/services/sign-in-requirement";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
@@ -60,6 +67,7 @@ import { audit } from "@/server/api/utils/audit";
 import { deleteAccount } from "@/server/utils/account-deletion";
 import {
 	adminProcedure,
+	assertSignInRequirementForOrganization,
 	createTRPCRouter,
 	protectedProcedure,
 	publicProcedure,
@@ -242,6 +250,53 @@ export const userRouter = createTRPCRouter({
 		return {
 			...memberResult,
 			isInstanceOwner: !IS_CLOUD && (await isInstanceOwner(ctx.user.id)),
+			signInBlock: ctx.session.signInBlock ?? null,
+		};
+	}),
+	signInRequirementStatus: protectedProcedure.query(async ({ ctx }) => {
+		const organizationId = ctx.session.activeOrganizationId;
+		const org = organizationId
+			? await db.query.organization.findFirst({
+					where: eq(organization.id, organizationId),
+					columns: { id: true, name: true, signInRequirement: true },
+				})
+			: undefined;
+		const settings = IS_CLOUD ? null : await getWebServerSettings();
+		const accounts = await db.query.account.findMany({
+			where: eq(account.userId, ctx.user.id),
+			columns: { providerId: true },
+		});
+		const orgSsoProviders = organizationId
+			? await db.query.ssoProvider.findMany({
+					where: eq(ssoProvider.organizationId, organizationId),
+					columns: { providerId: true },
+				})
+			: [];
+		const linkedProviderIds = new Set(accounts.map((a) => a.providerId));
+		const orgSsoProvider =
+			orgSsoProviders.find((p) => linkedProviderIds.has(p.providerId)) ??
+			orgSsoProviders[0];
+		const dbUser = await findUserById(ctx.user.id);
+
+		return {
+			block: ctx.session.signInBlock ?? null,
+			organization: org ? { id: org.id, name: org.name } : null,
+			userId: ctx.user.id,
+			twoFactorEnabled: !!dbUser.twoFactorEnabled,
+			hasPassword: await userHasPasswordAccount(ctx.user.id),
+			hasPasskey: await userHasPasskey(ctx.user.id),
+			canChangeSignInFactors: await canChangeSignInFactors({
+				user: { id: ctx.user.id, twoFactorEnabled: dbUser.twoFactorEnabled },
+				session: ctx.session,
+			}),
+			enforceSSO: !!settings?.enforceSSO,
+			ssoProviderId: orgSsoProvider?.providerId ?? null,
+		};
+	}),
+	signInRequirementOrgs: protectedProcedure.query(async ({ ctx }) => {
+		return {
+			twoFactor: await getUserOrganizationsRequiring(ctx.user.id, "two_factor"),
+			passkey: await getUserOrganizationsRequiring(ctx.user.id, "passkey"),
 		};
 	}),
 	getPermissions: protectedProcedure.query(async ({ ctx }) => {
@@ -849,6 +904,7 @@ export const userRouter = createTRPCRouter({
 
 			const activeOrganizationId =
 				input.metadata?.organizationId || ctx.session.activeOrganizationId;
+			await assertSignInRequirementForOrganization(ctx, activeOrganizationId);
 			await checkPermission(
 				{ user: ctx.user, session: { activeOrganizationId } },
 				{ api: ["read"] },

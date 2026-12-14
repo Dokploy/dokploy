@@ -83,7 +83,7 @@ Generated on: ${DATE_PLACEHOLDER}
 ${BACKUP_CODES_PLACEHOLDER}
 `;
 
-export const Enable2FA = () => {
+export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 	const utils = api.useUtils();
 	const [data, setData] = useState<TwoFactorSetupData | null>(null);
 	const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -116,6 +116,7 @@ export const Enable2FA = () => {
 			toast.success("2FA configured successfully");
 			utils.user.get.invalidate();
 			setIsDialogOpen(false);
+			onEnabled?.();
 		} catch (error) {
 			if (error instanceof Error) {
 				const errorMessage =
