@@ -104,7 +104,9 @@ export const createApplication = async (
 const readApplicationSnapshot = async (applicationId: string) => {
 	const application = await db.query.applications.findFirst({
 		where: eq(applications.applicationId, applicationId),
-		extras: { rowVersion: sql<string>`"applications".xmin::text`.as("row_version") },
+		extras: {
+			rowVersion: sql<string>`"applications".xmin::text`.as("row_version"),
+		},
 		with: {
 			environment: { with: { project: true } },
 			domains: true,
