@@ -67,7 +67,6 @@ export const Route = createFileRoute(
 		if (!application) {
 			throw redirect({ to: "/dashboard/home" });
 		}
-		await context.trpc.settings.isCloud.prefetch();
 		return {
 			name: application.name,
 			projectName: application.environment?.project?.name,
@@ -93,7 +92,6 @@ function Service() {
 		},
 	);
 
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -269,8 +267,7 @@ function Service() {
 											{data?.sourceType !== "docker" && (
 												<TabsTrigger value="patches">Patches</TabsTrigger>
 											)}
-											{permissions?.monitoring.read &&
-												((data?.serverId && isCloud) || !data?.server) && (
+											{permissions?.monitoring.read && (
 													<TabsTrigger value="monitoring">
 														Monitoring
 													</TabsTrigger>

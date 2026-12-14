@@ -326,9 +326,7 @@ export const ShowServers = () => {
 																		</Tooltip>
 																	)}
 
-																	{isCloud &&
-																		server.sshKeyId &&
-																		!isBuildServer && (
+																	{server.sshKeyId && !isBuildServer && (
 																			<Tooltip>
 																				<ShowMonitoringModal
 																					serverId={server.serverId}

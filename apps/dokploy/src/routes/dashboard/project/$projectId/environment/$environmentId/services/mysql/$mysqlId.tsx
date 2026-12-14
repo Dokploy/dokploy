@@ -55,7 +55,6 @@ export const Route = createFileRoute(
 		if (!mysql) {
 			throw redirect({ to: "/dashboard/home" });
 		}
-		await context.trpc.settings.isCloud.prefetch();
 		return {
 			name: mysql.name,
 			projectName: mysql.environment?.project?.name,
@@ -77,7 +76,6 @@ function MySql() {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: serverIp } = api.settings.getIp.useQuery();
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId: data?.environment?.projectId || "",
@@ -217,11 +215,7 @@ function MySql() {
 											<TabsList
 												className={cn(
 													"md:grid md:w-fit max-md:overflow-y-scroll justify-start ",
-													isCloud && data?.serverId
-														? "md:grid-cols-6"
-														: data?.serverId
-															? "md:grid-cols-5"
-															: "md:grid-cols-6",
+													"md:grid-cols-6",
 												)}
 											>
 												<TabsTrigger value="general">General</TabsTrigger>
@@ -233,8 +227,7 @@ function MySql() {
 												{permissions?.logs.read && (
 													<TabsTrigger value="logs">Logs</TabsTrigger>
 												)}
-												{permissions?.monitoring.read &&
-													((data?.serverId && isCloud) || !data?.server) && (
+												{permissions?.monitoring.read && (
 														<TabsTrigger value="monitoring">
 															Monitoring
 														</TabsTrigger>
