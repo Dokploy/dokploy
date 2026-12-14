@@ -117,6 +117,9 @@
 			"ssh2",
 			"tree-sitter",
 			"tree-sitter-json"
-		]
+		],
+		"patchedDependencies": {
+			"ssh2@1.16.0": "patches/ssh2@1.16.0.patch"
+		}
 	}
 }

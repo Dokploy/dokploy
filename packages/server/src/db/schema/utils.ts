@@ -1,9 +1,133 @@
-import { decryptValue, encryptValue } from "@dokploy/server/lib/encryption";
+import {
+	decryptValue,
+	encryptDeterministic,
+	encryptValue,
+	isEncrypted,
+} from "@dokploy/server/lib/encryption";
 import { generatePassword } from "@dokploy/server/templates";
 import { faker } from "@faker-js/faker/locale/en";
-import { customType } from "drizzle-orm/pg-core";
+import { customType, jsonb, text } from "drizzle-orm/pg-core";
 import { customAlphabet } from "nanoid";
 import { z } from "zod";
+
+const decryptOrPassThrough = (value: string) => {
+	try {
+		return decryptValue(value);
+	} catch {
+		// Fail open so a key mismatch (e.g. restoring a backup under a
+		// different BETTER_AUTH_SECRET) degrades to showing ciphertext
+		// instead of breaking every query that touches the row.
+		console.error(
+			"Failed to decrypt an encrypted column; returning the raw value. This usually means BETTER_AUTH_SECRET changed after the value was encrypted.",
+		);
+		return value;
+	}
+};
+
+export const encryptLookupValue = encryptDeterministic;
+
+export type EncryptedColumnKind = "text" | "lookup" | "json";
+
+const encryptedColumns = new WeakMap<object, EncryptedColumnKind>();
+
+export const getEncryptedColumnKind = (column: object) =>
+	encryptedColumns.get(column);
+
+// Wraps a plain text/jsonb builder instead of using customType so drizzle-zod
+// and the inferred types still see a string/json column, and the SQL type in
+// the migrations stays the same.
+const withEncryption = <B extends object>(
+	builder: B,
+	kind: EncryptedColumnKind,
+	toDriver: (value: never) => unknown,
+	fromDriver: (value: never) => unknown,
+): B => {
+	const target = builder as unknown as { build: (table: unknown) => object };
+	const build = target.build.bind(builder);
+	target.build = (table) => {
+		const column = Object.assign(build(table), {
+			mapToDriverValue: toDriver,
+			mapFromDriverValue: fromDriver,
+		});
+		encryptedColumns.set(column, kind);
+		return column;
+	};
+	return builder;
+};
+
+/**
+ * Text column encrypted at rest. Unlike encryptedText, it keeps drizzle-zod's
+ * string type and encrypt-secrets backfills it, re-encrypting old rows on start.
+ */
+export const secretText = <TName extends string>(name: TName) =>
+	withEncryption(
+		text(name),
+		"text",
+		(value: string) => encryptValue(value),
+		decryptOrPassThrough,
+	);
+
+/** secretText that can still be matched with eq(), for random tokens. */
+export const secretLookupText = <TName extends string>(name: TName) =>
+	withEncryption(
+		text(name),
+		"lookup",
+		encryptLookupValue,
+		decryptOrPassThrough,
+	);
+
+export const ENCRYPTED_JSON_KEY = "$enc";
+
+export const isEncryptedJsonWrapper = (
+	value: unknown,
+): value is Record<string, string> => {
+	const inner = (value as Record<string, unknown> | null)?.[ENCRYPTED_JSON_KEY];
+	return typeof inner === "string" && isEncrypted(inner);
+};
+
+/**
+ * jsonb column stored as {"$enc": "<ciphertext of the JSON>"}. Keeping the jsonb
+ * type means no column migration. Fields in lookupKeys are also stored next to
+ * it with deterministic encryption, so SQL can still match them.
+ */
+export const secretJson =
+	<T>({ lookupKeys = [] }: { lookupKeys?: string[] } = {}) =>
+	<TName extends string>(name: TName) =>
+		withEncryption(
+			jsonb(name).$type<T>(),
+			"json",
+			(value: T) => {
+				// A wrapper that failed to decrypt on read must not be wrapped again.
+				if (isEncryptedJsonWrapper(value)) {
+					return JSON.stringify(value);
+				}
+				const wrapper: Record<string, string> = {
+					[ENCRYPTED_JSON_KEY]: encryptValue(JSON.stringify(value)),
+				};
+				for (const key of lookupKeys) {
+					const field = (value as Record<string, unknown> | null)?.[key];
+					if (typeof field === "string") {
+						wrapper[key] = encryptLookupValue(field);
+					}
+				}
+				return JSON.stringify(wrapper);
+			},
+			(raw: unknown) => {
+				let parsed = raw;
+				// Same leniency as drizzle's jsonb mapper for strings that are not JSON.
+				if (typeof raw === "string") {
+					try {
+						parsed = JSON.parse(raw);
+					} catch {}
+				}
+				if (!isEncryptedJsonWrapper(parsed)) {
+					return parsed;
+				}
+				const encrypted = parsed[ENCRYPTED_JSON_KEY] as string;
+				const decrypted = decryptOrPassThrough(encrypted);
+				return decrypted === encrypted ? parsed : JSON.parse(decrypted);
+			},
+		);
 
 /**
  * Text column encrypted at rest (AES-256-GCM, key derived from

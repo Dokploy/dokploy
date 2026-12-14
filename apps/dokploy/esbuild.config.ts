@@ -71,6 +71,7 @@ await esbuild.build({
 		"reset-2fa": "reset-2fa.ts",
 		"transfer-ownership": "transfer-ownership.ts",
 		"migrate-auth-secret": "scripts/migrate-auth-secret.ts",
+		"encrypt-secrets": "scripts/encrypt-secrets.ts",
 	},
 	bundle: true,
 	platform: "node",

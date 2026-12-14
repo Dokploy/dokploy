@@ -13,6 +13,7 @@ import { projects } from "./project";
 import { server } from "./server";
 import { ssoProvider } from "./sso";
 import { user } from "./user";
+import { secretText } from "./utils";
 
 export const account = pgTable("account", {
 	id: text("id")
@@ -25,9 +26,9 @@ export const account = pgTable("account", {
 	userId: text("user_id")
 		.notNull()
 		.references(() => user.id, { onDelete: "cascade" }),
-	accessToken: text("access_token"),
-	refreshToken: text("refresh_token"),
-	idToken: text("id_token"),
+	accessToken: secretText("access_token"),
+	refreshToken: secretText("refresh_token"),
+	idToken: secretText("id_token"),
 	accessTokenExpiresAt: timestamp("access_token_expires_at"),
 	refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
 	scope: text("scope"),

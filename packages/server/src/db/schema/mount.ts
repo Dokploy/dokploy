@@ -11,6 +11,7 @@ import { mongo } from "./mongo";
 import { mysql } from "./mysql";
 import { postgres } from "./postgres";
 import { redis } from "./redis";
+import { secretText } from "./utils";
 
 export const serviceType = pgEnum("serviceType", [
 	"application",
@@ -36,7 +37,7 @@ export const mounts = pgTable("mount", {
 	hostPath: text("hostPath"),
 	volumeName: text("volumeName"),
 	filePath: text("filePath"),
-	content: text("content"),
+	content: secretText("content"),
 	serviceType: serviceType("serviceType").notNull().default("application"),
 	mountPath: text("mountPath").notNull(),
 	applicationId: text("applicationId").references(

@@ -3,6 +3,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
+import { secretJson } from "./utils";
 
 export const vaultProviderType = pgEnum("VaultProviderType", [
 	"hashicorp",
@@ -119,7 +120,7 @@ export const vaultProvider = pgTable(
 			.$defaultFn(() => nanoid()),
 		name: text("name").notNull(),
 		providerType: vaultProviderType("providerType").notNull(),
-		config: jsonb("config").$type<VaultProviderConfig>().notNull(),
+		config: secretJson<VaultProviderConfig>()("config").notNull(),
 		assignments: jsonb("assignments")
 			.$type<VaultProviderAssignment[]>()
 			.notNull()

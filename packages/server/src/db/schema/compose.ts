@@ -31,6 +31,8 @@ import {
 	APP_NAME_REGEX,
 	encryptedText,
 	generateAppName,
+	secretLookupText,
+	secretText,
 } from "./utils";
 export const sourceTypeCompose = pgEnum("sourceTypeCompose", [
 	"git",
@@ -56,7 +58,7 @@ export const compose = pgTable("compose", {
 	description: text("description"),
 	env: encryptedText("env"),
 	composeFile: text("composeFile").notNull().default(""),
-	refreshToken: text("refreshToken").$defaultFn(() => nanoid()),
+	refreshToken: secretLookupText("refreshToken").$defaultFn(() => nanoid()),
 	sourceType: sourceTypeCompose("sourceType").notNull().default("github"),
 	composeType: composeType("composeType").notNull().default("docker-compose"),
 	// Github
@@ -84,7 +86,7 @@ export const compose = pgTable("compose", {
 	azureDevopsRepository: text("azureDevopsRepository"),
 	azureDevopsBranch: text("azureDevopsBranch"),
 	// Git
-	customGitUrl: text("customGitUrl"),
+	customGitUrl: secretText("customGitUrl"),
 	customGitBranch: text("customGitBranch"),
 	customGitSSHKeyId: text("customGitSSHKeyId").references(
 		() => sshKeys.sshKeyId,

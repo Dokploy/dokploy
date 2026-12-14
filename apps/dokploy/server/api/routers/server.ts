@@ -488,6 +488,7 @@ export const serverRouter = createTRPCRouter({
 					isMainDirectoryInstalled: boolean;
 					privilegeMode: string;
 					dockerGroupMember: boolean;
+					sshKex: string;
 				};
 			} catch (error) {
 				throw new TRPCError({

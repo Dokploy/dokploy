@@ -3,12 +3,13 @@ import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { organization } from "./account";
 import { user } from "./user";
+import { secretText } from "./utils";
 
 export const ssoProvider = pgTable("sso_provider", {
 	id: text("id").primaryKey(),
 	issuer: text("issuer").notNull(),
-	oidcConfig: text("oidc_config"),
-	samlConfig: text("saml_config"),
+	oidcConfig: secretText("oidc_config"),
+	samlConfig: secretText("saml_config"),
 	providerId: text("provider_id").notNull().unique(),
 	userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
 	organizationId: text("organization_id").references(() => organization.id, {

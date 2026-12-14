@@ -249,6 +249,9 @@ ${installRailpack()}
 
 echo -e "14. Configuring permissions"
 ${setupPermissions()}
+
+echo -e "15. Enabling post-quantum SSH key exchange"
+${enablePostQuantumSshKex()}
 `
 		: `
 echo -e "2. Installing Docker. "
@@ -269,6 +272,9 @@ ${installRailpack()}
 
 echo -e "7. Configuring permissions"
 ${setupPermissions()}
+
+echo -e "8. Enabling post-quantum SSH key exchange"
+${enablePostQuantumSshKex()}
 `
 }
 				`;
@@ -828,6 +834,38 @@ const installRailpack = () => `
 	    export RAILPACK_VERSION=0.15.4
 		$SUDO_CMD bash -c "$(curl -fsSL https://railpack.com/install.sh)"
 		echo "Railpack version $RAILPACK_VERSION installed ✅"
+	fi
+`;
+
+// Adds PQ ahead of the algorithms in effect now, so admin and crypto-policy
+// restrictions stay; "^" would prepend to OpenSSH's built-in list instead.
+export const enablePostQuantumSshKex = () => `
+	SSHD=$(command -v sshd || echo /usr/sbin/sshd)
+	KEX_DROPIN=/etc/ssh/sshd_config.d/00-dokploy-kex.conf
+	CURRENT_KEX=$($SUDO_CMD "$SSHD" -T 2>/dev/null | awk 'tolower($1) == "kexalgorithms" { print $2 }')
+	PQ_KEX=""
+	for alg in mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com; do
+		if $SUDO_CMD "$SSHD" -t -o KexAlgorithms="$alg" 2>/dev/null; then
+			PQ_KEX="$PQ_KEX$alg,"
+		fi
+	done
+	if [ -z "$CURRENT_KEX" ]; then
+		echo "Could not read the SSH server configuration, skipping post-quantum key exchange ⚠️"
+	elif printf '%s' "$CURRENT_KEX" | grep -qE '(mlkem768|sntrup761)x25519'; then
+		echo "Post-quantum SSH key exchange already enabled ✅"
+	elif [ -z "$PQ_KEX" ]; then
+		echo "Installed OpenSSH does not support post-quantum key exchange, skipping ⚠️"
+	elif ! { $SUDO_CMD mkdir -p /etc/ssh/sshd_config.d && printf '%s\n' "# Managed by Dokploy: post-quantum key exchange added to the algorithms that were in effect." "# This file takes precedence over sshd_config and crypto-policies for KexAlgorithms; delete it to undo." "KexAlgorithms $PQ_KEX$CURRENT_KEX" | $SUDO_CMD tee "$KEX_DROPIN" >/dev/null; }; then
+		echo "Could not write $KEX_DROPIN, skipping post-quantum key exchange ⚠️"
+	elif $SUDO_CMD "$SSHD" -t 2>/dev/null && $SUDO_CMD "$SSHD" -T 2>/dev/null | grep -qiE '^kexalgorithms (mlkem768|sntrup761)x25519'; then
+		if $SUDO_CMD systemctl reload ssh 2>/dev/null || $SUDO_CMD systemctl reload sshd 2>/dev/null || $SUDO_CMD rc-service sshd reload 2>/dev/null; then
+			echo "Post-quantum SSH key exchange enabled ✅"
+		else
+			echo "Post-quantum SSH key exchange configured, it applies after the SSH server restarts ⚠️"
+		fi
+	else
+		$SUDO_CMD rm -f "$KEX_DROPIN"
+		echo "Could not enable post-quantum SSH key exchange, SSH configuration left unchanged ⚠️"
 	fi
 `;
 

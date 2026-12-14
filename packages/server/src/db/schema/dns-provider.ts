@@ -1,8 +1,9 @@
-import { jsonb, pgEnum, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgEnum, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
+import { secretJson } from "./utils";
 
 export const dnsProviderType = pgEnum("DnsProviderType", [
 	"cloudflare",
@@ -72,7 +73,7 @@ export const dnsProvider = pgTable(
 			.$defaultFn(() => nanoid()),
 		name: text("name").notNull(),
 		providerType: dnsProviderType("providerType").notNull(),
-		config: jsonb("config").$type<DnsProviderConfig>().notNull(),
+		config: secretJson<DnsProviderConfig>()("config").notNull(),
 		organizationId: text("organizationId")
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),

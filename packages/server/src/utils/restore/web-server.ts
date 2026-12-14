@@ -2,6 +2,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IS_CLOUD, paths } from "@dokploy/server/constants";
+import { db } from "@dokploy/server/db";
+import { encryptStoredSecrets } from "@dokploy/server/db/encrypt-secrets";
+import { resetRestoredKeys } from "@dokploy/server/lib/encryption";
 import type { Destination } from "@dokploy/server/services/destination";
 import { reloginAllRegistries } from "@dokploy/server/services/registry";
 import { quote } from "shell-quote";
@@ -135,6 +138,12 @@ export const restoreWebServerBackup = async (
 			await execAsync(
 				`docker exec ${postgresContainerId} rm /tmp/database.sql`,
 			);
+
+			// Lookups (deploy webhooks, agent tokens) match by ciphertext, so
+			// plaintext or foreign-key rows from the backup must be re-encoded now.
+			emit("Encrypting stored secrets...");
+			resetRestoredKeys();
+			await encryptStoredSecrets(db);
 
 			// Docker credentials are not part of the backup, restore them from the DB
 			emit("Re-authenticating registries...");

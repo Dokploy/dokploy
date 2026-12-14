@@ -1,12 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import {
-	boolean,
-	integer,
-	jsonb,
-	pgEnum,
-	pgTable,
-	text,
-} from "drizzle-orm/pg-core";
+import { boolean, integer, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
@@ -30,7 +23,7 @@ import {
 	defaultAgentConfig,
 } from "./shared";
 import { sshKeys } from "./ssh-key";
-import { generateAppName } from "./utils";
+import { generateAppName, secretJson } from "./utils";
 export const serverStatus = pgEnum("serverStatus", ["active", "inactive"]);
 export const serverType = pgEnum("serverType", ["deploy", "build"]);
 
@@ -63,10 +56,11 @@ export const server = pgTable("server", {
 	sshKeyId: text("sshKeyId").references(() => sshKeys.sshKeyId, {
 		onDelete: "set null",
 	}),
-	agentConfig: jsonb("agentConfig")
-		.$type<AgentConfig>()
+	agentConfig: secretJson<AgentConfig>({ lookupKeys: ["token"] })("agentConfig")
 		.notNull()
-		.default(defaultAgentConfig),
+		.default(defaultAgentConfig)
+		// $defaultFn goes through the encoder; the SQL default alone stores plaintext.
+		.$defaultFn(() => defaultAgentConfig),
 });
 
 export const serverRelations = relations(server, ({ one, many }) => ({
