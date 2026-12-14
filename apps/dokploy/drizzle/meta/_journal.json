@@ -1513,6 +1513,13 @@
       "when": 1797239516090,
       "tag": "0215_agent_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797240366065,
+      "tag": "0216_azure_devops",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { cloneAzureDevopsRepository } from "@dokploy/server/utils/providers/azure-devops";
 import { cloneBitbucketRepository } from "@dokploy/server/utils/providers/bitbucket";
 import { buildRemoteDocker } from "@dokploy/server/utils/providers/docker";
 import {
@@ -119,6 +120,7 @@ export const findApplicationById = async (applicationId: string) => {
 					refreshToken: false,
 				},
 			},
+			azureDevops: { columns: { personalAccessToken: false } },
 			server: true,
 			previewDeployments: true,
 			registry: { columns: { password: false } },
@@ -205,6 +207,8 @@ export const deployApplication = async ({
 			command += await cloneGitlabRepository(applicationEntity);
 		} else if (application.sourceType === "gitea") {
 			command += await cloneGiteaRepository(applicationEntity);
+		} else if (application.sourceType === "azure-devops") {
+			command += await cloneAzureDevopsRepository(applicationEntity);
 		} else if (application.sourceType === "bitbucket") {
 			command += await cloneBitbucketRepository(applicationEntity);
 		} else if (application.sourceType === "git") {
