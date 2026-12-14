@@ -17,6 +17,10 @@ import {
 	requestSensitiveVerification,
 	VERIFICATION_CANCELLED_MESSAGE,
 } from "~/lib/sensitive-action";
+import {
+	isSignInRequirementError,
+	SIGN_IN_REQUIREMENT_PATH,
+} from "~/lib/sign-in-requirement";
 
 const getBaseUrl = () => {
 	if (typeof window !== "undefined") return "";
@@ -84,9 +88,29 @@ const sensitiveActionLink: TRPCLink<AppRouter> =
 			};
 		});
 
+const signInRequirementLink: TRPCLink<AppRouter> =
+	() =>
+	({ next, op }) =>
+		observable((observer) =>
+			next(op).subscribe({
+				next: (value) => observer.next(value),
+				complete: () => observer.complete(),
+				error: (error) => {
+					if (
+						isSignInRequirementError(error) &&
+						window.location.pathname !== SIGN_IN_REQUIREMENT_PATH
+					) {
+						window.location.assign(SIGN_IN_REQUIREMENT_PATH);
+					}
+					observer.error(error);
+				},
+			}),
+		);
+
 export const links =
 	typeof window !== "undefined"
 		? [
+				signInRequirementLink,
 				sensitiveActionLink,
 				splitLink({
 					condition: (op) => op.type === "subscription",
