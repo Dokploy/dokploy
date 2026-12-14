@@ -1,3 +1,11 @@
+enum agentMetricType {
+  "1m"
+  "10m"
+  "20m"
+  "120m"
+  "480m"
+}
+
 enum applicationStatus {
   idle
   running
@@ -137,6 +145,20 @@ enum sourceTypeCompose {
 enum triggerType {
   push
   tag
+}
+
+table agent_metric {
+  id serial [pk, not null, increment]
+  serverId text
+  type agentMetricType [not null]
+  info jsonb [not null]
+  host jsonb [not null]
+  containers jsonb [not null]
+  createdAt timestamp [not null, default: `now()`]
+
+  indexes {
+    (serverId, type, createdAt) [name: 'agentMetric_serverId_type_createdAt_idx']
+  }
 }
 
 table account {
@@ -871,7 +893,7 @@ table server {
   serverStatus serverStatus [not null, default: 'active']
   command text [not null, default: '']
   sshKeyId text
-  metricsConfig jsonb [not null, default: `{"server":{"type":"Remote","refreshRate":60,"port":4500,"token":"","urlCallback":"","cronJob":"","retentionDays":2,"thresholds":{"cpu":0,"memory":0}},"containers":{"refreshRate":60,"services":{"include":[],"exclude":[]}}}`]
+  agentConfig jsonb [not null, default: `{"url":"","token":"","interval":60,"headers":"","retentionDays":30,"thresholds":{"cpu":0,"memory":0}}`]
 }
 
 table session_temp {
@@ -944,7 +966,7 @@ table user_temp {
   role text [not null, default: 'user']
   enablePaidFeatures boolean [not null, default: false]
   allowImpersonation boolean [not null, default: false]
-  metricsConfig jsonb [not null, default: `{"server":{"type":"Dokploy","refreshRate":60,"port":4500,"token":"","retentionDays":2,"cronJob":"","urlCallback":"","thresholds":{"cpu":0,"memory":0}},"containers":{"refreshRate":60,"services":{"include":[],"exclude":[]}}}`]
+  agentConfig jsonb [not null, default: `{"url":"","token":"","interval":60,"headers":"","retentionDays":30,"thresholds":{"cpu":0,"memory":0}}`]
   cleanupCacheApplications boolean [not null, default: false]
   cleanupCacheOnPreviews boolean [not null, default: false]
   cleanupCacheOnCompose boolean [not null, default: false]
