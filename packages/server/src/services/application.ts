@@ -1,11 +1,9 @@
-import { docker } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
 import {
 	type apiCreateApplication,
 	applications,
 	buildAppName,
 } from "@dokploy/server/db/schema";
-import { getAdvancedStats } from "@dokploy/server/monitoring/utils";
 import {
 	getBuildCommand,
 	mechanizeDockerContainer,
@@ -439,7 +437,9 @@ export const deployPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
@@ -449,7 +449,9 @@ export const deployPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
@@ -555,7 +557,9 @@ export const rebuildPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
@@ -568,7 +572,9 @@ export const rebuildPreviewApplication = async ({
 		await updateIssueComment({
 			...issueParams,
 			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
+		}).catch((commentError) =>
+			console.error("Failed to update preview comment:", commentError),
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
@@ -577,27 +583,4 @@ export const rebuildPreviewApplication = async ({
 	}
 
 	return true;
-};
-
-export const getApplicationStats = async (appName: string) => {
-	if (appName === "dokploy") {
-		return await getAdvancedStats(appName);
-	}
-	const filter = {
-		status: ["running"],
-		label: [`com.docker.swarm.service.name=${appName}`],
-	};
-
-	const containers = await docker.listContainers({
-		filters: JSON.stringify(filter),
-	});
-
-	const container = containers[0];
-	if (!container || container?.State !== "running") {
-		return null;
-	}
-
-	const data = await getAdvancedStats(appName);
-
-	return data;
 };
