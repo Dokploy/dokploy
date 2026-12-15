@@ -273,6 +273,7 @@ html.v2
 		input[data-slot="input"],
 		textarea[data-slot="textarea"],
 		[data-slot="select-trigger"],
+		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
 		.v2-field
 	) {
 	border-color: var(--v2-border);
@@ -291,9 +292,15 @@ html.v2
 		input[data-slot="input"],
 		textarea[data-slot="textarea"],
 		[data-slot="select-trigger"],
+		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
 		.v2-field
 	):hover:not(:disabled, :focus-visible, :focus-within) {
 	border-color: var(--v2-border-strong);
+}
+
+html.v2
+	[data-slot="popover-trigger"][data-variant="outline"][data-size="default"] {
+	font-weight: 400;
 }
 
 html.v2
