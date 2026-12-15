@@ -20,7 +20,6 @@ import {
 	AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 type ServiceStatus = {
@@ -42,23 +41,35 @@ const ServiceStatusItem = ({
 	name: string;
 	service: ServiceStatus;
 }) => (
-	<div className="flex items-center gap-2">
+	<div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+		<span className="text-sm font-medium text-foreground">{name}</span>
 		{service.status === "healthy" ? (
-			<CheckCircle2 className="h-4 w-4 text-green-500" />
+			<span className="flex items-center gap-1.5 text-sm text-green-600 dark:text-green-500">
+				<CheckCircle2 className="size-3.5" />
+				Healthy
+			</span>
 		) : (
-			<XCircle className="h-4 w-4 text-red-500" />
+			<span className="flex min-w-0 items-center gap-1.5 text-sm text-destructive">
+				<XCircle className="size-3.5 shrink-0" />
+				<span className="truncate">{service.message || "Unhealthy"}</span>
+			</span>
 		)}
-		<span className="text-sm font-medium">{name}</span>
-		{service.status === "unhealthy" && service.message && (
-			<span className="text-xs text-muted-foreground">— {service.message}</span>
-		)}
+	</div>
+);
+
+const WarningNote = ({ children }: { children: React.ReactNode }) => (
+	<div className="flex items-start gap-2.5 rounded-lg border border-yellow-600/30 bg-yellow-600/10 p-3 text-sm text-yellow-600 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-500">
+		<AlertTriangle className="mt-0.5 size-4 shrink-0" />
+		{children}
 	</div>
 );
 
 export const UpdateWebServer = ({
 	buttonClassName,
+	latestVersion,
 }: {
 	buttonClassName?: string;
+	latestVersion?: string;
 }) => {
 	const [modalState, setModalState] = useState<ModalState>("idle");
 	const [open, setOpen] = useState(false);
@@ -140,52 +151,45 @@ export const UpdateWebServer = ({
 	return (
 		<AlertDialog open={open}>
 			<AlertDialogTrigger asChild>
-				<Button
-					className={cn("relative w-full", buttonClassName)}
-					variant="secondary"
-					onClick={() => setOpen(true)}
-				>
-					<HardDriveDownload className="h-4 w-4" />
-					<span className="absolute -right-1 -top-2 flex h-3 w-3">
-						<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-						<span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
-					</span>
-					Update Server
+				<Button className={buttonClassName} onClick={() => setOpen(true)}>
+					<HardDriveDownload className="size-4" />
+					{latestVersion ? `Update to ${latestVersion}` : "Update Server"}
 				</Button>
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>
-						{modalState === "idle" && "Are you absolutely sure?"}
-						{modalState === "checking" && "Verifying Services..."}
+						{modalState === "idle" && "Update the web server?"}
+						{modalState === "checking" && "Verifying services"}
 						{modalState === "results" &&
-							(allHealthy ? "Ready to Update" : "Service Issues Detected")}
-						{modalState === "updating" && "Server update in progress"}
+							(allHealthy ? "Ready to update" : "Service issues detected")}
+						{modalState === "updating" && "Updating server"}
 					</AlertDialogTitle>
 					<AlertDialogDescription asChild>
-						<div>
+						<div className="flex flex-col gap-3">
 							{modalState === "idle" && (
-								<span>
-									This will update the web server to the new version. You will
-									not be able to use the panel during the update process. The
-									page will be reloaded once the update is finished.
-									<br />
-									<br />
-									We recommend verifying that all services are running before
-									updating.
-								</span>
+								<>
+									<span>
+										The panel will be unavailable while the update runs and the
+										page reloads once it finishes.
+									</span>
+									<span>
+										We recommend verifying that PostgreSQL and Traefik are
+										running first.
+									</span>
+								</>
 							)}
 
 							{modalState === "checking" && (
 								<span className="flex items-center gap-2">
-									<Loader2 className="animate-spin h-4 w-4" />
-									Checking PostgreSQL and Traefik...
+									<Loader2 className="size-4 animate-spin" />
+									Checking PostgreSQL and Traefik…
 								</span>
 							)}
 
 							{modalState === "results" && healthResult && (
-								<div className="flex flex-col gap-3">
-									<div className="flex flex-col gap-2">
+								<>
+									<div className="divide-y divide-border rounded-lg border border-border bg-card">
 										<ServiceStatusItem
 											name="PostgreSQL"
 											service={healthResult.postgres}
@@ -195,65 +199,49 @@ export const UpdateWebServer = ({
 											service={healthResult.traefik}
 										/>
 									</div>
-
-									{!allHealthy && (
-										<div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3">
-											<AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
-											<span className="text-sm text-yellow-600 dark:text-yellow-400">
-												Some services are not healthy. You can still proceed
-												with the update.
-											</span>
-										</div>
+									{allHealthy ? (
+										<span>All services are running. You can proceed.</span>
+									) : (
+										<WarningNote>
+											Some services are not healthy. You can still proceed with
+											the update.
+										</WarningNote>
 									)}
-
-									{allHealthy && (
-										<span className="text-sm text-muted-foreground">
-											All services are running. You can proceed with the update.
-										</span>
-									)}
-								</div>
+								</>
 							)}
 
 							{modalState === "results" && !healthResult && (
-								<div className="flex items-start gap-2 rounded-md border border-yellow-500/30 bg-yellow-500/10 p-3">
-									<AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5 shrink-0" />
-									<span className="text-sm text-yellow-600 dark:text-yellow-400">
-										Could not verify services. You can still proceed with the
-										update.
-									</span>
-								</div>
+								<WarningNote>
+									Could not verify services. You can still proceed with the
+									update.
+								</WarningNote>
 							)}
 
 							{modalState === "updating" && (
-								<span className="flex items-center gap-2">
-									<Loader2 className="animate-spin h-4 w-4" />
-									The server is being updated, please wait...
-								</span>
+								<>
+									<span className="flex items-center gap-2 text-foreground">
+										<Loader2 className="size-4 animate-spin" />
+										Pulling the new image and restarting Dokploy…
+									</span>
+									<span>
+										Keep this tab open. The page will reload automatically.
+									</span>
+								</>
 							)}
 						</div>
 					</AlertDialogDescription>
 				</AlertDialogHeader>
-				{modalState === "idle" && (
+				{(modalState === "idle" || modalState === "results") && (
 					<AlertDialogFooter>
 						<AlertDialogCancel onClick={handleClose}>Cancel</AlertDialogCancel>
-						<Button variant="secondary" onClick={handleVerify}>
-							<RefreshCw className="h-4 w-4" />
-							Verify Status
+						<Button variant="outline" onClick={handleVerify}>
+							<RefreshCw className="size-4" />
+							{modalState === "idle" ? "Verify status" : "Re-check"}
 						</Button>
 						<AlertDialogAction onClick={handleConfirm}>
-							Confirm
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				)}
-				{modalState === "results" && (
-					<AlertDialogFooter>
-						<AlertDialogCancel onClick={handleClose}>Cancel</AlertDialogCancel>
-						<Button variant="secondary" onClick={handleVerify}>
-							<RefreshCw className="h-4 w-4" />
-							Re-check
-						</Button>
-						<AlertDialogAction onClick={handleConfirm}>
-							{allHealthy ? "Confirm" : "Confirm Anyway"}
+							{modalState === "results" && !allHealthy
+								? "Update anyway"
+								: "Update"}
 						</AlertDialogAction>
 					</AlertDialogFooter>
 				)}

@@ -78,8 +78,8 @@ export const UpdateServerButton = () => {
 				className="flex h-[34px] items-center gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 			>
 				<span className="relative flex size-2">
-					<span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-					<span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+					<span className="absolute inline-flex size-full animate-ping rounded-full bg-green-600 opacity-75 dark:bg-green-500" />
+					<span className="relative inline-flex size-2 rounded-full bg-green-600 dark:bg-green-500" />
 				</span>
 				<Download className="size-3.5" />
 				<span className="max-md:hidden">Update</span>
