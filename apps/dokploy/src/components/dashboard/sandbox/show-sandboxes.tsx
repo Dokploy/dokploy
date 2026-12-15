@@ -4,15 +4,13 @@ import { Box, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Button } from "~/components/ui/button";
 import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { SandboxStatusBadge } from "./sandbox-status-badge";
 
@@ -35,95 +33,75 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 	);
 	const { mutateAsync: kill } = api.sandbox.kill.useMutation();
 
-	if (isLoading) {
-		return (
-			<div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">
-				Loading...
-			</div>
-		);
-	}
+	if (isLoading) return <ListLoader rows={2} />;
 
 	if (!sandboxes || sandboxes.length === 0) {
 		return (
-			<div className="flex min-h-[40vh] w-full flex-col items-center justify-center gap-2">
-				<Box className="size-8 text-muted-foreground" />
-				<span className="font-medium text-muted-foreground">
-					No sandboxes on this server yet. Create one from the UI or through the
-					API.
-				</span>
-			</div>
+			<EmptyState
+				icon={Box}
+				title="No sandboxes yet"
+				description="Create one here or through the API."
+			/>
 		);
 	}
 
 	return (
-		<div className="rounded-lg border overflow-x-auto">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Name</TableHead>
-						<TableHead>Image</TableHead>
-						<TableHead>Status</TableHead>
-						<TableHead>CPU / RAM</TableHead>
-						<TableHead>Expires</TableHead>
-						<TableHead>Created</TableHead>
-						<TableHead className="text-right">Actions</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{sandboxes.map((sandbox) => (
-						<TableRow key={sandbox.sandboxId}>
-							<TableCell className="font-medium">
-								<Link
-									to="/dashboard/sandboxes/$sandboxId"
-									params={{ sandboxId: sandbox.sandboxId }}
-									className="hover:underline"
-								>
-									{sandbox.name}
-								</Link>
-							</TableCell>
-							<TableCell className="font-mono text-xs">
+		<RowList>
+			{sandboxes.map((sandbox) => (
+				<Row
+					key={sandbox.sandboxId}
+					title={
+						<>
+							<Link
+								to="/dashboard/sandboxes/$sandboxId"
+								params={{ sandboxId: sandbox.sandboxId }}
+								className="truncate hover:underline"
+							>
+								{sandbox.name}
+							</Link>
+							<span className="shrink-0 text-xs font-normal text-v2-muted">
 								{sandbox.image}
-							</TableCell>
-							<TableCell>
-								<SandboxStatusBadge status={sandbox.status} />
-							</TableCell>
-							<TableCell className="text-sm">
-								{sandbox.cpu} vCPU / {sandbox.memoryMb} MB
-							</TableCell>
-							<TableCell className="text-sm text-muted-foreground">
-								{formatExpiresIn(sandbox.expiresAt, sandbox.status)}
-							</TableCell>
-							<TableCell className="text-sm">
-								<DateTooltip date={sandbox.createdAt} />
-							</TableCell>
-							<TableCell className="text-right">
-								{sandbox.status === "running" &&
-									permissions?.sandbox.create && (
-										<DialogAction
-											type="destructive"
-											title="Kill sandbox"
-											description={`The container for "${sandbox.name}" will be stopped and removed.`}
-											onClick={async () => {
-												await kill({ sandboxId: sandbox.sandboxId })
-													.then(() => {
-														toast.success("Sandbox killed");
-														utils.sandbox.list.invalidate();
-													})
-													.catch(() =>
-														toast.error("Error killing the sandbox"),
-													);
-											}}
-										>
-											<Button variant="ghost" size="icon">
-												<Trash2 className="size-4 text-destructive" />
-											</Button>
-										</DialogAction>
-									)}
-							</TableCell>
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
-		</div>
+							</span>
+						</>
+					}
+					meta={
+						<>
+							{sandbox.cpu} vCPU · {sandbox.memoryMb} MB
+							{sandbox.status === "running" &&
+								` · expires ${formatExpiresIn(sandbox.expiresAt, sandbox.status)}`}
+							{" · created "}
+							<DateTooltip date={sandbox.createdAt} />
+						</>
+					}
+					status={<SandboxStatusBadge status={sandbox.status} />}
+					actions={
+						sandbox.status === "running" && permissions?.sandbox.create ? (
+							<DialogAction
+								type="destructive"
+								title="Kill sandbox"
+								description={`The container for "${sandbox.name}" will be stopped and removed.`}
+								onClick={async () => {
+									await kill({ sandboxId: sandbox.sandboxId })
+										.then(() => {
+											toast.success("Sandbox killed");
+											utils.sandbox.list.invalidate();
+										})
+										.catch(() => toast.error("Error killing the sandbox"));
+								}}
+							>
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									className="text-v2-muted hover:text-red-500"
+									aria-label="Kill sandbox"
+								>
+									<Trash2 className="size-3.5" />
+								</Button>
+							</DialogAction>
+						) : null
+					}
+				/>
+			))}
+		</RowList>
 	);
 };

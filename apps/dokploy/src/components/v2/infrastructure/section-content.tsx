@@ -32,12 +32,10 @@ export const SectionContent = ({ section, serverId }: Props) => {
 		case "sandboxes":
 			return (
 				<section className="flex flex-col gap-3">
-					<div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
-						<h2 className="text-base font-semibold">Sandboxes</h2>
-						<span className="text-[13px] text-v2-muted">
+					<div className="flex items-center justify-between gap-3">
+						<p className="text-xs text-v2-muted">
 							Ephemeral containers for agents and automations.
-						</span>
-						<span className="flex-1" />
+						</p>
 						{permissions?.sandbox.create && <AddSandbox serverId={serverId} />}
 					</div>
 					<ShowSandboxes serverId={serverId} />

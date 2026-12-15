@@ -1,7 +1,7 @@
 import type { SandboxTemplateName } from "@dokploy/server/db/schema";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { Box, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -131,17 +131,14 @@ export const AddSandbox = ({ serverId }: Props) => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button>
-					<PlusIcon className="size-4" />
-					Create Sandbox
+				<Button size="xs">
+					<PlusIcon className="size-3.5" />
+					New sandbox
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl md:max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<Box className="size-5 text-muted-foreground" />
-						New Sandbox
-					</DialogTitle>
+					<DialogTitle>New sandbox</DialogTitle>
 					<DialogDescription>
 						An ephemeral, resource-limited container you can drive through the
 						API. It is removed automatically when its timeout expires.

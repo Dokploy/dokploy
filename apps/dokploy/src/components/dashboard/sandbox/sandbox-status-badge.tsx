@@ -1,16 +1,15 @@
-import { Badge } from "~/components/ui/badge";
+import { StatusPill } from "~/components/shared/list-states";
 
 type SandboxStatus = "creating" | "running" | "killed" | "error";
 
-const variants: Record<SandboxStatus, "green" | "yellow" | "blank" | "red"> = {
-	running: "green",
-	creating: "yellow",
-	killed: "blank",
-	error: "red",
-};
+const tones: Record<SandboxStatus, "success" | "warning" | "muted" | "error"> =
+	{
+		running: "success",
+		creating: "warning",
+		killed: "muted",
+		error: "error",
+	};
 
 export const SandboxStatusBadge = ({ status }: { status: SandboxStatus }) => (
-	<Badge variant={variants[status]} className="capitalize">
-		{status}
-	</Badge>
+	<StatusPill tone={tones[status]}>{status}</StatusPill>
 );
