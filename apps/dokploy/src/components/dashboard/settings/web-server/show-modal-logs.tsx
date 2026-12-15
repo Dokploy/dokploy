@@ -10,7 +10,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { Label } from "~/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -62,13 +61,12 @@ export const ShowModalLogs = ({
 	return (
 		<Dialog>
 			<DialogTrigger asChild>{children}</DialogTrigger>
-			<DialogContent className="max-h-[85vh]  sm:max-w-7xl">
+			<DialogContent className="h-[85vh] overflow-hidden sm:max-w-7xl">
 				<DialogHeader>
-					<DialogTitle>View Logs</DialogTitle>
-					<DialogDescription>View the logs for {appName}</DialogDescription>
+					<DialogTitle>Logs</DialogTitle>
+					<DialogDescription>{appName}</DialogDescription>
 				</DialogHeader>
-				<div className="flex flex-col gap-4 pt-2.5">
-					<Label>Select a container to view logs</Label>
+				<div className="flex min-h-0 flex-1 flex-col gap-3">
 					<Select onValueChange={setContainerId} value={containerId}>
 						<SelectTrigger>
 							{isPending ? (
@@ -101,6 +99,7 @@ export const ShowModalLogs = ({
 						<DockerLogsId
 							containerId={containerId || ""}
 							serverId={serverId}
+							fill
 							runType="native"
 						/>
 					</Suspense>
