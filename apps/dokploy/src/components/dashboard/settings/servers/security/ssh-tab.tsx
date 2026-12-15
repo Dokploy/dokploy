@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -23,7 +22,12 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { api } from "~/utils/api";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	ErrorState,
+	LoadingState,
+	SectionHeader,
+	StatePill,
+} from "./section-header";
 
 type PermitRootLogin = "yes" | "prohibit-password" | "no";
 
@@ -86,7 +90,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 
 			<fieldset
 				disabled={!canEdit}
-				className="grid gap-5 rounded-lg border p-4"
+				className="grid gap-5 rounded-lg border border-v2-line-2 p-4"
 			>
 				<div className="flex items-center justify-between gap-4">
 					<div className="space-y-1">
@@ -178,10 +182,8 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 			</fieldset>
 
 			<div className="space-y-2">
-				<h4 className="text-sm font-semibold">
-					Authorized keys for {data.username}
-				</h4>
-				<div className="rounded-lg border">
+				<h4 className="v2-label">Authorized keys for {data.username}</h4>
+				<div className="rounded-lg border border-v2-line-2">
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -220,7 +222,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 													{key.comment || "-"}
 												</span>
 												{key.usedByDokploy && (
-													<Badge variant="blue">Dokploy</Badge>
+													<StatePill variant="blue">Dokploy</StatePill>
 												)}
 											</div>
 										</TableCell>

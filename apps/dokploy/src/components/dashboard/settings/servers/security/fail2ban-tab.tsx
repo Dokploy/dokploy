@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
@@ -35,7 +34,12 @@ import {
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 import { BannedIps } from "./banned-ips";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	ErrorState,
+	LoadingState,
+	SectionHeader,
+	StatePill,
+} from "./section-header";
 
 const ipOrCidr = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 
@@ -131,21 +135,21 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 				onRefresh={() => refetch()}
 				isRefreshing={isRefetching}
 			/>
-			<div className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
+			<div className="flex flex-wrap items-center gap-3 rounded-lg border border-v2-line-2 p-4">
 				<div className="flex items-center gap-2 text-sm">
 					<span className="text-muted-foreground">Installed</span>
-					<Badge variant={data.installed ? "green" : "red"}>
+					<StatePill variant={data.installed ? "green" : "red"}>
 						{data.installed ? "Yes" : "No"}
-					</Badge>
+					</StatePill>
 				</div>
 				<div className="flex items-center gap-2 text-sm">
 					<span className="text-muted-foreground">Service</span>
-					<Badge variant={data.active ? "green" : "red"}>
+					<StatePill variant={data.active ? "green" : "red"}>
 						{data.active ? "Active" : "Inactive"}
-					</Badge>
+					</StatePill>
 				</div>
 				{data.installed && !data.managedByDokploy && (
-					<Badge variant="yellow">Not configured by Dokploy</Badge>
+					<StatePill variant="yellow">Not configured by Dokploy</StatePill>
 				)}
 				{data.installed && (
 					<div className="ml-auto flex items-center gap-2">
@@ -172,7 +176,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
-					className="grid gap-4 rounded-lg border p-4"
+					className="grid gap-4 rounded-lg border border-v2-line-2 p-4"
 				>
 					<fieldset disabled={!canEdit} className="contents">
 						<div className="grid gap-4 md:grid-cols-3">
@@ -320,7 +324,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 						canEdit={canEdit}
 						onChange={refetch}
 					/>
-					<div className="rounded-lg border">
+					<div className="rounded-lg border border-v2-line-2">
 						<Table>
 							<TableHeader>
 								<TableRow>

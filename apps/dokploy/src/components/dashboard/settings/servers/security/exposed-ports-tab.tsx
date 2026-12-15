@@ -1,5 +1,3 @@
-import { AlertBlock } from "~/components/shared/alert-block";
-import { Badge } from "~/components/ui/badge";
 import {
 	Table,
 	TableBody,
@@ -9,7 +7,12 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { api } from "~/utils/api";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	ErrorState,
+	LoadingState,
+	SectionHeader,
+	StatePill,
+} from "./section-header";
 
 const RISK_BADGES = {
 	critical: { variant: "red", label: "Critical" },
@@ -55,12 +58,12 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 			<div className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
 				<span className="font-medium">Firewall (UFW)</span>
 				{!ufw?.installed ? (
-					<Badge variant="blank">Not installed</Badge>
+					<StatePill variant="blank">Not installed</StatePill>
 				) : (
 					<>
-						<Badge variant={ufw.active ? "green" : "red"}>
+						<StatePill variant={ufw.active ? "green" : "red"}>
 							{ufw.active ? "Active" : "Inactive"}
-						</Badge>
+						</StatePill>
 						{ufw.active && ufw.defaultIncoming && (
 							<span className="text-muted-foreground">
 								Default incoming:{" "}
@@ -74,21 +77,22 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 			</div>
 
 			{risky.length > 0 && (
-				<AlertBlock type="error">
-					{risky.length} sensitive{" "}
-					{risky.length === 1 ? "port is" : "ports are"} reachable from outside.
-					Unless they are meant to be public, stop publishing them or restrict
-					access with a firewall at your cloud provider.
-				</AlertBlock>
+				<p className="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-v2-muted">
+					<span className="font-medium text-red-500">
+						{risky.length} sensitive{" "}
+						{risky.length === 1 ? "port is" : "ports are"} public.
+					</span>{" "}
+					Stop publishing them or restrict access with your provider's firewall.
+				</p>
 			)}
 			{hasDockerPorts && (
-				<AlertBlock type="warning">
-					Ports published by Docker bypass UFW rules: blocking them in UFW does
-					not make them private.
-				</AlertBlock>
+				<p className="text-xs text-v2-muted">
+					Ports published by Docker bypass UFW, so blocking them there doesn't
+					make them private.
+				</p>
 			)}
 
-			<div className="rounded-lg border">
+			<div className="rounded-lg border border-v2-line-2">
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -132,7 +136,9 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 											{port.addresses.join(", ")}
 										</TableCell>
 										<TableCell>
-											<Badge variant={badge.variant}>{badge.label}</Badge>
+											<StatePill variant={badge.variant}>
+												{badge.label}
+											</StatePill>
 										</TableCell>
 									</TableRow>
 								);

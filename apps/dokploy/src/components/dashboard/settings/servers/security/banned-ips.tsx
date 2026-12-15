@@ -3,7 +3,6 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -15,6 +14,7 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { api } from "~/utils/api";
+import { StatePill } from "./section-header";
 
 const MANUAL_JAIL = "dokploy-manual";
 const ipSchema = z.union([z.ipv4(), z.ipv6()]);
@@ -80,10 +80,10 @@ export const BannedIps = ({
 	};
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border p-4">
+		<div className="flex flex-col gap-3 rounded-lg border border-v2-line-2 p-4">
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="space-y-1">
-					<h4 className="text-sm font-semibold">
+					<h4 className="v2-label">
 						Banned IPs{" "}
 						<span className="text-muted-foreground">({bans.length})</span>
 					</h4>
@@ -166,9 +166,9 @@ export const BannedIps = ({
 									<TableCell className="font-mono text-xs">{ban.ip}</TableCell>
 									<TableCell>
 										{ban.jail === MANUAL_JAIL ? (
-											<Badge variant="blue">Manual</Badge>
+											<StatePill variant="blue">Manual</StatePill>
 										) : (
-											<Badge variant="blank">{ban.jail}</Badge>
+											<StatePill variant="blank">{ban.jail}</StatePill>
 										)}
 									</TableCell>
 									<TableCell className="text-xs">
@@ -176,7 +176,7 @@ export const BannedIps = ({
 									</TableCell>
 									<TableCell className="text-xs">
 										{ban.permanent ? (
-											<Badge variant="red">Permanent</Badge>
+											<StatePill variant="red">Permanent</StatePill>
 										) : (
 											(ban.expiresAt ?? "-")
 										)}

@@ -2,7 +2,12 @@ import { formatDistanceToNow } from "date-fns";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { api } from "~/utils/api";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	ErrorState,
+	LoadingState,
+	SectionHeader,
+	StatePill,
+} from "./section-header";
 
 interface Props {
 	serverId: string;
@@ -70,14 +75,12 @@ export const UpdatesTab = ({ serverId }: Props) => {
 							</p>
 						)}
 					</div>
-					<div className="rounded-lg border p-4">
+					<div className="rounded-lg border border-v2-line-2 p-4">
 						<div className="flex items-center justify-between">
-							<h4 className="text-sm font-semibold">
-								Pending security updates
-							</h4>
-							<Badge variant={pending.length > 0 ? "yellow" : "green"}>
+							<h4 className="v2-label">Pending security updates</h4>
+							<StatePill variant={pending.length > 0 ? "yellow" : "green"}>
 								{pending.length}
-							</Badge>
+							</StatePill>
 						</div>
 						{pending.length > 0 ? (
 							<div className="mt-3 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
@@ -93,12 +96,12 @@ export const UpdatesTab = ({ serverId }: Props) => {
 							</p>
 						)}
 					</div>
-					<div className="rounded-lg border p-4">
+					<div className="rounded-lg border border-v2-line-2 p-4">
 						<div className="flex items-center justify-between">
-							<h4 className="text-sm font-semibold">Reboot required</h4>
-							<Badge variant={data.rebootRequired ? "orange" : "green"}>
+							<h4 className="v2-label">Reboot required</h4>
+							<StatePill variant={data.rebootRequired ? "orange" : "green"}>
 								{data.rebootRequired ? "Yes" : "No"}
-							</Badge>
+							</StatePill>
 						</div>
 						<p className="mt-2 text-sm text-muted-foreground">
 							{data.rebootRequired

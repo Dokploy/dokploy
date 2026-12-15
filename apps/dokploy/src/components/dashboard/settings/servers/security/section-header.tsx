@@ -1,5 +1,8 @@
 import { Loader2, RefreshCw, ServerCrash } from "lucide-react";
+import type { ReactNode } from "react";
+import { StatusPill } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 interface Props {
 	title: string;
@@ -14,21 +17,41 @@ export const SectionHeader = ({
 	onRefresh,
 	isRefreshing,
 }: Props) => (
-	<div className="flex items-start justify-between gap-4 py-2">
-		<div className="space-y-1">
-			<h3 className="text-lg font-semibold">{title}</h3>
-			<p className="text-sm text-muted-foreground">{description}</p>
+	<div className="flex items-center justify-between gap-4">
+		<div className="min-w-0">
+			<h3 className="text-sm font-medium">{title}</h3>
+			<p className="text-xs text-v2-muted">{description}</p>
 		</div>
 		<Button
-			variant="outline"
-			size="sm"
+			variant="ghost"
+			size="icon-sm"
+			className="text-v2-muted"
+			aria-label="Refresh"
+			title="Refresh"
 			onClick={onRefresh}
-			isLoading={isRefreshing}
+			disabled={isRefreshing}
 		>
-			<RefreshCw className="size-4" />
-			Refresh
+			<RefreshCw className={cn("size-3.5", isRefreshing && "animate-spin")} />
 		</Button>
 	</div>
+);
+
+const PILL_TONE: Record<string, "success" | "warning" | "error" | "muted"> = {
+	green: "success",
+	red: "error",
+	destructive: "error",
+	yellow: "warning",
+	orange: "warning",
+};
+
+export const StatePill = ({
+	variant,
+	children,
+}: {
+	variant?: string | null;
+	children: ReactNode;
+}) => (
+	<StatusPill tone={PILL_TONE[variant ?? ""] ?? "muted"}>{children}</StatusPill>
 );
 
 export const LoadingState = ({ label }: { label: string }) => (

@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -12,7 +11,12 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { api } from "~/utils/api";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	ErrorState,
+	LoadingState,
+	SectionHeader,
+	StatePill,
+} from "./section-header";
 import { SessionActions } from "./session-actions";
 
 interface Props {
@@ -21,9 +25,11 @@ interface Props {
 }
 
 const Stat = ({ label, value }: { label: string; value: number }) => (
-	<div className="rounded-lg border p-4">
-		<p className="text-xs uppercase text-muted-foreground">{label}</p>
-		<p className="text-2xl font-semibold">{value.toLocaleString()}</p>
+	<div className="flex flex-col gap-1">
+		<span className="text-xs text-v2-muted">{label}</span>
+		<span className="text-lg font-medium tabular-nums">
+			{value.toLocaleString()}
+		</span>
 	</div>
 );
 
@@ -78,7 +84,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 				isRefreshing={isRefetching}
 			/>
 
-			<div className="grid gap-4 md:grid-cols-3">
+			<div className="grid grid-cols-3 gap-6 rounded-lg border border-v2-line-2 p-4">
 				<Stat
 					label="Active sessions"
 					value={(data.activeSessions ?? []).length}
@@ -94,8 +100,8 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 			</div>
 
 			<div className="space-y-2">
-				<h4 className="text-sm font-semibold">Active sessions</h4>
-				<div className="rounded-lg border">
+				<h4 className="v2-label">Active sessions</h4>
+				<div className="rounded-lg border border-v2-line-2">
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -122,7 +128,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 												<div className="flex items-center gap-2">
 													{session.from ?? "local"}
 													{isPanelSession && (
-														<Badge variant="blue">Dokploy</Badge>
+														<StatePill variant="blue">Dokploy</StatePill>
 													)}
 												</div>
 											</TableCell>
@@ -149,8 +155,8 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 
 			<div className="grid gap-4 lg:grid-cols-2">
 				<div className="space-y-2">
-					<h4 className="text-sm font-semibold">Recent logins</h4>
-					<div className="rounded-lg border">
+					<h4 className="v2-label">Recent logins</h4>
+					<div className="rounded-lg border border-v2-line-2">
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -180,7 +186,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 
 				<div className="space-y-2">
 					<div className="flex items-center justify-between gap-2">
-						<h4 className="text-sm font-semibold">
+						<h4 className="v2-label">
 							Top failed login sources ({failedWindow})
 						</h4>
 						{failedLogins.length > 0 && (
@@ -198,7 +204,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 							</div>
 						)}
 					</div>
-					<div className="rounded-lg border">
+					<div className="rounded-lg border border-v2-line-2">
 						<Table>
 							<TableHeader>
 								<TableRow>
