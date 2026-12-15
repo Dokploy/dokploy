@@ -241,23 +241,17 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 	const showSteps = isBusy || !!failure;
 
 	return (
-		<section className="flex flex-col gap-10">
-			<div className="flex flex-col gap-6">
-				<BackLink onClick={onBack} />
-				<ScreenHeading eyebrow="Connect" title="Connect your server.">
-					One command: paste it on your server and Dokploy finds it by itself.
-					Dokploy checks the server first and installs Docker for you.
-				</ScreenHeading>
-			</div>
+		<section className="flex flex-col gap-5">
+			<BackLink onClick={onBack} />
+			<ScreenHeading title="Connect your server">
+				Run this as root on your server.
+			</ScreenHeading>
 
 			{!serverId && (
-				<div className="flex flex-col gap-3">
-					<span className="font-medium">Run this on your server as root</span>
-					<div className="overflow-hidden rounded-xl border bg-zinc-950 text-zinc-100">
-						<div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
-							<span className="font-mono-v2 text-[11px] uppercase tracking-wider text-zinc-500">
-								Terminal
-							</span>
+				<div className="flex flex-col gap-2">
+					<div className="overflow-hidden rounded-lg border border-v2-line bg-v2-bg">
+						<div className="flex items-center justify-between border-b border-v2-line px-3 py-1.5">
+							<span className="text-xs text-v2-faint">Terminal</span>
 							<button
 								type="button"
 								disabled={!command}
@@ -266,24 +260,24 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									setCopied(true);
 									trackOnboarding("connect_command_copied");
 								}}
-								className="flex items-center gap-1.5 font-mono-v2 text-[11px] uppercase tracking-wider text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-50"
+								className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-v2-muted transition-colors hover:bg-foreground/[0.06] hover:text-v2-text disabled:opacity-50"
 							>
 								{copied ? (
 									<CheckIcon className="size-3" />
 								) : (
 									<CopyIcon className="size-3" />
 								)}
-								<span>{copied ? "Copied" : "Copy"}</span>
+								{copied ? "Copied" : "Copy"}
 							</button>
 						</div>
-						<code className="block overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono-v2 text-sm">
-							<span className="select-none text-zinc-500">$ </span>
+						<code className="block overflow-x-auto whitespace-nowrap px-3 py-3 font-mono-v2 text-[13px]">
+							<span className="select-none text-v2-faint">$ </span>
 							{command ? (
 								<span key="command" translate="no">
 									{command}
 								</span>
 							) : (
-								<span key="placeholder">
+								<span key="placeholder" className="text-v2-muted">
 									{generateFailed
 										? "No command yet"
 										: "Generating your command…"}
@@ -294,9 +288,9 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					{generateFailed && !command ? (
 						<div
 							role="alert"
-							className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm"
+							className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]"
 						>
-							<span className="text-destructive">
+							<span className="text-red-400">
 								{generateError?.message ?? "Couldn't generate the command."}
 							</span>
 							<Button size="sm" variant="outline" onClick={generate}>
@@ -304,43 +298,37 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							</Button>
 						</div>
 					) : (
-						<span className="text-sm text-muted-foreground">
-							It adds Dokploy's public SSH key and tells Dokploy where the
-							server is. Dokploy then installs Docker for you and shows the
-							progress here. It works once and expires in 1 hour.
-						</span>
+						<span className="text-xs text-v2-faint">Expires in 1 hour.</span>
 					)}
 				</div>
 			)}
 
 			{isWaiting && !failure && (
 				<div
-					className="flex items-center gap-3 rounded-xl border p-5 text-sm"
+					className="flex items-center gap-2.5 rounded-lg border border-v2-line px-3.5 py-3 text-[13px]"
 					aria-live="polite"
 				>
-					<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-					<div className="flex flex-col">
-						<span className="font-medium">Waiting for your server…</span>
-						<span className="text-muted-foreground">
-							This page updates by itself when the command runs.
-						</span>
-					</div>
+					<span className="relative flex size-2 shrink-0">
+						<span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400/60" />
+						<span className="relative inline-flex size-2 rounded-full bg-amber-400" />
+					</span>
+					<span className="text-v2-text">Waiting for your server…</span>
 				</div>
 			)}
 
 			{showSteps && (
 				<div
-					className="flex flex-col overflow-hidden rounded-xl border"
+					className="flex flex-col overflow-hidden rounded-lg border border-v2-line"
 					aria-live="polite"
 				>
-					<div className="flex items-center gap-2 border-b bg-muted/30 px-5 py-3">
+					<div className="flex items-center gap-2 border-b border-v2-line px-3.5 py-2.5">
 						<span
 							className={cn(
 								"size-2 shrink-0 rounded-full",
-								failure ? "bg-destructive" : "animate-pulse bg-amber-400",
+								failure ? "bg-red-500" : "animate-pulse bg-amber-400",
 							)}
 						/>
-						<span className="font-mono-v2 text-xs text-muted-foreground">
+						<span className="text-xs text-v2-muted">
 							{failure
 								? "Setup stopped"
 								: isInstalling
@@ -348,7 +336,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									: "Checking your server"}
 						</span>
 					</div>
-					<ul className="flex flex-col gap-3 p-5">
+					<ul className="flex flex-col gap-2.5 px-3.5 py-3">
 						{CONNECT_STEPS.map((label, index) => {
 							const bad = index === failure?.step;
 							const done = failure ? index < failure.step : index < activeStep;
@@ -357,24 +345,22 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								<li
 									key={label}
 									className={cn(
-										"flex items-center gap-2.5 text-sm",
-										!done && !active && !bad && "text-muted-foreground",
+										"flex items-center gap-2.5 text-[13px]",
+										!done && !active && !bad && "text-v2-faint",
 									)}
 								>
 									{bad ? (
-										<XCircle className="size-4 shrink-0 text-destructive" />
+										<XCircle className="size-4 shrink-0 text-red-500" />
 									) : done ? (
-										<CheckCircle2 className="size-4 shrink-0 text-green-600 dark:text-green-500" />
+										<CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
 									) : active ? (
-										<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+										<Loader2 className="size-4 shrink-0 animate-spin text-v2-muted" />
 									) : (
-										<CircleIcon className="size-4 shrink-0 text-muted-foreground/40" />
+										<CircleIcon className="size-4 shrink-0 text-v2-line-2" />
 									)}
 									<span>{label}</span>
 									{active && index === SETUP_STEP && (
-										<span className="text-xs text-muted-foreground">
-											This takes a few minutes
-										</span>
+										<span className="text-xs text-v2-faint">~3 min</span>
 									)}
 								</li>
 							);
@@ -384,7 +370,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 						<pre
 							ref={logRef}
 							aria-label="Setup log"
-							className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t bg-zinc-950 px-5 py-4 font-mono-v2 text-xs leading-relaxed text-zinc-300"
+							className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-v2-line bg-v2-bg px-3.5 py-3 font-mono-v2 text-[11px] leading-relaxed text-v2-muted"
 						>
 							{setupLog}
 						</pre>
@@ -392,17 +378,15 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					{failure && (
 						<div
 							role="alert"
-							className="flex flex-col gap-3 border-t bg-destructive/5 p-5"
+							className="flex flex-col gap-2 border-t border-v2-line bg-red-500/[0.06] px-3.5 py-3"
 						>
-							<span className="font-medium">{failure.title}</span>
-							<span className="text-sm text-muted-foreground">
-								{failure.body}
-							</span>
-							<ol className="flex flex-col gap-2 text-sm">
+							<span className="text-[13px] font-medium">{failure.title}</span>
+							<span className="text-xs text-v2-muted">{failure.body}</span>
+							<ol className="flex flex-col gap-1.5 text-[13px]">
 								{failure.fix.map((step, index) => (
-									<li key={step} className="flex gap-4">
-										<span className="w-5 shrink-0 pt-0.5 font-mono-v2 text-xs text-muted-foreground">
-											{String(index + 1).padStart(2, "0")}
+									<li key={step} className="flex gap-2.5">
+										<span className="w-4 shrink-0 text-xs text-v2-faint tabular-nums">
+											{index + 1}.
 										</span>
 										{step}
 									</li>
@@ -410,15 +394,16 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							</ol>
 							{failKind === "setup" ? (
 								<Button
+									size="sm"
 									className="mt-1 w-fit"
 									onClick={() => setPhase("installing")}
 								>
 									I fixed it, check again
 								</Button>
 							) : (
-								<span className="mt-1 text-xs text-muted-foreground">
-									This page updates by itself when the command runs again. We've
-									emailed you these steps too.
+								<span className="text-xs text-v2-faint">
+									This page updates when the command runs again. We've emailed
+									you these steps too.
 								</span>
 							)}
 						</div>

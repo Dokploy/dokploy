@@ -37,21 +37,21 @@ export const OtherOrganizations = () => {
 	};
 
 	return (
-		<div className="flex flex-col gap-3 border-t pt-6">
-			<p className="text-sm text-muted-foreground">
-				Or continue in another organization:
-			</p>
-			<ul className="flex flex-col gap-2">
+		<div className="flex flex-col gap-2.5 border-t border-v2-line pt-5">
+			<span className="text-xs font-medium text-v2-muted">
+				Other organizations
+			</span>
+			<ul className="flex flex-col divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line">
 				{invitations?.map((invitation) => (
 					<li
 						key={invitation.id}
-						className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3"
+						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
 						<div className="flex flex-col">
-							<span className="text-sm font-medium">
+							<span className="text-sm font-medium text-v2-text">
 								{invitation.organization?.name}
 							</span>
-							<span className="text-xs text-muted-foreground">
+							<span className="text-xs text-v2-muted">
 								Invitation · {invitation.role}
 							</span>
 						</div>
@@ -68,9 +68,9 @@ export const OtherOrganizations = () => {
 				{others.map((org) => (
 					<li
 						key={org.id}
-						className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3"
+						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
-						<span className="text-sm font-medium">{org.name}</span>
+						<span className="text-sm font-medium text-v2-text">{org.name}</span>
 						<Button
 							size="sm"
 							variant="outline"

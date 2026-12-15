@@ -224,7 +224,6 @@ export const WelcomeSubscription = () => {
 						welcome: () => <WelcomeIntro onNext={goToNextVisible} />,
 						project: () => (
 							<ProjectStep
-								plainTitle
 								onNext={(project) => {
 									setProjectId(project.projectId);
 									setEnvironmentId(project.environmentId);
@@ -235,7 +234,6 @@ export const WelcomeSubscription = () => {
 						server: () => <ServerStep plainTitle onNext={goToNextVisible} />,
 						deploy: () => (
 							<DeployStep
-								plainTitle
 								environmentId={resolvedEnvironmentId}
 								onNext={goToNextVisible}
 							/>

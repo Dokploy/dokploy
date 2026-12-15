@@ -1,31 +1,33 @@
-import { ScreenHeading } from "./screen-heading";
-import { ServerPathCards } from "./server-path-cards";
+import { ChevronRightIcon, ServerCogIcon, ServerIcon } from "lucide-react";
+import { OptionRow, OptionRows, ScreenHeading } from "./screen-heading";
 
 interface Props {
 	onHaveServer: () => void;
 	onNeedServer: () => void;
-	onSkip: () => void;
 }
 
-export const PathScreen = ({ onHaveServer, onNeedServer, onSkip }: Props) => (
-	<section className="flex flex-col gap-8">
-		<ScreenHeading
-			eyebrow="Infrastructure"
-			title="Where should Dokploy deploy your apps?"
-		>
-			Dokploy runs your apps on a server you own. Pick what fits you.
-		</ScreenHeading>
-		<ServerPathCards onHaveServer={onHaveServer} onNeedServer={onNeedServer} />
-		<p className="text-[13px] text-v2-muted">
-			Not ready yet?{" "}
-			<button
-				type="button"
-				onClick={onSkip}
-				className="text-v2-text underline-offset-4 hover:underline"
-			>
-				Look around first
-			</button>
-			. Nothing can be deployed until a server is connected.
-		</p>
+const chevron = (
+	<ChevronRightIcon className="size-4 shrink-0 text-v2-faint transition-transform group-hover:translate-x-0.5 group-hover:text-v2-muted" />
+);
+
+export const PathScreen = ({ onHaveServer, onNeedServer }: Props) => (
+	<section className="flex flex-col gap-5">
+		<ScreenHeading title="Where will your apps run?" />
+		<OptionRows>
+			<OptionRow
+				icon={<ServerIcon className="size-4" />}
+				title="I have a server"
+				description="~2 min"
+				trailing={chevron}
+				onClick={onHaveServer}
+			/>
+			<OptionRow
+				icon={<ServerCogIcon className="size-4" />}
+				title="I need a server"
+				description="~5 min"
+				trailing={chevron}
+				onClick={onNeedServer}
+			/>
+		</OptionRows>
 	</section>
 );

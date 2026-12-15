@@ -106,6 +106,7 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 			currentIndex={STEP_INDEX[screen]}
 			onSkip={screen === "plan" || screen === "cloud" ? undefined : skip}
 			skipLabel={screen === "deploy" ? "Skip for now" : "Look around first"}
+			wide={screen === "plan"}
 		>
 			{screen === "path" && (
 				<PathScreen
@@ -117,7 +118,6 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 						trackOnboarding("onboarding_path_chosen", { path: "need" });
 						setScreen("provider");
 					}}
-					onSkip={skip}
 				/>
 			)}
 			{screen === "plan" && <PlanScreen />}

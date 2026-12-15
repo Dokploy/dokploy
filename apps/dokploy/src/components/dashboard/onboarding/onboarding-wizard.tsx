@@ -131,17 +131,14 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 					<DialogHeader>
 						<DialogTitle>Skip onboarding?</DialogTitle>
 						<DialogDescription>
-							If this is your first time using Dokploy, we recommend going
-							through these steps – it only takes a couple of minutes and gives
-							you a feel for how projects, servers, and deployments fit
-							together.
+							It only takes a couple of minutes.
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setSkipAllOpen(false)}>
-							Continue setup
+							Keep going
 						</Button>
-						<Button onClick={handleSkipAll}>Skip anyway</Button>
+						<Button onClick={handleSkipAll}>Skip</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
