@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -121,12 +119,10 @@ export const HandleSecurity = ({
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Security</DialogTitle>
-					<DialogDescription>
-						{securityId ? "Update" : "Add"} security to your application
-					</DialogDescription>
+					<DialogTitle>
+						{securityId ? "Edit basic auth user" : "Add basic auth user"}
+					</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
 				<Form {...form}>
 					<form
@@ -134,7 +130,7 @@ export const HandleSecurity = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="flex flex-col gap-4">
+						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField
 								control={form.control}
 								name="username"
@@ -142,7 +138,7 @@ export const HandleSecurity = ({
 									<FormItem>
 										<FormLabel>Username</FormLabel>
 										<FormControl>
-											<Input placeholder="test1" {...field} />
+											<Input placeholder="admin" {...field} />
 										</FormControl>
 
 										<FormMessage />
@@ -156,7 +152,11 @@ export const HandleSecurity = ({
 									<FormItem>
 										<FormLabel>Password</FormLabel>
 										<FormControl>
-											<Input placeholder="test" type="password" {...field} />
+											<Input
+												placeholder="••••••••"
+												type="password"
+												{...field}
+											/>
 										</FormControl>
 
 										<FormMessage />
@@ -166,13 +166,26 @@ export const HandleSecurity = ({
 						</div>
 					</form>
 
+					{isError && (
+						<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+							{error?.message}
+						</p>
+					)}
+
 					<DialogFooter>
+						<Button
+							variant="ghost"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isPending}
 							form="hook-form-add-security"
 							type="submit"
 						>
-							{securityId ? "Update" : "Create"}
+							{securityId ? "Save" : "Add user"}
 						</Button>
 					</DialogFooter>
 				</Form>

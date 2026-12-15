@@ -160,7 +160,11 @@ export const Canvas = ({
 							backgroundPosition: `${view.x}px ${view.y}px`,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
-						onKeyDown={(e) => e.key === "Escape" && onOpen(undefined)}
+						onKeyDown={(e) =>
+							e.key === "Escape" &&
+							e.currentTarget.contains(e.target as Node) &&
+							onOpen(undefined)
+						}
 					>
 						<div
 							className="pointer-events-none absolute top-0 left-0 origin-top-left"

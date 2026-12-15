@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -18,24 +16,14 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "~/components/ui/select";
-import { Separator } from "~/components/ui/separator";
-import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
+import { SwitchRow } from "../../schedules/schedule-fields";
 
 const AddRedirectSchema = z.object({
 	regex: z.string().min(1, "Regex required"),
@@ -185,30 +173,28 @@ export const HandleRedirect = ({
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Redirects</DialogTitle>
-					<DialogDescription>
-						Redirects are used to redirect requests to another url.
-					</DialogDescription>
+					<DialogTitle>
+						{redirectId ? "Edit redirect" : "Add redirect"}
+					</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
-				<div className="md:col-span-2">
-					<Label>Presets</Label>
-					<Select onValueChange={onPresetSelect} value={presetSelected}>
-						<SelectTrigger>
-							<SelectValue placeholder="No preset selected" />
-						</SelectTrigger>
-						<SelectContent>
-							{redirectPresets.map((preset) => (
-								<SelectItem key={preset.label} value={preset.id}>
-									{preset.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+				<div className="flex flex-wrap items-center gap-2">
+					<span className="text-xs text-v2-muted">Presets</span>
+					{redirectPresets.map((preset) => (
+						<button
+							key={preset.id}
+							type="button"
+							onClick={() => onPresetSelect(preset.id)}
+							className={
+								presetSelected === preset.id
+									? "h-7 rounded-md bg-foreground/10 px-2.5 text-xs font-medium text-v2-text ring-1 ring-v2-border-strong"
+									: "h-7 rounded-md border border-v2-line-2 px-2.5 text-xs text-v2-muted hover:bg-foreground/5 hover:text-v2-text"
+							}
+						>
+							{preset.label}
+						</button>
+					))}
 				</div>
-
-				<Separator />
 
 				<Form {...form}>
 					<form
@@ -250,33 +236,39 @@ export const HandleRedirect = ({
 								control={form.control}
 								name="permanent"
 								render={({ field }) => (
-									<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
-										<div className="space-y-0.5">
-											<FormLabel>Permanent</FormLabel>
-											<FormDescription>
-												Set the permanent option to true to apply a permanent
-												redirection.
-											</FormDescription>
-										</div>
-										<FormControl>
-											<Switch
-												checked={field.value}
-												onCheckedChange={field.onChange}
-											/>
-										</FormControl>
-									</FormItem>
+									<div className="rounded-lg border border-v2-line-2">
+										<SwitchRow
+											title="Permanent"
+											description="301 instead of 302"
+											checked={!!field.value}
+											onCheckedChange={field.onChange}
+										/>
+									</div>
 								)}
 							/>
 						</div>
 					</form>
 
+					{isError && (
+						<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+							{error?.message}
+						</p>
+					)}
+
 					<DialogFooter>
+						<Button
+							variant="ghost"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isPending}
 							form="hook-form-add-redirect"
 							type="submit"
 						>
-							{redirectId ? "Update" : "Create"}
+							{redirectId ? "Save" : "Add redirect"}
 						</Button>
 					</DialogFooter>
 				</Form>

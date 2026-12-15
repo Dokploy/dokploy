@@ -76,7 +76,12 @@ export const ServicePanel = ({
 	return (
 		<aside
 			aria-label="Service details"
-			onKeyDown={(e) => e.key === "Escape" && !isDrawerStacked() && close()}
+			onKeyDown={(e) => {
+				// Dialogs and menus are portaled, so their Escape still bubbles here through the React tree.
+				if (e.key !== "Escape" || isDrawerStacked()) return;
+				if (!e.currentTarget.contains(e.target as Node)) return;
+				close();
+			}}
 			className={cn(
 				"v2-stackable absolute inset-y-0 right-0 z-20 flex w-[clamp(680px,66vw,1120px)] flex-col border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
 				closing
