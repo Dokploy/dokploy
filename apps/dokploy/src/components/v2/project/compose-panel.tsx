@@ -192,7 +192,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					id: "patches",
 					settings: true,
 					label: "Patches",
-					hidden: data?.sourceType === "raw",
+					hidden: !data || data.sourceType === "raw",
 					content: <ShowPatches id={composeId} type="compose" />,
 				},
 				{

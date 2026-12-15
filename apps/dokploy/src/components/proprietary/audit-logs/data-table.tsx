@@ -259,7 +259,7 @@ export function DataTable({
 									range?.to ? { ...range, to: endOfDay(range.to) } : range,
 								)
 							}
-							numberOfMonths={2}
+							numberOfMonths={window.innerWidth < 640 ? 1 : 2}
 							autoFocus
 						/>
 					</PopoverContent>

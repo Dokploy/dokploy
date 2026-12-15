@@ -46,7 +46,7 @@ export const CreateFileDialog = ({
 					variant="ghost"
 					size="icon"
 					type="button"
-					className={`h-6 w-6 ${alwaysVisible ? "" : "opacity-0 group-hover:opacity-100"}`}
+					className={`h-6 w-6 ${alwaysVisible ? "" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"}`}
 					title="Create file"
 				>
 					<FilePlus className="h-3 w-3" />

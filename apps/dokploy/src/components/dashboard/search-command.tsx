@@ -6,6 +6,7 @@ import {
 	Database,
 	FolderIcon,
 	GlobeIcon,
+	RocketIcon,
 	ServerIcon,
 	SettingsIcon,
 } from "lucide-react";
@@ -210,6 +211,14 @@ export const SearchCommand = () => {
 						<FolderIcon className="size-4 shrink-0 text-v2-muted" />
 						Projects
 					</CommandItem>
+					{permissions?.deployment.read && (
+						<CommandItem
+							onSelect={() => go(() => navigate({ to: "/deployments" }))}
+						>
+							<RocketIcon className="size-4 shrink-0 text-v2-muted" />
+							Deployments
+						</CommandItem>
+					)}
 					{(permissions?.docker.read ||
 						permissions?.traefikFiles.read ||
 						permissions?.server.read ||

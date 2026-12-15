@@ -199,7 +199,7 @@ function FieldList({
 			{fields.map((field) => (
 				<div
 					key={field.label}
-					className="grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-3 border-b border-v2-line px-4 py-2.5 last:border-b-0"
+					className="grid grid-cols-[80px_minmax(0,1fr)_auto] items-center gap-3 border-b border-v2-line px-3 py-2.5 last:border-b-0 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:px-4"
 				>
 					<span className="text-xs text-v2-muted">{field.label}</span>
 					<span className="truncate font-mono text-[13px]">{show(field)}</span>

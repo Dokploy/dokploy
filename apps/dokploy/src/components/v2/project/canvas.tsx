@@ -33,9 +33,9 @@ type Point = { x: number; y: number };
 const COLUMNS = 4;
 const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
 
-const gridPosition = (index: number): Point => ({
-	x: (index % COLUMNS) * 260,
-	y: Math.floor(index / COLUMNS) * 170,
+const gridPosition = (index: number, columns: number): Point => ({
+	x: (index % columns) * 260,
+	y: Math.floor(index / columns) * 170,
 });
 
 const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
@@ -57,6 +57,11 @@ export const Canvas = ({
 	const storageKey = `v2-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
+	const pinching = useRef(false);
+	const columns = Math.min(
+		COLUMNS,
+		Math.max(1, Math.floor((window.innerWidth - INITIAL_VIEW.x) / 260)),
+	);
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
 	const [panning, setPanning] = useState(false);
@@ -93,8 +98,54 @@ export const Canvas = ({
 				setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
 			}
 		};
+		let pinch: { distance: number; x: number; y: number } | null = null;
+		const measure = (e: TouchEvent) => {
+			const a = e.touches[0];
+			const b = e.touches[1];
+			if (e.touches.length !== 2 || !a || !b) return null;
+			const rect = viewport.getBoundingClientRect();
+			return {
+				distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+				x: (a.clientX + b.clientX) / 2 - rect.left,
+				y: (a.clientY + b.clientY) / 2 - rect.top,
+			};
+		};
+		const onTouchStart = (e: TouchEvent) => {
+			pinch = measure(e);
+			if (pinch) pinching.current = true;
+		};
+		const onTouchMove = (e: TouchEvent) => {
+			const prev = pinch;
+			const next = measure(e);
+			if (!prev || !next) return;
+			e.preventDefault();
+			pinch = next;
+			setView((v) => {
+				const zoom = clampZoom(v.zoom * (next.distance / prev.distance));
+				const ratio = zoom / v.zoom;
+				return {
+					zoom,
+					x: next.x - (prev.x - v.x) * ratio,
+					y: next.y - (prev.y - v.y) * ratio,
+				};
+			});
+		};
+		const onTouchEnd = (e: TouchEvent) => {
+			if (e.touches.length < 2) pinch = null;
+			if (e.touches.length === 0) pinching.current = false;
+		};
 		viewport.addEventListener("wheel", onWheel, { passive: false });
-		return () => viewport.removeEventListener("wheel", onWheel);
+		viewport.addEventListener("touchstart", onTouchStart);
+		viewport.addEventListener("touchmove", onTouchMove, { passive: false });
+		viewport.addEventListener("touchend", onTouchEnd);
+		viewport.addEventListener("touchcancel", onTouchEnd);
+		return () => {
+			viewport.removeEventListener("wheel", onWheel);
+			viewport.removeEventListener("touchstart", onTouchStart);
+			viewport.removeEventListener("touchmove", onTouchMove);
+			viewport.removeEventListener("touchend", onTouchEnd);
+			viewport.removeEventListener("touchcancel", onTouchEnd);
+		};
 	}, [services.length]);
 
 	useEffect(() => {
@@ -128,7 +179,7 @@ export const Canvas = ({
 	}, [selectedId]);
 
 	const positionOf = (id: string, index: number) =>
-		positions[id] ?? gridPosition(index);
+		positions[id] ?? gridPosition(index, columns);
 
 	const startDrag = (e: React.PointerEvent, id?: string, origin?: Point) => {
 		if (e.button !== 0) return;
@@ -139,6 +190,10 @@ export const Canvas = ({
 		drag.current = current;
 
 		const onMove = (event: PointerEvent) => {
+			if (pinching.current) {
+				current.moved = true;
+				return;
+			}
 			const dx = event.clientX - start.x;
 			const dy = event.clientY - start.y;
 			if (!current.moved && Math.hypot(dx, dy) < 4) return;
@@ -175,6 +230,30 @@ export const Canvas = ({
 			const zoom = clampZoom(v.zoom * factor);
 			const ratio = zoom / v.zoom;
 			return { zoom, x: cx - (cx - v.x) * ratio, y: cy - (cy - v.y) * ratio };
+		});
+	};
+
+	const fitView = () => {
+		const rect = viewportRef.current?.getBoundingClientRect();
+		if (!rect) return;
+		const points = services.map((service, index) =>
+			positionOf(service.id, index),
+		);
+		const minX = Math.min(...points.map((p) => p.x));
+		const minY = Math.min(...points.map((p) => p.y));
+		const width = Math.max(...points.map((p) => p.x)) + 220 - minX;
+		const height = Math.max(...points.map((p) => p.y)) + 140 - minY;
+		const zoom = clampZoom(
+			Math.min(
+				1,
+				(rect.width - INITIAL_VIEW.x * 2) / width,
+				(rect.height - INITIAL_VIEW.y * 2) / height,
+			),
+		);
+		setView({
+			zoom,
+			x: INITIAL_VIEW.x - minX * zoom,
+			y: INITIAL_VIEW.y - minY * zoom,
 		});
 	};
 
@@ -233,10 +312,11 @@ export const Canvas = ({
 							{services.map((service, index) => {
 								const position = positionOf(service.id, index);
 								return (
+									// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
 									<div
 										key={service.id}
 										data-node-id={service.id}
-										className="pointer-events-auto absolute cursor-default"
+										className="pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
 										style={{ left: position.x, top: position.y }}
 										onPointerDown={(e) => {
 											e.stopPropagation();
@@ -304,8 +384,8 @@ export const Canvas = ({
 						</button>
 						<button
 							type="button"
-							aria-label="Reset view"
-							onClick={() => setView(INITIAL_VIEW)}
+							aria-label="Fit to view"
+							onClick={fitView}
 							className="flex size-8 items-center justify-center border-l border-v2-border text-v2-muted hover:bg-v2-hover hover:text-v2-text"
 						>
 							<Maximize2Icon className="size-3.5" />

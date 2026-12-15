@@ -1544,7 +1544,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 								control={control}
 								name="type"
 								render={({ field }) => (
-									<div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
+									<div className="grid grid-cols-2 gap-1 min-[480px]:grid-cols-3 sm:grid-cols-4">
 										{Object.entries(notificationsMap).map(
 											([key, { icon: Icon, label }]) => (
 												<button

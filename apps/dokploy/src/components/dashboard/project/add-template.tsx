@@ -377,7 +377,9 @@ const TemplateCard = memo(
 				onClick={() => onToggleBookmark(template.id)}
 				className={cn(
 					"absolute top-2.5 right-2.5 rounded p-1 text-v2-muted transition-opacity hover:text-v2-text",
-					bookmarked ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+					bookmarked
+						? "opacity-100"
+						: "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100",
 				)}
 			>
 				<Bookmark

@@ -399,7 +399,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 														value={field.value || ""}
 													>
 														<FormControl>
-															<SelectTrigger>
+															<SelectTrigger className="min-w-0">
 																<SelectValue placeholder="Select a service name" />
 															</SelectTrigger>
 														</FormControl>
@@ -413,9 +413,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 																	{service}
 																</SelectItem>
 															))}
-															<SelectItem value="none" disabled>
-																Empty
-															</SelectItem>
+															{!services?.length && (
+																<SelectItem value="none" disabled>
+																	Empty
+																</SelectItem>
+															)}
 														</SelectContent>
 													</Select>
 												)}

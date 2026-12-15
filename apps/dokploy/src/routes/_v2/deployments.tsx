@@ -47,7 +47,7 @@ function DeploymentsPage() {
 					Deployments
 				</h1>
 			</div>
-			{!canRead ? (
+			{!permissions ? null : !canRead ? (
 				<p className="text-sm text-v2-muted">
 					Your role can't see deployments.
 				</p>
@@ -84,9 +84,11 @@ function DeploymentsPage() {
 						<DeploymentsTable
 							deployments={filtered}
 							empty={
-								deployments?.length
-									? "No deployments match."
-									: "No deployments yet."
+								!deployments
+									? "Loading deployments…"
+									: deployments.length
+										? "No deployments match."
+										: "No deployments yet."
 							}
 						/>
 					)}

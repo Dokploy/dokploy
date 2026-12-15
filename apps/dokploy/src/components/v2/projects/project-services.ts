@@ -23,10 +23,9 @@ export const getProjectServices = (project: Project) =>
 		...env.libsql.map((s) => toService(s.libsqlId, s)),
 	]);
 
-// For owners and admins project.all omits database statuses.
 const toService = (
 	id: string,
-	service: { name: string; applicationStatus?: Status },
+	service: { name: string; applicationStatus: Status },
 ) => ({ id, name: service.name, status: service.applicationStatus });
 
 export const getHealth = (services: { status?: Status }[]): Status => {

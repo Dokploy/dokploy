@@ -264,7 +264,10 @@ export const StackedPanel = ({
 	const ref = useRef<HTMLElement>(null);
 
 	useEffect(() => {
+		const opener = document.activeElement as HTMLElement | null;
 		ref.current?.focus({ preventScroll: true });
+		// Focus would fall to body on unmount, where the panel underneath never receives Escape.
+		return () => opener?.focus({ preventScroll: true });
 	}, []);
 
 	useLayoutEffect(() => {

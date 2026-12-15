@@ -64,6 +64,7 @@ interface Props {
 	databaseType?: DatabaseType;
 	serverId?: string | null;
 	backupType?: "database" | "compose";
+	defaultDatabase?: string;
 	trigger?: React.ReactNode;
 }
 
@@ -197,6 +198,7 @@ export const RestoreBackup = ({
 	databaseType,
 	serverId,
 	backupType = "database",
+	defaultDatabase,
 	trigger,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
@@ -216,7 +218,7 @@ export const RestoreBackup = ({
 					? "dokploy"
 					: databaseType === "libsql"
 						? "iku.db"
-						: "",
+						: (defaultDatabase ?? ""),
 			databaseType:
 				backupType === "compose" ? ("postgres" as DatabaseType) : databaseType,
 			backupType: backupType,

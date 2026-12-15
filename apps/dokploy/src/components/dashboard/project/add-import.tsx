@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
 import { Button } from "~/components/ui/button";
@@ -363,17 +362,11 @@ export const AddImport = ({
 				open={previewOpen}
 				onOpenChange={(open) => !open && handleCancelPreview()}
 			>
-				<DialogContent className="max-w-[60vw]">
+				<DialogContent className="sm:max-w-2xl">
 					<DialogHeader>
-						<DialogTitle className="text-2xl font-bold">
-							Template Information
-						</DialogTitle>
-						<DialogDescription className="space-y-2">
-							<p>Review the template information before importing</p>
-							<AlertBlock type="warning">
-								Warning: This will remove all existing environment variables,
-								mounts, and domains from this service.
-							</AlertBlock>
+						<DialogTitle>Review import</DialogTitle>
+						<DialogDescription>
+							Review what will be created before importing.
 						</DialogDescription>
 					</DialogHeader>
 

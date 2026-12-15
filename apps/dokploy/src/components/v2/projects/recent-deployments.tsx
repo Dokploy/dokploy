@@ -73,7 +73,7 @@ export const DeploymentsTable = ({
 							key={deployment.deploymentId}
 							className="transition-colors hover:bg-v2-row"
 						>
-							<td className={TD}>
+							<td className={`${TD} whitespace-nowrap`}>
 								{project ? (
 									<Link
 										to="/project/$projectId"

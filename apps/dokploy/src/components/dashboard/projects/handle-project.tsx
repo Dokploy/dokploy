@@ -237,6 +237,7 @@ export const HandleProject = ({ projectId }: Props) => {
 					<DialogFooter>
 						<Button
 							isLoading={form.formState.isSubmitting}
+							disabled={!!projectId && !data}
 							form="hook-form-add-project"
 							type="submit"
 						>

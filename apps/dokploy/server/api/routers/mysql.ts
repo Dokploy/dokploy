@@ -455,7 +455,7 @@ export const mysqlRouter = createTRPCRouter({
 				"root",
 				`-p${databaseRootPassword}`,
 				"-e",
-				`ALTER USER '${targetUser}'@'%' IDENTIFIED BY '${password}'; FLUSH PRIVILEGES;`,
+				`ALTER USER '${targetUser}'@'%' IDENTIFIED BY '${password}';${type === "root" ? ` ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED BY '${password}';` : ""} FLUSH PRIVILEGES;`,
 			])}`;
 
 			await db.transaction(async (tx) => {

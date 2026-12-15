@@ -143,7 +143,9 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 				formData.previewRequireCollaboratorPermissions,
 		})
 			.then(() => {
-				toast.success("Preview Deployments settings updated");
+				toast.success("Preview deployments settings updated");
+				refetch();
+				setIsOpen(false);
 			})
 			.catch((error) => {
 				toast.error(error.message);

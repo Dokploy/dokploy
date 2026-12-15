@@ -54,9 +54,11 @@ export const ProjectsStats = ({ rows }: Props) => {
 						</>
 					}
 					hint={
-						activeServers === servers.length
-							? "All active"
-							: `${servers.length - activeServers} inactive`
+						servers.length === 0
+							? "No remote servers"
+							: activeServers === servers.length
+								? "All active"
+								: `${servers.length - activeServers} inactive`
 					}
 				/>
 			)}

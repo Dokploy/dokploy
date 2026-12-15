@@ -162,10 +162,10 @@ export function Row({
 	dimmed?: boolean;
 }) {
 	return (
-		<div className="flex items-center gap-3 border-b border-v2-line px-4 py-3 transition-colors last:border-b-0 hover:bg-v2-row">
+		<div className="flex flex-wrap items-center gap-3 border-b border-v2-line px-4 py-3 transition-colors last:border-b-0 hover:bg-v2-row">
 			<div
 				className={cn(
-					"flex min-w-0 flex-1 flex-col gap-0.5",
+					"flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
 					dimmed && "opacity-50",
 				)}
 			>
@@ -174,9 +174,13 @@ export function Row({
 				</div>
 				{meta && <div className="truncate text-xs text-v2-muted">{meta}</div>}
 			</div>
-			{status}
-			{actions && (
-				<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+			{(status || actions) && (
+				<div className="flex shrink-0 items-center gap-3">
+					{status}
+					{actions && (
+						<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+					)}
+				</div>
 			)}
 		</div>
 	);

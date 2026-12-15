@@ -104,7 +104,9 @@ export const Stat = ({
 }) => (
 	<div className="space-y-1.5">
 		<p className="text-xs text-muted-foreground">{label}</p>
-		<p className="truncate text-sm font-semibold">{value}</p>
+		<p className="truncate text-sm font-semibold" title={value}>
+			{value}
+		</p>
 		{percent !== undefined && <Progress value={percent} className="h-1.5" />}
 	</div>
 );
