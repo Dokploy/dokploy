@@ -24,6 +24,7 @@ import {
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
+import { DeleteServiceDialog } from "./delete-service";
 import type { CanvasService } from "./services";
 
 interface Props {
@@ -91,13 +92,17 @@ export const ServiceActions = ({
 		action: () => Promise<unknown> | undefined;
 	} | null>(null);
 
-	if (!permissions?.deployment.create) {
+	const [deleting, setDeleting] = useState(false);
+	const canDeploy = !!permissions?.deployment.create;
+	const canDelete = !!permissions?.service.delete;
+
+	if (!canDeploy && !canDelete) {
 		return null;
 	}
 
 	return (
 		<>
-			{appName && (
+			{canDeploy && appName && (
 				<DockerTerminalModal
 					appName={appName}
 					serverId={serverId ?? ""}
@@ -126,7 +131,7 @@ export const ServiceActions = ({
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-44">
-					{redeploy && (
+					{canDeploy && redeploy && (
 						<DropdownMenuItem
 							onSelect={() =>
 								setConfirm({
@@ -140,7 +145,7 @@ export const ServiceActions = ({
 							Redeploy
 						</DropdownMenuItem>
 					)}
-					{reload && (
+					{canDeploy && reload && (
 						<DropdownMenuItem
 							onSelect={() =>
 								setConfirm({
@@ -153,31 +158,51 @@ export const ServiceActions = ({
 							Reload
 						</DropdownMenuItem>
 					)}
-					<DropdownMenuItem
-						onSelect={() =>
-							run("Start", () => runServiceAction("start", service))
-						}
-					>
-						Start
-					</DropdownMenuItem>
-					<DropdownMenuSeparator />
-					<DropdownMenuItem
-						className="text-red-500 focus:text-red-500"
-						onSelect={() =>
-							setConfirm({
-								label: "Stop",
-								description:
-									"The service will stop serving traffic until it is started again.",
-								destructive: true,
-								action: () => runServiceAction("stop", service),
-							})
-						}
-					>
-						Stop
-					</DropdownMenuItem>
+					{canDeploy && (
+						<>
+							<DropdownMenuItem
+								onSelect={() =>
+									run("Start", () => runServiceAction("start", service))
+								}
+							>
+								Start
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								className="text-red-500 focus:text-red-500"
+								onSelect={() =>
+									setConfirm({
+										label: "Stop",
+										description:
+											"The service will stop serving traffic until it is started again.",
+										destructive: true,
+										action: () => runServiceAction("stop", service),
+									})
+								}
+							>
+								Stop
+							</DropdownMenuItem>
+						</>
+					)}
+					{canDelete && (
+						<>
+							{canDeploy && <DropdownMenuSeparator />}
+							<DropdownMenuItem
+								className="text-red-500 focus:text-red-500"
+								onSelect={() => setDeleting(true)}
+							>
+								Delete service
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{isDatabaseType(service.type) ? (
+			<DeleteServiceDialog
+				service={service}
+				open={deleting}
+				onOpenChange={setDeleting}
+			/>
+			{!canDeploy ? null : isDatabaseType(service.type) ? (
 				<DatabaseDeploy
 					id={service.id}
 					type={service.type}
