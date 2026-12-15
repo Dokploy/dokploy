@@ -9,12 +9,8 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
-import { Stat } from "../server/show-server-monitoring";
 import { SetupAgentNotice } from "../setup-agent-notice";
-import { ContainerBlockChart } from "./container-block-chart";
-import { ContainerCPUChart } from "./container-cpu-chart";
-import { ContainerMemoryChart } from "./container-memory-chart";
-import { ContainerNetworkChart } from "./container-network-chart";
+import { MetricChart } from "./metric-chart";
 
 const RANGES = {
 	"1h": "Last hour",
@@ -37,6 +33,12 @@ const RANGE_MS: Record<Range, number> = {
 const MB = 1024 ** 2;
 
 const toFixed = (value: number) => Number(value.toFixed(2));
+
+const formatMB = (mb: number) =>
+	mb >= 1024 ? `${toFixed(mb / 1024)} GB` : `${toFixed(mb)} MB`;
+
+const formatKBs = (kb: number) =>
+	kb >= 1024 ? `${toFixed(kb / 1024)} MB/s` : `${toFixed(kb)} KB/s`;
 
 interface ContainerMetric {
 	timestamp: number;
@@ -154,7 +156,7 @@ export const ContainerMonitoring = ({
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="@container flex flex-col gap-3">
 			<div className="flex flex-wrap items-center gap-2">
 				{toolbar}
 				<Select value={range} onValueChange={(value: Range) => setRange(value)}>
@@ -178,31 +180,72 @@ export const ContainerMonitoring = ({
 					description="Data shows up about a minute after the agent starts reporting."
 				/>
 			) : (
-				<>
-					<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border p-4 md:grid-cols-4">
-						<Stat label="CPU" value={`${metrics.CPU}%`} percent={metrics.CPU} />
-						<Stat
-							label="Memory"
-							value={`${metrics.Memory.used} MB / ${metrics.Memory.total} MB`}
-							percent={metrics.Memory.percentage}
-						/>
-						<Stat
-							label="Network"
-							value={`↓ ${metrics.Network.input} KB/s · ↑ ${metrics.Network.output} KB/s`}
-						/>
-						<Stat
-							label="Block I/O"
-							value={`R ${metrics.BlockIO.read} KB/s · W ${metrics.BlockIO.write} KB/s`}
-						/>
-					</div>
-
-					<div className="grid gap-4 grid-cols-1 md:grid-cols-1 xl:grid-cols-2">
-						<ContainerCPUChart data={historicalData} domain={domain} />
-						<ContainerMemoryChart data={historicalData} domain={domain} />
-						<ContainerBlockChart data={historicalData} domain={domain} />
-						<ContainerNetworkChart data={historicalData} domain={domain} />
-					</div>
-				</>
+				<div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+					<MetricChart
+						title="CPU"
+						value={`${metrics.CPU}%`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							cpu: m.CPU,
+						}))}
+						series={[
+							{ key: "cpu", label: "CPU", color: "hsl(var(--chart-1))" },
+						]}
+						domain={domain}
+						format={(v) => `${toFixed(v)}%`}
+						max={100}
+					/>
+					<MetricChart
+						title="Memory"
+						value={formatMB(metrics.Memory.used)}
+						detail={
+							metrics.Memory.total
+								? `of ${formatMB(metrics.Memory.total)}`
+								: undefined
+						}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							memory: m.Memory.used,
+						}))}
+						series={[
+							{ key: "memory", label: "Memory", color: "hsl(var(--chart-1))" },
+						]}
+						domain={domain}
+						format={formatMB}
+					/>
+					<MetricChart
+						title="Network"
+						value={`↓ ${formatKBs(metrics.Network.input)}`}
+						detail={`↑ ${formatKBs(metrics.Network.output)}`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							rx: m.Network.input,
+							tx: m.Network.output,
+						}))}
+						series={[
+							{ key: "rx", label: "In", color: "hsl(var(--chart-1))" },
+							{ key: "tx", label: "Out", color: "hsl(var(--chart-2))" },
+						]}
+						domain={domain}
+						format={formatKBs}
+					/>
+					<MetricChart
+						title="Disk I/O"
+						value={`R ${formatKBs(metrics.BlockIO.read)}`}
+						detail={`W ${formatKBs(metrics.BlockIO.write)}`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							read: m.BlockIO.read,
+							write: m.BlockIO.write,
+						}))}
+						series={[
+							{ key: "read", label: "Read", color: "hsl(var(--chart-1))" },
+							{ key: "write", label: "Write", color: "hsl(var(--chart-2))" },
+						]}
+						domain={domain}
+						format={formatKBs}
+					/>
+				</div>
 			)}
 		</div>
 	);
