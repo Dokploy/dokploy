@@ -516,138 +516,131 @@ export const ShowBilling = () => {
 					useNewPricing &&
 					(data?.currentPlan === "hobby" || data?.currentPlan === "startup") &&
 					data?.subscriptions?.length > 0 && (
-						<div className="rounded-xl border border-border bg-primary/5 p-4 space-y-4 max-w-2xl">
-							<h3 className="text-lg font-medium">
-								Change plan or number of servers
-							</h3>
-							<p className="text-sm text-muted-foreground">
-								Your current plan:{" "}
-								<span className="font-medium text-foreground">
-									{data?.currentPlan === "startup" ? "Startup" : "Hobby"}
-								</span>
-								{" · "}
-								<span className="font-medium text-foreground">
+						<div className="flex max-w-2xl flex-col gap-4 rounded-lg border border-v2-line-2 p-4">
+							<div className="flex flex-col gap-0.5">
+								<span className="text-sm font-medium">Change plan</span>
+								<span className="text-xs text-v2-muted">
+									You're on{" "}
+									{data?.currentPlan === "startup" ? "Startup" : "Hobby"} ·{" "}
 									{admin?.user.serversQuantity ?? 0} server
 									{(admin?.user.serversQuantity ?? 0) !== 1 ? "s" : ""}
+									{data?.currentPriceAmount != null &&
+										` · $${data.currentPriceAmount.toFixed(2)}/${data?.isAnnualCurrent ? "yr" : "mo"}`}
+									. Stripe prorates any change.
 								</span>
-								{data?.currentPriceAmount != null && (
-									<>
-										{" · "}
-										<span className="font-medium text-foreground">
-											${data.currentPriceAmount.toFixed(2)}/
-											{data?.isAnnualCurrent ? "yr" : "mo"}
+							</div>
+							<div className="divide-y divide-v2-line rounded-md border border-v2-line">
+								<div className="flex items-center justify-between gap-4 px-3 py-2.5">
+									<span className="text-sm">Plan</span>
+									<Segmented
+										options={[
+											{ value: "hobby", label: "Hobby" },
+											{ value: "startup", label: "Startup" },
+										]}
+										value={upgradeTier}
+										onChange={(value) =>
+											setUpgradeTier(value as "hobby" | "startup")
+										}
+									/>
+								</div>
+								<div className="flex items-center justify-between gap-4 px-3 py-2.5">
+									<span className="text-sm">Billing</span>
+									<Segmented
+										options={[
+											{ value: "monthly", label: "Monthly" },
+											{ value: "annual", label: "Annual −20%" },
+										]}
+										value={updateFormAnnual ? "annual" : "monthly"}
+										onChange={(value) =>
+											setUpdateFormAnnual(value === "annual")
+										}
+									/>
+								</div>
+								{upgradeTier && (
+									<div className="flex items-center justify-between gap-4 px-3 py-2.5">
+										<span className="text-sm">
+											Servers
+											{upgradeTier === "startup" && (
+												<span className="ml-1.5 text-xs text-v2-muted">
+													min. {STARTUP_SERVERS_INCLUDED}
+												</span>
+											)}
 										</span>
-									</>
-								)}{" "}
-								({data?.isAnnualCurrent ? "annual" : "monthly"} billing).
-							</p>
-							<p className="text-sm text-muted-foreground">
-								Add more servers, switch between Hobby and Startup, or change to
-								annual billing (20% off). Stripe will prorate the change.
-							</p>
-
-							<span className="text-sm font-medium block">
-								Billing interval
-							</span>
-							<div className="flex gap-2 flex-wrap">
-								<Button
-									variant={!updateFormAnnual ? "default" : "outline"}
-									size="sm"
-									className="min-w-24"
-									onClick={() => setUpdateFormAnnual(false)}
-								>
-									Monthly
-								</Button>
-								<Button
-									variant={updateFormAnnual ? "default" : "outline"}
-									size="sm"
-									className="min-w-24"
-									onClick={() => setUpdateFormAnnual(true)}
-								>
-									Annual (20% off)
-								</Button>
-							</div>
-
-							<span className="text-sm font-medium block">Plan</span>
-							<div className="flex gap-2 flex-wrap">
-								<Button
-									variant={upgradeTier === "hobby" ? "default" : "outline"}
-									size="sm"
-									className="min-w-24"
-									onClick={() => setUpgradeTier("hobby")}
-								>
-									Hobby
-								</Button>
-								<Button
-									variant={upgradeTier === "startup" ? "default" : "outline"}
-									size="sm"
-									className="min-w-24"
-									onClick={() => setUpgradeTier("startup")}
-								>
-									Startup
-								</Button>
-							</div>
-
-							{upgradeTier && (
-								<div className="flex flex-col gap-3 pt-1">
-									<span className="text-sm font-medium">
-										Servers
-										{upgradeTier === "startup" &&
-											` (min. ${STARTUP_SERVERS_INCLUDED})`}
-									</span>
-									<div className="flex items-center gap-2 w-fit">
-										<Button
-											variant="outline"
-											size="icon"
-											className="h-8 w-8"
-											disabled={
-												upgradeTier === "startup"
-													? upgradeServerQty <= STARTUP_SERVERS_INCLUDED
-													: upgradeServerQty <= 1
-											}
-											onClick={() =>
-												setUpgradeServerQty((q) =>
-													Math.max(
-														upgradeTier === "startup"
-															? STARTUP_SERVERS_INCLUDED
-															: 1,
-														q - 1,
-													),
-												)
-											}
-										>
-											<MinusIcon className="h-4 w-4" />
-										</Button>
-										<NumberInput
-											value={upgradeServerQty}
-											onChange={(e) => {
-												const v =
-													Number((e.target as HTMLInputElement).value) || 0;
-												setUpgradeServerQty(
-													Math.max(
-														upgradeTier === "startup"
-															? STARTUP_SERVERS_INCLUDED
-															: 1,
-														v,
-													),
-												);
-											}}
-											className="w-20 h-8"
-										/>
-										<Button
-											variant="outline"
-											size="icon"
-											className="h-8 w-8"
-											onClick={() => setUpgradeServerQty((q) => q + 1)}
-										>
-											<PlusIcon className="h-4 w-4" />
-										</Button>
+										<div className="flex items-center gap-1">
+											<Button
+												variant="outline"
+												size="icon"
+												className="size-8"
+												aria-label="Fewer servers"
+												disabled={
+													upgradeTier === "startup"
+														? upgradeServerQty <= STARTUP_SERVERS_INCLUDED
+														: upgradeServerQty <= 1
+												}
+												onClick={() =>
+													setUpgradeServerQty((q) =>
+														Math.max(
+															upgradeTier === "startup"
+																? STARTUP_SERVERS_INCLUDED
+																: 1,
+															q - 1,
+														),
+													)
+												}
+											>
+												<MinusIcon className="size-3.5" />
+											</Button>
+											<NumberInput
+												value={upgradeServerQty}
+												onChange={(e) => {
+													const v =
+														Number((e.target as HTMLInputElement).value) || 0;
+													setUpgradeServerQty(
+														Math.max(
+															upgradeTier === "startup"
+																? STARTUP_SERVERS_INCLUDED
+																: 1,
+															v,
+														),
+													);
+												}}
+												className="h-8 w-16 text-center"
+											/>
+											<Button
+												variant="outline"
+												size="icon"
+												className="size-8"
+												aria-label="More servers"
+												onClick={() => setUpgradeServerQty((q) => q + 1)}
+											>
+												<PlusIcon className="size-3.5" />
+											</Button>
+										</div>
 									</div>
-									<p className="text-sm text-muted-foreground">
-										{upgradeTier === "hobby"
-											? `$${calculatePriceHobby(upgradeServerQty, updateFormAnnual).toFixed(2)} per ${updateFormAnnual ? "year" : "month"}`
-											: `$${calculatePriceStartup(upgradeServerQty, updateFormAnnual).toFixed(2)} per ${updateFormAnnual ? "year" : "month"}`}
-									</p>
+								)}
+							</div>
+							{upgradeTier && (
+								<div className="flex items-center justify-between gap-3">
+									<span className="text-sm">
+										<span className="font-medium tabular-nums">
+											$
+											{(upgradeTier === "hobby"
+												? calculatePriceHobby(
+														upgradeServerQty,
+														updateFormAnnual,
+													)
+												: calculatePriceStartup(
+														upgradeServerQty,
+														updateFormAnnual,
+													)
+											).toFixed(2)}
+										</span>
+										<span className="text-v2-muted">
+											/{updateFormAnnual ? "year" : "month"}
+											{data?.currentPriceAmount != null &&
+												` · now $${data.currentPriceAmount.toFixed(2)}/${data?.isAnnualCurrent ? "yr" : "mo"}`}
+										</span>
+									</span>
 									<DialogAction
 										title="Confirm plan change"
 										description={
@@ -711,7 +704,7 @@ export const ShowBilling = () => {
 										}}
 									>
 										<Button
-											className="w-auto"
+											size="sm"
 											disabled={
 												isUpgrading ||
 												(upgradeTier === "startup" &&
@@ -1200,3 +1193,30 @@ export const ShowBilling = () => {
 		</div>
 	);
 };
+
+const Segmented = ({
+	options,
+	value,
+	onChange,
+}: {
+	options: { value: string; label: string }[];
+	value: string | null;
+	onChange: (value: string) => void;
+}) => (
+	<div className="flex h-8 items-center gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
+		{options.map((option) => (
+			<button
+				key={option.value}
+				type="button"
+				onClick={() => onChange(option.value)}
+				className={
+					value === option.value
+						? "h-full rounded-md bg-foreground/10 px-3 text-xs font-medium text-v2-text"
+						: "h-full rounded-md px-3 text-xs text-v2-muted hover:text-v2-text"
+				}
+			>
+				{option.label}
+			</button>
+		))}
+	</div>
+);

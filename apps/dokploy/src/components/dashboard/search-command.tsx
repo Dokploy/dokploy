@@ -1,7 +1,14 @@
 "use client";
 
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { BookIcon, Boxes, GlobeIcon } from "lucide-react";
+import {
+	Boxes,
+	Database,
+	FolderIcon,
+	GlobeIcon,
+	ServerIcon,
+	SettingsIcon,
+} from "lucide-react";
 import React from "react";
 import {
 	extractServices,
@@ -24,8 +31,8 @@ import {
 	CommandSeparator,
 } from "~/components/ui/command";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { StatusTooltip } from "../shared/status-tooltip";
 
 // Extended Services type to include environmentId and environmentName for search navigation
 type SearchServices = Services & {
@@ -77,170 +84,146 @@ export const SearchCommand = () => {
 		return () => document.removeEventListener("keydown", down);
 	}, []);
 
+	const go = (fn: () => void) => {
+		fn();
+		setOpen(false);
+	};
+
 	return (
-		<div>
-			<CommandDialog open={open} onOpenChange={setOpen}>
-				<CommandInput
-					placeholder={"Search projects or settings"}
-					value={search}
-					onValueChange={setSearch}
-				/>
-				<CommandList>
-					<CommandEmpty>
-						No projects added yet. Click on Create project.
-					</CommandEmpty>
-					<CommandGroup heading={"Projects"}>
-						<>
-							{data?.map((project) => {
-								// Find default environment from accessible environments, or fall back to first accessible environment
-								const defaultEnvironment =
-									project.environments.find(
-										(environment) => environment.isDefault,
-									) || project?.environments?.[0];
-
-								if (!defaultEnvironment) return null;
-
-								return (
-									<CommandItem
-										key={project.projectId}
-										onSelect={() => {
+		<CommandDialog open={open} onOpenChange={setOpen}>
+			<CommandInput
+				placeholder="Search services, projects or pages"
+				value={search}
+				onValueChange={setSearch}
+			/>
+			<CommandList className="max-h-[420px]">
+				<CommandEmpty>Nothing found.</CommandEmpty>
+				<CommandGroup heading="Services">
+					{data?.map((project) =>
+						extractAllServicesFromProject(project).map((service) => {
+							const Icon = SERVICE_ICON[service.type] ?? GlobeIcon;
+							return (
+								<CommandItem
+									key={service.id}
+									value={`${service.name} ${project.name} ${service.environmentName} ${service.id}`}
+									onSelect={() =>
+										go(() =>
 											navigate({
-												to: "/dashboard/project/$projectId/environment/$environmentId",
-												params: {
-													projectId: project.projectId,
-													environmentId: defaultEnvironment.environmentId,
+												to: "/project/$projectId",
+												params: { projectId: project.projectId },
+												search: {
+													environmentId: service.environmentId,
+													service: service.id,
 												},
-											});
-											setOpen(false);
-										}}
-									>
-										<BookIcon className="size-4 text-muted-foreground mr-2" />
-										{project.name} / {defaultEnvironment.name}
-									</CommandItem>
-								);
-							})}
-						</>
-					</CommandGroup>
-					<CommandSeparator />
-					<CommandGroup heading={"Services"}>
-						<>
-							{data?.map((project) => {
-								const applications: SearchServices[] =
-									extractAllServicesFromProject(project);
-								return applications.map((application) => (
-									<CommandItem
-										key={application.id}
-										onSelect={() => {
-											navigate({
-												to: `/dashboard/project/${project.projectId}/environment/${application.environmentId}/services/${application.type}/${application.id}`,
-											});
-											setOpen(false);
-										}}
-									>
-										{application.type === "postgres" && (
-											<PostgresqlIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "redis" && (
-											<RedisIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "mariadb" && (
-											<MariadbIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "mongo" && (
-											<MongodbIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "mysql" && (
-											<MysqlIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "application" && (
-											<GlobeIcon className="h-6 w-6 mr-2" />
-										)}
-										{application.type === "compose" && (
-											<Boxes className="h-6 w-6 mr-2" />
-										)}
-										<span className="grow">
-											{project.name} / {application.environmentName} /{" "}
-											{application.name}{" "}
-											<div style={{ display: "none" }}>{application.id}</div>
-										</span>
-										<div>
-											<StatusTooltip status={application.status} />
-										</div>
-									</CommandItem>
-								));
-							})}
-						</>
-					</CommandGroup>
-					<CommandSeparator />
-					<CommandGroup heading={"Application"} hidden={true}>
+											}),
+										)
+									}
+								>
+									<Icon className="size-4 shrink-0 text-v2-muted" />
+									<span className="truncate">{service.name}</span>
+									<span className="truncate text-xs text-v2-muted">
+										{project.name} / {service.environmentName}
+									</span>
+									{service.status && (
+										<span
+											className={cn(
+												"ml-auto size-1.5 shrink-0 rounded-full",
+												STATUS_DOT[service.status] ?? "bg-v2-faint",
+											)}
+										/>
+									)}
+								</CommandItem>
+							);
+						}),
+					)}
+				</CommandGroup>
+				<CommandSeparator />
+				<CommandGroup heading="Projects">
+					{data?.map((project) => {
+						const environment =
+							project.environments.find((env) => env.isDefault) ||
+							project.environments[0];
+						if (!environment) return null;
+						return (
+							<CommandItem
+								key={project.projectId}
+								value={`project ${project.name}`}
+								onSelect={() =>
+									go(() =>
+										navigate({
+											to: "/project/$projectId",
+											params: { projectId: project.projectId },
+											search: { environmentId: environment.environmentId },
+										}),
+									)
+								}
+							>
+								<FolderIcon className="size-4 shrink-0 text-v2-muted" />
+								<span className="truncate">{project.name}</span>
+								<span className="text-xs text-v2-muted">
+									{environment.name}
+								</span>
+							</CommandItem>
+						);
+					})}
+				</CommandGroup>
+				<CommandSeparator />
+				<CommandGroup heading="Go to">
+					<CommandItem onSelect={() => go(() => navigate({ to: "/projects" }))}>
+						<FolderIcon className="size-4 shrink-0 text-v2-muted" />
+						Projects
+					</CommandItem>
+					{(isCloud || permissions?.server.read) && (
 						<CommandItem
-							onSelect={() => {
-								navigate({ to: "/dashboard/home" });
-								setOpen(false);
-							}}
+							onSelect={() =>
+								go(() =>
+									navigate({
+										to: "/infrastructure/{-$serverId}",
+										params: {},
+									}),
+								)
+							}
 						>
-							Projects
+							<ServerIcon className="size-4 shrink-0 text-v2-muted" />
+							Infrastructure
 						</CommandItem>
-						<CommandItem
-							onSelect={() => {
+					)}
+					<CommandItem
+						onSelect={() =>
+							go(() =>
 								navigate({
-									to: "/dashboard/overview",
-									search: { tab: "deployments" },
-								});
-								setOpen(false);
-							}}
-						>
-							Deployments
-						</CommandItem>
-						{!isCloud && (
-							<>
-								{permissions?.monitoring.read && permissions?.docker.read && (
-									<CommandItem
-										onSelect={() => {
-											navigate({ to: "/dashboard/monitoring" });
-											setOpen(false);
-										}}
-									>
-										Monitoring
-									</CommandItem>
-								)}
-								<CommandItem
-									onSelect={() => {
-										navigate({ to: "/dashboard/traefik" });
-										setOpen(false);
-									}}
-								>
-									Traefik
-								</CommandItem>
-								<CommandItem
-									onSelect={() => {
-										navigate({ to: "/dashboard/docker" });
-										setOpen(false);
-									}}
-								>
-									Docker
-								</CommandItem>
-								<CommandItem
-									onSelect={() => {
-										navigate({ to: "/dashboard/requests" });
-										setOpen(false);
-									}}
-								>
-									Requests
-								</CommandItem>
-							</>
-						)}
-						<CommandItem
-							onSelect={() => {
-								navigate({ to: "/dashboard/settings/server" });
-								setOpen(false);
-							}}
-						>
-							Settings
-						</CommandItem>
-					</CommandGroup>
-				</CommandList>
-			</CommandDialog>
-		</div>
+									to: "/settings/$section",
+									params: { section: "profile" },
+								}),
+							)
+						}
+					>
+						<SettingsIcon className="size-4 shrink-0 text-v2-muted" />
+						Settings
+					</CommandItem>
+				</CommandGroup>
+			</CommandList>
+		</CommandDialog>
 	);
+};
+
+const SERVICE_ICON: Record<
+	string,
+	React.ComponentType<{ className?: string }>
+> = {
+	application: GlobeIcon,
+	compose: Boxes,
+	postgres: PostgresqlIcon,
+	redis: RedisIcon,
+	mariadb: MariadbIcon,
+	mongo: MongodbIcon,
+	mysql: MysqlIcon,
+	libsql: Database,
+};
+
+const STATUS_DOT: Record<string, string> = {
+	done: "bg-v2-ok",
+	running: "bg-v2-warn",
+	error: "bg-v2-err",
+	idle: "bg-v2-faint",
 };

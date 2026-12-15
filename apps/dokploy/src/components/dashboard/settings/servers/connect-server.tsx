@@ -203,20 +203,27 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 
 	return (
 		<Form {...form}>
-			{canCreateMoreServers === false && (
-				<AlertBlock type="warning">
-					You cannot create more servers,{" "}
-					<Link to="/dashboard/settings/billing" className="text-primary">
-						Please upgrade your plan
-					</Link>
-				</AlertBlock>
-			)}
 			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 			<form
 				id="hook-form-connect-server"
 				onSubmit={form.handleSubmit(onSubmit)}
 				className="grid w-full gap-4"
 			>
+				{canCreateMoreServers === false && (
+					<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
+						<span className="font-medium text-amber-500">
+							Server limit reached.
+						</span>{" "}
+						<Link
+							to="/settings/$section"
+							params={{ section: "billing" }}
+							className="font-medium text-v2-text underline-offset-2 hover:underline"
+						>
+							Add servers to your plan
+						</Link>{" "}
+						to create more.
+					</p>
+				)}
 				<div className="grid gap-4 sm:grid-cols-2">
 					<FormField
 						control={form.control}
