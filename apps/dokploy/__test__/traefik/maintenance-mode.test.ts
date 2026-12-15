@@ -4,8 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import type { ApplicationNested, Domain } from "@dokploy/server";
 import {
+	buildMaintenanceMiddleware,
 	buildMaintenanceService,
 	createRouterConfig,
+	maintenanceMiddlewareName,
 	maintenanceServiceName,
 	manageDomain,
 	removeDomain,
@@ -70,12 +72,26 @@ describe("maintenanceServiceName", () => {
 });
 
 describe("buildMaintenanceService", () => {
-	it("load balances to the maintenance page on the panel's own host", () => {
-		expect(buildMaintenanceService(`${panelUrl}/api/maintenance`)).toEqual({
+	it("load balances to the panel on the panel's own host", () => {
+		expect(buildMaintenanceService(panelUrl)).toEqual({
 			loadBalancer: {
-				servers: [{ url: `${panelUrl}/api/maintenance` }],
+				servers: [{ url: panelUrl }],
 				passHostHeader: false,
 			},
+		});
+	});
+
+	it("keeps the path out of the server URL, which Traefik ignores", () => {
+		expect(buildMaintenanceService(panelUrl).loadBalancer.servers[0]?.url).toBe(
+			panelUrl,
+		);
+	});
+});
+
+describe("buildMaintenanceMiddleware", () => {
+	it("rewrites every request path to the maintenance page", () => {
+		expect(buildMaintenanceMiddleware()).toEqual({
+			replacePath: { path: "/api/maintenance" },
 		});
 	});
 });
@@ -93,6 +109,38 @@ describe("createRouterConfig maintenance wiring", () => {
 			"websecure",
 		);
 		expect(router.service).toBe(maintenanceServiceName("maint-app", 7));
+	});
+
+	it("rewrites the path with its own middleware while in maintenance", async () => {
+		const router = await createRouterConfig(
+			app,
+			{ ...baseDomain, maintenanceEnabled: true },
+			"websecure",
+		);
+		expect(router.middlewares?.[0]).toBe(
+			maintenanceMiddlewareName("maint-app", 7),
+		);
+	});
+
+	it("does not attach the application's path rewrites or redirects", async () => {
+		const router = await createRouterConfig(
+			{
+				...app,
+				redirects: [{ uniqueConfigKey: 3 }],
+			} as unknown as ApplicationNested,
+			{
+				...baseDomain,
+				maintenanceEnabled: true,
+				path: "/app",
+				stripPath: true,
+				internalPath: "/internal",
+			},
+			"websecure",
+		);
+		const middlewares = router.middlewares ?? [];
+		expect(middlewares.some((m) => m.startsWith("stripprefix-"))).toBe(false);
+		expect(middlewares.some((m) => m.startsWith("addprefix-"))).toBe(false);
+		expect(middlewares.some((m) => m.startsWith("redirect-"))).toBe(false);
 	});
 
 	it("keeps the host rule, TLS and middlewares while in maintenance", async () => {
@@ -144,9 +192,15 @@ describe("manageDomain maintenance service", () => {
 		expect(config.http?.routers?.[`${appName}-router-7`]?.service).toBe(
 			maintenanceServiceName(appName, 7),
 		);
+		expect(
+			config.http?.routers?.[`${appName}-router-7`]?.middlewares,
+		).toContain(maintenanceMiddlewareName(appName, 7));
 		expect(config.http?.services?.[maintenanceServiceName(appName, 7)]).toEqual(
-			buildMaintenanceService(`${panelUrl}/api/maintenance`),
+			buildMaintenanceService(panelUrl),
 		);
+		expect(
+			config.http?.middlewares?.[maintenanceMiddlewareName(appName, 7)],
+		).toEqual(buildMaintenanceMiddleware());
 	});
 
 	it("drops the maintenance service when it is turned off again", async () => {
@@ -159,6 +213,9 @@ describe("manageDomain maintenance service", () => {
 		);
 		expect(
 			config.http?.services?.[maintenanceServiceName(appName, 7)],
+		).toBeUndefined();
+		expect(
+			config.http?.middlewares?.[maintenanceMiddlewareName(appName, 7)],
 		).toBeUndefined();
 	});
 
@@ -181,7 +238,7 @@ describe("manageDomain maintenance service", () => {
 });
 
 describe("maintenance page route", () => {
-	const run = async () => {
+	const run = async (method = "GET") => {
 		const headers: Record<string, string> = {};
 		const res = {
 			statusCode: 0,
@@ -195,7 +252,10 @@ describe("maintenance page route", () => {
 				this.body = body;
 			},
 		};
-		await maintenanceRoute({} as never, res as unknown as ServerResponse);
+		await maintenanceRoute(
+			{ method } as never,
+			res as unknown as ServerResponse,
+		);
 		return { status: res.statusCode, headers, body: res.body };
 	};
 
@@ -205,6 +265,12 @@ describe("maintenance page route", () => {
 		expect(headers["content-type"]).toBe("text/html; charset=utf-8");
 		expect(headers["cache-control"]).toBe("no-store");
 		expect(body).toContain("<!doctype html>");
+		expect(body).toContain("temporarily unavailable");
+	});
+
+	it("answers 503 for a POST to a path the application would have handled", async () => {
+		const { status, body } = await run("POST");
+		expect(status).toBe(503);
 		expect(body).toContain("temporarily unavailable");
 	});
 });
