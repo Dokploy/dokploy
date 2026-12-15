@@ -429,3 +429,58 @@ html.v2 [data-slot="table-head"] [data-slot="button"] svg {
 html.v2 [data-slot="table-cell"] {
 	padding-block: 0.625rem;
 }
+
+/* Auth pages: a short fade for the card and a slow drift for the service graph behind it. */
+@keyframes auth-card-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+@keyframes auth-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@keyframes auth-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes auth-drift {
+	50% {
+		transform: translate(8px, -6px);
+	}
+}
+
+html.v2 .auth-card {
+	animation: auth-card-in 0.2s ease-out both;
+}
+
+html.v2 .auth-graph {
+	animation: auth-drift 30s ease-in-out infinite;
+}
+
+html.v2 .auth-node {
+	animation: auth-fade 1.2s ease-out both;
+}
+
+html.v2 .auth-edge {
+	animation: auth-draw 2s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html.v2 :is(.auth-card, .auth-graph, .auth-node, .auth-edge) {
+		animation: none;
+	}
+
+	html.v2 .auth-packet {
+		display: none;
+	}
+}
