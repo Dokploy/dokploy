@@ -255,7 +255,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					<span className="font-medium">Run this on your server as root</span>
 					<div className="overflow-hidden rounded-xl border bg-zinc-950 text-zinc-100">
 						<div className="flex items-center justify-between border-b border-zinc-800 px-4 py-2">
-							<span className="font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+							<span className="font-mono-v2 text-[11px] uppercase tracking-wider text-zinc-500">
 								Terminal
 							</span>
 							<button
@@ -266,7 +266,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									setCopied(true);
 									trackOnboarding("connect_command_copied");
 								}}
-								className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-50"
+								className="flex items-center gap-1.5 font-mono-v2 text-[11px] uppercase tracking-wider text-zinc-400 transition-colors hover:text-zinc-100 disabled:opacity-50"
 							>
 								{copied ? (
 									<CheckIcon className="size-3" />
@@ -276,7 +276,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								<span>{copied ? "Copied" : "Copy"}</span>
 							</button>
 						</div>
-						<code className="block overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono text-sm">
+						<code className="block overflow-x-auto whitespace-nowrap px-4 py-3.5 font-mono-v2 text-sm">
 							<span className="select-none text-zinc-500">$ </span>
 							{command ? (
 								<span key="command" translate="no">
@@ -315,7 +315,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 
 			{isWaiting && !failure && (
 				<div
-					className="flex items-center gap-3 rounded-2xl border p-5 text-sm"
+					className="flex items-center gap-3 rounded-xl border p-5 text-sm"
 					aria-live="polite"
 				>
 					<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
@@ -330,7 +330,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 
 			{showSteps && (
 				<div
-					className="flex flex-col overflow-hidden rounded-2xl border"
+					className="flex flex-col overflow-hidden rounded-xl border"
 					aria-live="polite"
 				>
 					<div className="flex items-center gap-2 border-b bg-muted/30 px-5 py-3">
@@ -340,7 +340,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								failure ? "bg-destructive" : "animate-pulse bg-amber-400",
 							)}
 						/>
-						<span className="font-mono text-xs text-muted-foreground">
+						<span className="font-mono-v2 text-xs text-muted-foreground">
 							{failure
 								? "Setup stopped"
 								: isInstalling
@@ -384,7 +384,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 						<pre
 							ref={logRef}
 							aria-label="Setup log"
-							className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t bg-zinc-950 px-5 py-4 font-mono text-xs leading-relaxed text-zinc-300"
+							className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t bg-zinc-950 px-5 py-4 font-mono-v2 text-xs leading-relaxed text-zinc-300"
 						>
 							{setupLog}
 						</pre>
@@ -401,7 +401,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							<ol className="flex flex-col gap-2 text-sm">
 								{failure.fix.map((step, index) => (
 									<li key={step} className="flex gap-4">
-										<span className="w-5 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground">
+										<span className="w-5 shrink-0 pt-0.5 font-mono-v2 text-xs text-muted-foreground">
 											{String(index + 1).padStart(2, "0")}
 										</span>
 										{step}

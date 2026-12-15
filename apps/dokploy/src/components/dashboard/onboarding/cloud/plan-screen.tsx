@@ -136,7 +136,7 @@ const OptionCard = ({
 		disabled={disabled}
 		onClick={onSelect}
 		className={cn(
-			"flex flex-col gap-1 rounded-2xl border p-5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+			"flex flex-col gap-1 rounded-xl border p-5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
 			selected ? "border-foreground bg-muted/40" : "hover:border-foreground/40",
 			className,
 		)}
@@ -289,8 +289,8 @@ export const PlanScreen = () => {
 					className="p-6"
 				>
 					<div className="flex flex-wrap items-center gap-2">
-						<span className="text-lg font-semibold">Dokploy Cloud</span>
-						<span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+						<span className="text-base font-semibold">Dokploy Cloud</span>
+						<span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500">
 							Recommended
 						</span>
 					</div>
@@ -311,7 +311,7 @@ export const PlanScreen = () => {
 					onSelect={() => setChoice("connect")}
 					className="p-6"
 				>
-					<span className="text-lg font-semibold">Dokploy Connect</span>
+					<span className="text-base font-semibold">Dokploy Connect</span>
 					<span className="text-sm text-muted-foreground">
 						Bring your own server, from any provider.
 					</span>
@@ -322,7 +322,7 @@ export const PlanScreen = () => {
 			</div>
 
 			{choice === "cloud" ? (
-				<div className="flex flex-col gap-6 rounded-2xl border p-6">
+				<div className="flex flex-col gap-6 rounded-xl border p-6">
 					<div className="flex flex-col gap-1">
 						<span className="font-medium">Server size</span>
 						<span className="text-sm text-muted-foreground">
@@ -332,7 +332,7 @@ export const PlanScreen = () => {
 					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
 						{!sizes &&
 							["s1", "s2", "s3", "s4"].map((key) => (
-								<Skeleton key={key} className="h-[184px] rounded-2xl" />
+								<Skeleton key={key} className="h-[184px] rounded-xl" />
 							))}
 						{sizes?.map((plan) => {
 							const Icon = SIZE_ICONS[plan.id] ?? Server;
@@ -431,7 +431,7 @@ export const PlanScreen = () => {
 					</Button>
 				</div>
 			) : (
-				<div className="flex flex-col gap-6 rounded-2xl border p-6">
+				<div className="flex flex-col gap-6 rounded-xl border p-6">
 					<div className="flex flex-wrap items-center justify-between gap-4">
 						<span className="font-medium">Plan</span>
 						<div className="flex rounded-lg border p-1">
@@ -464,13 +464,13 @@ export const PlanScreen = () => {
 							return (
 								<div
 									key={plan.tier}
-									className="flex flex-col justify-between gap-6 rounded-2xl border p-6"
+									className="flex flex-col justify-between gap-6 rounded-xl border p-6"
 								>
 									<div className="flex flex-col gap-1">
 										<div className="flex items-center gap-2">
 											<span className="font-medium">{plan.name}</span>
 											{plan.recommended && (
-												<span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
+												<span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500">
 													Recommended
 												</span>
 											)}
@@ -522,7 +522,7 @@ export const PlanScreen = () => {
 				))}
 			</div>
 
-			<div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5">
+			<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-5">
 				<div className="flex items-start gap-4">
 					<span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
 						<ShieldCheck className="size-5" />

@@ -64,7 +64,7 @@ const StatusRow = ({
 export const ServerStep = ({ onNext, plainTitle }: Props) => {
 	const titleClassName = plainTitle
 		? "text-xl font-semibold tracking-tight"
-		: "font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight";
+		: "text-2xl font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-tight";
 
 	const { data: sshKeys, refetch: refetchSSHKeys } = api.sshKey.all.useQuery();
 	const generateSSHKey = api.sshKey.generate.useMutation();
@@ -200,11 +200,11 @@ export const ServerStep = ({ onNext, plainTitle }: Props) => {
 	return (
 		<div className="flex flex-col gap-10">
 			<div className="flex flex-col gap-4">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					Infrastructure
 				</span>
 				<h1 className={titleClassName}>Connect a server.</h1>
-				<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+				<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 					Dokploy deploys to servers you own. Buy one from any VPS provider
 					(Hetzner, DigitalOcean, Hostinger...) and paste its IP below.
 				</p>

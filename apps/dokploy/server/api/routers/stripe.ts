@@ -226,10 +226,10 @@ export const stripeRouter = createTRPCRouter({
 				tax_id_collection: { enabled: true },
 				allow_promotion_codes: true,
 				success_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=path`
+					? `${WEBSITE_URL}/onboarding?onboarding=path`
 					: `${WEBSITE_URL}/dashboard/settings/servers?success=true`,
 				cancel_url: input.fromOnboarding
-					? `${WEBSITE_URL}/dashboard/home?onboarding=plan`
+					? `${WEBSITE_URL}/onboarding?onboarding=plan`
 					: `${WEBSITE_URL}/dashboard/settings/billing`,
 			});
 

@@ -42,12 +42,13 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 			</ScreenHeading>
 
 			{status === "error" ? (
-				<div className="flex flex-col gap-2 rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-sm">
+				<div className="flex flex-col gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-5 text-sm">
 					<span className="font-medium">The server could not be set up.</span>
 					<span className="text-muted-foreground">
 						Open{" "}
 						<Link
-							to="/dashboard/settings/cloud-servers"
+							to="/settings/$section"
+							params={{ section: "cloud-servers" }}
 							className="underline underline-offset-4"
 						>
 							Cloud Servers
@@ -56,7 +57,7 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 					</span>
 				</div>
 			) : (
-				<div className="flex flex-col gap-4 rounded-2xl border p-5">
+				<div className="flex flex-col gap-4 rounded-xl border p-5">
 					<div className="h-1.5 overflow-hidden rounded-full bg-muted">
 						<div
 							className="h-full rounded-full bg-emerald-500 transition-all duration-700"

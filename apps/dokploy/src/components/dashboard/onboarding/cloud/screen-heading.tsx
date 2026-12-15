@@ -7,19 +7,15 @@ interface Props {
 }
 
 export const ScreenHeading = ({ eyebrow, title, children }: Props) => (
-	<div className="flex flex-col gap-4">
-		<span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-primary">
+	<div className="flex flex-col gap-2">
+		<span className="flex items-center gap-2 font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 			{eyebrow}
 		</span>
-		<h1
-			className={
-				"font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight"
-			}
-		>
+		<h1 className="text-2xl font-semibold tracking-[-0.02em] text-v2-text sm:text-[28px] sm:leading-tight">
 			{title}
 		</h1>
 		{children && (
-			<p className="text-muted-foreground text-lg max-w-lg leading-relaxed">
+			<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 				{children}
 			</p>
 		)}
@@ -30,7 +26,7 @@ export const BackLink = ({ onClick }: { onClick: () => void }) => (
 	<button
 		type="button"
 		onClick={onClick}
-		className="w-fit font-mono text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+		className="w-fit text-[13px] text-v2-muted transition-colors hover:text-v2-text"
 	>
 		← Back
 	</button>

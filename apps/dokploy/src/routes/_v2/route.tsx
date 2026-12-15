@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_v2")({
 			.fetch()
 			.catch(() => null);
 		if (onboarding?.shouldShowOnboarding || onboarding?.requiresPlan) {
-			throw redirect({ to: "/dashboard/home" });
+			throw redirect({ to: "/onboarding" });
 		}
 	},
 	loader: async ({ context: { trpc } }) => {

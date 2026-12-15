@@ -61,7 +61,7 @@ export const ProviderScreen = ({
 					{SERVER_REQUIREMENTS.map((requirement) => (
 						<span
 							key={requirement}
-							className="rounded-full border px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-muted-foreground"
+							className="rounded-full border px-3 py-1 font-mono-v2 text-[11px] uppercase tracking-wider text-muted-foreground"
 						>
 							{requirement}
 						</span>
@@ -69,7 +69,7 @@ export const ProviderScreen = ({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-px overflow-hidden rounded-xl border border-v2-line bg-v2-line">
 				{SERVER_PROVIDERS.map((item) => {
 					const selected = provider === item.id;
 					return (
@@ -83,7 +83,7 @@ export const ProviderScreen = ({
 							{dot(selected)}
 							<span
 								aria-hidden
-								className="flex size-10 items-center justify-center rounded-lg border bg-background font-mono text-xs font-semibold uppercase"
+								className="flex size-10 items-center justify-center rounded-lg border bg-background font-mono-v2 text-xs font-semibold uppercase"
 							>
 								{initials(item.name)}
 							</span>
@@ -116,13 +116,13 @@ export const ProviderScreen = ({
 			</div>
 
 			<div className="flex flex-col gap-6">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					{current ? `On ${current.name}` : "On your provider"}
 				</span>
 				<dl className="flex flex-col divide-y">
 					{STEPS.map((step, index) => (
 						<div key={step} className="flex gap-6 py-4 first:pt-0">
-							<dt className="w-6 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground">
+							<dt className="w-6 shrink-0 pt-0.5 font-mono-v2 text-xs text-muted-foreground">
 								{String(index + 1).padStart(2, "0")}
 							</dt>
 							<dd className="text-sm">{step}</dd>
@@ -130,11 +130,9 @@ export const ProviderScreen = ({
 					))}
 				</dl>
 				<div className="flex flex-wrap items-center gap-3">
-					<Button size="lg" className="px-8" onClick={onContinue}>
-						I have my server, continue
-					</Button>
+					<Button onClick={onContinue}>I have my server, continue</Button>
 					{current && (
-						<Button size="lg" variant="outline" asChild>
+						<Button variant="outline" asChild>
 							<a
 								href={current.url}
 								target="_blank"

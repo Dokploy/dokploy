@@ -31,7 +31,7 @@ interface Props {
 export const ProjectStep = ({ onNext, plainTitle }: Props) => {
 	const titleClassName = plainTitle
 		? "text-xl font-semibold tracking-tight"
-		: "font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight";
+		: "text-2xl font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-tight";
 	const { mutateAsync, isPending } = api.project.create.useMutation();
 	const utils = api.useUtils();
 
@@ -59,11 +59,11 @@ export const ProjectStep = ({ onNext, plainTitle }: Props) => {
 	return (
 		<div className="flex flex-col gap-10">
 			<div className="flex flex-col gap-4">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					Workspace
 				</span>
 				<h1 className={titleClassName}>Create your first project.</h1>
-				<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+				<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 					Projects group your apps, databases, and environments together.
 				</p>
 			</div>
@@ -103,11 +103,7 @@ export const ProjectStep = ({ onNext, plainTitle }: Props) => {
 							</FormItem>
 						)}
 					/>
-					<Button
-						type="submit"
-						isLoading={isPending}
-						className="w-fit px-8 mt-2"
-					>
+					<Button type="submit" isLoading={isPending} className="mt-2 w-fit">
 						Create project
 					</Button>
 				</form>

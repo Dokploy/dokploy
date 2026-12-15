@@ -1,5 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Loader2, PlusIcon } from "lucide-react";
+import {
+	BoxIcon,
+	GlobeIcon,
+	LayersIcon,
+	Loader2,
+	NetworkIcon,
+	PlusIcon,
+	ServerIcon,
+} from "lucide-react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -50,15 +58,37 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	if (isCloud && !server) {
 		return (
 			<div className="flex flex-1 items-center justify-center p-8">
-				<div className="flex max-w-xl flex-col items-start gap-3 border border-dashed border-v2-border p-8 rounded-lg">
-					<span className="text-[15px] font-semibold">No servers yet</span>
-					<span className="text-[13px] leading-relaxed text-v2-muted">
-						Infrastructure works on your remote servers. Add your first server
-						to manage its containers, swarm, networks and Traefik from here.
-					</span>
+				<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+					<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-v2-line bg-card shadow-sm">
+						<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-v2-line bg-card/60" />
+						<ServerIcon className="size-6 text-v2-muted" />
+						<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-v2-faint" />
+					</div>
+					<div className="flex flex-col gap-1.5">
+						<span className="text-base font-semibold">No servers yet</span>
+						<span className="text-[13px] leading-relaxed text-v2-muted">
+							Connect a remote server to manage it from here.
+						</span>
+					</div>
+					<div className="flex flex-wrap justify-center gap-1.5">
+						{[
+							{ icon: BoxIcon, label: "Containers" },
+							{ icon: LayersIcon, label: "Swarm" },
+							{ icon: NetworkIcon, label: "Networks" },
+							{ icon: GlobeIcon, label: "Traefik" },
+						].map(({ icon: Icon, label }) => (
+							<span
+								key={label}
+								className="flex items-center gap-1.5 rounded-md border border-v2-line px-2 py-1 text-xs text-v2-muted"
+							>
+								<Icon className="size-3.5" />
+								{label}
+							</span>
+						))}
+					</div>
 					{permissions?.server.create && (
 						<HandleServers>
-							<Button variant="outline">
+							<Button>
 								<PlusIcon className="size-4" />
 								Add Server
 							</Button>

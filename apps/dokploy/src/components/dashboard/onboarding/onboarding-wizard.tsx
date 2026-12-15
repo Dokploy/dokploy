@@ -60,10 +60,11 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 		navigate(
 			projectId && environmentId
 				? {
-						to: "/dashboard/project/$projectId/environment/$environmentId",
-						params: { projectId, environmentId },
+						to: "/project/$projectId",
+						params: { projectId },
+						search: { environmentId },
 					}
-				: { to: "/dashboard/projects" },
+				: { to: "/projects" },
 		);
 	};
 

@@ -29,17 +29,17 @@ export const WelcomeStep = ({ onNext }: Props) => {
 	return (
 		<div className="flex flex-col gap-12">
 			<div className="flex flex-col gap-4">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					Welcome
 				</span>
 				<h1
 					className={
-						"font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight"
+						"text-2xl font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-tight"
 					}
 				>
 					Let's get your first app <em className="not-italic">live</em>.
 				</h1>
-				<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+				<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 					It just takes a few steps: create a project and ship something. You'll
 					have a working URL by the end.
 				</p>
@@ -48,7 +48,7 @@ export const WelcomeStep = ({ onNext }: Props) => {
 			<dl className="flex flex-col divide-y">
 				{points.map((point, index) => (
 					<div key={point.title} className="flex gap-6 py-5 first:pt-0">
-						<dt className="font-mono text-xs text-muted-foreground pt-1 shrink-0 w-6">
+						<dt className="font-mono-v2 text-xs text-muted-foreground pt-1 shrink-0 w-6">
 							{String(index + 1).padStart(2, "0")}
 						</dt>
 						<dd className="flex flex-col gap-1">
@@ -64,7 +64,7 @@ export const WelcomeStep = ({ onNext }: Props) => {
 				))}
 			</dl>
 
-			<Button size="lg" onClick={onNext} className="w-fit px-8">
+			<Button onClick={onNext} className="w-fit">
 				Get started
 			</Button>
 		</div>

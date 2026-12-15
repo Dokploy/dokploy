@@ -84,13 +84,11 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 		leave(
 			project?.projectId && project.environmentId
 				? {
-						to: "/dashboard/project/$projectId/environment/$environmentId",
-						params: {
-							projectId: project.projectId,
-							environmentId: project.environmentId,
-						},
+						to: "/project/$projectId",
+						params: { projectId: project.projectId },
+						search: { environmentId: project.environmentId },
 					}
-				: { to: "/dashboard/home" },
+				: { to: "/projects" },
 		);
 
 	const skip = () => {

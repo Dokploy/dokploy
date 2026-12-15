@@ -33,7 +33,7 @@ type Deploying = { kind: "app" | "template"; id: string; url: string };
 export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 	const titleClassName = plainTitle
 		? "text-xl font-semibold tracking-tight"
-		: "font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight";
+		: "text-2xl font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-tight";
 	const { data: isCloud = true } = api.settings.isCloud.useQuery();
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const serverId = servers?.[0]?.serverId;
@@ -79,7 +79,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 		return (
 			<div className="flex flex-col gap-8">
 				<div className="flex flex-col gap-4">
-					<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+					<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 						First deploy
 					</span>
 					<h1 className={titleClassName}>Deploy something.</h1>
@@ -89,7 +89,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 						? "You'll need a project and a connected server before deploying — you can do that anytime from the dashboard."
 						: "You'll need a project before deploying — you can do that anytime from the dashboard."}
 				</AlertBlock>
-				<Button onClick={onNext} className="w-fit px-8">
+				<Button onClick={onNext} className="w-fit">
 					Continue
 				</Button>
 			</div>
@@ -152,7 +152,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 			<div className="flex flex-col gap-8">
 				<div className="flex flex-col gap-4">
 					<span
-						className={`font-mono text-xs uppercase tracking-[0.2em] flex items-center gap-2 ${
+						className={`font-mono-v2 text-xs uppercase tracking-[0.12em] flex items-center gap-2 ${
 							isError ? "text-destructive" : "text-primary"
 						}`}
 					>
@@ -172,7 +172,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 								? "Something went wrong."
 								: "Building your app..."}
 					</h1>
-					<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+					<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 						{isDone && !deploying.url
 							? domainRestriction
 								? "Your app is deployed but has no domain yet. Add one from the allowed list in the Domains tab."
@@ -186,15 +186,15 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 				</div>
 
 				{isDone && deploying.url ? (
-					<div className="flex flex-col rounded-2xl border overflow-hidden max-w-md">
+					<div className="flex flex-col rounded-xl border overflow-hidden max-w-md">
 						<div className="flex items-center gap-2 px-5 py-3 border-b bg-muted/30">
 							<span className="size-2 rounded-full bg-green-500 shrink-0" />
-							<span className="font-mono text-xs text-muted-foreground">
+							<span className="font-mono-v2 text-xs text-muted-foreground">
 								Reachable now
 							</span>
 						</div>
 						<div className="flex items-center justify-between gap-3 p-5">
-							<span className="font-mono text-sm truncate">
+							<span className="font-mono-v2 text-sm truncate">
 								{deploying.url}
 							</span>
 							<div className="flex items-center gap-1 shrink-0">
@@ -217,7 +217,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 						</div>
 					</div>
 				) : !isDone && !isError ? (
-					<div className="rounded-2xl border p-5 max-w-md">
+					<div className="rounded-xl border p-5 max-w-md">
 						<div className="flex items-center gap-3 text-sm text-muted-foreground">
 							<Loader2 className="size-4 animate-spin shrink-0" />
 							Waiting for the build to finish...
@@ -227,7 +227,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 
 				<Button
 					onClick={onNext}
-					className="w-fit px-8"
+					className="w-fit"
 					disabled={!isDone && !isError}
 				>
 					Continue
@@ -239,16 +239,16 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 	return (
 		<div className="flex flex-col gap-10">
 			<div className="flex flex-col gap-4">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					First deploy
 				</span>
 				<h1 className={titleClassName}>Ship something.</h1>
-				<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+				<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 					Pick a quickstart — we'll generate a domain and deploy it for you.
 				</p>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
+			<div className="grid grid-cols-1 sm:grid-cols-2 gap-px overflow-hidden rounded-xl border border-v2-line bg-v2-line">
 				<button
 					type="button"
 					onClick={handleNginx}
@@ -261,7 +261,7 @@ export const DeployStep = ({ environmentId, onNext, plainTitle }: Props) => {
 							A "Hello World" demo app, live in seconds.
 						</p>
 					</div>
-					<span className="font-mono text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+					<span className="font-mono-v2 text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
 						{starting === "nginx" ? (
 							<>
 								<Loader2 className="size-3.5 animate-spin" />

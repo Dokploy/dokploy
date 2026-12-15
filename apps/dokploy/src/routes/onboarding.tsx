@@ -1,0 +1,111 @@
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { CloudOnboarding } from "~/components/dashboard/onboarding/cloud/cloud-onboarding";
+import {
+	clearOnboardingActive,
+	isOnboardingActive,
+	markOnboardingActive,
+} from "~/components/dashboard/onboarding/onboarding-lock";
+import { OnboardingWizard } from "~/components/dashboard/onboarding/onboarding-wizard";
+import { isOnboardingScreen } from "~/lib/onboarding";
+import { api } from "~/utils/api";
+
+export const Route = createFileRoute("/onboarding")({
+	ssr: false,
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { onboarding?: string; signup?: string } => ({
+		onboarding:
+			typeof search.onboarding === "string" ? search.onboarding : undefined,
+		signup: typeof search.signup === "string" ? search.signup : undefined,
+	}),
+	beforeLoad: async ({ context, search }) => {
+		const session = await context.trpc.user.session.fetch().catch(() => null);
+		if (!session) {
+			throw redirect({ to: "/" });
+		}
+		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		if (currentUser?.signInBlock) {
+			throw redirect({ to: "/sign-in-requirement" });
+		}
+		const status = await context.trpc.project.onboardingStatus
+			.fetch()
+			.catch(() => null);
+		if (
+			!search.onboarding &&
+			!isOnboardingActive() &&
+			!status?.shouldShowOnboarding &&
+			!status?.requiresPlan
+		) {
+			throw redirect({ to: "/projects" });
+		}
+	},
+	loader: async ({ context }) => {
+		await Promise.all([
+			context.trpc.settings.isCloud.prefetch(),
+			context.trpc.user.get.prefetch(),
+		]);
+	},
+	component: Onboarding,
+});
+
+function Onboarding() {
+	const navigate = useNavigate();
+	const { onboarding } = Route.useSearch();
+	const { data } = api.project.onboardingStatus.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: servers } = api.server.withSSHKey.useQuery(undefined, {
+		enabled: isCloud === true,
+	});
+	const needsServer =
+		isCloud === true && !!permissions?.server.create && servers?.length === 0;
+	const utils = api.useUtils();
+	const { mutateAsync: completeOnboarding } =
+		api.project.completeOnboarding.useMutation();
+	const [wizardStep, setWizardStep] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (data && (isOnboardingActive() || data.shouldShowOnboarding)) {
+			markOnboardingActive();
+		}
+	}, [data]);
+
+	// Email links land here with ?onboarding=connect|resume to reopen the setup.
+	useEffect(() => {
+		if (!onboarding || !data) return;
+		// Back from a cloud server checkout the server already exists while it is set up.
+		if (needsServer || onboarding === "cloud") {
+			setWizardStep(
+				isOnboardingScreen(onboarding)
+					? onboarding
+					: (data.onboardingStep ?? "path"),
+			);
+		} else if (!data.shouldShowOnboarding && !data.requiresPlan) {
+			navigate({ to: "/projects", replace: true });
+			return;
+		}
+		navigate({ to: "/onboarding", search: {}, replace: true });
+	}, [onboarding, needsServer, data]);
+
+	const closeWizard = async () => {
+		await completeOnboarding();
+		await utils.project.onboardingStatus.invalidate();
+		clearOnboardingActive();
+		setWizardStep(null);
+	};
+
+	if (!data || isCloud === undefined) return null;
+
+	if (isCloud) {
+		return (
+			<CloudOnboarding
+				key={wizardStep ?? "saved"}
+				initialStep={wizardStep ?? data.onboardingStep}
+				onClose={closeWizard}
+			/>
+		);
+	}
+
+	return <OnboardingWizard onClose={closeWizard} />;
+}

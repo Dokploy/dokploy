@@ -54,10 +54,11 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 		navigate(
 			projectId && environmentId
 				? {
-						to: "/dashboard/project/$projectId/environment/$environmentId",
-						params: { projectId, environmentId },
+						to: "/project/$projectId",
+						params: { projectId },
+						search: { environmentId },
 					}
-				: { to: "/dashboard/projects" },
+				: { to: "/projects" },
 		);
 	};
 
@@ -76,17 +77,17 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 			</div>
 
 			<div className="flex flex-col gap-4">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-primary">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					Done
 				</span>
 				<h1
 					className={
-						"font-fraunces text-4xl sm:text-5xl leading-[1.05] tracking-tight"
+						"text-2xl font-semibold tracking-[-0.02em] sm:text-[28px] sm:leading-tight"
 					}
 				>
 					You're all set.
 				</h1>
-				<p className="text-muted-foreground text-lg max-w-md leading-relaxed">
+				<p className="max-w-xl text-sm leading-relaxed text-v2-muted">
 					This is just the beginning — here's some of what else you can do.
 				</p>
 			</div>
@@ -94,7 +95,7 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 			<dl className="flex flex-col divide-y">
 				{features.map((feature, index) => (
 					<div key={feature.title} className="flex gap-6 py-5 first:pt-0">
-						<dt className="font-mono text-xs text-muted-foreground pt-1 shrink-0 w-6">
+						<dt className="font-mono-v2 text-xs text-muted-foreground pt-1 shrink-0 w-6">
 							{String(index + 1).padStart(2, "0")}
 						</dt>
 						<dd className="flex flex-col gap-1">
@@ -112,8 +113,7 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 
 			<div className="flex items-center gap-4">
 				<Button
-					size="lg"
-					className="w-fit px-8"
+					className="w-fit"
 					isLoading={isFinishing}
 					onClick={handleFinish}
 				>

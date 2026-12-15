@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as V2RouteRouteImport } from './routes/_v2/route'
 import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
 import { Route as InvitationRouteImport } from './routes/invitation'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OwnershipTransferRouteImport } from './routes/ownership-transfer'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -92,6 +93,11 @@ const DashboardRouteRoute = DashboardRouteRouteImport.update({
 const InvitationRoute = InvitationRouteImport.update({
   id: '/invitation',
   path: '/invitation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnershipTransferRoute = OwnershipTransferRouteImport.update({
@@ -454,6 +460,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -520,6 +527,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -588,6 +596,7 @@ export interface FileRoutesById {
   '/_v2': typeof V2RouteRouteWithChildren
   '/dashboard': typeof DashboardRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -656,6 +665,7 @@ export interface FileRouteTypes {
     | '/'
     | '/dashboard'
     | '/invitation'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
@@ -722,6 +732,7 @@ export interface FileRouteTypes {
     | '/'
     | '/dashboard'
     | '/invitation'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
@@ -789,6 +800,7 @@ export interface FileRouteTypes {
     | '/_v2'
     | '/dashboard'
     | '/invitation'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
@@ -857,6 +869,7 @@ export interface RootRouteChildren {
   V2RouteRoute: typeof V2RouteRouteWithChildren
   DashboardRouteRoute: typeof DashboardRouteRouteWithChildren
   InvitationRoute: typeof InvitationRoute
+  OnboardingRoute: typeof OnboardingRoute
   OwnershipTransferRoute: typeof OwnershipTransferRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -894,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/invitation'
       fullPath: '/invitation'
       preLoaderRoute: typeof InvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ownership-transfer': {
@@ -1470,6 +1490,7 @@ const rootRouteChildren: RootRouteChildren = {
   V2RouteRoute: V2RouteRouteWithChildren,
   DashboardRouteRoute: DashboardRouteRouteWithChildren,
   InvitationRoute: InvitationRoute,
+  OnboardingRoute: OnboardingRoute,
   OwnershipTransferRoute: OwnershipTransferRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,

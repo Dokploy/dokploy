@@ -335,7 +335,7 @@ function Home() {
 					onClick={onPasskeySignIn}
 					isLoading={isPasskeyLoading}
 				>
-					<Fingerprint className="size-3.5" />
+					<Fingerprint className="size-[18px]" />
 					{providerDisplay === "full" && "Sign in with passkey"}
 					{providerDisplay === "short" && "Passkey"}
 				</Button>
@@ -348,7 +348,7 @@ function Home() {
 						title={providerDisplay === "icon" ? "SSO" : undefined}
 						onClick={openSSO}
 					>
-						<LogIn className="size-3.5" />
+						<LogIn className="size-[18px]" />
 						{providerDisplay !== "icon" && "SSO"}
 					</Button>
 				)}

@@ -229,7 +229,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 	};
 
 	const ownOptions = (
-		<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
+		<div className="grid grid-cols-1 sm:grid-cols-2 gap-px overflow-hidden rounded-xl border border-v2-line bg-v2-line">
 			{OWN_OPTIONS.map((option) => (
 				<button
 					key={option.id}
@@ -249,7 +249,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 							</p>
 						</div>
 					</div>
-					<span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-foreground">
+					<span className="flex items-center gap-2 text-[13px] text-v2-muted transition-colors group-hover:text-v2-text">
 						{isLeaving === option.id ? (
 							<>
 								<Loader2 className="size-3.5 animate-spin" />
@@ -290,10 +290,10 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				</ScreenHeading>
 
 				{deployment.url && (
-					<div className="flex flex-col overflow-hidden rounded-2xl border">
+					<div className="flex flex-col overflow-hidden rounded-xl border">
 						<div className="flex items-center gap-2 border-b bg-muted/30 px-5 py-3">
 							<span className="size-2 shrink-0 rounded-full bg-green-500" />
-							<span className="font-mono text-xs text-muted-foreground">
+							<span className="font-mono-v2 text-xs text-muted-foreground">
 								Reachable now
 							</span>
 						</div>
@@ -303,7 +303,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 							rel="noreferrer"
 							className="flex items-center justify-between gap-3 p-5 transition-colors hover:bg-muted/40"
 						>
-							<span className="truncate font-mono text-sm">
+							<span className="truncate font-mono-v2 text-sm">
 								{deployment.url}
 							</span>
 							<ArrowUpRightIcon className="size-4 shrink-0" />
@@ -312,15 +312,14 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				)}
 
 				<div className="flex flex-col gap-4">
-					<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+					<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 						Next, your own code
 					</span>
 					{ownOptions}
 				</div>
 
 				<Button
-					size="lg"
-					className="w-fit px-8"
+					className="w-fit"
 					isLoading={isLeaving === "dashboard"}
 					onClick={async () => {
 						setIsLeaving("dashboard");
@@ -350,14 +349,14 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 
 			<div className="flex flex-col gap-4">
 				<div className="flex flex-wrap items-baseline justify-between gap-2">
-					<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+					<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 						Start from a template
 					</span>
-					<span className="rounded-full bg-primary px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-primary-foreground">
+					<span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500">
 						Recommended
 					</span>
 				</div>
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-px overflow-hidden rounded-xl border border-v2-line bg-v2-line">
 					{TEMPLATES.map((item) => {
 						const selected = templateId === item.id;
 						return (
@@ -412,7 +411,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				)}
 				{isDeploying ? (
 					<div
-						className="flex items-center gap-3 rounded-2xl border p-5 text-sm text-muted-foreground"
+						className="flex items-center gap-3 rounded-xl border p-5 text-sm text-muted-foreground"
 						aria-live="polite"
 					>
 						<Loader2 className="size-4 shrink-0 animate-spin" />
@@ -421,8 +420,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 					</div>
 				) : (
 					<Button
-						size="lg"
-						className="w-fit px-8"
+						className="w-fit"
 						isLoading={isStarting}
 						disabled={!serverId || !template}
 						onClick={handleDeploy}
@@ -433,7 +431,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 			</div>
 
 			<div className="flex flex-col gap-4 border-t pt-10">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+				<span className="font-mono-v2 text-[11px] uppercase tracking-[0.12em] text-v2-faint">
 					Or deploy your own code
 				</span>
 				{ownOptions}
