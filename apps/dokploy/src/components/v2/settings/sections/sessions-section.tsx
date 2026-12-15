@@ -1,8 +1,14 @@
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Search } from "lucide-react";
+import { LogOut, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Select,
@@ -18,15 +24,6 @@ type Session = RouterOutputs["user"]["listSessions"][number];
 type Status = "active" | "expired";
 
 const PAGE_SIZE = 15;
-
-const CHIP =
-	"inline-flex h-9 items-center gap-2 border px-3 font-mono-v2 text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
-const CHIP_OFF =
-	"border-v2-border text-v2-muted hover:border-v2-sep hover:text-v2-text";
-const CHIP_ON = "border-v2-text bg-v2-text text-v2-bg";
-
-const TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
-const TD = "border-b border-v2-hover px-[18px] py-3";
 
 export function SessionsSection() {
 	const utils = api.useUtils();
@@ -92,10 +89,10 @@ export function SessionsSection() {
 	};
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center gap-3">
-				<label className="v2-field flex h-9 w-[220px] items-center gap-2.5 border px-3">
-					<Search className="size-4 flex-none text-v2-muted" />
+		<div className="flex flex-col gap-3">
+			<div className="flex flex-wrap items-center gap-2">
+				<label className="v2-field flex h-8 w-[220px] items-center gap-2 border px-2.5 text-sm">
+					<Search className="size-3.5 flex-none text-v2-muted" />
 					<span className="sr-only">Search sessions</span>
 					<input
 						type="search"
@@ -109,7 +106,7 @@ export function SessionsSection() {
 						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<div className="flex gap-1.5">
+				<div className="inline-flex gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
 					{(["active", "expired"] as const).map((id) => (
 						<button
 							key={id}
@@ -119,10 +116,15 @@ export function SessionsSection() {
 								setStatus(id);
 								setPage(0);
 							}}
-							className={cn(CHIP, status === id ? CHIP_ON : CHIP_OFF)}
+							className={cn(
+								"flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs capitalize transition-colors",
+								status === id
+									? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
+									: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+							)}
 						>
 							{id}
-							<span className="opacity-60">{counts[id]}</span>
+							<span className="tabular-nums text-v2-faint">{counts[id]}</span>
 						</button>
 					))}
 				</div>
@@ -156,82 +158,58 @@ export function SessionsSection() {
 					>
 						<Button
 							variant="outline"
-							size="sm"
+							size="xs"
 							className="ml-auto"
 							isLoading={revoke.isPending}
 						>
-							Sign out other sessions
+							<LogOut className="size-3.5" />
+							Sign out others
 						</Button>
 					</DialogAction>
 				)}
 			</div>
 
-			<div className="overflow-x-auto rounded-lg border border-v2-line-2">
-				<table className="w-full min-w-[640px] border-collapse text-sm">
-					<thead>
-						<tr className="text-left">
-							<th className={TH}>Device</th>
-							{isOwner && <th className={TH}>User</th>}
-							<th className={TH}>Signed in</th>
-							<th className={TH}>
-								{status === "active" ? "Expires" : "Expired"}
-							</th>
-							<th className={TH}>
-								<span className="sr-only">Actions</span>
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{rows.length === 0 && (
-							<tr>
-								<td
-									colSpan={isOwner ? 5 : 4}
-									className="px-[18px] py-10 text-center text-v2-muted"
-								>
-									{isPending
-										? "Loading sessions…"
-										: query || userId !== "all"
-											? "No sessions match your filters."
-											: `No ${status} sessions.`}
-								</td>
-							</tr>
-						)}
-						{rows.map((session) => (
-							<SessionRow
-								key={session.id}
-								session={session}
-								showUser={isOwner}
-							/>
-						))}
-					</tbody>
-				</table>
-				{pageCount > 1 && (
-					<div className="flex items-center gap-4 px-[18px] py-3">
-						<span className="v2-label">
-							{safePage * PAGE_SIZE + 1}–
-							{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of{" "}
-							{filtered.length}
-						</span>
-						<span className="flex-1" />
-						<button
-							type="button"
-							disabled={safePage === 0}
-							onClick={() => setPage(safePage - 1)}
-							className="v2-label hover:text-v2-text disabled:pointer-events-none disabled:opacity-40"
-						>
-							← Prev
-						</button>
-						<button
-							type="button"
-							disabled={safePage >= pageCount - 1}
-							onClick={() => setPage(safePage + 1)}
-							className="v2-label hover:text-v2-text disabled:pointer-events-none disabled:opacity-40"
-						>
-							Next →
-						</button>
-					</div>
-				)}
-			</div>
+			{isPending ? (
+				<ListLoader rows={5} />
+			) : rows.length === 0 ? (
+				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+					{query || userId !== "all"
+						? "No sessions match your filters."
+						: `No ${status} sessions.`}
+				</p>
+			) : (
+				<RowList>
+					{rows.map((session) => (
+						<SessionRow key={session.id} session={session} showUser={isOwner} />
+					))}
+					{pageCount > 1 && (
+						<div className="flex items-center gap-4 px-4 py-2.5 text-xs text-v2-muted">
+							<span className="tabular-nums">
+								{safePage * PAGE_SIZE + 1}–
+								{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of{" "}
+								{filtered.length}
+							</span>
+							<span className="flex-1" />
+							<Button
+								variant="ghost"
+								size="xs"
+								disabled={safePage === 0}
+								onClick={() => setPage(safePage - 1)}
+							>
+								Previous
+							</Button>
+							<Button
+								variant="ghost"
+								size="xs"
+								disabled={safePage >= pageCount - 1}
+								onClick={() => setPage(safePage + 1)}
+							>
+								Next
+							</Button>
+						</div>
+					)}
+				</RowList>
+			)}
 		</div>
 	);
 }
@@ -252,51 +230,42 @@ function SessionRow({
 	const expiresAt = new Date(session.expiresAt);
 
 	return (
-		<tr className="transition-colors hover:bg-v2-row">
-			<td className={TD}>
-				<div className="flex flex-col gap-0.5">
-					<span className="flex items-center gap-2">
-						<span className={cn("font-semibold", expired && "text-v2-muted")}>
-							{device}
-						</span>
-						{session.isCurrent && (
-							<span className="inline-flex items-center gap-1.5 text-[12px] text-v2-ok">
-								<span className="size-1.5 rounded-full bg-v2-ok" />
-								This device
+		<Row
+			dimmed={expired}
+			title={
+				<>
+					<span className="truncate">{device}</span>
+					{session.isCurrent && (
+						<StatusPill tone="success">This device</StatusPill>
+					)}
+				</>
+			}
+			meta={
+				<span className="flex min-w-0 items-center gap-1.5">
+					<span className="font-mono">{session.ipAddress || "Unknown IP"}</span>
+					{showUser && (
+						<>
+							<span className="text-v2-faint">·</span>
+							<span className="truncate" title={session.email}>
+								{name}
 							</span>
-						)}
+						</>
+					)}
+					<span className="text-v2-faint">·</span>
+					<span title={format(createdAt, "PPpp")}>
+						signed in{" "}
+						{formatDistanceToNowStrict(createdAt, { addSuffix: true })}
 					</span>
-					<span className="font-mono-v2 text-xs text-v2-faint">
-						{session.ipAddress || "Unknown IP"}
+					<span className="text-v2-faint max-sm:hidden">·</span>
+					<span className="max-sm:hidden" title={format(expiresAt, "PPpp")}>
+						{expired ? "expired" : "expires"}{" "}
+						{formatDistanceToNowStrict(expiresAt, { addSuffix: true })}
 					</span>
-				</div>
-			</td>
-			{showUser && (
-				<td className={`${TD} max-w-[220px]`}>
-					<div className="flex flex-col gap-0.5">
-						<span className="truncate text-v2-text-2">{name}</span>
-						{fullName(session) && (
-							<span className="truncate text-xs text-v2-faint">
-								{session.email}
-							</span>
-						)}
-					</div>
-				</td>
-			)}
-			<td
-				className={`${TD} text-[13px] text-v2-muted`}
-				title={format(createdAt, "PPpp")}
-			>
-				{formatDistanceToNowStrict(createdAt, { addSuffix: true })}
-			</td>
-			<td
-				className={`${TD} text-[13px] text-v2-muted`}
-				title={format(expiresAt, "PPpp")}
-			>
-				{formatDistanceToNowStrict(expiresAt, { addSuffix: true })}
-			</td>
-			<td className={`${TD} text-right`}>
-				{!session.isCurrent && !expired && (
+				</span>
+			}
+			actions={
+				!session.isCurrent &&
+				!expired && (
 					<DialogAction
 						title="Revoke session"
 						description={`Sign out ${device} (${session.ipAddress || "unknown IP"}) for ${name}?`}
@@ -315,17 +284,18 @@ function SessionRow({
 							}
 						}}
 					>
-						<button
-							type="button"
-							disabled={isPending}
-							className="text-[13px] text-v2-muted transition-colors hover:text-v2-err disabled:opacity-40"
+						<Button
+							variant="ghost"
+							size="xs"
+							className="text-v2-muted hover:text-red-500"
+							isLoading={isPending}
 						>
 							Revoke
-						</button>
+						</Button>
 					</DialogAction>
-				)}
-			</td>
-		</tr>
+				)
+			}
+		/>
 	);
 }
 

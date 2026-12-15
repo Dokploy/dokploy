@@ -3,17 +3,21 @@ import {
 	ADDITIONAL_FLAG_REGEX,
 } from "@dokploy/server/db/validations/destination";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { KeyRound, PenBoxIcon, PlusIcon, Trash2 } from "lucide-react";
+import { ChevronRight, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
 import { Button } from "~/components/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -22,7 +26,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -32,14 +35,10 @@ import { Input } from "~/components/ui/input";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { S3_PROVIDERS } from "./constants";
 
@@ -78,7 +77,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 
-	const { mutateAsync, isError, error, isPending } = destinationId
+	const { mutateAsync, error, isPending } = destinationId
 		? api.destination.update.useMutation()
 		: api.destination.create.useMutation();
 
@@ -95,7 +94,6 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 		mutateAsync: testConnection,
 		isPending: isPendingConnection,
 		error: connectionError,
-		isError: isErrorConnection,
 	} = api.destination.testConnection.useMutation();
 
 	const form = useForm<AddDestination>({
@@ -246,245 +244,133 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			});
 	};
 
+	const textField = (
+		name:
+			| "name"
+			| "accessKeyId"
+			| "secretAccessKey"
+			| "bucket"
+			| "region"
+			| "endpoint",
+		label: string,
+		placeholder: string,
+		className?: string,
+	) => (
+		<FormField
+			control={form.control}
+			name={name}
+			render={({ field }) => (
+				<FormItem className={className}>
+					<FormLabel>{label}</FormLabel>
+					<FormControl>
+						<Input
+							placeholder={placeholder}
+							type={name === "secretAccessKey" ? "password" : "text"}
+							autoComplete="off"
+							{...field}
+						/>
+					</FormControl>
+					<FormMessage />
+				</FormItem>
+			)}
+		/>
+	);
+
+	const errorMessage = connectionError?.message || error?.message;
+
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger className="" asChild>
+			<DialogTrigger asChild>
 				{destinationId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-v2-muted"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
-						Add Destination
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add destination
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{destinationId ? "Update" : "Add"} Destination
+						{destinationId ? "Edit destination" : "Add destination"}
 					</DialogTitle>
-					<DialogDescription>
-						In this section, you can configure and add new destinations for your
-						backups. Please ensure that you provide the correct information to
-						guarantee secure and efficient storage.
-					</DialogDescription>
 				</DialogHeader>
-				{(isError || isErrorConnection) && (
-					<AlertBlock type="error" className="w-full">
-						{connectionError?.message || error?.message}
-					</AlertBlock>
-				)}
 
 				<Form {...form}>
 					<form
 						id="hook-form-destination-add"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4 "
+						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => {
-								return (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input placeholder={"S3 Bucket"} {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								);
-							}}
-						/>
-						<FormField
-							control={form.control}
-							name="provider"
-							render={({ field }) => {
-								return (
+						<div className="grid gap-4 sm:grid-cols-2">
+							{textField("name", "Name", "Backups")}
+							<FormField
+								control={form.control}
+								name="provider"
+								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Provider</FormLabel>
-										<FormControl>
-											<Select
-												onValueChange={field.onChange}
-												defaultValue={field.value}
-												value={field.value}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select a S3 Provider" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{S3_PROVIDERS.map((s3Provider) => (
-														<SelectItem
-															key={s3Provider.key}
-															value={s3Provider.key}
-														>
-															{s3Provider.name}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-										</FormControl>
+										<Select onValueChange={field.onChange} value={field.value}>
+											<FormControl>
+												<SelectTrigger className="w-full">
+													<SelectValue placeholder="Select a provider" />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{S3_PROVIDERS.map((s3Provider) => (
+													<SelectItem
+														key={s3Provider.key}
+														value={s3Provider.key}
+													>
+														{s3Provider.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
 										<FormMessage />
 									</FormItem>
-								);
-							}}
-						/>
-
-						<FormField
-							control={form.control}
-							name="accessKeyId"
-							render={({ field }) => {
-								return (
-									<FormItem>
-										<FormLabel>Access Key Id</FormLabel>
-										<FormControl>
-											<Input placeholder={"xcas41dasde"} {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								);
-							}}
-						/>
-						<FormField
-							control={form.control}
-							name="secretAccessKey"
-							render={({ field }) => (
-								<FormItem>
-									<div className="space-y-0.5">
-										<FormLabel>Secret Access Key</FormLabel>
-									</div>
-									<FormControl>
-										<Input placeholder={"asd123asdasw"} {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
+								)}
+							/>
+							{textField("accessKeyId", "Access key ID", "AKIA…")}
+							{textField("secretAccessKey", "Secret access key", "••••••••")}
+							{textField("bucket", "Bucket", "dokploy-backups")}
+							{textField("region", "Region", "us-east-1")}
+							{textField(
+								"endpoint",
+								"Endpoint",
+								"https://s3.us-east-1.amazonaws.com",
+								"sm:col-span-2",
 							)}
-						/>
-						<FormField
-							control={form.control}
-							name="bucket"
-							render={({ field }) => (
-								<FormItem>
-									<div className="space-y-0.5">
-										<FormLabel>Bucket</FormLabel>
-									</div>
-									<FormControl>
-										<Input placeholder={"dokploy-bucket"} {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="region"
-							render={({ field }) => (
-								<FormItem>
-									<div className="space-y-0.5">
-										<FormLabel>Region</FormLabel>
-									</div>
-									<FormControl>
-										<Input placeholder={"us-east-1"} {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="endpoint"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Endpoint</FormLabel>
-									<FormControl>
-										<Input
-											placeholder={"https://us.bucket.aws/s3"}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<div className="flex flex-col gap-2">
-							<div className="flex items-center justify-between">
-								<FormLabel>Additional Flags (Optional)</FormLabel>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									onClick={() => append({ value: "" })}
-								>
-									<PlusIcon className="size-4" />
-									Add Flag
-								</Button>
-							</div>
-							{fields.map((field, index) => (
-								<FormField
-									key={field.id}
-									control={form.control}
-									name={`additionalFlags.${index}.value`}
-									render={({ field }) => (
-										<FormItem>
-											<div className="flex items-center gap-2">
-												<FormControl>
-													<Input
-														placeholder="--s3-sign-accept-encoding=false"
-														{...field}
-													/>
-												</FormControl>
-												<Button
-													type="button"
-													variant="ghost"
-													size="icon"
-													onClick={() => remove(index)}
-												>
-													<Trash2 className="size-4 text-muted-foreground" />
-												</Button>
-											</div>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							))}
 						</div>
-						<FormField
-							control={form.control}
-							name="encryptionEnabled"
-							render={({ field }) => (
-								<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-									<div className="space-y-0.5">
-										<FormLabel>Encrypt backups</FormLabel>
-										<FormDescription>
-											Encrypts backups before they are uploaded to this
-											destination.
-										</FormDescription>
-									</div>
-									<FormControl>
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-									</FormControl>
-								</FormItem>
-							)}
-						/>
-						{(encryptionEnabled || hasStoredKey) && (
-							<>
+
+						<div className="rounded-lg border border-v2-line-2 divide-y divide-v2-line">
+							<FormField
+								control={form.control}
+								name="encryptionEnabled"
+								render={({ field }) => (
+									<SwitchRow
+										title="Encrypt backups"
+										description="Encrypted before upload. Existing backups stay as they are."
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								)}
+							/>
+							{(encryptionEnabled || hasStoredKey) && (
 								<FormField
 									control={form.control}
 									name="encryptionKey"
 									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Encryption Key</FormLabel>
+										<FormItem className="px-4 py-3">
+											<FormLabel>Encryption key</FormLabel>
 											<div className="flex items-center gap-2">
 												<FormControl>
 													<Input
@@ -510,112 +396,152 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 															)
 														}
 													>
-														<KeyRound className="size-4" />
+														<KeyRound className="size-3.5" />
 														Generate
 													</Button>
 												)}
 											</div>
-											<FormDescription>
+											<p className="text-xs text-amber-500">
 												{hasStoredKey
-													? "The key cannot be changed once saved. To use a different key, create a new destination."
-													: "Generate a key or paste your own. It cannot be changed once saved."}
-											</FormDescription>
+													? "Can't be changed. Keep a copy outside Dokploy or encrypted backups can't be restored."
+													: "Can't be changed once saved. Keep a copy outside Dokploy or encrypted backups can't be restored."}
+											</p>
 											<FormMessage />
 										</FormItem>
 									)}
 								/>
-								<AlertBlock type="warning">
-									Store this key outside Dokploy. Without it, encrypted backups
-									cannot be restored.
-								</AlertBlock>
-								{encryptionEnabled && (
-									<AlertBlock type="info">
-										New backups are encrypted; existing backups stay as they
-										are.
-									</AlertBlock>
+							)}
+						</div>
+
+						<Collapsible
+							className="rounded-lg border border-v2-line-2"
+							defaultOpen={fields.length > 0}
+						>
+							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								Advanced
+								<span className="ml-auto text-xs font-normal text-v2-muted">
+									rclone flags
+								</span>
+							</CollapsibleTrigger>
+							<CollapsibleContent className="grid gap-2 border-t border-v2-line px-4 py-4">
+								<div className="flex items-center justify-between">
+									<FormLabel>Additional flags</FormLabel>
+									<Button
+										type="button"
+										variant="ghost"
+										size="xs"
+										onClick={() => append({ value: "" })}
+									>
+										<Plus className="size-3.5" />
+										Add flag
+									</Button>
+								</div>
+								{fields.length === 0 && (
+									<p className="text-xs text-v2-muted">
+										Extra rclone flags, like --s3-sign-accept-encoding=false.
+									</p>
 								)}
-							</>
-						)}
+								{fields.map((field, index) => (
+									<FormField
+										key={field.id}
+										control={form.control}
+										name={`additionalFlags.${index}.value`}
+										render={({ field }) => (
+											<FormItem>
+												<div className="flex items-center gap-2">
+													<FormControl>
+														<Input
+															placeholder="--s3-sign-accept-encoding=false"
+															{...field}
+														/>
+													</FormControl>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted hover:text-red-500"
+														aria-label="Remove flag"
+														onClick={() => remove(index)}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</div>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								))}
+							</CollapsibleContent>
+						</Collapsible>
 					</form>
 
-					<DialogFooter
-						className={cn(
-							isCloud ? "flex-col!" : "flex-row",
-							"flex w-full  justify-between! gap-4",
-						)}
-					>
-						{isCloud ? (
-							<div className="flex flex-col gap-4 border p-2 rounded-lg">
-								<span className="text-sm text-muted-foreground">
-									Select a server to test the destination. If you don't have a
-									server choose the default one.
-								</span>
+					{errorMessage && (
+						<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+							{errorMessage}
+						</p>
+					)}
+
+					<DialogFooter className="sm:justify-between">
+						<div className="flex items-center gap-2">
+							{isCloud && (
 								<FormField
 									control={form.control}
 									name="serverId"
 									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Server (Optional)</FormLabel>
-											<FormControl>
-												<Select
-													onValueChange={field.onChange}
-													defaultValue={field.value}
-												>
-													<SelectTrigger className="w-full">
-														<SelectValue placeholder="Select a server" />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectGroup>
-															<SelectLabel>Servers</SelectLabel>
-															{servers?.map((server) => (
-																<SelectItem
-																	key={server.serverId}
-																	value={server.serverId}
-																>
-																	{server.name}
-																</SelectItem>
-															))}
-															<SelectItem value={"none"}>None</SelectItem>
-														</SelectGroup>
-													</SelectContent>
-												</Select>
-											</FormControl>
-
-											<FormMessage />
-										</FormItem>
+										<Select
+											onValueChange={field.onChange}
+											defaultValue={field.value}
+										>
+											<SelectTrigger
+												className="w-40"
+												aria-label="Test from server"
+											>
+												<SelectValue placeholder="Test from…" />
+											</SelectTrigger>
+											<SelectContent>
+												{servers?.map((server) => (
+													<SelectItem
+														key={server.serverId}
+														value={server.serverId}
+													>
+														{server.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
 									)}
 								/>
-								<Button
-									type="button"
-									variant={"secondary"}
-									isLoading={isPendingConnection}
-									onClick={async () => {
-										await handleTestConnection(form.getValues("serverId"));
-									}}
-								>
-									Test Connection
-								</Button>
-							</div>
-						) : (
+							)}
 							<Button
 								isLoading={isPendingConnection}
 								type="button"
 								variant="secondary"
-								onClick={async () => {
-									await handleTestConnection();
-								}}
+								onClick={() =>
+									handleTestConnection(
+										isCloud ? form.getValues("serverId") : undefined,
+									)
+								}
 							>
-								Test connection
+								Test
 							</Button>
-						)}
-
-						<Button
-							isLoading={isPending}
-							form="hook-form-destination-add"
-							type="submit"
-						>
-							{destinationId ? "Update" : "Create"}
-						</Button>
+						</div>
+						<div className="flex flex-col-reverse gap-2 sm:flex-row">
+							<Button
+								variant="ghost"
+								type="button"
+								onClick={() => setOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button
+								isLoading={isPending}
+								form="hook-form-destination-add"
+								type="submit"
+							>
+								{destinationId ? "Save" : "Add destination"}
+							</Button>
+						</div>
 					</DialogFooter>
 				</Form>
 			</DialogContent>

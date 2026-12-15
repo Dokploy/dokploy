@@ -3,20 +3,12 @@ import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
 	EmptyState,
-	LIST_ROW,
-	LIST_TD,
 	ListLoader,
-	ListTable,
 	ListToolbar,
+	Row,
+	RowList,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import { api } from "~/utils/api";
 import { HandleTag } from "./handle-tag";
 
@@ -27,104 +19,79 @@ export const TagManager = () => {
 		api.tag.remove.useMutation();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
+	if (isPending) return <ListLoader />;
+
+	if (!tags?.length) {
+		return (
+			<EmptyState
+				icon={TagIcon}
+				title="No tags yet"
+				description="Create a tag to group and filter your projects."
+				action={permissions?.tag.create && <HandleTag />}
+			/>
+		);
+	}
+
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<TagIcon className="size-6 text-muted-foreground self-center" />
-							Tags
-						</CardTitle>
-						<CardDescription>
-							Create and manage tags to organize your projects
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
-						{isPending ? (
-							<ListLoader />
-						) : (
+		<div className="flex flex-col gap-3">
+			<ListToolbar count={tags.length} noun="tag">
+				{permissions?.tag.create && <HandleTag />}
+			</ListToolbar>
+			<RowList>
+				{tags.map((tag) => (
+					<Row
+						key={tag.tagId}
+						title={
 							<>
-								{!tags || tags.length === 0 ? (
-									<EmptyState
-										icon={TagIcon}
-										title="No tags yet"
-										description="Create a tag to group and filter your projects."
-										action={permissions?.tag.create && <HandleTag />}
-									/>
-								) : (
-									<div className="flex flex-col gap-4">
-										<ListToolbar count={tags?.length ?? 0} noun="tag">
-											{permissions?.tag.create && <HandleTag />}
-										</ListToolbar>
-										<ListTable columns={["Name", "Color", ""]}>
-											{tags.map((tag) => (
-												<tr key={tag.tagId} className={LIST_ROW}>
-													<td className={LIST_TD}>
-														<span className="flex items-center gap-2 font-medium text-foreground">
-															<span
-																className="size-2 shrink-0 rounded-full bg-muted-foreground"
-																style={
-																	tag.color
-																		? { backgroundColor: tag.color }
-																		: undefined
-																}
-															/>
-															{tag.name}
-														</span>
-													</td>
-													<td
-														className={`${LIST_TD} text-xs text-muted-foreground`}
-													>
-														{tag.color || "—"}
-													</td>
-													<td className={`${LIST_TD} whitespace-nowrap`}>
-														<div className="flex items-center justify-end gap-1">
-															{permissions?.tag.update && (
-																<HandleTag tagId={tag.tagId} />
-															)}
-															{permissions?.tag.delete && (
-																<DialogAction
-																	title="Delete Tag"
-																	description={`Are you sure you want to delete the tag "${tag.name}"? This will remove the tag from all projects. This action cannot be undone.`}
-																	type="destructive"
-																	onClick={async () => {
-																		await deleteTag({
-																			tagId: tag.tagId,
-																		})
-																			.then(async () => {
-																				await utils.tag.all.invalidate();
-																				toast.success(
-																					"Tag deleted successfully",
-																				);
-																			})
-																			.catch(() => {
-																				toast.error("Error deleting tag");
-																			});
-																	}}
-																>
-																	<Button
-																		variant="ghost"
-																		size="icon"
-																		className="group hover:bg-red-500/10"
-																		isLoading={isRemoving}
-																	>
-																		<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
-																	</Button>
-																</DialogAction>
-															)}
-														</div>
-													</td>
-												</tr>
-											))}
-										</ListTable>
-									</div>
+								<span
+									className="size-2 shrink-0 rounded-full bg-v2-muted"
+									style={tag.color ? { backgroundColor: tag.color } : undefined}
+								/>
+								<span className="truncate">{tag.name}</span>
+							</>
+						}
+						status={
+							tag.color && (
+								<span className="font-mono text-xs text-v2-faint">
+									{tag.color}
+								</span>
+							)
+						}
+						actions={
+							<>
+								{permissions?.tag.update && <HandleTag tagId={tag.tagId} />}
+								{permissions?.tag.delete && (
+									<DialogAction
+										title="Delete tag"
+										description={`"${tag.name}" will be removed from every project.`}
+										type="destructive"
+										onClick={async () => {
+											await deleteTag({ tagId: tag.tagId })
+												.then(async () => {
+													await utils.tag.all.invalidate();
+													toast.success("Tag deleted");
+												})
+												.catch(() => {
+													toast.error("Error deleting tag");
+												});
+										}}
+									>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="text-v2-muted hover:text-red-500"
+											aria-label="Delete"
+											isLoading={isRemoving}
+										>
+											<Trash2 className="size-3.5" />
+										</Button>
+									</DialogAction>
 								)}
 							</>
-						)}
-					</CardContent>
-				</div>
-			</Card>
+						}
+					/>
+				))}
+			</RowList>
 		</div>
 	);
 };

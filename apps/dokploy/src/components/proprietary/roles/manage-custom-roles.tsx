@@ -1,30 +1,30 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Loader2, PlusIcon, ShieldCheck } from "lucide-react";
+import {
+	ChevronRight,
+	Loader2,
+	Pencil,
+	Plus,
+	ShieldCheck,
+	Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
 	EmptyState,
 	ListLoader,
 	ListToolbar,
+	Row,
+	RowList,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -669,34 +669,17 @@ const createRoleSchema = z.object({
 
 type CreateRoleSchema = z.infer<typeof createRoleSchema>;
 
-export const ManageCustomRoles = () => {
-	return (
-		<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-5xl mx-auto w-full">
-			<div className="rounded-xl bg-background shadow-md">
-				<CardHeader>
-					<CardTitle className="text-xl flex flex-row gap-2">
-						<ShieldCheck className="size-6 text-muted-foreground self-center" />
-						Custom Roles
-					</CardTitle>
-					<CardDescription>
-						Create and manage custom roles with fine-grained permissions
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="px-3 sm:px-6 border-t pt-6">
-					<EnterpriseFeatureGate
-						lockedProps={{
-							title: "Custom Roles",
-							description:
-								"Custom roles with fine-grained permissions are part of Dokploy Enterprise. Add a valid license to create and assign custom roles.",
-						}}
-					>
-						<CustomRolesContent />
-					</EnterpriseFeatureGate>
-				</CardContent>
-			</div>
-		</Card>
-	);
-};
+export const ManageCustomRoles = () => (
+	<EnterpriseFeatureGate
+		lockedProps={{
+			title: "Custom Roles",
+			description:
+				"Custom roles with fine-grained permissions are part of Dokploy Enterprise. Add a valid license to create and assign custom roles.",
+		}}
+	>
+		<CustomRolesContent />
+	</EnterpriseFeatureGate>
+);
 
 interface HandleCustomRoleProps {
 	roleName?: string;
@@ -818,26 +801,24 @@ function HandleCustomRole({
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				{isEdit ? (
-					<Button variant="outline" size="sm" className="h-7 text-xs">
-						Edit
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-v2-muted"
+						aria-label="Edit"
+					>
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="sm">
-						<PlusIcon className="size-4 mr-1" />
-						Create Role
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add role
 					</Button>
 				)}
 			</DialogTrigger>
 			<DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-[880px]">
 				<DialogHeader>
-					<DialogTitle>
-						{isEdit ? "Edit Role" : "Create Custom Role"}
-					</DialogTitle>
-					<DialogDescription>
-						{isEdit
-							? "Update permissions for this role"
-							: "Define a new role with specific permissions"}
-					</DialogDescription>
+					<DialogTitle>{isEdit ? "Edit role" : "Add role"}</DialogTitle>
 				</DialogHeader>
 				<div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1">
 					<Form {...form}>
@@ -953,12 +934,15 @@ function HandleCustomRole({
 					/>
 				</div>
 				<DialogFooter>
+					<Button variant="ghost" type="button" onClick={() => setOpen(false)}>
+						Cancel
+					</Button>
 					<Button
 						isLoading={isEdit ? isUpdating : isCreating}
 						form="handle-role-form"
 						type="submit"
 					>
-						{isEdit ? "Save changes" : "Create role"}
+						{isEdit ? "Save" : "Add role"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -1002,17 +986,16 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 	};
 
 	return (
-		<div className="flex flex-col justify-between gap-3 rounded-lg border border-v2-line-2 px-[18px] py-4 sm:flex-row sm:items-center">
-			<div className="space-y-0.5">
-				<p className="text-sm font-medium">Default role for new members</p>
-				<p className="text-xs text-muted-foreground">
-					Assigned automatically to users joining through SSO and preselected
-					when creating invitations.
+		<div className="flex flex-col justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3 sm:flex-row sm:items-center">
+			<div className="min-w-0 space-y-0.5">
+				<p className="text-sm font-medium">Default role</p>
+				<p className="text-xs text-v2-muted">
+					Given to users joining through SSO and preselected in invitations.
 				</p>
 			</div>
 			<div className="flex items-center gap-2">
 				<Select value={value} onValueChange={setSelectedRole}>
-					<SelectTrigger className="w-40">
+					<SelectTrigger size="sm" className="w-40">
 						<SelectValue placeholder="Select a role" />
 					</SelectTrigger>
 					<SelectContent>
@@ -1026,7 +1009,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					</SelectContent>
 				</Select>
 				<Button
-					size="sm"
+					size="xs"
 					isLoading={isUpdating}
 					disabled={value === currentRole}
 					onClick={onSave}
@@ -1073,7 +1056,7 @@ const CustomRolesContent = () => {
 	}
 
 	return (
-		<div className="space-y-4">
+		<div className="space-y-3">
 			<DefaultRoleSection
 				customRoles={customRoles?.map((role) => role.role) ?? []}
 			/>
@@ -1089,119 +1072,82 @@ const CustomRolesContent = () => {
 					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">
 						<HandleCustomRole onSuccess={refetch} />
 					</ListToolbar>
-					<div className="overflow-x-auto rounded-lg border border-v2-line-2">
-						<table className="w-full text-left text-[13px]">
-							<thead>
-								<tr>
-									<th className={ROLE_TH}>Role</th>
-									<th className={ROLE_TH}>Access</th>
-									<th className={ROLE_TH}>Members</th>
-									<th className={ROLE_TH} />
-								</tr>
-							</thead>
-							<tbody>
-								{customRoles?.map((role) => {
-									const enabled = Object.entries(role.permissions).filter(
-										([, actions]) => (actions as string[]).length > 0,
-									);
-									const readOnly = enabled.every(([, actions]) =>
-										(actions as string[]).every((a) => a === "read"),
-									);
-									const labels = enabled.map(
-										([resource]) => RESOURCE_META[resource]?.label || resource,
-									);
-									return (
-										<tr
-											key={role.role}
-											className="transition-colors hover:bg-v2-row [&:last-child>td]:border-b-0"
-										>
-											<td className={ROLE_TD}>
-												<span className="font-medium text-v2-text">
-													{role.role}
-												</span>
-												{role.allowedDomains?.length ? (
-													<span className="mt-0.5 block text-xs text-v2-faint">
-														{role.allowedDomains.length} allowed domain
-														{role.allowedDomains.length === 1 ? "" : "s"}
-													</span>
-												) : null}
-											</td>
-											<td className={ROLE_TD}>
-												<span className="text-v2-text-2">
-													{enabled.length === 0
-														? "No access"
-														: `${readOnly ? "Read-only" : "Read & write"} · ${enabled.length} resource${enabled.length === 1 ? "" : "s"}`}
-												</span>
-												{labels.length > 0 && (
-													<span
-														className="mt-0.5 block max-w-[340px] truncate text-xs text-v2-faint"
-														title={labels.join(", ")}
-													>
-														{labels.slice(0, 3).join(", ")}
-														{labels.length > 3 ? ` +${labels.length - 3}` : ""}
-													</span>
-												)}
-											</td>
-											<td className={ROLE_TD}>
-												{role.memberCount > 0 ? (
-													<MembersBadge
-														roleName={role.role}
-														count={role.memberCount}
-													/>
-												) : (
-													<span className="text-v2-faint">—</span>
-												)}
-											</td>
-											<td className={`${ROLE_TD} w-0 whitespace-nowrap`}>
-												<div className="flex items-center justify-end gap-1">
-													<HandleCustomRole
-														roleName={role.role}
-														initialPermissions={role.permissions}
-														initialAllowedDomains={role.allowedDomains}
-														initialRequireHttps={role.requireHttps}
-														onSuccess={refetch}
-													/>
-													<DialogAction
-														title="Delete Role"
-														description={
-															<div className="space-y-3">
-																{role.memberCount > 0 && (
-																	<AlertBlock type="error">
-																		<strong>
-																			{role.memberCount} member
-																			{role.memberCount !== 1 ? "s are" : " is"}{" "}
-																			currently assigned
-																		</strong>{" "}
-																		to this role. Reassign them before deleting.
-																	</AlertBlock>
-																)}
-																<span>
-																	Are you sure you want to delete the{" "}
-																	<strong>"{role.role}"</strong> role? This
-																	action cannot be undone.
-																</span>
-															</div>
-														}
-														disabled={role.memberCount > 0}
-														type="destructive"
-														onClick={() => handleDelete(role.role)}
-													>
-														<Button
-															variant="ghost"
-															size="sm"
-															className="h-7 text-xs text-v2-muted hover:text-v2-err"
-														>
-															Delete
-														</Button>
-													</DialogAction>
-												</div>
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</table>
-					</div>
+					<RowList>
+						{customRoles?.map((role) => {
+							const enabled = Object.entries(role.permissions).filter(
+								([, actions]) => (actions as string[]).length > 0,
+							);
+							const readOnly = enabled.every(([, actions]) =>
+								(actions as string[]).every((a) => a === "read"),
+							);
+							const labels = enabled.map(
+								([resource]) => RESOURCE_META[resource]?.label || resource,
+							);
+							return (
+								<Row
+									key={role.role}
+									title={<span className="truncate">{role.role}</span>}
+									meta={
+										<span title={labels.join(", ")}>
+											{enabled.length === 0
+												? "No access"
+												: `${readOnly ? "Read-only" : "Read & write"} · ${labels.slice(0, 3).join(", ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}`}
+											{role.allowedDomains?.length
+												? ` · ${role.allowedDomains.length} allowed domain${role.allowedDomains.length === 1 ? "" : "s"}`
+												: ""}
+										</span>
+									}
+									status={
+										role.memberCount > 0 ? (
+											<MembersBadge
+												roleName={role.role}
+												count={role.memberCount}
+											/>
+										) : (
+											<span className="text-xs text-v2-faint">No members</span>
+										)
+									}
+									actions={
+										<>
+											<HandleCustomRole
+												roleName={role.role}
+												initialPermissions={role.permissions}
+												initialAllowedDomains={role.allowedDomains}
+												initialRequireHttps={role.requireHttps}
+												onSuccess={refetch}
+											/>
+											<DialogAction
+												title="Delete role"
+												description={
+													role.memberCount > 0 ? (
+														<span className="block rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+															{role.memberCount} member
+															{role.memberCount !== 1 ? "s are" : " is"} assigned
+															to this role. Reassign them before deleting.
+														</span>
+													) : (
+														`"${role.role}" will be deleted. This can't be undone.`
+													)
+												}
+												disabled={role.memberCount > 0}
+												type="destructive"
+												onClick={() => handleDelete(role.role)}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted hover:text-red-500"
+													aria-label="Delete"
+												>
+													<Trash2 className="size-3.5" />
+												</Button>
+											</DialogAction>
+										</>
+									}
+								/>
+							);
+						})}
+					</RowList>
 				</>
 			)}
 		</div>
@@ -1209,7 +1155,6 @@ const CustomRolesContent = () => {
 };
 
 const ROLE_TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
-const ROLE_TD = "border-b border-v2-hover px-[18px] py-3 align-top";
 
 function MembersBadge({
 	roleName,
@@ -1228,7 +1173,7 @@ function MembersBadge({
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					className="text-v2-text-2 underline-offset-4 hover:text-v2-text hover:underline"
+					className="text-xs text-v2-text-2 underline-offset-4 hover:text-v2-text hover:underline"
 				>
 					{count} member{count === 1 ? "" : "s"}
 				</button>

@@ -22,6 +22,17 @@ import appCss from "../styles.css?url";
 const DEFAULT_DESCRIPTION =
 	"The Open Source alternative to Netlify, Vercel, Heroku.";
 
+const AUTH_ROUTE_IDS = new Set<string>([
+	"/",
+	"/register",
+	"/send-reset-password",
+	"/reset-password",
+	"/invitation",
+	"/accept-invitation/$acceptInvitation",
+	"/sign-in-requirement",
+	"/ownership-transfer",
+]);
+
 const NavigationProgress = () => {
 	const loading = useRouterState({ select: (s) => s.status === "pending" });
 	if (!loading) return null;
@@ -32,7 +43,10 @@ const NavigationProgress = () => {
 
 const Providers = ({ children }: { children: ReactNode }) => {
 	const isV2 = useRouterState({
-		select: (s) => s.matches.some((m) => m.routeId === "/_v2"),
+		select: (s) =>
+			s.matches.some(
+				(m) => m.routeId === "/_v2" || AUTH_ROUTE_IDS.has(m.routeId),
+			),
 	});
 
 	useEffect(() => {

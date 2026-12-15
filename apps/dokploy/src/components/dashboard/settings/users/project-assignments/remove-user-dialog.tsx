@@ -1,7 +1,6 @@
 import { Loader2, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -186,10 +185,10 @@ export const RemoveUserDialog = ({
 				)}
 
 				{providerCount > 0 && (
-					<AlertBlock type="info">
+					<p className="text-xs text-v2-muted">
 						Their {pluralize(providerCount, "git provider")} will move to the
 						organization owner, so services deploying from them keep working.
-					</AlertBlock>
+					</p>
 				)}
 
 				<DialogFooter>

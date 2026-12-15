@@ -3,72 +3,37 @@ import { ToggleRemoteServersOnly } from "~/components/dashboard/settings/servers
 import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
 import { ForwardAuthServers } from "~/components/proprietary/sso/forward-auth-servers";
 import { SSOSettings } from "~/components/proprietary/sso/sso-settings";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import { api } from "~/utils/api";
 
 export function SsoSection() {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 
 	return (
-		<div className="flex flex-col gap-4">
-			<Card className="bg-sidebar p-1.5 sm:p-2.5">
-				<div className="bg-background shadow-md">
-					<EnterpriseFeatureGate
-						lockedProps={{
-							title: "Enterprise SSO",
-							description:
-								"Single sign-on (SSO) with OIDC and SAML is part of Dokploy Enterprise. Add a valid license to configure it.",
-						}}
-					>
-						<SSOSettings />
-					</EnterpriseFeatureGate>
-				</div>
-			</Card>
-			<Card className="bg-sidebar p-1.5 sm:p-2.5">
-				<div className="bg-background shadow-md">
-					<EnterpriseFeatureGate
-						lockedProps={{
-							title: "Application Authentication",
-							description:
-								"Protect deployed applications behind an OIDC SSO gate (oauth2-proxy). Part of Dokploy Enterprise.",
-						}}
-					>
-						<ForwardAuthServers />
-					</EnterpriseFeatureGate>
-				</div>
-			</Card>
-			{isCloud === false && (
-				<Card className="bg-sidebar p-1.5 sm:p-2.5">
-					<div className="bg-background shadow-md">
-						<EnterpriseFeatureGate
-							lockedProps={{
-								title: "Self-hosted Restrictions",
-								description:
-									"Deployment and authentication restrictions are part of Dokploy Enterprise. Add a valid license to configure them.",
-							}}
-						>
-							<CardHeader>
-								<CardTitle className="text-xl">
-									Self-hosted Restrictions
-								</CardTitle>
-								<CardDescription>
-									Control deployment targets and authentication behavior.
-								</CardDescription>
-							</CardHeader>
-							<CardContent className="flex flex-col gap-4">
-								<ToggleRemoteServersOnly />
-								<ToggleEnforceSSO />
-							</CardContent>
-						</EnterpriseFeatureGate>
+		<EnterpriseFeatureGate
+			lockedProps={{
+				title: "Single sign-on",
+				description:
+					"OIDC and SAML sign-in, SCIM provisioning and app authentication are part of Dokploy Enterprise.",
+			}}
+		>
+			<div className="flex flex-col gap-10">
+				<SSOSettings />
+				<ForwardAuthServers />
+				{isCloud === false && (
+					<div className="flex flex-col gap-3">
+						<div>
+							<p className="text-sm font-medium">Restrictions</p>
+							<p className="text-xs text-v2-muted">
+								Limit where services deploy and how members sign in.
+							</p>
+						</div>
+						<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+							<ToggleRemoteServersOnly />
+							<ToggleEnforceSSO />
+						</div>
 					</div>
-				</Card>
-			)}
-		</div>
+				)}
+			</div>
+		</EnterpriseFeatureGate>
 	);
 }

@@ -1,5 +1,3 @@
-"use client";
-
 import type { AuditLog } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
 import {
@@ -197,16 +195,16 @@ export function ExportAuditLogs({
 			<DropdownMenuTrigger asChild>
 				<Button
 					variant="outline"
-					size="icon"
-					className="size-9"
+					size="icon-sm"
+					className="size-8"
 					aria-label="Export"
 					title="Export"
 					disabled={isExporting || total === 0}
 				>
 					{isExporting ? (
-						<Loader2 className="size-4 animate-spin" />
+						<Loader2 className="size-3.5 animate-spin" />
 					) : (
-						<Download className="size-4" />
+						<Download className="size-3.5" />
 					)}
 				</Button>
 			</DropdownMenuTrigger>
@@ -216,7 +214,7 @@ export function ExportAuditLogs({
 						Export {exportCount.toLocaleString()}{" "}
 						{exportCount === 1 ? "entry" : "entries"}
 					</span>
-					<span className="font-normal">{scopeNote}</span>
+					<span className="font-normal text-xs text-v2-muted">{scopeNote}</span>
 				</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				{EXPORT_FORMATS.map((exportFormat) => (
@@ -225,10 +223,10 @@ export function ExportAuditLogs({
 						onSelect={() => handleExport(exportFormat)}
 						className="items-start gap-2 py-1.5"
 					>
-						<exportFormat.icon className="mt-0.5 text-muted-foreground" />
+						<exportFormat.icon className="mt-0.5 text-v2-muted" />
 						<div className="flex flex-col">
 							<span>{exportFormat.label}</span>
-							<span className="text-xs text-muted-foreground">
+							<span className="text-xs text-v2-muted">
 								{exportFormat.description}
 							</span>
 						</div>

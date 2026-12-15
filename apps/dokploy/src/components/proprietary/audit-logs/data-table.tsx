@@ -1,5 +1,3 @@
-"use client";
-
 import type { AuditLog } from "@dokploy/server/db/schema";
 import {
 	type ColumnDef,
@@ -14,13 +12,7 @@ import { endOfDay, format } from "date-fns";
 import { CalendarIcon, ClipboardList, Columns3, Search, X } from "lucide-react";
 import React from "react";
 import type { DateRange } from "react-day-picker";
-import {
-	EmptyState,
-	LIST_ROW,
-	LIST_TD,
-	LIST_TH,
-	ListLoader,
-} from "~/components/shared/list-states";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import {
@@ -176,9 +168,9 @@ export function DataTable({
 		filters.dateRange;
 
 	return (
-		<div className="flex flex-col gap-4 w-full">
+		<div className="flex w-full flex-col gap-3">
 			<div className="flex items-center gap-2 flex-wrap">
-				<label className="v2-field flex h-9 w-[150px] items-center gap-2.5 border px-3">
+				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
 					<Search className="size-3.5 shrink-0 text-v2-faint" />
 					<input
 						type="search"
@@ -188,7 +180,7 @@ export function DataTable({
 						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<label className="v2-field flex h-9 w-[150px] items-center gap-2.5 border px-3">
+				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
 					<Search className="size-3.5 shrink-0 text-v2-faint" />
 					<input
 						type="search"
@@ -207,7 +199,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="h-9 w-[130px]">
+					<SelectTrigger size="sm" className="w-[130px] data-[size=sm]:h-8">
 						<SelectValue placeholder="All actions" />
 					</SelectTrigger>
 					<SelectContent>
@@ -228,7 +220,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="h-9 w-[140px]">
+					<SelectTrigger size="sm" className="w-[140px] data-[size=sm]:h-8">
 						<SelectValue placeholder="All resources" />
 					</SelectTrigger>
 					<SelectContent>
@@ -242,12 +234,8 @@ export function DataTable({
 				</Select>
 				<Popover>
 					<PopoverTrigger asChild>
-						<Button
-							variant="outline"
-							size="sm"
-							className="h-9 gap-1.5 text-sm font-normal"
-						>
-							<CalendarIcon className="h-4 w-4" />
+						<Button variant="outline" size="sm" className="h-8 font-normal">
+							<CalendarIcon className="size-3.5" />
 							{filters.dateRange?.from ? (
 								filters.dateRange.to ? (
 									`${format(filters.dateRange.from, "MMM d")} – ${format(filters.dateRange.to, "MMM d, yyyy")}`
@@ -255,7 +243,7 @@ export function DataTable({
 									format(filters.dateRange.from, "MMM d, yyyy")
 								)
 							) : (
-								<span className="text-muted-foreground">Date range</span>
+								<span className="text-v2-muted">Date range</span>
 							)}
 						</Button>
 					</PopoverTrigger>
@@ -285,9 +273,9 @@ export function DataTable({
 							onFilterChange("resourceType", "");
 							onFilterChange("dateRange", undefined);
 						}}
-						className="text-muted-foreground"
+						className="h-8 text-v2-muted"
 					>
-						<X className="h-4 w-4 mr-1" />
+						<X className="size-3.5" />
 						Clear
 					</Button>
 				)}
@@ -301,12 +289,12 @@ export function DataTable({
 						<DropdownMenuTrigger asChild>
 							<Button
 								variant="outline"
-								size="icon"
-								className="size-9"
+								size="icon-sm"
+								className="size-8"
 								aria-label="Columns"
 								title="Columns"
 							>
-								<Columns3 className="size-4" />
+								<Columns3 className="size-3.5" />
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
@@ -316,11 +304,11 @@ export function DataTable({
 								.map((col) => (
 									<DropdownMenuCheckboxItem
 										key={col.id}
-										className="capitalize"
 										checked={col.getIsVisible()}
 										onCheckedChange={(value) => col.toggleVisibility(!!value)}
 									>
-										{col.id}
+										{(col.columnDef.meta as { label?: string } | undefined)
+											?.label ?? col.id}
 									</DropdownMenuCheckboxItem>
 								))}
 						</DropdownMenuContent>
@@ -337,7 +325,7 @@ export function DataTable({
 					description="Actions by members of this organization will show up here."
 				/>
 			) : (
-				<div className="overflow-x-auto rounded-lg border">
+				<div className="overflow-x-auto rounded-lg border border-v2-line-2">
 					<table className="w-full text-left text-[13px]">
 						<thead>
 							{table.getHeaderGroups().map((headerGroup) => (
@@ -345,7 +333,7 @@ export function DataTable({
 									{headerGroup.headers.map((header) => (
 										<th
 											key={header.id}
-											className={`${LIST_TH} whitespace-nowrap`}
+											className="v2-label whitespace-nowrap border-v2-line border-b px-4 py-2.5 font-normal"
 										>
 											{header.isPlaceholder
 												? null
@@ -361,11 +349,14 @@ export function DataTable({
 						<tbody>
 							{table.getRowModel().rows.length ? (
 								table.getRowModel().rows.map((row) => (
-									<tr key={row.id} className={LIST_ROW}>
+									<tr
+										key={row.id}
+										className="transition-colors hover:bg-v2-row [&:last-child>td]:border-b-0"
+									>
 										{row.getVisibleCells().map((cell) => (
 											<td
 												key={cell.id}
-												className={`${LIST_TD} whitespace-nowrap`}
+												className="whitespace-nowrap border-v2-line border-b px-4 py-2 align-middle"
 											>
 												{flexRender(
 													cell.column.columnDef.cell,
@@ -379,7 +370,7 @@ export function DataTable({
 								<tr>
 									<td
 										colSpan={columns.length}
-										className="px-[18px] py-10 text-center text-muted-foreground"
+										className="px-4 py-10 text-center text-v2-muted"
 									>
 										No entries match these filters.
 									</td>
@@ -391,16 +382,19 @@ export function DataTable({
 			)}
 
 			{!isLoading && total > 0 && (
-				<div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
-					<span>
+				<div className="flex flex-wrap items-center justify-between gap-3 text-xs text-v2-muted">
+					<span className="tabular-nums">
 						{total} {total === 1 ? "entry" : "entries"}
 					</span>
-					<div className="flex items-center gap-4">
+					<div className="flex items-center gap-1">
 						<Select
 							value={String(pageSize)}
 							onValueChange={(value) => onPageSizeChange(Number(value))}
 						>
-							<SelectTrigger className="h-8 w-[110px]">
+							<SelectTrigger
+								size="sm"
+								className="mr-2 w-[110px] data-[size=sm]:h-8"
+							>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -411,25 +405,25 @@ export function DataTable({
 								))}
 							</SelectContent>
 						</Select>
-						<button
-							type="button"
-							className="v2-label hover:text-foreground disabled:opacity-40 disabled:hover:text-v2-muted"
+						<Button
+							variant="ghost"
+							size="xs"
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
-							← Prev
-						</button>
-						<span className="whitespace-nowrap">
+							Previous
+						</Button>
+						<span className="whitespace-nowrap px-1 tabular-nums">
 							{pageIndex + 1} / {Math.max(1, pageCount)}
 						</span>
-						<button
-							type="button"
-							className="v2-label hover:text-foreground disabled:opacity-40 disabled:hover:text-v2-muted"
+						<Button
+							variant="ghost"
+							size="xs"
 							onClick={() => onPageChange(pageIndex + 1)}
 							disabled={pageIndex + 1 >= pageCount}
 						>
-							Next →
-						</button>
+							Next
+						</Button>
 					</div>
 				</div>
 			)}

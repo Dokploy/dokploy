@@ -3,12 +3,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -18,7 +16,6 @@ import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -93,30 +90,25 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
-					Change Role
+					Change role
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="max-h-[85vh] sm:max-w-lg">
+			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Change User Role</DialogTitle>
-					<DialogDescription>
-						Change the role for <strong>{userEmail}</strong>
-					</DialogDescription>
+					<DialogTitle>Change role</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-
 				<Form {...form}>
 					<form
 						id="hook-form-change-role"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="w-full space-y-4"
+						className="grid w-full gap-4"
 					>
 						<FormField
 							control={form.control}
 							name="role"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Role</FormLabel>
+									<FormLabel>Role for {userEmail}</FormLabel>
 									<Select
 										onValueChange={field.onChange}
 										defaultValue={field.value}
@@ -139,37 +131,36 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 											))}
 										</SelectContent>
 									</Select>
-									<FormDescription>
-										<strong>Admin:</strong> Can manage users and settings.
-										<br />
-										<strong>Member:</strong> Limited permissions, can be
-										customized.
-										{customRoles && customRoles.length > 0 && (
-											<>
-												<br />
-												<strong>Custom roles:</strong> Enterprise-defined
-												permissions.
-											</>
-										)}
-										<br />
-										<em className="text-muted-foreground text-xs">
-											Note: Owner role is nontransferable.
-										</em>
-									</FormDescription>
+									<p className="text-xs text-v2-muted">
+										Admins manage users and settings. Members get only the
+										permissions you grant. Ownership can't be transferred here.
+									</p>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
+						{isError && (
+							<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+								{error?.message}
+							</p>
+						)}
 					</form>
 				</Form>
 
 				<DialogFooter>
 					<Button
+						variant="ghost"
+						type="button"
+						onClick={() => setIsOpen(false)}
+					>
+						Cancel
+					</Button>
+					<Button
 						isLoading={isPending}
 						form="hook-form-change-role"
 						type="submit"
 					>
-						Update Role
+						Save
 					</Button>
 				</DialogFooter>
 			</DialogContent>

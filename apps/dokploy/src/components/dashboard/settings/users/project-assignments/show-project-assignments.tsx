@@ -76,13 +76,13 @@ export const ShowProjectAssignments = () => {
 		type !== "all";
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			{isPending ? (
 				<ListLoader rows={6} />
 			) : (
 				<>
 					<div className="flex flex-col gap-2 lg:flex-row">
-						<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
+						<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2 border px-2.5 text-sm">
 							<Search className="size-3.5 shrink-0 text-v2-faint" />
 							<input
 								type="search"
@@ -101,7 +101,7 @@ export const ShowProjectAssignments = () => {
 							className="h-9 lg:w-52"
 						/>
 						<Select value={status} onValueChange={setStatus}>
-							<SelectTrigger className="h-9 lg:w-36">
+							<SelectTrigger size="sm" className="lg:w-36">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -112,7 +112,7 @@ export const ShowProjectAssignments = () => {
 							</SelectContent>
 						</Select>
 						<Select value={type} onValueChange={setType}>
-							<SelectTrigger className="h-9 lg:w-40">
+							<SelectTrigger size="sm" className="lg:w-40">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -132,9 +132,9 @@ export const ShowProjectAssignments = () => {
 						onDone={() => setSelection(emptySelection())}
 					/>
 					{visible.length === 0 ? (
-						<div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-							Nothing matches the current filters
-						</div>
+						<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+							Nothing matches the current filters.
+						</p>
 					) : (
 						<ResourceTree
 							projects={visible}

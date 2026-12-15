@@ -1,5 +1,3 @@
-"use client";
-
 import type { AuditLog } from "@dokploy/server/db/schema";
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
@@ -37,7 +35,7 @@ function SortHeader({
 		<button
 			type="button"
 			onClick={onClick}
-			className="inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-foreground"
+			className="inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-v2-text"
 		>
 			{label}
 			<ArrowUpDown className="size-3" />
@@ -67,9 +65,8 @@ const RESOURCE_LABELS: Record<string, string> = {
 };
 
 function MetadataCell({ metadata }: { metadata: string | null }) {
-	if (!metadata) return <span className="text-v2-faint">—</span>;
-
 	const formatted = React.useMemo(() => {
+		if (!metadata) return "";
 		try {
 			return JSON.stringify(JSON.parse(metadata), null, 2);
 		} catch {
@@ -77,17 +74,19 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 		}
 	}, [metadata]);
 
+	if (!metadata) return <span className="text-v2-faint">—</span>;
+
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
 				<button
 					type="button"
-					className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+					className="text-xs text-v2-muted underline-offset-4 hover:text-v2-text hover:underline"
 				>
 					View
 				</button>
 			</DialogTrigger>
-			<DialogContent className="max-w-lg">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Metadata</DialogTitle>
 				</DialogHeader>
@@ -96,7 +95,7 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 					language="json"
 					lineNumbers={false}
 					readOnly
-					className="min-h-[200px] max-h-[400px] overflow-auto rounded-md"
+					className="max-h-[400px] min-h-[160px] overflow-auto rounded-md border border-v2-line-2"
 				/>
 			</DialogContent>
 		</Dialog>
@@ -106,6 +105,7 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 export const columns: ColumnDef<AuditLog>[] = [
 	{
 		accessorKey: "createdAt",
+		meta: { label: "Date" },
 		header: ({ column }) => (
 			<SortHeader
 				label="Date"
@@ -113,13 +113,14 @@ export const columns: ColumnDef<AuditLog>[] = [
 			/>
 		),
 		cell: ({ row }) => (
-			<span className="whitespace-nowrap text-muted-foreground">
+			<span className="whitespace-nowrap text-v2-muted">
 				{format(new Date(row.getValue("createdAt")), "MMM d, yyyy HH:mm")}
 			</span>
 		),
 	},
 	{
 		accessorKey: "userEmail",
+		meta: { label: "User" },
 		header: ({ column }) => (
 			<SortHeader
 				label="User"
@@ -127,11 +128,12 @@ export const columns: ColumnDef<AuditLog>[] = [
 			/>
 		),
 		cell: ({ row }) => (
-			<span className="text-foreground">{row.getValue("userEmail")}</span>
+			<span className="text-v2-text">{row.getValue("userEmail")}</span>
 		),
 	},
 	{
 		accessorKey: "action",
+		meta: { label: "Action" },
 		header: ({ column }) => (
 			<SortHeader
 				label="Action"
@@ -142,7 +144,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 			const action = row.getValue("action") as string;
 			const config = ACTION_CONFIG[action];
 			return (
-				<span className="inline-flex items-center gap-2 whitespace-nowrap text-foreground">
+				<span className="inline-flex items-center gap-2 whitespace-nowrap text-v2-text">
 					<span
 						className={`size-1.5 rounded-full ${config?.dot ?? "bg-v2-faint"}`}
 					/>
@@ -153,9 +155,10 @@ export const columns: ColumnDef<AuditLog>[] = [
 	},
 	{
 		accessorKey: "resourceType",
+		meta: { label: "Resource" },
 		header: "Resource",
 		cell: ({ row }) => (
-			<span className="text-muted-foreground">
+			<span className="text-v2-muted">
 				{RESOURCE_LABELS[row.getValue("resourceType") as string] ??
 					row.getValue("resourceType")}
 			</span>
@@ -163,24 +166,27 @@ export const columns: ColumnDef<AuditLog>[] = [
 	},
 	{
 		accessorKey: "resourceName",
+		meta: { label: "Name" },
 		header: "Name",
 		cell: ({ row }) => (
-			<span className="text-foreground">
+			<span className="block max-w-[220px] truncate text-v2-text">
 				{(row.getValue("resourceName") as string) ?? "—"}
 			</span>
 		),
 	},
 	{
 		accessorKey: "userRole",
+		meta: { label: "Role" },
 		header: "Role",
 		cell: ({ row }) => (
-			<span className="capitalize text-muted-foreground">
+			<span className="capitalize text-v2-muted">
 				{row.getValue("userRole")}
 			</span>
 		),
 	},
 	{
 		accessorKey: "metadata",
+		meta: { label: "Metadata" },
 		header: "Metadata",
 		cell: ({ row }) => <MetadataCell metadata={row.getValue("metadata")} />,
 	},
