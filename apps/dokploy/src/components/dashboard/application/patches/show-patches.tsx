@@ -22,6 +22,8 @@ export const ShowPatches = ({ id, type }: Props) => {
 	const [isLoadingRepo, setIsLoadingRepo] = useState(false);
 
 	const utils = api.useUtils();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 
 	const { data: patches, isPending: isPatchesLoading } =
 		api.patch.byEntityId.useQuery({ id, type }, { enabled: !!id });
@@ -63,7 +65,7 @@ export const ShowPatches = ({ id, type }: Props) => {
 			});
 	};
 
-	const createButton = (
+	const createButton = canEdit && (
 		<Button size="xs" onClick={handleOpenEditor} isLoading={isLoadingRepo}>
 			<Plus className="size-3.5" />
 			Create patch
@@ -107,39 +109,42 @@ export const ShowPatches = ({ id, type }: Props) => {
 								}
 								actions={
 									<>
-										{patch.type !== "delete" && (
+										{canEdit && patch.type !== "delete" && (
 											<EditPatchDialog
 												patchId={patch.patchId}
 												entityId={id}
 												type={type}
 											/>
 										)}
-										<DialogAction
-											title="Delete patch"
-											description={`The patch for ${patch.filePath} will no longer be applied.`}
-											type="destructive"
-											onClick={async () => {
-												await deletePatch({ patchId: patch.patchId })
-													.then(() => {
-														toast.success("Patch deleted");
-														utils.patch.byEntityId.invalidate({ id, type });
-													})
-													.catch((err) => {
-														toast.error(err.message);
-													});
-											}}
-										>
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
-												aria-label="Delete patch"
+										{permissions?.service.delete && (
+											<DialogAction
+												title="Delete patch"
+												description={`The patch for ${patch.filePath} will no longer be applied.`}
+												type="destructive"
+												onClick={async () => {
+													await deletePatch({ patchId: patch.patchId })
+														.then(() => {
+															toast.success("Patch deleted");
+															utils.patch.byEntityId.invalidate({ id, type });
+														})
+														.catch((err) => {
+															toast.error(err.message);
+														});
+												}}
 											>
-												<Trash2 className="size-3.5" />
-											</Button>
-										</DialogAction>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted hover:text-red-500"
+													aria-label="Delete patch"
+												>
+													<Trash2 className="size-3.5" />
+												</Button>
+											</DialogAction>
+										)}
 										<Switch
 											className="ml-1"
+											disabled={!canEdit}
 											checked={patch.enabled}
 											aria-label={
 												patch.enabled ? "Disable patch" : "Enable patch"

@@ -169,7 +169,10 @@ export const Canvas = ({
 		await runServiceAction(action, service)
 			?.then(() => toast.success(`${service.name}: ${action} requested`))
 			.catch((error: Error) => toast.error(error.message));
-		await utils.environment.one.invalidate({ environmentId });
+		await Promise.all([
+			utils.environment.one.invalidate({ environmentId }),
+			utils[service.type].one.invalidate(),
+		]);
 	};
 
 	return (

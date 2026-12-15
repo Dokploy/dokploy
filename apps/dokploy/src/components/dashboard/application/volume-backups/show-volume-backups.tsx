@@ -41,6 +41,8 @@ export const ShowVolumeBackups = ({
 		},
 	);
 	const utils = api.useUtils();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canPickDestination = !!permissions?.destination.read;
 	const { mutateAsync: deleteVolumeBackup, isPending: isDeleting } =
 		api.volumeBackups.delete.useMutation();
 	const { mutateAsync: runManually } =
@@ -65,8 +67,12 @@ export const ShowVolumeBackups = ({
 
 	const actions = (
 		<div className="flex items-center gap-2">
-			<RestoreVolumeBackups id={id} type={type} serverId={serverId} />
-			<HandleVolumeBackups id={id} volumeBackupType={type} />
+			{permissions?.volumeBackup.restore && canPickDestination && (
+				<RestoreVolumeBackups id={id} type={type} serverId={serverId} />
+			)}
+			{permissions?.volumeBackup.create && canPickDestination && (
+				<HandleVolumeBackups id={id} volumeBackupType={type} />
+			)}
 		</div>
 	);
 
@@ -129,57 +135,64 @@ export const ShowVolumeBackups = ({
 													<ClipboardList className="size-3.5" />
 												</Button>
 											</ShowDeploymentsModal>
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												className="text-v2-muted"
-												aria-label="Run now"
-												disabled={isRunning}
-												onClick={() =>
-													handleRunManually(volumeBackup.volumeBackupId)
-												}
-											>
-												{isRunning ? (
-													<Loader2 className="size-3.5 animate-spin" />
-												) : (
-													<Play className="size-3.5" />
-												)}
-											</Button>
-											<HandleVolumeBackups
-												volumeBackupId={volumeBackup.volumeBackupId}
-												id={id}
-												volumeBackupType={type}
-											/>
-											<DialogAction
-												title="Delete volume backup"
-												description={`${volumeBackup.name} will stop running. Existing backups are kept.`}
-												type="destructive"
-												onClick={async () => {
-													await deleteVolumeBackup({
-														volumeBackupId: volumeBackup.volumeBackupId,
-													})
-														.then(() => {
-															utils.volumeBackups.list.invalidate({
-																id,
-																volumeBackupType: type,
-															});
-															toast.success("Volume backup deleted");
-														})
-														.catch(() => {
-															toast.error("Error deleting volume backup");
-														});
-												}}
-											>
+											{permissions?.volumeBackup.create && (
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
-													aria-label="Delete"
-													isLoading={isDeleting}
+													className="text-v2-muted"
+													aria-label="Run now"
+													disabled={isRunning}
+													onClick={() =>
+														handleRunManually(volumeBackup.volumeBackupId)
+													}
 												>
-													<Trash2 className="size-3.5" />
+													{isRunning ? (
+														<Loader2 className="size-3.5 animate-spin" />
+													) : (
+														<Play className="size-3.5" />
+													)}
 												</Button>
-											</DialogAction>
+											)}
+											{permissions?.volumeBackup.update &&
+												canPickDestination && (
+													<HandleVolumeBackups
+														volumeBackupId={volumeBackup.volumeBackupId}
+														id={id}
+														volumeBackupType={type}
+													/>
+												)}
+											{permissions?.volumeBackup.delete && (
+												<DialogAction
+													title="Delete volume backup"
+													description={`${volumeBackup.name} will stop running. Existing backups are kept.`}
+													type="destructive"
+													onClick={async () => {
+														await deleteVolumeBackup({
+															volumeBackupId: volumeBackup.volumeBackupId,
+														})
+															.then(() => {
+																utils.volumeBackups.list.invalidate({
+																	id,
+																	volumeBackupType: type,
+																});
+																toast.success("Volume backup deleted");
+															})
+															.catch(() => {
+																toast.error("Error deleting volume backup");
+															});
+													}}
+												>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted hover:text-red-500"
+														aria-label="Delete"
+														isLoading={isDeleting}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
 										</>
 									}
 								/>

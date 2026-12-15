@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { ChevronRight, Database } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -209,13 +209,24 @@ type AddDatabase = z.infer<typeof mySchema>;
 
 interface Props {
 	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
+export const AddDatabase = ({
+	trigger,
+	onClose,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const slug = slugify(projectName);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =
@@ -342,7 +353,7 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 						type: "postgres",
 						dockerImage: "",
 						name: "",
-						appName: `${projectName}-`,
+						appName: `${slug}-`,
 						databasePassword: "",
 						description: "",
 						databaseName: "",
@@ -622,6 +633,7 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 														autoComplete="one-time-code"
 														enablePasswordGenerator={true}
 														{...field}
+														value={field.value ?? ""}
 													/>
 												</FormControl>
 												<FormMessage />

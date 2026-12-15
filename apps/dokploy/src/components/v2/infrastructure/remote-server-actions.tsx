@@ -1,10 +1,11 @@
+import { useNavigate } from "@tanstack/react-router";
 import { MoreHorizontal, Terminal } from "lucide-react";
+import { useState } from "react";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
 import { DeleteServerModal } from "~/components/dashboard/settings/servers/delete-server-modal";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { SetupServer } from "~/components/dashboard/settings/servers/setup-server";
-import { ShowMonitoringModal } from "~/components/dashboard/settings/servers/show-monitoring-modal";
 import { TerminalModal } from "~/components/dashboard/settings/web-server/terminal-modal";
 import { Button } from "~/components/ui/button";
 import {
@@ -21,10 +22,15 @@ interface Props {
 }
 
 export const RemoteServerActions = ({ server }: Props) => {
-	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const navigate = useNavigate();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const [dialog, setDialog] = useState<"setup" | "edit" | "delete" | null>(
+		null,
+	);
 	const isBuildServer = server.serverType === "build";
-	const keepMenuOpen = (event: Event) => event.preventDefault();
+	const closeDialog = (open: boolean) => {
+		if (!open) setDialog(null);
+	};
 
 	return (
 		<>
@@ -53,40 +59,52 @@ export const RemoteServerActions = ({ server }: Props) => {
 						<MoreHorizontal className="size-4" />
 					</Button>
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-56">
+				<DropdownMenuContent align="end" className="w-48">
 					{server.serverStatus === "active" && (
-						<SetupServer serverId={server.serverId}>
-							<DropdownMenuItem onSelect={keepMenuOpen}>
-								Setup server
-							</DropdownMenuItem>
-						</SetupServer>
+						<DropdownMenuItem onSelect={() => setDialog("setup")}>
+							Setup server
+						</DropdownMenuItem>
 					)}
-					<HandleServers serverId={server.serverId} />
-					{isCloud && server.sshKeyId && !isBuildServer && (
-						<ShowMonitoringModal serverId={server.serverId}>
-							<DropdownMenuItem onSelect={keepMenuOpen}>
-								Monitoring
-							</DropdownMenuItem>
-						</ShowMonitoringModal>
-					)}
+					<DropdownMenuItem onSelect={() => setDialog("edit")}>
+						Edit server
+					</DropdownMenuItem>
 					{permissions?.server.delete && !server.isCloudServer && (
 						<>
 							<DropdownMenuSeparator />
-							<DeleteServerModal
-								serverId={server.serverId}
-								serverName={server.name}
+							<DropdownMenuItem
+								onSelect={() => setDialog("delete")}
+								className="text-destructive focus:text-destructive"
 							>
-								<DropdownMenuItem
-									onSelect={keepMenuOpen}
-									className="text-destructive focus:text-destructive"
-								>
-									Delete server
-								</DropdownMenuItem>
-							</DeleteServerModal>
+								Delete server
+							</DropdownMenuItem>
 						</>
 					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
+			{dialog === "setup" && (
+				<SetupServer
+					serverId={server.serverId}
+					open
+					onOpenChange={closeDialog}
+				/>
+			)}
+			<HandleServers
+				serverId={server.serverId}
+				open={dialog === "edit"}
+				onOpenChange={closeDialog}
+			/>
+			<DeleteServerModal
+				serverId={server.serverId}
+				serverName={server.name}
+				open={dialog === "delete"}
+				onOpenChange={closeDialog}
+				onDeleted={() =>
+					navigate({
+						to: "/infrastructure/{-$serverId}",
+						params: { serverId: undefined },
+					})
+				}
+			/>
 		</>
 	);
 };

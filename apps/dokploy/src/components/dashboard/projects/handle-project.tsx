@@ -137,11 +137,9 @@ export const HandleProject = ({ projectId }: Props) => {
 
 					if (environmentIdToUse && projectIdToUse) {
 						navigate({
-							to: "/dashboard/project/$projectId/environment/$environmentId",
-							params: {
-								projectId: projectIdToUse,
-								environmentId: environmentIdToUse,
-							},
+							to: "/project/$projectId",
+							params: { projectId: projectIdToUse },
+							search: { environmentId: environmentIdToUse },
 						});
 					}
 				} else {

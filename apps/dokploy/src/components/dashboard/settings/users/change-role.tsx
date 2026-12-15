@@ -40,10 +40,20 @@ interface Props {
 	memberId: string;
 	currentRole: string;
 	userEmail: string;
+	onClose?: () => void;
 }
 
-export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
+export const ChangeRole = ({
+	memberId,
+	currentRole,
+	userEmail,
+	onClose,
+}: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const handleOpenChange = (open: boolean) => {
+		setIsOpen(open);
+		if (!open) onClose?.();
+	};
 	const utils = api.useUtils();
 
 	const { data: customRoles } = api.customRole.all.useQuery(undefined, {
@@ -76,7 +86,7 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 			.then(async () => {
 				toast.success("Role updated successfully");
 				await utils.user.all.invalidate();
-				setIsOpen(false);
+				handleOpenChange(false);
 			})
 			.catch((error) => {
 				toast.error(error?.message || "Error updating role");
@@ -84,7 +94,7 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 	};
 
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
+		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
 			<DialogTrigger className="" asChild>
 				<DropdownMenuItem
 					className="w-full cursor-pointer"
@@ -151,7 +161,7 @@ export const ChangeRole = ({ memberId, currentRole, userEmail }: Props) => {
 					<Button
 						variant="ghost"
 						type="button"
-						onClick={() => setIsOpen(false)}
+						onClick={() => handleOpenChange(false)}
 					>
 						Cancel
 					</Button>

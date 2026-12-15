@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -12,7 +11,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,7 +22,6 @@ import {
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { api } from "~/utils/api";
@@ -81,7 +78,8 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 			projectId: projectId,
 		})
 			.then(() => {
-				toast.success("Project env updated successfully");
+				toast.success("Project variables updated");
+				setIsOpen(false);
 				utils.project.all.invalidate();
 				utils.project.one.invalidate({ projectId });
 			})
@@ -124,23 +122,19 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 						onSelect={(e) => e.preventDefault()}
 					>
 						<FileIcon className="size-4" />
-						<span>Project Environment</span>
+						<span>Project variables</span>
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-6xl">
 				<DialogHeader>
-					<DialogTitle>Project Environment</DialogTitle>
-					<DialogDescription>
-						Update the env Environment variables that are accessible to all
-						services of this project.
-					</DialogDescription>
+					<DialogTitle>Project variables</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				<AlertBlock type="info">
-					Use this syntax to reference project-level variables in your service
-					environments: <code>DATABASE_URL=${"{{project.DATABASE_URL}}"}</code>
-				</AlertBlock>
+				{isError && (
+					<div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+						{error?.message}
+					</div>
+				)}
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
 						<Form {...form}>
@@ -154,7 +148,14 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 									render={({ field }) => (
 										<FormItem>
 											<div className="flex items-center justify-between">
-												<FormLabel>Environment variables</FormLabel>
+												<p className="text-xs text-v2-muted">
+													Shared by every service of this project. Reference
+													with{" "}
+													<code className="font-mono">
+														${"{{project.NAME}}"}
+													</code>
+													.
+												</p>
 												<VaultImportDialog
 													projectId={projectId}
 													currentEnv={field.value ?? ""}
@@ -186,8 +187,15 @@ PORT=3000
 								/>
 								{canWrite && (
 									<DialogFooter>
+										<Button
+											type="button"
+											variant="ghost"
+											onClick={() => setIsOpen(false)}
+										>
+											Cancel
+										</Button>
 										<Button isLoading={isPending} type="submit">
-											Update
+											Save
 										</Button>
 									</DialogFooter>
 								)}

@@ -38,7 +38,12 @@ export const columns: ColumnDef<Container>[] = [
 			);
 		},
 		cell: ({ row }) => {
-			return <div>{row.getValue("name")}</div>;
+			const value = row.getValue("name") as string;
+			return (
+				<div className="max-w-[18rem] truncate" title={value}>
+					{value}
+				</div>
+			);
 		},
 	},
 	{
@@ -134,7 +139,10 @@ export const columns: ColumnDef<Container>[] = [
 		cell: ({ row }) => {
 			const value = row.getValue("ports") as string;
 			return (
-				<div className="max-w-[16rem] truncate text-xs text-v2-muted" title={value}>
+				<div
+					className="max-w-[16rem] truncate text-xs text-v2-muted"
+					title={value}
+				>
 					{value}
 				</div>
 			);

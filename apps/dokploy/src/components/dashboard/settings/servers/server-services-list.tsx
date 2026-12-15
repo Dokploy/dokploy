@@ -73,7 +73,7 @@ export const useServerServices = (serverId: string, enabled: boolean) => {
 			}
 			toast.success(`${service.name} deleted successfully`);
 			await refetch();
-			utils.server.all.invalidate();
+			utils.server.invalidate();
 		} catch (error: any) {
 			toast.error(error.message);
 		} finally {

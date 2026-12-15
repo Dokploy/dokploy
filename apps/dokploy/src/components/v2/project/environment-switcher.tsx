@@ -1,11 +1,10 @@
 import { ChevronDown, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -77,7 +76,7 @@ export const EnvironmentSwitcher = ({
 					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<CreateEnvironmentDialog
+			<EnvironmentDialog
 				projectId={projectId}
 				open={isCreateOpen}
 				onOpenChange={setIsCreateOpen}
@@ -87,55 +86,70 @@ export const EnvironmentSwitcher = ({
 	);
 };
 
-const CreateEnvironmentDialog = ({
+export const EnvironmentDialog = ({
 	projectId,
+	environment,
 	open,
 	onOpenChange,
 	onCreated,
 }: {
 	projectId: string;
+	environment?: {
+		environmentId: string;
+		name: string;
+		description?: string | null;
+	};
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	onCreated: (environmentId: string) => void;
+	onCreated?: (environmentId: string) => void;
 }) => {
 	const utils = api.useUtils();
 	const [name, setName] = useState("");
 	const [description, setDescription] = useState("");
-	const { mutateAsync, isPending } = api.environment.create.useMutation();
+	const create = api.environment.create.useMutation();
+	const update = api.environment.update.useMutation();
+	const isPending = create.isPending || update.isPending;
 
-	const close = (next: boolean) => {
-		onOpenChange(next);
-		if (!next) {
-			setName("");
-			setDescription("");
+	useEffect(() => {
+		if (open) {
+			setName(environment?.name ?? "");
+			setDescription(environment?.description ?? "");
 		}
-	};
+	}, [open, environment]);
 
 	const onSubmit = async (event: React.FormEvent) => {
 		event.preventDefault();
-		await mutateAsync({
-			projectId,
+		const values = {
 			name: name.trim(),
 			description: description.trim() || undefined,
-		})
-			.then((environment) => {
-				toast.success("Environment created");
+		};
+		await (environment
+			? update.mutateAsync({
+					environmentId: environment.environmentId,
+					...values,
+				})
+			: create.mutateAsync({ projectId, ...values })
+		)
+			.then((result) => {
+				toast.success(
+					environment ? "Environment updated" : "Environment created",
+				);
 				utils.environment.byProjectId.invalidate({ projectId });
+				utils.environment.one.invalidate();
 				utils.project.all.invalidate();
-				close(false);
-				onCreated(environment.environmentId);
+				onOpenChange(false);
+				if (!environment && result) onCreated?.(result.environmentId);
 			})
 			.catch((error) => toast.error(error.message));
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={close}>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>New environment</DialogTitle>
-					<DialogDescription>
-						A separate set of services and variables, like staging or preview.
-					</DialogDescription>
+					<DialogTitle>
+						{environment ? "Edit environment" : "New environment"}
+					</DialogTitle>
 				</DialogHeader>
 				<form onSubmit={onSubmit} className="flex flex-col gap-4">
 					<div className="flex flex-col gap-2">
@@ -159,11 +173,15 @@ const CreateEnvironmentDialog = ({
 						/>
 					</div>
 					<DialogFooter>
-						<Button type="button" variant="ghost" onClick={() => close(false)}>
+						<Button
+							type="button"
+							variant="ghost"
+							onClick={() => onOpenChange(false)}
+						>
 							Cancel
 						</Button>
 						<Button type="submit" isLoading={isPending} disabled={!name.trim()}>
-							Create environment
+							{environment ? "Save" : "Create environment"}
 						</Button>
 					</DialogFooter>
 				</form>

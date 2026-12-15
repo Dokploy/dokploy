@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-table";
 import { ChevronDown, Container, RefreshCw } from "lucide-react";
 import * as React from "react";
+import { ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -197,17 +198,11 @@ export const ShowContainers = ({ serverId }: Props) => {
 								</div>
 								<div className="rounded-md border">
 									{isPending ? (
-										<div className="w-full flex-col gap-2 flex items-center justify-center h-[55vh]">
-											<span className="text-muted-foreground text-lg font-medium">
-												Loading...
-											</span>
-										</div>
+										<ListLoader />
 									) : data?.length === 0 ? (
-										<div className="flex-col gap-2 flex items-center justify-center h-[55vh]">
-											<span className="text-muted-foreground text-lg font-medium">
-												No results.
-											</span>
-										</div>
+										<p className="px-4 py-10 text-center text-sm text-v2-muted">
+											No containers.
+										</p>
 									) : (
 										<Table>
 											<TableHeader>
@@ -251,15 +246,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 															colSpan={columns.length}
 															className="h-24 text-center"
 														>
-															{isPending ? (
-																<div className="w-full flex-col gap-2 flex items-center justify-center h-[55vh]">
-																	<span className="text-muted-foreground text-lg font-medium">
-																		Loading...
-																	</span>
-																</div>
-															) : (
-																<>No results.</>
-															)}
+															No results.
 														</TableCell>
 													</TableRow>
 												)}

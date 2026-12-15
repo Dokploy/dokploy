@@ -110,7 +110,9 @@ export const ProjectsHome = () => {
 				) : shown.length === 0 ? (
 					<div className="border border-dashed border-v2-border p-12 text-center text-sm text-v2-muted rounded-lg">
 						{rows.length === 0
-							? "No projects yet. Create one to get started."
+							? permissions?.project.create
+								? "No projects yet. Create one to get started."
+								: "No projects shared with you yet. Ask an admin for access."
 							: "No projects match this search."}
 					</div>
 				) : view === "grid" ? (

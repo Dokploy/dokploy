@@ -902,7 +902,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				await testGotifyConnection({
 					serverUrl: data.serverUrl,
 					appToken: data.appToken,
-					priority: data.priority ?? 0,
+					priority: data.priority ?? 5,
 					decoration: data.decoration,
 				});
 			} else if (data.type === "ntfy") {
@@ -910,7 +910,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					serverUrl: data.serverUrl,
 					topic: data.topic,
 					accessToken: data.accessToken || "",
-					priority: data.priority ?? 0,
+					priority: data.priority ?? 3,
 				});
 			} else if (data.type === "mattermost") {
 				await testMattermostConnection({

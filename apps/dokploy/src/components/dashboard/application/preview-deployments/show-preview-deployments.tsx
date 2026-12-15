@@ -29,6 +29,8 @@ interface Props {
 
 export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 	const { data } = api.application.one.useQuery({ applicationId });
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEditService = !!permissions?.service.create;
 
 	const { mutateAsync: deletePreviewDeployment, isPending } =
 		api.previewDeployment.delete.useMutation();
@@ -65,7 +67,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Preview deployments</CardTitle>
-				{data?.isPreviewDeploymentsActive && (
+				{data?.isPreviewDeploymentsActive && canEditService && (
 					<ShowPreviewSettings applicationId={applicationId} />
 				)}
 			</CardHeader>
@@ -75,7 +77,9 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 						<p className="text-sm text-v2-muted">
 							Deploy every pull request to its own URL.
 						</p>
-						<ShowPreviewSettings applicationId={applicationId} />
+						{canEditService && (
+							<ShowPreviewSettings applicationId={applicationId} />
+						)}
 					</div>
 				) : isLoadingPreviewDeployments ? (
 					<ListLoader rows={2} />
@@ -134,19 +138,21 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 									}
 									actions={
 										<>
-											<ShowModalLogs
-												appName={deployment.appName}
-												serverId={data?.serverId || ""}
-											>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-v2-muted"
-													aria-label="Logs"
+											{permissions?.docker.read && (
+												<ShowModalLogs
+													appName={deployment.appName}
+													serverId={data?.serverId || ""}
 												>
-													<FileText className="size-3.5" />
-												</Button>
-											</ShowModalLogs>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted"
+														aria-label="Logs"
+													>
+														<FileText className="size-3.5" />
+													</Button>
+												</ShowModalLogs>
+											)}
 											<ShowDeploymentsModal
 												id={deployment.previewDeploymentId}
 												type="previewDeployment"
@@ -161,68 +167,75 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 													<ClipboardList className="size-3.5" />
 												</Button>
 											</ShowDeploymentsModal>
-											<DialogAction
-												title="Rebuild preview"
-												description="Rebuilds this preview without pulling new code."
-												type="default"
-												onClick={async () => {
-													await redeployPreviewDeployment({
-														previewDeploymentId: deployment.previewDeploymentId,
-													})
-														.then(() => {
-															toast.success("Rebuild started");
-															refetchPreviewDeployments();
+											{permissions?.deployment.create && (
+												<DialogAction
+													title="Rebuild preview"
+													description="Rebuilds this preview without pulling new code."
+													type="default"
+													onClick={async () => {
+														await redeployPreviewDeployment({
+															previewDeploymentId:
+																deployment.previewDeploymentId,
 														})
-														.catch(() => {
-															toast.error(
-																"Error rebuilding preview deployment",
-															);
-														});
-												}}
-											>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-v2-muted"
-													aria-label="Rebuild"
-													disabled={deployment.previewStatus === "running"}
+															.then(() => {
+																toast.success("Rebuild started");
+																refetchPreviewDeployments();
+															})
+															.catch(() => {
+																toast.error(
+																	"Error rebuilding preview deployment",
+																);
+															});
+													}}
 												>
-													<Hammer className="size-3.5" />
-												</Button>
-											</DialogAction>
-											<AddPreviewDomain
-												previewDeploymentId={deployment.previewDeploymentId}
-												domainId={domain?.domainId}
-											>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-v2-muted"
-													aria-label="Edit domain"
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted"
+														aria-label="Rebuild"
+														disabled={deployment.previewStatus === "running"}
+													>
+														<Hammer className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
+											{permissions?.domain.create && (
+												<AddPreviewDomain
+													previewDeploymentId={deployment.previewDeploymentId}
+													domainId={domain?.domainId}
 												>
-													<Pencil className="size-3.5" />
-												</Button>
-											</AddPreviewDomain>
-											<DialogAction
-												type="destructive"
-												title="Delete preview"
-												description={`The preview for #${deployment.pullRequestNumber} and its containers will be removed.`}
-												onClick={() =>
-													handleDeletePreviewDeployment(
-														deployment.previewDeploymentId,
-													)
-												}
-											>
-												<Button
-													variant="ghost"
-													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
-													aria-label="Delete"
-													isLoading={isPending}
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted"
+														aria-label="Edit domain"
+													>
+														<Pencil className="size-3.5" />
+													</Button>
+												</AddPreviewDomain>
+											)}
+											{permissions?.deployment.cancel && (
+												<DialogAction
+													type="destructive"
+													title="Delete preview"
+													description={`The preview for #${deployment.pullRequestNumber} and its containers will be removed.`}
+													onClick={() =>
+														handleDeletePreviewDeployment(
+															deployment.previewDeploymentId,
+														)
+													}
 												>
-													<Trash2 className="size-3.5" />
-												</Button>
-											</DialogAction>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted hover:text-red-500"
+														aria-label="Delete"
+														isLoading={isPending}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
 										</>
 									}
 								/>

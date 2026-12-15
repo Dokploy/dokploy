@@ -62,7 +62,10 @@ export const ServiceActions = ({
 		await action()
 			?.then(() => toast.success(`${label} requested`))
 			.catch((error: Error) => toast.error(error.message));
-		await utils.environment.one.invalidate();
+		await Promise.all([
+			utils.environment.one.invalidate(),
+			utils[service.type].one.invalidate(),
+		]);
 	};
 
 	const redeploy =

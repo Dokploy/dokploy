@@ -86,24 +86,30 @@ const RestoreBackupSchema = z
 			.object({
 				postgres: z
 					.object({
-						databaseUser: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
 					})
 					.optional(),
 				mariadb: z
 					.object({
-						databaseUser: z.string(),
-						databasePassword: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
+						databasePassword: z.string({
+							error: "Database password is required",
+						}),
 					})
 					.optional(),
 				mongo: z
 					.object({
-						databaseUser: z.string(),
-						databasePassword: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
+						databasePassword: z.string({
+							error: "Database password is required",
+						}),
 					})
 					.optional(),
 				mysql: z
 					.object({
-						databaseRootPassword: z.string(),
+						databaseRootPassword: z.string({
+							error: "Root password is required",
+						}),
 					})
 					.optional(),
 				serviceName: z.string().optional(),
@@ -194,6 +200,8 @@ export const RestoreBackup = ({
 	trigger,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const [destinationPickerOpen, setDestinationPickerOpen] = useState(false);
+	const [filePickerOpen, setFilePickerOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
@@ -326,7 +334,7 @@ export const RestoreBackup = ({
 					<form
 						id="hook-form-restore-backup"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full min-w-0 grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}
@@ -334,7 +342,10 @@ export const RestoreBackup = ({
 							render={({ field }) => (
 								<FormItem className="">
 									<FormLabel>Destination</FormLabel>
-									<Popover>
+									<Popover
+										open={destinationPickerOpen}
+										onOpenChange={setDestinationPickerOpen}
+									>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -371,6 +382,7 @@ export const RestoreBackup = ({
 																		"destinationId",
 																		destination.destinationId,
 																	);
+																	setDestinationPickerOpen(false);
 																}}
 															>
 																{destination.name}
@@ -400,7 +412,11 @@ export const RestoreBackup = ({
 							render={({ field }) => (
 								<FormItem className="">
 									<FormLabel>Backup file</FormLabel>
-									<Popover modal>
+									<Popover
+										modal
+										open={filePickerOpen}
+										onOpenChange={setFilePickerOpen}
+									>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -455,6 +471,7 @@ export const RestoreBackup = ({
 																		} else {
 																			setSearch(file.Path);
 																			setDebouncedSearchTerm(file.Path);
+																			setFilePickerOpen(false);
 																		}
 																	}}
 																>
@@ -613,7 +630,11 @@ export const RestoreBackup = ({
 											<FormItem>
 												<FormLabel>User</FormLabel>
 												<FormControl>
-													<Input placeholder="postgres" {...field} />
+													<Input
+														placeholder="postgres"
+														{...field}
+														value={field.value ?? ""}
+													/>
 												</FormControl>
 												<FormMessage />
 											</FormItem>
@@ -630,7 +651,11 @@ export const RestoreBackup = ({
 												<FormItem>
 													<FormLabel>User</FormLabel>
 													<FormControl>
-														<Input placeholder="postgres" {...field} />
+														<Input
+															placeholder="postgres"
+															{...field}
+															value={field.value ?? ""}
+														/>
 													</FormControl>
 													<FormMessage />
 												</FormItem>
@@ -647,6 +672,7 @@ export const RestoreBackup = ({
 															type="password"
 															placeholder="••••••••"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -665,7 +691,11 @@ export const RestoreBackup = ({
 												<FormItem>
 													<FormLabel>User</FormLabel>
 													<FormControl>
-														<Input placeholder="postgres" {...field} />
+														<Input
+															placeholder="postgres"
+															{...field}
+															value={field.value ?? ""}
+														/>
 													</FormControl>
 													<FormMessage />
 												</FormItem>
@@ -682,6 +712,7 @@ export const RestoreBackup = ({
 															type="password"
 															placeholder="••••••••"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -703,6 +734,7 @@ export const RestoreBackup = ({
 														type="password"
 														placeholder="••••••••"
 														{...field}
+														value={field.value ?? ""}
 													/>
 												</FormControl>
 												<FormMessage />
@@ -734,6 +766,7 @@ export const RestoreBackup = ({
 				</Form>
 
 				<DrawerLogs
+					title="Restore logs"
 					isOpen={isDrawerOpen}
 					onClose={() => {
 						setIsDrawerOpen(false);

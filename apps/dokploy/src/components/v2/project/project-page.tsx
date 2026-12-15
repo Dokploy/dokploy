@@ -27,8 +27,15 @@ export const ProjectPage = () => {
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
+	// byProjectId only lists environments the user can access, so an unknown id falls back to the default.
+	const requestedEnvironmentId =
+		search.environmentId &&
+		(!environments ||
+			environments.some((e) => e.environmentId === search.environmentId))
+			? search.environmentId
+			: undefined;
 	const environmentId =
-		search.environmentId ??
+		requestedEnvironmentId ??
 		(environments?.find((e) => e.isDefault) ?? environments?.[0])
 			?.environmentId ??
 		"";

@@ -65,11 +65,15 @@ export const ShowDeployments = ({
 			},
 			{
 				enabled: !!id,
-				refetchInterval: 1000,
+				refetchInterval: (query) => (query.state.error ? false : 1000),
 			},
 		);
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canDeploy = !!permissions?.deployment.create;
+	const canCancel = !!permissions?.deployment.cancel;
+	const canEditService = !!permissions?.service.create;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
@@ -163,12 +167,15 @@ export const ShowDeployments = ({
 		const title = deployment.title?.trim() || "Deployment";
 		const duration = durationOf(deployment);
 		const canDelete =
-			deployment.status === "done" || deployment.status === "error";
+			canDeploy &&
+			(deployment.status === "done" || deployment.status === "error");
 		const canRollback =
+			canDeploy &&
 			!!deployment.rollback &&
 			deployment.status === "done" &&
 			type === "application";
-		const canKill = !!deployment.pid && deployment.status === "running";
+		const canKill =
+			canDeploy && !!deployment.pid && deployment.status === "running";
 
 		return (
 			<div
@@ -278,9 +285,77 @@ export const ShowDeployments = ({
 		);
 	};
 
+	const optionsMenu = isService &&
+		(canDeploy || canCancel || canEditService) && (
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="size-7 text-muted-foreground"
+						aria-label="Deployment options"
+					>
+						<MoreHorizontal className="size-4" />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-60">
+					{refreshToken && (
+						<DropdownMenuItem
+							onSelect={() => {
+								copy(webhookUrl);
+								toast.success("Webhook URL copied");
+							}}
+						>
+							Copy webhook URL
+						</DropdownMenuItem>
+					)}
+					{refreshToken && canEditService && (
+						<RefreshToken id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Regenerate webhook
+							</DropdownMenuItem>
+						</RefreshToken>
+					)}
+					{type === "application" && canEditService && (
+						<ShowRollbackSettings applicationId={id}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Rollback settings
+							</DropdownMenuItem>
+						</ShowRollbackSettings>
+					)}
+					{(canDeploy || canCancel) && <DropdownMenuSeparator />}
+					{canCancel && (
+						<KillBuild id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Kill build
+							</DropdownMenuItem>
+						</KillBuild>
+					)}
+					{/* compose.cleanQueues checks deployment.create, application.cleanQueues checks deployment.cancel */}
+					{(type === "compose" ? canDeploy : canCancel) && (
+						<CancelQueues id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Cancel queued deployments
+							</DropdownMenuItem>
+						</CancelQueues>
+					)}
+					{canDeploy && (
+						<ClearDeployments id={id} type={type}>
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={(e) => e.preventDefault()}
+							>
+								Clear deployments
+							</DropdownMenuItem>
+						</ClearDeployments>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		);
+
 	return (
 		<div className="flex flex-col gap-4">
-			{stuckDeployment && isService && (
+			{stuckDeployment && isService && canCancel && (
 				<AlertBlock type="warning">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<span>The build has been running for more than 10 minutes.</span>
@@ -347,72 +422,13 @@ export const ShowDeployments = ({
 									/>
 									History
 								</button>
-								{isService && (
-									<DropdownMenu>
-										<DropdownMenuTrigger asChild>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="size-7 text-muted-foreground"
-												aria-label="Deployment options"
-											>
-												<MoreHorizontal className="size-4" />
-											</Button>
-										</DropdownMenuTrigger>
-										<DropdownMenuContent align="end" className="w-60">
-											{refreshToken && (
-												<DropdownMenuItem
-													onSelect={() => {
-														copy(webhookUrl);
-														toast.success("Webhook URL copied");
-													}}
-												>
-													Copy webhook URL
-												</DropdownMenuItem>
-											)}
-											{refreshToken && (
-												<RefreshToken id={id} type={type}>
-													<DropdownMenuItem
-														onSelect={(e) => e.preventDefault()}
-													>
-														Regenerate webhook
-													</DropdownMenuItem>
-												</RefreshToken>
-											)}
-											{type === "application" && (
-												<ShowRollbackSettings applicationId={id}>
-													<DropdownMenuItem
-														onSelect={(e) => e.preventDefault()}
-													>
-														Rollback settings
-													</DropdownMenuItem>
-												</ShowRollbackSettings>
-											)}
-											<DropdownMenuSeparator />
-											<KillBuild id={id} type={type}>
-												<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-													Kill build
-												</DropdownMenuItem>
-											</KillBuild>
-											<CancelQueues id={id} type={type}>
-												<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-													Cancel queued deployments
-												</DropdownMenuItem>
-											</CancelQueues>
-											<ClearDeployments id={id} type={type}>
-												<DropdownMenuItem
-													variant="destructive"
-													onSelect={(e) => e.preventDefault()}
-												>
-													Clear deployments
-												</DropdownMenuItem>
-											</ClearDeployments>
-										</DropdownMenuContent>
-									</DropdownMenu>
-								)}
+								{optionsMenu}
 							</div>
 							{historyOpen && past.map((deployment) => renderRow(deployment))}
 						</div>
+					)}
+					{past.length === 0 && optionsMenu && (
+						<div className="flex justify-end">{optionsMenu}</div>
 					)}
 				</>
 			)}

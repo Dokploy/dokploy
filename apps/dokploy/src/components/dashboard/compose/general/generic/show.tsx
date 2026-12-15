@@ -43,6 +43,8 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 	const { data: compose, refetch } = api.compose.one.useQuery({ composeId });
 	const { mutateAsync: disconnectGitProvider } =
 		api.compose.disconnectGitProvider.useMutation();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 
 	const sourceType = compose?.sourceType;
 	const summary = compose && sourceType !== "raw" ? repoSummary(compose) : null;
@@ -87,16 +89,24 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 		);
 	}
 
-	if (summary && !editing && isRepoProvider(sourceType)) {
+	if (summary && (!editing || !canEdit) && isRepoProvider(sourceType)) {
 		return (
 			<SourceSummary
 				icon={REPO_PROVIDERS[sourceType].icon}
 				label={REPO_PROVIDERS[sourceType].label}
 				detail={summary}
-				onChange={() => setEditing(true)}
+				onChange={canEdit ? () => setEditing(true) : undefined}
 			>
-				<ShowConvertedCompose composeId={composeId} />
+				{canEdit && <ShowConvertedCompose composeId={composeId} />}
 			</SourceSummary>
+		);
+	}
+
+	if (!canEdit) {
+		return sourceType === "raw" ? (
+			<ComposeFileEditor composeId={composeId} />
+		) : (
+			<p className="text-sm text-v2-muted">No source configured.</p>
 		);
 	}
 

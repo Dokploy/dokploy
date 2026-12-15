@@ -50,6 +50,8 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 	});
 	const { mutateAsync: disconnectGitProvider } =
 		api.application.disconnectGitProvider.useMutation();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 
 	const sourceType = application?.sourceType;
 	const summary = !application
@@ -104,7 +106,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 		);
 	}
 
-	if (summary && !editing) {
+	if (summary && (!editing || !canEdit)) {
 		const meta = isRepoProvider(sourceType)
 			? REPO_PROVIDERS[sourceType]
 			: KINDS.find((k) => k.value === sourceType);
@@ -113,9 +115,13 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 				icon={meta?.icon}
 				label={meta?.label ?? ""}
 				detail={summary}
-				onChange={() => setEditing(true)}
+				onChange={canEdit ? () => setEditing(true) : undefined}
 			/>
 		);
+	}
+
+	if (!canEdit) {
+		return <p className="text-sm text-v2-muted">No source configured.</p>;
 	}
 
 	return (

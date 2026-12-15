@@ -18,15 +18,23 @@ import { ServerServicesList, useServerServices } from "./server-services-list";
 interface Props {
 	serverId: string;
 	serverName: string;
-	children: React.ReactNode;
+	children?: React.ReactNode;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+	onDeleted?: () => void;
 }
 
 export const DeleteServerModal = ({
 	serverId,
 	serverName,
 	children,
+	open: controlledOpen,
+	onOpenChange,
+	onDeleted,
 }: Props) => {
-	const [open, setOpen] = useState(false);
+	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+	const open = controlledOpen ?? uncontrolledOpen;
+	const setOpen = onOpenChange ?? setUncontrolledOpen;
 	const utils = api.useUtils();
 
 	const { services, isLoading, deletingId, deleteService } = useServerServices(
@@ -48,7 +56,8 @@ export const DeleteServerModal = ({
 				);
 			}
 			setOpen(false);
-			utils.server.all.invalidate();
+			onDeleted?.();
+			utils.server.invalidate();
 		} catch (error: any) {
 			toast.error(error.message);
 		}
@@ -56,7 +65,7 @@ export const DeleteServerModal = ({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>{children}</DialogTrigger>
+			{children && <DialogTrigger asChild>{children}</DialogTrigger>}
 			<DialogContent
 				className="max-w-lg"
 				onCloseAutoFocus={(e) => e.preventDefault()}

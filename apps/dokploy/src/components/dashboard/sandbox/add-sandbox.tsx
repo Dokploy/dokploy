@@ -48,7 +48,7 @@ const schema = z
 	.object({
 		name: z.string().max(64).optional(),
 		source: z.enum(["template", "image"]),
-		template: z.string().min(1),
+		template: z.string().optional(),
 		image: z.string().max(255).optional(),
 		cpu: z.number().min(0.1).max(64),
 		memoryMb: z.number().int().min(64).max(262_144),
@@ -64,6 +64,10 @@ const schema = z
 	.refine((value) => value.source === "template" || !!value.image?.trim(), {
 		message: "Image is required",
 		path: ["image"],
+	})
+	.refine((value) => value.source === "image" || !!value.template, {
+		message: "Select a template",
+		path: ["template"],
 	});
 
 type FormValues = z.infer<typeof schema>;

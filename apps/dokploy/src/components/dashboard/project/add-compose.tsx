@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Layers } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -56,13 +56,24 @@ type AddCompose = z.infer<typeof AddComposeSchema>;
 
 interface Props {
 	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddCompose = ({ trigger, environmentId, projectName }: Props) => {
+export const AddCompose = ({
+	trigger,
+	onClose,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const slug = slugify(projectName);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =

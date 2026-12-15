@@ -235,7 +235,7 @@ export const ShowResources = ({ id, type }: Props) => {
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
 					<form
-						id="hook-form"
+						id="hook-form-resources"
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-5"
 					>

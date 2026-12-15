@@ -149,7 +149,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 	return (
 		<Form {...form}>
 			<form
-				id="hook-form"
+				id="hook-form-environment"
 				onSubmit={form.handleSubmit(onSubmit)}
 				className="flex w-full flex-col gap-6"
 			>

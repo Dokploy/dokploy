@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Globe, Loader2 } from "lucide-react";
-import { AlertBlock } from "~/components/shared/alert-block";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -49,13 +48,16 @@ const RecordCount = ({
 export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 	const { data: provider } = api.dnsProvider.one.useQuery({ dnsProviderId });
 	const { data, isPending, isError, error } =
-		api.dnsProvider.listZones.useQuery({ dnsProviderId });
+		api.dnsProvider.listZones.useQuery({ dnsProviderId }, { retry: false });
 
 	return (
 		<div className="flex flex-col gap-4">
 			<DnsBreadcrumb providerName={provider?.name} />
-			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-			{isPending ? (
+			{isError ? (
+				<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+					{error.message}
+				</p>
+			) : isPending ? (
 				<ListLoader rows={4} />
 			) : data?.length === 0 ? (
 				<EmptyState

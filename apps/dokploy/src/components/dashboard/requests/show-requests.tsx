@@ -21,8 +21,11 @@ export type LogEntry = NonNullable<
 >[0];
 
 export const ShowRequests = () => {
-	const { data: isActive, refetch } =
-		api.settings.haveActivateRequests.useQuery();
+	const {
+		data: isActive,
+		error: activeError,
+		refetch,
+	} = api.settings.haveActivateRequests.useQuery(undefined, { retry: false });
 	const { mutateAsync: toggleRequests } =
 		api.settings.toggleRequests.useMutation();
 
@@ -95,6 +98,14 @@ export const ShowRequests = () => {
 			)}
 		</DialogAction>
 	);
+
+	if (activeError) {
+		return (
+			<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+				Couldn't read the Traefik config: {activeError.message}
+			</p>
+		);
+	}
 
 	if (!isActive) {
 		return (

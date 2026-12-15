@@ -67,13 +67,14 @@ export const DockerLogsId: React.FC<Props> = ({
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
 
+	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data } = api.docker.getConfig.useQuery(
 		{
 			containerId,
 			serverId: serverId ?? undefined,
 		},
 		{
-			enabled: hasContainer,
+			enabled: hasContainer && !!permissions?.docker.read,
 		},
 	);
 
@@ -237,7 +238,7 @@ export const DockerLogsId: React.FC<Props> = ({
 		const blob = new Blob([logContent], { type: "text/plain" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		const appName = data.Name.replace("/", "") || "app";
+		const appName = data?.Name.replace("/", "") || "app";
 		const isoDate = new Date().toISOString();
 		a.href = url;
 		a.download = `${appName}-${isoDate.slice(0, 10).replace(/-/g, "")}_${isoDate
@@ -362,7 +363,7 @@ export const DockerLogsId: React.FC<Props> = ({
 						size="icon-sm"
 						className="text-v2-muted"
 						onClick={handleDownload}
-						disabled={filteredLogs.length === 0 || !data?.Name}
+						disabled={filteredLogs.length === 0}
 						aria-label="Download logs"
 						title="Download"
 					>

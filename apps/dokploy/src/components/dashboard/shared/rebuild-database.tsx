@@ -1,4 +1,3 @@
-import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -79,23 +78,10 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 						</AlertDialogTrigger>
 						<AlertDialogContent>
 							<AlertDialogHeader>
-								<AlertDialogTitle className="flex items-center gap-2">
-									<AlertTriangle className="h-5 w-5 text-destructive" />
-									Are you absolutely sure?
-								</AlertDialogTitle>
-								<AlertDialogDescription asChild>
-									<div className="space-y-2">
-										<p>This action will:</p>
-										<ul className="list-disc list-inside space-y-1">
-											<li>Stop the current database service</li>
-											<li>Delete all existing data and volumes</li>
-											<li>Reset to the default configuration</li>
-											<li>Restart the service with a clean state</li>
-										</ul>
-										<p className="font-medium text-destructive mt-4">
-											This action cannot be undone.
-										</p>
-									</div>
+								<AlertDialogTitle>Rebuild database?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Stops the service, deletes all its data and volumes and starts
+									it again from a clean state. This cannot be undone.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>
@@ -105,7 +91,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 									disabled={isPending}
 									variant="destructive"
 								>
-									Yes, rebuild database
+									Rebuild
 								</AlertDialogAction>
 							</AlertDialogFooter>
 						</AlertDialogContent>

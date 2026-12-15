@@ -29,6 +29,7 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 		{ composeId },
 		{
 			retry: false,
+			enabled: isOpen,
 		},
 	);
 

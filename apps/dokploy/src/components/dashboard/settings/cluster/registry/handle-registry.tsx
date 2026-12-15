@@ -165,6 +165,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 				registryUrl: registry.registryUrl,
 				imagePrefix: registry.imagePrefix || "",
 				registryName: registry.registryName,
+				serverId: "",
 				isEditing: true,
 			});
 		} else {
@@ -173,6 +174,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 				password: "",
 				registryUrl: "",
 				imagePrefix: "",
+				registryName: "",
 				serverId: "",
 				isEditing: false,
 			});

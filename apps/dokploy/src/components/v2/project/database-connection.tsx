@@ -40,6 +40,8 @@ function ConnectionView({
 	onSavePorts: (ports: Record<string, number | null>) => Promise<unknown>;
 }) {
 	const { data: panelIp } = api.settings.getIp.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 	const ip = serverIp || panelIp;
 	const [revealed, setRevealed] = useState(false);
 	const [draft, setDraft] = useState<Record<string, string>>({});
@@ -111,7 +113,14 @@ function ConnectionView({
 					{revealButton}
 				</CardHeader>
 				<CardContent>
-					<FieldList fields={internal} show={show} />
+					<FieldList
+						fields={
+							canEdit
+								? internal
+								: internal.map((field) => ({ ...field, action: undefined }))
+						}
+						show={show}
+					/>
 				</CardContent>
 			</Card>
 			<Card>
@@ -135,6 +144,7 @@ function ConnectionView({
 									inputMode="numeric"
 									aria-label={`${p.label} external port`}
 									placeholder="Off"
+									disabled={!canEdit}
 									value={draft[p.key] ?? ""}
 									onChange={(e) =>
 										setDraft((d) => ({ ...d, [p.key]: e.target.value }))
@@ -143,15 +153,17 @@ function ConnectionView({
 								/>
 							</div>
 						))}
-						<Button
-							size="xs"
-							variant={isDirty ? "default" : "outline"}
-							disabled={!isDirty}
-							isLoading={isSaving}
-							onClick={save}
-						>
-							Save
-						</Button>
+						{canEdit && (
+							<Button
+								size="xs"
+								variant={isDirty ? "default" : "outline"}
+								disabled={!isDirty}
+								isLoading={isSaving}
+								onClick={save}
+							>
+								Save
+							</Button>
+						)}
 					</div>
 					{isExposed &&
 						(ip ? (

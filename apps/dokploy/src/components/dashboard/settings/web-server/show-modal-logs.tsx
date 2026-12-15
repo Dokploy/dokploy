@@ -41,6 +41,7 @@ export const ShowModalLogs = ({
 	serverId,
 	type = "swarm",
 }: Props) => {
+	const [open, setOpen] = useState(false);
 	const { data, isPending } = api.docker.getContainersByAppLabel.useQuery(
 		{
 			appName,
@@ -48,7 +49,7 @@ export const ShowModalLogs = ({
 			type,
 		},
 		{
-			enabled: !!appName,
+			enabled: !!appName && open,
 		},
 	);
 	const [containerId, setContainerId] = useState<string | undefined>();
@@ -59,7 +60,7 @@ export const ShowModalLogs = ({
 		}
 	}, [data]);
 	return (
-		<Dialog>
+		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
 			<DialogContent className="h-[85vh] overflow-hidden sm:max-w-7xl">
 				<DialogHeader>

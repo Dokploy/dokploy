@@ -48,6 +48,7 @@ type Schema = z.infer<typeof Schema>;
 
 export const AddGiteaProviderForm = ({ onClose }: { onClose: () => void }) => {
 	const baseUrl = useUrl();
+	const utils = api.useUtils();
 
 	const { mutateAsync, error } = api.gitea.create.useMutation();
 	const webhookUrl = `${baseUrl}/api/providers/gitea/callback`;
@@ -85,6 +86,7 @@ export const AddGiteaProviderForm = ({ onClose }: { onClose: () => void }) => {
 
 			window.open(getGiteaOAuthUrl(result.giteaId), "_blank");
 
+			await utils.gitProvider.getAll.invalidate();
 			toast.success("Gitea added");
 			onClose();
 		} catch (error: unknown) {

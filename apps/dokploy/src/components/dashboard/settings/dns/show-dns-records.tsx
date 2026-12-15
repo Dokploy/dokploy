@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
@@ -105,7 +104,10 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 	const { data: provider } = api.dnsProvider.one.useQuery({ dnsProviderId });
 	const { data: zones } = api.dnsProvider.listZones.useQuery({ dnsProviderId });
 	const { data, isPending, isError, error } =
-		api.dnsProvider.listRecords.useQuery({ dnsProviderId, zoneId });
+		api.dnsProvider.listRecords.useQuery(
+			{ dnsProviderId, zoneId },
+			{ retry: false },
+		);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync: deleteRecord } =
 		api.dnsProvider.deleteRecord.useMutation();
@@ -333,7 +335,11 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				)}
 			</div>
 			<div>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{isError && (
+					<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+						{error.message}
+					</p>
+				)}
 				<div
 					className={cn(
 						"flex flex-col-reverse lg:flex-row lg:items-start",
@@ -341,7 +347,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 					)}
 				>
 					<div className="flex min-w-0 flex-1 flex-col gap-4">
-						{isPending ? (
+						{isError ? null : isPending ? (
 							<ListLoader rows={6} />
 						) : data?.length === 0 ? (
 							<EmptyState

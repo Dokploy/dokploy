@@ -671,7 +671,7 @@ export const HandleBackup = ({
 															type="number"
 															placeholder="All"
 															{...field}
-															value={field.value as string}
+															value={(field.value as string) ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -691,7 +691,11 @@ export const HandleBackup = ({
 												<FormItem>
 													<FormLabel>User</FormLabel>
 													<FormControl>
-														<Input placeholder="postgres" {...field} />
+														<Input
+															placeholder="postgres"
+															{...field}
+															value={field.value ?? ""}
+														/>
 													</FormControl>
 													<FormMessage />
 												</FormItem>
@@ -708,7 +712,11 @@ export const HandleBackup = ({
 													<FormItem>
 														<FormLabel>User</FormLabel>
 														<FormControl>
-															<Input placeholder="mariadb" {...field} />
+															<Input
+																placeholder="mariadb"
+																{...field}
+																value={field.value ?? ""}
+															/>
 														</FormControl>
 														<FormMessage />
 													</FormItem>
@@ -725,6 +733,7 @@ export const HandleBackup = ({
 																type="password"
 																placeholder="••••••••"
 																{...field}
+																value={field.value ?? ""}
 															/>
 														</FormControl>
 														<FormMessage />
@@ -743,7 +752,11 @@ export const HandleBackup = ({
 													<FormItem>
 														<FormLabel>User</FormLabel>
 														<FormControl>
-															<Input placeholder="mongo" {...field} />
+															<Input
+																placeholder="mongo"
+																{...field}
+																value={field.value ?? ""}
+															/>
 														</FormControl>
 														<FormMessage />
 													</FormItem>
@@ -760,6 +773,7 @@ export const HandleBackup = ({
 																type="password"
 																placeholder="••••••••"
 																{...field}
+																value={field.value ?? ""}
 															/>
 														</FormControl>
 														<FormMessage />
@@ -781,6 +795,7 @@ export const HandleBackup = ({
 															type="password"
 															placeholder="••••••••"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />

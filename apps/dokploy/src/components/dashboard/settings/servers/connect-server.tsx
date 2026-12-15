@@ -57,7 +57,7 @@ export const useConnectServer = () => {
 	useEffect(() => {
 		if (connected) {
 			toast.success("Server connected");
-			utils.server.all.invalidate();
+			utils.server.invalidate();
 			utils.stripe.canCreateMoreServers.invalidate();
 			utils.sshKey.all.invalidate();
 		}

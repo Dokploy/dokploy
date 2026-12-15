@@ -396,7 +396,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 												) : (
 													<Select
 														onValueChange={field.onChange}
-														defaultValue={field.value || ""}
+														value={field.value || ""}
 													>
 														<FormControl>
 															<SelectTrigger>
@@ -600,7 +600,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 									<FormItem>
 										<FormLabel>Path</FormLabel>
 										<FormControl>
-											<Input placeholder="/" {...field} />
+											<Input
+												placeholder="/"
+												{...field}
+												value={field.value ?? ""}
+											/>
 										</FormControl>
 										<FormMessage />
 									</FormItem>
@@ -613,7 +617,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 									<FormItem>
 										<FormLabel>Container port</FormLabel>
 										<FormControl>
-											<NumberInput placeholder="3000" {...field} />
+											<NumberInput
+												placeholder="3000"
+												{...field}
+												value={field.value ?? ""}
+											/>
 										</FormControl>
 										<FormMessage />
 									</FormItem>
@@ -733,7 +741,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 											<FormItem>
 												<FormLabel>Internal path</FormLabel>
 												<FormControl>
-													<Input placeholder="/" {...field} />
+													<Input
+														placeholder="/"
+														{...field}
+														value={field.value ?? ""}
+													/>
 												</FormControl>
 												<FormMessage />
 											</FormItem>
@@ -777,7 +789,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 											render={({ field }) => (
 												<FormItem className="px-4 py-3">
 													<FormControl>
-														<Input placeholder="Entrypoint name" {...field} />
+														<Input
+															placeholder="Entrypoint name"
+															{...field}
+															value={field.value ?? ""}
+														/>
 													</FormControl>
 													<FormMessage />
 												</FormItem>

@@ -175,6 +175,7 @@ export const CodeEditor = ({
 	wrapperClassName,
 	language = "yaml",
 	lineNumbers = true,
+	lineWrapping,
 	completionSource,
 	...props
 }: Props) => {
@@ -209,7 +210,7 @@ export const CodeEditor = ({
 											// token to use. Declare `#` as the line comment for env editors.
 											languageData: { commentTokens: { line: "#" } },
 										}),
-					props.lineWrapping ? EditorView.lineWrapping : [],
+					lineWrapping ? EditorView.lineWrapping : [],
 					completionSource
 						? autocompletion({
 								override: [completionSource],

@@ -69,6 +69,8 @@ export const RestoreVolumeBackups = ({
 	trigger,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const [destinationOpen, setDestinationOpen] = useState(false);
+	const [fileOpen, setFileOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
@@ -135,7 +137,7 @@ export const RestoreVolumeBackups = ({
 				setFilteredLogs((prev) => [...prev, ...parsedLogs]);
 			},
 			onError(error) {
-				console.error("Restore logs error:", error);
+				toast.error(error.message);
 				setIsDeploying(false);
 			},
 		},
@@ -173,7 +175,7 @@ export const RestoreVolumeBackups = ({
 					<form
 						id="hook-form-restore-backup"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full min-w-0 grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}
@@ -181,7 +183,10 @@ export const RestoreVolumeBackups = ({
 							render={({ field }) => (
 								<FormItem className="">
 									<FormLabel>Destination</FormLabel>
-									<Popover>
+									<Popover
+										open={destinationOpen}
+										onOpenChange={setDestinationOpen}
+									>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -211,13 +216,14 @@ export const RestoreVolumeBackups = ({
 													<CommandGroup>
 														{destinations.map((destination) => (
 															<CommandItem
-																value={destination.destinationId}
+																value={destination.name}
 																key={destination.destinationId}
 																onSelect={() => {
 																	form.setValue(
 																		"destinationId",
 																		destination.destinationId,
 																	);
+																	setDestinationOpen(false);
 																}}
 															>
 																{destination.name}
@@ -247,7 +253,7 @@ export const RestoreVolumeBackups = ({
 							render={({ field }) => (
 								<FormItem className="">
 									<FormLabel>Backup file</FormLabel>
-									<Popover modal>
+									<Popover modal open={fileOpen} onOpenChange={setFileOpen}>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -302,6 +308,7 @@ export const RestoreVolumeBackups = ({
 																		} else {
 																			setSearch(file.Path);
 																			setDebouncedSearchTerm(file.Path);
+																			setFileOpen(false);
 																		}
 																	}}
 																>
@@ -350,6 +357,9 @@ export const RestoreVolumeBackups = ({
 									<FormControl>
 										<Input placeholder="my-app-data" {...field} />
 									</FormControl>
+									<p className="text-xs text-v2-muted">
+										A volume mounted by this service.
+									</p>
 									<FormMessage />
 								</FormItem>
 							)}
@@ -376,6 +386,7 @@ export const RestoreVolumeBackups = ({
 				</Form>
 
 				<DrawerLogs
+					title="Restore logs"
 					isOpen={isDrawerOpen}
 					onClose={() => {
 						setIsDrawerOpen(false);

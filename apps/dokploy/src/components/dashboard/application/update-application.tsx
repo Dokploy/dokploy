@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -77,9 +75,8 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 		})
 			.then(() => {
 				toast.success("Application updated successfully");
-				utils.application.one.invalidate({
-					applicationId: applicationId,
-				});
+				utils.application.one.invalidate({ applicationId });
+				utils.environment.one.invalidate();
 				setIsOpen(false);
 			})
 			.catch(() => {
@@ -93,18 +90,22 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-blue-500/10 "
+					size="icon-sm"
+					className="size-8 text-v2-muted"
+					aria-label="Edit application"
 				>
-					<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+					<PenBoxIcon className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Modify Application</DialogTitle>
-					<DialogDescription>Update the application data</DialogDescription>
+					<DialogTitle>Edit application</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{isError && (
+					<div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+						{error?.message}
+					</div>
+				)}
 
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
@@ -121,7 +122,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 										<FormItem>
 											<FormLabel>Name</FormLabel>
 											<FormControl>
-												<Input placeholder="Vandelay Industries" {...field} />
+												<Input placeholder="Frontend" {...field} />
 											</FormControl>
 
 											<FormMessage />
@@ -136,7 +137,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 											<FormLabel>Description</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Description about your project..."
+													placeholder="Optional"
 													className="resize-none"
 													{...field}
 												/>
@@ -148,11 +149,18 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 								/>
 								<DialogFooter>
 									<Button
+										type="button"
+										variant="ghost"
+										onClick={() => setIsOpen(false)}
+									>
+										Cancel
+									</Button>
+									<Button
 										isLoading={isPending}
 										form="hook-form-update-application"
 										type="submit"
 									>
-										Update
+										Save
 									</Button>
 								</DialogFooter>
 							</form>

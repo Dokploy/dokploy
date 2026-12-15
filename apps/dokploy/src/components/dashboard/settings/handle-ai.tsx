@@ -87,7 +87,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			aiId: aiId || "",
 		},
 		{
-			enabled: !!aiId,
+			enabled: !!aiId && open,
 		},
 	);
 	const { data: customProviders } = api.ai.getCustomProviders.useQuery();
@@ -142,7 +142,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			...(aiId ? { aiId } : {}),
 		},
 		{
-			enabled: !!apiUrl && (isLocalOllama || !!apiKey),
+			enabled: open && !!apiUrl && (isLocalOllama || !!apiKey),
 		},
 	);
 

@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Code2, FileDown, Globe2, HardDrive, HelpCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -77,13 +77,24 @@ type TemplateInfo = {
 
 interface Props {
 	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddImport = ({ trigger, environmentId, projectName }: Props) => {
+export const AddImport = ({
+	trigger,
+	onClose,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const [mountOpen, setMountOpen] = useState(false);
 	const [selectedMount, setSelectedMount] = useState<{

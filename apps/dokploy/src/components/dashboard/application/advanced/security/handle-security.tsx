@@ -86,7 +86,7 @@ export const HandleSecurity = ({
 				await utils.application.readTraefikConfig.invalidate({
 					applicationId,
 				});
-				await refetch();
+				if (securityId) await refetch();
 				setIsOpen(false);
 			})
 			.catch(() => {

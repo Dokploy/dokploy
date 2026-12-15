@@ -63,7 +63,10 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 		}
 	};
 
-	const addButton = <HandleSchedules id={id} scheduleType={scheduleType} />;
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const addButton = permissions?.schedule.create && (
+		<HandleSchedules id={id} scheduleType={scheduleType} />
+	);
 
 	return (
 		<Card>
@@ -138,55 +141,61 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 													<ClipboardList className="size-3.5" />
 												</Button>
 											</ShowDeploymentsModal>
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												className="text-v2-muted"
-												aria-label="Run now"
-												disabled={isRunning}
-												onClick={() => handleRunManually(schedule.scheduleId)}
-											>
-												{isRunning ? (
-													<Loader2 className="size-3.5 animate-spin" />
-												) : (
-													<Play className="size-3.5" />
-												)}
-											</Button>
-											<HandleSchedules
-												scheduleId={schedule.scheduleId}
-												id={id}
-												scheduleType={scheduleType}
-											/>
-											<DialogAction
-												title="Delete schedule"
-												description={`${schedule.name} will stop running.`}
-												type="destructive"
-												onClick={async () => {
-													await deleteSchedule({
-														scheduleId: schedule.scheduleId,
-													})
-														.then(() => {
-															utils.schedule.list.invalidate({
-																id,
-																scheduleType,
-															});
-															toast.success("Schedule deleted");
-														})
-														.catch(() => {
-															toast.error("Error deleting schedule");
-														});
-												}}
-											>
+											{permissions?.schedule.create && (
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
-													aria-label="Delete"
-													disabled={isDeleting}
+													className="text-v2-muted"
+													aria-label="Run now"
+													disabled={isRunning}
+													onClick={() => handleRunManually(schedule.scheduleId)}
 												>
-													<Trash2 className="size-3.5" />
+													{isRunning ? (
+														<Loader2 className="size-3.5 animate-spin" />
+													) : (
+														<Play className="size-3.5" />
+													)}
 												</Button>
-											</DialogAction>
+											)}
+											{permissions?.schedule.update && (
+												<HandleSchedules
+													scheduleId={schedule.scheduleId}
+													id={id}
+													scheduleType={scheduleType}
+												/>
+											)}
+											{permissions?.schedule.delete && (
+												<DialogAction
+													title="Delete schedule"
+													description={`${schedule.name} will stop running.`}
+													type="destructive"
+													onClick={async () => {
+														await deleteSchedule({
+															scheduleId: schedule.scheduleId,
+														})
+															.then(() => {
+																utils.schedule.list.invalidate({
+																	id,
+																	scheduleType,
+																});
+																toast.success("Schedule deleted");
+															})
+															.catch(() => {
+																toast.error("Error deleting schedule");
+															});
+													}}
+												>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted hover:text-red-500"
+														aria-label="Delete"
+														disabled={isDeleting}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
 										</>
 									}
 								/>

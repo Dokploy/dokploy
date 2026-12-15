@@ -165,7 +165,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					id: "backups",
 					settings: true,
 					label: "Backups",
-					hidden: !permissions?.service.create,
+					hidden: !permissions?.backup.read,
 					content: <ShowBackups id={composeId} backupType="compose" />,
 				},
 				{

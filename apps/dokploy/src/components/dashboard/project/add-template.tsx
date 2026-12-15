@@ -67,12 +67,23 @@ type Template = RouterOutputs["compose"]["templates"][number];
 
 interface Props {
 	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	baseUrl?: string;
 }
 
-export const AddTemplate = ({ trigger, environmentId, baseUrl }: Props) => {
+export const AddTemplate = ({
+	trigger,
+	onClose,
+	environmentId,
+	baseUrl,
+}: Props) => {
 	const [open, setOpen] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !open) onClose?.();
+		wasOpen.current = open;
+	}, [open, onClose]);
 	const [query, setQuery] = useState("");
 	const deferredQuery = useDeferredValue(query);
 	const [selectedTags, setSelectedTags] = useState<string[]>([]);

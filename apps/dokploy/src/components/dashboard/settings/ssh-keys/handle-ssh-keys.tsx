@@ -72,7 +72,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 		if (data) {
 			form.reset({
 				...data,
-				description: data.description || undefined,
+				description: data.description ?? "",
 			});
 		} else {
 			form.reset();

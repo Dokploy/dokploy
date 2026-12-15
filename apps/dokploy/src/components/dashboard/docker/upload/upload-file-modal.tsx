@@ -132,7 +132,9 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 									<FormLabel>File</FormLabel>
 									<FormControl>
 										<Dropzone
-											{...field}
+											ref={field.ref}
+											name={field.name}
+											onBlur={field.onBlur}
 											dropMessage="Drop file here or click to browse"
 											onChange={(files) => {
 												if (files && files.length > 0) {

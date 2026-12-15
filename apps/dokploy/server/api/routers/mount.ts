@@ -174,10 +174,11 @@ export const mountRouter = createTRPCRouter({
 			});
 			const app = await findApplicationById(input.applicationId);
 			const container = await getServiceContainer(app.appName, app.serverId);
-			const mounts = container?.Mounts.filter(
-				(mount) => mount.Type === "volume" && mount.Source !== "",
+			return (
+				container?.Mounts.filter(
+					(mount) => mount.Type === "volume" && mount.Source !== "",
+				) ?? []
 			);
-			return mounts;
 		}),
 	listByServiceId: protectedProcedure
 		.input(apiFindMountByApplicationId)

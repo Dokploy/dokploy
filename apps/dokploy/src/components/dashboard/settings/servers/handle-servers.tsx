@@ -65,6 +65,8 @@ type Schema = z.infer<typeof Schema>;
 interface Props {
 	serverId?: string;
 	children?: React.ReactNode;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
 const VPS_PROVIDERS = [
@@ -96,15 +98,22 @@ const VPS_PROVIDERS = [
 	},
 ];
 
-export const HandleServers = ({ serverId, children }: Props) => {
+export const HandleServers = ({
+	serverId,
+	children,
+	open,
+	onOpenChange,
+}: Props) => {
 	const utils = api.useUtils();
-	const [isOpen, setIsOpen] = useState(false);
+	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+	const isOpen = open ?? uncontrolledOpen;
+	const setIsOpen = onOpenChange ?? setUncontrolledOpen;
 	const [setupServerId, setSetupServerId] = useState<string | null>(null);
 	const connectSession = useConnectServer();
 	const { data: canCreateMoreServers, refetch } =
 		api.stripe.canCreateMoreServers.useQuery();
 
-	const { data, refetch: refetchServer } = api.server.one.useQuery(
+	const { data } = api.server.one.useQuery(
 		{
 			serverId: serverId || "",
 		},
@@ -163,8 +172,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 			serverId: serverId || "",
 		})
 			.then(async (_data) => {
-				await utils.server.all.invalidate();
-				refetchServer();
+				utils.server.invalidate();
 				toast.success(serverId ? "Server Updated" : "Server Created");
 				setIsOpen(false);
 			})
@@ -379,7 +387,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 	return (
 		<>
 			<Dialog open={isOpen} onOpenChange={setIsOpen}>
-				{children ? (
+				{open !== undefined ? null : children ? (
 					<DialogTrigger asChild>{children}</DialogTrigger>
 				) : serverId ? (
 					<DialogTrigger asChild>
@@ -463,7 +471,7 @@ export const HandleServers = ({ serverId, children }: Props) => {
 					onOpenChange={(open) => {
 						if (!open) {
 							setSetupServerId(null);
-							utils.server.all.invalidate();
+							utils.server.invalidate();
 						}
 					}}
 				/>

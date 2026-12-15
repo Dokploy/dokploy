@@ -46,6 +46,17 @@ export const Header = () => {
 	const { data: organizations } = api.organization.all.useQuery();
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canSeeInfrastructure = !!(
+		permissions?.docker.read ||
+		permissions?.traefikFiles.read ||
+		permissions?.server.read ||
+		permissions?.sandbox.read
+	);
+	const nav = NAV.filter(
+		(item) =>
+			item.to !== "/infrastructure/{-$serverId}" || canSeeInfrastructure,
+	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [orgDialog, setOrgDialog] = useState<"edit" | "create" | null>(null);
 	const canEditOrganization = user?.role === "owner";
@@ -146,7 +157,7 @@ export const Header = () => {
 					aria-label="Primary"
 					className="ml-3 flex self-stretch group-has-[#v2-header-slot:not(:empty)]/header:hidden max-md:hidden"
 				>
-					{NAV.map((item) => (
+					{nav.map((item) => (
 						<Link
 							key={item.to}
 							to={item.to}
@@ -209,11 +220,13 @@ export const Header = () => {
 								Profile
 							</Link>
 						</DropdownMenuItem>
-						<DropdownMenuItem asChild className="h-8">
-							<Link to="/infrastructure/{-$serverId}" params={{}}>
-								Infrastructure
-							</Link>
-						</DropdownMenuItem>
+						{canSeeInfrastructure && (
+							<DropdownMenuItem asChild className="h-8">
+								<Link to="/infrastructure/{-$serverId}" params={{}}>
+									Infrastructure
+								</Link>
+							</DropdownMenuItem>
+						)}
 						<DropdownMenuItem asChild className="h-8">
 							<Link to="/settings">Settings</Link>
 						</DropdownMenuItem>
@@ -242,7 +255,7 @@ export const Header = () => {
 					aria-label="Mobile"
 					className="flex flex-col border-t border-v2-line bg-v2-bg px-4 pt-2 pb-5 md:hidden"
 				>
-					{NAV.map((item) => (
+					{nav.map((item) => (
 						<Link
 							key={item.to}
 							to={item.to}

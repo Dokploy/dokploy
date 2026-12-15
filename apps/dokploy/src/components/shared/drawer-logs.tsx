@@ -2,7 +2,6 @@ import { Loader2 } from "lucide-react";
 import {
 	Sheet,
 	SheetContent,
-	SheetDescription,
 	SheetHeader,
 	SheetTitle,
 } from "~/components/ui/sheet";
@@ -13,9 +12,15 @@ interface Props {
 	isOpen: boolean;
 	onClose: () => void;
 	filteredLogs: LogLine[];
+	title?: string;
 }
 
-export const DrawerLogs = ({ isOpen, onClose, filteredLogs }: Props) => {
+export const DrawerLogs = ({
+	isOpen,
+	onClose,
+	filteredLogs,
+	title = "Deployment logs",
+}: Props) => {
 	return (
 		<Sheet
 			open={!!isOpen}
@@ -23,10 +28,12 @@ export const DrawerLogs = ({ isOpen, onClose, filteredLogs }: Props) => {
 				onClose();
 			}}
 		>
-			<SheetContent className="w-full sm:max-w-[740px]! flex flex-col">
+			<SheetContent
+				aria-describedby={undefined}
+				className="w-full sm:max-w-[740px]! flex flex-col"
+			>
 				<SheetHeader>
-					<SheetTitle>Deployment Logs</SheetTitle>
-					<SheetDescription>Details of the request log entry.</SheetDescription>
+					<SheetTitle>{title}</SheetTitle>
 				</SheetHeader>
 				<VirtualLogList
 					logs={filteredLogs}

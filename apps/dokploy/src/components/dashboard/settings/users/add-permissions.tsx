@@ -255,11 +255,16 @@ type PermissionTab = (typeof PERMISSION_TABS)[number]["id"];
 interface Props {
 	userId: string;
 	role?: string;
+	onClose?: () => void;
 }
 
-export const AddUserPermissions = ({ userId, role }: Props) => {
+export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 	const isCustomRole = !!role && !["owner", "admin", "member"].includes(role);
 	const [isOpen, setIsOpen] = useState(false);
+	const handleOpenChange = (open: boolean) => {
+		setIsOpen(open);
+		if (!open) onClose?.();
+	};
 	const [tab, setTab] = useState<PermissionTab>("capabilities");
 	const { data: projects } = api.project.allForPermissions.useQuery(undefined, {
 		enabled: isOpen,
@@ -381,14 +386,14 @@ export const AddUserPermissions = ({ userId, role }: Props) => {
 			.then(async () => {
 				toast.success("Permissions updated");
 				refetch();
-				setIsOpen(false);
+				handleOpenChange(false);
 			})
 			.catch(() => {
 				toast.error("Error updating the permissions");
 			});
 	};
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
+		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
 			<DialogTrigger className="" asChild>
 				<DropdownMenuItem
 					className="w-full cursor-pointer"
@@ -433,19 +438,11 @@ export const AddUserPermissions = ({ userId, role }: Props) => {
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-1"
 					>
-						{isCustomRole && (
-							<div className="md:col-span-2 rounded-lg border p-3 bg-muted/50 text-sm text-muted-foreground">
-								This user has a custom role assigned. Capabilities are defined
-								by the role. You can still manage which projects, environments,
-								and services they can access below.
-							</div>
-						)}
 						{tab === "capabilities" &&
 							(isCustomRole ? (
-								<p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
-									This user has a custom role, so its capabilities come from the
-									role. You can still choose which projects, environments and
-									services they can access.
+								<p className="text-xs text-v2-muted">
+									Capabilities come from this member's custom role. Pick what
+									they can access in the other tabs.
 								</p>
 							) : (
 								<div className="flex flex-col gap-6">
@@ -1026,7 +1023,11 @@ export const AddUserPermissions = ({ userId, role }: Props) => {
 					</form>
 				</Form>
 				<DialogFooter className="border-t pt-4">
-					<Button variant="ghost" size="sm" onClick={() => setIsOpen(false)}>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={() => handleOpenChange(false)}
+					>
 						Cancel
 					</Button>
 					<Button

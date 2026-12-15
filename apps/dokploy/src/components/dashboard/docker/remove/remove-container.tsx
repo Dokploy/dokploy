@@ -45,6 +45,7 @@ export const RemoveContainerDialog = ({ containerId, serverId }: Props) => {
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
 					<AlertDialogAction
+						variant="destructive"
 						disabled={isPending}
 						onClick={async () => {
 							await mutateAsync({ containerId, serverId })
@@ -57,7 +58,7 @@ export const RemoveContainerDialog = ({ containerId, serverId }: Props) => {
 								});
 						}}
 					>
-						Confirm
+						Remove
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

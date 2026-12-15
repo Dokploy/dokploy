@@ -255,6 +255,10 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					dnsProviderId ? "DNS provider updated" : "DNS provider created",
 				);
 				utils.dnsProvider.all.invalidate();
+				if (dnsProviderId) {
+					utils.dnsProvider.one.invalidate({ dnsProviderId });
+					utils.dnsProvider.listZones.invalidate({ dnsProviderId });
+				}
 				setIsOpen(false);
 			})
 			.catch(() => {});

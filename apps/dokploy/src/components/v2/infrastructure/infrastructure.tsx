@@ -74,7 +74,8 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 		{
 			id: "monitoring",
 			label: "Monitoring",
-			visible: !!permissions?.monitoring.read,
+			// Server-wide metrics also require docker.read (checkAgentMetricsAccess).
+			visible: !!permissions?.monitoring.read && canReadDocker,
 		},
 		{ id: "docker", label: "Docker", visible: canReadDocker },
 		{ id: "networks", label: "Networks", visible: canReadDocker },
@@ -102,6 +103,14 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	const visibleSections = sections.filter((s) => s.visible);
 	const active =
 		visibleSections.find((s) => s.id === section)?.id ?? visibleSections[0]?.id;
+
+	if (!active && !servers?.length) {
+		return (
+			<div className="flex flex-1 items-center justify-center p-8 text-sm text-v2-muted">
+				You don't have access to infrastructure in this organization.
+			</div>
+		);
+	}
 
 	return (
 		<div className="flex flex-1 flex-wrap">
@@ -140,7 +149,13 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 					ref={contentRef}
 					className="v2-flat flex min-w-0 flex-col gap-4"
 				>
-					<SectionContent section={active} serverId={serverId} />
+					{active ? (
+						<SectionContent section={active} serverId={serverId} />
+					) : (
+						<p className="text-sm text-v2-muted">
+							Your role has no access to this server.
+						</p>
+					)}
 				</div>
 			</div>
 		</div>

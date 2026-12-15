@@ -35,6 +35,7 @@ interface Props {
 	/** Owners and admins see every project, so only they get the list of assigned items. */
 	canSeeAllProjects: boolean;
 	children: ReactNode;
+	onClose?: () => void;
 }
 
 export const RemoveUserDialog = ({
@@ -44,6 +45,7 @@ export const RemoveUserDialog = ({
 	isCloud,
 	canSeeAllProjects,
 	children,
+	onClose,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [isRemoving, setIsRemoving] = useState(false);
@@ -120,6 +122,7 @@ export const RemoveUserDialog = ({
 				if (!open) {
 					setSelection(emptySelection());
 					setSearch("");
+					onClose?.();
 				}
 			}}
 		>
@@ -192,7 +195,13 @@ export const RemoveUserDialog = ({
 				)}
 
 				<DialogFooter>
-					<Button variant="outline" onClick={() => setIsOpen(false)}>
+					<Button
+						variant="outline"
+						onClick={() => {
+							setIsOpen(false);
+							onClose?.();
+						}}
+					>
 						Cancel
 					</Button>
 					<Button

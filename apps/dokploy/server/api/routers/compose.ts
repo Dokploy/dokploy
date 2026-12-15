@@ -352,10 +352,11 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			const container = await getComposeContainer(compose, input.serviceName);
-			const mounts = container?.Mounts.filter(
-				(mount) => mount.Type === "volume" && mount.Source !== "",
+			return (
+				container?.Mounts.filter(
+					(mount) => mount.Type === "volume" && mount.Source !== "",
+				) ?? []
 			);
-			return mounts;
 		}),
 	fetchSourceType: protectedProcedure
 		.input(apiFindCompose)

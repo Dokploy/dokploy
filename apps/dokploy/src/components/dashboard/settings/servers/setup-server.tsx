@@ -1,19 +1,11 @@
 import copy from "copy-to-clipboard";
-import { CopyIcon, ExternalLinkIcon, ServerIcon, Settings } from "lucide-react";
+import { CopyIcon, ExternalLinkIcon, Settings } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { DrawerLogs } from "~/components/shared/drawer-logs";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -98,39 +90,27 @@ export const SetupServer = ({
 				</DialogTrigger>
 			)}
 			<DialogContent
-				className="sm:max-w-4xl  "
+				className="sm:max-w-3xl"
 				onCloseAutoFocus={(e) => e.preventDefault()}
 			>
 				<DialogHeader>
-					<div className="flex flex-col gap-1.5">
-						<DialogTitle className="flex items-center gap-2">
-							<ServerIcon className="size-5" /> Setup Server
-						</DialogTitle>
-						<p className="text-muted-foreground text-sm">
-							To setup a server, please click on the button below.
-						</p>
-					</div>
+					<DialogTitle>Setup server</DialogTitle>
 				</DialogHeader>
 				{!server?.sshKeyId ? (
-					<div className="flex flex-col gap-2 text-sm text-muted-foreground pt-3">
-						<AlertBlock type="warning">
-							Please add a SSH Key to your server before setting up the server.
-							you can assign a SSH Key to your server in Edit Server.
-						</AlertBlock>
-					</div>
+					<p className="text-xs text-amber-500">
+						Assign an SSH key to this server (Edit server) before setting it up.
+					</p>
 				) : (
-					<div id="hook-form-add-gitlab" className="grid w-full gap-4">
-						<AlertBlock type="info">
-							You can connect as root or as a non-root user with passwordless
-							sudo access. If using a non-root user, ensure passwordless sudo is
-							configured.
-						</AlertBlock>
+					<div className="grid w-full gap-4">
+						<p className="text-xs text-v2-muted">
+							Connect as root, or as a user with passwordless sudo.
+						</p>
 
 						<Tabs defaultValue={defaultTab} className="min-w-0">
 							<TabsList
 								className={cn(
-									"w-full md:grid md:w-[700px]",
-									isBuildServer ? "md:grid-cols-3" : "md:grid-cols-4",
+									"grid w-full",
+									isBuildServer ? "grid-cols-3" : "grid-cols-4",
 								)}
 							>
 								<TabsTrigger value="ssh-keys">SSH Keys</TabsTrigger>
@@ -268,53 +248,31 @@ export const SetupServer = ({
 								</div>
 							</TabsContent>
 							<TabsContent value="deployments">
-								<CardContent className="p-0">
-									<div className="flex flex-col gap-4">
-										<Card className="bg-background">
-											<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
-												<div className="flex flex-row gap-2 justify-between w-full max-sm:flex-col">
-													<div className="flex flex-col gap-1">
-														<CardTitle className="text-xl">
-															Setup Server
-														</CardTitle>
-														<CardDescription>
-															To setup a server, please click on the button
-															below.
-														</CardDescription>
-													</div>
-												</div>
-											</CardHeader>
-											<CardContent className="flex flex-col gap-4 min-h-[25vh] items-center">
-												<div className="flex flex-col gap-4 items-center h-full max-w-xl mx-auto min-h-[25vh] justify-center">
-													<span className="text-sm text-muted-foreground text-center">
-														When your server is ready, you can click on the
-														button below, to directly run the script we use for
-														setup the server or directly modify the script
-													</span>
-													<div className="flex flex-row gap-2">
-														<EditScript serverId={server?.serverId || ""} />
-														<DialogAction
-															title={"Setup Server?"}
-															type="default"
-															description="This will setup the server and all associated data"
-															onClick={async () => {
-																setIsDeploying(true);
-															}}
-														>
-															<Button>Setup Server</Button>
-														</DialogAction>
-													</div>
-												</div>
-
-												<ShowDeployment
-													open={activeLog !== null}
-													onClose={() => setActiveLog(null)}
-													logPath={activeLog}
-												/>
-											</CardContent>
-										</Card>
+								<div className="flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-10 text-center">
+									<p className="max-w-md text-sm text-v2-muted">
+										Runs the setup script on the server: installs Docker, joins
+										Swarm and starts Traefik. You can review or edit the script
+										first.
+									</p>
+									<div className="flex flex-row gap-2">
+										<EditScript serverId={server?.serverId || ""} />
+										<DialogAction
+											title="Setup server?"
+											type="default"
+											description="This runs the setup script on the server."
+											onClick={async () => {
+												setIsDeploying(true);
+											}}
+										>
+											<Button>Setup server</Button>
+										</DialogAction>
 									</div>
-								</CardContent>
+									<ShowDeployment
+										open={activeLog !== null}
+										onClose={() => setActiveLog(null)}
+										logPath={activeLog}
+									/>
+								</div>
 							</TabsContent>
 							<TabsContent
 								value="validate"

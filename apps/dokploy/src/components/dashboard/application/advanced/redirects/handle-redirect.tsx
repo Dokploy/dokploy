@@ -120,7 +120,7 @@ export const HandleRedirect = ({
 				await utils.application.one.invalidate({
 					applicationId,
 				});
-				refetch();
+				if (redirectId) refetch();
 				await utils.application.readTraefikConfig.invalidate({
 					applicationId,
 				});

@@ -80,7 +80,10 @@ export const VaultImportDialog = ({
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [keyOverrides, setKeyOverrides] = useState<Record<string, string>>({});
 
-	const { data: allProviders } = api.vaultProvider.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: allProviders } = api.vaultProvider.all.useQuery(undefined, {
+		enabled: !!permissions?.vaultProvider.read,
+	});
 	const providers = useMemo(
 		() =>
 			(allProviders ?? []).filter((provider) =>

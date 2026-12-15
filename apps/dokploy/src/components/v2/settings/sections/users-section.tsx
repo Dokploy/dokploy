@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { MoreHorizontal, Search } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
 import { AddUserPermissions } from "~/components/dashboard/settings/users/add-permissions";
@@ -220,47 +220,54 @@ function MembersTable() {
 								actions={
 									<span className="flex size-7 items-center justify-center">
 										{(canChangeRole || canEditPermissions || canRemove) && (
-											<DropdownMenu>
-												<DropdownMenuTrigger
-													aria-label={`Actions for ${member.user.email}`}
-													className="inline-flex size-7 items-center justify-center rounded-md text-v2-muted hover:bg-v2-hover hover:text-v2-text"
-												>
-													<MoreHorizontal className="size-4" />
-												</DropdownMenuTrigger>
-												<DropdownMenuContent align="end">
-													{canChangeRole && (
-														<ChangeRole
-															memberId={member.id}
-															currentRole={member.role}
-															userEmail={member.user.email}
-														/>
-													)}
-													{canEditPermissions && (
-														<AddUserPermissions
-															userId={member.user.id}
-															role={member.role}
-														/>
-													)}
-													{canRemove && (
-														<RemoveUserDialog
-															memberId={member.id}
-															userId={member.user.id}
-															email={member.user.email}
-															isCloud={!!isCloud}
-															canSeeAllProjects={canSeeAllProjects}
+											<MemberMenu>
+												{(closeMenu) => (
+													<>
+														<DropdownMenuTrigger
+															aria-label={`Actions for ${member.user.email}`}
+															className="inline-flex size-7 items-center justify-center rounded-md text-v2-muted hover:bg-v2-hover hover:text-v2-text"
 														>
-															<DropdownMenuItem
-																className="cursor-pointer text-v2-err focus:text-v2-err"
-																onSelect={(e) => e.preventDefault()}
-															>
-																{isCloud
-																	? "Remove from organization"
-																	: "Delete user"}
-															</DropdownMenuItem>
-														</RemoveUserDialog>
-													)}
-												</DropdownMenuContent>
-											</DropdownMenu>
+															<MoreHorizontal className="size-4" />
+														</DropdownMenuTrigger>
+														<DropdownMenuContent align="end">
+															{canChangeRole && (
+																<ChangeRole
+																	memberId={member.id}
+																	currentRole={member.role}
+																	userEmail={member.user.email}
+																	onClose={closeMenu}
+																/>
+															)}
+															{canEditPermissions && (
+																<AddUserPermissions
+																	userId={member.user.id}
+																	role={member.role}
+																	onClose={closeMenu}
+																/>
+															)}
+															{canRemove && (
+																<RemoveUserDialog
+																	memberId={member.id}
+																	userId={member.user.id}
+																	email={member.user.email}
+																	isCloud={!!isCloud}
+																	canSeeAllProjects={canSeeAllProjects}
+																	onClose={closeMenu}
+																>
+																	<DropdownMenuItem
+																		className="cursor-pointer text-v2-err focus:text-v2-err"
+																		onSelect={(e) => e.preventDefault()}
+																	>
+																		{isCloud
+																			? "Remove from organization"
+																			: "Delete user"}
+																	</DropdownMenuItem>
+																</RemoveUserDialog>
+															)}
+														</DropdownMenuContent>
+													</>
+												)}
+											</MemberMenu>
 										)}
 									</span>
 								}
@@ -270,6 +277,21 @@ function MembersTable() {
 				</RowList>
 			)}
 		</div>
+	);
+}
+
+// The role/permission dialogs live inside the menu, so it has to stay open
+// while they are; close it once they close or it lingers as a blocking layer.
+function MemberMenu({
+	children,
+}: {
+	children: (closeMenu: () => void) => ReactNode;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<DropdownMenu open={open} onOpenChange={setOpen}>
+			{children(() => setOpen(false))}
+		</DropdownMenu>
 	);
 }
 

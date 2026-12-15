@@ -50,7 +50,12 @@ export const ShowBackups = ({
 					compose: () =>
 						api.compose.one.useQuery({ composeId: id }, { enabled: !!id }),
 				};
-	const { data } = api.destination.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	// Picking or editing a backup needs the destination list, which members can't read.
+	const canPickDestination = !!permissions?.destination.read;
+	const { data } = api.destination.all.useQuery(undefined, {
+		enabled: canPickDestination,
+	});
 	const key = backupType === "database" ? databaseType : "compose";
 	const query = queryMap[key as keyof typeof queryMap];
 	const { data: postgres, refetch } = query
@@ -84,20 +89,24 @@ export const ShowBackups = ({
 		postgres && "serverId" in postgres ? postgres.serverId : undefined;
 	const actions = (
 		<div className="flex items-center gap-2">
-			<RestoreBackup
-				id={id}
-				databaseType={databaseType}
-				backupType={backupType}
-				serverId={serverId}
-			/>
-			{databaseType !== "web-server" && (
-				<HandleBackup
+			{permissions?.backup.restore && canPickDestination && (
+				<RestoreBackup
 					id={id}
 					databaseType={databaseType}
 					backupType={backupType}
-					refetch={refetch}
+					serverId={serverId}
 				/>
 			)}
+			{(databaseType !== "web-server" || !postgres?.backups?.length) &&
+				permissions?.backup.create &&
+				canPickDestination && (
+					<HandleBackup
+						id={id}
+						databaseType={databaseType}
+						backupType={backupType}
+						refetch={refetch}
+					/>
+				)}
 		</div>
 	);
 
@@ -170,61 +179,67 @@ export const ShowBackups = ({
 													<ClipboardList className="size-3.5" />
 												</Button>
 											</ShowDeploymentsModal>
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												className="text-v2-muted"
-												aria-label="Run now"
-												isLoading={
-													isManualBackup &&
-													activeManualBackup === backup.backupId
-												}
-												onClick={async () => {
-													setActiveManualBackup(backup.backupId);
-													await manualBackup({ backupId: backup.backupId })
-														.then(() => {
-															toast.success("Backup completed");
-														})
-														.catch(() => {
-															toast.error("Error creating the backup");
-														});
-													setActiveManualBackup(undefined);
-												}}
-											>
-												<Play className="size-3.5" />
-											</Button>
-											<ShowBackupFiles backupId={backup.backupId} />
-											<HandleBackup
-												backupType={backup.backupType}
-												backupId={backup.backupId}
-												databaseType={backup.databaseType}
-												refetch={refetch}
-											/>
-											<DialogAction
-												title="Delete backup"
-												description="The schedule is removed. Files already in S3 are kept."
-												type="destructive"
-												onClick={async () => {
-													await deleteBackup({ backupId: backup.backupId })
-														.then(() => {
-															refetch();
-															toast.success("Backup deleted");
-														})
-														.catch(() => {
-															toast.error("Error deleting backup");
-														});
-												}}
-											>
+											{permissions?.backup.create && (
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
-													aria-label="Delete"
-													isLoading={isRemoving}
+													className="text-v2-muted"
+													aria-label="Run now"
+													isLoading={
+														isManualBackup &&
+														activeManualBackup === backup.backupId
+													}
+													onClick={async () => {
+														setActiveManualBackup(backup.backupId);
+														await manualBackup({ backupId: backup.backupId })
+															.then(() => {
+																toast.success("Backup completed");
+															})
+															.catch(() => {
+																toast.error("Error creating the backup");
+															});
+														setActiveManualBackup(undefined);
+													}}
 												>
-													<Trash2 className="size-3.5" />
+													<Play className="size-3.5" />
 												</Button>
-											</DialogAction>
+											)}
+											<ShowBackupFiles backupId={backup.backupId} />
+											{permissions?.backup.update && canPickDestination && (
+												<HandleBackup
+													backupType={backup.backupType}
+													backupId={backup.backupId}
+													databaseType={backup.databaseType}
+													refetch={refetch}
+												/>
+											)}
+											{permissions?.backup.delete && (
+												<DialogAction
+													title="Delete backup"
+													description="The schedule is removed. Files already in S3 are kept."
+													type="destructive"
+													onClick={async () => {
+														await deleteBackup({ backupId: backup.backupId })
+															.then(() => {
+																refetch();
+																toast.success("Backup deleted");
+															})
+															.catch(() => {
+																toast.error("Error deleting backup");
+															});
+													}}
+												>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-v2-muted hover:text-red-500"
+														aria-label="Delete"
+														isLoading={isRemoving}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
 										</>
 									}
 								/>

@@ -124,7 +124,7 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				{
 					id: "backups",
 					label: "Backups",
-					hidden: type === "redis",
+					hidden: type === "redis" || !permissions?.backup.read,
 					content: type !== "redis" && (
 						<ShowBackups
 							id={service.id}

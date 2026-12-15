@@ -28,7 +28,7 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 		api.application.dropDeployment.useMutation();
 
 	const form = useForm({
-		defaultValues: {},
+		defaultValues: { dropBuildPath: "" },
 		resolver: zodResolver(uploadFileSchema),
 	});
 
@@ -89,7 +89,9 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 									<FormLabel>Zip file</FormLabel>
 									<FormControl>
 										<Dropzone
-											{...field}
+											ref={field.ref}
+											name={field.name}
+											onBlur={field.onBlur}
 											dropMessage="Drop a .zip or click to browse"
 											hint="The archive is extracted and built like a repository"
 											accept=".zip"

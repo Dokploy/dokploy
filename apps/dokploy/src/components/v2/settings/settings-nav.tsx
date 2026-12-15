@@ -34,6 +34,9 @@ export function SettingsNav({
 						className="min-w-0 flex-1 appearance-none bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
+				{matches.length === 0 && (
+					<p className="px-2.5 text-xs text-v2-muted">No settings match.</p>
+				)}
 				{SETTINGS_GROUPS.map((group) => {
 					const items = matches.filter((section) => section.group === group);
 					if (items.length === 0) return null;

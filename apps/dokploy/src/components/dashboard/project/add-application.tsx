@@ -1,6 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { useNavigate } from "@tanstack/react-router";
 import { AppWindow } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -55,21 +56,29 @@ type AddTemplate = z.infer<typeof AddTemplateSchema>;
 
 interface Props {
 	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
 export const AddApplication = ({
 	trigger,
+	onClose,
 	environmentId,
 	projectName,
 }: Props) => {
 	const utils = api.useUtils();
+	const navigate = useNavigate();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =
 		api.settings.getWebServerSettings.useQuery();
 	const showLocalOption = !isCloud && !webServerSettings?.remoteServersOnly;
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const slug = slugify(projectName);
 	const { data: servers } = api.server.withSSHKey.useQuery();
 
@@ -99,13 +108,23 @@ export const AddApplication = ({
 			serverId: data.serverId === "dokploy" ? undefined : data.serverId,
 			environmentId,
 		})
-			.then(async () => {
+			.then(async (application) => {
 				toast.success("Service Created");
 				form.reset();
 				setVisible(false);
 				await utils.environment.one.invalidate({
 					environmentId,
 				});
+				if (application) {
+					navigate({
+						to: ".",
+						search: (prev) => ({
+							...prev,
+							service: application.applicationId,
+							tab: "general",
+						}),
+					});
+				}
 			})
 			.catch(() => {
 				toast.error("Error creating the service");

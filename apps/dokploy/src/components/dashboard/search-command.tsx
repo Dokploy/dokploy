@@ -30,6 +30,7 @@ import {
 	CommandList,
 	CommandSeparator,
 } from "~/components/ui/command";
+import { SETTINGS_SECTION_META } from "~/components/v2/settings/section-meta";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -67,10 +68,18 @@ export const SearchCommand = () => {
 	const { data: session } = api.user.session.useQuery();
 	const enabled = !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
 	const { data } = api.project.all.useQuery(undefined, { enabled });
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery(undefined, {
 		enabled,
 	});
+	const { data: auth } = api.user.get.useQuery(undefined, { enabled });
+	const { data: isCloud } = api.settings.isCloud.useQuery(undefined, {
+		enabled,
+	});
+	const settingsSections = SETTINGS_SECTION_META.filter(
+		(section) =>
+			!section.isEnabled ||
+			section.isEnabled({ role: auth?.role, isCloud: !!isCloud, permissions }),
+	);
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
@@ -83,6 +92,10 @@ export const SearchCommand = () => {
 		document.addEventListener("keydown", down);
 		return () => document.removeEventListener("keydown", down);
 	}, []);
+
+	React.useEffect(() => {
+		if (!open) setSearch("");
+	}, [open]);
 
 	const go = (fn: () => void) => {
 		fn();
@@ -98,6 +111,28 @@ export const SearchCommand = () => {
 			/>
 			<CommandList className="max-h-[420px]">
 				<CommandEmpty>Nothing found.</CommandEmpty>
+				{search.trim() && (
+					<CommandGroup heading="Settings">
+						{settingsSections.map((section) => (
+							<CommandItem
+								key={section.key}
+								value={`${section.label} settings ${section.group}`}
+								onSelect={() =>
+									go(() =>
+										navigate({
+											to: "/settings/$section",
+											params: { section: section.key },
+										}),
+									)
+								}
+							>
+								<section.icon className="size-4 shrink-0 text-v2-muted" />
+								{section.label}
+								<span className="text-xs text-v2-muted">{section.group}</span>
+							</CommandItem>
+						))}
+					</CommandGroup>
+				)}
 				<CommandGroup heading="Services">
 					{data?.map((project) =>
 						extractAllServicesFromProject(project).map((service) => {
@@ -173,7 +208,10 @@ export const SearchCommand = () => {
 						<FolderIcon className="size-4 shrink-0 text-v2-muted" />
 						Projects
 					</CommandItem>
-					{(isCloud || permissions?.server.read) && (
+					{(permissions?.docker.read ||
+						permissions?.traefikFiles.read ||
+						permissions?.server.read ||
+						permissions?.sandbox.read) && (
 						<CommandItem
 							onSelect={() =>
 								go(() =>

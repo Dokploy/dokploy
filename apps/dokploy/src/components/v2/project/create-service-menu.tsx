@@ -1,4 +1,5 @@
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { AddApplication } from "~/components/dashboard/project/add-application";
 import { AddCompose } from "~/components/dashboard/project/add-compose";
 import { AddDatabase } from "~/components/dashboard/project/add-database";
@@ -26,10 +27,12 @@ export const CreateServiceMenu = ({
 	align = "end",
 }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const [open, setOpen] = useState(false);
+	const close = () => setOpen(false);
 	if (!permissions?.service.create) return null;
 
 	return (
-		<DropdownMenu>
+		<DropdownMenu open={open} onOpenChange={setOpen}>
 			<DropdownMenuTrigger asChild>
 				<Button className="h-9 gap-2 px-4 font-semibold">
 					<PlusIcon className="size-4" />
@@ -42,11 +45,24 @@ export const CreateServiceMenu = ({
 				<AddApplication
 					environmentId={environmentId}
 					projectName={projectName}
+					onClose={close}
 				/>
-				<AddDatabase environmentId={environmentId} projectName={projectName} />
-				<AddCompose environmentId={environmentId} projectName={projectName} />
-				<AddTemplate environmentId={environmentId} />
-				<AddImport environmentId={environmentId} projectName={projectName} />
+				<AddDatabase
+					environmentId={environmentId}
+					projectName={projectName}
+					onClose={close}
+				/>
+				<AddCompose
+					environmentId={environmentId}
+					projectName={projectName}
+					onClose={close}
+				/>
+				<AddTemplate environmentId={environmentId} onClose={close} />
+				<AddImport
+					environmentId={environmentId}
+					projectName={projectName}
+					onClose={close}
+				/>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

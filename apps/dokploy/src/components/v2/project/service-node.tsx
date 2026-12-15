@@ -94,12 +94,16 @@ export const ServiceNode = ({
 						Start
 					</ContextMenuItem>
 				)}
-				<ContextMenuItem onSelect={() => onOpen("logs")}>
-					View logs
-				</ContextMenuItem>
-				<ContextMenuItem onSelect={() => onOpen("environment")}>
-					Variables
-				</ContextMenuItem>
+				{permissions?.logs.read && (
+					<ContextMenuItem onSelect={() => onOpen("logs")}>
+						View logs
+					</ContextMenuItem>
+				)}
+				{permissions?.envVars.read && (
+					<ContextMenuItem onSelect={() => onOpen("environment")}>
+						Variables
+					</ContextMenuItem>
+				)}
 				<ContextMenuItem onSelect={() => onOpen("general")}>
 					Open expanded
 				</ContextMenuItem>
