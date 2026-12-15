@@ -1,5 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, Loader2 } from "lucide-react";
+import {
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -11,13 +17,13 @@ const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 const pct = (used: number, total: number) =>
 	Math.min(100, Math.round((used / (total || 1)) * 100));
 
-const STATE_DOT: Record<string, string> = {
-	running: "bg-v2-ok",
-	restarting: "bg-v2-warn",
-	paused: "bg-v2-warn",
-	created: "bg-v2-faint",
-	exited: "bg-v2-err",
-	dead: "bg-v2-err",
+const STATE_TONE: Record<string, "success" | "warning" | "error" | "muted"> = {
+	running: "success",
+	restarting: "warning",
+	paused: "warning",
+	created: "muted",
+	exited: "error",
+	dead: "error",
 };
 
 export const Overview = ({ serverId }: Props) => {
@@ -47,6 +53,8 @@ export const Overview = ({ serverId }: Props) => {
 		health?.dockerNetworks.usage.filter((n) => (n.percentUsed ?? 0) >= 85) ??
 		[];
 
+	const hasMem = !!health?.resources.memTotalBytes;
+	const hasDisk = !!health?.disk.totalBytes;
 	const tiles = health && [
 		{
 			label: "Status",
@@ -54,27 +62,34 @@ export const Overview = ({ serverId }: Props) => {
 			note:
 				health.error ??
 				`Checked ${new Date(health.checkedAt).toLocaleTimeString()}`,
-			dot: health.error ? "bg-v2-err" : "bg-v2-ok",
+			tone: health.error ? "bg-v2-err" : "bg-v2-ok",
 		},
 		{
 			label: "CPU",
-			value: `${health.resources.cpuCount} vCPU`,
-			note: health.reservation
+			value: health.resources.cpuCount
+				? `${health.resources.cpuCount} vCPU`
+				: "—",
+			note: health.reservation?.cpuReservedNanoCpus
 				? `${(health.reservation.cpuReservedNanoCpus / 1e9).toFixed(2)} cores reserved`
-				: "",
+				: "No reservations",
 		},
 		{
 			label: "Memory",
-			value: `${memPct}%`,
-			note: `${gb(health.resources.memUsedBytes)} of ${gb(health.resources.memTotalBytes)}`,
+			value: hasMem ? `${memPct}%` : "—",
+			note: hasMem
+				? `${gb(health.resources.memUsedBytes)} of ${gb(health.resources.memTotalBytes)}`
+				: "Not reported",
+			percent: hasMem ? memPct : undefined,
 		},
 		{
 			label: "Disk",
-			value: `${diskPct}%`,
-			note:
-				diskPct >= 85
+			value: hasDisk ? `${diskPct}%` : "—",
+			note: !hasDisk
+				? "Not reported"
+				: diskPct >= 85
 					? "High · clean up images"
 					: `${gb(health.disk.usedBytes)} of ${gb(health.disk.totalBytes)}`,
+			percent: hasDisk ? diskPct : undefined,
 		},
 		{
 			label: "Containers",
@@ -86,27 +101,36 @@ export const Overview = ({ serverId }: Props) => {
 	return (
 		<>
 			{healthPending && permissions?.server.read && canReadDocker && (
-				<div className="flex h-[98px] items-center justify-center gap-2 border border-v2-line-2 bg-v2-surface text-sm text-v2-muted rounded-lg">
-					Checking server <Loader2 className="size-4 animate-spin" />
+				<div className="flex h-[92px] items-center justify-center gap-2 rounded-lg border border-v2-line-2 text-sm text-v2-muted">
+					<Loader2 className="size-4 animate-spin" />
+					Checking server
 				</div>
 			)}
 			{tiles && (
-				<div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] border border-v2-line-2 bg-v2-surface overflow-hidden rounded-lg">
+				<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3 xl:grid-cols-5">
 					{tiles.map((tile) => (
-						<div
-							key={tile.label}
-							className="flex min-w-0 flex-col gap-2 border-r border-v2-line px-5 py-[18px]"
-						>
-							<span className="v2-label">{tile.label}</span>
-							<span className="flex items-center gap-2 text-[22px] font-medium tracking-[-0.02em]">
-								{tile.dot && (
+						<div key={tile.label} className="flex min-w-0 flex-col gap-1">
+							<span className="text-xs text-v2-muted">{tile.label}</span>
+							<span className="flex items-center gap-2 text-lg font-medium tabular-nums">
+								{tile.tone && (
 									<span
 										aria-hidden
-										className={cn("size-2 flex-none rounded-full", tile.dot)}
+										className={cn("size-2 flex-none rounded-full", tile.tone)}
 									/>
 								)}
 								{tile.value}
 							</span>
+							{tile.percent !== undefined ? (
+								<span className="mt-1 h-1 overflow-hidden rounded-full bg-foreground/10">
+									<span
+										className={cn(
+											"block h-full rounded-full",
+											tile.percent >= 85 ? "bg-v2-err" : "bg-foreground/60",
+										)}
+										style={{ width: `${tile.percent}%` }}
+									/>
+								</span>
+							) : null}
 							<span className="truncate text-xs text-v2-muted">
 								{tile.note}
 							</span>
@@ -118,16 +142,16 @@ export const Overview = ({ serverId }: Props) => {
 				<div
 					key={network.name}
 					role="status"
-					className="flex flex-wrap items-center gap-x-[18px] gap-y-3 border border-v2-build/40 bg-v2-build/8 px-[18px] py-4 rounded-lg"
+					className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3"
 				>
-					<AlertTriangle className="size-[18px] text-v2-build" />
-					<div className="flex flex-[1_1_320px] flex-col gap-1">
-						<span className="text-sm font-semibold">
+					<AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
+					<div className="flex flex-col gap-0.5">
+						<span className="text-sm font-medium">
 							{network.name} is {network.percentUsed}% full
 						</span>
-						<span className="text-[13px] text-v2-text-2">
+						<span className="text-xs text-v2-muted">
 							{network.containersInUse} of {network.capacity} addresses
-							{network.subnet ? ` in ${network.subnet}` : ""} are in use. New
+							{network.subnet ? ` in ${network.subnet}` : ""} in use. New
 							services may fail to start once it is full.
 						</span>
 					</div>
@@ -135,86 +159,49 @@ export const Overview = ({ serverId }: Props) => {
 			))}
 			{canReadDocker && (
 				<section className="flex flex-col gap-3">
-					<div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5">
-						<h2 className="text-base font-semibold">Containers</h2>
-						<span className="text-[13px] text-v2-muted">
-							{containers ? `${containers.length} on this server` : ""}
-						</span>
-						<span className="flex-1" />
+					<div className="flex items-center justify-between gap-3">
+						<h3 className="v2-label">
+							Containers{containers ? ` · ${containers.length}` : ""}
+						</h3>
 						<Link
 							to="/infrastructure/{-$serverId}"
 							params={{ serverId }}
 							search={{ section: "containers" }}
-							className="v2-label transition-colors hover:text-v2-text"
+							className="text-xs text-v2-muted transition-colors hover:text-v2-text"
 						>
 							View all →
 						</Link>
 					</div>
-					<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
-						<table className="w-full min-w-[720px] border-collapse text-sm">
-							<thead>
-								<tr>
-									{["Container", "State", "Status", "Ports"].map((col) => (
-										<th
-											key={col}
-											className="v2-label border-b border-v2-line px-4 py-[11px] text-left font-normal whitespace-nowrap"
-										>
-											{col}
-										</th>
-									))}
-								</tr>
-							</thead>
-							<tbody>
-								{containersPending && (
-									<tr>
-										<td colSpan={4} className="px-4 py-6 text-v2-muted">
-											<span className="flex items-center gap-2">
-												Loading <Loader2 className="size-4 animate-spin" />
-											</span>
-										</td>
-									</tr>
-								)}
-								{containers?.length === 0 && (
-									<tr>
-										<td colSpan={4} className="px-4 py-6 text-v2-muted">
-											No containers on this server.
-										</td>
-									</tr>
-								)}
-								{containers?.slice(0, 8).map((container) => (
-									<tr
-										key={container.containerId}
-										className="transition-colors hover:bg-v2-row"
-									>
-										<td className="border-b border-v2-hover px-4 py-3">
-											<span className="font-semibold">{container.name}</span>
-											<div className="mt-[3px] font-mono-v2 text-[11px] text-v2-muted">
-												{container.image}
-											</div>
-										</td>
-										<td className="border-b border-v2-hover px-4 py-3">
-											<span className="inline-flex items-center gap-[7px] text-[13px] whitespace-nowrap capitalize">
-												<span
-													aria-hidden
-													className={cn(
-														"size-2 flex-none rounded-full",
-														STATE_DOT[container.state] ?? "bg-v2-faint",
-													)}
-												/>
-												{container.state}
-											</span>
-										</td>
-										<td className="border-b border-v2-hover px-4 py-3 font-mono-v2 text-xs whitespace-nowrap text-v2-muted">
-											{container.status}
-										</td>
-										<td className="border-b border-v2-hover px-4 py-3 font-mono-v2 text-xs text-v2-muted">
-											{container.ports}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+					{containersPending ? (
+						<ListLoader rows={4} />
+					) : !containers?.length ? (
+						<p className="rounded-lg border border-v2-line-2 px-4 py-6 text-center text-sm text-v2-muted">
+							No containers on this server.
+						</p>
+					) : (
+						<RowList>
+							{containers.slice(0, 8).map((container) => (
+								<Row
+									key={container.containerId}
+									title={
+										<span className="truncate font-mono">{container.name}</span>
+									}
+									meta={
+										<span className="font-mono">
+											{[container.image, container.status, container.ports]
+												.filter(Boolean)
+												.join(" · ")}
+										</span>
+									}
+									status={
+										<StatusPill tone={STATE_TONE[container.state] ?? "muted"}>
+											{container.state}
+										</StatusPill>
+									}
+								/>
+							))}
+						</RowList>
+					)}
 				</section>
 			)}
 		</>
