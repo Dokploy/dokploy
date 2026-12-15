@@ -5,7 +5,11 @@ import { IS_CLOUD, paths } from "@dokploy/server/constants";
 import type { Destination } from "@dokploy/server/services/destination";
 import { reloginAllRegistries } from "@dokploy/server/services/registry";
 import { quote } from "shell-quote";
-import { getDownloadRemote, getRcloneFlags } from "../backups/utils";
+import {
+	getDownloadRemote,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+} from "../backups/utils";
 import { execAsync } from "../process/execAsync";
 
 export const restoreWebServerBackup = async (
@@ -18,7 +22,11 @@ export const restoreWebServerBackup = async (
 	}
 	try {
 		const backupPath = getDownloadRemote(destination, backupFile);
-		const rcloneFlags = getRcloneFlags(destination, backupPath);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			backupPath,
+			await getS3CredentialsOptions(),
+		);
 		const { BASE_PATH } = paths();
 
 		// Create a temporary directory outside of BASE_PATH

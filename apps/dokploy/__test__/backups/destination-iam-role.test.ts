@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	getWebServerSettings: vi.fn(),
 	createDestination: vi.fn(),
 	findDestinationById: vi.fn(),
 	updateDestinationById: vi.fn(),
@@ -13,6 +14,9 @@ const mocks = vi.hoisted(() => ({
 	findMany: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/web-server-settings", () => ({
+	getWebServerSettings: mocks.getWebServerSettings,
+}));
 vi.mock("@dokploy/server/services/sensitive-action", () => ({
 	isSensitiveActionAllowed: vi.fn(async () => true),
 	SENSITIVE_VERIFICATION_REQUIRED: "SENSITIVE_VERIFICATION_REQUIRED",
@@ -66,7 +70,7 @@ const makeDestination = (overrides: Partial<Destination> = {}): Destination =>
 		...overrides,
 	}) as Destination;
 
-const loadModules = async (isCloud: boolean) => {
+const loadModules = async (isCloud: boolean, role = "owner") => {
 	vi.resetModules();
 	vi.doMock("@dokploy/server/constants", async (importOriginal) => ({
 		...(await importOriginal<object>()),
@@ -90,7 +94,7 @@ const loadModules = async (isCloud: boolean) => {
 	const { backupRouter } = await import("@/server/api/routers/backup");
 	const ctx = {
 		session: { activeOrganizationId: "org-a" },
-		user: { id: "user-1", role: "owner" },
+		user: { id: "user-1", role },
 	} as never;
 	return {
 		...backupUtils,
@@ -101,6 +105,9 @@ const loadModules = async (isCloud: boolean) => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mocks.getWebServerSettings.mockResolvedValue({
+		s3EnvAuthOrganizationId: null,
+	});
 	mocks.assertServerAccess.mockResolvedValue(undefined);
 	mocks.createDestination.mockResolvedValue(makeDestination());
 	mocks.findDestinationById.mockResolvedValue(makeDestination());
@@ -145,7 +152,7 @@ describe("getS3Credentials", () => {
 		async (serverId) => {
 			const { getS3Credentials } = await loadModules(false);
 			expect(() => getS3Credentials(makeDestination(), { serverId })).toThrow(
-				"IAM role / environment authentication is only supported on remote servers",
+				"must be enabled by the instance owner",
 			);
 		},
 	);
@@ -153,7 +160,7 @@ describe("getS3Credentials", () => {
 	it("rejects keyless env auth when options are omitted", async () => {
 		const { getS3Credentials } = await loadModules(false);
 		expect(() => getS3Credentials(makeDestination())).toThrow(
-			"IAM role / environment authentication is only supported on remote servers",
+			"must be enabled by the instance owner",
 		);
 	});
 
@@ -236,9 +243,7 @@ describe("getS3Credentials", () => {
 
 		expect(() =>
 			getRcloneFlags(encryptedDest, ":crypt:web-server/backup.zip"),
-		).toThrow(
-			"IAM role / environment authentication is only supported on remote servers",
-		);
+		).toThrow("must be enabled by the instance owner");
 	});
 });
 
@@ -387,8 +392,7 @@ describe("destination router keyless IAM role support", () => {
 			destinationCaller.testConnection(baseFields),
 		).rejects.toMatchObject({
 			code: "BAD_REQUEST",
-			message:
-				"IAM role / environment authentication is only supported on remote servers",
+			message: expect.stringContaining("must be enabled by the instance owner"),
 		});
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
@@ -515,8 +519,7 @@ describe("backup.listBackupFiles keyless IAM role enforcement", () => {
 			}),
 		).rejects.toMatchObject({
 			code: "BAD_REQUEST",
-			message:
-				"IAM role / environment authentication is only supported on remote servers",
+			message: expect.stringContaining("must be enabled by the instance owner"),
 		});
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
@@ -588,5 +591,173 @@ describe("backup.listBackupFiles keyless IAM role enforcement", () => {
 		});
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
+});
+
+const keylessInput = {
+	name: "aws-role-dest",
+	provider: "AWS",
+	bucket: "my-backups",
+	region: "us-east-1",
+	endpoint: "",
+	additionalFlags: [],
+	accessKey: "",
+	secretAccessKey: "",
+};
+
+describe("host IAM role toggle", () => {
+	it("allows keyless env auth on the Dokploy server for the enabled organization", async () => {
+		const { getS3Credentials } = await loadModules(false);
+		const flags = getS3Credentials(makeDestination(), {
+			hostEnvAuthOrganizationId: "org-a",
+		});
+		expect(flags).toContain("--s3-env-auth=true");
+	});
+
+	it("rejects keyless env auth on the Dokploy server for another organization", async () => {
+		const { getS3Credentials } = await loadModules(false);
+		expect(() =>
+			getS3Credentials(makeDestination({ organizationId: "org-b" }), {
+				hostEnvAuthOrganizationId: "org-a",
+			}),
+		).toThrow("must be enabled by the instance owner");
+	});
+
+	it("rejects keyless env auth on Cloud even if the setting is present", async () => {
+		const { getS3Credentials } = await loadModules(true);
+		expect(() =>
+			getS3Credentials(makeDestination(), {
+				hostEnvAuthOrganizationId: "org-a",
+			}),
+		).toThrow("not supported on Dokploy Cloud");
+	});
+
+	it("reads the setting only for the Dokploy server on self-hosted", async () => {
+		mocks.getWebServerSettings.mockResolvedValue({
+			s3EnvAuthOrganizationId: "org-a",
+		});
+		const { getS3CredentialsOptions } = await loadModules(false);
+		expect(await getS3CredentialsOptions(null)).toEqual({
+			serverId: null,
+			hostEnvAuthOrganizationId: "org-a",
+		});
+		expect(await getS3CredentialsOptions("srv-1")).toEqual({
+			serverId: "srv-1",
+		});
+		expect(mocks.getWebServerSettings).toHaveBeenCalledTimes(1);
+
+		mocks.getWebServerSettings.mockClear();
+		const cloud = await loadModules(true);
+		expect(await cloud.getS3CredentialsOptions(null)).toEqual({
+			serverId: null,
+		});
+		expect(mocks.getWebServerSettings).not.toHaveBeenCalled();
+	});
+
+	it("tests a keyless destination on the Dokploy server when enabled for the organization", async () => {
+		mocks.getWebServerSettings.mockResolvedValue({
+			s3EnvAuthOrganizationId: "org-a",
+		});
+		const { destinationCaller } = await loadModules(false);
+		await destinationCaller.testConnection({
+			...keylessInput,
+		});
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+		expect(mocks.execAsync).toHaveBeenCalledWith(
+			expect.stringContaining("--s3-env-auth=true"),
+		);
+	});
+
+	it("lists a keyless destination on the Dokploy server when enabled for the organization", async () => {
+		mocks.getWebServerSettings.mockResolvedValue({
+			s3EnvAuthOrganizationId: "org-a",
+		});
+		const { backupCaller } = await loadModules(false);
+		await backupCaller.listBackupFiles({
+			destinationId: "dest-1",
+			search: "",
+		});
+		expect(mocks.execAsync).toHaveBeenCalledWith(
+			expect.stringContaining("--s3-env-auth=true"),
+		);
+	});
+});
+
+describe("keyless destinations are owner-only", () => {
+	it.each(["admin", "member"])(
+		"rejects creating a keyless destination as %s",
+		async (role) => {
+			const { destinationCaller } = await loadModules(false, role);
+			await expect(
+				destinationCaller.create({ ...keylessInput }),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(mocks.createDestination).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["admin", "member"])(
+		"rejects testing a keyless destination as %s",
+		async (role) => {
+			const { destinationCaller } = await loadModules(false, role);
+			await expect(
+				destinationCaller.testConnection({
+					...keylessInput,
+					serverId: "srv-1",
+				}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+		},
+	);
+
+	it.each(["admin", "member"])(
+		"rejects editing a keyless destination as %s",
+		async (role) => {
+			const { destinationCaller } = await loadModules(false, role);
+			await expect(
+				destinationCaller.update({
+					...keylessInput,
+					accessKey: undefined,
+					secretAccessKey: undefined,
+					destinationId: "dest-1",
+					name: "renamed",
+				}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(mocks.updateDestinationById).not.toHaveBeenCalled();
+		},
+	);
+
+	it("rejects clearing the keys of a destination as admin", async () => {
+		mocks.findDestinationById.mockResolvedValue(
+			makeDestination({ accessKey: "AKIA", secretAccessKey: "secret" }),
+		);
+		const { destinationCaller } = await loadModules(false, "admin");
+		await expect(
+			destinationCaller.update({
+				...keylessInput,
+				destinationId: "dest-1",
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(mocks.updateDestinationById).not.toHaveBeenCalled();
+	});
+
+	it("allows an admin to manage destinations with static keys", async () => {
+		mocks.findDestinationById.mockResolvedValue(
+			makeDestination({ accessKey: "AKIA", secretAccessKey: "secret" }),
+		);
+		const { destinationCaller } = await loadModules(false, "admin");
+		await destinationCaller.update({
+			...keylessInput,
+			accessKey: undefined,
+			secretAccessKey: undefined,
+			destinationId: "dest-1",
+			name: "renamed",
+		});
+		await destinationCaller.create({
+			...keylessInput,
+			accessKey: "AKIA",
+			secretAccessKey: "secret",
+		});
+		expect(mocks.updateDestinationById).toHaveBeenCalled();
+		expect(mocks.createDestination).toHaveBeenCalled();
 	});
 });

@@ -45,7 +45,7 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { S3_PROVIDERS } from "./constants";
 
-const createAddDestinationSchema = (isCloud: boolean) =>
+const createAddDestinationSchema = (keysRequired: boolean) =>
 	z
 		.object({
 			name: z.string().min(1, "Name is required"),
@@ -77,7 +77,7 @@ const createAddDestinationSchema = (isCloud: boolean) =>
 			const hasAccessKey = data.accessKeyId.trim().length > 0;
 			const hasSecretAccessKey = data.secretAccessKey.trim().length > 0;
 
-			if (isCloud) {
+			if (keysRequired) {
 				if (!hasAccessKey) {
 					ctx.addIssue({
 						code: "custom",
@@ -132,6 +132,14 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	const utils = api.useUtils();
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: user } = api.user.get.useQuery();
+	const { data: webServerSettings } =
+		api.settings.getWebServerSettings.useQuery();
+	const canUseKeyless = !isCloud && user?.role === "owner";
+	const hostEnvAuthEnabled =
+		canUseKeyless &&
+		!!webServerSettings?.s3EnvAuthOrganizationId &&
+		webServerSettings.s3EnvAuthOrganizationId === user?.organizationId;
 
 	const { mutateAsync, isError, error, isPending } = destinationId
 		? api.destination.update.useMutation()
@@ -154,8 +162,8 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	} = api.destination.testConnection.useMutation();
 
 	const destinationSchema = useMemo(
-		() => createAddDestinationSchema(Boolean(isCloud)),
-		[isCloud],
+		() => createAddDestinationSchema(!canUseKeyless),
+		[canUseKeyless],
 	);
 
 	const form = useForm<AddDestination>({
@@ -179,7 +187,8 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	const selectedProvider = form.watch("provider");
 	const accessKeyId = form.watch("accessKeyId");
 	const secretAccessKey = form.watch("secretAccessKey");
-	const isKeyless = !isCloud && !accessKeyId.trim() && !secretAccessKey.trim();
+	const isKeyless =
+		canUseKeyless && !accessKeyId.trim() && !secretAccessKey.trim();
 	const showServerSelector = Boolean(isCloud || isKeyless);
 
 	const { fields, append, remove } = useFieldArray({
@@ -294,7 +303,13 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			? form.getValues("secretAccessKey")
 			: "";
 
-		if (!isCloud && !accessKey && !secretKey && !normalizedServerId) {
+		if (
+			!isCloud &&
+			!accessKey &&
+			!secretKey &&
+			!normalizedServerId &&
+			!hostEnvAuthEnabled
+		) {
 			toast.error(
 				"Please select a remote server to test IAM role authentication",
 			);
@@ -435,7 +450,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								return (
 									<FormItem>
 										<FormLabel>
-											Access Key Id{!isCloud ? " (Optional)" : ""}
+											Access Key Id{canUseKeyless ? " (Optional)" : ""}
 										</FormLabel>
 										<FormControl>
 											<Input placeholder={"xcas41dasde"} {...field} />
@@ -452,19 +467,20 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								<FormItem>
 									<div className="space-y-0.5">
 										<FormLabel>
-											Secret Access Key{!isCloud ? " (Optional)" : ""}
+											Secret Access Key{canUseKeyless ? " (Optional)" : ""}
 										</FormLabel>
 									</div>
 									<FormControl>
 										<Input placeholder={"asd123asdasw"} {...field} />
 									</FormControl>
-									{!isCloud && (
+									{canUseKeyless && (
 										<FormDescription>
 											Leave both keys empty to authenticate using an IAM role
 											(such as an AWS EC2 instance profile) or environment
-											credentials. Only supported on remote servers; credentials
-											must be available on each remote server running backups
-											with this destination.
+											credentials. Only the organization owner can do this. The
+											credentials must be available on each server running
+											backups with this destination; the Dokploy server needs
+											"Use this server's IAM role" enabled in S3 Destinations.
 										</FormDescription>
 									)}
 									<FormMessage />
@@ -660,7 +676,9 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								<span className="text-sm text-muted-foreground">
 									{isCloud
 										? "Select a server to test the destination. If you don't have a server choose the default one."
-										: "Select a remote server to test IAM role / environment authentication."}
+										: hostEnvAuthEnabled
+											? "Select where to test IAM role / environment authentication."
+											: "Select a remote server to test IAM role / environment authentication."}
 								</span>
 								<FormField
 									control={form.control}
@@ -677,7 +695,13 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 													value={field.value}
 												>
 													<SelectTrigger className="w-full">
-														<SelectValue placeholder="Select a server" />
+														<SelectValue
+															placeholder={
+																isKeyless && hostEnvAuthEnabled
+																	? "Dokploy server"
+																	: "Select a server"
+															}
+														/>
 													</SelectTrigger>
 													<SelectContent>
 														<SelectGroup>
@@ -692,6 +716,11 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 															))}
 															{isCloud && (
 																<SelectItem value={"none"}>None</SelectItem>
+															)}
+															{!isCloud && hostEnvAuthEnabled && (
+																<SelectItem value={"none"}>
+																	Dokploy server
+																</SelectItem>
 															)}
 														</SelectGroup>
 													</SelectContent>

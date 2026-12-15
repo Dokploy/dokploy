@@ -11,7 +11,10 @@ import {
 import { db } from "@dokploy/server/db";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Destination } from "@dokploy/server/services/destination";
-import { getS3Credentials } from "@dokploy/server/utils/backups/utils";
+import {
+	getS3Credentials,
+	getS3CredentialsOptions,
+} from "@dokploy/server/utils/backups/utils";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
@@ -46,14 +49,26 @@ const withReadableKey = (destination: Destination) =>
 		? { ...destination, encryptionKey: "" }
 		: destination;
 
-const assertEnvAuthAllowed = (accessKey: string, secretAccessKey: string) => {
-	const hasAccessKey = Boolean(accessKey.trim());
-	const hasSecretAccessKey = Boolean(secretAccessKey.trim());
-	if (IS_CLOUD && !hasAccessKey && !hasSecretAccessKey) {
+const assertEnvAuthAllowed = (
+	accessKey: string,
+	secretAccessKey: string,
+	role: string,
+) => {
+	if (accessKey.trim() || secretAccessKey.trim()) {
+		return;
+	}
+	if (IS_CLOUD) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
 			message:
 				"Access Key ID and Secret Access Key are required on Dokploy Cloud",
+		});
+	}
+	if (role !== "owner") {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message:
+				"Only the organization owner can use IAM role / environment authentication",
 		});
 	}
 };
@@ -82,7 +97,11 @@ export const destinationRouter = createTRPCRouter({
 		.input(apiCreateDestination)
 		.mutation(async ({ input, ctx }) => {
 			assertEncryptionKeyPresent(input.encryptionEnabled, input.encryptionKey);
-			assertEnvAuthAllowed(input.accessKey, input.secretAccessKey);
+			assertEnvAuthAllowed(
+				input.accessKey,
+				input.secretAccessKey,
+				ctx.user.role,
+			);
 			try {
 				const result = await createDestination(
 					normalizeCredentials(input),
@@ -108,7 +127,11 @@ export const destinationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			const serverId = input.serverId?.trim() || null;
 			await assertServerAccess(ctx.session, serverId);
-			assertEnvAuthAllowed(input.accessKey, input.secretAccessKey);
+			assertEnvAuthAllowed(
+				input.accessKey,
+				input.secretAccessKey,
+				ctx.user.role,
+			);
 			const {
 				secretAccessKey,
 				bucket,
@@ -128,8 +151,9 @@ export const destinationRouter = createTRPCRouter({
 							endpoint,
 							provider,
 							additionalFlags,
+							organizationId: ctx.session.activeOrganizationId,
 						},
-						{ serverId },
+						await getS3CredentialsOptions(serverId),
 					),
 					"--retries 1",
 					"--low-level-retries 1",
@@ -247,7 +271,7 @@ export const destinationRouter = createTRPCRouter({
 							? input.secretAccessKey
 							: ""
 						: destination.secretAccessKey;
-				assertEnvAuthAllowed(nextAccessKey, nextSecretAccessKey);
+				assertEnvAuthAllowed(nextAccessKey, nextSecretAccessKey, ctx.user.role);
 				const result = await updateDestinationById(input.destinationId, {
 					...normalizeCredentials(input),
 					encryptionKey: destination.encryptionKey
@@ -263,6 +287,9 @@ export const destinationRouter = createTRPCRouter({
 				});
 				return result;
 			} catch (error) {
+				if (error instanceof TRPCError) {
+					throw error;
+				}
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message:

@@ -40,6 +40,7 @@ import { checkServicePermissionAndAccess } from "@dokploy/server/services/permis
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
 	getS3Credentials,
+	getS3CredentialsOptions,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import {
@@ -525,9 +526,10 @@ export const backupRouter = createTRPCRouter({
 					});
 				}
 				await assertServerAccess(ctx.session, input.serverId);
-				const rcloneFlags = getS3Credentials(destination, {
-					serverId: input.serverId,
-				});
+				const rcloneFlags = getS3Credentials(
+					destination,
+					await getS3CredentialsOptions(input.serverId),
+				);
 				const bucketPath = `:s3:${destination.bucket}`;
 
 				const lastSlashIndex = input.search.lastIndexOf("/");

@@ -2,6 +2,7 @@ import { ExecError } from "@dokploy/server/utils/process/execAsync";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	getWebServerSettings: vi.fn(),
 	findBackupById: vi.fn(),
 	findDestinationById: vi.fn(),
 	findServerById: vi.fn(),
@@ -11,6 +12,9 @@ const mocks = vi.hoisted(() => ({
 	execAsyncRemote: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/web-server-settings", () => ({
+	getWebServerSettings: mocks.getWebServerSettings,
+}));
 vi.mock("@dokploy/server/services/backup", () => ({
 	findBackupById: mocks.findBackupById,
 }));
@@ -68,6 +72,9 @@ const loadModule = async (isCloud: boolean) => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mocks.getWebServerSettings.mockResolvedValue({
+		s3EnvAuthOrganizationId: null,
+	});
 	mocks.findBackupById.mockResolvedValue(baseBackup);
 	mocks.findDestinationById.mockResolvedValue(destination);
 	mocks.findServerById.mockResolvedValue({
@@ -237,8 +244,7 @@ describe("listBackupFilesByBackupId", () => {
 			listBackupFilesByBackupId(ctx, "backup-1"),
 		).rejects.toMatchObject({
 			code: "BAD_REQUEST",
-			message:
-				"IAM role / environment authentication is only supported on remote servers",
+			message: expect.stringContaining("must be enabled by the instance owner"),
 		});
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
@@ -383,8 +389,7 @@ describe("getBackupDownloadUrl", () => {
 			getBackupDownloadUrl(ctx, "backup-1", "x.sql.gz"),
 		).rejects.toMatchObject({
 			code: "BAD_REQUEST",
-			message:
-				"IAM role / environment authentication is only supported on remote servers",
+			message: expect.stringContaining("must be enabled by the instance owner"),
 		});
 		expect(mocks.execAsync).not.toHaveBeenCalled();
 		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();

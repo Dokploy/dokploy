@@ -11,6 +11,7 @@ import {
 	findBackupById,
 } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
+import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { keepLatestNBackups } from ".";
@@ -89,7 +90,21 @@ export const normalizeS3Path = (prefix: string) => {
 
 export interface S3CredentialsOptions {
 	serverId?: string | null;
+	hostEnvAuthOrganizationId?: string | null;
 }
+
+export const getS3CredentialsOptions = async (
+	serverId?: string | null,
+): Promise<S3CredentialsOptions> => {
+	if (IS_CLOUD || serverId?.trim()) {
+		return { serverId };
+	}
+	const settings = await getWebServerSettings();
+	return {
+		serverId,
+		hostEnvAuthOrganizationId: settings?.s3EnvAuthOrganizationId ?? null,
+	};
+};
 
 export const getS3Credentials = (
 	destination: Pick<
@@ -100,7 +115,7 @@ export const getS3Credentials = (
 		| "endpoint"
 		| "provider"
 		| "additionalFlags"
-	>,
+	> & { organizationId?: string | null },
 	options?: S3CredentialsOptions,
 ) => {
 	const { accessKey, secretAccessKey, region, endpoint, provider } =
@@ -135,9 +150,12 @@ export const getS3Credentials = (
 				"IAM role / environment authentication is not supported on Dokploy Cloud",
 			);
 		}
-		if (!options?.serverId?.trim()) {
+		const allowedOnHost =
+			!!destination.organizationId &&
+			destination.organizationId === options?.hostEnvAuthOrganizationId;
+		if (!options?.serverId?.trim() && !allowedOnHost) {
 			throw new Error(
-				"IAM role / environment authentication is only supported on remote servers",
+				"IAM role / environment authentication on the Dokploy server must be enabled by the instance owner in S3 Destinations settings",
 			);
 		}
 		rcloneFlags.push("--s3-env-auth=true");
