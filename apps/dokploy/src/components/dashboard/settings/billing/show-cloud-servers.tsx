@@ -42,15 +42,9 @@ import {
 } from "~/components/dashboard/settings/servers/server-services-list";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState } from "~/components/shared/list-states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -1474,98 +1468,48 @@ export const ShowCloudServers = () => {
 	});
 
 	return (
-		<div className="w-full">
-			<Card className="bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Server className="size-6 text-muted-foreground self-center" />
-							Billing
-						</CardTitle>
-						<CardDescription>
-							Manage your subscription and servers
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-4 py-4 border-t">
-						<nav className="flex space-x-2 border-b">
-							{navigationItems.map((item) => {
-								const Icon = item.icon;
-								const isActive = pathname === item.href;
-								return (
-									<Link
-										key={item.name}
-										to={item.href}
-										className={cn(
-											"flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors",
-											isActive
-												? "border-primary text-primary"
-												: "border-transparent text-muted-foreground hover:text-primary hover:border-muted",
-										)}
-									>
-										<Icon className="h-4 w-4" />
-										{item.name}
-									</Link>
-								);
-							})}
-						</nav>
+		<div className="flex w-full flex-col gap-4">
+			<div className="flex items-center justify-between gap-3">
+				<p className="text-xs text-v2-muted">
+					Billed separately from your plan.
+					{!!creditCents &&
+						` Credit balance $${(creditCents / 100).toFixed(2)}, applied to your next invoice.`}
+				</p>
+				<OrderServerDialog />
+			</div>
 
-						<div className="mt-6 space-y-4">
-							<div className="flex items-center justify-between">
-								<div>
-									<h3 className="font-semibold text-base">Cloud Servers</h3>
-									<p className="text-sm text-muted-foreground">
-										Servers provided by Dokploy Cloud, billed separately from
-										your plan
-									</p>
-									{!!creditCents && (
-										<p className="text-sm text-muted-foreground">
-											Credit balance: ${(creditCents / 100).toFixed(2)}, applied
-											to your next invoice
-										</p>
-									)}
-								</div>
-								<OrderServerDialog />
-							</div>
-
-							{isLoading ? (
-								<div className="flex justify-center py-8">
-									<Loader2 className="size-6 animate-spin text-muted-foreground" />
-								</div>
-							) : servers?.length === 0 ? (
-								<div className="text-center py-12 border rounded-lg border-dashed">
-									<Server className="size-10 mx-auto text-muted-foreground mb-3" />
-									<p className="text-sm font-medium">No cloud servers yet</p>
-									<p className="text-xs text-muted-foreground mt-1">
-										Order a server and we'll provision and configure it for you
-										automatically.
-									</p>
-								</div>
-							) : (
-								<div className="space-y-3">
-									{servers?.map((s) => (
-										<CloudServerRow
-											key={s.cloudServerId}
-											server={s}
-											plan={plans?.find((p) => p.id === s.plan)}
-											onReconnect={() =>
-												reconnect.mutate({ cloudServerId: s.cloudServerId })
-											}
-											isReconnecting={reconnect.isPending}
-											onDelete={() =>
-												deleteServer.mutate({
-													cloudServerId: s.cloudServerId,
-												})
-											}
-											onUpdatePayment={() => customerPortal.mutate()}
-											isOpeningPortal={customerPortal.isPending}
-										/>
-									))}
-								</div>
-							)}
-						</div>
-					</CardContent>
+			{isLoading ? (
+				<div className="flex justify-center py-8">
+					<Loader2 className="size-6 animate-spin text-muted-foreground" />
 				</div>
-			</Card>
+			) : servers?.length === 0 ? (
+				<EmptyState
+					icon={Server}
+					title="No cloud servers yet"
+					description="Order one and we'll provision and set it up for you."
+				/>
+			) : (
+				<div className="space-y-3">
+					{servers?.map((s) => (
+						<CloudServerRow
+							key={s.cloudServerId}
+							server={s}
+							plan={plans?.find((p) => p.id === s.plan)}
+							onReconnect={() =>
+								reconnect.mutate({ cloudServerId: s.cloudServerId })
+							}
+							isReconnecting={reconnect.isPending}
+							onDelete={() =>
+								deleteServer.mutate({
+									cloudServerId: s.cloudServerId,
+								})
+							}
+							onUpdatePayment={() => customerPortal.mutate()}
+							isOpeningPortal={customerPortal.isPending}
+						/>
+					))}
+				</div>
+			)}
 		</div>
 	);
 };
