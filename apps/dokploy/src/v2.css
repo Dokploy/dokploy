@@ -425,3 +425,7 @@ html.v2 [data-slot="table-head"] [data-slot="button"] svg {
 	height: 0.75rem;
 	margin-left: 0;
 }
+
+html.v2 [data-slot="table-cell"] {
+	padding-block: 0.625rem;
+}
