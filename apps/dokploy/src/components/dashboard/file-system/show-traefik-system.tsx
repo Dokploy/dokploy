@@ -1,7 +1,9 @@
-import { FileText, Folder, Loader2 } from "lucide-react";
+import { FileText, Folder, FolderOpen } from "lucide-react";
 import React from "react";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { EmptyState } from "~/components/shared/list-states";
 import { Tree } from "~/components/ui/file-tree";
+import { Skeleton } from "~/components/ui/skeleton";
 import { api } from "~/utils/api";
 import { ShowTraefikFile } from "./show-traefik-file";
 
@@ -33,14 +35,26 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 			</p>
 			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 			{isLoading ? (
-				<div className="flex h-64 items-center justify-center gap-2 rounded-lg border border-v2-line-2 text-sm text-v2-muted">
-					<Loader2 className="size-4 animate-spin" />
-					Loading files
+				<div
+					aria-busy="true"
+					className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-v2-line-2 lg:flex-row"
+				>
+					<div className="flex w-full shrink-0 flex-col gap-3 border-b border-v2-line p-4 lg:w-64 lg:border-r lg:border-b-0">
+						{[28, 20, 24].map((w) => (
+							<div key={w} className="flex items-center gap-2.5">
+								<Skeleton className="size-4" />
+								<Skeleton className="h-3.5" style={{ width: `${w * 4}px` }} />
+							</div>
+						))}
+					</div>
+					<div className="flex-1" />
 				</div>
 			) : directories?.length === 0 ? (
-				<p className="rounded-lg border border-v2-line-2 px-4 py-10 text-center text-sm text-v2-muted">
-					No configuration files on this server yet.
-				</p>
+				<EmptyState
+					icon={FolderOpen}
+					title="No configuration files"
+					description="Traefik's files appear here once the server is set up."
+				/>
 			) : directories?.length ? (
 				<div className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-v2-line-2 lg:flex-row">
 					<Tree
@@ -54,9 +68,10 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 						{file ? (
 							<ShowTraefikFile path={file} serverId={serverId} />
 						) : (
-							<p className="flex h-full min-h-64 items-center justify-center text-sm text-v2-muted">
+							<div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 text-sm text-v2-muted">
+								<FileText className="size-5 text-v2-faint" />
 								Select a file to edit it.
-							</p>
+							</div>
 						)}
 					</div>
 				</div>

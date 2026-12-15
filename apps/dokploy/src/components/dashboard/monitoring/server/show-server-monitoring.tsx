@@ -6,7 +6,6 @@ import {
 	Globe,
 	HardDrive,
 	History,
-	Loader2,
 	MemoryStick,
 	Monitor,
 	ServerCrash,
@@ -22,6 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { AgentSettings } from "../agent-settings";
@@ -133,11 +133,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 		);
 
 	if (isLoading || isLoadingLatest) {
-		return (
-			<div className="flex h-[400px] w-full items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-			</div>
-		);
+		return <MonitoringSkeleton className={className} />;
 	}
 
 	if (data && !data.enabled) {
@@ -146,16 +142,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 
 	if (queryError || !data) {
 		return (
-			<div className="flex min-h-[55vh] w-full items-center justify-center p-4">
-				<div className="max-w-xl text-center">
-					<p className="mb-2 text-base font-medium leading-none text-muted-foreground">
-						Error fetching metrics
-					</p>
-					<p className="whitespace-pre-line text-sm text-destructive">
-						{queryError?.message ?? "Failed to fetch metrics"}
-					</p>
-				</div>
-			</div>
+			<p className="v2-error">Couldn't load metrics. {queryError?.message}</p>
 		);
 	}
 
@@ -483,3 +470,37 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 		</div>
 	);
 };
+
+const MonitoringSkeleton = ({ className }: { className?: string }) => (
+	<div aria-busy="true" className={cn("flex w-full flex-col gap-4", className)}>
+		<div className="flex items-center justify-between">
+			<Skeleton className="h-5 w-36" />
+			<Skeleton className="h-9 w-36" />
+		</div>
+		<div className="flex flex-wrap gap-4">
+			{[12, 24, 16, 28, 20].map((w) => (
+				<Skeleton key={w} className="h-3" style={{ width: `${w * 4}px` }} />
+			))}
+		</div>
+		<div className="grid grid-cols-2 gap-6 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3 lg:grid-cols-6">
+			{Array.from({ length: 6 }, (_, i) => (
+				<div key={i} className="flex flex-col gap-2">
+					<Skeleton className="h-2.5 w-14" />
+					<Skeleton className="h-4 w-20" />
+					<Skeleton className="h-1.5 w-full" />
+				</div>
+			))}
+		</div>
+		<div className="grid gap-3 lg:grid-cols-2">
+			{Array.from({ length: 4 }, (_, i) => (
+				<div
+					key={i}
+					className="flex h-[236px] flex-col gap-4 rounded-lg border border-v2-line-2 p-4"
+				>
+					<Skeleton className="h-3.5 w-20" />
+					<Skeleton className="w-full flex-1 bg-foreground/[0.04]" />
+				</div>
+			))}
+		</div>
+	</div>
+);

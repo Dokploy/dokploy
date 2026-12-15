@@ -17,7 +17,6 @@ import {
 	Database,
 	HardDrive,
 	Layers,
-	Loader2,
 	type LucideIcon,
 	Trash2,
 } from "lucide-react";
@@ -25,8 +24,10 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Skeleton } from "~/components/ui/skeleton";
 import {
 	Table,
 	TableBody,
@@ -87,7 +88,10 @@ const StatCard = ({
 	<div className="flex min-w-0 flex-col gap-1">
 		<span className="text-xs text-v2-muted">{title}</span>
 		{isLoading ? (
-			<Loader2 className="my-1.5 size-4 animate-spin text-v2-muted" />
+			<>
+				<Skeleton className="my-1 h-5 w-16" />
+				<Skeleton className="h-3 w-36" />
+			</>
 		) : (
 			<>
 				<span className="text-lg font-medium tabular-nums">
@@ -314,22 +318,13 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 					</DialogAction>
 				</div>
 				{isLoadingBuildCache ? (
-					<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground py-10">
-						<span>Loading...</span>
-						<Loader2 className="animate-spin size-4" />
-					</div>
+					<ListLoader rows={3} />
 				) : !buildCache?.length ? (
-					<div className="flex w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
-						<div className="rounded-full bg-muted p-4">
-							<Database className="size-10 text-muted-foreground" />
-						</div>
-						<div className="space-y-1 text-center">
-							<p className="text-sm font-medium">No build cache found</p>
-							<p className="max-w-sm text-sm text-muted-foreground">
-								Layers cached by "docker build" on this server will appear here.
-							</p>
-						</div>
-					</div>
+					<EmptyState
+						icon={Database}
+						title="No build cache"
+						description="Layers cached by docker build show up here."
+					/>
 				) : (
 					<>
 						<div className="rounded-md border overflow-x-auto">

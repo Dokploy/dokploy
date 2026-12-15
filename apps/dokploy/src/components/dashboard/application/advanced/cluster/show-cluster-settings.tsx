@@ -1,11 +1,17 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Form,
 	FormControl,
@@ -214,10 +220,15 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 						</div>
 					</form>
 				</Form>
-				<div className="flex flex-col gap-2">
-					<span className="v2-label">Service spec</span>
-					<AddSwarmSettings id={id} type={type} values={data ?? undefined} />
-				</div>
+				<Collapsible className="group/spec flex flex-col gap-2">
+					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[13px] text-v2-muted transition-colors hover:text-v2-text">
+						<ChevronRight className="size-3.5 transition-transform group-data-[state=open]/spec:rotate-90" />
+						Advanced service spec
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<AddSwarmSettings id={id} type={type} values={data ?? undefined} />
+					</CollapsibleContent>
+				</Collapsible>
 			</CardContent>
 		</Card>
 	);

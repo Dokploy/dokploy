@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-table";
 import { ChevronDown, Container, RefreshCw } from "lucide-react";
 import * as React from "react";
-import { ListLoader } from "~/components/shared/list-states";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -42,6 +42,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
+import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { columns } from "./columns";
 export type Container = NonNullable<
@@ -196,13 +197,19 @@ export const ShowContainers = ({ serverId }: Props) => {
 										</DropdownMenuContent>
 									</DropdownMenu>
 								</div>
-								<div className="rounded-md border">
+								<div
+									className={cn(
+										!isPending && !!data?.length && "rounded-md border",
+									)}
+								>
 									{isPending ? (
 										<ListLoader />
 									) : data?.length === 0 ? (
-										<p className="px-4 py-10 text-center text-sm text-v2-muted">
-											No containers.
-										</p>
+										<EmptyState
+											icon={Container}
+											title="No containers"
+											description="Containers running on this server show up here."
+										/>
 									) : (
 										<Table>
 											<TableHeader>
@@ -244,9 +251,9 @@ export const ShowContainers = ({ serverId }: Props) => {
 													<TableRow>
 														<TableCell
 															colSpan={columns.length}
-															className="h-24 text-center"
+															className="h-24 text-center text-v2-muted"
 														>
-															No results.
+															No containers match these filters.
 														</TableCell>
 													</TableRow>
 												)}

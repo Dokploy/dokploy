@@ -4,7 +4,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
 export const EMPTY_STATE_CLASS =
-	"flex flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-12 text-center";
+	"flex flex-col items-center gap-4 rounded-lg border border-dashed border-v2-line-2 px-6 py-12 text-center";
 
 export function EmptyStateContent({
 	icon: Icon,
@@ -17,13 +17,13 @@ export function EmptyStateContent({
 }) {
 	return (
 		<>
-			<div className="flex size-11 items-center justify-center rounded-lg border bg-card shadow-xs">
-				<Icon className="size-[18px] text-muted-foreground" />
+			<div className="relative flex size-10 items-center justify-center rounded-lg border border-v2-line-2 bg-v2-surface shadow-[0_1px_0_color-mix(in_srgb,var(--v2-text)_4%,transparent)]">
+				<Icon className="size-[18px] text-v2-muted" />
 			</div>
-			<div className="flex max-w-md flex-col items-center gap-1.5">
-				<span className="text-base font-medium text-foreground">{title}</span>
+			<div className="flex max-w-sm flex-col items-center gap-1">
+				<span className="text-sm font-medium text-v2-text">{title}</span>
 				{description && (
-					<span className="text-[13px] leading-relaxed text-muted-foreground">
+					<span className="text-[13px] leading-relaxed text-v2-muted">
 						{description}
 					</span>
 				)}
@@ -80,23 +80,27 @@ export function ListToolbar({
 	);
 }
 
-export function ListLoader({ rows = 3 }: { rows?: number }) {
+const TITLE_WIDTHS = ["38%", "30%", "44%", "26%", "34%"];
+const META_WIDTHS = ["22%", "28%", "18%", "24%", "20%"];
+
+export function ListLoader({ rows = 4 }: { rows?: number }) {
 	return (
 		<div
-			className="overflow-hidden rounded-lg border"
+			className="overflow-hidden rounded-lg border border-v2-line-2"
 			aria-busy="true"
 			aria-label="Loading"
 		>
 			{Array.from({ length: rows }, (_, i) => (
 				<div
 					key={i}
-					className="flex items-center gap-4 border-b px-[18px] py-4 last:border-b-0"
+					className="flex items-center gap-3 border-b border-v2-line px-4 py-3.5 last:border-b-0"
+					style={{ opacity: 1 - i * 0.18 }}
 				>
 					<div className="flex flex-1 flex-col gap-2">
-						<Skeleton className="h-3.5 w-40" />
-						<Skeleton className="h-3 w-64 max-w-full" />
+						<Skeleton className="h-3" style={{ width: TITLE_WIDTHS[i % 5] }} />
+						<Skeleton className="h-2.5" style={{ width: META_WIDTHS[i % 5] }} />
 					</div>
-					<Skeleton className="h-7 w-16" />
+					<Skeleton className="h-6 w-16" />
 				</div>
 			))}
 		</div>

@@ -1,9 +1,10 @@
 import { formatDistanceToNowStrict } from "date-fns";
-import { ClipboardList, Loader2, Play, Trash2 } from "lucide-react";
+import { ClipboardList, Clock, Loader2, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -78,10 +79,12 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 				{isLoadingSchedules ? (
 					<ListLoader rows={2} />
 				) : !schedules?.length ? (
-					<div className="flex items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">No scheduled tasks yet.</p>
-						{addButton}
-					</div>
+					<EmptyState
+						icon={Clock}
+						title="No scheduled tasks"
+						description="Run commands on a cron schedule, like cleanups or reports."
+						action={addButton}
+					/>
 				) : (
 					<RowList>
 						{schedules.map((schedule) => {

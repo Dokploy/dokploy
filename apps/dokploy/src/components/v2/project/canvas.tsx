@@ -1,4 +1,4 @@
-import { Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
+import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -24,6 +24,7 @@ interface Props {
 	environmentId: string;
 	environmentName?: string;
 	projectName?: string;
+	loading?: boolean;
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
@@ -45,6 +46,7 @@ export const Canvas = ({
 	environmentId,
 	environmentName,
 	projectName,
+	loading,
 	onOpen,
 }: Props) => {
 	const utils = api.useUtils();
@@ -191,7 +193,11 @@ export const Canvas = ({
 
 	return (
 		<div className="relative min-w-0 flex-1 overflow-hidden bg-v2-canvas">
-			{services.length === 0 ? (
+			{loading ? (
+				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
+					<Loader2 className="size-4 animate-spin text-v2-faint" />
+				</div>
+			) : services.length === 0 ? (
 				<EmptyCanvas
 					environmentId={environmentId}
 					environmentName={environmentName}

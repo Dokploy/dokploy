@@ -26,6 +26,7 @@ import { FilesExplorerModal } from "~/components/dashboard/docker/files/files-ex
 import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -298,22 +299,13 @@ export const ShowVolumes = ({ serverId }: Props) => {
 	return (
 		<div className="flex w-full flex-col gap-3">
 			{isLoading ? (
-				<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground py-10">
-					<span>Loading...</span>
-					<Loader2 className="animate-spin size-4" />
-				</div>
+				<ListLoader />
 			) : !volumes?.length ? (
-				<div className="flex w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
-					<div className="rounded-full bg-muted p-4">
-						<HardDrive className="size-10 text-muted-foreground" />
-					</div>
-					<div className="space-y-1 text-center">
-						<p className="text-sm font-medium">No volumes found</p>
-						<p className="max-w-sm text-sm text-muted-foreground">
-							Docker volumes created on this server will appear here.
-						</p>
-					</div>
-				</div>
+				<EmptyState
+					icon={HardDrive}
+					title="No volumes"
+					description="Volumes created on this server show up here."
+				/>
 			) : (
 				<>
 					<div className="flex flex-wrap items-center gap-2">

@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Network } from "lucide-react";
 import { toast } from "sonner";
 import { ShowNodeApplications } from "~/components/dashboard/swarm/applications/show-applications";
 import { ShowNodeConfig } from "~/components/dashboard/swarm/details/show-node-config";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -17,6 +18,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { Skeleton } from "~/components/ui/skeleton";
 import { api } from "~/utils/api";
 import { AddNode } from "./add-node";
 import { ShowNodeData } from "./show-node-data";
@@ -51,7 +53,13 @@ export const ShowNodes = ({ serverId }: Props) => {
 						[`${managerCount}/${data?.length ?? 0}`, "managers"],
 					].map(([value, label]) => (
 						<span key={label} className="flex items-baseline gap-1.5">
-							<span className="text-lg font-medium tabular-nums">{value}</span>
+							{isPending ? (
+								<Skeleton className="h-5 w-6 self-center" />
+							) : (
+								<span className="text-lg font-medium tabular-nums">
+									{value}
+								</span>
+							)}
 							<span className="text-xs text-v2-muted">{label}</span>
 						</span>
 					))}
@@ -71,7 +79,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 					</>
 				)}
 			</div>
-			{!haveAtLeastOneRegistry && (
+			{registry && !haveAtLeastOneRegistry && (
 				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
 					New nodes pull images from a registry.{" "}
 					<Link
@@ -87,9 +95,11 @@ export const ShowNodes = ({ serverId }: Props) => {
 			{isPending ? (
 				<ListLoader rows={2} />
 			) : !data?.length ? (
-				<p className="rounded-lg border border-v2-line-2 px-4 py-6 text-center text-sm text-v2-muted">
-					No nodes found. Swarm may not be initialized on this server.
-				</p>
+				<EmptyState
+					icon={Network}
+					title="No swarm nodes"
+					description="Swarm isn't initialized on this server yet."
+				/>
 			) : (
 				<RowList>
 					{data.map((node) => {

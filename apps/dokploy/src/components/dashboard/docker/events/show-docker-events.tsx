@@ -8,7 +8,7 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { ArrowUpDown, Loader2, RefreshCw } from "lucide-react";
+import { ArrowUpDown, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -19,6 +19,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Skeleton } from "~/components/ui/skeleton";
 import { Switch } from "~/components/ui/switch";
 import {
 	Table,
@@ -297,17 +298,19 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 					</TableHeader>
 					<TableBody>
 						{isLoading ? (
-							<TableRow>
-								<TableCell
-									colSpan={columns.length}
-									className="h-24 text-center text-muted-foreground"
-								>
-									<div className="flex flex-row items-center justify-center gap-2">
-										<span>Loading events...</span>
-										<Loader2 className="size-4 animate-spin" />
-									</div>
-								</TableCell>
-							</TableRow>
+							Array.from({ length: 6 }, (_, i) => (
+								<TableRow key={i} style={{ opacity: 1 - i * 0.14 }}>
+									<TableCell>
+										<Skeleton className="h-3 w-28" />
+									</TableCell>
+									<TableCell>
+										<Skeleton className="h-3 w-36" />
+									</TableCell>
+									<TableCell>
+										<Skeleton className="h-3 w-44" />
+									</TableCell>
+								</TableRow>
+							))
 						) : table.getRowModel().rows?.length ? (
 							table.getRowModel().rows.map((row) => (
 								<TableRow key={row.id}>

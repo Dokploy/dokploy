@@ -10,6 +10,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -239,9 +240,16 @@ export const ShowHealth = ({ serverId }: Props) => {
 			</div>
 
 			{isFetching && !health && (
-				<div className="flex items-center justify-center gap-2 rounded-lg border border-v2-line-2 py-10 text-sm text-v2-muted">
-					<Loader2 className="size-4 animate-spin" />
-					Checking server
+				<div
+					aria-busy="true"
+					className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3"
+				>
+					{Array.from({ length: 6 }, (_, i) => (
+						<div key={i} className="flex flex-col gap-2">
+							<Skeleton className="h-2.5 w-20" />
+							<Skeleton className="h-5 w-14" />
+						</div>
+					))}
 				</div>
 			)}
 

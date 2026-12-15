@@ -3,6 +3,7 @@ import { Calendar as CalendarIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import { Input } from "~/components/ui/input";
@@ -12,6 +13,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "~/components/ui/popover";
+import { Skeleton } from "~/components/ui/skeleton";
 import { api, type RouterOutputs } from "~/utils/api";
 import { RequestDistributionChart } from "./request-distribution-chart";
 import { RequestsTable } from "./requests-table";
@@ -23,6 +25,7 @@ export type LogEntry = NonNullable<
 export const ShowRequests = () => {
 	const {
 		data: isActive,
+		isPending: isActivePending,
 		error: activeError,
 		refetch,
 	} = api.settings.haveActivateRequests.useQuery(undefined, { retry: false });
@@ -105,6 +108,10 @@ export const ShowRequests = () => {
 				Couldn't read the Traefik configuration. {activeError.message}
 			</p>
 		);
+	}
+
+	if (isActivePending) {
+		return <RequestsSkeleton />;
 	}
 
 	if (!isActive) {
@@ -216,3 +223,13 @@ export const ShowRequests = () => {
 		</div>
 	);
 };
+
+const RequestsSkeleton = () => (
+	<div className="flex w-full flex-col gap-4" aria-busy="true">
+		<div className="flex gap-2">
+			<Skeleton className="h-8 w-40" />
+			<Skeleton className="h-8 w-24" />
+		</div>
+		<ListLoader rows={3} />
+	</div>
+);

@@ -12,19 +12,29 @@ export const Route = createFileRoute("/_v2/project/$projectId")({
 		service: typeof search.service === "string" ? search.service : undefined,
 		tab: typeof search.tab === "string" ? search.tab : undefined,
 	}),
-	loader: async ({ context, params }) => {
+	loaderDeps: ({ search }) => ({ environmentId: search.environmentId }),
+	loader: async ({ context, params, deps }) => {
 		const project = await context.trpc.project.one
 			.fetch({ projectId: params.projectId })
 			.catch(() => null);
 		if (!project) {
 			throw redirect({ to: "/projects" });
 		}
-		await Promise.allSettled([
-			context.trpc.environment.byProjectId.ensureData({
-				projectId: params.projectId,
-			}),
-			context.trpc.settings.isCloud.ensureData(),
+		const [environments] = await Promise.all([
+			context.trpc.environment.byProjectId
+				.ensureData({ projectId: params.projectId })
+				.catch(() => []),
+			context.trpc.settings.isCloud.ensureData().catch(() => null),
 		]);
+		const environmentId =
+			environments.find((e) => e.environmentId === deps.environmentId)
+				?.environmentId ??
+			(environments.find((e) => e.isDefault) ?? environments[0])?.environmentId;
+		if (environmentId) {
+			await context.trpc.environment.one
+				.ensureData({ environmentId })
+				.catch(() => null);
+		}
 	},
 	component: ProjectPage,
 });
