@@ -173,15 +173,17 @@ export const SourceKindTabs = <T extends string>({
 	options: { value: T; label: string; icon: ReactNode }[];
 	onChange: (value: T) => void;
 }) => (
-	<div className="inline-flex w-fit rounded-lg border bg-v2-surface-2 p-0.5">
+	<div className="inline-flex w-fit gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
 		{options.map((o) => (
 			<button
 				key={o.value}
 				type="button"
 				onClick={() => onChange(o.value)}
 				className={cn(
-					"flex h-8 items-center gap-2 rounded-md px-3 text-sm text-v2-muted transition-colors hover:text-foreground",
-					value === o.value && "bg-background text-foreground shadow-sm",
+					"flex h-8 items-center gap-2 rounded-md px-3 text-sm transition-colors",
+					value === o.value
+						? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
+						: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
 				)}
 			>
 				{o.icon}
