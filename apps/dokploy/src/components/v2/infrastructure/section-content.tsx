@@ -2,10 +2,8 @@ import { ShowTraefikSystem } from "~/components/dashboard/file-system/show-traef
 import { ShowServerMonitoring } from "~/components/dashboard/monitoring/server/show-server-monitoring";
 import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
 import { ShowRequests } from "~/components/dashboard/requests/show-requests";
-import { AddSandbox } from "~/components/dashboard/sandbox/add-sandbox";
-import { ShowSandboxes } from "~/components/dashboard/sandbox/show-sandboxes";
+import { SandboxesSection } from "~/components/dashboard/sandbox/show-sandboxes";
 import { ServerSecurityTabs } from "~/components/dashboard/settings/servers/security/show-server-security";
-import { api } from "~/utils/api";
 import { DockerSection } from "./docker-sections";
 import type { InfraSection } from "./infrastructure";
 import { ServerConnectionGate } from "./server-connection-gate";
@@ -16,8 +14,6 @@ interface Props {
 }
 
 export const SectionContent = ({ section, serverId }: Props) => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
-
 	switch (section) {
 		case "monitoring":
 			return (
@@ -50,19 +46,7 @@ export const SectionContent = ({ section, serverId }: Props) => {
 		case "requests":
 			return <ShowRequests />;
 		case "sandboxes":
-			return (
-				<section className="flex flex-col gap-3">
-					<div className="flex items-center justify-between gap-3">
-						<p className="text-xs text-v2-muted">
-							Ephemeral containers for agents and automations.
-						</p>
-						{permissions?.sandbox.create && <AddSandbox serverId={serverId} />}
-					</div>
-					<ServerConnectionGate serverId={serverId}>
-						<ShowSandboxes serverId={serverId} />
-					</ServerConnectionGate>
-				</section>
-			);
+			return <SandboxesSection serverId={serverId} />;
 		default:
 			return null;
 	}

@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
-import { formatDistanceToNow } from "date-fns";
-import { Box, Trash2 } from "lucide-react";
+import { Box, Terminal, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -11,20 +10,48 @@ import {
 	RowList,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import { ServerConnectionGate } from "~/components/v2/infrastructure/server-connection-gate";
 import { api } from "~/utils/api";
-import { SandboxStatusBadge } from "./sandbox-status-badge";
-
-export const formatExpiresIn = (expiresAt: Date | null, status: string) => {
-	if (status !== "running" || !expiresAt) return "—";
-	if (expiresAt.getTime() <= Date.now()) return "expired";
-	return formatDistanceToNow(expiresAt, { addSuffix: true });
-};
+import { AddSandbox } from "./add-sandbox";
+import { SandboxPanel } from "./sandbox-panel";
+import { formatExpiresIn, SandboxStatusBadge } from "./sandbox-status-badge";
 
 interface Props {
 	serverId?: string;
 }
 
-export const ShowSandboxes = ({ serverId }: Props) => {
+export const SandboxesSection = ({ serverId }: Props) => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const [openId, setOpenId] = useState<string | null>(null);
+
+	return (
+		<section className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-3">
+				<p className="text-xs text-v2-muted">
+					Ephemeral containers for agents and automations.
+				</p>
+				{permissions?.sandbox.create && (
+					<AddSandbox serverId={serverId} onCreated={setOpenId} />
+				)}
+			</div>
+			<ServerConnectionGate serverId={serverId}>
+				<ShowSandboxes serverId={serverId} onOpen={setOpenId} />
+			</ServerConnectionGate>
+			{openId && (
+				<SandboxPanel
+					key={openId}
+					sandboxId={openId}
+					onClose={() => setOpenId(null)}
+				/>
+			)}
+		</section>
+	);
+};
+
+const ShowSandboxes = ({
+	serverId,
+	onOpen,
+}: Props & { onOpen: (sandboxId: string) => void }) => {
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: sandboxes, isLoading } = api.sandbox.list.useQuery(
@@ -52,13 +79,13 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 					key={sandbox.sandboxId}
 					title={
 						<>
-							<Link
-								to="/dashboard/sandboxes/$sandboxId"
-								params={{ sandboxId: sandbox.sandboxId }}
-								className="truncate hover:underline"
+							<button
+								type="button"
+								onClick={() => onOpen(sandbox.sandboxId)}
+								className="truncate text-left hover:underline"
 							>
 								{sandbox.name}
-							</Link>
+							</button>
 							<span className="shrink-0 text-xs font-normal text-v2-muted">
 								{sandbox.image}
 							</span>
@@ -75,30 +102,41 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 					}
 					status={<SandboxStatusBadge status={sandbox.status} />}
 					actions={
-						sandbox.status === "running" && permissions?.sandbox.create ? (
-							<DialogAction
-								type="destructive"
-								title="Kill sandbox"
-								description={`The container for "${sandbox.name}" will be stopped and removed.`}
-								onClick={async () => {
-									await kill({ sandboxId: sandbox.sandboxId })
-										.then(() => {
-											toast.success("Sandbox killed");
-											utils.sandbox.list.invalidate();
-										})
-										.catch(() => toast.error("Error killing the sandbox"));
-								}}
+						<>
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="text-v2-muted"
+								aria-label="Open console"
+								onClick={() => onOpen(sandbox.sandboxId)}
 							>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									className="text-v2-muted hover:text-red-500"
-									aria-label="Kill sandbox"
+								<Terminal className="size-3.5" />
+							</Button>
+							{sandbox.status === "running" && permissions?.sandbox.create && (
+								<DialogAction
+									type="destructive"
+									title="Kill sandbox"
+									description={`The container for "${sandbox.name}" will be stopped and removed.`}
+									onClick={async () => {
+										await kill({ sandboxId: sandbox.sandboxId })
+											.then(() => {
+												toast.success("Sandbox killed");
+												utils.sandbox.list.invalidate();
+											})
+											.catch(() => toast.error("Error killing the sandbox"));
+									}}
 								>
-									<Trash2 className="size-3.5" />
-								</Button>
-							</DialogAction>
-						) : null
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										className="text-v2-muted hover:text-red-500"
+										aria-label="Kill sandbox"
+									>
+										<Trash2 className="size-3.5" />
+									</Button>
+								</DialogAction>
+							)}
+						</>
 					}
 				/>
 			))}

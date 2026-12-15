@@ -36,8 +36,6 @@ import { Route as V2InfrastructureChar123ServerIdChar125RouteImport } from './ro
 import { Route as V2ProjectProjectIdRouteImport } from './routes/_v2/project/$projectId'
 import { Route as V2SettingsIndexRouteImport } from './routes/_v2/settings/index'
 import { Route as V2SettingsSectionRouteImport } from './routes/_v2/settings/$section'
-import { Route as DashboardSandboxesIndexRouteImport } from './routes/dashboard/sandboxes/index'
-import { Route as DashboardSandboxesSandboxIdRouteImport } from './routes/dashboard/sandboxes/$sandboxId'
 import { Route as DashboardSettingsAiRouteImport } from './routes/dashboard/settings/ai'
 import { Route as DashboardSettingsAuditLogsRouteImport } from './routes/dashboard/settings/audit-logs'
 import { Route as DashboardSettingsBillingRouteImport } from './routes/dashboard/settings/billing'
@@ -213,17 +211,6 @@ const V2SettingsSectionRoute = V2SettingsSectionRouteImport.update({
   path: '/settings/$section',
   getParentRoute: () => V2RouteRoute,
 } as any)
-const DashboardSandboxesIndexRoute = DashboardSandboxesIndexRouteImport.update({
-  id: '/sandboxes/',
-  path: '/sandboxes/',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSandboxesSandboxIdRoute =
-  DashboardSandboxesSandboxIdRouteImport.update({
-    id: '/sandboxes/$sandboxId',
-    path: '/sandboxes/$sandboxId',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
 const DashboardSettingsAiRoute = DashboardSettingsAiRouteImport.update({
   id: '/settings/ai',
   path: '/settings/ai',
@@ -489,7 +476,6 @@ export interface FileRoutesByFullPath {
   '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/project/$projectId': typeof V2ProjectProjectIdRoute
   '/settings/$section': typeof V2SettingsSectionRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
   '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
@@ -514,7 +500,6 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/settings/': typeof V2SettingsIndexRoute
-  '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
@@ -557,7 +542,6 @@ export interface FileRoutesByTo {
   '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/project/$projectId': typeof V2ProjectProjectIdRoute
   '/settings/$section': typeof V2SettingsSectionRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
   '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
@@ -582,7 +566,6 @@ export interface FileRoutesByTo {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/settings': typeof V2SettingsIndexRoute
-  '/dashboard/sandboxes': typeof DashboardSandboxesIndexRoute
   '/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns': typeof DashboardSettingsDnsIndexRoute
   '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
@@ -627,7 +610,6 @@ export interface FileRoutesById {
   '/_v2/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/_v2/project/$projectId': typeof V2ProjectProjectIdRoute
   '/_v2/settings/$section': typeof V2SettingsSectionRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
   '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
@@ -652,7 +634,6 @@ export interface FileRoutesById {
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
   '/_v2/settings/': typeof V2SettingsIndexRoute
-  '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
   '/_v2/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
   '/_v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
@@ -697,7 +678,6 @@ export interface FileRouteTypes {
     | '/infrastructure/{-$serverId}'
     | '/project/$projectId'
     | '/settings/$section'
-    | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
     | '/dashboard/settings/billing'
@@ -722,7 +702,6 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/settings/'
-    | '/dashboard/sandboxes/'
     | '/settings/users/$tab'
     | '/dashboard/settings/dns/'
     | '/settings/dns/$dnsProviderId/$zoneId'
@@ -765,7 +744,6 @@ export interface FileRouteTypes {
     | '/infrastructure/{-$serverId}'
     | '/project/$projectId'
     | '/settings/$section'
-    | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
     | '/dashboard/settings/billing'
@@ -790,7 +768,6 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/settings'
-    | '/dashboard/sandboxes'
     | '/settings/users/$tab'
     | '/dashboard/settings/dns'
     | '/settings/dns/$dnsProviderId/$zoneId'
@@ -834,7 +811,6 @@ export interface FileRouteTypes {
     | '/_v2/infrastructure/{-$serverId}'
     | '/_v2/project/$projectId'
     | '/_v2/settings/$section'
-    | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
     | '/dashboard/settings/billing'
@@ -859,7 +835,6 @@ export interface FileRouteTypes {
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
     | '/_v2/settings/'
-    | '/dashboard/sandboxes/'
     | '/_v2/settings/users/$tab'
     | '/dashboard/settings/dns/'
     | '/_v2/settings/dns/$dnsProviderId/$zoneId'
@@ -1081,20 +1056,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/$section'
       preLoaderRoute: typeof V2SettingsSectionRouteImport
       parentRoute: typeof V2RouteRoute
-    }
-    '/dashboard/sandboxes/': {
-      id: '/dashboard/sandboxes/'
-      path: '/sandboxes'
-      fullPath: '/dashboard/sandboxes/'
-      preLoaderRoute: typeof DashboardSandboxesIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/sandboxes/$sandboxId': {
-      id: '/dashboard/sandboxes/$sandboxId'
-      path: '/sandboxes/$sandboxId'
-      fullPath: '/dashboard/sandboxes/$sandboxId'
-      preLoaderRoute: typeof DashboardSandboxesSandboxIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
     }
     '/dashboard/settings/ai': {
       id: '/dashboard/settings/ai'
@@ -1403,7 +1364,6 @@ interface DashboardRouteRouteChildren {
   DashboardSchedulesRoute: typeof DashboardSchedulesRoute
   DashboardSwarmRoute: typeof DashboardSwarmRoute
   DashboardTraefikRoute: typeof DashboardTraefikRoute
-  DashboardSandboxesSandboxIdRoute: typeof DashboardSandboxesSandboxIdRoute
   DashboardSettingsAiRoute: typeof DashboardSettingsAiRoute
   DashboardSettingsAuditLogsRoute: typeof DashboardSettingsAuditLogsRoute
   DashboardSettingsBillingRoute: typeof DashboardSettingsBillingRoute
@@ -1427,7 +1387,6 @@ interface DashboardRouteRouteChildren {
   DashboardSettingsTagsRoute: typeof DashboardSettingsTagsRoute
   DashboardSettingsUsersRoute: typeof DashboardSettingsUsersRoute
   DashboardSettingsWhitelabelingRoute: typeof DashboardSettingsWhitelabelingRoute
-  DashboardSandboxesIndexRoute: typeof DashboardSandboxesIndexRoute
   DashboardSettingsDnsIndexRoute: typeof DashboardSettingsDnsIndexRoute
   DashboardSettingsDnsDnsProviderIdZoneIdRoute: typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
   DashboardSettingsDnsDnsProviderIdIndexRoute: typeof DashboardSettingsDnsDnsProviderIdIndexRoute
@@ -1454,7 +1413,6 @@ const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
   DashboardSchedulesRoute: DashboardSchedulesRoute,
   DashboardSwarmRoute: DashboardSwarmRoute,
   DashboardTraefikRoute: DashboardTraefikRoute,
-  DashboardSandboxesSandboxIdRoute: DashboardSandboxesSandboxIdRoute,
   DashboardSettingsAiRoute: DashboardSettingsAiRoute,
   DashboardSettingsAuditLogsRoute: DashboardSettingsAuditLogsRoute,
   DashboardSettingsBillingRoute: DashboardSettingsBillingRoute,
@@ -1478,7 +1436,6 @@ const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
   DashboardSettingsTagsRoute: DashboardSettingsTagsRoute,
   DashboardSettingsUsersRoute: DashboardSettingsUsersRoute,
   DashboardSettingsWhitelabelingRoute: DashboardSettingsWhitelabelingRoute,
-  DashboardSandboxesIndexRoute: DashboardSandboxesIndexRoute,
   DashboardSettingsDnsIndexRoute: DashboardSettingsDnsIndexRoute,
   DashboardSettingsDnsDnsProviderIdZoneIdRoute:
     DashboardSettingsDnsDnsProviderIdZoneIdRoute,

@@ -290,6 +290,7 @@ export const StackedPanel = ({
 			aria-label={title}
 			onKeyDown={(e) => {
 				if (e.key !== "Escape") return;
+				if (!e.currentTarget.contains(e.target as Node)) return;
 				// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
 				e.stopPropagation();
 				close();
