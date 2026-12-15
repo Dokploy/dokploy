@@ -18,6 +18,7 @@ export interface Section {
 	content: ReactNode;
 	hidden?: boolean;
 	settings?: boolean;
+	fill?: boolean;
 }
 
 interface Props {
@@ -167,7 +168,10 @@ export const ServicePanel = ({
 					target={settingsTarget}
 				/>
 			) : (
-				<TabContent key={current}>
+				<TabContent
+					key={current}
+					fill={tabs.find((s) => s.id === current)?.fill}
+				>
 					{tabs.find((s) => s.id === current)?.content}
 				</TabContent>
 			)}
@@ -175,12 +179,21 @@ export const ServicePanel = ({
 	);
 };
 
-const TabContent = ({ children }: { children: ReactNode }) => {
+const TabContent = ({
+	children,
+	fill,
+}: {
+	children: ReactNode;
+	fill?: boolean;
+}) => {
 	const ref = useSoloCard();
 	return (
 		<div
 			ref={ref}
-			className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[22px] pt-4 pb-6 *:shrink-0"
+			className={cn(
+				"flex min-h-0 flex-1 flex-col gap-4 px-[22px] pt-4 pb-6",
+				fill ? "overflow-hidden" : "overflow-y-auto *:shrink-0",
+			)}
 		>
 			{children}
 		</div>

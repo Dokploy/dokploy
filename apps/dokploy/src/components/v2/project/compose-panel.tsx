@@ -82,6 +82,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				},
 				{
 					id: "logs",
+					fill: true,
 					label: "Logs",
 					hidden: !permissions?.logs.read,
 					content:

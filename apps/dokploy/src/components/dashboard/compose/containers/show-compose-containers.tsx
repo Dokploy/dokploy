@@ -90,7 +90,6 @@ export const ShowComposeContainers = ({
 						<ContainerRow
 							key={container.name}
 							container={container}
-							appName={appName}
 							serverId={serverId}
 							serviceId={serviceId}
 							onActionComplete={() => refetch()}
@@ -120,7 +119,6 @@ interface ContainerRowProps {
 		status: string;
 		node?: string;
 	};
-	appName: string;
 	serverId?: string;
 	serviceId?: string;
 	onActionComplete: () => void;
@@ -128,7 +126,6 @@ interface ContainerRowProps {
 
 const ContainerRow = ({
 	container,
-	appName,
 	serverId,
 	serviceId,
 	onActionComplete,
@@ -162,7 +159,7 @@ const ContainerRow = ({
 		}
 	};
 
-	const shortName = container.name.replace(new RegExp(`^${appName}[-_]`), "");
+	const shortName = container.name;
 
 	return (
 		<Row

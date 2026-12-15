@@ -55,6 +55,7 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				},
 				{
 					id: "logs",
+					fill: true,
 					label: "Logs",
 					hidden: !permissions?.logs.read,
 					content: (

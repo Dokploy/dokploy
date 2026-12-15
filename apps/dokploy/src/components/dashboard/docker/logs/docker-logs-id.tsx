@@ -25,6 +25,7 @@ interface Props {
 	runType: "swarm" | "native";
 	serviceId?: string;
 	fill?: boolean;
+	listClassName?: string;
 }
 
 // Sentinel the container-picker views fall back to before a real container
@@ -61,6 +62,7 @@ export const DockerLogsId: React.FC<Props> = ({
 	runType,
 	serviceId,
 	fill,
+	listClassName,
 }) => {
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
@@ -301,8 +303,8 @@ export const DockerLogsId: React.FC<Props> = ({
 
 	return (
 		<div className={cn("flex flex-col gap-3", fill && "min-h-0 flex-1")}>
-			<div className="flex flex-wrap items-center gap-2">
-				<label className="v2-field flex h-9 min-w-48 flex-1 items-center gap-2.5 border px-3">
+			<div className="flex flex-wrap items-center gap-1.5">
+				<label className="v2-field flex h-9 min-w-36 flex-1 items-center gap-2.5 border px-3">
 					<Search className="size-3.5 shrink-0 text-v2-faint" />
 					<input
 						type="search"
@@ -383,7 +385,7 @@ export const DockerLogsId: React.FC<Props> = ({
 				noTimestamp={!showTimestamp}
 				className={cn(
 					"bg-[#fafafa] dark:bg-[#050506]",
-					fill ? "min-h-0 flex-1" : "h-[50vh] sm:h-[680px]",
+					fill ? "min-h-0 flex-1" : (listClassName ?? "h-[50vh] sm:h-[680px]"),
 				)}
 			>
 				{isLoading ? (
