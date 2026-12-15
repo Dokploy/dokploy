@@ -36,12 +36,14 @@ import {
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input, NumberInput } from "~/components/ui/input";
+import { Switch } from "~/components/ui/switch";
 import {
 	Select,
 	SelectContent,
@@ -90,6 +92,7 @@ export const domain = z
 		serviceName: z.string().optional(),
 		domainType: z.enum(["application", "compose", "preview"]).optional(),
 		middlewares: z.array(z.string()).optional(),
+		maintenanceEnabled: z.boolean().optional(),
 	})
 	.superRefine((input, ctx) => {
 		if (input.https && !input.certificateType) {
@@ -244,6 +247,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 			serviceName: undefined,
 			domainType: type,
 			middlewares: [],
+			maintenanceEnabled: false,
 		},
 		mode: "onChange",
 	});
@@ -271,6 +275,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 				serviceName: data?.serviceName || undefined,
 				domainType: data?.domainType || type,
 				middlewares: data?.middlewares || [],
+				maintenanceEnabled: data?.maintenanceEnabled || false,
 			});
 		}
 
@@ -288,6 +293,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 				customCertResolver: undefined,
 				domainType: type,
 				middlewares: [],
+				maintenanceEnabled: false,
 			});
 		}
 	}, [form, data, isOpen, domainId]);
@@ -812,6 +818,30 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 										/>
 									)}
 								</div>
+								<FormField
+									control={form.control}
+									name="maintenanceEnabled"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between p-3 border rounded-lg shadow-xs">
+											<div className="space-y-0.5">
+												<FormLabel>Maintenance Mode</FormLabel>
+												<FormDescription>
+													Answer this domain with a 503 maintenance page instead
+													of the application. The container keeps running, and
+													traffic resumes when you turn this off.
+												</FormDescription>
+												<FormMessage />
+											</div>
+											<FormControl>
+												<Switch
+													checked={field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</FormControl>
+										</FormItem>
+									)}
+								/>
+
 								<FormField
 									control={form.control}
 									name="middlewares"
