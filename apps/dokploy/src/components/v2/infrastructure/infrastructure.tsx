@@ -11,8 +11,7 @@ import { ServerList } from "./server-list";
 
 export const INFRA_SECTIONS = [
 	"monitoring",
-	"containers",
-	"swarm",
+	"docker",
 	"networks",
 	"traefik",
 	"requests",
@@ -76,8 +75,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 			label: "Monitoring",
 			visible: !!permissions?.monitoring.read,
 		},
-		{ id: "containers", label: "Containers", visible: canReadDocker },
-		{ id: "swarm", label: "Swarm", visible: canReadDocker },
+		{ id: "docker", label: "Docker", visible: canReadDocker },
 		{ id: "networks", label: "Networks", visible: canReadDocker },
 		{
 			id: "traefik",

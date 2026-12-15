@@ -16,7 +16,7 @@ interface Props {
 	serverId?: string;
 }
 
-export const ContainersSection = ({ serverId }: Props) => {
+export const DockerSection = ({ serverId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	// Host-level diagnostics, so this needs server.read on top of docker.read.
 	const canSeeHealth = !!permissions?.docker.read && !!permissions?.server.read;
@@ -26,6 +26,9 @@ export const ContainersSection = ({ serverId }: Props) => {
 			<TabsList className={SUB_LIST}>
 				<TabsTrigger className={SUB_TRIGGER} value="containers">
 					Containers
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="swarm">
+					Swarm
 				</TabsTrigger>
 				<TabsTrigger className={SUB_TRIGGER} value="images">
 					Images
@@ -48,6 +51,9 @@ export const ContainersSection = ({ serverId }: Props) => {
 			<TabsContent value="containers">
 				<ShowContainers serverId={serverId} />
 			</TabsContent>
+			<TabsContent value="swarm">
+				<ShowNodes serverId={serverId} />
+			</TabsContent>
 			<TabsContent value="images">
 				<ShowImages serverId={serverId} />
 			</TabsContent>
@@ -68,7 +74,3 @@ export const ContainersSection = ({ serverId }: Props) => {
 		</Tabs>
 	);
 };
-
-export const SwarmSection = ({ serverId }: Props) => (
-	<ShowNodes serverId={serverId} />
-);

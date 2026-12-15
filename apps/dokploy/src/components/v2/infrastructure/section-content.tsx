@@ -5,7 +5,7 @@ import { ShowRequests } from "~/components/dashboard/requests/show-requests";
 import { AddSandbox } from "~/components/dashboard/sandbox/add-sandbox";
 import { ShowSandboxes } from "~/components/dashboard/sandbox/show-sandboxes";
 import { api } from "~/utils/api";
-import { ContainersSection, SwarmSection } from "./docker-sections";
+import { DockerSection } from "./docker-sections";
 import type { InfraSection } from "./infrastructure";
 
 interface Props {
@@ -21,10 +21,8 @@ export const SectionContent = ({ section, serverId }: Props) => {
 			return (
 				<ShowServerMonitoring serverId={serverId} className="pt-0 md:px-0" />
 			);
-		case "containers":
-			return <ContainersSection serverId={serverId} />;
-		case "swarm":
-			return <SwarmSection serverId={serverId} />;
+		case "docker":
+			return <DockerSection serverId={serverId} />;
 		case "networks":
 			return <ShowNetworks serverId={serverId} />;
 		case "traefik":
