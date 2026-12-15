@@ -255,7 +255,7 @@ export function WhitelabelingSettings() {
 	if (isLoading) {
 		return (
 			<div className="flex min-h-[25vh] items-center justify-center">
-				<Loader2 className="size-5 animate-spin text-v2-muted" />
+				<Loader2 className="size-5 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -396,7 +396,7 @@ export function WhitelabelingSettings() {
 							)}
 						/>
 						{dualMode && (
-							<div className="grid gap-4 border-v2-line border-t p-5 sm:grid-cols-2">
+							<div className="grid gap-4 border-border border-t p-5 sm:grid-cols-2">
 								{textField(
 									"logoLightUrl",
 									"Logo URL",
@@ -412,7 +412,7 @@ export function WhitelabelingSettings() {
 									"Favicon URL",
 									"https://example.com/favicon-light.ico",
 								)}
-								<p className="self-end pb-2 text-xs text-v2-muted">
+								<p className="self-end pb-2 text-xs text-muted-foreground">
 									The favicon follows the OS theme, not the app theme.
 								</p>
 							</div>
@@ -441,8 +441,8 @@ export function WhitelabelingSettings() {
 									</div>
 								</FormControl>
 								<FormMessage className="px-5" />
-								<div className="flex items-center justify-between gap-4 border-v2-line border-t bg-v2-surface-2 px-5 py-2.5">
-									<span className="text-xs text-v2-faint">
+								<div className="flex items-center justify-between gap-4 border-border border-t bg-background px-5 py-2.5">
+									<span className="text-xs text-muted-foreground/70">
 										Theme variables use oklch().
 									</span>
 									<Button
@@ -557,8 +557,7 @@ export function WhitelabelingSettings() {
 	);
 }
 
-const panel =
-	"overflow-hidden rounded-xl border border-v2-border bg-v2-surface";
+const panel = "overflow-hidden rounded-xl border border-input bg-card";
 
 function Block({
 	title,
@@ -570,12 +569,12 @@ function Block({
 	children: ReactNode;
 }) {
 	return (
-		<section className="grid gap-4 border-v2-line border-b py-6 first:pt-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
+		<section className="grid gap-4 border-border border-b py-6 first:pt-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
 			<div className="flex flex-col gap-1">
 				<h3 className="m-0 font-medium text-[15px] tracking-[-0.01em]">
 					{title}
 				</h3>
-				<p className="m-0 text-[13px] text-v2-muted leading-[1.5]">
+				<p className="m-0 text-[13px] text-muted-foreground leading-[1.5]">
 					{description}
 				</p>
 			</div>

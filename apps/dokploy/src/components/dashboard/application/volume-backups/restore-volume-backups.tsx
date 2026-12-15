@@ -283,15 +283,15 @@ export const RestoreVolumeBackups = ({
 													className="h-9"
 												/>
 												{isPending ? (
-													<div className="py-6 text-center text-sm text-v2-muted">
+													<div className="py-6 text-center text-sm text-muted-foreground">
 														Loading…
 													</div>
 												) : files.length === 0 && search ? (
-													<div className="py-6 text-center text-sm text-v2-muted">
+													<div className="py-6 text-center text-sm text-muted-foreground">
 														No files match "{search}"
 													</div>
 												) : files.length === 0 ? (
-													<div className="py-6 text-center text-sm text-v2-muted">
+													<div className="py-6 text-center text-sm text-muted-foreground">
 														No backups in this destination
 													</div>
 												) : (
@@ -317,7 +317,7 @@ export const RestoreVolumeBackups = ({
 																		<div className="flex w-full items-start justify-between gap-2">
 																			<span className="min-w-0 flex-1 break-all">
 																				{file.Path.endsWith(".bin") && (
-																					<Lock className="mr-1.5 inline size-3.5 text-v2-muted" />
+																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
 																				)}
 																				{file.Path}
 																			</span>
@@ -331,7 +331,7 @@ export const RestoreVolumeBackups = ({
 																				)}
 																			/>
 																		</div>
-																		<span className="text-xs text-v2-muted">
+																		<span className="text-xs text-muted-foreground">
 																			{file.IsDir
 																				? "Folder"
 																				: formatBytes(file.Size)}
@@ -358,7 +358,7 @@ export const RestoreVolumeBackups = ({
 									<FormControl>
 										<Input placeholder="my-app-data" {...field} />
 									</FormControl>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										A volume mounted by this service.
 									</p>
 									<FormMessage />

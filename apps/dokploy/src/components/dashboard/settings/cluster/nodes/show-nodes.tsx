@@ -60,7 +60,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 									{value}
 								</span>
 							)}
-							<span className="text-xs text-v2-muted">{label}</span>
+							<span className="text-xs text-muted-foreground">{label}</span>
 						</span>
 					))}
 				</div>
@@ -80,12 +80,12 @@ export const ShowNodes = ({ serverId }: Props) => {
 				)}
 			</div>
 			{registry && !haveAtLeastOneRegistry && (
-				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
+				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
 					New nodes pull images from a registry.{" "}
 					<Link
 						to="/settings/$section"
 						params={{ section: "registry" }}
-						className="font-medium text-v2-text underline-offset-2 hover:underline"
+						className="font-medium text-foreground underline-offset-2 hover:underline"
 					>
 						Add a registry
 					</Link>{" "}
@@ -113,7 +113,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 										<span className="truncate">
 											{node.Description.Hostname}
 										</span>
-										<span className="shrink-0 text-xs font-normal text-v2-muted">
+										<span className="shrink-0 text-xs font-normal text-muted-foreground">
 											{node.ManagerStatus?.Leader
 												? "Leader"
 												: isManager
@@ -143,7 +143,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Node actions"
 												>
 													<MoreHorizontal className="size-3.5" />

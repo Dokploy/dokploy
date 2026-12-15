@@ -61,7 +61,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 				<div className="flex items-center justify-between gap-4 rounded-lg border border-red-500/25 px-4 py-3">
 					<div className="flex min-w-0 flex-col gap-0.5">
 						<span className="text-sm font-medium">Rebuild database</span>
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Deletes all data and volumes and starts from a clean state.
 						</span>
 					</div>

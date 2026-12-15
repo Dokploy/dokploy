@@ -357,7 +357,7 @@ export const HandleBackup = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit backup"
 					>
 						<Pencil className="size-3.5" />
@@ -463,7 +463,7 @@ export const HandleBackup = ({
 															}
 														}}
 													>
-														<RefreshCw className="size-4 text-v2-muted" />
+														<RefreshCw className="size-4 text-muted-foreground" />
 													</Button>
 												</div>
 
@@ -584,7 +584,7 @@ export const HandleBackup = ({
 							</div>
 							{databaseType === "web-server" &&
 								selectedDestination?.encryptionEnabled && (
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										To restore on a new installation, create a destination with
 										the key you saved outside Dokploy.
 									</p>
@@ -592,7 +592,7 @@ export const HandleBackup = ({
 
 							<ScheduleFormField name="schedule" formControl={form.control} />
 
-							<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+							<div className="divide-y divide-border rounded-lg border border-border">
 								<FormField
 									control={form.control}
 									name="enabled"
@@ -621,15 +621,15 @@ export const HandleBackup = ({
 								)}
 							</div>
 
-							<Collapsible className="rounded-lg border border-v2-line-2">
+							<Collapsible className="rounded-lg border border-border">
 								<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-									<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+									<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 									Advanced
-									<span className="ml-auto text-xs font-normal text-v2-muted">
+									<span className="ml-auto text-xs font-normal text-muted-foreground">
 										Prefix, file name, retention
 									</span>
 								</CollapsibleTrigger>
-								<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4 sm:grid-cols-3">
+								<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-3">
 									<FormField
 										control={form.control}
 										name="prefix"

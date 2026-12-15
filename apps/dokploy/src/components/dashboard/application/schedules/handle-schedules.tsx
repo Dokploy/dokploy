@@ -220,7 +220,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -431,7 +431,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							/>
 						)}
 
-						<div className="rounded-lg border border-v2-line-2">
+						<div className="rounded-lg border border-border">
 							<FormField
 								control={form.control}
 								name="enabled"

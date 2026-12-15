@@ -284,7 +284,7 @@ function OrderServerDialog() {
 							{/* Plan cards */}
 							<div className="space-y-2">
 								<Label>Plan</Label>
-								<div className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
+								<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 									{plans?.map((p) => (
 										<button
 											key={p.id}
@@ -300,24 +300,24 @@ function OrderServerDialog() {
 												"flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
 												selectedPlan === p.id
 													? "bg-foreground/[0.06]"
-													: "hover:bg-v2-row",
+													: "hover:bg-muted",
 											)}
 										>
 											<span
 												className={cn(
 													"flex size-4 shrink-0 items-center justify-center rounded-full border",
 													selectedPlan === p.id
-														? "border-v2-text"
-														: "border-v2-border-strong",
+														? "border-foreground"
+														: "border-muted-foreground/30",
 												)}
 											>
 												{selectedPlan === p.id && (
-													<span className="size-2 rounded-full bg-v2-text" />
+													<span className="size-2 rounded-full bg-foreground" />
 												)}
 											</span>
 											<span className="flex min-w-0 flex-1 flex-col">
 												<span className="text-sm font-medium">{p.name}</span>
-												<span className="truncate text-xs text-v2-muted">
+												<span className="truncate text-xs text-muted-foreground">
 													{p.cpus} vCPU · {p.memoryGb} GB RAM · {p.storageGb} GB
 													NVMe · {p.transferTb} TB transfer
 												</span>
@@ -1445,7 +1445,7 @@ export const ShowCloudServers = () => {
 	return (
 		<div className="flex w-full flex-col gap-4">
 			<div className="flex items-center justify-between gap-3">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Billed separately from your plan.
 					{!!creditCents &&
 						` Credit balance $${(creditCents / 100).toFixed(2)}, applied to your next invoice.`}

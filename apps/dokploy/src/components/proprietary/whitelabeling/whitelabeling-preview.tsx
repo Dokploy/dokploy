@@ -19,8 +19,8 @@ export function WhitelabelingPreview({ config }: WhitelabelingPreviewProps) {
 			: config.logoUrl;
 
 	return (
-		<div className="overflow-hidden rounded-xl border border-v2-border bg-v2-surface">
-			<div className="flex items-center gap-2.5 border-v2-line border-b px-4 py-3">
+		<div className="overflow-hidden rounded-xl border border-input bg-card">
+			<div className="flex items-center gap-2.5 border-border border-b px-4 py-3">
 				{effectiveLogoUrl ? (
 					<img
 						src={effectiveLogoUrl}
@@ -42,7 +42,7 @@ export function WhitelabelingPreview({ config }: WhitelabelingPreviewProps) {
 					Secondary
 				</div>
 				{config.footerText && (
-					<span className="ml-auto truncate text-v2-muted text-xs">
+					<span className="ml-auto truncate text-muted-foreground text-xs">
 						{config.footerText}
 					</span>
 				)}

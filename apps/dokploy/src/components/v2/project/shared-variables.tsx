@@ -31,7 +31,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
 						Shared variables
 					</h1>
-					<p className="max-w-2xl text-sm leading-relaxed text-v2-muted">
+					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
 						Project variables are shared by every environment of {project?.name}
 						. Environment variables belong to the environment picked at the top.
 					</p>
@@ -100,13 +100,13 @@ const VariablesSection = ({
 				<div className="flex flex-1 flex-col gap-1">
 					<span className="v2-label">{kicker}</span>
 					<h2 className="text-lg font-semibold">{title}</h2>
-					<span className="text-[13px] text-v2-muted">
-						Reference with <span className="font-mono-v2">{syntax}</span>
+					<span className="text-[13px] text-muted-foreground">
+						Reference with <span className="font-sans">{syntax}</span>
 					</span>
 				</div>
 				{edit}
 			</div>
-			<div className="border border-v2-border overflow-hidden rounded-lg">
+			<div className="border border-input overflow-hidden rounded-lg">
 				<Table>
 					<TableHeader>
 						<TableRow>
@@ -119,7 +119,7 @@ const VariablesSection = ({
 							<TableRow>
 								<TableCell
 									colSpan={2}
-									className="py-6 text-center text-v2-muted"
+									className="py-6 text-center text-muted-foreground"
 								>
 									No variables yet
 								</TableCell>
@@ -129,10 +129,10 @@ const VariablesSection = ({
 							const index = line.indexOf("=");
 							return (
 								<TableRow key={line}>
-									<TableCell className="font-mono-v2 text-[13px]">
+									<TableCell className="font-sans text-[13px]">
 										{line.slice(0, index)}
 									</TableCell>
-									<TableCell className="max-w-0 truncate font-mono-v2 text-[13px] text-v2-text-2">
+									<TableCell className="max-w-0 truncate font-sans text-[13px] text-foreground/85">
 										{reveal ? line.slice(index + 1) : "••••••••••••"}
 									</TableCell>
 								</TableRow>

@@ -129,7 +129,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 							className="flex flex-col gap-4"
 						>
 							{fields.length === 0 ? (
-								<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-6 text-center text-sm text-v2-muted">
+								<p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
 									No additional ports. Traefik only publishes 80 and 443.
 								</p>
 							) : (
@@ -220,7 +220,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 												size="icon"
 												aria-label="Remove mapping"
 												onClick={() => remove(index)}
-												className="text-v2-muted hover:text-destructive"
+												className="text-muted-foreground hover:text-destructive"
 											>
 												<Trash2 className="size-4" />
 											</Button>

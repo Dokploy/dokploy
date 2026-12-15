@@ -49,7 +49,9 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 		>
 			<div className="flex min-h-0 flex-1 flex-col gap-4">
 				<div className="flex flex-wrap items-center gap-2">
-					<span className="font-mono text-xs text-v2-muted">{sandboxId}</span>
+					<span className="font-mono text-xs text-muted-foreground">
+						{sandboxId}
+					</span>
 					<div className="ml-auto flex items-center gap-1.5">
 						{isRunning && canManage && data && (
 							<ExtendSandboxTimeout
@@ -100,7 +102,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									className="text-v2-muted hover:text-red-500"
+									className="text-muted-foreground hover:text-red-500"
 									aria-label="Delete sandbox"
 								>
 									<Trash2 className="size-3.5" />
@@ -110,7 +112,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 					</div>
 				</div>
 
-				<div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-v2-line-2 px-4 py-3 sm:grid-cols-4">
+				<div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border px-4 py-3 sm:grid-cols-4">
 					<Field
 						label="Server"
 						value={data?.server?.name ?? "Dokploy Server"}

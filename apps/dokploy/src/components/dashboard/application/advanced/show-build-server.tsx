@@ -111,7 +111,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{!registries || registries.length === 0 ? (
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						Build servers need a{" "}
 						<Link
 							to="/settings/$section"
@@ -160,7 +160,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 														>
 															<span className="flex items-center gap-2 justify-between w-full">
 																<span>{server.name}</span>
-																<span className="text-v2-muted text-xs">
+																<span className="text-muted-foreground text-xs">
 																	{server.ipAddress}
 																</span>
 															</span>

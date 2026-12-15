@@ -180,7 +180,7 @@ export const HandleAi = ({ aiId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -303,7 +303,7 @@ export const HandleAi = ({ aiId }: Props) => {
 							)}
 						</div>
 						{hasCustomProviders && (
-							<p className="-mt-2 text-xs text-v2-muted">
+							<p className="-mt-2 text-xs text-muted-foreground">
 								Your organization restricts providers to its presets.
 							</p>
 						)}
@@ -426,7 +426,7 @@ export const HandleAi = ({ aiId }: Props) => {
 							control={form.control}
 							name="isEnabled"
 							render={({ field }) => (
-								<div className="rounded-lg border border-v2-line-2">
+								<div className="rounded-lg border border-border">
 									<SwitchRow
 										title="Enabled"
 										description="Use this provider for AI features."

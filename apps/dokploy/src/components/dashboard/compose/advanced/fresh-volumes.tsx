@@ -87,7 +87,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 						<span className="text-sm font-medium">
 							Deploy with fresh volumes
 						</span>
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Wipes every volume of this compose and redeploys from a clean
 							state.
 						</span>
@@ -128,11 +128,11 @@ export const FreshVolumes = ({ composeId }: Props) => {
 										name="confirmName"
 										render={({ field }) => (
 											<FormItem className="min-w-0">
-												<p className="text-sm text-v2-muted">
+												<p className="text-sm text-muted-foreground">
 													Type{" "}
 													<button
 														type="button"
-														className="break-all text-left font-mono text-v2-text hover:underline"
+														className="break-all text-left font-mono text-foreground hover:underline"
 														onClick={() => {
 															copy(expectedName);
 															toast.success("Copied to clipboard");

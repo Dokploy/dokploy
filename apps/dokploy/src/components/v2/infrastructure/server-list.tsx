@@ -44,7 +44,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 	return (
 		<nav
 			aria-label="Servers"
-			className="flex max-w-full flex-[1_1_260px] flex-col gap-2.5 border-r border-v2-line px-4 pt-7 pb-10 max-[900px]:border-r-0 max-[900px]:border-b"
+			className="flex max-w-full flex-[1_1_260px] flex-col gap-2.5 border-r border-border px-4 pt-7 pb-10 max-[900px]:border-r-0 max-[900px]:border-b"
 		>
 			<div className="flex items-center gap-2 px-1 pb-1.5">
 				<span className="v2-label">Servers · {items.length}</span>
@@ -54,7 +54,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 						<button
 							type="button"
 							aria-label="Add server"
-							className="flex size-[30px] items-center justify-center border border-v2-border transition-colors hover:border-v2-sep hover:bg-v2-hover rounded-md"
+							className="flex size-[30px] items-center justify-center border border-input transition-colors hover:border-muted-foreground/40 hover:bg-accent rounded-md"
 						>
 							<PlusIcon className="size-3.5" />
 						</button>
@@ -71,8 +71,8 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 						params={{ serverId: item.serverId ?? LOCAL_SERVER }}
 						aria-current={selected ? "page" : undefined}
 						className={cn(
-							"flex w-full flex-col gap-2.5 border border-v2-line bg-v2-surface p-3.5 transition-colors hover:bg-v2-row rounded-lg",
-							selected && "border-v2-text bg-v2-hover hover:bg-v2-hover",
+							"flex w-full flex-col gap-2.5 border border-border bg-card p-3.5 transition-colors hover:bg-muted rounded-lg",
+							selected && "border-foreground bg-accent hover:bg-accent",
 						)}
 					>
 						<span className="flex w-full items-center gap-2">
@@ -81,12 +81,12 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 								{item.name}
 							</span>
 							<span className="flex-1" />
-							<span className="font-mono-v2 text-[10px] uppercase tracking-[0.06em] text-v2-muted">
+							<span className="font-sans text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
 								{item.role}
 							</span>
 						</span>
 						{item.ipAddress && (
-							<span className="font-mono-v2 text-[11px] text-v2-muted">
+							<span className="font-sans text-[11px] text-muted-foreground">
 								{item.ipAddress}
 							</span>
 						)}
@@ -124,7 +124,11 @@ const ConnectionDot = ({ serverId }: { serverId?: string }) => {
 			title={label}
 			className={cn(
 				"size-2 flex-none rounded-full",
-				ok ? "bg-v2-ok" : isError ? "bg-v2-err" : "bg-v2-faint",
+				ok
+					? "bg-green-600 dark:bg-green-500"
+					: isError
+						? "bg-destructive"
+						: "bg-muted-foreground/70",
 			)}
 		/>
 	);

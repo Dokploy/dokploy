@@ -123,7 +123,7 @@ export const TransferOwnership = () => {
 	return (
 		<div className="w-full">
 			<div className="flex flex-col gap-3 px-4 py-4">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					You stay in those organizations as a member.{" "}
 					{organizationCount === 0
 						? "You don't own any organizations, so only instance ownership will be transferred."

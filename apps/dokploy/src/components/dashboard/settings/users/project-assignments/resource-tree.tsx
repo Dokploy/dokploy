@@ -235,7 +235,7 @@ export const ResourceTree = ({
 					<div key={project.projectId} className="border-b last:border-b-0">
 						<div
 							className={cn(
-								"flex h-14 items-center gap-3 px-3 hover:bg-v2-row",
+								"flex h-14 items-center gap-3 px-3 hover:bg-muted",
 								!projectSelectable && "opacity-50",
 							)}
 						>
@@ -245,7 +245,7 @@ export const ResourceTree = ({
 								<Button
 									variant="ghost"
 									size="icon"
-									className="size-6 shrink-0 text-v2-muted"
+									className="size-6 shrink-0 text-muted-foreground"
 									aria-label={isExpanded ? "Collapse" : "Expand"}
 									onClick={() => toggleExpanded(project.projectId)}
 								>
@@ -262,7 +262,7 @@ export const ResourceTree = ({
 								disabled={!projectSelectable}
 								onCheckedChange={(checked) => onProject(project, !!checked)}
 							/>
-							<span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-v2-hover text-xs font-semibold uppercase ring-1 ring-v2-border ring-inset">
+							<span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-semibold uppercase ring-1 ring-input ring-inset">
 								{project.name.charAt(0)}
 							</span>
 							<div className="flex min-w-0 flex-1 flex-col">
@@ -274,7 +274,7 @@ export const ResourceTree = ({
 								>
 									{project.name}
 								</Link>
-								<span className="truncate text-xs text-v2-muted">
+								<span className="truncate text-xs text-muted-foreground">
 									{pluralize(project.environments.length, "environment")} ·{" "}
 									{pluralize(serviceCount, "service")}
 								</span>
@@ -297,7 +297,7 @@ export const ResourceTree = ({
 									<div key={environment.environmentId} className="border-t">
 										<div
 											className={cn(
-												"flex h-11 items-center gap-3 bg-v2-surface-2/40 pr-3 pl-12 hover:bg-v2-row",
+												"flex h-11 items-center gap-3 bg-background/40 pr-3 pl-12 hover:bg-muted",
 												!environmentSelectable && "opacity-50",
 											)}
 										>
@@ -319,7 +319,7 @@ export const ResourceTree = ({
 												>
 													{environment.name}
 												</Link>
-												<span className="text-xs text-v2-faint">
+												<span className="text-xs text-muted-foreground/70">
 													{pluralize(environment.services.length, "service")}
 												</span>
 											</div>
@@ -335,7 +335,7 @@ export const ResourceTree = ({
 												<div
 													key={service.id}
 													className={cn(
-														"flex h-11 items-center gap-3 border-t border-v2-line/60 pr-3 pl-[76px] hover:bg-v2-row",
+														"flex h-11 items-center gap-3 border-t border-border/60 pr-3 pl-[76px] hover:bg-muted",
 														!serviceSelectable && "opacity-50",
 													)}
 												>
@@ -364,7 +364,7 @@ export const ResourceTree = ({
 														</Link>
 														<ServiceStatus
 															status={service.status}
-															className="text-xs text-v2-muted"
+															className="text-xs text-muted-foreground"
 														/>
 													</div>
 													{assignee(service.assignedTo)}
@@ -384,15 +384,15 @@ export const ResourceTree = ({
 
 const Assignee = ({ name }: { name: string | null }) =>
 	name ? (
-		<span className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-v2-muted">
-			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-v2-info/20 text-[10px] font-semibold text-v2-info uppercase">
+		<span className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600/20 dark:bg-blue-400/20 text-[10px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
 				{name.charAt(0)}
 			</span>
 			<span className="truncate">{name}</span>
 		</span>
 	) : (
-		<span className="flex shrink-0 items-center gap-1.5 text-xs text-v2-faint">
-			<span className="size-5 rounded-full border border-dashed border-v2-border-strong" />
+		<span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground/70">
+			<span className="size-5 rounded-full border border-dashed border-muted-foreground/30" />
 			Unassigned
 		</span>
 	);

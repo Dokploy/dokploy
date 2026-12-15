@@ -26,7 +26,7 @@ interface Props {
 
 const Stat = ({ label, value }: { label: string; value: number }) => (
 	<div className="flex flex-col gap-1">
-		<span className="text-xs text-v2-muted">{label}</span>
+		<span className="text-xs text-muted-foreground">{label}</span>
 		<span className="text-lg font-medium tabular-nums">
 			{value.toLocaleString()}
 		</span>
@@ -84,7 +84,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 				isRefreshing={isRefetching}
 			/>
 
-			<div className="grid grid-cols-3 gap-6 rounded-lg border border-v2-line-2 p-4">
+			<div className="grid grid-cols-3 gap-6 rounded-lg border border-border p-4">
 				<Stat
 					label="Active sessions"
 					value={(data.activeSessions ?? []).length}
@@ -101,7 +101,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 
 			<div className="space-y-2">
 				<h4 className="v2-label">Active sessions</h4>
-				<div className="rounded-lg border border-v2-line-2">
+				<div className="rounded-lg border border-border">
 					<Table>
 						<TableHeader>
 							<TableRow>
@@ -156,7 +156,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 			<div className="grid gap-4 lg:grid-cols-2">
 				<div className="space-y-2">
 					<h4 className="v2-label">Recent logins</h4>
-					<div className="rounded-lg border border-v2-line-2">
+					<div className="rounded-lg border border-border">
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -204,7 +204,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 							</div>
 						)}
 					</div>
-					<div className="rounded-lg border border-v2-line-2">
+					<div className="rounded-lg border border-border">
 						<Table>
 							<TableHeader>
 								<TableRow>

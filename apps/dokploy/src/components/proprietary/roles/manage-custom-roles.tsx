@@ -804,7 +804,7 @@ function HandleCustomRole({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -853,7 +853,7 @@ function HandleCustomRole({
 									<button
 										key={preset.name}
 										type="button"
-										className="cursor-pointer space-y-1 rounded-lg border border-v2-line-2 p-3 text-left transition-colors hover:border-v2-sep"
+										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/40"
 										onClick={() => {
 											form.setValue("roleName", preset.name);
 											setPermissions({ ...preset.permissions });
@@ -868,7 +868,7 @@ function HandleCustomRole({
 							</div>
 						</div>
 					)}
-					<div className="rounded-lg border border-v2-line-2">
+					<div className="rounded-lg border border-border">
 						<button
 							type="button"
 							className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
@@ -986,10 +986,10 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 	};
 
 	return (
-		<div className="flex flex-col justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3 sm:flex-row sm:items-center">
+		<div className="flex flex-col justify-between gap-3 rounded-lg border border-border px-4 py-3 sm:flex-row sm:items-center">
 			<div className="min-w-0 space-y-0.5">
 				<p className="text-sm font-medium">Default role</p>
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Given to users joining through SSO and preselected in invitations.
 				</p>
 			</div>
@@ -1104,7 +1104,9 @@ const CustomRolesContent = () => {
 												count={role.memberCount}
 											/>
 										) : (
-											<span className="text-xs text-v2-faint">No members</span>
+											<span className="text-xs text-muted-foreground/70">
+												No members
+											</span>
 										)
 									}
 									actions={
@@ -1137,7 +1139,7 @@ const CustomRolesContent = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Delete"
 												>
 													<Trash2 className="size-3.5" />
@@ -1155,7 +1157,7 @@ const CustomRolesContent = () => {
 	);
 };
 
-const ROLE_TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
+const ROLE_TH = "v2-label border-b border-border px-[18px] py-3 font-normal";
 
 function MembersBadge({
 	roleName,
@@ -1174,7 +1176,7 @@ function MembersBadge({
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					className="text-xs text-v2-text-2 underline-offset-4 hover:text-v2-text hover:underline"
+					className="text-xs text-foreground/85 underline-offset-4 hover:text-foreground hover:underline"
 				>
 					{count} member{count === 1 ? "" : "s"}
 				</button>
@@ -1236,7 +1238,7 @@ function PermissionEditor({
 	return (
 		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
-			<div className="rounded-lg border border-v2-line-2">
+			<div className="rounded-lg border border-border">
 				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
 					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
 						<tr>
@@ -1256,15 +1258,15 @@ function PermissionEditor({
 							return (
 								<tr
 									key={resource}
-									className="hover:bg-v2-row [&:last-child>td]:border-b-0"
+									className="hover:bg-muted [&:last-child>td]:border-b-0"
 								>
-									<td className="border-b border-v2-hover px-[18px] py-2.5">
-										<span className="text-v2-text">
+									<td className="border-b border-accent px-[18px] py-2.5">
+										<span className="text-foreground">
 											{meta?.label || resource}
 										</span>
 										{meta?.description && (
 											<span
-												className="block max-w-[320px] truncate text-xs text-v2-faint"
+												className="block max-w-[320px] truncate text-xs text-muted-foreground/70"
 												title={meta.description}
 											>
 												{meta.description}
@@ -1274,7 +1276,7 @@ function PermissionEditor({
 									{MATRIX_ACTIONS.map((action) => (
 										<td
 											key={action}
-											className="border-b border-v2-hover px-2 py-2.5 text-center"
+											className="border-b border-accent px-2 py-2.5 text-center"
 										>
 											{actions.includes(action) ? (
 												<Checkbox
@@ -1283,17 +1285,17 @@ function PermissionEditor({
 													onCheckedChange={() => onToggle(resource, action)}
 												/>
 											) : (
-												<span className="text-v2-faint">·</span>
+												<span className="text-muted-foreground/70">·</span>
 											)}
 										</td>
 									))}
-									<td className="border-b border-v2-hover px-3 py-2.5">
+									<td className="border-b border-accent px-3 py-2.5">
 										<div className="flex flex-col gap-1.5">
 											{extra.map((action) => (
 												<label
 													key={action}
 													htmlFor={`perm-${resource}-${action}`}
-													className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-v2-text-2"
+													className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-foreground/85"
 												>
 													<Checkbox
 														id={`perm-${resource}-${action}`}

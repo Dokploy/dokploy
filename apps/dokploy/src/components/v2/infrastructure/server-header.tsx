@@ -45,7 +45,9 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 					{name}
 				</h1>
 				{spec && (
-					<span className="font-mono-v2 text-xs text-v2-muted">{spec}</span>
+					<span className="font-sans text-xs text-muted-foreground">
+						{spec}
+					</span>
 				)}
 			</div>
 			<div className="flex flex-wrap gap-2">

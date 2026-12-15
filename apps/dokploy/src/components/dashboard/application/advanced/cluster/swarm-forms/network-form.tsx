@@ -164,7 +164,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={() =>
 								append({
 									Target: "",
@@ -178,12 +178,12 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 						</Button>
 					</div>
 					{fields.length === 0 && (
-						<p className="text-xs text-v2-muted">No extra networks.</p>
+						<p className="text-xs text-muted-foreground">No extra networks.</p>
 					)}
 					{fields.map((field, index) => (
 						<div
 							key={field.id}
-							className="space-y-3 rounded-lg border border-v2-line-2 bg-v2-surface p-3"
+							className="space-y-3 rounded-lg border border-border bg-card p-3"
 						>
 							<div className="flex items-start gap-2">
 								<div className="grid flex-1 gap-3 sm:grid-cols-2">
@@ -218,7 +218,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									className="mt-7 text-v2-muted hover:text-red-500"
+									className="mt-7 text-muted-foreground hover:text-red-500"
 									aria-label="Remove network"
 									onClick={() => remove(index)}
 								>
@@ -227,14 +227,14 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 							</div>
 							<div className="space-y-2">
 								<div className="flex items-center justify-between gap-2">
-									<Label className="text-xs text-v2-muted">
+									<Label className="text-xs text-muted-foreground">
 										Driver options
 									</Label>
 									<Button
 										type="button"
 										variant="ghost"
 										size="xs"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										onClick={() => {
 											const entries =
 												form.getValues(`networks.${index}.DriverOptsEntries`) ??
@@ -283,7 +283,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 												type="button"
 												variant="ghost"
 												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
+												className="text-muted-foreground hover:text-red-500"
 												aria-label="Remove option"
 												onClick={() => {
 													const entries =

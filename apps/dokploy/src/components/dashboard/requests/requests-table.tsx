@@ -41,7 +41,7 @@ const formatDuration = (nanos: number) => {
 };
 
 const statusTextColor = (status?: number) => {
-	if (!status) return "text-v2-muted";
+	if (!status) return "text-muted-foreground";
 	if (status >= 500) return "text-red-500";
 	if (status >= 400) return "text-amber-500";
 	if (status >= 300) return "text-sky-500";
@@ -122,7 +122,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-v2-line-2">
+				<div className="overflow-x-auto rounded-lg border border-border">
 					<table className="w-full text-left text-[13px]">
 						<thead>
 							<tr>
@@ -136,7 +136,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									<button
 										type="button"
 										onClick={() => setNewestFirst((v) => !v)}
-										className="v2-label inline-flex items-center gap-1 hover:text-v2-text"
+										className="v2-label inline-flex items-center gap-1 hover:text-foreground"
 									>
 										Time
 										{newestFirst ? (
@@ -166,11 +166,13 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									</td>
 									<td className={cn(LIST_TD, "max-w-0 py-2")}>
 										<div className="flex min-w-0 items-baseline gap-2">
-											<span className="shrink-0 font-mono text-xs text-v2-muted">
+											<span className="shrink-0 font-mono text-xs text-muted-foreground">
 												{log.RequestMethod}
 											</span>
 											<span className="truncate">
-												<span className="text-v2-muted">{log.RequestHost}</span>
+												<span className="text-muted-foreground">
+													{log.RequestHost}
+												</span>
 												{log.RequestPath}
 											</span>
 										</div>
@@ -178,7 +180,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									<td
 										className={cn(
 											LIST_TD,
-											"py-2 font-mono text-xs whitespace-nowrap text-v2-muted max-md:hidden",
+											"py-2 font-mono text-xs whitespace-nowrap text-muted-foreground max-md:hidden",
 										)}
 									>
 										{log.ClientHost}
@@ -186,7 +188,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									<td
 										className={cn(
 											LIST_TD,
-											"py-2 text-right font-mono text-xs whitespace-nowrap text-v2-muted max-sm:hidden",
+											"py-2 text-right font-mono text-xs whitespace-nowrap text-muted-foreground max-sm:hidden",
 										)}
 									>
 										{formatDuration(log.Duration)}
@@ -194,7 +196,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									<td
 										className={cn(
 											LIST_TD,
-											"py-2 text-right text-xs whitespace-nowrap text-v2-muted",
+											"py-2 text-right text-xs whitespace-nowrap text-muted-foreground",
 										)}
 									>
 										{format(new Date(log.StartUTC), "MMM d, HH:mm:ss")}
@@ -207,7 +209,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			)}
 			{total > 0 && (
 				<div className="flex items-center justify-end gap-2">
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						{pageIndex * PAGE_SIZE + 1}–
 						{Math.min((pageIndex + 1) * PAGE_SIZE, total)} of {total}
 					</span>
@@ -234,7 +236,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 				onOpenChange={(open) => !open && setSelected(undefined)}
 			>
 				<SheetContent className="flex w-full flex-col gap-0 sm:max-w-[640px]!">
-					<SheetHeader className="gap-1 border-b border-v2-line pr-12">
+					<SheetHeader className="gap-1 border-b border-border pr-12">
 						<SheetTitle className="flex min-w-0 items-baseline gap-2 text-base">
 							<span
 								className={cn(
@@ -250,20 +252,20 @@ export const RequestsTable = ({ dateRange }: Props) => {
 							</span>
 						</SheetTitle>
 						{selected && (
-							<p className="text-xs text-v2-muted">
+							<p className="text-xs text-muted-foreground">
 								{format(new Date(selected.StartUTC), "MMM d, HH:mm:ss")} ·{" "}
 								{formatDuration(selected.Duration)}
 							</p>
 						)}
 					</SheetHeader>
 					<div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-						<dl className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
+						<dl className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 							{Object.entries(selected ?? {}).map(([key, value]) => (
 								<div
 									key={key}
 									className="grid grid-cols-[180px_minmax(0,1fr)] gap-3 px-4 py-2"
 								>
-									<dt className="text-xs text-v2-muted">{key}</dt>
+									<dt className="text-xs text-muted-foreground">{key}</dt>
 									<dd className="font-mono text-xs break-all whitespace-pre-wrap">
 										{typeof value === "object" && value !== null
 											? JSON.stringify(value, null, 2)
@@ -275,7 +277,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 							))}
 						</dl>
 					</div>
-					<div className="flex justify-end border-t border-v2-line px-6 py-3">
+					<div className="flex justify-end border-t border-border px-6 py-3">
 						<Button variant="outline" size="sm" onClick={download}>
 							<Download className="size-3.5" />
 							Download JSON

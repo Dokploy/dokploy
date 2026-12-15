@@ -140,7 +140,7 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 									render={({ field }) => (
 										<FormItem>
 											<div className="flex items-center justify-between">
-												<p className="text-xs text-v2-muted">
+												<p className="text-xs text-muted-foreground">
 													Shared by every service of this project. Reference
 													with{" "}
 													<code className="font-mono">

@@ -48,7 +48,7 @@ export const ContainerSelect = ({
 		<Select onValueChange={onChange} value={value}>
 			<SelectTrigger className="min-w-0 flex-1">
 				{isLoading ? (
-					<span className="flex items-center gap-2 text-v2-muted">
+					<span className="flex items-center gap-2 text-muted-foreground">
 						<Loader2 className="size-3.5 animate-spin" />
 						Loading containers
 					</span>
@@ -67,12 +67,12 @@ export const ContainerSelect = ({
 							<span
 								className={cn(
 									"size-1.5 shrink-0 rounded-full",
-									STATE_DOT[container.state] ?? "bg-v2-muted",
+									STATE_DOT[container.state] ?? "bg-muted-foreground",
 								)}
 								title={container.state}
 							/>
 							<span className="truncate">{container.name}</span>
-							<span className="shrink-0 text-xs text-v2-muted">
+							<span className="shrink-0 text-xs text-muted-foreground">
 								{[container.status ?? container.currentState, container.node]
 									.filter(Boolean)
 									.join(" · ")}
@@ -83,7 +83,7 @@ export const ContainerSelect = ({
 			</SelectContent>
 		</Select>
 		{mode && onModeChange && (
-			<div className="flex h-10 shrink-0 items-center rounded-lg border border-v2-line-2 p-0.5">
+			<div className="flex h-10 shrink-0 items-center rounded-lg border border-border p-0.5">
 				{(["native", "swarm"] as const).map((option) => (
 					<button
 						key={option}
@@ -92,8 +92,8 @@ export const ContainerSelect = ({
 						className={cn(
 							"h-full rounded-md px-3 text-xs capitalize transition-colors",
 							mode === option
-								? "bg-foreground/10 font-medium text-v2-text"
-								: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+								? "bg-foreground/10 font-medium text-foreground"
+								: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 						)}
 					>
 						{option}

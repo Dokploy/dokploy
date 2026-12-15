@@ -228,7 +228,7 @@ html {
 	--accent: #141414;
 	--accent-foreground: #fafafa;
 	--destructive: #fb2c36;
-	--border: #262626;
+	--border: #1f1f1f;
 	--input: #262626;
 	--ring: #525252;
 	--radius: 0.5rem;
@@ -246,35 +246,14 @@ html {
 	--chart-5: hsl(160 60% 45%);
 	--terminal-paste: rgba(255, 255, 255, 0.2);
 
-	--v2-bg: #000000;
-	--v2-surface: #0a0a0a;
-	--v2-surface-2: #050505;
-	--v2-hover: #141414;
-	--v2-line: #1a1a1a;
-	--v2-line-2: #1f1f1f;
-	--v2-border: #262626;
-	--v2-border-strong: #333333;
-	--v2-text: #fafafa;
-	--v2-text-2: #d4d4d4;
-	--v2-muted: #a1a1a1;
-	--v2-faint: #737373;
-	--v2-ok: #00c950;
-	--v2-warn: #efb100;
-	--v2-build: #ff8904;
-	--v2-err: #fb2c36;
-	--v2-info: #60a5fa;
-	--v2-sep: #404040;
-	--v2-row: #0d0d0d;
-	--v2-canvas: #030303;
-
 	color-scheme: dark;
-	background: var(--v2-bg);
+	background: var(--background);
 }
 
 html.light {
 	--background: #ffffff;
 	--foreground: #0a0a0a;
-	--card: #ffffff;
+	--card: #fafafa;
 	--card-foreground: #0a0a0a;
 	--popover: #ffffff;
 	--popover-foreground: #0a0a0a;
@@ -284,7 +263,7 @@ html.light {
 	--secondary-foreground: #0a0a0a;
 	--muted: #f5f5f5;
 	--muted-foreground: #666666;
-	--accent: #f2f2f2;
+	--accent: #f0f0f0;
 	--accent-foreground: #0a0a0a;
 	--destructive: #e7000b;
 	--border: #e5e5e5;
@@ -303,27 +282,6 @@ html.light {
 	--chart-5: hsl(27 87% 67%);
 	--terminal-paste: rgba(0, 0, 0, 0.2);
 
-	--v2-bg: #ffffff;
-	--v2-surface: #fafafa;
-	--v2-surface-2: #ffffff;
-	--v2-hover: #f0f0f0;
-	--v2-line: #ebebeb;
-	--v2-line-2: #e5e5e5;
-	--v2-border: #e0e0e0;
-	--v2-border-strong: #cfcfcf;
-	--v2-text: #0a0a0a;
-	--v2-text-2: #262626;
-	--v2-muted: #666666;
-	--v2-faint: #8f8f8f;
-	--v2-ok: #00a63e;
-	--v2-warn: #c27c00;
-	--v2-build: #e05d00;
-	--v2-err: #e7000b;
-	--v2-info: #2563eb;
-	--v2-sep: #c4c4c4;
-	--v2-row: #f7f7f7;
-	--v2-canvas: #fafafa;
-
 	color-scheme: light;
 }
 
@@ -337,8 +295,8 @@ html.light {
 	}
 
 	body {
-		background: var(--v2-bg);
-		color: var(--v2-text);
+		background: var(--background);
+		color: var(--foreground);
 		font-family: "Inter Variable", sans-serif;
 		font-variant-numeric: tabular-nums;
 	}
@@ -399,45 +357,24 @@ html.light {
 	--radius-2xl: calc(var(--radius) * 1.8);
 	--radius-3xl: calc(var(--radius) * 2.2);
 	--radius-4xl: calc(var(--radius) * 2.6);
-	--font-mono-v2: "Inter Variable", sans-serif;
-	--color-v2-bg: var(--v2-bg);
-	--color-v2-surface: var(--v2-surface);
-	--color-v2-surface-2: var(--v2-surface-2);
-	--color-v2-hover: var(--v2-hover);
-	--color-v2-line: var(--v2-line);
-	--color-v2-line-2: var(--v2-line-2);
-	--color-v2-border: var(--v2-border);
-	--color-v2-border-strong: var(--v2-border-strong);
-	--color-v2-text: var(--v2-text);
-	--color-v2-text-2: var(--v2-text-2);
-	--color-v2-muted: var(--v2-muted);
-	--color-v2-faint: var(--v2-faint);
-	--color-v2-ok: var(--v2-ok);
-	--color-v2-warn: var(--v2-warn);
-	--color-v2-build: var(--v2-build);
-	--color-v2-err: var(--v2-err);
-	--color-v2-info: var(--v2-info);
-	--color-v2-sep: var(--v2-sep);
-	--color-v2-row: var(--v2-row);
-	--color-v2-canvas: var(--v2-canvas);
 }
 
 @utility v2-label {
-	font-family: var(--font-mono-v2);
+	font-family: var(--font-sans);
 	font-size: 11px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: var(--v2-muted);
+	color: var(--muted-foreground);
 }
 
 @utility v2-error {
 	display: block;
 	position: relative;
 	padding: 0.5rem 0.75rem 0.5rem 2rem;
-	border: 1px solid color-mix(in srgb, var(--v2-err) 22%, var(--v2-line-2));
+	border: 1px solid color-mix(in srgb, var(--destructive) 22%, var(--border));
 	border-radius: 8px;
-	background: var(--v2-surface);
-	color: var(--v2-text-2);
+	background: var(--card);
+	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 	font-size: 13px;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
@@ -449,7 +386,7 @@ html.light {
 		left: 0.75rem;
 		width: 0.875rem;
 		height: 0.875rem;
-		background: var(--v2-err);
+		background: var(--destructive);
 		mask:
 			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E")
 			center / contain no-repeat;
@@ -522,7 +459,7 @@ html
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
 	font-size: 13px;
-	color: var(--v2-muted);
+	color: var(--muted-foreground);
 }
 
 html
@@ -593,11 +530,11 @@ html
 		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
 		.v2-field
 	) {
-	border-color: var(--v2-border);
-	background-color: var(--v2-bg);
+	border-color: var(--input);
+	background-color: var(--background);
 	border-radius: 8px;
 	font-size: 13.5px;
-	box-shadow: 0 1px 0 color-mix(in srgb, var(--v2-text) 3%, transparent);
+	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 	transition:
 		border-color 0.15s,
 		box-shadow 0.15s,
@@ -612,7 +549,7 @@ html
 		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
 		.v2-field
 	):hover:not(:disabled, :focus-visible, :focus-within) {
-	border-color: var(--v2-border-strong);
+	border-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
 }
 
 html
@@ -627,8 +564,8 @@ html
 		[data-slot="select-trigger"]
 	):focus-visible,
 html .v2-field:focus-within {
-	border-color: var(--v2-muted);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--v2-text) 10%, transparent);
+	border-color: var(--muted-foreground);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 html
@@ -636,25 +573,25 @@ html
 		input[data-slot="input"],
 		textarea[data-slot="textarea"]
 	)[aria-invalid="true"] {
-	border-color: color-mix(in srgb, var(--v2-err) 35%, var(--v2-border));
+	border-color: color-mix(in srgb, var(--destructive) 35%, var(--input));
 	box-shadow: none;
 }
 
 html
 	:is(input[data-slot="input"], textarea[data-slot="textarea"])::placeholder {
-	color: var(--v2-faint);
+	color: color-mix(in srgb, var(--muted-foreground) 70%, transparent);
 }
 
 html [data-slot="label"] {
 	font-size: 13px;
 	font-weight: 500;
-	color: var(--v2-text-2);
+	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 
 html p[id$="-form-item-message"] {
 	font-size: 12.5px;
 	font-weight: 400;
-	color: color-mix(in srgb, var(--v2-err) 55%, var(--v2-muted));
+	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
 
 /* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
@@ -688,9 +625,9 @@ html
 	[data-slot="card"]:not([data-slot="card"] *) {
 	gap: 1rem;
 	padding: 1.25rem;
-	border: 1px solid var(--v2-line-2);
+	border: 1px solid var(--border);
 	border-radius: 0.75rem;
-	background: var(--v2-surface);
+	background: var(--card);
 }
 
 html
@@ -723,7 +660,7 @@ html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
 html [data-slot="table-head"] {
 	font-size: 12px;
 	font-weight: 400;
-	color: var(--v2-muted);
+	color: var(--muted-foreground);
 }
 
 html [data-slot="table-head"] [data-slot="button"] {
@@ -732,7 +669,7 @@ html [data-slot="table-head"] [data-slot="button"] {
 	margin-left: -0.5rem;
 	font-size: 12px;
 	font-weight: 400;
-	color: var(--v2-muted);
+	color: var(--muted-foreground);
 }
 
 html [data-slot="table-head"] [data-slot="button"] svg {

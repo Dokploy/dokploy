@@ -306,13 +306,13 @@ export const DockerLogsId: React.FC<Props> = ({
 		<div className={cn("flex flex-col gap-3", fill && "min-h-0 flex-1")}>
 			<div className="flex flex-wrap items-center gap-1.5">
 				<label className="v2-field flex h-8 min-w-36 flex-1 items-center gap-2.5 border px-3">
-					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						type="search"
 						placeholder="Filter logs"
 						value={search}
 						onChange={handleSearch}
-						className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				<LineCountFilter value={lines} onValueChange={handleLines} />
@@ -332,7 +332,10 @@ export const DockerLogsId: React.FC<Props> = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className={cn("text-v2-muted", isPaused && "text-amber-500")}
+						className={cn(
+							"text-muted-foreground",
+							isPaused && "text-amber-500",
+						)}
 						onClick={handlePauseResume}
 						aria-label={isPaused ? "Resume logs" : "Pause logs"}
 						title={isPaused ? "Resume" : "Pause"}
@@ -346,7 +349,7 @@ export const DockerLogsId: React.FC<Props> = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						onClick={handleCopy}
 						disabled={filteredLogs.length === 0}
 						aria-label="Copy logs"
@@ -361,7 +364,7 @@ export const DockerLogsId: React.FC<Props> = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						onClick={handleDownload}
 						disabled={filteredLogs.length === 0}
 						aria-label="Download logs"

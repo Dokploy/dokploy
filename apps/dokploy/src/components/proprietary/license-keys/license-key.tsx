@@ -83,11 +83,11 @@ export function LicenseKeySettings() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+			<div className="divide-y divide-border rounded-lg border border-border">
 				<div className="flex items-center justify-between gap-4 px-4 py-3">
 					<div className="min-w-0">
 						<p className="m-0 text-sm font-medium">Enterprise features</p>
-						<p className="m-0 text-xs text-v2-muted">
+						<p className="m-0 text-xs text-muted-foreground">
 							Turn off to hide SSO, audit logs, whitelabeling and other
 							Enterprise settings.
 						</p>
@@ -207,13 +207,13 @@ export function LicenseKeySettings() {
 					</div>
 				</div>
 			</div>
-			<p className="m-0 text-xs text-v2-muted">
+			<p className="m-0 text-xs text-muted-foreground">
 				Don't have a license key?{" "}
 				<a
 					href="https://dokploy.com/contact"
 					target="_blank"
 					rel="noreferrer"
-					className="text-v2-text underline underline-offset-4"
+					className="text-foreground underline underline-offset-4"
 				>
 					Contact us
 				</a>

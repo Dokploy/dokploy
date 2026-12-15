@@ -89,7 +89,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					disabled={logs.length === 0}
 					title="Analyze logs with AI"
 					aria-label="Analyze logs with AI"

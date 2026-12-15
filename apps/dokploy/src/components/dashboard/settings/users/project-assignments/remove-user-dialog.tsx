@@ -188,7 +188,7 @@ export const RemoveUserDialog = ({
 				)}
 
 				{providerCount > 0 && (
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						Their {pluralize(providerCount, "git provider")} will move to the
 						organization owner, so services deploying from them keep working.
 					</p>

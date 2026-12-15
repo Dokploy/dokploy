@@ -83,13 +83,13 @@ export const ShowProjectAssignments = () => {
 				<>
 					<div className="flex flex-col gap-2 lg:flex-row">
 						<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2 border px-2.5 text-sm">
-							<Search className="size-3.5 shrink-0 text-v2-faint" />
+							<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 							<input
 								type="search"
 								placeholder="Search projects, environments and services"
 								value={search}
 								onChange={(event) => setSearch(event.target.value)}
-								className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+								className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 							/>
 						</label>
 						<UserPicker
@@ -132,7 +132,7 @@ export const ShowProjectAssignments = () => {
 						onDone={() => setSelection(emptySelection())}
 					/>
 					{visible.length === 0 ? (
-						<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+						<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
 							Nothing matches the current filters.
 						</p>
 					) : (

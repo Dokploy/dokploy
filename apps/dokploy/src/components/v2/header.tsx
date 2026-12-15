@@ -66,29 +66,29 @@ export const Header = () => {
 		`${user?.user?.firstName ?? ""} ${user?.user?.lastName ?? ""}`.trim();
 
 	return (
-		<header className="group/header sticky top-0 z-30 border-b border-v2-line bg-v2-bg/85 backdrop-blur-md">
+		<header className="group/header sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
 			<div className="flex h-14 items-center gap-4 px-5">
 				<Link to="/projects" aria-label="Home" className="flex-none">
 					<Logo className="size-6" />
 				</Link>
 				<span
 					aria-hidden
-					className="text-lg text-v2-border-strong max-md:hidden"
+					className="text-lg text-muted-foreground/30 max-md:hidden"
 				>
 					/
 				</span>
 
 				<DropdownMenu>
-					<DropdownMenuTrigger className="flex h-[34px] items-center gap-2 border border-transparent px-2 text-sm font-semibold hover:border-v2-border-strong hover:bg-v2-hover rounded-md">
+					<DropdownMenuTrigger className="flex h-[34px] items-center gap-2 border border-transparent px-2 text-sm font-semibold hover:border-muted-foreground/30 hover:bg-accent rounded-md">
 						<OrgAvatar
 							name={activeOrganization?.name}
 							logo={activeOrganization?.logo}
-							className="size-4 rounded-[4px] bg-v2-text text-[10px] text-v2-bg"
+							className="size-4 rounded-[4px] bg-foreground text-[10px] text-background"
 						/>
 						<span className="max-w-48 truncate max-md:hidden">
 							{activeOrganization?.name}
 						</span>
-						<ChevronsUpDown className="size-3.5 text-v2-muted" />
+						<ChevronsUpDown className="size-3.5 text-muted-foreground" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="start" className="w-72">
 						<DropdownMenuLabel className="v2-label">
@@ -108,7 +108,7 @@ export const Header = () => {
 								<OrgAvatar
 									name={org.name}
 									logo={org.logo}
-									className="size-5 rounded-[5px] bg-v2-border text-[11px]"
+									className="size-5 rounded-[5px] bg-input text-[11px]"
 								/>
 								<span className="flex-1 truncate font-medium">{org.name}</span>
 								{org.id === activeOrganization?.id && (
@@ -121,7 +121,7 @@ export const Header = () => {
 						)}
 						{canEditOrganization && (
 							<DropdownMenuItem
-								className="h-9 px-2.5 text-v2-muted"
+								className="h-9 px-2.5 text-muted-foreground"
 								onSelect={() => setOrgDialog("edit")}
 							>
 								Organization settings
@@ -129,7 +129,7 @@ export const Header = () => {
 						)}
 						{canCreateOrganization && (
 							<DropdownMenuItem
-								className="h-9 px-2.5 text-v2-muted"
+								className="h-9 px-2.5 text-muted-foreground"
 								onSelect={() => setOrgDialog("create")}
 							>
 								New organization
@@ -162,10 +162,10 @@ export const Header = () => {
 							key={item.to}
 							to={item.to}
 							params={{}}
-							className="flex items-center px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text"
+							className="flex items-center px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
 							activeProps={{
 								className:
-									"text-v2-text! shadow-[inset_0_-1px_0_var(--v2-text)]",
+									"text-foreground! shadow-[inset_0_-1px_0_var(--foreground)]",
 							}}
 						>
 							{item.label}
@@ -181,11 +181,11 @@ export const Header = () => {
 					type="button"
 					aria-label="Search"
 					onClick={openSearch}
-					className="flex h-[34px] flex-none items-center gap-2.5 border border-v2-line-2 bg-v2-surface px-2.5 text-left text-sm text-v2-muted hover:border-v2-border-strong hover:text-v2-text max-md:hidden lg:w-64 rounded-md"
+					className="flex h-[34px] flex-none items-center gap-2.5 border border-border bg-card px-2.5 text-left text-sm text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground max-md:hidden lg:w-64 rounded-md"
 				>
 					<Search className="size-3.5" />
 					<span className="flex-1 max-lg:hidden">Search or jump to…</span>
-					<kbd className="border border-v2-border px-1.5 font-mono-v2 text-[11px] max-lg:hidden rounded-md">
+					<kbd className="border border-input px-1.5 font-sans text-[11px] max-lg:hidden rounded-md">
 						⌘J
 					</kbd>
 				</button>
@@ -195,7 +195,7 @@ export const Header = () => {
 					aria-label={menuOpen ? "Close menu" : "Open menu"}
 					aria-expanded={menuOpen}
 					onClick={() => setMenuOpen(!menuOpen)}
-					className="flex size-9 items-center justify-center border border-v2-border hover:border-v2-border-strong hover:bg-v2-hover md:hidden rounded-md"
+					className="flex size-9 items-center justify-center border border-input hover:border-muted-foreground/30 hover:bg-accent md:hidden rounded-md"
 				>
 					{menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
 				</button>
@@ -203,7 +203,7 @@ export const Header = () => {
 				<DropdownMenu>
 					<DropdownMenuTrigger
 						aria-label="Account menu"
-						className="flex size-9 flex-none items-center justify-center border border-v2-border bg-v2-line text-xs font-semibold hover:border-v2-border-strong rounded-full"
+						className="flex size-9 flex-none items-center justify-center border border-input bg-border text-xs font-semibold hover:border-muted-foreground/30 rounded-full"
 					>
 						{getFallbackAvatarInitials(fullName || user?.user?.email)}
 					</DropdownMenuTrigger>
@@ -212,7 +212,7 @@ export const Header = () => {
 							<span className="text-sm font-semibold">
 								{fullName || "Account"}
 							</span>
-							<span className="text-xs font-normal text-v2-muted">
+							<span className="text-xs font-normal text-muted-foreground">
 								{user?.user?.email}
 							</span>
 						</DropdownMenuLabel>
@@ -253,7 +253,7 @@ export const Header = () => {
 			{menuOpen && (
 				<nav
 					aria-label="Mobile"
-					className="flex flex-col border-t border-v2-line bg-v2-bg px-4 pt-2 pb-5 md:hidden"
+					className="flex flex-col border-t border-border bg-background px-4 pt-2 pb-5 md:hidden"
 				>
 					{nav.map((item) => (
 						<Link
@@ -261,11 +261,11 @@ export const Header = () => {
 							to={item.to}
 							params={{}}
 							onClick={() => setMenuOpen(false)}
-							className="flex h-13 items-center justify-between border-b border-v2-line text-[15px] font-medium text-v2-muted"
-							activeProps={{ className: "text-v2-text!" }}
+							className="flex h-13 items-center justify-between border-b border-border text-[15px] font-medium text-muted-foreground"
+							activeProps={{ className: "text-foreground!" }}
 						>
 							{item.label}
-							<span className="text-v2-faint">→</span>
+							<span className="text-muted-foreground/70">→</span>
 						</Link>
 					))}
 					<button
@@ -274,7 +274,7 @@ export const Header = () => {
 							setMenuOpen(false);
 							openSearch();
 						}}
-						className="mt-4 flex h-11 items-center gap-2 border border-v2-border bg-v2-surface px-3 text-left text-sm text-v2-muted hover:text-v2-text rounded-md"
+						className="mt-4 flex h-11 items-center gap-2 border border-input bg-card px-3 text-left text-sm text-muted-foreground hover:text-foreground rounded-md"
 					>
 						<Search className="size-4" />
 						Search

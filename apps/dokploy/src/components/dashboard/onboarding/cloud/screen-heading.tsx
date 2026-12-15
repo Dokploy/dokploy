@@ -8,11 +8,13 @@ interface Props {
 
 export const ScreenHeading = ({ title, children }: Props) => (
 	<div className="flex flex-col gap-1">
-		<h1 className="text-lg font-semibold tracking-[-0.01em] text-v2-text">
+		<h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
 			{title}
 		</h1>
 		{children && (
-			<p className="text-[13px] leading-relaxed text-v2-muted">{children}</p>
+			<p className="text-[13px] leading-relaxed text-muted-foreground">
+				{children}
+			</p>
 		)}
 	</div>
 );
@@ -21,7 +23,7 @@ export const BackLink = ({ onClick }: { onClick: () => void }) => (
 	<button
 		type="button"
 		onClick={onClick}
-		className="-mb-2 flex w-fit items-center gap-1 text-xs text-v2-muted transition-colors hover:text-v2-text"
+		className="-mb-2 flex w-fit items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
 	>
 		<ArrowLeftIcon className="size-3" />
 		Back
@@ -29,7 +31,7 @@ export const BackLink = ({ onClick }: { onClick: () => void }) => (
 );
 
 export const OptionRows = ({ children }: { children: ReactNode }) => (
-	<div className="flex flex-col divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line">
+	<div className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
 		{children}
 	</div>
 );
@@ -58,14 +60,14 @@ export const OptionRow = ({
 		}`}
 	>
 		{icon && (
-			<span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-v2-line bg-v2-bg text-v2-muted">
+			<span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground">
 				{icon}
 			</span>
 		)}
 		<span className="flex min-w-0 flex-1 flex-col">
-			<span className="text-sm font-medium text-v2-text">{title}</span>
+			<span className="text-sm font-medium text-foreground">{title}</span>
 			{description && (
-				<span className="text-xs text-v2-muted">{description}</span>
+				<span className="text-xs text-muted-foreground">{description}</span>
 			)}
 		</span>
 		{trailing}
@@ -73,5 +75,5 @@ export const OptionRow = ({
 );
 
 export const SectionLabel = ({ children }: { children: ReactNode }) => (
-	<span className="text-xs font-medium text-v2-muted">{children}</span>
+	<span className="text-xs font-medium text-muted-foreground">{children}</span>
 );

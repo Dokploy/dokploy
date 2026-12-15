@@ -4,7 +4,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
 export const EMPTY_STATE_CLASS =
-	"flex flex-col items-center gap-4 rounded-lg border border-dashed border-v2-line-2 px-6 py-12 text-center";
+	"flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-12 text-center";
 
 export function EmptyStateContent({
 	icon: Icon,
@@ -17,13 +17,13 @@ export function EmptyStateContent({
 }) {
 	return (
 		<>
-			<div className="relative flex size-10 items-center justify-center rounded-lg border border-v2-line-2 bg-v2-surface shadow-[0_1px_0_color-mix(in_srgb,var(--v2-text)_4%,transparent)]">
-				<Icon className="size-[18px] text-v2-muted" />
+			<div className="relative flex size-10 items-center justify-center rounded-lg border border-border bg-card shadow-[0_1px_0_color-mix(in_srgb,var(--foreground)_4%,transparent)]">
+				<Icon className="size-[18px] text-muted-foreground" />
 			</div>
 			<div className="flex max-w-sm flex-col items-center gap-1">
-				<span className="text-sm font-medium text-v2-text">{title}</span>
+				<span className="text-sm font-medium text-foreground">{title}</span>
 				{description && (
-					<span className="text-[13px] leading-relaxed text-v2-muted">
+					<span className="text-[13px] leading-relaxed text-muted-foreground">
 						{description}
 					</span>
 				)}
@@ -86,14 +86,14 @@ const META_WIDTHS = ["22%", "28%", "18%", "24%", "20%"];
 export function ListLoader({ rows = 4 }: { rows?: number }) {
 	return (
 		<div
-			className="overflow-hidden rounded-lg border border-v2-line-2"
+			className="overflow-hidden rounded-lg border border-border"
 			aria-busy="true"
 			aria-label="Loading"
 		>
 			{Array.from({ length: rows }, (_, i) => (
 				<div
 					key={i}
-					className="flex items-center gap-3 border-b border-v2-line px-4 py-3.5 last:border-b-0"
+					className="flex items-center gap-3 border-b border-border px-4 py-3.5 last:border-b-0"
 					style={{ opacity: 1 - i * 0.18 }}
 				>
 					<div className="flex flex-1 flex-col gap-2">
@@ -108,9 +108,9 @@ export function ListLoader({ rows = 4 }: { rows?: number }) {
 }
 
 export const LIST_TH = "v2-label border-b px-[18px] py-3 font-normal";
-export const LIST_TD = "border-b border-v2-hover px-[18px] py-3 align-middle";
+export const LIST_TD = "border-b border-accent px-[18px] py-3 align-middle";
 export const LIST_ROW =
-	"transition-colors hover:bg-v2-row [&:last-child>td]:border-b-0";
+	"transition-colors hover:bg-muted [&:last-child>td]:border-b-0";
 
 export function ListTable({
 	columns,
@@ -142,7 +142,7 @@ export function ListTable({
 
 export function RowList({ children }: { children: ReactNode }) {
 	return (
-		<div className="overflow-hidden rounded-lg border border-v2-line-2">
+		<div className="overflow-hidden rounded-lg border border-border">
 			{children}
 		</div>
 	);
@@ -162,7 +162,7 @@ export function Row({
 	dimmed?: boolean;
 }) {
 	return (
-		<div className="flex flex-wrap items-center gap-3 border-b border-v2-line px-4 py-3 transition-colors last:border-b-0 hover:bg-v2-row">
+		<div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted">
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
@@ -172,7 +172,9 @@ export function Row({
 				<div className="flex min-w-0 items-center gap-2 text-sm font-medium">
 					{title}
 				</div>
-				{meta && <div className="truncate text-xs text-v2-muted">{meta}</div>}
+				{meta && (
+					<div className="truncate text-xs text-muted-foreground">{meta}</div>
+				)}
 			</div>
 			{(status || actions) && (
 				<div className="flex shrink-0 items-center gap-3">
@@ -196,9 +198,9 @@ export function StatusPill({
 	return (
 		<span
 			className={cn(
-				"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-v2-line-2 px-2 text-xs",
+				"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 text-xs",
 				{
-					muted: "text-v2-muted",
+					muted: "text-muted-foreground",
 					success: "text-emerald-500",
 					warning: "text-amber-500",
 					error: "text-red-500",

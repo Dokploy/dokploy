@@ -60,10 +60,10 @@ export function TagFilter({
 					<button
 						type="button"
 						className={cn(
-							"flex h-9 items-center gap-1.5 rounded-md border px-3 font-mono-v2 text-[11px] uppercase tracking-[0.08em] transition-colors",
+							"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors",
 							selectedTags.length > 0
-								? "border-v2-line-2 bg-foreground/10 text-v2-text"
-								: "border-v2-border text-v2-muted hover:border-v2-sep hover:text-v2-text",
+								? "border-border bg-foreground/10 text-foreground"
+								: "border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground",
 						)}
 					>
 						<Tags className="size-3.5" />

@@ -100,10 +100,10 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 									control={form.control}
 									name="pullImages"
 									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3">
+										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
 											<div className="flex min-w-0 flex-col gap-0.5">
 												<FormLabel>Pull latest images on deploy</FormLabel>
-												<span className="text-xs text-v2-muted">
+												<span className="text-xs text-muted-foreground">
 													Adds --pull always to the default command.
 												</span>
 											</div>
@@ -130,7 +130,7 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 												{...field}
 											/>
 										</FormControl>
-										<span className="text-xs text-v2-muted">
+										<span className="text-xs text-muted-foreground">
 											Leave empty to use the default. Custom commands can break
 											logs and monitoring.
 										</span>

@@ -3,7 +3,8 @@ import { cn } from "~/lib/utils";
 import type { CanvasService } from "./services";
 
 const TINT = {
-	application: "text-v2-info bg-v2-info/15 ring-v2-info/45",
+	application:
+		"text-blue-600 dark:text-blue-400 bg-blue-600/15 dark:bg-blue-400/15 ring-blue-600/45 dark:ring-blue-400/45",
 	compose: "text-orange-400 bg-orange-400/15 ring-orange-400/45",
 	database: "text-sky-400 bg-sky-400/15 ring-sky-400/45",
 };

@@ -27,7 +27,7 @@ export const SandboxesSection = ({ serverId }: Props) => {
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-3">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Ephemeral containers for agents and automations.
 				</p>
 				{permissions?.sandbox.create && (
@@ -86,7 +86,7 @@ const ShowSandboxes = ({
 							>
 								{sandbox.name}
 							</button>
-							<span className="shrink-0 text-xs font-normal text-v2-muted">
+							<span className="shrink-0 text-xs font-normal text-muted-foreground">
 								{sandbox.image}
 							</span>
 						</>
@@ -106,7 +106,7 @@ const ShowSandboxes = ({
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted"
+								className="text-muted-foreground"
 								aria-label="Open console"
 								onClick={() => onOpen(sandbox.sandboxId)}
 							>
@@ -129,7 +129,7 @@ const ShowSandboxes = ({
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										className="text-v2-muted hover:text-red-500"
+										className="text-muted-foreground hover:text-red-500"
 										aria-label="Kill sandbox"
 									>
 										<Trash2 className="size-3.5" />

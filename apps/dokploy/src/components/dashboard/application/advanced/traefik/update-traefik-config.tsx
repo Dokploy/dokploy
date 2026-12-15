@@ -187,7 +187,7 @@ routers:
 							/>
 							<Label
 								htmlFor="skip-yaml-validation-app"
-								className="cursor-pointer text-xs font-normal text-v2-muted"
+								className="cursor-pointer text-xs font-normal text-muted-foreground"
 							>
 								Skip YAML validation (for Go templates like{" "}
 								<code>{"{{range}}"}</code>)

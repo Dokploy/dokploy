@@ -22,12 +22,12 @@ interface Props {
 }
 
 const lineClass: Record<Line["kind"], string> = {
-	cmd: "text-v2-text font-semibold",
+	cmd: "text-foreground font-semibold",
 	stdout: "text-foreground",
 	stderr: "text-orange-500",
-	exit: "text-v2-faint italic",
+	exit: "text-muted-foreground/70 italic",
 	error: "text-red-400",
-	info: "text-v2-muted",
+	info: "text-muted-foreground",
 };
 
 export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
@@ -117,16 +117,16 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 	};
 
 	return (
-		<div className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-v2-line-2 bg-background">
-			<div className="flex items-center gap-2 border-b border-v2-line px-3 py-1.5">
+		<div className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background">
+			<div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
 				<span className="text-xs font-medium">Console</span>
 				<span
 					className={cn(
 						"size-1.5 rounded-full",
-						connected ? "bg-emerald-500" : "bg-v2-faint",
+						connected ? "bg-emerald-500" : "bg-muted-foreground/70",
 					)}
 				/>
-				<span className="text-xs text-v2-muted">
+				<span className="text-xs text-muted-foreground">
 					{enabled
 						? connected
 							? "connected"
@@ -136,7 +136,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="ml-auto text-v2-muted"
+					className="ml-auto text-muted-foreground"
 					aria-label="Clear"
 					onClick={() => setLines([])}
 					disabled={lines.length === 0}
@@ -149,7 +149,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 				className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
 			>
 				{lines.length === 0 ? (
-					<span className="text-v2-faint">
+					<span className="text-muted-foreground/70">
 						Commands run with sh -c in {workdir}
 					</span>
 				) : (
@@ -161,19 +161,19 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 				)}
 			</div>
 			<form
-				className="flex items-center gap-2 border-t border-v2-line px-3 py-2"
+				className="flex items-center gap-2 border-t border-border px-3 py-2"
 				onSubmit={(event) => {
 					event.preventDefault();
 					run();
 				}}
 			>
-				<span className="font-mono text-xs text-v2-faint">$</span>
+				<span className="font-mono text-xs text-muted-foreground/70">$</span>
 				<input
 					ref={inputRef}
 					value={command}
 					onChange={(event) => setCommand(event.target.value)}
 					placeholder="echo hello"
-					className="min-w-0 flex-1 bg-transparent font-mono text-xs text-v2-text outline-none placeholder:text-v2-faint disabled:opacity-50"
+					className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/70 disabled:opacity-50"
 					disabled={!enabled || !connected}
 					autoComplete="off"
 				/>

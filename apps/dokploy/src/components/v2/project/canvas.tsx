@@ -271,10 +271,10 @@ export const Canvas = ({
 	};
 
 	return (
-		<div className="relative min-w-0 flex-1 overflow-hidden bg-v2-canvas">
+		<div className="relative min-w-0 flex-1 overflow-hidden bg-muted/40">
 			{loading ? (
-				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
-					<Loader2 className="size-4 animate-spin text-v2-faint" />
+				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
+					<Loader2 className="size-4 animate-spin text-muted-foreground/70" />
 				</div>
 			) : services.length === 0 ? (
 				<EmptyCanvas
@@ -287,7 +287,7 @@ export const Canvas = ({
 					<div
 						ref={viewportRef}
 						tabIndex={-1}
-						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
+						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
 						style={{
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
@@ -362,23 +362,23 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					<div className="absolute bottom-5 left-6 flex border border-v2-border bg-v2-surface overflow-hidden rounded-lg">
+					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
 						<button
 							type="button"
 							aria-label="Zoom out"
 							onClick={() => zoomBy(1 / 1.2)}
-							className="flex size-8 items-center justify-center text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
 						>
 							<MinusIcon className="size-3.5" />
 						</button>
-						<span className="flex w-12 items-center justify-center border-x border-v2-border font-mono-v2 text-[11px] text-v2-muted">
+						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[11px] text-muted-foreground">
 							{Math.round(view.zoom * 100)}%
 						</span>
 						<button
 							type="button"
 							aria-label="Zoom in"
 							onClick={() => zoomBy(1.2)}
-							className="flex size-8 items-center justify-center text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
 						>
 							<PlusIcon className="size-3.5" />
 						</button>
@@ -386,7 +386,7 @@ export const Canvas = ({
 							type="button"
 							aria-label="Fit to view"
 							onClick={fitView}
-							className="flex size-8 items-center justify-center border-l border-v2-border text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+							className="flex size-8 items-center justify-center border-l border-input text-muted-foreground hover:bg-accent hover:text-foreground"
 						>
 							<Maximize2Icon className="size-3.5" />
 						</button>

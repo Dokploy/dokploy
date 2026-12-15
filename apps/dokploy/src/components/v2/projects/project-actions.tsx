@@ -39,7 +39,7 @@ export const ProjectActions = ({ project, hasServices }: Props) => {
 					variant="ghost"
 					size="icon"
 					aria-label={`Actions for ${project.name}`}
-					className="relative z-10 size-7 text-v2-muted hover:text-v2-text"
+					className="relative z-10 size-7 text-muted-foreground hover:text-foreground"
 				>
 					<MoreHorizontal className="size-4" />
 				</Button>

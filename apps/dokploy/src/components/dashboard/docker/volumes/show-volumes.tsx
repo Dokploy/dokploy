@@ -108,7 +108,7 @@ const ShowVolumeConfig = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="View volume config"
 				>
 					<Eye className="size-3.5" />
@@ -201,7 +201,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Driver" />
 				),
 				cell: ({ row }) => (
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						{row.original.Driver}
 						{row.original.Scope !== "local" && ` · ${row.original.Scope}`}
 					</span>
@@ -217,7 +217,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 					isLoadingSizes ? (
 						<Loader2 className="size-3.5 animate-spin text-muted-foreground" />
 					) : (
-						<span className="text-xs tabular-nums text-v2-muted">
+						<span className="text-xs tabular-nums text-muted-foreground">
 							{sizeByName.get(row.original.Name) ?? "—"}
 						</span>
 					),
@@ -236,7 +236,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted"
+								className="text-muted-foreground"
 								aria-label="Browse volume files"
 							>
 								<FolderOpen className="size-3.5" />
@@ -269,7 +269,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Delete volume"
 							>
 								<Trash2 className="size-3.5" />

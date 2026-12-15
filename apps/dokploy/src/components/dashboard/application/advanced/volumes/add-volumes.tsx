@@ -179,7 +179,7 @@ export const AddVolumes = ({
 								control={form.control}
 								name="type"
 								render={({ field }) => (
-									<div className="flex w-fit gap-1 rounded-lg border border-v2-line-2 p-1">
+									<div className="flex w-fit gap-1 rounded-lg border border-border p-1">
 										{kinds
 											.filter((kind) => !("hidden" in kind && kind.hidden))
 											.map((kind) => (
@@ -190,8 +190,8 @@ export const AddVolumes = ({
 													className={cn(
 														"flex h-8 items-center rounded-md px-3 text-sm transition-colors",
 														field.value === kind.value
-															? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-															: "text-v2-muted hover:bg-foreground/5",
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5",
 													)}
 												>
 													{kind.label}

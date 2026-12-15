@@ -156,9 +156,9 @@ export const DeployStep = ({ environmentId, onNext }: Props) => {
 
 	const rowTrailing = (id: string) =>
 		starting === id ? (
-			<Loader2 className="size-4 shrink-0 animate-spin text-v2-muted" />
+			<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
 		) : (
-			<ChevronRightIcon className="size-4 shrink-0 text-v2-faint transition-transform group-hover:translate-x-0.5 group-hover:text-v2-muted" />
+			<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
 		);
 
 	if (deploying) {
@@ -188,9 +188,9 @@ export const DeployStep = ({ environmentId, onNext }: Props) => {
 				</ScreenHeading>
 
 				{isDone && deploying.url && (
-					<div className="flex items-center gap-2.5 rounded-lg border border-v2-line bg-v2-bg py-1.5 pr-1.5 pl-3.5">
+					<div className="flex items-center gap-2.5 rounded-lg border border-border bg-background py-1.5 pr-1.5 pl-3.5">
 						<span className="size-2 shrink-0 rounded-full bg-emerald-500" />
-						<span className="min-w-0 flex-1 truncate font-mono-v2 text-[13px]">
+						<span className="min-w-0 flex-1 truncate font-sans text-[13px]">
 							{deploying.url}
 						</span>
 						<div className="flex shrink-0 items-center gap-1">

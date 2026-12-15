@@ -84,7 +84,7 @@ export const ShowCertificates = () => {
 														isExpanded ? null : certificate.certificateId,
 													)
 												}
-												className="flex items-center gap-1 text-xs text-v2-muted hover:text-v2-text"
+												className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
 											>
 												{isExpanded ? (
 													<ChevronDown className="size-3" />
@@ -127,7 +127,7 @@ export const ShowCertificates = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Delete"
 													isLoading={isRemoving}
 												>
@@ -139,7 +139,7 @@ export const ShowCertificates = () => {
 								}
 							/>
 							{isExpanded && (
-								<div className="flex flex-col gap-1.5 border-b border-v2-line bg-v2-row px-4 py-3 last:border-b-0">
+								<div className="flex flex-col gap-1.5 border-b border-border bg-muted px-4 py-3 last:border-b-0">
 									{getCertificateChainExpirationDetails(
 										certificate.certificateData,
 									).map((cert) => (
@@ -150,7 +150,7 @@ export const ShowCertificates = () => {
 											<span className="truncate">
 												{cert.label}
 												{cert.commonName && (
-													<span className="text-v2-muted">
+													<span className="text-muted-foreground">
 														{" "}
 														· {cert.commonName}
 													</span>

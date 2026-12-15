@@ -8,7 +8,7 @@ export const CreateMenuItemContent = ({
 	label: string;
 }) => (
 	<span className="flex items-center gap-3">
-		<Icon className="size-4 text-v2-muted" />
+		<Icon className="size-4 text-muted-foreground" />
 		<span>{label}</span>
 	</span>
 );

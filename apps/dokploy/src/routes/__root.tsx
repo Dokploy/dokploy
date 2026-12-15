@@ -26,7 +26,7 @@ const NavigationProgress = () => {
 	const loading = useRouterState({ select: (s) => s.status === "pending" });
 	if (!loading) return null;
 	return (
-		<div className="fixed inset-x-0 top-0 z-[9999] h-[3px] animate-pulse bg-v2-info" />
+		<div className="fixed inset-x-0 top-0 z-[9999] h-[3px] animate-pulse bg-blue-600 dark:bg-blue-400" />
 	);
 };
 

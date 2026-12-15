@@ -156,12 +156,12 @@ export const SyncNetworks = ({ serverId }: Props) => {
 								In Docker · {data?.importable.length ?? 0}
 							</span>
 							{data?.importable.length ? (
-								<div className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
+								<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 									{data.importable.map((dockerNetwork) => (
 										<label
 											key={dockerNetwork.name}
 											htmlFor={`import-network-${dockerNetwork.name}`}
-											className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 hover:bg-v2-row"
+											className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted"
 										>
 											<div className="flex items-center gap-3">
 												<Checkbox
@@ -180,7 +180,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 													)}
 												</div>
 											</div>
-											<span className="text-xs text-v2-muted">
+											<span className="text-xs text-muted-foreground">
 												{dockerNetwork.driver}
 											</span>
 										</label>
@@ -212,7 +212,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 											<div className="flex items-center gap-3">
 												<span className="text-sm">{changed.name}</span>
 												{changed.driver && (
-													<span className="text-xs text-v2-muted">
+													<span className="text-xs text-muted-foreground">
 														{changed.driver}
 													</span>
 												)}

@@ -194,7 +194,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 					<div className="flex items-center justify-between gap-2">
 						<div className="space-y-0.5">
 							<Label>Options</Label>
-							<p className="text-xs text-v2-muted">
+							<p className="text-xs text-muted-foreground">
 								e.g. max-size=10m and max-file=3 to rotate logs.
 							</p>
 						</div>
@@ -202,7 +202,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>
 							<Plus />
@@ -239,7 +239,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove option"
 								onClick={() => remove(index)}
 							>

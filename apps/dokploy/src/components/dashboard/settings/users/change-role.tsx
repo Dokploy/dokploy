@@ -141,7 +141,7 @@ export const ChangeRole = ({
 											))}
 										</SelectContent>
 									</Select>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Admins manage users and settings. Members get only the
 										permissions you grant. Ownership can't be transferred here.
 									</p>

@@ -159,7 +159,7 @@ export const HandleRedirect = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -179,7 +179,7 @@ export const HandleRedirect = ({
 				</DialogHeader>
 
 				<div className="flex flex-wrap items-center gap-2">
-					<span className="text-xs text-v2-muted">Presets</span>
+					<span className="text-xs text-muted-foreground">Presets</span>
 					{redirectPresets.map((preset) => (
 						<button
 							key={preset.id}
@@ -187,8 +187,8 @@ export const HandleRedirect = ({
 							onClick={() => onPresetSelect(preset.id)}
 							className={
 								presetSelected === preset.id
-									? "h-7 rounded-md bg-foreground/10 px-2.5 text-xs font-medium text-v2-text ring-1 ring-v2-border-strong"
-									: "h-7 rounded-md border border-v2-line-2 px-2.5 text-xs text-v2-muted hover:bg-foreground/5 hover:text-v2-text"
+									? "h-7 rounded-md bg-foreground/10 px-2.5 text-xs font-medium text-foreground ring-1 ring-muted-foreground/30"
+									: "h-7 rounded-md border border-border px-2.5 text-xs text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
 							}
 						>
 							{preset.label}
@@ -236,7 +236,7 @@ export const HandleRedirect = ({
 								control={form.control}
 								name="permanent"
 								render={({ field }) => (
-									<div className="rounded-lg border border-v2-line-2">
+									<div className="rounded-lg border border-border">
 										<SwitchRow
 											title="Permanent"
 											description="301 instead of 302"

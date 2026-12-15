@@ -92,7 +92,7 @@ export function SessionsSection() {
 		<div className="flex flex-col gap-3">
 			<div className="flex flex-wrap items-center gap-2">
 				<label className="v2-field flex h-8 w-[220px] items-center gap-2 border px-2.5 text-sm">
-					<Search className="size-3.5 flex-none text-v2-muted" />
+					<Search className="size-3.5 flex-none text-muted-foreground" />
 					<span className="sr-only">Search sessions</span>
 					<input
 						type="search"
@@ -103,10 +103,10 @@ export function SessionsSection() {
 						}}
 						placeholder="Search IP, browser, email"
 						autoComplete="off"
-						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<div className="inline-flex gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
+				<div className="inline-flex gap-0.5 rounded-lg border border-border p-0.5">
 					{(["active", "expired"] as const).map((id) => (
 						<button
 							key={id}
@@ -119,12 +119,14 @@ export function SessionsSection() {
 							className={cn(
 								"flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs capitalize transition-colors",
 								status === id
-									? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-									: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+									? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+									: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 							)}
 						>
 							{id}
-							<span className="tabular-nums text-v2-faint">{counts[id]}</span>
+							<span className="tabular-nums text-muted-foreground/70">
+								{counts[id]}
+							</span>
 						</button>
 					))}
 				</div>
@@ -172,7 +174,7 @@ export function SessionsSection() {
 			{isPending ? (
 				<ListLoader rows={5} />
 			) : rows.length === 0 ? (
-				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+				<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
 					{query || userId !== "all"
 						? "No sessions match your filters."
 						: `No ${status} sessions.`}
@@ -183,7 +185,7 @@ export function SessionsSection() {
 						<SessionRow key={session.id} session={session} showUser={isOwner} />
 					))}
 					{pageCount > 1 && (
-						<div className="flex items-center gap-4 px-4 py-2.5 text-xs text-v2-muted">
+						<div className="flex items-center gap-4 px-4 py-2.5 text-xs text-muted-foreground">
 							<span className="tabular-nums">
 								{safePage * PAGE_SIZE + 1}–
 								{Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} of{" "}
@@ -245,18 +247,18 @@ function SessionRow({
 					<span className="font-mono">{session.ipAddress || "Unknown IP"}</span>
 					{showUser && (
 						<>
-							<span className="text-v2-faint">·</span>
+							<span className="text-muted-foreground/70">·</span>
 							<span className="truncate" title={session.email}>
 								{name}
 							</span>
 						</>
 					)}
-					<span className="text-v2-faint">·</span>
+					<span className="text-muted-foreground/70">·</span>
 					<span title={format(createdAt, "PPpp")}>
 						signed in{" "}
 						{formatDistanceToNowStrict(createdAt, { addSuffix: true })}
 					</span>
-					<span className="text-v2-faint max-sm:hidden">·</span>
+					<span className="text-muted-foreground/70 max-sm:hidden">·</span>
 					<span className="max-sm:hidden" title={format(expiresAt, "PPpp")}>
 						{expired ? "expired" : "expires"}{" "}
 						{formatDistanceToNowStrict(expiresAt, { addSuffix: true })}
@@ -287,7 +289,7 @@ function SessionRow({
 						<Button
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted hover:text-red-500"
+							className="text-muted-foreground hover:text-red-500"
 							isLoading={isPending}
 						>
 							Revoke

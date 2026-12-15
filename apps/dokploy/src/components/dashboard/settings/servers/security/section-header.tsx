@@ -20,12 +20,12 @@ export const SectionHeader = ({
 	<div className="flex items-center justify-between gap-4">
 		<div className="min-w-0">
 			<h3 className="text-sm font-medium">{title}</h3>
-			<p className="text-xs text-v2-muted">{description}</p>
+			<p className="text-xs text-muted-foreground">{description}</p>
 		</div>
 		<Button
 			variant="ghost"
 			size="icon-sm"
-			className="text-v2-muted"
+			className="text-muted-foreground"
 			aria-label="Refresh"
 			title="Refresh"
 			onClick={onRefresh}

@@ -206,7 +206,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 															<span className="capitalize">
 																{template.name}
 															</span>
-															<span className="text-v2-muted">
+															<span className="text-muted-foreground">
 																{" "}
 																· {template.description}
 															</span>
@@ -227,7 +227,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 											<FormControl>
 												<Input placeholder="alpine:3.20" {...field} />
 											</FormControl>
-											<p className="text-xs text-v2-muted">
+											<p className="text-xs text-muted-foreground">
 												Must include sh and tail.
 											</p>
 											<FormMessage />
@@ -293,15 +293,15 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 							/>
 						</div>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									Runtime, environment
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4">
+							<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4">
 								<FormField
 									control={form.control}
 									name="runtime"
@@ -315,7 +315,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 													{...field}
 												/>
 											</FormControl>
-											<p className="text-xs text-v2-muted">
+											<p className="text-xs text-muted-foreground">
 												e.g. runsc (gVisor). Must be registered on the server.
 											</p>
 											<FormMessage />

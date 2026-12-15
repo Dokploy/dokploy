@@ -205,7 +205,7 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 											value={field.value ?? ""}
 										/>
 									</FormControl>
-									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-v2-muted">
+									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
 										s
 									</span>
 								</div>
@@ -231,7 +231,7 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 											value={field.value ?? ""}
 										/>
 									</FormControl>
-									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-v2-muted">
+									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
 										s
 									</span>
 								</div>

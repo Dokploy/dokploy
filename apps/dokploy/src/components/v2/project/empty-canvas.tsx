@@ -29,14 +29,14 @@ export const EmptyCanvas = ({ environmentId, projectName }: Props) => {
 		<div className="absolute inset-0 flex items-center justify-center overflow-y-auto p-6">
 			<div
 				aria-hidden
-				className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_24%,transparent)_1px,transparent_1px)] bg-size-[22px_22px] mask-[radial-gradient(ellipse_70%_60%_at_50%_50%,black_25%,transparent_100%)]"
+				className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_24%,transparent)_1px,transparent_1px)] bg-size-[22px_22px] mask-[radial-gradient(ellipse_70%_60%_at_50%_50%,black_25%,transparent_100%)]"
 			/>
 			<div className="relative flex w-[720px] max-w-full flex-col gap-6">
 				<div className="flex flex-col gap-1.5">
 					<h2 className="text-2xl font-medium tracking-[-0.02em]">
 						Deploy your first service
 					</h2>
-					<p className="text-sm text-v2-muted">
+					<p className="text-sm text-muted-foreground">
 						{canCreate
 							? "Pick what to run in this environment. You can add more later."
 							: "This environment has no services yet."}
@@ -112,14 +112,14 @@ const ServiceCard = forwardRef<
 		ref={ref}
 		type="button"
 		{...props}
-		className="group flex flex-col gap-6 rounded-lg border border-v2-border bg-v2-surface p-4 text-left transition-colors hover:border-v2-border-strong hover:bg-v2-hover"
+		className="group flex flex-col gap-6 rounded-lg border border-input bg-card p-4 text-left transition-colors hover:border-muted-foreground/30 hover:bg-accent"
 	>
-		<span className="flex size-9 items-center justify-center rounded-md border border-v2-border bg-v2-bg text-v2-muted transition-colors group-hover:text-v2-text">
+		<span className="flex size-9 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors group-hover:text-foreground">
 			<Icon className="size-4" />
 		</span>
 		<span className="flex flex-col gap-1">
-			<span className="text-sm font-medium text-v2-text">{title}</span>
-			<span className="text-[13px] leading-snug text-v2-muted">
+			<span className="text-sm font-medium text-foreground">{title}</span>
+			<span className="text-[13px] leading-snug text-muted-foreground">
 				{description}
 			</span>
 		</span>
@@ -135,11 +135,11 @@ const ServiceRow = forwardRef<
 		ref={ref}
 		type="button"
 		{...props}
-		className="group flex h-11 items-center gap-3 rounded-lg border border-v2-border bg-v2-surface px-4 text-left text-sm transition-colors hover:border-v2-border-strong hover:bg-v2-hover"
+		className="group flex h-11 items-center gap-3 rounded-lg border border-input bg-card px-4 text-left text-sm transition-colors hover:border-muted-foreground/30 hover:bg-accent"
 	>
-		<Icon className="size-4 text-v2-muted group-hover:text-v2-text" />
-		<span className="flex-1 text-v2-text">{title}</span>
-		<ArrowRight className="size-3.5 text-v2-faint transition-colors group-hover:text-v2-text" />
+		<Icon className="size-4 text-muted-foreground group-hover:text-foreground" />
+		<span className="flex-1 text-foreground">{title}</span>
+		<ArrowRight className="size-3.5 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
 	</button>
 ));
 ServiceRow.displayName = "ServiceRow";

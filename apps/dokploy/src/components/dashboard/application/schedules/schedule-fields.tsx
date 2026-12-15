@@ -130,7 +130,7 @@ export const ComposeServiceField = ({
 					</Button>
 				</div>
 				{error && (
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						Couldn't read services from the last deploy. Use refresh to load
 						them from the repository.
 					</p>
@@ -155,7 +155,9 @@ export const SwitchRow = ({
 	<div className="flex items-center justify-between gap-4 px-4 py-2.5">
 		<div className="min-w-0">
 			<p className="text-sm font-medium">{title}</p>
-			{description && <p className="text-xs text-v2-muted">{description}</p>}
+			{description && (
+				<p className="text-xs text-muted-foreground">{description}</p>
+			)}
 		</div>
 		<Switch checked={checked} onCheckedChange={onCheckedChange} />
 	</div>

@@ -48,7 +48,7 @@ const UnitInput = ({
 	const set = (next: number) =>
 		onChange(next <= 0 ? "" : String(Math.round(next * factor)));
 	return (
-		<div className="flex h-9 items-center rounded-md border border-v2-border bg-v2-surface pr-1 focus-within:border-v2-border-strong">
+		<div className="flex h-9 items-center rounded-md border border-input bg-card pr-1 focus-within:border-muted-foreground/30">
 			<input
 				type="number"
 				min={0}
@@ -58,15 +58,15 @@ const UnitInput = ({
 				onChange={(e) =>
 					e.target.value === "" ? onChange("") : set(Number(e.target.value))
 				}
-				className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-v2-faint [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+				className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
 			/>
-			<span className="pr-1.5 text-xs text-v2-muted">{unit}</span>
+			<span className="pr-1.5 text-xs text-muted-foreground">{unit}</span>
 			<button
 				type="button"
 				aria-label={`Decrease by ${step} ${unit}`}
 				disabled={current <= 0}
 				onClick={() => set(current - step)}
-				className="flex size-7 items-center justify-center rounded text-v2-muted hover:bg-v2-hover hover:text-v2-text disabled:opacity-40"
+				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
 			>
 				<Minus className="size-3.5" />
 			</button>
@@ -74,7 +74,7 @@ const UnitInput = ({
 				type="button"
 				aria-label={`Increase by ${step} ${unit}`}
 				onClick={() => set(current + step)}
-				className="flex size-7 items-center justify-center rounded text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
 			>
 				<Plus className="size-3.5" />
 			</button>
@@ -326,7 +326,7 @@ export const ShowResources = ({ id, type }: Props) => {
 						<button
 							type="button"
 							onClick={() => setAdvanced(!advanced)}
-							className="flex w-fit items-center gap-1.5 text-sm text-v2-muted hover:text-v2-text"
+							className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
 						>
 							<ChevronRight
 								className={cn(
@@ -338,7 +338,7 @@ export const ShowResources = ({ id, type }: Props) => {
 						</button>
 
 						{advanced && (
-							<div className="flex flex-col gap-6 border-l border-v2-line-2 pl-4">
+							<div className="flex flex-col gap-6 border-l border-border pl-4">
 								<div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3">
 									<span className="pt-2 text-sm">SHM</span>
 									<FormField
@@ -485,7 +485,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									)}
 
 									{fields.length === 0 && (
-										<p className="text-sm text-v2-muted">No ulimits.</p>
+										<p className="text-sm text-muted-foreground">No ulimits.</p>
 									)}
 								</div>
 							</div>

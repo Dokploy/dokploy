@@ -35,19 +35,21 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
 				{data?.security.length === 0 ? (
-					<p className="text-sm text-v2-muted">No basic auth rules yet.</p>
+					<p className="text-sm text-muted-foreground">
+						No basic auth rules yet.
+					</p>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-v2-line-2">
+					<div className="overflow-hidden rounded-lg border border-border">
 						{data?.security.map((security) => (
 							<div
 								key={security.securityId}
-								className="flex items-center gap-3 border-b border-v2-line px-4 py-3 last:border-b-0"
+								className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
 							>
 								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 									<span className="truncate font-mono text-sm">
 										{security.username}
 									</span>
-									<span className="truncate text-xs text-v2-muted">
+									<span className="truncate text-xs text-muted-foreground">
 										Basic auth
 									</span>
 								</div>
@@ -55,7 +57,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										aria-label="Copy password"
 										onClick={() => {
 											copy(security.password);
@@ -91,7 +93,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted hover:text-red-500"
+											className="text-muted-foreground hover:text-red-500"
 											aria-label="Delete rule"
 											isLoading={isRemoving}
 										>

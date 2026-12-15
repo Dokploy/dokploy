@@ -77,7 +77,7 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 			</div>
 
 			{risky.length > 0 && (
-				<p className="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-v2-muted">
+				<p className="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-muted-foreground">
 					<span className="font-medium text-red-500">
 						{risky.length} sensitive{" "}
 						{risky.length === 1 ? "port is" : "ports are"} public.
@@ -86,13 +86,13 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 				</p>
 			)}
 			{hasDockerPorts && (
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Ports published by Docker bypass UFW, so blocking them there doesn't
 					make them private.
 				</p>
 			)}
 
-			<div className="rounded-lg border border-v2-line-2">
+			<div className="rounded-lg border border-border">
 				<Table>
 					<TableHeader>
 						<TableRow>

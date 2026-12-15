@@ -32,7 +32,7 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="DNS setup guide"
 				>
 					<HelpCircle className="size-3.5" />

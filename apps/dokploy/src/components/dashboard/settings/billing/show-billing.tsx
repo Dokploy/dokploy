@@ -227,12 +227,12 @@ export const ShowBilling = () => {
 						</div>
 					)}
 				{(admin?.user.stripeSubscriptionId || isEnterpriseCloud) && (
-					<div className="flex max-w-2xl flex-col gap-2 rounded-lg border border-v2-line-2 p-4">
+					<div className="flex max-w-2xl flex-col gap-2 rounded-lg border border-border p-4">
 						<div className="flex items-baseline justify-between gap-3">
 							<span className="text-sm font-medium">Servers</span>
 							<span className="text-sm tabular-nums">
 								{servers}
-								<span className="text-v2-muted">
+								<span className="text-muted-foreground">
 									{" "}
 									of {admin?.user.serversQuantity} in your plan
 								</span>
@@ -249,7 +249,11 @@ export const ShowBilling = () => {
 							<div className="ml-auto">
 								<Dialog>
 									<DialogTrigger asChild>
-										<Button variant="ghost" size="xs" className="text-v2-muted">
+										<Button
+											variant="ghost"
+											size="xs"
+											className="text-muted-foreground"
+										>
 											<Bell className="size-3.5" />
 											Billing emails
 										</Button>
@@ -516,10 +520,10 @@ export const ShowBilling = () => {
 					useNewPricing &&
 					(data?.currentPlan === "hobby" || data?.currentPlan === "startup") &&
 					data?.subscriptions?.length > 0 && (
-						<div className="flex max-w-2xl flex-col gap-4 rounded-lg border border-v2-line-2 p-4">
+						<div className="flex max-w-2xl flex-col gap-4 rounded-lg border border-border p-4">
 							<div className="flex flex-col gap-0.5">
 								<span className="text-sm font-medium">Change plan</span>
-								<span className="text-xs text-v2-muted">
+								<span className="text-xs text-muted-foreground">
 									You're on{" "}
 									{data?.currentPlan === "startup" ? "Startup" : "Hobby"} ·{" "}
 									{admin?.user.serversQuantity ?? 0} server
@@ -529,7 +533,7 @@ export const ShowBilling = () => {
 									. Stripe prorates any change.
 								</span>
 							</div>
-							<div className="divide-y divide-v2-line rounded-md border border-v2-line">
+							<div className="divide-y divide-border rounded-md border border-border">
 								<div className="flex items-center justify-between gap-4 px-3 py-2.5">
 									<span className="text-sm">Plan</span>
 									<Segmented
@@ -561,7 +565,7 @@ export const ShowBilling = () => {
 										<span className="text-sm">
 											Servers
 											{upgradeTier === "startup" && (
-												<span className="ml-1.5 text-xs text-v2-muted">
+												<span className="ml-1.5 text-xs text-muted-foreground">
 													min. {STARTUP_SERVERS_INCLUDED}
 												</span>
 											)}
@@ -635,7 +639,7 @@ export const ShowBilling = () => {
 													)
 											).toFixed(2)}
 										</span>
-										<span className="text-v2-muted">
+										<span className="text-muted-foreground">
 											/{updateFormAnnual ? "year" : "month"}
 											{data?.currentPriceAmount != null &&
 												` · now $${data.currentPriceAmount.toFixed(2)}/${data?.isAnnualCurrent ? "yr" : "mo"}`}
@@ -725,13 +729,13 @@ export const ShowBilling = () => {
 							)}
 						</div>
 					)}
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Need help?{" "}
 					<a
 						href="https://discord.gg/2tBnJ3jDJc"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-v2-text underline-offset-2 hover:underline"
+						className="text-foreground underline-offset-2 hover:underline"
 					>
 						Ask us on Discord
 					</a>
@@ -756,7 +760,7 @@ export const ShowBilling = () => {
 						</Tabs>
 						<div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 							{/* Hobby */}
-							<section className="flex flex-col rounded-lg border border-v2-line-2 p-5">
+							<section className="flex flex-col rounded-lg border border-border p-5">
 								{isAnnual && (
 									<Badge className="mb-3 w-fit" variant="secondary">
 										20% off
@@ -790,7 +794,7 @@ export const ShowBilling = () => {
 										</p>
 									)}
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-v2-muted">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
 									{[
 										"Unlimited Deployments",
 										"Unlimited Databases",
@@ -805,7 +809,7 @@ export const ShowBilling = () => {
 										"Community Support (Discord)",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-v2-text" />
+											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -864,7 +868,7 @@ export const ShowBilling = () => {
 							</section>
 
 							{/* Startup - Recommended */}
-							<section className="flex flex-col rounded-lg border border-v2-border-strong p-5">
+							<section className="flex flex-col rounded-lg border border-muted-foreground/30 p-5">
 								<div className="mb-3 flex flex-wrap gap-2">
 									<Badge className="w-fit" variant="default">
 										Recommended
@@ -904,9 +908,9 @@ export const ShowBilling = () => {
 										</p>
 									)}
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-v2-muted">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
-										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-v2-text" />
+										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 										All the features of Hobby, plus…
 									</li>
 									{[
@@ -922,7 +926,7 @@ export const ShowBilling = () => {
 										"Email and Chat Support",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-v2-text" />
+											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -992,7 +996,7 @@ export const ShowBilling = () => {
 							</section>
 
 							{/* Enterprise */}
-							<section className="flex flex-col rounded-lg border border-v2-line-2 p-5">
+							<section className="flex flex-col rounded-lg border border-border p-5">
 								<h3 className="text-base font-semibold text-foreground">
 									Enterprise
 								</h3>
@@ -1004,9 +1008,9 @@ export const ShowBilling = () => {
 										Contact Sales
 									</p>
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-v2-muted">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
-										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-v2-text" />
+										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 										All the features of Startup, plus…
 									</li>
 									{[
@@ -1021,7 +1025,7 @@ export const ShowBilling = () => {
 										"Priority Support and Services",
 									].map((f) => (
 										<li key={f} className="flex items-start gap-2">
-											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-v2-text" />
+											<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 											<span>{f}</span>
 										</li>
 									))}
@@ -1203,7 +1207,7 @@ const Segmented = ({
 	value: string | null;
 	onChange: (value: string) => void;
 }) => (
-	<div className="flex h-8 items-center gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
+	<div className="flex h-8 items-center gap-0.5 rounded-lg border border-border p-0.5">
 		{options.map((option) => (
 			<button
 				key={option.value}
@@ -1211,8 +1215,8 @@ const Segmented = ({
 				onClick={() => onChange(option.value)}
 				className={
 					value === option.value
-						? "h-full rounded-md bg-foreground/10 px-3 text-xs font-medium text-v2-text"
-						: "h-full rounded-md px-3 text-xs text-v2-muted hover:text-v2-text"
+						? "h-full rounded-md bg-foreground/10 px-3 text-xs font-medium text-foreground"
+						: "h-full rounded-md px-3 text-xs text-muted-foreground hover:text-foreground"
 				}
 			>
 				{option.label}

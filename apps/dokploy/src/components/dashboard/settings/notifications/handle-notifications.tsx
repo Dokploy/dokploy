@@ -1005,7 +1005,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						variant="ghost"
 						size="icon-sm"
 						type="button"
-						className="mt-1.5 text-v2-muted hover:text-red-500"
+						className="mt-1.5 text-muted-foreground hover:text-red-500"
 						aria-label="Remove address"
 						onClick={() => remove(index)}
 					>
@@ -1022,7 +1022,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				variant="ghost"
 				size="xs"
 				type="button"
-				className="self-start text-v2-muted"
+				className="self-start text-muted-foreground"
 				onClick={() => append("")}
 			>
 				<Plus className="size-3.5" />
@@ -1037,7 +1037,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			name="decoration"
 			defaultValue={true}
 			render={({ field }) => (
-				<div className="overflow-hidden rounded-lg border border-v2-line-2 sm:col-span-2">
+				<div className="overflow-hidden rounded-lg border border-border sm:col-span-2">
 					<SwitchRow
 						title="Decoration"
 						description="Decorate the message with emojis."
@@ -1483,7 +1483,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 								variant="ghost"
 								size="icon-sm"
 								type="button"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove header"
 								onClick={() => removeHeader(index)}
 							>
@@ -1495,7 +1495,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						variant="ghost"
 						size="xs"
 						type="button"
-						className="self-start text-v2-muted"
+						className="self-start text-muted-foreground"
 						onClick={() => appendHeader({ key: "", value: "" })}
 					>
 						<Plus className="size-3.5" />
@@ -1515,7 +1515,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -1554,8 +1554,8 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 													className={cn(
 														"flex h-9 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
 														field.value === key
-															? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-															: "text-v2-muted hover:bg-foreground/5",
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5",
 													)}
 												>
 													<Icon className="size-4 shrink-0" />
@@ -1580,15 +1580,15 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						</div>
 
 						{current?.advanced && (
-							<Collapsible className="rounded-lg border border-v2-line-2">
+							<Collapsible className="rounded-lg border border-border">
 								<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-									<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+									<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 									Advanced
-									<span className="ml-auto text-xs font-normal text-v2-muted">
+									<span className="ml-auto text-xs font-normal text-muted-foreground">
 										{current.hint}
 									</span>
 								</CollapsibleTrigger>
-								<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4 sm:grid-cols-2">
+								<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
 									{current.advanced}
 								</CollapsibleContent>
 							</Collapsible>
@@ -1596,7 +1596,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 
 						<div className="flex flex-col gap-2">
 							<span className="v2-label">Events</span>
-							<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+							<div className="divide-y divide-border rounded-lg border border-border">
 								{NOTIFICATION_EVENTS.filter(
 									(event) =>
 										event.scope === "all" ||

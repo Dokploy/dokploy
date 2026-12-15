@@ -7,7 +7,7 @@ interface Props {
 }
 
 const chevron = (
-	<ChevronRightIcon className="size-4 shrink-0 text-v2-faint transition-transform group-hover:translate-x-0.5 group-hover:text-v2-muted" />
+	<ChevronRightIcon className="size-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground" />
 );
 
 export const PathScreen = ({ onHaveServer, onNeedServer }: Props) => (

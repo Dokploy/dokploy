@@ -27,7 +27,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-2">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Checks that the {isBuildServer ? "build " : ""}server has everything
 					Dokploy needs.
 				</p>
@@ -46,14 +46,14 @@ export const ValidateServer = ({ serverId }: Props) => {
 				</Button>
 			</div>
 			{isPending ? (
-				<div className="flex items-center justify-center gap-2 py-6 text-sm text-v2-muted">
+				<div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
 					<Loader2 className="size-4 animate-spin" />
 					Checking the server
 				</div>
 			) : isError ? (
 				<p className="v2-error">{error.message}</p>
 			) : (
-				<div className="grid gap-2.5 rounded-lg border border-v2-line-2 p-4">
+				<div className="grid gap-2.5 rounded-lg border border-border p-4">
 					<StatusRow
 						label="Docker Installed"
 						isEnabled={data?.docker?.enabled}

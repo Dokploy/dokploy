@@ -79,7 +79,7 @@ export const DeleteAccount = () => {
 		<div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
 			<div className="flex min-w-0 flex-col gap-0.5">
 				<span className="text-sm font-medium">Delete account</span>
-				<span className="text-xs text-v2-muted">
+				<span className="text-xs text-muted-foreground">
 					Deletes your account and every organization you own, and cancels
 					active subscriptions. Running containers are not touched.
 				</span>

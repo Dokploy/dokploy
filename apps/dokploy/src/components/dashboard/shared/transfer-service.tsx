@@ -123,7 +123,7 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="size-8 text-v2-muted"
+						className="size-8 text-muted-foreground"
 						aria-label="Transfer to another server"
 						isLoading={isTransferring}
 					>

@@ -96,9 +96,9 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 				onSubmit={form.handleSubmit(onSubmit)}
 				className="flex h-full flex-col"
 			>
-				<div className="flex items-center gap-2 border-b border-v2-line px-3 py-2">
+				<div className="flex items-center gap-2 border-b border-border px-3 py-2">
 					<span
-						className="min-w-0 flex-1 truncate font-mono text-xs text-v2-muted"
+						className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
 						title={path}
 					>
 						{path.split("/traefik/").pop()}
@@ -107,7 +107,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 						type="button"
 						variant="ghost"
 						size="xs"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						onClick={() => setCanEdit(!canEdit)}
 					>
 						{canEdit ? (
@@ -132,7 +132,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 					</p>
 				)}
 				{isLoadingFile ? (
-					<div className="flex flex-1 items-center justify-center gap-2 text-sm text-v2-muted">
+					<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
 						<Loader2 className="size-4 animate-spin" />
 						Loading file
 					</div>
@@ -159,7 +159,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 				)}
 				<label
 					htmlFor="skip-yaml-validation"
-					className="flex cursor-pointer items-center gap-2 border-t border-v2-line px-3 py-2 text-xs text-v2-muted"
+					className="flex cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground"
 				>
 					<Checkbox
 						id="skip-yaml-validation"

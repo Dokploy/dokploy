@@ -229,7 +229,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon"
-						className="ml-auto text-v2-muted"
+						className="ml-auto text-muted-foreground"
 						aria-label="Download report"
 						title="Download report"
 						onClick={handleDownload}
@@ -242,7 +242,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			{isFetching && !health && (
 				<div
 					aria-busy="true"
-					className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3"
+					className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 md:grid-cols-3"
 				>
 					{Array.from({ length: 6 }, (_, i) => (
 						<div key={i} className="flex flex-col gap-2">
@@ -260,17 +260,19 @@ export const ShowHealth = ({ serverId }: Props) => {
 			{stats && !health?.error && (
 				<div
 					className={cn(
-						"grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 transition-opacity md:grid-cols-3",
+						"grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 transition-opacity md:grid-cols-3",
 						isFetching && "opacity-50",
 					)}
 				>
 					{stats.map((stat) => (
 						<div key={stat.label} className="flex min-w-0 flex-col gap-1">
-							<span className="text-xs text-v2-muted">{stat.label}</span>
+							<span className="text-xs text-muted-foreground">
+								{stat.label}
+							</span>
 							<span className="text-lg font-medium tabular-nums">
 								{stat.value}
 							</span>
-							<span className="truncate text-xs text-v2-muted">
+							<span className="truncate text-xs text-muted-foreground">
 								{stat.note}
 							</span>
 						</div>
@@ -279,7 +281,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			)}
 
 			{nearPoolLimit && (
-				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
+				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
 					<span className="font-medium text-amber-500">
 						Close to the default address pool limit.
 					</span>{" "}
@@ -307,7 +309,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 										meta={[n.driver, n.subnet ?? "auto subnet"].join(" · ")}
 										status={
 											<span className="flex shrink-0 items-center gap-3">
-												<span className="text-xs tabular-nums text-v2-muted">
+												<span className="text-xs tabular-nums text-muted-foreground">
 													{n.capacity !== null
 														? `${n.containersInUse} / ${n.capacity}`
 														: n.containersInUse}
@@ -342,7 +344,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 						language="shell"
 						disabled
 						lineWrapping
-						wrapperClassName="h-48 rounded-lg border border-v2-line-2"
+						wrapperClassName="h-48 rounded-lg border border-border"
 					/>
 				</section>
 			)}

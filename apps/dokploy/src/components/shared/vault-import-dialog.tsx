@@ -188,7 +188,7 @@ export const VaultImportDialog = ({
 					type="button"
 					variant="ghost"
 					size="xs"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 				>
 					<DownloadIcon className="size-3.5" />
 					Vault

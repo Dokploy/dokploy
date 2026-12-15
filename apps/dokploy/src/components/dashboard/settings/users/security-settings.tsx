@@ -28,13 +28,13 @@ export const SecuritySettings = () => {
 	};
 
 	return (
-		<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+		<div className="divide-y divide-border rounded-lg border border-border">
 			<div className="flex items-center justify-between gap-6 px-4 py-3">
 				<div className="flex min-w-0 flex-col gap-0.5">
 					<Label htmlFor="sensitive-action-verification">
 						Verify identity for sensitive actions
 					</Label>
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						Confirm with password, passkey or a new sign-in before deleting
 						resources or changing access. Lasts 5 minutes; API keys are not
 						affected.

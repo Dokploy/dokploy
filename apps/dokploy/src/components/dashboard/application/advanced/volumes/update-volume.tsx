@@ -199,7 +199,7 @@ export const UpdateVolume = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit volume"
 					isLoading={isPending}
 				>

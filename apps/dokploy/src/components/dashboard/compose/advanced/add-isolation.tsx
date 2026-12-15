@@ -111,7 +111,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 			</CardHeader>
 			<CardContent>
 				<div className="space-y-4">
-					<p className="text-sm text-v2-muted">
+					<p className="text-sm text-muted-foreground">
 						Use Networking to attach networks per service instead. Turn this off
 						once you have migrated.
 					</p>
@@ -129,7 +129,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 										control={form.control}
 										name="isolatedDeployment"
 										render={({ field }) => (
-											<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3">
+											<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
 												<FormLabel>
 													Isolate networks ({data?.appName})
 												</FormLabel>

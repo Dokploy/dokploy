@@ -65,7 +65,7 @@ export const EditPatchDialog = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit patch"
 				>
 					<Pencil className="size-3.5" />

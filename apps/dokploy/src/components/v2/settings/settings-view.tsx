@@ -50,19 +50,19 @@ export function SettingsView({
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-v2-line border-b bg-v2-bg/85 px-4 py-2 backdrop-blur-md sm:px-8">
+			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-border border-b bg-background/85 px-4 py-2 backdrop-blur-md sm:px-8">
 				<nav
 					aria-label="Breadcrumb"
 					className="v2-label flex items-center gap-2.5"
 				>
 					<span>Settings</span>
-					<span className="text-v2-sep">/</span>
+					<span className="text-muted-foreground/40">/</span>
 					<span>{current.group}</span>
-					<span className="text-v2-sep">/</span>
-					<span className="text-v2-text">{current.label}</span>
+					<span className="text-muted-foreground/40">/</span>
+					<span className="text-foreground">{current.label}</span>
 				</nav>
 				<span className="flex-1" />
-				<span className="v2-label inline-flex h-7 items-center border border-v2-border px-2.5 max-sm:hidden rounded-md">
+				<span className="v2-label inline-flex h-7 items-center border border-input px-2.5 max-sm:hidden rounded-md">
 					{isCloud ? "Cloud" : "Self-hosted"} · {auth?.role}
 				</span>
 			</div>
@@ -78,7 +78,7 @@ export function SettingsView({
 						<h1 className="m-0 font-medium text-[28px] leading-[1.05] tracking-[-0.04em] sm:text-[36px]">
 							{current.label}
 						</h1>
-						<p className="m-0 max-w-[620px] text-[15px] text-v2-muted leading-[1.55]">
+						<p className="m-0 max-w-[620px] text-[15px] text-muted-foreground leading-[1.55]">
 							{current.description}
 						</p>
 					</div>

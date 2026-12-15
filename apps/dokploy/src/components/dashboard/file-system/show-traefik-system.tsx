@@ -29,17 +29,17 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 
 	return (
 		<div className="flex w-full flex-col gap-3">
-			<p className="text-xs text-v2-muted">
-				<code className="text-v2-text">/etc/dokploy/traefik</code> · Invalid
+			<p className="text-xs text-muted-foreground">
+				<code className="text-foreground">/etc/dokploy/traefik</code> · Invalid
 				config can take Traefik down and make your apps unreachable.
 			</p>
 			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 			{isLoading ? (
 				<div
 					aria-busy="true"
-					className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-v2-line-2 lg:flex-row"
+					className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-border lg:flex-row"
 				>
-					<div className="flex w-full shrink-0 flex-col gap-3 border-b border-v2-line p-4 lg:w-64 lg:border-r lg:border-b-0">
+					<div className="flex w-full shrink-0 flex-col gap-3 border-b border-border p-4 lg:w-64 lg:border-r lg:border-b-0">
 						{[28, 20, 24].map((w) => (
 							<div key={w} className="flex items-center gap-2.5">
 								<Skeleton className="size-4" />
@@ -56,10 +56,10 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 					description="Traefik's files appear here once the server is set up."
 				/>
 			) : directories?.length ? (
-				<div className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-v2-line-2 lg:flex-row">
+				<div className="flex min-h-[640px] flex-col overflow-hidden rounded-lg border border-border lg:flex-row">
 					<Tree
 						data={directories}
-						className="w-full shrink-0 border-b border-v2-line lg:w-64 lg:border-r lg:border-b-0"
+						className="w-full shrink-0 border-b border-border lg:w-64 lg:border-r lg:border-b-0"
 						onSelectChange={(item) => setFile(item?.id || null)}
 						folderIcon={Folder}
 						itemIcon={FileText}
@@ -68,8 +68,8 @@ export const ShowTraefikSystem = ({ serverId }: Props) => {
 						{file ? (
 							<ShowTraefikFile path={file} serverId={serverId} />
 						) : (
-							<div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 text-sm text-v2-muted">
-								<FileText className="size-5 text-v2-faint" />
+							<div className="flex h-full min-h-64 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+								<FileText className="size-5 text-muted-foreground/70" />
 								Select a file to edit it.
 							</div>
 						)}

@@ -119,7 +119,7 @@ export const ServiceActions = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="size-8 text-v2-muted"
+						className="size-8 text-muted-foreground"
 						aria-label="Open terminal"
 					>
 						<SquareTerminal className="size-4" />
@@ -131,7 +131,7 @@ export const ServiceActions = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="size-8 text-v2-muted"
+						className="size-8 text-muted-foreground"
 						aria-label="More actions"
 					>
 						<MoreHorizontal className="size-4" />

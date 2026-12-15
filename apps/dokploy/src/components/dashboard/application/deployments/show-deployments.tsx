@@ -181,8 +181,8 @@ export const ShowDeployments = ({
 			<div
 				key={deployment.deploymentId}
 				className={cn(
-					"flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-v2-row",
-					highlighted && "border-v2-border-strong bg-v2-surface",
+					"flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-muted",
+					highlighted && "border-muted-foreground/30 bg-card",
 					removingDeploymentIds.has(deployment.deploymentId) && "opacity-50",
 				)}
 			>

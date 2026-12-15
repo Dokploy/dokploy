@@ -54,8 +54,8 @@ export const Dropzone = React.forwardRef<HTMLButtonElement, DropzoneProps>(
 						}
 					}}
 					className={cn(
-						"flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-v2-line-2 px-4 py-6 transition-colors outline-none hover:border-v2-border-strong hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring",
-						dragging && "border-v2-border-strong bg-foreground/[0.06]",
+						"flex w-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-border px-4 py-6 transition-colors outline-none hover:border-muted-foreground/30 hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring",
+						dragging && "border-muted-foreground/30 bg-foreground/[0.06]",
 						classNameWrapper,
 					)}
 				>
@@ -65,11 +65,13 @@ export const Dropzone = React.forwardRef<HTMLButtonElement, DropzoneProps>(
 							classNameContent,
 						)}
 					>
-						<span className="flex size-8 items-center justify-center rounded-md border border-v2-line-2 text-v2-muted">
+						<span className="flex size-8 items-center justify-center rounded-md border border-border text-muted-foreground">
 							<UploadCloud className="size-4" />
 						</span>
-						<span className="text-sm text-v2-text">{dropMessage}</span>
-						{hint && <span className="text-xs text-v2-muted">{hint}</span>}
+						<span className="text-sm text-foreground">{dropMessage}</span>
+						{hint && (
+							<span className="text-xs text-muted-foreground">{hint}</span>
+						)}
 					</div>
 				</button>
 				<input

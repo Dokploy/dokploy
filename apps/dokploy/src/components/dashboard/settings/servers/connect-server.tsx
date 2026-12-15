@@ -210,14 +210,14 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 				className="grid w-full gap-4"
 			>
 				{canCreateMoreServers === false && (
-					<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
+					<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
 						<span className="font-medium text-amber-500">
 							Server limit reached.
 						</span>{" "}
 						<Link
 							to="/settings/$section"
 							params={{ section: "billing" }}
-							className="font-medium text-v2-text underline-offset-2 hover:underline"
+							className="font-medium text-foreground underline-offset-2 hover:underline"
 						>
 							Add servers to your plan
 						</Link>{" "}
@@ -253,7 +253,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 					/>
 				</div>
 				<ServerTypeField control={form.control} />
-				<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+				<div className="divide-y divide-border rounded-lg border border-border">
 					<FormField
 						control={form.control}
 						name="enableDockerCleanup"
@@ -261,7 +261,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
 								<div className="min-w-0">
 									<FormLabel>Docker cleanup</FormLabel>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Prune unused images daily.
 									</p>
 								</div>
@@ -281,7 +281,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
 								<div className="min-w-0">
 									<FormLabel>Run setup on connect</FormLabel>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Installs Docker, Traefik and the rest automatically.
 									</p>
 								</div>
@@ -322,7 +322,7 @@ export const ServerTypeField = ({
 		render={({ field }) => (
 			<FormItem>
 				<FormLabel>Type</FormLabel>
-				<div className="grid grid-cols-2 gap-1 rounded-lg border border-v2-line-2 p-1">
+				<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
 					{(
 						[
 							["deploy", "Deploy"],
@@ -336,15 +336,15 @@ export const ServerTypeField = ({
 							onClick={() => field.onChange(value)}
 							className={
 								field.value === value
-									? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-v2-text ring-1 ring-v2-border-strong"
-									: "h-8 rounded-md text-sm text-v2-muted hover:bg-foreground/5 hover:text-v2-text"
+									? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-foreground ring-1 ring-muted-foreground/30"
+									: "h-8 rounded-md text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
 							}
 						>
 							{label}
 						</button>
 					))}
 				</div>
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					{field.value === "build"
 						? "Only builds images. It won't show up as a deploy target."
 						: "Runs your applications, databases and compose services."}

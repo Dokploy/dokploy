@@ -13,15 +13,15 @@ import {
 } from "~/components/ui/dialog";
 
 const ACTION_CONFIG: Record<string, { label: string; dot: string }> = {
-	create: { label: "Created", dot: "bg-v2-ok" },
-	update: { label: "Updated", dot: "bg-v2-info" },
-	delete: { label: "Deleted", dot: "bg-v2-err" },
-	deploy: { label: "Deployed", dot: "bg-v2-build" },
-	cancel: { label: "Cancelled", dot: "bg-v2-warn" },
-	redeploy: { label: "Redeployed", dot: "bg-v2-build" },
-	login: { label: "Login", dot: "bg-v2-faint" },
-	logout: { label: "Logout", dot: "bg-v2-faint" },
-	download: { label: "Downloaded", dot: "bg-v2-info" },
+	create: { label: "Created", dot: "bg-green-600 dark:bg-green-500" },
+	update: { label: "Updated", dot: "bg-blue-600 dark:bg-blue-400" },
+	delete: { label: "Deleted", dot: "bg-destructive" },
+	deploy: { label: "Deployed", dot: "bg-orange-600 dark:bg-orange-400" },
+	cancel: { label: "Cancelled", dot: "bg-yellow-600 dark:bg-yellow-500" },
+	redeploy: { label: "Redeployed", dot: "bg-orange-600 dark:bg-orange-400" },
+	login: { label: "Login", dot: "bg-muted-foreground/70" },
+	logout: { label: "Logout", dot: "bg-muted-foreground/70" },
+	download: { label: "Downloaded", dot: "bg-blue-600 dark:bg-blue-400" },
 };
 
 function SortHeader({
@@ -35,7 +35,7 @@ function SortHeader({
 		<button
 			type="button"
 			onClick={onClick}
-			className="inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-v2-text"
+			className="inline-flex items-center gap-1 uppercase tracking-[inherit] hover:text-foreground"
 		>
 			{label}
 			<ArrowUpDown className="size-3" />
@@ -75,14 +75,14 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 		}
 	}, [metadata]);
 
-	if (!metadata) return <span className="text-v2-faint">—</span>;
+	if (!metadata) return <span className="text-muted-foreground/70">—</span>;
 
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
 				<button
 					type="button"
-					className="text-xs text-v2-muted underline-offset-4 hover:text-v2-text hover:underline"
+					className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
 				>
 					View
 				</button>
@@ -96,7 +96,7 @@ function MetadataCell({ metadata }: { metadata: string | null }) {
 					language="json"
 					lineNumbers={false}
 					readOnly
-					className="max-h-[400px] min-h-[160px] overflow-auto rounded-md border border-v2-line-2"
+					className="max-h-[400px] min-h-[160px] overflow-auto rounded-md border border-border"
 				/>
 			</DialogContent>
 		</Dialog>
@@ -114,7 +114,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 			/>
 		),
 		cell: ({ row }) => (
-			<span className="whitespace-nowrap text-v2-muted">
+			<span className="whitespace-nowrap text-muted-foreground">
 				{format(new Date(row.getValue("createdAt")), "MMM d, yyyy HH:mm")}
 			</span>
 		),
@@ -129,7 +129,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 			/>
 		),
 		cell: ({ row }) => (
-			<span className="text-v2-text">{row.getValue("userEmail")}</span>
+			<span className="text-foreground">{row.getValue("userEmail")}</span>
 		),
 	},
 	{
@@ -145,9 +145,9 @@ export const columns: ColumnDef<AuditLog>[] = [
 			const action = row.getValue("action") as string;
 			const config = ACTION_CONFIG[action];
 			return (
-				<span className="inline-flex items-center gap-2 whitespace-nowrap text-v2-text">
+				<span className="inline-flex items-center gap-2 whitespace-nowrap text-foreground">
 					<span
-						className={`size-1.5 rounded-full ${config?.dot ?? "bg-v2-faint"}`}
+						className={`size-1.5 rounded-full ${config?.dot ?? "bg-muted-foreground/70"}`}
 					/>
 					{config?.label ?? action}
 				</span>
@@ -159,7 +159,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 		meta: { label: "Resource" },
 		header: "Resource",
 		cell: ({ row }) => (
-			<span className="text-v2-muted">
+			<span className="text-muted-foreground">
 				{RESOURCE_LABELS[row.getValue("resourceType") as string] ??
 					row.getValue("resourceType")}
 			</span>
@@ -170,7 +170,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 		meta: { label: "Name" },
 		header: "Name",
 		cell: ({ row }) => (
-			<span className="block max-w-[220px] truncate text-v2-text">
+			<span className="block max-w-[220px] truncate text-foreground">
 				{(row.getValue("resourceName") as string) ?? "—"}
 			</span>
 		),
@@ -180,7 +180,7 @@ export const columns: ColumnDef<AuditLog>[] = [
 		meta: { label: "Role" },
 		header: "Role",
 		cell: ({ row }) => (
-			<span className="capitalize text-v2-muted">
+			<span className="capitalize text-muted-foreground">
 				{row.getValue("userRole")}
 			</span>
 		),

@@ -53,7 +53,7 @@ export const ShowContainerMounts = ({ containerId, serverId }: Props) => {
 					<DialogTitle>Mounts</DialogTitle>
 				</DialogHeader>
 				{mounts.length === 0 ? (
-					<p className="py-6 text-center text-sm text-v2-muted">
+					<p className="py-6 text-center text-sm text-muted-foreground">
 						No mounts for this container.
 					</p>
 				) : (
@@ -67,7 +67,7 @@ export const ShowContainerMounts = ({ containerId, serverId }: Props) => {
 											<span className="truncate font-mono">
 												{mount.Destination}
 											</span>
-											<span className="shrink-0 text-xs font-normal text-v2-muted">
+											<span className="shrink-0 text-xs font-normal text-muted-foreground">
 												{mount.Type}
 											</span>
 										</>
@@ -78,7 +78,7 @@ export const ShowContainerMounts = ({ containerId, serverId }: Props) => {
 										</span>
 									}
 									status={
-										<span className="shrink-0 text-xs text-v2-muted">
+										<span className="shrink-0 text-xs text-muted-foreground">
 											{mount.RW ? "read-write" : "read-only"}
 										</span>
 									}

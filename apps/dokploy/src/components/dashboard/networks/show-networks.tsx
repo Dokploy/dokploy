@@ -158,7 +158,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 						<Button
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							isLoading={isVerifying}
 							onClick={onVerify}
 						>
@@ -180,7 +180,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 					description="Create a Docker network, or sync the ones that already exist on this server."
 				/>
 			) : !sorted.length ? (
-				<p className="rounded-lg border border-v2-line-2 px-4 py-6 text-center text-sm text-v2-muted">
+				<p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
 					No networks match your filters.
 				</p>
 			) : (
@@ -194,7 +194,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 								title={
 									<>
 										<span className="truncate">{network.name}</span>
-										<span className="shrink-0 text-xs font-normal text-v2-muted">
+										<span className="shrink-0 text-xs font-normal text-muted-foreground">
 											{network.driver === "overlay" ? "swarm" : "local"}
 										</span>
 									</>
@@ -241,7 +241,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
+												className="text-muted-foreground hover:text-red-500"
 												aria-label="Delete network"
 											>
 												<Trash2 className="size-3.5" />

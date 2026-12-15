@@ -113,7 +113,7 @@ export const DnsBreadcrumb = ({
 			<ArrowLeft className="size-3.5" />
 			Providers
 		</Link>
-		<span className="text-v2-sep">/</span>
+		<span className="text-muted-foreground/40">/</span>
 		{zoneName && dnsProviderId ? (
 			<>
 				<Link
@@ -123,7 +123,7 @@ export const DnsBreadcrumb = ({
 				>
 					{providerName ?? "Domains"}
 				</Link>
-				<span className="text-v2-sep">/</span>
+				<span className="text-muted-foreground/40">/</span>
 				<span className="truncate font-medium text-foreground">{zoneName}</span>
 			</>
 		) : (

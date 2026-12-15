@@ -28,7 +28,7 @@ export const ShowTraefikConfig = ({ applicationId }: Props) => {
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<div className="flex min-w-0 flex-col">
 					<CardTitle>Traefik</CardTitle>
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						{isPending
 							? "Loading…"
 							: data
@@ -41,7 +41,7 @@ export const ShowTraefikConfig = ({ applicationId }: Props) => {
 						<Button
 							variant="ghost"
 							size="sm"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={() => setOpen(!open)}
 						>
 							{open ? "Hide config" : "View config"}

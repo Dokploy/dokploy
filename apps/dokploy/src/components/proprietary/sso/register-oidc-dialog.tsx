@@ -314,7 +314,7 @@ export function RegisterOidcDialog({
 												placeholder="okta"
 												{...field}
 												readOnly={isEdit}
-												className={isEdit ? "text-v2-muted" : undefined}
+												className={isEdit ? "text-muted-foreground" : undefined}
 											/>
 										</FormControl>
 										<FormMessage />
@@ -362,9 +362,9 @@ export function RegisterOidcDialog({
 							/>
 						</div>
 						{baseURL && (
-							<p className="-mt-1 truncate text-xs text-v2-muted">
+							<p className="-mt-1 truncate text-xs text-muted-foreground">
 								Callback URL{" "}
-								<span className="font-mono text-v2-text">
+								<span className="font-mono text-foreground">
 									{baseURL}/api/auth/sso/callback/
 									{watchedProviderId?.trim() || "..."}
 								</span>
@@ -390,7 +390,7 @@ export function RegisterOidcDialog({
 									{domainsMessage ? (
 										<p className="text-sm text-red-400">{domainsMessage}</p>
 									) : (
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											Members with these email domains sign in with this
 											provider. Separate with commas.
 										</p>
@@ -399,15 +399,15 @@ export function RegisterOidcDialog({
 							)}
 						/>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									Scopes, claim mapping
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="border-t border-v2-line">
+							<CollapsibleContent className="border-t border-border">
 								<div className="grid gap-4 px-4 py-4">
 									<FormField
 										control={form.control}
@@ -426,7 +426,7 @@ export function RegisterOidcDialog({
 														onBlur={field.onBlur}
 													/>
 												</FormControl>
-												<p className="text-xs text-v2-muted">
+												<p className="text-xs text-muted-foreground">
 													Space separated. Empty uses openid, email and profile.
 												</p>
 											</FormItem>
@@ -443,7 +443,7 @@ export function RegisterOidcDialog({
 														name={`mapping.${key}`}
 														render={({ field }) => (
 															<FormItem>
-																<FormLabel className="text-xs text-v2-muted">
+																<FormLabel className="text-xs text-muted-foreground">
 																	{label}
 																	{optional ? " (optional)" : ""}
 																</FormLabel>

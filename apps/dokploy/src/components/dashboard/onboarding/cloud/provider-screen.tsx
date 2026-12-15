@@ -22,10 +22,10 @@ const Radio = ({ selected }: { selected: boolean }) => (
 		aria-hidden
 		className={cn(
 			"flex size-4 shrink-0 items-center justify-center rounded-full border",
-			selected ? "border-v2-text" : "border-v2-line-2",
+			selected ? "border-foreground" : "border-border",
 		)}
 	>
-		{selected && <span className="size-2 rounded-full bg-v2-text" />}
+		{selected && <span className="size-2 rounded-full bg-foreground" />}
 	</span>
 );
 
@@ -56,7 +56,7 @@ export const ProviderScreen = ({
 					<OptionRow
 						key={item.id}
 						icon={
-							<span className="font-mono-v2 text-[10px] font-semibold uppercase">
+							<span className="font-sans text-[10px] font-semibold uppercase">
 								{initials(item.name)}
 							</span>
 						}

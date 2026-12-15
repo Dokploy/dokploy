@@ -65,7 +65,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			/>
 			{!noTimestamp && (
 				<span
-					className="w-[104px] shrink-0 select-none tabular-nums text-v2-faint"
+					className="w-[104px] shrink-0 select-none tabular-nums text-muted-foreground/70"
 					title={rawTimestamp ?? undefined}
 				>
 					{formattedTime}
@@ -74,12 +74,12 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			<span
 				className={cn(
 					"w-12 shrink-0 select-none text-[10.5px] max-sm:hidden",
-					LEVEL_TEXT[type] ?? "text-v2-muted",
+					LEVEL_TEXT[type] ?? "text-muted-foreground",
 				)}
 			>
 				{type}
 			</span>
-			<span className="min-w-0 flex-1 whitespace-pre-wrap break-all text-v2-text">
+			<span className="min-w-0 flex-1 whitespace-pre-wrap break-all text-foreground">
 				{highlightMessage(message, searchTerm || "")}
 			</span>
 		</div>

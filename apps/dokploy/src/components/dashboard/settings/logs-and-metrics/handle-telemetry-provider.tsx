@@ -334,7 +334,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -461,7 +461,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 										<FormLabel>
 											{credentialField.label}
 											{!credentialField.required && (
-												<span className="font-normal text-v2-muted">
+												<span className="font-normal text-muted-foreground">
 													optional
 												</span>
 											)}
@@ -528,7 +528,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 							control={form.control}
 							name="enabled"
 							render={({ field }) => (
-								<div className="rounded-lg border border-v2-line-2">
+								<div className="rounded-lg border border-border">
 									<SwitchRow
 										title="Enabled"
 										description="Agents only ship to enabled providers."
@@ -542,7 +542,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 				</Form>
 
 				{isPartiallyTouched && (
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						Fill in every credential field to test the new values, or revert
 						your change to test what's saved.
 					</p>

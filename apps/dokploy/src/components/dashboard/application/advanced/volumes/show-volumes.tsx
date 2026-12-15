@@ -77,7 +77,7 @@ export const ShowVolumes = ({ id, type }: Props) => {
 										<span className="truncate font-mono text-[13px]">
 											{mount.mountPath}
 										</span>
-										<span className="shrink-0 text-xs font-normal text-v2-muted">
+										<span className="shrink-0 text-xs font-normal text-muted-foreground">
 											{mount.type}
 										</span>
 									</>
@@ -120,7 +120,7 @@ export const ShowVolumes = ({ id, type }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Delete volume"
 													isLoading={isRemoving}
 												>

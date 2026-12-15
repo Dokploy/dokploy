@@ -98,7 +98,7 @@ export const ExtendSandboxTimeout = ({
 								</FormItem>
 							)}
 						/>
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Counted from the last activity.
 						</p>
 					</form>

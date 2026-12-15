@@ -320,7 +320,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 							</SelectGroup>
 						</SelectContent>
 					</Select>
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						{selectedServer
 							? `docker login runs on ${selectedServer.name}.`
 							: isCloud
@@ -345,7 +345,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -438,15 +438,15 @@ export const HandleRegistry = ({ registryId }: Props) => {
 							{isCloud && serverField}
 						</div>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									{isCloud ? "Image prefix" : "Image prefix, server"}
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4 sm:grid-cols-2">
+							<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
 								<FormField
 									control={form.control}
 									name="imagePrefix"
@@ -456,7 +456,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 											<FormControl>
 												<Input {...field} placeholder="my-org" />
 											</FormControl>
-											<p className="text-xs text-v2-muted">
+											<p className="text-xs text-muted-foreground">
 												Prepended to images pushed to this registry.
 											</p>
 											<FormMessage />

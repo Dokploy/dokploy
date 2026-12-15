@@ -33,7 +33,7 @@ export const ShowNetworkConfig = ({ networkId, networkName }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="View network config"
 				>
 					<Eye className="size-3.5" />

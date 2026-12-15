@@ -67,13 +67,13 @@ export const AddBitbucketProviderForm = ({
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-				<p className="text-xs leading-relaxed text-v2-muted">
+				<p className="text-xs leading-relaxed text-muted-foreground">
 					Create an{" "}
 					<a
 						href="https://id.atlassian.com/manage-profile/security/api-tokens"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="underline underline-offset-2 hover:text-v2-text"
+						className="underline underline-offset-2 hover:text-foreground"
 					>
 						API token with scopes
 					</a>{" "}

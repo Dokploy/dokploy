@@ -166,7 +166,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 
 						{type === "application" &&
 							(registries && registries?.length === 0 ? (
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									Multi-node deploys need a{" "}
 									<Link
 										to="/settings/$section"
@@ -221,7 +221,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 					</form>
 				</Form>
 				<Collapsible className="group/spec flex flex-col gap-2">
-					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[13px] text-v2-muted transition-colors hover:text-v2-text">
+					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
 						<ChevronRight className="size-3.5 transition-transform group-data-[state=open]/spec:rotate-90" />
 						Advanced service spec
 					</CollapsibleTrigger>

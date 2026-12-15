@@ -21,14 +21,14 @@ export const NoServerBanner = () => {
 	}
 
 	return (
-		<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-v2-line bg-v2-surface px-4 py-2 text-[13px] text-v2-muted">
+		<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-2 text-[13px] text-muted-foreground">
 			<span className="flex items-center gap-2">
 				<ServerIcon className="size-3.5 shrink-0" />
 				Connect a server to start deploying.
 			</span>
 			<button
 				type="button"
-				className="font-medium text-v2-text hover:underline"
+				className="font-medium text-foreground hover:underline"
 				onClick={() =>
 					navigate({ to: "/onboarding", search: { onboarding: "path" } })
 				}

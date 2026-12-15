@@ -179,7 +179,7 @@ function SignInRequirement() {
 			{isPasskey ? (
 				<div className="flex flex-col gap-2">
 					{status.enforceSSO ? (
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Password and passkey sign-in are disabled on this server. Sign in
 							with SSO to continue.
 						</p>
@@ -240,10 +240,10 @@ function SignInRequirement() {
 
 			{otherOrganizations.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						Or continue in another organization
 					</span>
-					<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+					<div className="divide-y divide-border rounded-lg border border-border">
 						{otherOrganizations.map((org) => (
 							<div
 								key={org.id}

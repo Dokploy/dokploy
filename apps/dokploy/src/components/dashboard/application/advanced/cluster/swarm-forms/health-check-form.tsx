@@ -170,7 +170,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 					<div className="flex items-center justify-between gap-2">
 						<div className="space-y-0.5">
 							<Label>Test</Label>
-							<p className="text-xs text-v2-muted">
+							<p className="text-xs text-muted-foreground">
 								One argument per row, a JSON array or a shell command.
 							</p>
 						</div>
@@ -178,7 +178,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={() => form.setValue("Test", [...testCommands, ""])}
 						>
 							<Plus />
@@ -200,7 +200,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove argument"
 								onClick={() => removeTestCommand(index)}
 							>
@@ -230,7 +230,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 												value={field.value ?? ""}
 											/>
 										</FormControl>
-										<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-v2-muted">
+										<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
 											s
 										</span>
 									</div>

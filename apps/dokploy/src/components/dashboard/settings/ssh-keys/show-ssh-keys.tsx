@@ -72,7 +72,7 @@ export const ShowDestinations = () => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted hover:text-red-500"
+											className="text-muted-foreground hover:text-red-500"
 											aria-label="Delete"
 											isLoading={isRemoving}
 										>

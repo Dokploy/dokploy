@@ -270,7 +270,7 @@ export const HandleVolumeBackups = ({
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -352,8 +352,8 @@ export const HandleVolumeBackups = ({
 														className={cn(
 															"h-6 rounded-md border px-2 font-mono text-[11px] transition-colors",
 															field.value === volume
-																? "border-v2-border-strong bg-v2-row text-v2-text"
-																: "border-v2-line-2 text-v2-muted hover:bg-v2-hover hover:text-v2-text",
+																? "border-muted-foreground/30 bg-muted text-foreground"
+																: "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
 														)}
 													>
 														{volume}
@@ -382,7 +382,7 @@ export const HandleVolumeBackups = ({
 											Destination
 											{selectedDestination?.encryptionEnabled && (
 												<Lock
-													className="size-3 text-v2-muted"
+													className="size-3 text-muted-foreground"
 													aria-label="Encrypted"
 												/>
 											)}
@@ -456,7 +456,7 @@ export const HandleVolumeBackups = ({
 							/>
 						</div>
 
-						<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+						<div className="divide-y divide-border rounded-lg border border-border">
 							<FormField
 								control={form.control}
 								name="turnOff"

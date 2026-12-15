@@ -7,7 +7,7 @@ export function BuildsSection() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<p className="m-0 text-xs text-v2-muted">
+			<p className="m-0 text-xs text-muted-foreground">
 				Concurrent builds per server. Builds of the same service always run one
 				at a time.
 			</p>

@@ -66,7 +66,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 
 	if (isLoading || !compose) {
 		return (
-			<div className="flex min-h-24 items-center justify-center gap-2 text-sm text-v2-muted">
+			<div className="flex min-h-24 items-center justify-center gap-2 text-sm text-muted-foreground">
 				<Loader2 className="size-4 animate-spin" />
 				Loading source...
 			</div>
@@ -106,7 +106,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 		return sourceType === "raw" ? (
 			<ComposeFileEditor composeId={composeId} />
 		) : (
-			<p className="text-sm text-v2-muted">No source configured.</p>
+			<p className="text-sm text-muted-foreground">No source configured.</p>
 		);
 	}
 
@@ -120,7 +120,7 @@ export const ShowProviderFormCompose = ({ composeId }: Props) => {
 						<button
 							type="button"
 							onClick={() => setEditing(false)}
-							className="text-sm text-v2-muted hover:text-foreground"
+							className="text-sm text-muted-foreground hover:text-foreground"
 						>
 							Cancel
 						</button>

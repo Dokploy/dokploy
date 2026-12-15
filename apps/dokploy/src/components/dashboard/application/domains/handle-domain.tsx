@@ -558,7 +558,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 																	.catch((err) => toast.error(err.message));
 															}}
 														>
-															<Dices className="size-4 text-v2-muted" />
+															<Dices className="size-4 text-muted-foreground" />
 														</Button>
 													</TooltipTrigger>
 													<TooltipContent side="left">
@@ -579,12 +579,12 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 											</p>
 										)}
 									{isTraefikMeDomain && (
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											sslip.io domains are HTTP only.
 										</p>
 									)}
 									{domainRestriction && (
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											Allowed: {domainRestriction.patterns.join(", ")}
 											{domainRestriction.requireHttps && " (HTTPS required)"}
 										</p>
@@ -631,7 +631,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 							/>
 						</div>
 
-						<div className="rounded-lg border border-v2-line-2">
+						<div className="rounded-lg border border-border">
 							<FormField
 								control={form.control}
 								name="https"
@@ -645,7 +645,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 								)}
 							/>
 							{https && (
-								<div className="grid gap-4 border-t border-v2-line px-4 py-3 sm:grid-cols-2">
+								<div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
 									<FormField
 										control={form.control}
 										name="certificateType"
@@ -683,7 +683,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 													</SelectContent>
 												</Select>
 												{field.value === "none" && (
-													<p className="text-xs text-v2-muted">
+													<p className="text-xs text-muted-foreground">
 														Uses a matching certificate from{" "}
 														<Link
 															to="/settings/$section"
@@ -726,15 +726,15 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 							)}
 						</div>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									Internal path, entrypoint, middlewares
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="border-t border-v2-line">
+							<CollapsibleContent className="border-t border-border">
 								<div className="grid gap-4 px-4 py-4">
 									<FormField
 										control={form.control}
@@ -754,7 +754,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 										)}
 									/>
 								</div>
-								<div className="divide-y divide-v2-line border-y border-v2-line">
+								<div className="divide-y divide-border border-y border-border">
 									<FormField
 										control={form.control}
 										name="stripPath"

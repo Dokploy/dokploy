@@ -22,7 +22,7 @@ export const ShowVaultProviders = () => {
 	if (isPending) return <ListLoader />;
 
 	const syntax = (
-		<code className="font-mono text-v2-text">
+		<code className="font-mono text-foreground">
 			{"${{vault.<name>.<secret>}}"}
 		</code>
 	);
@@ -46,7 +46,7 @@ export const ShowVaultProviders = () => {
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-3">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Reference secrets in env vars with {syntax}.
 				</p>
 				{permissions?.vaultProvider.create && <HandleVaultProvider />}
@@ -69,7 +69,7 @@ export const ShowVaultProviders = () => {
 								assigned === 0 ? (
 									<StatusPill tone="warning">Not assigned</StatusPill>
 								) : (
-									<span className="shrink-0 text-xs text-v2-muted">
+									<span className="shrink-0 text-xs text-muted-foreground">
 										{assigned} {assigned === 1 ? "project" : "projects"}
 									</span>
 								)
@@ -102,7 +102,7 @@ export const ShowVaultProviders = () => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
+												className="text-muted-foreground hover:text-red-500"
 												aria-label="Delete"
 												isLoading={isRemoving}
 											>

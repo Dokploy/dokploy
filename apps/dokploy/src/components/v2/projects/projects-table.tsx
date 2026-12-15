@@ -8,11 +8,11 @@ interface Props {
 	rows: ProjectRow[];
 }
 
-const TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
-const TD = "border-b border-v2-hover px-[18px] py-3.5";
+const TH = "v2-label border-b border-border px-[18px] py-3 font-normal";
+const TD = "border-b border-accent px-[18px] py-3.5";
 
 export const ProjectsTable = ({ rows }: Props) => (
-	<div className="relative overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
+	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -30,7 +30,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 				{rows.map(({ project, services, health }) => (
 					<tr
 						key={project.projectId}
-						className="relative transition-colors hover:bg-v2-row"
+						className="relative transition-colors hover:bg-muted"
 					>
 						<td className={TD}>
 							<Link
@@ -41,13 +41,13 @@ export const ProjectsTable = ({ rows }: Props) => (
 								{project.name}
 							</Link>
 							{project.description && (
-								<div className="mt-0.5 text-xs text-v2-muted">
+								<div className="mt-0.5 text-xs text-muted-foreground">
 									{project.description}
 								</div>
 							)}
 						</td>
-						<td className={`${TD} text-v2-text-2`}>{services.length}</td>
-						<td className={`${TD} font-mono-v2 text-xs text-v2-muted`}>
+						<td className={`${TD} text-foreground/85`}>{services.length}</td>
+						<td className={`${TD} font-sans text-xs text-muted-foreground`}>
 							{project.environments.map((env) => env.name).join(", ")}
 						</td>
 						<td className={TD}>
@@ -57,7 +57,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 							</span>
 						</td>
 						<td
-							className={`${TD} text-right font-mono-v2 text-xs text-v2-muted`}
+							className={`${TD} text-right font-sans text-xs text-muted-foreground`}
 						>
 							{formatDistanceToNow(new Date(project.createdAt), {
 								addSuffix: true,

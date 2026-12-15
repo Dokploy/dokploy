@@ -110,7 +110,7 @@ export const ServicePanel = ({
 				close();
 			}}
 			className={cn(
-				"v2-stackable absolute inset-y-0 right-0 z-20 flex w-[clamp(680px,66vw,1120px)] flex-col border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
+				"v2-stackable absolute inset-y-0 right-0 z-20 flex w-[clamp(680px,66vw,1120px)] flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
 				closing
 					? "animate-out fade-out-0 slide-out-to-right-12 duration-200 ease-in fill-mode-forwards"
 					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",
@@ -126,10 +126,10 @@ export const ServicePanel = ({
 							</span>
 							<ServiceStatus
 								status={service.status}
-								className="text-xs text-v2-muted"
+								className="text-xs text-muted-foreground"
 							/>
 						</span>
-						<span className="truncate text-xs text-v2-muted">
+						<span className="truncate text-xs text-muted-foreground">
 							{[
 								SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)
 									?.label,
@@ -148,11 +148,11 @@ export const ServicePanel = ({
 							serverId={serverId}
 							composeType={composeType}
 						/>
-						<span aria-hidden className="mx-1 h-5 w-px bg-v2-line-2" />
+						<span aria-hidden className="mx-1 h-5 w-px bg-border" />
 						<Button
 							variant="ghost"
 							size="icon-sm"
-							className="size-8 text-v2-muted"
+							className="size-8 text-muted-foreground"
 							aria-label="Copy link to this panel"
 							onClick={() => {
 								copy(window.location.href);
@@ -164,7 +164,7 @@ export const ServicePanel = ({
 						<Button
 							variant="ghost"
 							size="icon-sm"
-							className="size-8 text-v2-muted"
+							className="size-8 text-muted-foreground"
 							aria-label="Close panel"
 							onClick={close}
 						>
@@ -173,12 +173,12 @@ export const ServicePanel = ({
 					</div>
 				</div>
 				{description && (
-					<p className="text-[13px] text-v2-muted">{description}</p>
+					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
 				<div
 					ref={tabsRef}
 					role="tablist"
-					className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-v2-line"
+					className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
 				>
 					{tabs.map((s) => (
 						<button
@@ -187,7 +187,7 @@ export const ServicePanel = ({
 							role="tab"
 							aria-selected={s.id === current}
 							onClick={() => setTab(s.id)}
-							className="h-10 flex-none px-2.5 text-[13px] text-v2-muted hover:text-v2-text aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]"
+							className="h-10 flex-none px-2.5 text-[13px] text-muted-foreground hover:text-foreground aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]"
 						>
 							{s.label}
 						</button>
@@ -314,14 +314,14 @@ const SettingsPage = ({
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<div className="px-[22px] pt-4 pb-2">
-				<label className="flex h-9 items-center gap-2 rounded-md border border-v2-border bg-v2-surface px-3 text-v2-muted transition-colors focus-within:border-v2-border-strong focus-within:text-v2-text hover:border-v2-border-strong">
+				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
 					<Search className="size-3.5 shrink-0" />
 					<input
 						type="search"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						placeholder="Filter settings…"
-						className="h-full min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-muted"
+						className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
 					/>
 				</label>
 			</div>
@@ -334,7 +334,7 @@ const SettingsPage = ({
 						<SettingsSection key={s.id} section={s} />
 					))}
 					{hidden.size === sections.length && (
-						<p className="py-10 text-center text-sm text-v2-muted">
+						<p className="py-10 text-center text-sm text-muted-foreground">
 							No settings match "{query}".
 						</p>
 					)}
@@ -351,7 +351,7 @@ const SettingsPage = ({
 								type="button"
 								aria-current={s.id === active ? "true" : undefined}
 								onClick={() => scrollTo(s.id, "smooth")}
-								className="py-1 text-left text-[13px] leading-tight text-v2-muted transition-colors hover:text-v2-text aria-current:text-v2-text"
+								className="py-1 text-left text-[13px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
 							>
 								{s.label}
 							</button>

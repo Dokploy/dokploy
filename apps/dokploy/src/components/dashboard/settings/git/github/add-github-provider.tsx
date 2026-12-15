@@ -60,7 +60,7 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 			className="grid gap-4"
 		>
 			<input type="hidden" name="manifest" value={manifest} />
-			<p className="text-xs text-v2-muted">
+			<p className="text-xs text-muted-foreground">
 				Dokploy creates a GitHub App on your account and installs it.{" "}
 				<a
 					href={
@@ -68,7 +68,7 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 							? `${baseUrl}/organizations/${organizationName}/settings/installations`
 							: `${baseUrl}/settings/installations`
 					}
-					className="underline underline-offset-2 hover:text-v2-text"
+					className="underline underline-offset-2 hover:text-foreground"
 					target="_blank"
 					rel="noopener noreferrer"
 				>
@@ -76,11 +76,11 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 				</a>
 			</p>
 
-			<div className="rounded-lg border border-v2-line-2 divide-y divide-v2-line">
+			<div className="rounded-lg border border-border divide-y divide-border">
 				<div className="flex items-center justify-between gap-4 px-4 py-2.5">
 					<div className="min-w-0">
 						<p className="text-sm font-medium">Organization</p>
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Create the app on a GitHub organization
 						</p>
 					</div>
@@ -112,7 +112,7 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 					{githubUrlError ? (
 						<span className="text-xs text-red-400">{githubUrlError}</span>
 					) : (
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Your instance URL, e.g. https://github.acme.com
 						</span>
 					)}

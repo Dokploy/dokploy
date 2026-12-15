@@ -211,7 +211,7 @@ export const AddCompose = ({
 							render={({ field }) => (
 								<FormItem>
 									<FormLabel>Type</FormLabel>
-									<div className="grid grid-cols-2 gap-1 rounded-lg border border-v2-line-2 p-1">
+									<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
 										{(
 											[
 												["docker-compose", "Docker Compose"],
@@ -224,8 +224,8 @@ export const AddCompose = ({
 												onClick={() => field.onChange(value)}
 												className={
 													field.value === value
-														? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-v2-text ring-1 ring-v2-border-strong"
-														: "h-8 rounded-md text-sm text-v2-muted hover:bg-foreground/5 hover:text-v2-text"
+														? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-foreground ring-1 ring-muted-foreground/30"
+														: "h-8 rounded-md text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
 												}
 											>
 												{label}
@@ -262,7 +262,7 @@ export const AddCompose = ({
 														value={server.serverId}
 													>
 														{server.name}
-														<span className="ml-2 text-xs text-v2-muted">
+														<span className="ml-2 text-xs text-muted-foreground">
 															{server.ipAddress}
 														</span>
 													</SelectItem>

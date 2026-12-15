@@ -102,7 +102,7 @@ export const SetupServer = ({
 					</p>
 				) : (
 					<div className="grid w-full gap-4">
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Connect as root, or as a user with passwordless sudo.
 						</p>
 
@@ -248,8 +248,8 @@ export const SetupServer = ({
 								</div>
 							</TabsContent>
 							<TabsContent value="deployments">
-								<div className="flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-10 text-center">
-									<p className="max-w-md text-sm text-v2-muted">
+								<div className="flex flex-col items-center gap-4 rounded-lg border border-border px-6 py-10 text-center">
+									<p className="max-w-md text-sm text-muted-foreground">
 										Runs the setup script on the server: installs Docker, joins
 										Swarm and starts Traefik. You can review or edit the script
 										first.

@@ -159,7 +159,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit"
 					disabled={isLoading}
 				>
@@ -252,7 +252,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 												value={field.value ?? ""}
 											/>
 										</FormControl>
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											When Gitea runs next to Dokploy, used for the OAuth token
 											exchange
 										</p>

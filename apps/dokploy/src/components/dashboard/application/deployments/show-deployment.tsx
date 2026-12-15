@@ -128,7 +128,7 @@ const STATUS_STYLES: Record<string, string> = {
 	done: "bg-emerald-500/10 text-emerald-500",
 	running: "bg-sky-500/10 text-sky-500",
 	error: "bg-red-500/10 text-red-500",
-	cancelled: "bg-v2-hover text-muted-foreground",
+	cancelled: "bg-accent text-muted-foreground",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -205,14 +205,14 @@ export const StackedLogsPanel = ({
 		<StackedPanel {...frame}>
 			<div className="flex items-center gap-2">
 				<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
-					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						ref={inputRef}
 						type="search"
 						placeholder="Filter logs"
 						value={filter}
 						onChange={(e) => setFilter(e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				<div className="flex items-center gap-1">
@@ -307,14 +307,14 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
 				closing
 					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-300 ease-out",
 				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
 			)}
 		>
-			<div className="flex items-center gap-3 border-b border-v2-line px-6 pt-5 pb-4">
+			<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
 				<span className="min-w-0 truncate text-lg font-medium" title={title}>
 					{title}
 				</span>

@@ -1,11 +1,11 @@
 import { cn } from "~/lib/utils";
 
 const DOT_COLOR: Record<string, string> = {
-	done: "bg-v2-faint",
-	running: "bg-v2-warn v2-pulse",
-	error: "bg-v2-err",
-	cancelled: "bg-v2-faint",
-	idle: "bg-v2-faint",
+	done: "bg-muted-foreground/70",
+	running: "bg-yellow-600 dark:bg-yellow-500 v2-pulse",
+	error: "bg-destructive",
+	cancelled: "bg-muted-foreground/70",
+	idle: "bg-muted-foreground/70",
 };
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -26,7 +26,7 @@ export const StatusDot = ({ status, className }: Props) => (
 		aria-hidden
 		className={cn(
 			"size-[7px] flex-none rounded-full",
-			DOT_COLOR[status ?? "idle"] ?? "bg-v2-faint",
+			DOT_COLOR[status ?? "idle"] ?? "bg-muted-foreground/70",
 			className,
 		)}
 	/>

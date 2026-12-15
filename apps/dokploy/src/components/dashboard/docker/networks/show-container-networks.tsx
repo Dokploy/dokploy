@@ -60,7 +60,7 @@ export const ShowContainerNetworks = ({ containerId, serverId }: Props) => {
 					<DialogTitle>Networks</DialogTitle>
 				</DialogHeader>
 				{entries.length === 0 ? (
-					<p className="py-6 text-center text-sm text-v2-muted">
+					<p className="py-6 text-center text-sm text-muted-foreground">
 						No networks for this container.
 					</p>
 				) : (
@@ -85,7 +85,7 @@ export const ShowContainerNetworks = ({ containerId, serverId }: Props) => {
 									status={
 										network.Aliases?.length ? (
 											<span
-												className="max-w-48 shrink-0 truncate text-xs text-v2-muted"
+												className="max-w-48 shrink-0 truncate text-xs text-muted-foreground"
 												title={network.Aliases.join(", ")}
 											>
 												{network.Aliases.join(", ")}

@@ -70,7 +70,7 @@ export const InfrastructureLayout = ({
 
 	if (isPending) {
 		return (
-			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-v2-muted">
+			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
 				Loading <Loader2 className="size-4 animate-spin" />
 			</div>
 		);
@@ -121,7 +121,7 @@ const SectionTabs = ({
 		<nav
 			ref={navRef}
 			aria-label="Server sections"
-			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-v2-line"
+			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
 		>
 			{sections.map((section) => (
 				<Link
@@ -130,9 +130,9 @@ const SectionTabs = ({
 					params={{ serverId: serverParam }}
 					aria-current={section === active ? "page" : undefined}
 					className={cn(
-						"flex h-11 flex-none items-center px-3 font-mono-v2 text-xs uppercase tracking-[0.08em] text-v2-muted transition-colors hover:text-v2-text",
+						"flex h-11 flex-none items-center px-3 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground",
 						section === active &&
-							"text-v2-text shadow-[inset_0_-1px_0_var(--v2-text)]",
+							"text-foreground shadow-[inset_0_-1px_0_var(--foreground)]",
 					)}
 				>
 					{SECTION_LABELS[section]}
@@ -143,13 +143,13 @@ const SectionTabs = ({
 };
 
 export const NoSectionAccess = () => (
-	<p className="text-sm text-v2-muted">
+	<p className="text-sm text-muted-foreground">
 		Your role has no access to this server.
 	</p>
 );
 
 export const NoInfrastructureAccess = () => (
-	<div className="flex flex-1 items-center justify-center p-8 text-sm text-v2-muted">
+	<div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
 		You don't have access to infrastructure in this organization.
 	</div>
 );
@@ -159,14 +159,14 @@ export const NoServers = () => {
 	return (
 		<div className="flex flex-1 items-center justify-center p-8">
 			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-				<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-v2-line bg-card shadow-sm">
-					<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-v2-line bg-card/60" />
-					<ServerIcon className="size-6 text-v2-muted" />
-					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-v2-faint" />
+				<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
+					<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
+					<ServerIcon className="size-6 text-muted-foreground" />
+					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<span className="text-base font-semibold">No servers yet</span>
-					<span className="text-[13px] leading-relaxed text-v2-muted">
+					<span className="text-[13px] leading-relaxed text-muted-foreground">
 						Connect a remote server to manage it from here.
 					</span>
 				</div>
@@ -179,7 +179,7 @@ export const NoServers = () => {
 					].map(({ icon: Icon, label }) => (
 						<span
 							key={label}
-							className="flex items-center gap-1.5 rounded-md border border-v2-line px-2 py-1 text-xs text-v2-muted"
+							className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
 						>
 							<Icon className="size-3.5" />
 							{label}

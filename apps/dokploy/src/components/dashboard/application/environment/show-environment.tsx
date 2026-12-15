@@ -170,7 +170,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 				/>
 
 				{showCreateEnvFileToggle && (
-					<div className="rounded-lg border border-v2-line-2">
+					<div className="rounded-lg border border-border">
 						<FormField
 							control={form.control}
 							name="createEnvFile"
@@ -178,7 +178,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 								<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
 									<div className="min-w-0">
 										<FormLabel>Create .env file</FormLabel>
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											Writes these variables next to the compose file on every
 											deploy. Turn off to keep the repository's own .env.
 										</p>

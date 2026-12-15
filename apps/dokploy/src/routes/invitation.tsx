@@ -178,7 +178,7 @@ function Invitation() {
 				isCloud && !userAlreadyExists ? (
 					<>
 						Have an account? <Link to="/">Sign in</Link>
-						<span className="text-v2-faint">·</span>
+						<span className="text-muted-foreground/70">·</span>
 						<Link to="/send-reset-password">Forgot password?</Link>
 					</>
 				) : undefined

@@ -75,7 +75,7 @@ export const UpdateServerButton = () => {
 			<button
 				type="button"
 				onClick={() => setIsOpen(true)}
-				className="flex h-[34px] items-center gap-2 rounded-md border border-v2-line-2 px-2.5 text-[13px] text-v2-muted transition-colors hover:bg-v2-hover hover:text-v2-text"
+				className="flex h-[34px] items-center gap-2 rounded-md border border-border px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 			>
 				<span className="relative flex size-2">
 					<span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />

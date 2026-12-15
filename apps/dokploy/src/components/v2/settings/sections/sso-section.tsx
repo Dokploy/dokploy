@@ -23,11 +23,11 @@ export function SsoSection() {
 					<div className="flex flex-col gap-3">
 						<div>
 							<p className="text-sm font-medium">Restrictions</p>
-							<p className="text-xs text-v2-muted">
+							<p className="text-xs text-muted-foreground">
 								Limit where services deploy and how members sign in.
 							</p>
 						</div>
-						<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+						<div className="divide-y divide-border rounded-lg border border-border">
 							<ToggleRemoteServersOnly />
 							<ToggleEnforceSSO />
 						</div>

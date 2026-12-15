@@ -54,7 +54,7 @@ export const RemoteServerActions = ({ server }: Props) => {
 						variant="outline"
 						size="icon"
 						aria-label="More server actions"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 					>
 						<MoreHorizontal className="size-4" />
 					</Button>

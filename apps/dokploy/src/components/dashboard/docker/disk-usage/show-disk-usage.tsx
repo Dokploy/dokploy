@@ -86,7 +86,7 @@ const StatCard = ({
 	isLoading: boolean;
 }) => (
 	<div className="flex min-w-0 flex-col gap-1">
-		<span className="text-xs text-v2-muted">{title}</span>
+		<span className="text-xs text-muted-foreground">{title}</span>
 		{isLoading ? (
 			<>
 				<Skeleton className="my-1 h-5 w-16" />
@@ -97,7 +97,7 @@ const StatCard = ({
 				<span className="text-lg font-medium tabular-nums">
 					{item?.size ?? "—"}
 				</span>
-				<span className="truncate text-xs text-v2-muted">
+				<span className="truncate text-xs text-muted-foreground">
 					{item?.totalCount ?? 0} total · {item?.active ?? 0} active ·{" "}
 					{item?.reclaimable ?? "—"} reclaimable
 				</span>
@@ -183,7 +183,9 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 				accessorKey: "type",
 				header: ({ column }) => <SortableHeader column={column} title="Type" />,
 				cell: ({ row }) => (
-					<span className="text-xs text-v2-muted">{row.original.type}</span>
+					<span className="text-xs text-muted-foreground">
+						{row.original.type}
+					</span>
 				),
 			},
 			{
@@ -204,7 +206,9 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 				accessorFn: (entry) => entry.sizeBytes,
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
 				cell: ({ row }) => (
-					<span className="text-xs text-v2-muted">{row.original.size}</span>
+					<span className="text-xs text-muted-foreground">
+						{row.original.size}
+					</span>
 				),
 			},
 			{
@@ -250,7 +254,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 							<span className="text-xs text-emerald-500">in use</span>
 						)}
 						{row.original.shared && (
-							<span className="text-xs text-v2-muted">shared</span>
+							<span className="text-xs text-muted-foreground">shared</span>
 						)}
 					</div>
 				),
@@ -276,7 +280,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 
 	return (
 		<div className="flex w-full flex-col gap-4">
-			<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 lg:grid-cols-4">
+			<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 lg:grid-cols-4">
 				{STAT_CARDS.map((stat) => (
 					<StatCard
 						key={stat.type}

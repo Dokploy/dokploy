@@ -74,7 +74,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-2">
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Needs an NVIDIA GPU with drivers, CUDA and the NVIDIA Container
 					Runtime installed.
 				</p>
@@ -106,13 +106,13 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 				</div>
 			</div>
 			{isChecking ? (
-				<div className="flex items-center justify-center gap-2 py-6 text-sm text-v2-muted">
+				<div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
 					<Loader2 className="size-4 animate-spin" />
 					Checking GPU status
 				</div>
 			) : (
 				<>
-					<div className="grid gap-2.5 rounded-lg border border-v2-line-2 p-4">
+					<div className="grid gap-2.5 rounded-lg border border-border p-4">
 						<span className="v2-label">Prerequisites</span>
 						<StatusRow
 							label="NVIDIA Driver"
@@ -155,7 +155,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 							}
 						/>
 					</div>
-					<div className="grid gap-2.5 rounded-lg border border-v2-line-2 p-4">
+					<div className="grid gap-2.5 rounded-lg border border-border p-4">
 						<span className="v2-label">Swarm GPU</span>
 						<StatusRow
 							label="Runtime Configuration"
@@ -215,7 +215,7 @@ export function StatusRow({
 						)}
 					</>
 				) : (
-					<span className="text-sm text-v2-muted">{value}</span>
+					<span className="text-sm text-muted-foreground">{value}</span>
 				)}
 			</div>
 		</div>

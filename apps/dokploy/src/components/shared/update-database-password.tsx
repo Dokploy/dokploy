@@ -95,7 +95,7 @@ export const UpdateDatabasePassword = ({
 				<Button
 					variant="ghost"
 					size="icon-xs"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label={`Change ${label.toLowerCase()}`}
 				>
 					<Pencil className="size-3.5" />

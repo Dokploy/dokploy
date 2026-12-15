@@ -222,7 +222,7 @@ export const AddInvitation = () => {
 								name="mode"
 								render={({ field }) => (
 									<FormItem>
-										<div className="inline-flex w-fit gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
+										<div className="inline-flex w-fit gap-0.5 rounded-lg border border-border p-0.5">
 											{(
 												[
 													["invitation", "Invitation link"],
@@ -236,8 +236,8 @@ export const AddInvitation = () => {
 													className={cn(
 														"flex h-7 items-center rounded-md px-3 text-sm transition-colors",
 														field.value === value
-															? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-															: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 													)}
 												>
 													{label}
@@ -352,7 +352,7 @@ export const AddInvitation = () => {
 										</FormItem>
 									)}
 								/>
-								<p className="text-xs text-v2-muted sm:col-span-2">
+								<p className="text-xs text-muted-foreground sm:col-span-2">
 									They can sign in with this password right away.
 								</p>
 							</div>

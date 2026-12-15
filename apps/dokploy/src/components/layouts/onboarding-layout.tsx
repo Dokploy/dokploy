@@ -47,10 +47,10 @@ export const OnboardingLayout = ({
 	const { config: whitelabeling } = useWhitelabelingPublic();
 
 	return (
-		<div className="relative flex min-h-svh w-full flex-col overflow-hidden bg-v2-bg text-v2-text">
+		<div className="relative flex min-h-svh w-full flex-col overflow-hidden bg-background text-foreground">
 			<AuthBackdrop />
 			<main className="relative flex flex-1 items-center justify-center px-4 py-10 sm:pb-[10vh]">
-				<div className="auth-card normal-nums w-full max-w-[400px] rounded-xl border border-v2-line-2 bg-v2-surface/85 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8">
+				<div className="auth-card normal-nums w-full max-w-[400px] rounded-xl border border-border bg-card/85 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8">
 					<div className="flex flex-col gap-6">
 						<div className="flex flex-col gap-4">
 							<Link to="/" className="self-start">
@@ -69,24 +69,26 @@ export const OnboardingLayout = ({
 								/>
 							</Link>
 							<div className="flex flex-col gap-1">
-								<h1 className="text-lg font-semibold tracking-[-0.01em] text-v2-text">
+								<h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
 									{title}
 								</h1>
 								{description && (
-									<p className="text-[13px] text-v2-muted">{description}</p>
+									<p className="text-[13px] text-muted-foreground">
+										{description}
+									</p>
 								)}
 							</div>
 						</div>
 						{children}
 						{footer && (
-							<div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-v2-muted [&_a]:text-v2-text [&_a]:hover:underline [&_button]:text-v2-text [&_button]:hover:underline">
+							<div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
 								{footer}
 							</div>
 						)}
 					</div>
 				</div>
 			</main>
-			<footer className="relative flex items-center justify-center gap-1 pb-5 text-v2-faint">
+			<footer className="relative flex items-center justify-center gap-1 pb-5 text-muted-foreground/70">
 				{SOCIAL_LINKS.map((link) => (
 					<a
 						key={link.label}
@@ -94,7 +96,7 @@ export const OnboardingLayout = ({
 						aria-label={link.label}
 						target="_blank"
 						rel="noreferrer"
-						className="flex size-8 items-center justify-center rounded-md transition-colors hover:bg-foreground/[0.06] hover:text-v2-muted"
+						className="flex size-8 items-center justify-center rounded-md transition-colors hover:bg-foreground/[0.06] hover:text-muted-foreground"
 					>
 						{link.icon}
 					</a>
@@ -109,9 +111,9 @@ export const AuthError = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const AuthDivider = () => (
-	<div className="flex items-center gap-3 text-xs text-v2-faint">
-		<div className="h-px flex-1 bg-v2-line-2" />
+	<div className="flex items-center gap-3 text-xs text-muted-foreground/70">
+		<div className="h-px flex-1 bg-border" />
 		or
-		<div className="h-px flex-1 bg-v2-line-2" />
+		<div className="h-px flex-1 bg-border" />
 	</div>
 );

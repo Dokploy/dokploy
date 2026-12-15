@@ -144,7 +144,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -204,7 +204,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									<div className="flex items-center justify-between gap-2">
 										<FormLabel>Private key</FormLabel>
 										{!sshKeyId && (
-											<div className="flex items-center gap-1 text-xs text-v2-muted">
+											<div className="flex items-center gap-1 text-xs text-muted-foreground">
 												Generate
 												{(["rsa", "ed25519"] as const).map((type) => (
 													<Button

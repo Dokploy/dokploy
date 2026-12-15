@@ -125,7 +125,7 @@ export const ShowBackups = ({
 			<CardContent>
 				{data?.length === 0 ? (
 					<div className="flex items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">
+						<p className="text-sm text-muted-foreground">
 							Backups need an S3 destination.
 						</p>
 						<Button asChild size="sm" variant="outline">
@@ -181,7 +181,7 @@ export const ShowBackups = ({
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Runs"
 												>
 													<ClipboardList className="size-3.5" />
@@ -191,7 +191,7 @@ export const ShowBackups = ({
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Run now"
 													isLoading={
 														isManualBackup &&
@@ -240,7 +240,7 @@ export const ShowBackups = ({
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted hover:text-red-500"
+														className="text-muted-foreground hover:text-red-500"
 														aria-label="Delete"
 														isLoading={isRemoving}
 													>

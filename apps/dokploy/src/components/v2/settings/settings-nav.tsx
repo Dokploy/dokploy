@@ -24,7 +24,7 @@ export function SettingsNav({
 	);
 
 	return (
-		<div className="max-w-full flex-[0_0_288px] border-v2-line border-r max-[760px]:basis-full max-[760px]:border-r-0 max-[760px]:border-b">
+		<div className="max-w-full flex-[0_0_288px] border-border border-r max-[760px]:basis-full max-[760px]:border-r-0 max-[760px]:border-b">
 			<button
 				type="button"
 				aria-expanded={open}
@@ -35,7 +35,7 @@ export function SettingsNav({
 				<span className="flex-1 text-left">{active?.label ?? "Settings"}</span>
 				<ChevronDown
 					className={cn(
-						"size-4 flex-none text-v2-muted transition-transform",
+						"size-4 flex-none text-muted-foreground transition-transform",
 						open && "rotate-180",
 					)}
 					aria-hidden
@@ -49,7 +49,10 @@ export function SettingsNav({
 				)}
 			>
 				<label className="v2-field flex h-9 flex-none items-center gap-2 border px-2.5">
-					<Search className="size-4 flex-none text-v2-faint" aria-hidden />
+					<Search
+						className="size-4 flex-none text-muted-foreground/70"
+						aria-hidden
+					/>
 					<span className="sr-only">Search settings</span>
 					<input
 						type="search"
@@ -65,18 +68,20 @@ export function SettingsNav({
 								params: { section: first.key },
 							});
 						}}
-						className="min-w-0 flex-1 appearance-none bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 appearance-none bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				{matches.length === 0 && (
-					<p className="px-2.5 text-xs text-v2-muted">No settings match.</p>
+					<p className="px-2.5 text-xs text-muted-foreground">
+						No settings match.
+					</p>
 				)}
 				{SETTINGS_GROUPS.map((group) => {
 					const items = matches.filter((section) => section.group === group);
 					if (items.length === 0) return null;
 					return (
 						<div key={group} className="flex flex-none flex-col gap-px">
-							<span className="v2-label px-2.5 pb-1.5 text-v2-faint">
+							<span className="v2-label px-2.5 pb-1.5 text-muted-foreground/70">
 								{group}
 							</span>
 							{items.map((section) => {
@@ -89,8 +94,8 @@ export function SettingsNav({
 										onClick={() => setOpen(false)}
 										aria-current={isActive ? "page" : undefined}
 										className={cn(
-											"flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm text-v2-muted transition-colors hover:bg-v2-row hover:text-v2-text",
-											isActive && "bg-v2-hover text-v2-text hover:bg-v2-hover",
+											"flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+											isActive && "bg-accent text-foreground hover:bg-accent",
 										)}
 									>
 										<section.icon className="size-4 flex-none" aria-hidden />

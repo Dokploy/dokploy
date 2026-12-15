@@ -190,7 +190,7 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 				<DialogHeader>
 					<DialogTitle>Add network</DialogTitle>
 				</DialogHeader>
-				<p className="-mt-2 text-xs text-v2-muted">
+				<p className="-mt-2 text-xs text-muted-foreground">
 					Networks can't be edited after creation.
 				</p>
 				<Form {...form}>
@@ -237,18 +237,18 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								)}
 							/>
 						</div>
-						<div className="grid grid-cols-1 divide-v2-line rounded-lg border border-v2-line-2 sm:grid-cols-2 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:sm:border-l">
+						<div className="grid grid-cols-1 divide-border rounded-lg border border-border sm:grid-cols-2 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:sm:border-l">
 							{toggleOptions.map((option) => (
 								<FormField
 									key={option.name}
 									control={form.control}
 									name={option.name}
 									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0 border-v2-line px-4 py-3">
+										<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0 border-border px-4 py-3">
 											<div className="min-w-0">
 												<FormLabel>{option.label}</FormLabel>
 												{option.description && (
-													<p className="text-xs text-v2-muted">
+													<p className="text-xs text-muted-foreground">
 														{option.description}
 													</p>
 												)}
@@ -264,15 +264,15 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								/>
 							))}
 						</div>
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									MTU, IPAM, subnets
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="space-y-4 border-t border-v2-line px-4 py-4">
+							<CollapsibleContent className="space-y-4 border-t border-border px-4 py-4">
 								<div className="grid gap-4 sm:grid-cols-2">
 									<FormField
 										control={form.control}

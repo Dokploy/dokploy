@@ -71,8 +71,8 @@ const Tile = ({
 		className={cn(
 			"flex flex-col gap-0.5 rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
 			selected
-				? "border-v2-line-2 bg-foreground/[0.06]"
-				: "border-v2-line hover:bg-foreground/[0.03]",
+				? "border-border bg-foreground/[0.06]"
+				: "border-border hover:bg-foreground/[0.03]",
 			className,
 		)}
 	>
@@ -96,8 +96,8 @@ const Chip = ({
 		className={cn(
 			"flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors",
 			selected
-				? "border-v2-line-2 bg-foreground/[0.06] text-v2-text"
-				: "border-v2-line text-v2-muted hover:bg-foreground/[0.03] hover:text-v2-text",
+				? "border-border bg-foreground/[0.06] text-foreground"
+				: "border-border text-muted-foreground hover:bg-foreground/[0.03] hover:text-foreground",
 		)}
 	>
 		{children}
@@ -215,7 +215,7 @@ export const PlanScreen = () => {
 		<button
 			type="button"
 			onClick={signOut}
-			className="w-fit text-xs text-v2-muted transition-colors hover:text-v2-text"
+			className="w-fit text-xs text-muted-foreground transition-colors hover:text-foreground"
 		>
 			Sign out
 		</button>
@@ -243,13 +243,13 @@ export const PlanScreen = () => {
 					disabled={!isOwner}
 					onSelect={() => setChoice("cloud")}
 				>
-					<span className="flex flex-wrap items-center gap-2 text-sm font-medium text-v2-text">
+					<span className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
 						Dokploy Cloud
 						<span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500">
 							Recommended
 						</span>
 					</span>
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						{isOwner
 							? cheapestCents !== null
 								? `Server included · from ${formatCents(cheapestCents)}/mo`
@@ -261,10 +261,10 @@ export const PlanScreen = () => {
 					selected={choice === "connect"}
 					onSelect={() => setChoice("connect")}
 				>
-					<span className="text-sm font-medium text-v2-text">
+					<span className="text-sm font-medium text-foreground">
 						Dokploy Connect
 					</span>
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						Your server · from ${calculatePriceHobby(1, false).toFixed(2)}/mo
 					</span>
 				</Tile>
@@ -286,14 +286,14 @@ export const PlanScreen = () => {
 									disabled={!!region && !region.plans.includes(plan.id)}
 									onSelect={() => setSize(plan.id)}
 								>
-									<span className="text-[13px] font-medium text-v2-text">
+									<span className="text-[13px] font-medium text-foreground">
 										{plan.name}
 									</span>
-									<span className="text-[13px] tabular-nums text-v2-text">
+									<span className="text-[13px] tabular-nums text-foreground">
 										{formatCents(plan.priceCents)}
-										<span className="text-xs text-v2-muted">/mo</span>
+										<span className="text-xs text-muted-foreground">/mo</span>
 									</span>
-									<span className="text-[11px] tabular-nums text-v2-muted">
+									<span className="text-[11px] tabular-nums text-muted-foreground">
 										{plan.cpus} vCPU · {plan.memoryGb} GB RAM
 									</span>
 								</Tile>
@@ -324,7 +324,7 @@ export const PlanScreen = () => {
 								<button
 									type="button"
 									onClick={() => setShowAllRegions(!showAllRegions)}
-									className="h-7 px-1.5 text-xs text-v2-muted transition-colors hover:text-v2-text"
+									className="h-7 px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
 								>
 									{showAllRegions ? "Less" : "More"}
 								</button>
@@ -373,19 +373,19 @@ export const PlanScreen = () => {
 							return (
 								<div
 									key={plan.tier}
-									className="flex items-center justify-between gap-3 rounded-lg border border-v2-line px-3.5 py-3"
+									className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-3"
 								>
 									<div className="flex min-w-0 flex-col gap-0.5">
-										<span className="text-sm font-medium text-v2-text">
+										<span className="text-sm font-medium text-foreground">
 											{plan.name}
 										</span>
-										<span className="text-[13px] tabular-nums text-v2-text">
+										<span className="text-[13px] tabular-nums text-foreground">
 											${price.toFixed(2)}
-											<span className="text-xs text-v2-muted">
+											<span className="text-xs text-muted-foreground">
 												{isAnnual ? "/yr" : "/mo"}
 											</span>
 										</span>
-										<span className="text-xs text-v2-muted">
+										<span className="text-xs text-muted-foreground">
 											{plan.description}
 										</span>
 									</div>
@@ -404,13 +404,13 @@ export const PlanScreen = () => {
 				</div>
 			)}
 
-			<p className="text-xs text-v2-muted">
+			<p className="text-xs text-muted-foreground">
 				Need SSO or an SLA?{" "}
 				<a
 					href="https://dokploy.com/contact"
 					target="_blank"
 					rel="noreferrer"
-					className="text-v2-text underline-offset-4 hover:underline"
+					className="text-foreground underline-offset-4 hover:underline"
 				>
 					Contact sales
 				</a>

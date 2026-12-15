@@ -58,14 +58,14 @@ export const MetricChart = ({
 	) satisfies ChartConfig;
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border border-v2-line-2 p-4">
+		<div className="flex flex-col gap-3 rounded-lg border border-border p-4">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<p className="text-xs text-v2-muted">{title}</p>
+					<p className="text-xs text-muted-foreground">{title}</p>
 					<p className="mt-0.5 truncate text-lg font-medium tabular-nums">
 						{value}
 						{detail && (
-							<span className="ml-1.5 text-xs font-normal text-v2-muted">
+							<span className="ml-1.5 text-xs font-normal text-muted-foreground">
 								{detail}
 							</span>
 						)}
@@ -76,7 +76,7 @@ export const MetricChart = ({
 						{series.map((s) => (
 							<span
 								key={s.key}
-								className="flex items-center gap-1.5 text-xs text-v2-muted"
+								className="flex items-center gap-1.5 text-xs text-muted-foreground"
 							>
 								<span
 									className="size-2 rounded-sm"
@@ -111,7 +111,7 @@ export const MetricChart = ({
 					<CartesianGrid
 						vertical={false}
 						strokeDasharray="3 3"
-						stroke="var(--v2-line)"
+						stroke="var(--border)"
 					/>
 					<XAxis
 						dataKey="timestamp"
@@ -137,11 +137,11 @@ export const MetricChart = ({
 						}
 					/>
 					<Tooltip
-						cursor={{ stroke: "var(--v2-muted)", strokeWidth: 1 }}
+						cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
 						content={({ active, payload, label }) =>
 							active && payload?.length ? (
-								<div className="rounded-md border border-v2-line-2 bg-v2-surface px-2.5 py-2 text-xs shadow-md">
-									<p className="mb-1 text-v2-muted">
+								<div className="rounded-md border border-border bg-card px-2.5 py-2 text-xs shadow-md">
+									<p className="mb-1 text-muted-foreground">
 										{formatTimestamp(label as number)}
 									</p>
 									{series.map((s) => (
@@ -150,7 +150,7 @@ export const MetricChart = ({
 												className="size-2 rounded-sm"
 												style={{ background: s.color }}
 											/>
-											<span className="text-v2-muted">{s.label}</span>
+											<span className="text-muted-foreground">{s.label}</span>
 											<span className="ml-auto pl-3 font-medium tabular-nums">
 												{format(Number(payload[0]?.payload?.[s.key] ?? 0))}
 											</span>
@@ -171,7 +171,7 @@ export const MetricChart = ({
 							stroke={s.color}
 							strokeWidth={1.5}
 							dot={false}
-							activeDot={{ r: 3, strokeWidth: 2, stroke: "var(--v2-surface)" }}
+							activeDot={{ r: 3, strokeWidth: 2, stroke: "var(--card)" }}
 						/>
 					))}
 				</AreaChart>

@@ -54,9 +54,9 @@ function OwnershipTransfer() {
 				</Button>
 			) : (
 				<>
-					<div className="flex flex-col gap-2 text-sm text-v2-muted">
+					<div className="flex flex-col gap-2 text-sm text-muted-foreground">
 						<div>
-							<span className="break-words font-medium text-v2-text">
+							<span className="break-words font-medium text-foreground">
 								{transfer.fromUser.email}
 							</span>{" "}
 							wants to make you the owner of this Dokploy instance

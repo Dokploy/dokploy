@@ -131,7 +131,9 @@ export const RelocateServiceDialog = ({
 									>
 										{project.name} / {env.name}
 										{env.environmentId === service.environmentId && (
-											<span className="text-v2-faint">(current)</span>
+											<span className="text-muted-foreground/70">
+												(current)
+											</span>
 										)}
 									</SelectItem>
 								)),

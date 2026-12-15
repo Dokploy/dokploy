@@ -136,7 +136,7 @@ function IdentityHero() {
 	};
 
 	return (
-		<div className="mb-2 rounded-lg border border-v2-line-2">
+		<div className="mb-2 rounded-lg border border-border">
 			<div className="flex items-center gap-4 px-4 py-4">
 				<Popover>
 					<PopoverTrigger asChild>
@@ -144,7 +144,7 @@ function IdentityHero() {
 							type="button"
 							aria-label="Change avatar"
 							disabled={isPending}
-							className="group relative size-12 shrink-0 rounded-full ring-1 ring-v2-line-2 transition hover:ring-v2-muted"
+							className="group relative size-12 shrink-0 rounded-full ring-1 ring-border transition hover:ring-muted-foreground"
 						>
 							<UserAvatar
 								image={user.image}
@@ -157,7 +157,7 @@ function IdentityHero() {
 						</button>
 					</PopoverTrigger>
 					<PopoverContent align="start" className="w-[352px] p-4">
-						<p className="mb-3 text-[13px] text-v2-muted">
+						<p className="mb-3 text-[13px] text-muted-foreground">
 							Pick an avatar, upload an image or choose a color.
 						</p>
 						<AvatarPicker
@@ -173,7 +173,7 @@ function IdentityHero() {
 					<span className="truncate font-medium text-sm">
 						{name || "Unnamed"}
 					</span>
-					<span className="truncate text-xs text-v2-muted">
+					<span className="truncate text-xs text-muted-foreground">
 						{user.email}
 						{data.createdAt &&
 							` · member since ${format(new Date(data.createdAt), "MMM yyyy")}`}
@@ -183,7 +183,7 @@ function IdentityHero() {
 					<StatusPill tone={user.twoFactorEnabled ? "success" : "muted"}>
 						2FA {user.twoFactorEnabled ? "on" : "off"}
 					</StatusPill>
-					<span className="inline-flex h-6 items-center rounded-md border border-v2-line-2 px-2 text-xs capitalize text-v2-text-2">
+					<span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs capitalize text-foreground/85">
 						{data.role}
 					</span>
 				</div>
@@ -370,7 +370,7 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 	const twoFactor = !!data?.user.twoFactorEnabled;
 
 	return (
-		<div className={cn(panel, "divide-y divide-v2-line")}>
+		<div className={cn(panel, "divide-y divide-border")}>
 			<Row
 				title="Two-factor authentication"
 				description="Require a code from an authenticator app when you sign in."
@@ -423,11 +423,11 @@ function ApiKeysPanel() {
 	return (
 		<div className={panel}>
 			{keys.length === 0 ? (
-				<p className="m-0 px-4 py-6 text-center text-sm text-v2-muted">
+				<p className="m-0 px-4 py-6 text-center text-sm text-muted-foreground">
 					No API keys yet.
 				</p>
 			) : (
-				<ul className="divide-y divide-v2-line">
+				<ul className="divide-y divide-border">
 					{keys.map((key) => (
 						<li
 							key={key.id}
@@ -437,12 +437,12 @@ function ApiKeysPanel() {
 								<span className="flex items-center gap-2 font-medium text-sm">
 									<span className="truncate">{key.name}</span>
 									{key.prefix && (
-										<span className="font-mono text-xs font-normal text-v2-faint">
+										<span className="font-mono text-xs font-normal text-muted-foreground/70">
 											{key.prefix}…
 										</span>
 									)}
 								</span>
-								<span className="text-xs text-v2-muted">
+								<span className="text-xs text-muted-foreground">
 									Created {formatDistanceToNow(new Date(key.createdAt))} ago
 									{key.expiresAt &&
 										` · expires in ${formatDistanceToNow(new Date(key.expiresAt))}`}
@@ -469,7 +469,7 @@ function ApiKeysPanel() {
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									className="text-v2-muted hover:text-red-500"
+									className="text-muted-foreground hover:text-red-500"
 									aria-label="Delete"
 									disabled={isPending}
 								>
@@ -480,11 +480,11 @@ function ApiKeysPanel() {
 					))}
 				</ul>
 			)}
-			<div className="flex items-center justify-between gap-4 border-v2-line border-t px-4 py-2.5">
+			<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
 				<Link
 					to="/swagger"
 					target="_blank"
-					className="text-xs text-v2-faint transition-colors hover:text-v2-text"
+					className="text-xs text-muted-foreground/70 transition-colors hover:text-foreground"
 				>
 					API reference ↗
 				</Link>
@@ -494,7 +494,7 @@ function ApiKeysPanel() {
 	);
 }
 
-const panel = "overflow-hidden rounded-lg border border-v2-line-2";
+const panel = "overflow-hidden rounded-lg border border-border";
 
 function Block({
 	title,
@@ -506,10 +506,10 @@ function Block({
 	children: ReactNode;
 }) {
 	return (
-		<section className="grid gap-3 border-v2-line border-b py-6 last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8">
+		<section className="grid gap-3 border-border border-b py-6 last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8">
 			<div className="flex flex-col gap-1">
 				<h3 className="m-0 font-medium text-sm">{title}</h3>
-				<p className="m-0 text-xs text-v2-muted leading-normal">
+				<p className="m-0 text-xs text-muted-foreground leading-normal">
 					{description}
 				</p>
 			</div>
@@ -526,8 +526,8 @@ function PanelFooter({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex items-center justify-between gap-4 border-v2-line border-t px-4 py-2.5">
-			<span className="text-xs text-v2-faint">{hint}</span>
+		<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
+			<span className="text-xs text-muted-foreground/70">{hint}</span>
 			{children}
 		</div>
 	);
@@ -551,7 +551,7 @@ function Row({
 					<span className="font-medium text-sm">{title}</span>
 					{status}
 				</div>
-				<span className="text-xs text-v2-muted">{description}</span>
+				<span className="text-xs text-muted-foreground">{description}</span>
 			</div>
 			<div className="shrink-0">{children}</div>
 		</div>

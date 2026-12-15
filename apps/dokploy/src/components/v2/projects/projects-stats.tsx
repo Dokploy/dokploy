@@ -22,7 +22,7 @@ export const ProjectsStats = ({ rows }: Props) => {
 		servers?.filter((s) => s.serverStatus === "active").length ?? 0;
 
 	return (
-		<div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-px border border-v2-line-2 bg-v2-line rounded-lg overflow-hidden">
+		<div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-px border border-border bg-border rounded-lg overflow-hidden">
 			<Stat
 				label="Services"
 				value={services.length}
@@ -50,7 +50,9 @@ export const ProjectsStats = ({ rows }: Props) => {
 					value={
 						<>
 							{activeServers}
-							<span className="text-sm text-v2-faint">/{servers.length}</span>
+							<span className="text-sm text-muted-foreground/70">
+								/{servers.length}
+							</span>
 						</>
 					}
 					hint={
@@ -74,14 +76,14 @@ interface StatProps {
 }
 
 const Stat = ({ label, value, hint, status }: StatProps) => (
-	<div className="flex min-w-0 flex-col gap-1 bg-v2-surface px-4 py-3">
+	<div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
 		<span className="v2-label">{label}</span>
 		<div className="flex min-w-0 items-baseline gap-2">
 			<span className="flex items-center gap-1.5 text-lg leading-none font-medium tabular-nums">
 				{status && <StatusDot status={status} />}
 				{value}
 			</span>
-			<span className="truncate text-xs text-v2-faint">{hint}</span>
+			<span className="truncate text-xs text-muted-foreground/70">{hint}</span>
 		</div>
 	</div>
 );

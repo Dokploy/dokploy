@@ -150,10 +150,10 @@ export const SourceSummary = ({
 	children?: ReactNode;
 }) => (
 	<div className="flex items-center gap-3 rounded-lg border px-4 py-3">
-		<span className="text-v2-muted">{icon}</span>
+		<span className="text-muted-foreground">{icon}</span>
 		<div className="flex min-w-0 flex-1 items-baseline gap-2">
 			<span className="shrink-0 text-sm font-medium">{label}</span>
-			<span className="truncate text-sm text-v2-muted">{detail}</span>
+			<span className="truncate text-sm text-muted-foreground">{detail}</span>
 		</div>
 		{children}
 		{onChange && (
@@ -173,7 +173,7 @@ export const SourceKindTabs = <T extends string>({
 	options: { value: T; label: string; icon: ReactNode }[];
 	onChange: (value: T) => void;
 }) => (
-	<div className="inline-flex w-fit max-w-full gap-0.5 rounded-lg border border-v2-line-2 p-0.5">
+	<div className="inline-flex w-fit max-w-full gap-0.5 rounded-lg border border-border p-0.5">
 		{options.map((o) => (
 			<button
 				key={o.value}
@@ -182,8 +182,8 @@ export const SourceKindTabs = <T extends string>({
 				className={cn(
 					"flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors max-sm:px-2.5 max-sm:[&_svg]:hidden",
 					value === o.value
-						? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-						: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+						? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+						: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 				)}
 			>
 				{o.icon}
@@ -221,7 +221,7 @@ export const RepoProviderSelect = ({
 		<Link
 			to="/settings/$section"
 			params={{ section: "git-providers" }}
-			className="text-sm text-v2-muted hover:text-foreground"
+			className="text-sm text-muted-foreground hover:text-foreground"
 		>
 			Connect a provider
 		</Link>

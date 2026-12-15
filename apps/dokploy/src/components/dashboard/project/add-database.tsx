@@ -412,7 +412,7 @@ export const AddDatabase = ({
 												<Label
 													key={key}
 													htmlFor={`db-${key}`}
-													className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-v2-line-2 px-3 text-sm font-medium transition-colors hover:bg-v2-hover has-data-[state=checked]:border-v2-border-strong has-data-[state=checked]:bg-v2-row"
+													className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-accent has-data-[state=checked]:border-muted-foreground/30 has-data-[state=checked]:bg-muted"
 												>
 													<RadioGroupItem
 														value={key}
@@ -555,15 +555,15 @@ export const AddDatabase = ({
 							)}
 						</div>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									Credentials, image, description
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4 sm:grid-cols-2">
+							<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
 								{type !== "redis" && (
 									<FormField
 										control={form.control}

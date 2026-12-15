@@ -85,9 +85,14 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 					}}
 				>
 					<div className="grid gap-2 text-sm">
-						<label htmlFor="delete-service-name" className="text-v2-muted">
+						<label
+							htmlFor="delete-service-name"
+							className="text-muted-foreground"
+						>
 							Type{" "}
-							<span className="font-medium text-v2-text">{service.name}</span>{" "}
+							<span className="font-medium text-foreground">
+								{service.name}
+							</span>{" "}
 							to confirm
 						</label>
 						<Input
@@ -101,7 +106,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 					{service.type === "compose" && (
 						<label
 							htmlFor="delete-service-volumes"
-							className="flex items-center gap-2 text-sm text-v2-muted"
+							className="flex items-center gap-2 text-sm text-muted-foreground"
 						>
 							<Checkbox
 								id="delete-service-volumes"

@@ -89,18 +89,18 @@ export const AddGitlabProviderForm = ({ onClose }: { onClose: () => void }) => {
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-				<p className="text-xs leading-relaxed text-v2-muted">
+				<p className="text-xs leading-relaxed text-muted-foreground">
 					Create an application in{" "}
 					<a
 						href={`${gitlabUrl}/-/profile/applications`}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="underline underline-offset-2 hover:text-v2-text"
+						className="underline underline-offset-2 hover:text-foreground"
 					>
 						GitLab settings
 					</a>{" "}
 					with redirect URI{" "}
-					<code className="break-all text-v2-text">{webhookUrl}</code> and
+					<code className="break-all text-foreground">{webhookUrl}</code> and
 					scopes api, read_user, read_repository.
 				</p>
 				<div className="grid gap-4 sm:grid-cols-2">
@@ -168,7 +168,7 @@ export const AddGitlabProviderForm = ({ onClose }: { onClose: () => void }) => {
 								<FormControl>
 									<Input placeholder="my-org, my-other-org" {...field} />
 								</FormControl>
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									Comma-separated group slugs for organization access
 								</p>
 								<FormMessage />
@@ -188,7 +188,7 @@ export const AddGitlabProviderForm = ({ onClose }: { onClose: () => void }) => {
 										value={field.value ?? ""}
 									/>
 								</FormControl>
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									When GitLab runs next to Dokploy, used for the OAuth token
 									exchange
 								</p>

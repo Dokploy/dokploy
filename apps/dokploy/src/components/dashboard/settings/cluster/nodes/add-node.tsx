@@ -45,7 +45,7 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 						{kind === "worker" ? "Add worker" : "Add manager"}
 					</DialogTitle>
 				</DialogHeader>
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					{kind === "worker"
 						? "Workers run your services. "
 						: "Managers keep the cluster state and can also run services. "}
@@ -54,7 +54,7 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 						href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-v2-text underline-offset-2 hover:underline"
+						className="text-foreground underline-offset-2 hover:underline"
 					>
 						How swarm nodes work
 					</a>
@@ -63,7 +63,7 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 					<p className="v2-error">{error.message}</p>
 				) : isPending ? (
 					<div className="flex justify-center py-6">
-						<Loader2 className="size-5 animate-spin text-v2-muted" />
+						<Loader2 className="size-5 animate-spin text-muted-foreground" />
 					</div>
 				) : (
 					<div className="flex flex-col gap-4">
@@ -91,14 +91,14 @@ const CommandStep = ({
 }) => (
 	<div className="flex flex-col gap-1.5">
 		<span className="text-sm">{label}</span>
-		<div className="flex items-start gap-2 rounded-lg border border-v2-line-2 bg-v2-surface-2 px-3 py-2">
-			<code className="min-w-0 flex-1 break-all font-mono-v2 text-xs">
+		<div className="flex items-start gap-2 rounded-lg border border-border bg-background px-3 py-2">
+			<code className="min-w-0 flex-1 break-all font-sans text-xs">
 				{command}
 			</code>
 			<button
 				type="button"
 				aria-label="Copy command"
-				className="text-v2-muted transition-colors hover:text-v2-text"
+				className="text-muted-foreground transition-colors hover:text-foreground"
 				onClick={() => {
 					copy(command);
 					toast.success("Copied to clipboard");

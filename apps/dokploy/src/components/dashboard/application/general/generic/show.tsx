@@ -83,7 +83,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 
 	if (isLoading || !application) {
 		return (
-			<div className="flex min-h-24 items-center justify-center gap-2 text-sm text-v2-muted">
+			<div className="flex min-h-24 items-center justify-center gap-2 text-sm text-muted-foreground">
 				<Loader2 className="size-4 animate-spin" />
 				Loading source...
 			</div>
@@ -121,7 +121,9 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 	}
 
 	if (!canEdit) {
-		return <p className="text-sm text-v2-muted">No source configured.</p>;
+		return (
+			<p className="text-sm text-muted-foreground">No source configured.</p>
+		);
 	}
 
 	return (
@@ -132,7 +134,7 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 					<button
 						type="button"
 						onClick={() => setEditing(false)}
-						className="text-sm text-v2-muted hover:text-foreground"
+						className="text-sm text-muted-foreground hover:text-foreground"
 					>
 						Cancel
 					</button>

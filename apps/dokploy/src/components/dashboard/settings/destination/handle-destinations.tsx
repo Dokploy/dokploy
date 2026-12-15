@@ -285,7 +285,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -351,7 +351,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 							)}
 						</div>
 
-						<div className="rounded-lg border border-v2-line-2 divide-y divide-v2-line">
+						<div className="rounded-lg border border-border divide-y divide-border">
 							<FormField
 								control={form.control}
 								name="encryptionEnabled"
@@ -414,17 +414,17 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 						</div>
 
 						<Collapsible
-							className="rounded-lg border border-v2-line-2"
+							className="rounded-lg border border-border"
 							defaultOpen={fields.length > 0}
 						>
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									rclone flags
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="grid gap-2 border-t border-v2-line px-4 py-4">
+							<CollapsibleContent className="grid gap-2 border-t border-border px-4 py-4">
 								<div className="flex items-center justify-between">
 									<FormLabel>Additional flags</FormLabel>
 									<Button
@@ -438,7 +438,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 									</Button>
 								</div>
 								{fields.length === 0 && (
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Extra rclone flags, like --s3-sign-accept-encoding=false.
 									</p>
 								)}
@@ -460,7 +460,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 														type="button"
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted hover:text-red-500"
+														className="text-muted-foreground hover:text-red-500"
 														aria-label="Remove flag"
 														onClick={() => remove(index)}
 													>

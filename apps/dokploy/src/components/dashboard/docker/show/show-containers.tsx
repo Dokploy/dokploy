@@ -251,7 +251,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 													<TableRow>
 														<TableCell
 															colSpan={columns.length}
-															className="h-24 text-center text-v2-muted"
+															className="h-24 text-center text-muted-foreground"
 														>
 															No containers match these filters.
 														</TableCell>

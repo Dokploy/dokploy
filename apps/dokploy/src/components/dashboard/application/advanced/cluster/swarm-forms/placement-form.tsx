@@ -212,7 +212,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={addConstraint}
 						>
 							<Plus />
@@ -230,7 +230,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove constraint"
 								onClick={() => removeConstraint(index)}
 							>
@@ -247,7 +247,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={addPreference}
 						>
 							<Plus />
@@ -265,7 +265,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove preference"
 								onClick={() => removePreference(index)}
 							>
@@ -301,7 +301,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={addPlatform}
 						>
 							<Plus />
@@ -326,7 +326,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove platform"
 								onClick={() => removePlatform(index)}
 							>

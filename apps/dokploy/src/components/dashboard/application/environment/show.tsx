@@ -169,7 +169,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 							editorClassName="h-40"
 							readOnly={!canWrite}
 						/>
-						<div className="rounded-lg border border-v2-line-2">
+						<div className="rounded-lg border border-border">
 							<FormField
 								control={form.control}
 								name="createEnvFile"
@@ -177,7 +177,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 									<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
 										<div className="min-w-0">
 											<FormLabel>Create .env file</FormLabel>
-											<p className="text-xs text-v2-muted">
+											<p className="text-xs text-muted-foreground">
 												Writes the variables next to the Dockerfile during the
 												build.
 											</p>
@@ -216,10 +216,10 @@ export const EnvSaveBar = ({
 	isPending: boolean;
 	onCancel: () => void;
 }) => (
-	<div className="sticky -bottom-6 z-10 -mx-1 -mb-6 flex items-center justify-end gap-2 border-t border-v2-line bg-v2-surface-2 px-1 pt-3 pb-6">
+	<div className="sticky -bottom-6 z-10 -mx-1 -mb-6 flex items-center justify-end gap-2 border-t border-border bg-background px-1 pt-3 pb-6">
 		{hasChanges && (
 			<>
-				<span className="mr-auto flex items-center gap-2 text-xs text-v2-muted">
+				<span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
 					<span className="size-1.5 rounded-full bg-amber-500" />
 					Unsaved changes
 				</span>

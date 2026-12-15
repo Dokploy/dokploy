@@ -200,7 +200,7 @@ export const ForwardAuthServers = () => {
 		<div className="flex flex-col gap-3">
 			<div className="min-w-0">
 				<p className="text-sm font-medium">Application authentication</p>
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Put apps behind an OIDC login. Deploy the auth proxy on each server
 					that needs it.
 				</p>
@@ -260,7 +260,7 @@ export const ForwardAuthServers = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Remove proxy"
 													isLoading={isRemoving}
 												>
@@ -315,7 +315,7 @@ export const ForwardAuthServers = () => {
 											type="button"
 											variant="ghost"
 											size="icon"
-											className="shrink-0 text-v2-muted"
+											className="shrink-0 text-muted-foreground"
 											isLoading={isGenerating}
 											title="Generate sslip.io domain"
 											aria-label="Generate sslip.io domain"
@@ -384,7 +384,7 @@ export const ForwardAuthServers = () => {
 														<span className="font-medium">
 															{provider.providerId}
 														</span>
-														<span className="text-xs text-v2-muted">
+														<span className="text-xs text-muted-foreground">
 															{provider.issuer}
 														</span>
 													</div>
@@ -413,7 +413,7 @@ export const ForwardAuthServers = () => {
 											type="button"
 											variant="ghost"
 											size="icon"
-											className="shrink-0 text-v2-muted"
+											className="shrink-0 text-muted-foreground"
 											aria-label="Copy callback URL"
 											onClick={() => {
 												navigator.clipboard.writeText(
@@ -425,7 +425,7 @@ export const ForwardAuthServers = () => {
 											<Copy className="size-3.5" />
 										</Button>
 									</div>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Register it once in your IdP.
 									</p>
 								</div>

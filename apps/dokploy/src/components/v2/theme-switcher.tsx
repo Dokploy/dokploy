@@ -14,7 +14,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
 	return (
 		<div
 			className={cn(
-				"inline-flex items-center gap-0.5 rounded-full border border-v2-border p-0.5",
+				"inline-flex items-center gap-0.5 rounded-full border border-input p-0.5",
 				className,
 			)}
 		>
@@ -27,8 +27,8 @@ export function ThemeSwitcher({ className }: { className?: string }) {
 					title={label}
 					onClick={() => setTheme(value)}
 					className={cn(
-						"flex size-7 items-center justify-center rounded-full text-v2-muted transition-colors hover:text-v2-text",
-						theme === value && "bg-v2-hover text-v2-text",
+						"flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
+						theme === value && "bg-accent text-foreground",
 					)}
 				>
 					<Icon className="size-3.5" />

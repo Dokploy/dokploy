@@ -235,7 +235,7 @@ export function RegisterSamlDialog({
 												placeholder="okta-saml"
 												{...field}
 												readOnly={isEdit}
-												className={isEdit ? "text-v2-muted" : undefined}
+												className={isEdit ? "text-muted-foreground" : undefined}
 											/>
 										</FormControl>
 										<FormMessage />
@@ -273,9 +273,9 @@ export function RegisterSamlDialog({
 							)}
 						/>
 						{baseURL && (
-							<p className="-mt-1 truncate text-xs text-v2-muted">
+							<p className="-mt-1 truncate text-xs text-muted-foreground">
 								Callback URL{" "}
-								<span className="font-mono text-v2-text">
+								<span className="font-mono text-foreground">
 									{baseURL}/api/auth/sso/saml2/callback/
 									{watchedProviderId?.trim() || "..."}
 								</span>
@@ -319,7 +319,7 @@ export function RegisterSamlDialog({
 									{domainsMessage ? (
 										<p className="text-sm text-red-400">{domainsMessage}</p>
 									) : (
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											Members with these email domains sign in with this
 											provider. Separate with commas.
 										</p>
@@ -328,15 +328,15 @@ export function RegisterSamlDialog({
 							)}
 						/>
 
-						<Collapsible className="rounded-lg border border-v2-line-2">
+						<Collapsible className="rounded-lg border border-border">
 							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
-								<span className="ml-auto text-xs font-normal text-v2-muted">
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
 									IdP metadata XML
 								</span>
 							</CollapsibleTrigger>
-							<CollapsibleContent className="border-t border-v2-line">
+							<CollapsibleContent className="border-t border-border">
 								<div className="grid gap-2 px-4 py-4">
 									<FormField
 										control={form.control}
@@ -352,7 +352,7 @@ export function RegisterSamlDialog({
 														{...field}
 													/>
 												</FormControl>
-												<p className="text-xs text-v2-muted">
+												<p className="text-xs text-muted-foreground">
 													Overrides issuer, SSO URL and certificate when set.
 												</p>
 												<FormMessage />

@@ -87,7 +87,7 @@ const InfoItem = ({
 	icon: ReactNode;
 	children: ReactNode;
 }) => (
-	<span className="flex items-center gap-1.5 text-xs text-v2-muted [&_svg]:size-3.5">
+	<span className="flex items-center gap-1.5 text-xs text-muted-foreground [&_svg]:size-3.5">
 		{icon}
 		{children}
 	</span>
@@ -193,7 +193,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 			series.push({
 				key: OTHER_KEY,
 				label: `Other (${rest.length})`,
-				color: "var(--v2-muted)",
+				color: "var(--muted-foreground)",
 			});
 		}
 		const data = rows.map((row) => {
@@ -215,13 +215,13 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 
 	if (!latest?.timestamp && !last) {
 		return (
-			<div className="flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-14 text-center">
+			<div className="flex flex-col items-center gap-4 rounded-lg border border-border px-6 py-14 text-center">
 				<div className="flex size-12 items-center justify-center rounded-full bg-red-500/10">
 					<ServerCrash className="size-6 text-red-500" />
 				</div>
 				<div className="max-w-md space-y-1">
 					<p className="font-semibold">The agent hasn't reported yet</p>
-					<p className="text-sm text-v2-muted">
+					<p className="text-sm text-muted-foreground">
 						The server may be offline, or the monitoring agent isn't running on
 						it. Redeploy the agent once the server is reachable.
 					</p>
@@ -324,7 +324,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 					</div>
 				</div>
 				{last && (
-					<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3 xl:grid-cols-6">
+					<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 md:grid-cols-3 xl:grid-cols-6">
 						<Stat
 							label="CPU"
 							value={formatPercent(last.cpu)}
@@ -484,7 +484,7 @@ const MonitoringSkeleton = ({ className }: { className?: string }) => (
 				<Skeleton key={w} className="h-3" style={{ width: `${w * 4}px` }} />
 			))}
 		</div>
-		<div className="grid grid-cols-2 gap-6 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3 lg:grid-cols-6">
+		<div className="grid grid-cols-2 gap-6 rounded-lg border border-border p-4 md:grid-cols-3 lg:grid-cols-6">
 			{Array.from({ length: 6 }, (_, i) => (
 				<div key={i} className="flex flex-col gap-2">
 					<Skeleton className="h-2.5 w-14" />
@@ -497,7 +497,7 @@ const MonitoringSkeleton = ({ className }: { className?: string }) => (
 			{Array.from({ length: 4 }, (_, i) => (
 				<div
 					key={i}
-					className="flex h-[236px] flex-col gap-4 rounded-lg border border-v2-line-2 p-4"
+					className="flex h-[236px] flex-col gap-4 rounded-lg border border-border p-4"
 				>
 					<Skeleton className="h-3.5 w-20" />
 					<Skeleton className="w-full flex-1 bg-foreground/[0.04]" />

@@ -92,7 +92,7 @@ export const EditGithubProvider = ({ githubId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit"
 				>
 					<Pencil className="size-3.5" />
@@ -137,7 +137,7 @@ export const EditGithubProvider = ({ githubId }: Props) => {
 								)}
 							/>
 						</div>
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							GitHub URL: {github?.githubUrl ?? "-"} (fixed when the app was
 							created)
 						</p>

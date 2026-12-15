@@ -93,7 +93,7 @@ export const UpdateMariadb = ({ mariadbId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="size-8 text-v2-muted"
+					className="size-8 text-muted-foreground"
 					aria-label="Edit database"
 				>
 					<PenBoxIcon className="size-3.5" />

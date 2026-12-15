@@ -107,10 +107,10 @@ export const AuthBackdrop = () => (
 		aria-hidden
 		className="pointer-events-none absolute inset-0 overflow-hidden"
 	>
-		<div className="absolute inset-x-0 top-0 hidden h-[520px] dark:block bg-[radial-gradient(ellipse_50%_60%_at_50%_0%,color-mix(in_srgb,var(--v2-text)_7%,transparent),transparent)]" />
+		<div className="absolute inset-x-0 top-0 hidden h-[520px] dark:block bg-[radial-gradient(ellipse_50%_60%_at_50%_0%,color-mix(in_srgb,var(--foreground)_7%,transparent),transparent)]" />
 		<div className="absolute inset-0 [perspective:1400px]">
 			<div className="absolute inset-[-5%_-8%_-15%] origin-[50%_60%] [transform:rotateX(40deg)] mask-[radial-gradient(ellipse_60%_60%_at_50%_50%,black_30%,transparent_85%)]">
-				<div className="absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--v2-text)_7%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_srgb,var(--v2-text)_7%,transparent)_1px,transparent_1px)] bg-size-[56px_56px]" />
+				<div className="absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--foreground)_7%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_srgb,var(--foreground)_7%,transparent)_1px,transparent_1px)] bg-size-[56px_56px]" />
 				<svg
 					viewBox="0 0 1440 900"
 					preserveAspectRatio="xMidYMid slice"
@@ -126,7 +126,7 @@ export const AuthBackdrop = () => (
 								className="auth-edge"
 								style={{ animationDelay: `${300 + i * 120}ms` }}
 								fill="none"
-								stroke="var(--v2-border-strong)"
+								stroke="color-mix(in srgb, var(--muted-foreground) 30%, transparent)"
 								strokeWidth={1.25}
 							/>
 						))}
@@ -134,7 +134,7 @@ export const AuthBackdrop = () => (
 							<circle
 								key={`packet-${from}-${to}`}
 								r={2.5}
-								fill="var(--v2-text)"
+								fill="var(--foreground)"
 								opacity={0}
 							>
 								<animateMotion
@@ -162,17 +162,17 @@ export const AuthBackdrop = () => (
 								height={NODE_HEIGHT}
 							>
 								<div
-									className="auth-node flex size-full items-center gap-2.5 rounded-lg border border-v2-line-2 bg-v2-bg px-3"
+									className="auth-node flex size-full items-center gap-2.5 rounded-lg border border-border bg-background px-3"
 									style={{ animationDelay: `${150 + i * 90}ms` }}
 								>
-									<span className="flex size-6 flex-none items-center justify-center rounded-md border border-v2-line-2 text-v2-muted">
+									<span className="flex size-6 flex-none items-center justify-center rounded-md border border-border text-muted-foreground">
 										<node.icon className="size-3.5" />
 									</span>
 									<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-										<span className="truncate font-mono-v2 text-xs text-v2-text">
+										<span className="truncate font-sans text-xs text-foreground">
 											{node.name}
 										</span>
-										<span className="truncate text-[11px] text-v2-faint">
+										<span className="truncate text-[11px] text-muted-foreground/70">
 											{node.kind}
 										</span>
 									</span>
@@ -183,6 +183,6 @@ export const AuthBackdrop = () => (
 				</svg>
 			</div>
 		</div>
-		<div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,var(--v2-bg),transparent)]" />
+		<div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,var(--background),transparent)]" />
 	</div>
 );

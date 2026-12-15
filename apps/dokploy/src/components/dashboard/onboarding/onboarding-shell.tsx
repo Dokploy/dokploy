@@ -24,7 +24,7 @@ export const OnboardingShell = ({
 	wide,
 	children,
 }: Props) => (
-	<div className="fixed inset-0 z-50 bg-v2-bg text-v2-text">
+	<div className="fixed inset-0 z-50 bg-background text-foreground">
 		<div className="absolute inset-0 overflow-hidden">
 			<AuthBackdrop />
 		</div>
@@ -32,7 +32,7 @@ export const OnboardingShell = ({
 			<main className="flex min-h-full items-start justify-center px-4 py-10 sm:items-center sm:py-16">
 				<div
 					className={cn(
-						"auth-card normal-nums flex w-full flex-col gap-6 rounded-xl border border-v2-line-2 bg-v2-surface/90 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8",
+						"auth-card normal-nums flex w-full flex-col gap-6 rounded-xl border border-border bg-card/90 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8",
 						wide ? "max-w-[760px]" : "max-w-[560px]",
 					)}
 				>
@@ -40,14 +40,14 @@ export const OnboardingShell = ({
 						<div className="flex items-center justify-between gap-4">
 							<Logo className="size-7" />
 							<div className="flex items-center gap-3 text-xs">
-								<span className="text-v2-faint tabular-nums">
+								<span className="text-muted-foreground/70 tabular-nums">
 									{currentIndex + 1}/{steps.length}
 								</span>
 								{onSkip && (
 									<button
 										type="button"
 										onClick={onSkip}
-										className="rounded-md border border-v2-line-2 px-2 py-1 text-v2-muted transition-colors hover:bg-foreground/[0.05] hover:text-v2-text"
+										className="rounded-md border border-border px-2 py-1 text-muted-foreground transition-colors hover:bg-foreground/[0.05] hover:text-foreground"
 									>
 										Skip
 									</button>
@@ -77,8 +77,8 @@ export const OnboardingShell = ({
 											<span
 												className={cn(
 													"h-1 w-full rounded-full transition-colors",
-													reached ? "bg-v2-text" : "bg-v2-line-2",
-													canGoBack && "hover:bg-v2-muted",
+													reached ? "bg-foreground" : "bg-border",
+													canGoBack && "hover:bg-muted-foreground",
 												)}
 											/>
 										</button>

@@ -124,7 +124,7 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 							control={form.control}
 							name="rollbackActive"
 							render={({ field }) => (
-								<div className="rounded-lg border border-v2-line-2">
+								<div className="rounded-lg border border-border">
 									<SwitchRow
 										title="Enable rollbacks"
 										description="Keep each deployed image to roll back to it later."
@@ -176,7 +176,7 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 												to store rollback images.
 											</p>
 										) : (
-											<p className="text-xs text-v2-muted">
+											<p className="text-xs text-muted-foreground">
 												Rollback images are pushed here and use storage.
 											</p>
 										)}

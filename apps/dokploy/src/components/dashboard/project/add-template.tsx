@@ -198,18 +198,18 @@ export const AddTemplate = ({
 				</DialogTrigger>
 			)}
 			<DialogContent className="flex h-[85vh] flex-col gap-0 p-0 sm:max-w-5xl">
-				<DialogHeader className="gap-3 border-b border-v2-line px-5 pt-5 pb-4">
+				<DialogHeader className="gap-3 border-b border-border px-5 pt-5 pb-4">
 					<DialogTitle className="flex items-baseline gap-2">
 						Templates
 						{data && (
-							<span className="text-xs font-normal text-v2-muted">
+							<span className="text-xs font-normal text-muted-foreground">
 								{data.length}
 							</span>
 						)}
 					</DialogTitle>
 					<div className="flex items-center gap-2 pr-6">
 						<div className="relative flex-1">
-							<SearchIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-v2-muted" />
+							<SearchIcon className="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
 							<Input
 								autoFocus
 								placeholder="Search templates"
@@ -230,7 +230,7 @@ export const AddTemplate = ({
 							aria-pressed={showBookmarksOnly}
 							className={cn(
 								"shrink-0",
-								showBookmarksOnly && "border-v2-border-strong bg-v2-row",
+								showBookmarksOnly && "border-muted-foreground/30 bg-muted",
 							)}
 							onClick={() => setShowBookmarksOnly(!showBookmarksOnly)}
 						>
@@ -258,7 +258,7 @@ export const AddTemplate = ({
 							))}
 							<button
 								type="button"
-								className="text-xs text-v2-muted hover:text-v2-text"
+								className="text-xs text-muted-foreground hover:text-foreground"
 								onClick={() => setSelectedTags([])}
 							>
 								Clear
@@ -274,14 +274,14 @@ export const AddTemplate = ({
 						</AlertBlock>
 					)}
 					{isLoadingTemplates ? (
-						<div className="flex h-full items-center justify-center gap-2 text-sm text-v2-muted">
+						<div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
 							<Loader2 className="size-4 animate-spin" />
 							Loading templates
 						</div>
 					) : templates.length === 0 ? (
 						<div className="flex h-full flex-col items-center justify-center gap-1 text-center">
 							<p className="text-sm font-medium">No templates found</p>
-							<p className="text-xs text-v2-muted">
+							<p className="text-xs text-muted-foreground">
 								{showBookmarksOnly
 									? "Bookmark templates to find them here."
 									: "Try another search or tag."}
@@ -346,9 +346,9 @@ const TemplateCard = memo(
 			<button
 				type="button"
 				onClick={() => onSelect(template)}
-				className="flex h-full w-full items-start gap-3 rounded-lg border border-v2-line-2 p-3 text-left transition-colors hover:border-v2-border-strong hover:bg-v2-hover"
+				className="flex h-full w-full items-start gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/30 hover:bg-accent"
 			>
-				<span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-v2-line bg-v2-surface">
+				<span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card">
 					<img
 						src={logo}
 						alt=""
@@ -362,11 +362,11 @@ const TemplateCard = memo(
 						<span className="truncate text-sm font-medium">
 							{template.name}
 						</span>
-						<span className="shrink-0 font-mono text-[11px] text-v2-muted">
+						<span className="shrink-0 font-mono text-[11px] text-muted-foreground">
 							{template.version}
 						</span>
 					</span>
-					<span className="mt-0.5 line-clamp-2 text-xs text-v2-muted">
+					<span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
 						{template.description}
 					</span>
 				</span>
@@ -376,7 +376,7 @@ const TemplateCard = memo(
 				aria-label={bookmarked ? "Remove bookmark" : "Bookmark"}
 				onClick={() => onToggleBookmark(template.id)}
 				className={cn(
-					"absolute top-2.5 right-2.5 rounded p-1 text-v2-muted transition-opacity hover:text-v2-text",
+					"absolute top-2.5 right-2.5 rounded p-1 text-muted-foreground transition-opacity hover:text-foreground",
 					bookmarked
 						? "opacity-100"
 						: "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100",
@@ -408,7 +408,7 @@ const TagFilter = ({
 				<ListFilter className="size-4" />
 				Tags
 				{selected.length > 0 && (
-					<span className="rounded bg-v2-row px-1.5 text-xs">
+					<span className="rounded bg-muted px-1.5 text-xs">
 						{selected.length}
 					</span>
 				)}
@@ -463,7 +463,7 @@ const SourceSettings = ({
 					variant="outline"
 					size="icon"
 					aria-label="Template source"
-					className={cn("shrink-0", value && "border-v2-border-strong")}
+					className={cn("shrink-0", value && "border-muted-foreground/30")}
 				>
 					<Settings2 className="size-4" />
 				</Button>
@@ -562,17 +562,19 @@ const DeployTemplateDialog = ({
 				{template && (
 					<>
 						<DialogHeader className="flex-row items-center gap-3 space-y-0">
-							<span className="flex size-11 shrink-0 items-center justify-center rounded-md border border-v2-line bg-v2-surface">
+							<span className="flex size-11 shrink-0 items-center justify-center rounded-md border border-border bg-card">
 								<img src={logo} alt="" className="size-7 object-contain" />
 							</span>
 							<div className="min-w-0">
 								<DialogTitle className="truncate">{template.name}</DialogTitle>
-								<p className="font-mono text-xs text-v2-muted">
+								<p className="font-mono text-xs text-muted-foreground">
 									{template.version}
 								</p>
 							</div>
 						</DialogHeader>
-						<p className="text-sm text-v2-muted">{template.description}</p>
+						<p className="text-sm text-muted-foreground">
+							{template.description}
+						</p>
 						{template.tags.length > 0 && (
 							<div className="flex flex-wrap gap-1.5">
 								{template.tags.map((tag) => (
@@ -590,7 +592,7 @@ const DeployTemplateDialog = ({
 										href={href}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="flex items-center gap-1.5 text-xs text-v2-muted hover:text-v2-text"
+										className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
 									>
 										<Icon className="size-3.5" />
 										{label}

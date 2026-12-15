@@ -44,7 +44,7 @@ export const TagManager = () => {
 						title={
 							<>
 								<span
-									className="size-2 shrink-0 rounded-full bg-v2-muted"
+									className="size-2 shrink-0 rounded-full bg-muted-foreground"
 									style={tag.color ? { backgroundColor: tag.color } : undefined}
 								/>
 								<span className="truncate">{tag.name}</span>
@@ -52,7 +52,7 @@ export const TagManager = () => {
 						}
 						status={
 							tag.color && (
-								<span className="font-mono text-xs text-v2-faint">
+								<span className="font-mono text-xs text-muted-foreground/70">
 									{tag.color}
 								</span>
 							)
@@ -79,7 +79,7 @@ export const TagManager = () => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted hover:text-red-500"
+											className="text-muted-foreground hover:text-red-500"
 											aria-label="Delete"
 											isLoading={isRemoving}
 										>

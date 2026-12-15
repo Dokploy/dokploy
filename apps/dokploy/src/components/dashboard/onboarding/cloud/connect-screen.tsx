@@ -249,9 +249,9 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 
 			{!serverId && (
 				<div className="flex flex-col gap-2">
-					<div className="overflow-hidden rounded-lg border border-v2-line bg-v2-bg">
-						<div className="flex items-center justify-between border-b border-v2-line px-3 py-1.5">
-							<span className="text-xs text-v2-faint">Terminal</span>
+					<div className="overflow-hidden rounded-lg border border-border bg-background">
+						<div className="flex items-center justify-between border-b border-border px-3 py-1.5">
+							<span className="text-xs text-muted-foreground/70">Terminal</span>
 							<button
 								type="button"
 								disabled={!command}
@@ -260,7 +260,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									setCopied(true);
 									trackOnboarding("connect_command_copied");
 								}}
-								className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-v2-muted transition-colors hover:bg-foreground/[0.06] hover:text-v2-text disabled:opacity-50"
+								className="flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
 							>
 								{copied ? (
 									<CheckIcon className="size-3" />
@@ -270,14 +270,14 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								{copied ? "Copied" : "Copy"}
 							</button>
 						</div>
-						<code className="block overflow-x-auto whitespace-nowrap px-3 py-3 font-mono-v2 text-[13px]">
-							<span className="select-none text-v2-faint">$ </span>
+						<code className="block overflow-x-auto whitespace-nowrap px-3 py-3 font-sans text-[13px]">
+							<span className="select-none text-muted-foreground/70">$ </span>
 							{command ? (
 								<span key="command" translate="no">
 									{command}
 								</span>
 							) : (
-								<span key="placeholder" className="text-v2-muted">
+								<span key="placeholder" className="text-muted-foreground">
 									{generateFailed
 										? "No command yet"
 										: "Generating your command…"}
@@ -298,37 +298,39 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							</Button>
 						</div>
 					) : (
-						<span className="text-xs text-v2-faint">Expires in 1 hour.</span>
+						<span className="text-xs text-muted-foreground/70">
+							Expires in 1 hour.
+						</span>
 					)}
 				</div>
 			)}
 
 			{isWaiting && !failure && (
 				<div
-					className="flex items-center gap-2.5 rounded-lg border border-v2-line px-3.5 py-3 text-[13px]"
+					className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 text-[13px]"
 					aria-live="polite"
 				>
 					<span className="relative flex size-2 shrink-0">
 						<span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400/60" />
 						<span className="relative inline-flex size-2 rounded-full bg-amber-400" />
 					</span>
-					<span className="text-v2-text">Waiting for your server…</span>
+					<span className="text-foreground">Waiting for your server…</span>
 				</div>
 			)}
 
 			{showSteps && (
 				<div
-					className="flex flex-col overflow-hidden rounded-lg border border-v2-line"
+					className="flex flex-col overflow-hidden rounded-lg border border-border"
 					aria-live="polite"
 				>
-					<div className="flex items-center gap-2 border-b border-v2-line px-3.5 py-2.5">
+					<div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
 						<span
 							className={cn(
 								"size-2 shrink-0 rounded-full",
 								failure ? "bg-red-500" : "animate-pulse bg-amber-400",
 							)}
 						/>
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							{failure
 								? "Setup stopped"
 								: isInstalling
@@ -346,7 +348,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									key={label}
 									className={cn(
 										"flex items-center gap-2.5 text-[13px]",
-										!done && !active && !bad && "text-v2-faint",
+										!done && !active && !bad && "text-muted-foreground/70",
 									)}
 								>
 									{bad ? (
@@ -354,13 +356,15 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									) : done ? (
 										<CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
 									) : active ? (
-										<Loader2 className="size-4 shrink-0 animate-spin text-v2-muted" />
+										<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
 									) : (
-										<CircleIcon className="size-4 shrink-0 text-v2-line-2" />
+										<CircleIcon className="size-4 shrink-0 text-border" />
 									)}
 									<span>{label}</span>
 									{active && index === SETUP_STEP && (
-										<span className="text-xs text-v2-faint">~3 min</span>
+										<span className="text-xs text-muted-foreground/70">
+											~3 min
+										</span>
 									)}
 								</li>
 							);
@@ -370,7 +374,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 						<pre
 							ref={logRef}
 							aria-label="Setup log"
-							className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-v2-line bg-v2-bg px-3.5 py-3 font-mono-v2 text-[11px] leading-relaxed text-v2-muted"
+							className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-border bg-background px-3.5 py-3 font-sans text-[11px] leading-relaxed text-muted-foreground"
 						>
 							{setupLog}
 						</pre>
@@ -378,14 +382,16 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					{failure && (
 						<div
 							role="alert"
-							className="flex flex-col gap-2 border-t border-v2-line bg-red-500/[0.06] px-3.5 py-3"
+							className="flex flex-col gap-2 border-t border-border bg-red-500/[0.06] px-3.5 py-3"
 						>
 							<span className="text-[13px] font-medium">{failure.title}</span>
-							<span className="text-xs text-v2-muted">{failure.body}</span>
+							<span className="text-xs text-muted-foreground">
+								{failure.body}
+							</span>
 							<ol className="flex flex-col gap-1.5 text-[13px]">
 								{failure.fix.map((step, index) => (
 									<li key={step} className="flex gap-2.5">
-										<span className="w-4 shrink-0 text-xs text-v2-faint tabular-nums">
+										<span className="w-4 shrink-0 text-xs text-muted-foreground/70 tabular-nums">
 											{index + 1}.
 										</span>
 										{step}
@@ -401,7 +407,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									I fixed it, check again
 								</Button>
 							) : (
-								<span className="text-xs text-v2-faint">
+								<span className="text-xs text-muted-foreground/70">
 									This page updates when the command runs again. We've emailed
 									you these steps too.
 								</span>

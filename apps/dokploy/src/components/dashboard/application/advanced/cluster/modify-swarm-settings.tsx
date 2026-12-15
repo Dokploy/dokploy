@@ -110,7 +110,7 @@ export const AddSwarmSettings = ({ id, type, values }: Props) => {
 
 	return (
 		<>
-			<div className="overflow-hidden rounded-lg border border-v2-line-2">
+			<div className="overflow-hidden rounded-lg border border-border">
 				{menuItems.map((item) => {
 					const value = values?.[item.field];
 					const isSet =
@@ -125,22 +125,24 @@ export const AddSwarmSettings = ({ id, type, values }: Props) => {
 								setActiveMenu(item.id);
 								setOpen(true);
 							}}
-							className="flex w-full items-center gap-3 border-b border-v2-line px-4 py-2.5 text-left last:border-b-0 hover:bg-foreground/5"
+							className="flex w-full items-center gap-3 border-b border-border px-4 py-2.5 text-left last:border-b-0 hover:bg-foreground/5"
 						>
 							<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 								<span className="text-sm">{item.label}</span>
-								<span className="truncate text-xs text-v2-muted">
+								<span className="truncate text-xs text-muted-foreground">
 									{item.description}
 								</span>
 							</div>
 							<span
 								className={
-									isSet ? "text-xs text-v2-text" : "text-xs text-v2-faint"
+									isSet
+										? "text-xs text-foreground"
+										: "text-xs text-muted-foreground/70"
 								}
 							>
 								{isSet ? "Custom" : "Default"}
 							</span>
-							<ChevronRight className="size-3.5 shrink-0 text-v2-muted" />
+							<ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
 						</button>
 					);
 				})}

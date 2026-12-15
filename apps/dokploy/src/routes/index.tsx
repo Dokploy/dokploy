@@ -360,7 +360,7 @@ function Home() {
 
 	const forgotPasswordContent = (
 		<div className="flex flex-col gap-4">
-			<p className="whitespace-pre-line text-sm text-v2-muted">
+			<p className="whitespace-pre-line text-sm text-muted-foreground">
 				{whitelabeling?.passwordResetGuide ||
 					"To reset your password, please contact your administrator. They will help you regain access to your account."}
 			</p>
@@ -409,7 +409,7 @@ function Home() {
 				IS_CLOUD ? (
 					<>
 						No account? <Link to="/register">Create one</Link>
-						<span className="text-v2-faint">·</span>
+						<span className="text-muted-foreground/70">·</span>
 						{forgotPasswordLink}
 					</>
 				) : (
@@ -474,7 +474,7 @@ function Home() {
 										<div
 											key={slot}
 											data-active={slot === Math.min(twoFactorCursor, 5)}
-											className="relative size-10 border-y border-r border-v2-border bg-v2-bg first:rounded-l-lg first:border-l last:rounded-r-lg group-focus-within:data-[active=true]:z-10 group-focus-within:data-[active=true]:border-v2-muted group-focus-within:data-[active=true]:ring-3 group-focus-within:data-[active=true]:ring-foreground/10"
+											className="relative size-10 border-y border-r border-input bg-background first:rounded-l-lg first:border-l last:rounded-r-lg group-focus-within:data-[active=true]:z-10 group-focus-within:data-[active=true]:border-muted-foreground group-focus-within:data-[active=true]:ring-3 group-focus-within:data-[active=true]:ring-foreground/10"
 										/>
 									))}
 								</div>
@@ -482,7 +482,7 @@ function Home() {
 							<button
 								type="button"
 								onClick={() => setIsBackupCodeModalOpen(true)}
-								className="self-start text-[13px] text-v2-muted hover:text-v2-text"
+								className="self-start text-[13px] text-muted-foreground hover:text-foreground"
 							>
 								Use a backup code instead
 							</button>
@@ -531,7 +531,7 @@ function Home() {
 										className="font-mono"
 										autoFocus
 									/>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										One of the codes you saved when you set up 2FA.
 									</p>
 								</div>

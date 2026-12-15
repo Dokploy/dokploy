@@ -12,8 +12,8 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 	cancelled: "Cancelled",
 };
 
-const TH = "v2-label border-b border-v2-line px-[18px] py-3 font-normal";
-const TD = "border-b border-v2-hover px-[18px] py-[13px]";
+const TH = "v2-label border-b border-border px-[18px] py-3 font-normal";
+const TD = "border-b border-accent px-[18px] py-[13px]";
 
 const formatDuration = (start: string | null, end: string | null) => {
 	if (!start) return "—";
@@ -40,7 +40,7 @@ export const DeploymentsTable = ({
 	deployments: Deployment[];
 	empty?: string;
 }) => (
-	<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
+	<div className="overflow-x-auto border border-border bg-card rounded-lg">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -56,7 +56,7 @@ export const DeploymentsTable = ({
 					<tr>
 						<td
 							colSpan={5}
-							className="px-[18px] py-8 text-center text-v2-muted"
+							className="px-[18px] py-8 text-center text-muted-foreground"
 						>
 							{empty}
 						</td>
@@ -71,7 +71,7 @@ export const DeploymentsTable = ({
 					return (
 						<tr
 							key={deployment.deploymentId}
-							className="transition-colors hover:bg-v2-row"
+							className="transition-colors hover:bg-muted"
 						>
 							<td className={`${TD} whitespace-nowrap`}>
 								{project ? (
@@ -91,10 +91,13 @@ export const DeploymentsTable = ({
 									<span className="font-semibold">{service?.name}</span>
 								)}
 								{project && (
-									<span className="text-v2-faint"> · {project.name}</span>
+									<span className="text-muted-foreground/70">
+										{" "}
+										· {project.name}
+									</span>
 								)}
 							</td>
-							<td className={`${TD} max-w-[420px] truncate text-v2-text-2`}>
+							<td className={`${TD} max-w-[420px] truncate text-foreground/85`}>
 								{deployment.title}
 							</td>
 							<td className={TD}>
@@ -103,11 +106,11 @@ export const DeploymentsTable = ({
 									{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
 								</span>
 							</td>
-							<td className={`${TD} font-mono-v2 text-xs text-v2-muted`}>
+							<td className={`${TD} font-sans text-xs text-muted-foreground`}>
 								{formatDuration(deployment.startedAt, deployment.finishedAt)}
 							</td>
 							<td
-								className={`${TD} text-right font-mono-v2 text-xs text-v2-muted`}
+								className={`${TD} text-right font-sans text-xs text-muted-foreground`}
 							>
 								{formatDistanceToNow(new Date(deployment.createdAt), {
 									addSuffix: true,
@@ -143,7 +146,7 @@ export const RecentDeployments = () => {
 					Recent deployments
 				</h2>
 				<span className="flex-1" />
-				<Link to="/deployments" className="v2-label hover:text-v2-text">
+				<Link to="/deployments" className="v2-label hover:text-foreground">
 					View all →
 				</Link>
 			</div>

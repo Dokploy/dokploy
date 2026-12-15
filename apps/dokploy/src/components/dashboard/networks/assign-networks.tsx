@@ -121,12 +121,12 @@ export const AssignNetworks = ({ id, type }: Props) => {
 				</div>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<div className="flex items-center justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3">
+				<div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
 					<div className="flex min-w-0 flex-col gap-0.5">
 						<span className="text-sm font-medium">
 							Detach from dokploy-network
 						</span>
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Only reachable through the networks below.
 						</span>
 					</div>

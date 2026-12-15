@@ -355,7 +355,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 							<>
 								<div className="flex flex-wrap items-center gap-2">
 									<label className="v2-field flex h-9 min-w-52 flex-1 items-center gap-2.5 border px-3">
-										<Search className="size-3.5 shrink-0 text-v2-faint" />
+										<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 										<input
 											type="search"
 											placeholder="Search records"
@@ -364,7 +364,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 												setSearch(e.target.value);
 												resetToFirstPage();
 											}}
-											className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+											className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 										/>
 									</label>
 									<Select

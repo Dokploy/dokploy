@@ -31,19 +31,19 @@ export const ShowPorts = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
 				{data?.ports.length === 0 ? (
-					<p className="text-sm text-v2-muted">No ports yet.</p>
+					<p className="text-sm text-muted-foreground">No ports yet.</p>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-v2-line-2">
+					<div className="overflow-hidden rounded-lg border border-border">
 						{data?.ports.map((port) => (
 							<div
 								key={port.portId}
-								className="flex items-center gap-3 border-b border-v2-line px-4 py-3 last:border-b-0"
+								className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
 							>
 								<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 									<span className="font-mono text-sm">
 										{port.publishedPort} → {port.targetPort}
 									</span>
-									<span className="truncate text-xs text-v2-muted">
+									<span className="truncate text-xs text-muted-foreground">
 										{port.protocol.toUpperCase()} ·{" "}
 										{port.publishMode === "host" ? "Host" : "Ingress"}
 									</span>
@@ -73,7 +73,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted hover:text-red-500"
+											className="text-muted-foreground hover:text-red-500"
 											aria-label="Delete port"
 											isLoading={isRemoving}
 										>

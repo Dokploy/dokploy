@@ -93,7 +93,7 @@ function ConnectionView({
 		<Button
 			variant="ghost"
 			size="icon-sm"
-			className="text-v2-muted"
+			className="text-muted-foreground"
 			aria-label={revealed ? "Hide secrets" : "Show secrets"}
 			onClick={() => setRevealed((v) => !v)}
 		>
@@ -126,7 +126,7 @@ function ConnectionView({
 			<Card>
 				<CardHeader className="flex flex-row items-center justify-between gap-4">
 					<CardTitle>Public access</CardTitle>
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						{isExposed ? "Exposed to the internet" : "Not exposed"}
 					</span>
 				</CardHeader>
@@ -135,9 +135,9 @@ function ConnectionView({
 						{ports.map((p) => (
 							<div
 								key={p.key}
-								className="flex h-8 items-center overflow-hidden rounded-md border border-v2-line-2 bg-v2-surface text-sm focus-within:border-v2-border-strong"
+								className="flex h-8 items-center overflow-hidden rounded-md border border-border bg-card text-sm focus-within:border-muted-foreground/30"
 							>
-								<span className="border-r border-v2-line-2 px-2.5 text-xs text-v2-muted">
+								<span className="border-r border-border px-2.5 text-xs text-muted-foreground">
 									{p.label}
 								</span>
 								<Input
@@ -195,13 +195,13 @@ function FieldList({
 	show: (field: Field) => string;
 }) {
 	return (
-		<div className="overflow-hidden rounded-lg border border-v2-line-2">
+		<div className="overflow-hidden rounded-lg border border-border">
 			{fields.map((field) => (
 				<div
 					key={field.label}
-					className="grid grid-cols-[80px_minmax(0,1fr)_auto] items-center gap-3 border-b border-v2-line px-3 py-2.5 last:border-b-0 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:px-4"
+					className="grid grid-cols-[80px_minmax(0,1fr)_auto] items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 sm:grid-cols-[120px_minmax(0,1fr)_auto] sm:px-4"
 				>
-					<span className="text-xs text-v2-muted">{field.label}</span>
+					<span className="text-xs text-muted-foreground">{field.label}</span>
 					<span className="truncate font-mono text-[13px]">{show(field)}</span>
 					<div className="flex items-center gap-0.5">
 						{field.action}
@@ -209,7 +209,7 @@ function FieldList({
 							<Button
 								variant="ghost"
 								size="icon-xs"
-								className="text-v2-muted"
+								className="text-muted-foreground"
 								aria-label={`Copy ${field.label.toLowerCase()}`}
 								onClick={() => {
 									copy(field.value);

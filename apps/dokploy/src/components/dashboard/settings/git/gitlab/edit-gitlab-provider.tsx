@@ -106,7 +106,7 @@ export const EditGitlabProvider = ({ gitlabId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit"
 				>
 					<Pencil className="size-3.5" />
@@ -162,7 +162,7 @@ export const EditGitlabProvider = ({ gitlabId }: Props) => {
 										<FormControl>
 											<Input placeholder="my-org, my-other-org" {...field} />
 										</FormControl>
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											Comma-separated group slugs for organization access
 										</p>
 										<FormMessage />
@@ -182,7 +182,7 @@ export const EditGitlabProvider = ({ gitlabId }: Props) => {
 												value={field.value ?? ""}
 											/>
 										</FormControl>
-										<p className="text-xs text-v2-muted">
+										<p className="text-xs text-muted-foreground">
 											When GitLab runs next to Dokploy, used for the OAuth token
 											exchange
 										</p>

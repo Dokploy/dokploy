@@ -75,7 +75,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent>
 				{!data?.isPreviewDeploymentsActive ? (
-					<p className="text-sm text-v2-muted">
+					<p className="text-sm text-muted-foreground">
 						Deploy every pull request to its own URL.
 					</p>
 				) : isLoadingPreviewDeployments ? (
@@ -104,7 +104,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 											rel="noopener"
 											className="flex min-w-0 items-center gap-1.5 hover:underline"
 										>
-											<span className="shrink-0 font-normal text-v2-muted">
+											<span className="shrink-0 font-normal text-muted-foreground">
 												#{deployment.pullRequestNumber}
 											</span>
 											<span className="truncate">
@@ -145,7 +145,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted"
+														className="text-muted-foreground"
 														aria-label="Logs"
 													>
 														<FileText className="size-3.5" />
@@ -160,7 +160,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Deployments"
 												>
 													<ClipboardList className="size-3.5" />
@@ -190,7 +190,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted"
+														className="text-muted-foreground"
 														aria-label="Rebuild"
 														disabled={deployment.previewStatus === "running"}
 													>
@@ -206,7 +206,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted"
+														className="text-muted-foreground"
 														aria-label="Edit domain"
 													>
 														<Pencil className="size-3.5" />
@@ -227,7 +227,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted hover:text-red-500"
+														className="text-muted-foreground hover:text-red-500"
 														aria-label="Delete"
 														isLoading={isPending}
 													>

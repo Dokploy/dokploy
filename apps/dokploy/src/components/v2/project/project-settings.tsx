@@ -114,7 +114,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				</h1>
 			</div>
 			<form
-				className="flex flex-col gap-4 border border-v2-border bg-v2-surface p-6 max-sm:p-4 rounded-lg"
+				className="flex flex-col gap-4 border border-input bg-card p-6 max-sm:p-4 rounded-lg"
 				onSubmit={async (e) => {
 					e.preventDefault();
 					await update
@@ -127,7 +127,10 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				}}
 			>
 				<div className="flex flex-col gap-2">
-					<Label htmlFor="project-name" className="text-[13px] text-v2-muted">
+					<Label
+						htmlFor="project-name"
+						className="text-[13px] text-muted-foreground"
+					>
 						Name
 					</Label>
 					<Input
@@ -139,7 +142,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				<div className="flex flex-col gap-2">
 					<Label
 						htmlFor="project-description"
-						className="text-[13px] text-v2-muted"
+						className="text-[13px] text-muted-foreground"
 					>
 						Description
 					</Label>
@@ -181,7 +184,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 								<>
 									<span className="truncate">{environment.name}</span>
 									{environment.isDefault && (
-										<span className="font-mono-v2 text-[11px] text-v2-faint">
+										<span className="font-sans text-[11px] text-muted-foreground/70">
 											DEFAULT
 										</span>
 									)}
@@ -189,7 +192,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							}
 							meta={environment.description || undefined}
 							status={
-								<span className="font-mono-v2 text-xs text-v2-muted">
+								<span className="font-sans text-xs text-muted-foreground">
 									{serviceCount(environment)}{" "}
 									{serviceCount(environment) === 1 ? "service" : "services"}
 								</span>
@@ -200,7 +203,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="size-8 text-v2-muted"
+											className="size-8 text-muted-foreground"
 											aria-label={`Actions for ${environment.name}`}
 										>
 											<MoreHorizontal className="size-4" />
@@ -269,10 +272,10 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				</AlertDialog>
 			</section>
 			{permissions?.project.delete && (
-				<div className="flex flex-wrap items-center gap-4 border border-v2-err/40 p-5 rounded-lg">
+				<div className="flex flex-wrap items-center gap-4 border border-destructive/40 p-5 rounded-lg">
 					<div className="flex flex-1 flex-col gap-1">
 						<span className="text-sm font-semibold">Delete project</span>
-						<span className="text-[13px] text-v2-muted">
+						<span className="text-[13px] text-muted-foreground">
 							{hasServices
 								? "Delete every service in all environments first."
 								: "This removes the project and its environments."}

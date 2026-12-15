@@ -45,7 +45,7 @@ function V2Layout() {
 	useHubSpotChat(isCloud === true && currentPlan === "startup");
 
 	return (
-		<div className="flex min-h-screen flex-col bg-v2-bg text-v2-text">
+		<div className="flex min-h-screen flex-col bg-background text-foreground">
 			<Header />
 			{isCloud === true && <NoServerBanner />}
 			<main className="flex min-w-0 flex-1 flex-col">

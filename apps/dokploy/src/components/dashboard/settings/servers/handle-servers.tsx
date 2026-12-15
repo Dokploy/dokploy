@@ -193,14 +193,14 @@ export const HandleServers = ({
 					className="grid w-full gap-4"
 				>
 					{!canCreateMoreServers && !serverId && (
-						<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
+						<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
 							<span className="font-medium text-amber-500">
 								Server limit reached.
 							</span>{" "}
 							<Link
 								to="/settings/$section"
 								params={{ section: "billing" }}
-								className="font-medium text-v2-text underline-offset-2 hover:underline"
+								className="font-medium text-foreground underline-offset-2 hover:underline"
 							>
 								Add servers to your plan
 							</Link>{" "}
@@ -353,10 +353,10 @@ export const HandleServers = ({
 						control={form.control}
 						name="enableDockerCleanup"
 						render={({ field }) => (
-							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 rounded-lg border border-v2-line-2 px-4 py-3">
+							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 rounded-lg border border-border px-4 py-3">
 								<div className="min-w-0">
 									<FormLabel>Docker cleanup</FormLabel>
-									<p className="text-xs text-v2-muted">
+									<p className="text-xs text-muted-foreground">
 										Prune unused images daily.
 									</p>
 								</div>
@@ -417,7 +417,7 @@ export const HandleServers = ({
 						<DialogTitle>{serverId ? "Edit server" : "New server"}</DialogTitle>
 					</DialogHeader>
 					{!isCloudServer && !serverId && (
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Need a VPS?{" "}
 							{VPS_PROVIDERS.map((provider, i) => (
 								<span key={provider.name}>
@@ -427,7 +427,7 @@ export const HandleServers = ({
 										target="_blank"
 										rel="noopener noreferrer"
 										title={provider.offer}
-										className="text-v2-text underline-offset-2 hover:underline"
+										className="text-foreground underline-offset-2 hover:underline"
 									>
 										{provider.name}
 									</a>

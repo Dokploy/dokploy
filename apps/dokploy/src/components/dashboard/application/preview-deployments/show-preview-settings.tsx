@@ -169,7 +169,7 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 						id="hook-form-preview-settings"
 						className="grid w-full gap-6"
 					>
-						<div className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
+						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 							<ToggleRow
 								title="Enabled"
 								description="Deploy a preview for every pull request."
@@ -333,7 +333,7 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 							/>
 						</div>
 
-						<div className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
+						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
 							<FormField
 								control={form.control}
 								name="previewHttps"
@@ -457,7 +457,7 @@ const ToggleRow = ({
 	<div className="flex items-center justify-between gap-4 px-4 py-3">
 		<div className="min-w-0">
 			<p className="text-sm font-medium">{title}</p>
-			<p className="text-xs text-v2-muted">{description}</p>
+			<p className="text-xs text-muted-foreground">{description}</p>
 		</div>
 		<Switch
 			checked={checked}
@@ -497,7 +497,7 @@ const EnvEditor = ({
 								type="button"
 								variant="ghost"
 								size="icon-xs"
-								className="text-v2-muted"
+								className="text-muted-foreground"
 								aria-label={hidden ? "Show values" : "Hide values"}
 								onClick={() => setHidden(!hidden)}
 							>

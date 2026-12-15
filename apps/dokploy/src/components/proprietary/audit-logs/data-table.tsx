@@ -173,23 +173,23 @@ export function DataTable({
 		<div className="flex w-full flex-col gap-3">
 			<div className="flex items-center gap-2 flex-wrap">
 				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
-					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						type="search"
 						placeholder="Search user"
 						value={filters.userEmail}
 						onChange={(e) => onFilterChange("userEmail", e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
-					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						type="search"
 						placeholder="Search name"
 						value={filters.resourceName}
 						onChange={(e) => onFilterChange("resourceName", e.target.value)}
-						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				<Select
@@ -245,7 +245,7 @@ export function DataTable({
 									format(filters.dateRange.from, "MMM d, yyyy")
 								)
 							) : (
-								<span className="text-v2-muted">Date range</span>
+								<span className="text-muted-foreground">Date range</span>
 							)}
 						</Button>
 					</PopoverTrigger>
@@ -275,7 +275,7 @@ export function DataTable({
 							onFilterChange("resourceType", "");
 							onFilterChange("dateRange", undefined);
 						}}
-						className="h-8 text-v2-muted"
+						className="h-8 text-muted-foreground"
 					>
 						<X className="size-3.5" />
 						Clear
@@ -327,7 +327,7 @@ export function DataTable({
 					description="Actions by members of this organization will show up here."
 				/>
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-v2-line-2">
+				<div className="overflow-x-auto rounded-lg border border-border">
 					<table className="w-full text-left text-[13px]">
 						<thead>
 							{table.getHeaderGroups().map((headerGroup) => (
@@ -335,7 +335,7 @@ export function DataTable({
 									{headerGroup.headers.map((header) => (
 										<th
 											key={header.id}
-											className="v2-label whitespace-nowrap border-v2-line border-b px-4 py-2.5 font-normal"
+											className="v2-label whitespace-nowrap border-border border-b px-4 py-2.5 font-normal"
 										>
 											{header.isPlaceholder
 												? null
@@ -353,12 +353,12 @@ export function DataTable({
 								table.getRowModel().rows.map((row) => (
 									<tr
 										key={row.id}
-										className="transition-colors hover:bg-v2-row [&:last-child>td]:border-b-0"
+										className="transition-colors hover:bg-muted [&:last-child>td]:border-b-0"
 									>
 										{row.getVisibleCells().map((cell) => (
 											<td
 												key={cell.id}
-												className="whitespace-nowrap border-v2-line border-b px-4 py-2 align-middle"
+												className="whitespace-nowrap border-border border-b px-4 py-2 align-middle"
 											>
 												{flexRender(
 													cell.column.columnDef.cell,
@@ -372,7 +372,7 @@ export function DataTable({
 								<tr>
 									<td
 										colSpan={columns.length}
-										className="px-4 py-10 text-center text-v2-muted"
+										className="px-4 py-10 text-center text-muted-foreground"
 									>
 										No entries match these filters.
 									</td>
@@ -384,7 +384,7 @@ export function DataTable({
 			)}
 
 			{!isLoading && total > 0 && (
-				<div className="flex flex-wrap items-center justify-between gap-3 text-xs text-v2-muted">
+				<div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
 					<span className="tabular-nums">
 						{total} {total === 1 ? "entry" : "entries"}
 					</span>

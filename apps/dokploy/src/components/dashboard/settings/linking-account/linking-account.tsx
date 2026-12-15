@@ -108,9 +108,9 @@ export function LinkingAccount() {
 	const canUnlink = accounts.length > 1;
 
 	return (
-		<div className="divide-y divide-v2-line">
+		<div className="divide-y divide-border">
 			{accountsLoading ? (
-				<div className="flex items-center gap-2 px-4 py-3 text-sm text-v2-muted">
+				<div className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
 					<Loader2 className="size-3.5 animate-spin" />
 					Loading…
 				</div>
@@ -127,7 +127,7 @@ export function LinkingAccount() {
 							<Button
 								variant="ghost"
 								size="xs"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								onClick={() => handleUnlink(acc.providerId, acc.accountId)}
 								isLoading={unlinkingProviderId === acc.providerId}
 							>
@@ -139,7 +139,7 @@ export function LinkingAccount() {
 				))
 			)}
 			<div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-				<span className="text-xs text-v2-muted">
+				<span className="text-xs text-muted-foreground">
 					{socialAccounts.length === 0
 						? "No accounts linked yet."
 						: "Link another provider."}

@@ -225,7 +225,7 @@ export const AddApplication = ({
 														value={server.serverId}
 													>
 														{server.name}
-														<span className="ml-2 text-xs text-v2-muted">
+														<span className="ml-2 text-xs text-muted-foreground">
 															{server.ipAddress}
 														</span>
 													</SelectItem>

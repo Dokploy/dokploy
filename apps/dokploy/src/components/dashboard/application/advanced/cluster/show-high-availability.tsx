@@ -99,7 +99,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 							className={
 								data.enabled
 									? "text-xs text-emerald-500"
-									: "text-xs text-v2-muted"
+									: "text-xs text-muted-foreground"
 							}
 						>
 							{data.enabled ? "On" : "Off"}
@@ -128,13 +128,13 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 					))}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				<p className="text-sm text-v2-muted">
+				<p className="text-sm text-muted-foreground">
 					2+ replicas across nodes with rolling updates. Stateless apps only.
 				</p>
-				<div className="flex items-center justify-between gap-3 rounded-lg border border-v2-line-2 px-4 py-3">
+				<div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
 					<div className="flex min-w-0 flex-col gap-0.5">
 						<Label htmlFor="ha-workers-only">Workers only</Label>
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Keep replicas off the manager. Needs 2+ workers.
 						</span>
 					</div>
@@ -148,8 +148,8 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 				{!data ? (
 					<Loading label="Checking requirements..." />
 				) : failing.length > 0 ? (
-					<div className="flex flex-col gap-1.5 rounded-lg border border-v2-line-2 px-4 py-3">
-						<span className="text-xs text-v2-muted">
+					<div className="flex flex-col gap-1.5 rounded-lg border border-border px-4 py-3">
+						<span className="text-xs text-muted-foreground">
 							{data.checks.length - failing.length} of {data.checks.length}{" "}
 							requirements met
 						</span>
@@ -163,13 +163,13 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						</ul>
 					</div>
 				) : (
-					<span className="flex items-center gap-2 text-sm text-v2-muted">
+					<span className="flex items-center gap-2 text-sm text-muted-foreground">
 						<CheckCircle2 className="size-3.5 text-emerald-500" />
 						All requirements met
 					</span>
 				)}
 				{data?.enabled && (
-					<div className="flex flex-col gap-3 rounded-lg border border-v2-line-2 px-4 py-3">
+					<div className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
 						{health && replicas.data ? (
 							<>
 								<div className="flex items-center justify-between gap-2">
@@ -215,7 +215,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						) : (
 							<Loading label="Loading replicas..." />
 						)}
-						<span className="text-xs text-v2-muted">
+						<span className="text-xs text-muted-foreground">
 							Traefik runs on the manager, so traffic stops if it goes down.
 						</span>
 					</div>

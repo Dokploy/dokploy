@@ -54,9 +54,9 @@ export const ServiceNode = ({
 					aria-pressed={selected}
 					onClick={() => onOpen()}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-v2-border bg-v2-surface p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-v2-sep rounded-lg",
+						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
 						selected &&
-							"border-v2-text shadow-[0_0_0_4px_color-mix(in_srgb,var(--v2-text)_8%,transparent)] hover:border-v2-text",
+							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
 						dimmed && "opacity-40",
 					)}
 				>
@@ -66,15 +66,15 @@ export const ServiceNode = ({
 							<span className="truncate text-sm font-semibold">
 								{service.name}
 							</span>
-							<span className="text-xs text-v2-muted">{kind}</span>
+							<span className="text-xs text-muted-foreground">{kind}</span>
 						</span>
 					</span>
 					<ServiceStatus
 						status={service.status}
-						className="text-xs text-v2-text-2"
+						className="text-xs text-foreground/85"
 					/>
 					{domain && (
-						<span className="flex items-center gap-1.5 truncate border-t border-v2-line pt-2.5 font-mono-v2 text-[11px] text-v2-muted">
+						<span className="flex items-center gap-1.5 truncate border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
 							<GlobeIcon className="size-3 flex-none" />
 							<span className="truncate">{domain}</span>
 						</span>

@@ -90,7 +90,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 
 			<fieldset
 				disabled={!canEdit}
-				className="grid gap-5 rounded-lg border border-v2-line-2 p-4"
+				className="grid gap-5 rounded-lg border border-border p-4"
 			>
 				<div className="flex items-center justify-between gap-4">
 					<div className="space-y-1">
@@ -183,7 +183,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 
 			<div className="space-y-2">
 				<h4 className="v2-label">Authorized keys for {data.username}</h4>
-				<div className="rounded-lg border border-v2-line-2">
+				<div className="rounded-lg border border-border">
 					<Table>
 						<TableHeader>
 							<TableRow>

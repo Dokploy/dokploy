@@ -150,7 +150,7 @@ export const ShowServers = () => {
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
 				<h3 className="m-0 font-medium text-[15px]">Servers</h3>
-				<p className="m-0 text-xs text-v2-muted">
+				<p className="m-0 text-xs text-muted-foreground">
 					Pick the providers each server ships to and deploy its agent. Services
 					deployed earlier need a redeploy to ship their logs.
 				</p>
@@ -185,7 +185,7 @@ export const ShowServers = () => {
 						return (
 							<div
 								key={key}
-								className="flex flex-col gap-3 border-b border-v2-line px-4 py-3 last:border-b-0"
+								className="flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0"
 							>
 								<div className="flex items-center gap-3">
 									<div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -193,7 +193,7 @@ export const ShowServers = () => {
 											{target.name}
 										</span>
 										{target.ipAddress && (
-											<span className="truncate text-xs text-v2-muted">
+											<span className="truncate text-xs text-muted-foreground">
 												{target.ipAddress}
 											</span>
 										)}
@@ -210,7 +210,7 @@ export const ShowServers = () => {
 												<Button
 													variant="ghost"
 													size="xs"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													disabled={isBusy}
 												>
 													Remove
@@ -268,7 +268,7 @@ export const ShowServers = () => {
 														<ProviderIcon className="size-3.5 shrink-0" />
 													)}
 													{provider.name}
-													<span className="text-xs text-v2-muted">
+													<span className="text-xs text-muted-foreground">
 														{provider.enabled
 															? provider.signals.join(" + ")
 															: "disabled"}

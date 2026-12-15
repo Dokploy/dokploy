@@ -214,7 +214,9 @@ export function ExportAuditLogs({
 						Export {exportCount.toLocaleString()}{" "}
 						{exportCount === 1 ? "entry" : "entries"}
 					</span>
-					<span className="font-normal text-xs text-v2-muted">{scopeNote}</span>
+					<span className="font-normal text-xs text-muted-foreground">
+						{scopeNote}
+					</span>
 				</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				{EXPORT_FORMATS.map((exportFormat) => (
@@ -223,10 +225,10 @@ export function ExportAuditLogs({
 						onSelect={() => handleExport(exportFormat)}
 						className="items-start gap-2 py-1.5"
 					>
-						<exportFormat.icon className="mt-0.5 text-v2-muted" />
+						<exportFormat.icon className="mt-0.5 text-muted-foreground" />
 						<div className="flex flex-col">
 							<span>{exportFormat.label}</span>
-							<span className="text-xs text-v2-muted">
+							<span className="text-xs text-muted-foreground">
 								{exportFormat.description}
 							</span>
 						</div>

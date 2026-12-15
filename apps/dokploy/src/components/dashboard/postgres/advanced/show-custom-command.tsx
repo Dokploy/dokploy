@@ -206,7 +206,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 											type="button"
 											variant="ghost"
 											size="xs"
-											className="text-v2-muted"
+											className="text-muted-foreground"
 											onClick={() => append({ value: "" })}
 										>
 											<Plus className="size-3.5" />
@@ -236,7 +236,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 															type="button"
 															variant="ghost"
 															size="icon-sm"
-															className="shrink-0 text-v2-muted hover:text-red-500"
+															className="shrink-0 text-muted-foreground hover:text-red-500"
 															aria-label="Remove argument"
 															onClick={() => remove(index)}
 														>

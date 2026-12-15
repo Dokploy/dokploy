@@ -7,10 +7,16 @@ interface Props extends React.ComponentPropsWithoutRef<"div"> {
 }
 
 const iconMap = {
-	info: { className: "text-v2-info", icon: Info },
-	success: { className: "text-v2-ok", icon: CheckCircle2 },
-	warning: { className: "text-v2-warn", icon: AlertCircle },
-	error: { className: "text-v2-err", icon: AlertTriangle },
+	info: { className: "text-blue-600 dark:text-blue-400", icon: Info },
+	success: {
+		className: "text-green-600 dark:text-green-500",
+		icon: CheckCircle2,
+	},
+	warning: {
+		className: "text-yellow-600 dark:text-yellow-500",
+		icon: AlertCircle,
+	},
+	error: { className: "text-destructive", icon: AlertTriangle },
 };
 
 export function AlertBlock({
@@ -25,7 +31,7 @@ export function AlertBlock({
 		<div
 			{...props}
 			className={cn(
-				"flex flex-row items-start gap-2.5 rounded-lg border border-v2-line-2 bg-v2-surface px-3 py-2",
+				"flex flex-row items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2",
 				className,
 			)}
 		>
@@ -33,7 +39,7 @@ export function AlertBlock({
 				{icon || <Icon />}
 			</div>
 			<div className="min-w-0 flex-1">
-				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-v2-text-2">
+				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-foreground/85">
 					{children}
 				</span>
 			</div>

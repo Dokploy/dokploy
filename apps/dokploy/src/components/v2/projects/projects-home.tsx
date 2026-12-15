@@ -62,12 +62,12 @@ export const ProjectsHome = () => {
 		<div className="relative mx-auto flex w-full max-w-[1400px] flex-col px-4 pt-10 pb-20 sm:px-8">
 			<div
 				aria-hidden
-				className="pointer-events-none absolute inset-y-0 right-4 left-4 border-x sm:right-8 sm:left-8 border-dashed border-v2-line-2"
+				className="pointer-events-none absolute inset-y-0 right-4 left-4 border-x sm:right-8 sm:left-8 border-dashed border-border"
 			/>
 			<section className="relative isolate flex flex-col gap-8 pt-10">
 				<div
 					aria-hidden
-					className="pointer-events-none absolute top-0 -right-4 -left-4 border-t sm:-right-8 sm:-left-8 border-dashed border-v2-border"
+					className="pointer-events-none absolute top-0 -right-4 -left-4 border-t sm:-right-8 sm:-left-8 border-dashed border-input"
 				/>
 				<Crosshair className="-left-1.5" />
 				<Crosshair className="-right-1.5" />
@@ -112,7 +112,7 @@ export const ProjectsHome = () => {
 						{Array.from({ length: 3 }, (_, i) => (
 							<div
 								key={i}
-								className="flex h-[180px] flex-col gap-4 rounded-lg border border-v2-line-2 p-5"
+								className="flex h-[180px] flex-col gap-4 rounded-lg border border-border p-5"
 							>
 								<div className="flex items-center gap-3">
 									<Skeleton className="size-10" />
@@ -134,7 +134,7 @@ export const ProjectsHome = () => {
 						}
 					/>
 				) : shown.length === 0 ? (
-					<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+					<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
 						No projects match this search.
 					</p>
 				) : view === "grid" ? (
@@ -157,7 +157,7 @@ const Crosshair = ({ className }: { className: string }) => (
 	<span
 		aria-hidden
 		className={cn(
-			"pointer-events-none absolute -top-1.5 size-[11px] before:absolute before:inset-y-0 before:left-[5px] before:w-px before:bg-v2-muted after:absolute after:inset-x-0 after:top-[5px] after:h-px after:bg-v2-muted",
+			"pointer-events-none absolute -top-1.5 size-[11px] before:absolute before:inset-y-0 before:left-[5px] before:w-px before:bg-muted-foreground after:absolute after:inset-x-0 after:top-[5px] after:h-px after:bg-muted-foreground",
 			className,
 		)}
 	/>

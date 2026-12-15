@@ -61,10 +61,10 @@ const Radio = ({ selected }: { selected: boolean }) => (
 		aria-hidden
 		className={cn(
 			"flex size-4 shrink-0 items-center justify-center rounded-full border",
-			selected ? "border-v2-text" : "border-v2-line-2",
+			selected ? "border-foreground" : "border-border",
 		)}
 	>
-		{selected && <span className="size-2 rounded-full bg-v2-text" />}
+		{selected && <span className="size-2 rounded-full bg-foreground" />}
 	</span>
 );
 
@@ -261,9 +261,9 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 						description={option.desc}
 						trailing={
 							isLeaving === option.id ? (
-								<Loader2 className="size-4 shrink-0 animate-spin text-v2-muted" />
+								<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
 							) : (
-								<ArrowRightIcon className="size-4 shrink-0 text-v2-faint transition-colors group-hover:text-v2-text" />
+								<ArrowRightIcon className="size-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
 							)
 						}
 						onClick={() => handleOwnCode(option.id)}
@@ -283,13 +283,13 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 						href={deployment.url}
 						target="_blank"
 						rel="noreferrer"
-						className="flex items-center gap-2.5 rounded-lg border border-v2-line px-3.5 py-3 transition-colors hover:bg-foreground/[0.03]"
+						className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 transition-colors hover:bg-foreground/[0.03]"
 					>
 						<span className="size-2 shrink-0 rounded-full bg-emerald-500" />
-						<span className="truncate font-mono-v2 text-[13px] text-v2-text">
+						<span className="truncate font-sans text-[13px] text-foreground">
 							{deployment.url}
 						</span>
-						<ArrowUpRightIcon className="ml-auto size-4 shrink-0 text-v2-muted" />
+						<ArrowUpRightIcon className="ml-auto size-4 shrink-0 text-muted-foreground" />
 					</a>
 				)}
 
@@ -349,11 +349,11 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				)}
 				{isDeploying ? (
 					<div
-						className="flex items-center gap-2.5 rounded-lg border border-v2-line px-3.5 py-3 text-[13px]"
+						className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 text-[13px]"
 						aria-live="polite"
 					>
-						<Loader2 className="size-4 shrink-0 animate-spin text-v2-muted" />
-						<span className="text-v2-text">Deploying {template?.name}…</span>
+						<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+						<span className="text-foreground">Deploying {template?.name}…</span>
 					</div>
 				) : (
 					<Button
@@ -367,7 +367,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 				)}
 			</div>
 
-			<div className="flex flex-col gap-2.5 border-t border-v2-line pt-5">
+			<div className="flex flex-col gap-2.5 border-t border-border pt-5">
 				<SectionLabel>Or your own code</SectionLabel>
 				{ownOptions}
 			</div>

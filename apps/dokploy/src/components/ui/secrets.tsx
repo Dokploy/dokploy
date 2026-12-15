@@ -39,7 +39,9 @@ export const Secrets = (props: Props) => {
 						<div className="min-w-0">
 							<p className="text-sm font-medium">{props.title}</p>
 							{props.description && (
-								<p className="text-xs text-v2-muted">{props.description}</p>
+								<p className="text-xs text-muted-foreground">
+									{props.description}
+								</p>
 							)}
 						</div>
 						<div className="flex shrink-0 items-center gap-1">
@@ -57,7 +59,7 @@ export const Secrets = (props: Props) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted"
+								className="text-muted-foreground"
 								aria-label={masked ? "Show values" : "Hide values"}
 								onClick={() => setMasked(!masked)}
 							>

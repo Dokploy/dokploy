@@ -87,7 +87,7 @@ export const AzureDevopsProviderForm = ({
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
-				<p className="text-xs leading-relaxed text-v2-muted">
+				<p className="text-xs leading-relaxed text-muted-foreground">
 					Create a personal access token in Azure DevOps (User settings →
 					Personal access tokens) with the Code (Read) scope.
 				</p>
@@ -136,7 +136,7 @@ export const AzureDevopsProviderForm = ({
 										{...field}
 									/>
 								</FormControl>
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									For Azure DevOps Server, use the collection URL
 								</p>
 								<FormMessage />
@@ -193,7 +193,7 @@ export const EditAzureDevopsProvider = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Edit"
 				>
 					<Pencil className="size-3.5" />

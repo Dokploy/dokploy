@@ -170,7 +170,7 @@ export const SSOSettings = () => {
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div className="min-w-0">
 					<p className="text-sm font-medium">Identity providers</p>
-					<p className="text-xs text-v2-muted">
+					<p className="text-xs text-muted-foreground">
 						OIDC or SAML providers your members can sign in with.
 					</p>
 				</div>
@@ -178,13 +178,13 @@ export const SSOSettings = () => {
 					<Button
 						variant="ghost"
 						size="xs"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						onClick={() => setManageOriginsOpen(true)}
 					>
 						Trusted origins
 					</Button>
 					<ScimDialog>
-						<Button variant="ghost" size="xs" className="text-v2-muted">
+						<Button variant="ghost" size="xs" className="text-muted-foreground">
 							SCIM
 						</Button>
 					</ScimDialog>
@@ -222,7 +222,7 @@ export const SSOSettings = () => {
 								title={
 									<>
 										<span className="truncate">{provider.providerId}</span>
-										<span className="rounded border border-v2-line-2 px-1.5 text-[10px] font-normal uppercase tracking-wide text-v2-muted">
+										<span className="rounded border border-border px-1.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
 											{isSaml ? "SAML" : "OIDC"}
 										</span>
 									</>
@@ -233,7 +233,7 @@ export const SSOSettings = () => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted"
+											className="text-muted-foreground"
 											aria-label="Details"
 											onClick={() =>
 												setDetailsProvider({
@@ -254,7 +254,7 @@ export const SSOSettings = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Edit"
 												>
 													<Pencil className="size-3.5" />
@@ -266,7 +266,7 @@ export const SSOSettings = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Edit"
 												>
 													<Pencil className="size-3.5" />
@@ -296,7 +296,7 @@ export const SSOSettings = () => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
+												className="text-muted-foreground hover:text-red-500"
 												aria-label="Remove"
 												disabled={isDeleting}
 											>
@@ -319,7 +319,7 @@ export const SSOSettings = () => {
 					<DialogHeader>
 						<DialogTitle>{detailsProvider?.providerId}</DialogTitle>
 					</DialogHeader>
-					<dl className="divide-y divide-v2-line rounded-lg border border-v2-line-2 text-sm">
+					<dl className="divide-y divide-border rounded-lg border border-border text-sm">
 						{details
 							.filter(([, value]) => value)
 							.map(([label, value, mono]) => (
@@ -327,7 +327,9 @@ export const SSOSettings = () => {
 									key={label}
 									className="grid gap-1 px-4 py-2.5 sm:grid-cols-[8rem_1fr] sm:gap-3"
 								>
-									<dt className="text-xs text-v2-muted sm:pt-0.5">{label}</dt>
+									<dt className="text-xs text-muted-foreground sm:pt-0.5">
+										{label}
+									</dt>
 									<dd
 										className={cn(
 											"min-w-0 break-all",
@@ -353,7 +355,7 @@ export const SSOSettings = () => {
 						<DialogTitle>Trusted origins</DialogTitle>
 					</DialogHeader>
 					<div className="grid gap-3">
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							Origins allowed to receive SSO callbacks.
 						</p>
 						<div className="flex gap-2">
@@ -378,7 +380,7 @@ export const SSOSettings = () => {
 							</Button>
 						</div>
 						{trustedOrigins.length > 0 && (
-							<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+							<div className="divide-y divide-border rounded-lg border border-border">
 								{trustedOrigins.map((origin) => (
 									<div
 										key={origin}
@@ -422,7 +424,7 @@ export const SSOSettings = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Edit"
 													onClick={() => handleStartEdit(origin)}
 												>
@@ -437,7 +439,7 @@ export const SSOSettings = () => {
 													<Button
 														variant="ghost"
 														size="icon-sm"
-														className="text-v2-muted hover:text-red-500"
+														className="text-muted-foreground hover:text-red-500"
 														aria-label="Remove"
 														disabled={isRemovingOrigin}
 													>

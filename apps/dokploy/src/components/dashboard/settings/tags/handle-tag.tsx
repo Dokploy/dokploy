@@ -122,7 +122,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -178,7 +178,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 												<button
 													type="button"
 													aria-label="Pick color"
-													className="absolute top-1/2 left-2 z-10 size-5 -translate-y-1/2 rounded border border-v2-line-2"
+													className="absolute top-1/2 left-2 z-10 size-5 -translate-y-1/2 rounded border border-border"
 													style={{ backgroundColor: field.value || "#3b82f6" }}
 													onClick={() => colorInputRef.current?.click()}
 												/>
@@ -209,7 +209,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 								)}
 							/>
 						</div>
-						<div className="flex items-center gap-2 text-xs text-v2-muted">
+						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							Preview
 							<TagBadge
 								name={form.watch("name") || "Tag name"}

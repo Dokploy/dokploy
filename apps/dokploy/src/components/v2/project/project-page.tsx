@@ -63,8 +63,8 @@ export const ProjectPage = () => {
 					aria-selected={v.id === view}
 					onClick={() => setView(v.id)}
 					className={cn(
-						"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
-						"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
+						"flex-none px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+						"aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]",
 					)}
 				>
 					{v.label}
@@ -76,18 +76,18 @@ export const ProjectPage = () => {
 	return (
 		<div className="flex h-[calc(100dvh-57px)] flex-col">
 			<HeaderSlot>
-				<span aria-hidden className="text-lg text-v2-border-strong">
+				<span aria-hidden className="text-lg text-muted-foreground/30">
 					/
 				</span>
 				<Link
 					to="/projects"
-					className="max-w-40 truncate text-sm font-semibold hover:text-v2-muted max-sm:hidden"
+					className="max-w-40 truncate text-sm font-semibold hover:text-muted-foreground max-sm:hidden"
 				>
 					{project?.name}
 				</Link>
 				<span
 					aria-hidden
-					className="text-lg text-v2-border-strong max-sm:hidden"
+					className="text-lg text-muted-foreground/30 max-sm:hidden"
 				>
 					/
 				</span>
@@ -101,7 +101,7 @@ export const ProjectPage = () => {
 				)}
 				<div className="ml-4 flex self-stretch max-lg:hidden">{tabs}</div>
 			</HeaderSlot>
-			<div className="flex h-10 flex-none border-b border-v2-line px-2 lg:hidden">
+			<div className="flex h-10 flex-none border-b border-border px-2 lg:hidden">
 				{tabs}
 			</div>
 			{view === "canvas" && environmentId && (

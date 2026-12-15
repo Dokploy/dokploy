@@ -29,7 +29,7 @@ export const columns: ColumnDef<Container>[] = [
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Name
@@ -54,7 +54,7 @@ export const columns: ColumnDef<Container>[] = [
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					State
@@ -88,7 +88,7 @@ export const columns: ColumnDef<Container>[] = [
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Status
@@ -98,7 +98,9 @@ export const columns: ColumnDef<Container>[] = [
 		},
 		cell: ({ row }) => {
 			return (
-				<div className="text-xs text-v2-muted">{row.getValue("status")}</div>
+				<div className="text-xs text-muted-foreground">
+					{row.getValue("status")}
+				</div>
 			);
 		},
 	},
@@ -109,7 +111,7 @@ export const columns: ColumnDef<Container>[] = [
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Image
@@ -118,7 +120,9 @@ export const columns: ColumnDef<Container>[] = [
 			);
 		},
 		cell: ({ row }) => (
-			<div className="text-xs text-v2-muted">{row.getValue("image")}</div>
+			<div className="text-xs text-muted-foreground">
+				{row.getValue("image")}
+			</div>
 		),
 	},
 	{
@@ -128,7 +132,7 @@ export const columns: ColumnDef<Container>[] = [
 				<Button
 					variant="ghost"
 					size="sm"
-					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Ports
@@ -140,7 +144,7 @@ export const columns: ColumnDef<Container>[] = [
 			const value = row.getValue("ports") as string;
 			return (
 				<div
-					className="max-w-[16rem] truncate text-xs text-v2-muted"
+					className="max-w-[16rem] truncate text-xs text-muted-foreground"
 					title={value}
 				>
 					{value}

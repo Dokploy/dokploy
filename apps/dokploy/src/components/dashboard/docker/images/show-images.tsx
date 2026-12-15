@@ -102,7 +102,7 @@ const SortableHeader = ({
 	<Button
 		variant="ghost"
 		size="sm"
-		className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+		className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
@@ -129,7 +129,7 @@ const ShowImageConfig = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="View image config"
 				>
 					<Eye className="size-3.5" />
@@ -247,7 +247,7 @@ export const ShowImages = ({ serverId }: Props) => {
 						title={`${row.original.Repository}:${row.original.Tag}`}
 					>
 						{row.original.Repository}
-						<span className="text-v2-muted">:{row.original.Tag}</span>
+						<span className="text-muted-foreground">:{row.original.Tag}</span>
 					</div>
 				),
 			},
@@ -257,7 +257,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Image ID" />
 				),
 				cell: ({ row }) => (
-					<span className="font-mono text-xs text-v2-muted">
+					<span className="font-mono text-xs text-muted-foreground">
 						{row.original.ID}
 					</span>
 				),
@@ -267,7 +267,9 @@ export const ShowImages = ({ serverId }: Props) => {
 				accessorFn: (image) => parseSize(image.Size),
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
 				cell: ({ row }) => (
-					<span className="text-xs text-v2-muted">{row.original.Size}</span>
+					<span className="text-xs text-muted-foreground">
+						{row.original.Size}
+					</span>
 				),
 			},
 			{
@@ -277,7 +279,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Created" />
 				),
 				cell: ({ row }) => (
-					<span className="text-xs whitespace-nowrap text-v2-muted">
+					<span className="text-xs whitespace-nowrap text-muted-foreground">
 						{row.original.CreatedSince}
 					</span>
 				),
@@ -298,7 +300,7 @@ export const ShowImages = ({ serverId }: Props) => {
 							<Button
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Delete image"
 							>
 								<Trash2 className="size-3.5" />
@@ -346,7 +348,7 @@ export const ShowImages = ({ serverId }: Props) => {
 								onChange={(e) => setGlobalFilter(e.target.value)}
 							/>
 						</div>
-						<span className="ml-auto text-xs text-v2-muted">
+						<span className="ml-auto text-xs text-muted-foreground">
 							{images.length} images · {formatTotalSize(images)}
 						</span>
 					</div>
@@ -397,7 +399,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					</div>
 					{table.getPageCount() > 1 && (
 						<div className="flex items-center justify-end gap-4">
-							<span className="text-xs text-v2-muted">
+							<span className="text-xs text-muted-foreground">
 								Page {table.getState().pagination.pageIndex + 1} of{" "}
 								{table.getPageCount()}
 							</span>

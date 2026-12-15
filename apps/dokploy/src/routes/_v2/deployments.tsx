@@ -48,7 +48,7 @@ function DeploymentsPage() {
 				</h1>
 			</div>
 			{!permissions ? null : !canRead ? (
-				<p className="text-sm text-v2-muted">
+				<p className="text-sm text-muted-foreground">
 					Your role can't see deployments.
 				</p>
 			) : (
@@ -62,7 +62,7 @@ function DeploymentsPage() {
 								className="pl-9"
 								disabled={view === "queue"}
 							/>
-							<SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-v2-faint" />
+							<SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
 						</div>
 						{VIEWS.map((item) => (
 							<button
@@ -70,8 +70,8 @@ function DeploymentsPage() {
 								type="button"
 								onClick={() => setView(item)}
 								className={cn(
-									"h-9 rounded-md border border-v2-line-2 px-3 font-mono-v2 text-[11px] uppercase tracking-[0.08em] text-v2-muted transition-colors hover:text-v2-text",
-									view === item && "bg-foreground/10 text-v2-text",
+									"h-9 rounded-md border border-border px-3 font-sans text-[11px] uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground",
+									view === item && "bg-foreground/10 text-foreground",
 								)}
 							>
 								{VIEW_LABEL[item]}

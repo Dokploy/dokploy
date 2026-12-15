@@ -93,7 +93,7 @@ export const ShowRequests = () => {
 			}}
 		>
 			{isActive ? (
-				<Button variant="ghost" size="xs" className="text-v2-muted">
+				<Button variant="ghost" size="xs" className="text-muted-foreground">
 					Turn off
 				</Button>
 			) : (
@@ -161,7 +161,7 @@ export const ShowRequests = () => {
 				<Button
 					variant="ghost"
 					size="xs"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					onClick={() => setDateRange(getDefaultDateRange())}
 				>
 					Last 3 days
@@ -169,7 +169,11 @@ export const ShowRequests = () => {
 				<div className="ml-auto flex items-center gap-1">
 					<Popover>
 						<PopoverTrigger asChild>
-							<Button variant="ghost" size="xs" className="text-v2-muted">
+							<Button
+								variant="ghost"
+								size="xs"
+								className="text-muted-foreground"
+							>
 								Cleanup · {cronExpression || "0 0 * * *"}
 							</Button>
 						</PopoverTrigger>
@@ -200,7 +204,7 @@ export const ShowRequests = () => {
 									value={cronExpression || ""}
 									onChange={(e) => setCronExpression(e.target.value)}
 								/>
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									Keeps the last 1000 entries of the access log.
 								</p>
 								<Button type="submit" size="xs" className="justify-self-end">
@@ -212,7 +216,7 @@ export const ShowRequests = () => {
 					{toggle}
 				</div>
 			</div>
-			<div className="rounded-lg border border-v2-line-2 p-4">
+			<div className="rounded-lg border border-border p-4">
 				<p className="mb-2 text-sm font-medium">Requests per hour</p>
 				<RequestDistributionChart dateRange={dateRange} />
 			</div>

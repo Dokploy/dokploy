@@ -37,21 +37,21 @@ export const OtherOrganizations = () => {
 	};
 
 	return (
-		<div className="flex flex-col gap-2.5 border-t border-v2-line pt-5">
-			<span className="text-xs font-medium text-v2-muted">
+		<div className="flex flex-col gap-2.5 border-t border-border pt-5">
+			<span className="text-xs font-medium text-muted-foreground">
 				Other organizations
 			</span>
-			<ul className="flex flex-col divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line">
+			<ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
 				{invitations?.map((invitation) => (
 					<li
 						key={invitation.id}
 						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
 						<div className="flex flex-col">
-							<span className="text-sm font-medium text-v2-text">
+							<span className="text-sm font-medium text-foreground">
 								{invitation.organization?.name}
 							</span>
-							<span className="text-xs text-v2-muted">
+							<span className="text-xs text-muted-foreground">
 								Invitation · {invitation.role}
 							</span>
 						</div>
@@ -70,7 +70,9 @@ export const OtherOrganizations = () => {
 						key={org.id}
 						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
-						<span className="text-sm font-medium text-v2-text">{org.name}</span>
+						<span className="text-sm font-medium text-foreground">
+							{org.name}
+						</span>
 						<Button
 							size="sm"
 							variant="outline"

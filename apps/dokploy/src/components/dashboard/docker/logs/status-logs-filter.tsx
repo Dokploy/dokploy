@@ -42,7 +42,7 @@ export function StatusLogsFilter({
 					variant="ghost"
 					size="sm"
 					title={title}
-					className="h-8 shrink-0 gap-1 px-2 text-xs font-normal text-v2-muted hover:text-v2-text"
+					className="h-8 shrink-0 gap-1 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
 				>
 					{allSelected
 						? "All types"

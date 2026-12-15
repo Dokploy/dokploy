@@ -135,7 +135,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 				onRefresh={() => refetch()}
 				isRefreshing={isRefetching}
 			/>
-			<div className="flex flex-wrap items-center gap-3 rounded-lg border border-v2-line-2 p-4">
+			<div className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-4">
 				<div className="flex items-center gap-2 text-sm">
 					<span className="text-muted-foreground">Installed</span>
 					<StatePill variant={data.installed ? "green" : "red"}>
@@ -176,7 +176,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 			<Form {...form}>
 				<form
 					onSubmit={form.handleSubmit(onSubmit)}
-					className="grid gap-4 rounded-lg border border-v2-line-2 p-4"
+					className="grid gap-4 rounded-lg border border-border p-4"
 				>
 					<fieldset disabled={!canEdit} className="contents">
 						<div className="grid gap-4 md:grid-cols-3">
@@ -324,7 +324,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 						canEdit={canEdit}
 						onChange={refetch}
 					/>
-					<div className="rounded-lg border border-v2-line-2">
+					<div className="rounded-lg border border-border">
 						<Table>
 							<TableHeader>
 								<TableRow>

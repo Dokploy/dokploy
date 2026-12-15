@@ -127,9 +127,11 @@ export const SearchCommand = () => {
 									)
 								}
 							>
-								<section.icon className="size-4 shrink-0 text-v2-muted" />
+								<section.icon className="size-4 shrink-0 text-muted-foreground" />
 								{section.label}
-								<span className="text-xs text-v2-muted">{section.group}</span>
+								<span className="text-xs text-muted-foreground">
+									{section.group}
+								</span>
 							</CommandItem>
 						))}
 					</CommandGroup>
@@ -155,18 +157,18 @@ export const SearchCommand = () => {
 										)
 									}
 								>
-									<Icon className="size-4 shrink-0 text-v2-muted" />
+									<Icon className="size-4 shrink-0 text-muted-foreground" />
 									<span className="max-w-[65%] shrink-0 truncate">
 										{service.name}
 									</span>
-									<span className="min-w-0 truncate text-xs text-v2-muted">
+									<span className="min-w-0 truncate text-xs text-muted-foreground">
 										{project.name} / {service.environmentName}
 									</span>
 									{service.status && (
 										<span
 											className={cn(
 												"ml-auto size-1.5 shrink-0 rounded-full",
-												STATUS_DOT[service.status] ?? "bg-v2-faint",
+												STATUS_DOT[service.status] ?? "bg-muted-foreground/70",
 											)}
 										/>
 									)}
@@ -196,9 +198,9 @@ export const SearchCommand = () => {
 									)
 								}
 							>
-								<FolderIcon className="size-4 shrink-0 text-v2-muted" />
+								<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
 								<span className="truncate">{project.name}</span>
-								<span className="text-xs text-v2-muted">
+								<span className="text-xs text-muted-foreground">
 									{environment.name}
 								</span>
 							</CommandItem>
@@ -208,14 +210,14 @@ export const SearchCommand = () => {
 				<CommandSeparator />
 				<CommandGroup heading="Go to">
 					<CommandItem onSelect={() => go(() => navigate({ to: "/projects" }))}>
-						<FolderIcon className="size-4 shrink-0 text-v2-muted" />
+						<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
 						Projects
 					</CommandItem>
 					{permissions?.deployment.read && (
 						<CommandItem
 							onSelect={() => go(() => navigate({ to: "/deployments" }))}
 						>
-							<RocketIcon className="size-4 shrink-0 text-v2-muted" />
+							<RocketIcon className="size-4 shrink-0 text-muted-foreground" />
 							Deployments
 						</CommandItem>
 					)}
@@ -226,7 +228,7 @@ export const SearchCommand = () => {
 						<CommandItem
 							onSelect={() => go(() => navigate({ to: "/infrastructure" }))}
 						>
-							<ServerIcon className="size-4 shrink-0 text-v2-muted" />
+							<ServerIcon className="size-4 shrink-0 text-muted-foreground" />
 							Infrastructure
 						</CommandItem>
 					)}
@@ -240,7 +242,7 @@ export const SearchCommand = () => {
 							)
 						}
 					>
-						<SettingsIcon className="size-4 shrink-0 text-v2-muted" />
+						<SettingsIcon className="size-4 shrink-0 text-muted-foreground" />
 						Settings
 					</CommandItem>
 				</CommandGroup>
@@ -264,8 +266,8 @@ const SERVICE_ICON: Record<
 };
 
 const STATUS_DOT: Record<string, string> = {
-	done: "bg-v2-ok",
-	running: "bg-v2-warn",
-	error: "bg-v2-err",
-	idle: "bg-v2-faint",
+	done: "bg-green-600 dark:bg-green-500",
+	running: "bg-yellow-600 dark:bg-yellow-500",
+	error: "bg-destructive",
+	idle: "bg-muted-foreground/70",
 };

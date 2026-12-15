@@ -145,7 +145,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>
 							<Plus />
@@ -153,7 +153,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 						</Button>
 					</div>
 					{fields.length === 0 && (
-						<p className="text-xs text-v2-muted">No labels.</p>
+						<p className="text-xs text-muted-foreground">No labels.</p>
 					)}
 					{fields.map((field, index) => (
 						<div key={field.id} className="flex items-start gap-2">
@@ -185,7 +185,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-v2-muted hover:text-red-500"
+								className="text-muted-foreground hover:text-red-500"
 								aria-label="Remove label"
 								onClick={() => remove(index)}
 							>

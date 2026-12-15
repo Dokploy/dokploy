@@ -91,7 +91,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="size-8 text-v2-muted"
+					className="size-8 text-muted-foreground"
 					aria-label="Edit application"
 				>
 					<PenBoxIcon className="size-3.5" />

@@ -323,7 +323,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -350,7 +350,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 						className="grid w-full gap-4"
 					>
 						{!dnsProviderId && (
-							<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-v2-line-2 p-0.5 sm:grid-cols-5">
+							<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
 								{(Object.keys(providerLabels) as ProviderType[]).map(
 									(value) => {
 										const ProviderIcon = dnsProviderIcons[value];
@@ -362,8 +362,8 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 												className={cn(
 													"flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-xs transition-colors",
 													providerType === value
-														? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-														: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+														? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+														: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 												)}
 											>
 												<ProviderIcon className="size-5" />
@@ -448,23 +448,23 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 							)}
 						</div>
 
-						<p className="text-xs text-v2-muted">
+						<p className="text-xs text-muted-foreground">
 							{providerHints[providerType]}
 						</p>
 
 						{providerType === "ovh" && (
 							<Collapsible
-								className="rounded-lg border border-v2-line-2"
+								className="rounded-lg border border-border"
 								defaultOpen={!!form.getValues("zone")}
 							>
 								<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
-									<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+									<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 									Advanced
-									<span className="ml-auto text-xs font-normal text-v2-muted">
+									<span className="ml-auto text-xs font-normal text-muted-foreground">
 										Single zone
 									</span>
 								</CollapsibleTrigger>
-								<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4">
+								<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4">
 									<FormField
 										control={form.control}
 										name="zone"
@@ -474,7 +474,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 												<FormControl>
 													<Input placeholder="example.com" {...field} />
 												</FormControl>
-												<p className="text-xs text-v2-muted">
+												<p className="text-xs text-muted-foreground">
 													Only list and change records in this zone. The{" "}
 													<code>GET /domain/zone</code> right isn't needed then.
 													Enforced by Dokploy only, so also scope the OVH token

@@ -102,7 +102,7 @@ const SortableHeader = ({
 	<Button
 		variant="ghost"
 		size="sm"
-		className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
+		className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
@@ -175,7 +175,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 				),
 				cell: ({ row }) => (
 					<div className="flex max-w-[420px] items-baseline gap-2 text-xs">
-						<span className="shrink-0 text-v2-muted">
+						<span className="shrink-0 text-muted-foreground">
 							{row.original.Type ?? "unknown"}
 						</span>
 						<span
@@ -183,7 +183,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 								"truncate",
 								getActionVariant(row.original.Action) === "red"
 									? "text-red-500"
-									: "text-v2-text",
+									: "text-foreground",
 							)}
 							title={row.original.Action}
 						>
@@ -202,7 +202,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 					const resource = getResource(row.original);
 					return (
 						<div
-							className="max-w-[320px] truncate text-xs text-v2-muted"
+							className="max-w-[320px] truncate text-xs text-muted-foreground"
 							title={getAttributesText(row.original) || resource}
 						>
 							{resource}
@@ -249,7 +249,10 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						checked={hideHealthChecks}
 						onCheckedChange={setHideHealthChecks}
 					/>
-					<label htmlFor="hide-health-checks" className="text-xs text-v2-muted">
+					<label
+						htmlFor="hide-health-checks"
+						className="text-xs text-muted-foreground"
+					>
 						Hide health checks
 					</label>
 				</div>
@@ -341,7 +344,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 			</div>
 			{table.getPageCount() > 1 && (
 				<div className="flex items-center justify-end gap-4">
-					<span className="text-xs text-v2-muted">
+					<span className="text-xs text-muted-foreground">
 						Page {table.getState().pagination.pageIndex + 1} of{" "}
 						{table.getPageCount()}
 					</span>

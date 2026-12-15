@@ -97,7 +97,7 @@ export const ShowDnsProviders = () => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-v2-muted hover:text-red-500"
+												className="text-muted-foreground hover:text-red-500"
 												aria-label="Delete"
 												isLoading={removingId === provider.dnsProviderId}
 											>
@@ -108,7 +108,7 @@ export const ShowDnsProviders = () => {
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										aria-label="View zones"
 										asChild
 									>

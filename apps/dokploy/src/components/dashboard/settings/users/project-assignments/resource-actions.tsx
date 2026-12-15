@@ -108,7 +108,8 @@ const resolveDeletion = (
 	};
 };
 
-const ACTION_BUTTON = "h-8 gap-1.5 px-2.5 text-v2-muted hover:text-v2-text";
+const ACTION_BUTTON =
+	"h-8 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground";
 
 export const ResourceActions = ({
 	projects,
@@ -160,7 +161,7 @@ export const ResourceActions = ({
 		<div
 			className={cn(
 				"flex min-h-10 flex-wrap items-center gap-2 rounded-lg px-3",
-				count > 0 ? "border bg-v2-surface-2" : "px-0",
+				count > 0 ? "border bg-background" : "px-0",
 			)}
 		>
 			{count === 0 ? (
@@ -168,7 +169,7 @@ export const ResourceActions = ({
 					{pluralize(projects.length, "project")}
 				</span>
 			) : (
-				<span className="flex items-center gap-3 text-sm font-medium text-v2-text">
+				<span className="flex items-center gap-3 text-sm font-medium text-foreground">
 					{count} selected
 					<button
 						type="button"

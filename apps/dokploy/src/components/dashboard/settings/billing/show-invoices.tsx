@@ -76,7 +76,7 @@ export const ShowInvoices = () => {
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										aria-label="Open invoice"
 										onClick={() =>
 											window.open(invoice.hostedInvoiceUrl || "", "_blank")
@@ -89,7 +89,7 @@ export const ShowInvoices = () => {
 									<Button
 										variant="ghost"
 										size="icon-sm"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										aria-label="Download PDF"
 										onClick={() =>
 											window.open(invoice.invoicePdf || "", "_blank")

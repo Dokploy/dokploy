@@ -436,7 +436,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 					>
 						{tab === "capabilities" &&
 							(isCustomRole ? (
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									Capabilities come from this member's custom role. Pick what
 									they can access in the other tabs.
 								</p>

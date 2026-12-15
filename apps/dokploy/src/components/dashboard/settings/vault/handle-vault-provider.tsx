@@ -557,7 +557,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 					<Button
 						variant="ghost"
 						size="icon-sm"
-						className="text-v2-muted"
+						className="text-muted-foreground"
 						aria-label="Edit"
 					>
 						<Pencil className="size-3.5" />
@@ -687,7 +687,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												<FormItem>
 													<FormLabel>
 														Namespace{" "}
-														<span className="font-normal text-v2-muted">
+														<span className="font-normal text-muted-foreground">
 															optional
 														</span>
 													</FormLabel>
@@ -845,7 +845,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											<FormItem>
 												<FormLabel>
 													Endpoint{" "}
-													<span className="font-normal text-v2-muted">
+													<span className="font-normal text-muted-foreground">
 														optional
 													</span>
 												</FormLabel>
@@ -871,7 +871,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												<FormItem>
 													<FormLabel>
 														Discovery path{" "}
-														<span className="font-normal text-v2-muted">
+														<span className="font-normal text-muted-foreground">
 															optional
 														</span>
 													</FormLabel>
@@ -1010,7 +1010,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												<FormItem>
 													<FormLabel>
 														Project{" "}
-														<span className="font-normal text-v2-muted">
+														<span className="font-normal text-muted-foreground">
 															optional
 														</span>
 													</FormLabel>
@@ -1028,7 +1028,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 												<FormItem>
 													<FormLabel>
 														Config{" "}
-														<span className="font-normal text-v2-muted">
+														<span className="font-normal text-muted-foreground">
 															optional
 														</span>
 													</FormLabel>
@@ -1240,7 +1240,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										type="button"
 										variant="ghost"
 										size="xs"
-										className="text-v2-muted"
+										className="text-muted-foreground"
 										onClick={() =>
 											setAssignments(
 												assignments.length === orgProjects?.length
@@ -1257,7 +1257,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											: "Select all"}
 									</Button>
 								</div>
-								<div className="max-h-56 divide-y divide-v2-line overflow-y-auto rounded-lg border border-v2-line-2">
+								<div className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
 									{orgProjects?.map((project) => {
 										const assignment = assignments.find(
 											(a) => a.projectId === project.projectId,
@@ -1277,7 +1277,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 													{project.name}
 													{assignment &&
 														assignment.environmentIds.length === 0 && (
-															<span className="text-xs text-v2-muted">
+															<span className="text-xs text-muted-foreground">
 																All environments
 															</span>
 														)}
@@ -1300,7 +1300,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 																		)
 																	}
 																/>
-																<span className="text-xs font-normal text-v2-muted">
+																<span className="text-xs font-normal text-muted-foreground">
 																	{environment.name}
 																</span>
 															</Label>
@@ -1311,7 +1311,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 										);
 									})}
 								</div>
-								<p className="text-xs text-v2-muted">
+								<p className="text-xs text-muted-foreground">
 									Only checked projects can reference it. Pick environments to
 									narrow it further.
 								</p>

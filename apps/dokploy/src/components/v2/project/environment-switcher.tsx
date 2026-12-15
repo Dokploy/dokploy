@@ -42,10 +42,10 @@ export const EnvironmentSwitcher = ({
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					aria-label="Switch environment"
-					className="inline-flex h-8 items-center gap-2 border border-v2-border bg-v2-surface px-2.5 text-[13px] hover:border-v2-sep hover:bg-v2-hover rounded-md"
+					className="inline-flex h-8 items-center gap-2 border border-input bg-card px-2.5 text-[13px] hover:border-muted-foreground/40 hover:bg-accent rounded-md"
 				>
 					{current?.name}
-					<ChevronDown className="size-3 text-v2-muted" />
+					<ChevronDown className="size-3 text-muted-foreground" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="start" className="w-56">
 					{environments.map((environment) => (
@@ -56,7 +56,7 @@ export const EnvironmentSwitcher = ({
 						>
 							<span className="flex-1 truncate">{environment.name}</span>
 							{environment.environmentId === currentId && (
-								<span className="font-mono-v2 text-[11px] text-v2-faint">
+								<span className="font-sans text-[11px] text-muted-foreground/70">
 									CURRENT
 								</span>
 							)}
@@ -66,7 +66,7 @@ export const EnvironmentSwitcher = ({
 						<>
 							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="h-[34px] gap-2 text-v2-muted"
+								className="h-[34px] gap-2 text-muted-foreground"
 								onSelect={() => setIsCreateOpen(true)}
 							>
 								<Plus className="size-3.5" />
@@ -164,7 +164,8 @@ export const EnvironmentDialog = ({
 					</div>
 					<div className="flex flex-col gap-2">
 						<Label htmlFor="environment-description">
-							Description <span className="text-v2-faint">(optional)</span>
+							Description{" "}
+							<span className="text-muted-foreground/70">(optional)</span>
 						</Label>
 						<Input
 							id="environment-description"

@@ -64,7 +64,7 @@ export function MetricChart({
 	return (
 		<div
 			className={cn(
-				"flex flex-col gap-3 rounded-lg border border-v2-line-2 p-4",
+				"flex flex-col gap-3 rounded-lg border border-border p-4",
 				className,
 			)}
 		>
@@ -100,7 +100,7 @@ export function MetricChart({
 					<CartesianGrid
 						vertical={false}
 						strokeDasharray="3 3"
-						stroke="var(--v2-line)"
+						stroke="var(--border)"
 					/>
 					<XAxis
 						dataKey="timestamp"
@@ -124,15 +124,15 @@ export function MetricChart({
 						tickFormatter={(value) => format(value).replace(/ /g, "\u00a0")}
 					/>
 					<ChartTooltip
-						cursor={{ stroke: "var(--v2-muted)", strokeWidth: 1 }}
+						cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
 						content={({ active, payload, label }) => {
 							if (!active || !payload?.length) return null;
 							const items = [...payload]
 								.filter((item) => Number(item.value) > 0 || !stacked)
 								.sort((a, b) => Number(b.value) - Number(a.value));
 							return (
-								<div className="min-w-[180px] rounded-md border border-v2-line-2 bg-v2-surface px-2.5 py-2 text-xs shadow-md">
-									<p className="mb-1 text-v2-muted">
+								<div className="min-w-[180px] rounded-md border border-border bg-card px-2.5 py-2 text-xs shadow-md">
+									<p className="mb-1 text-muted-foreground">
 										{formatTimestamp(label as number)}
 									</p>
 									{items.map((item) => (
@@ -140,7 +140,7 @@ export function MetricChart({
 											key={String(item.dataKey)}
 											className="flex items-center justify-between gap-4"
 										>
-											<span className="flex min-w-0 items-center gap-1.5 text-v2-muted">
+											<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
 												<span
 													className="size-2 shrink-0 rounded-sm"
 													style={{ backgroundColor: item.color }}
@@ -178,7 +178,7 @@ export function MetricChart({
 					{series.map((s) => (
 						<span
 							key={s.key}
-							className="flex max-w-52 items-center gap-1.5 text-xs text-v2-muted"
+							className="flex max-w-52 items-center gap-1.5 text-xs text-muted-foreground"
 						>
 							<span
 								className="size-2 shrink-0 rounded-sm"

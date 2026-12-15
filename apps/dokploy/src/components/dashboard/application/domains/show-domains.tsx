@@ -194,7 +194,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-v2-line-2">
+					<div className="overflow-hidden rounded-lg border border-border">
 						{data.map((item) => (
 							<DomainRow
 								key={item.domainId}
@@ -224,7 +224,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted"
+													className="text-muted-foreground"
 													aria-label="Edit domain"
 												>
 													<Pencil className="size-3.5" />
@@ -241,7 +241,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Delete domain"
 													isLoading={isRemoving}
 												>
@@ -302,7 +302,7 @@ const DomainRow = ({
 	return (
 		<div
 			className={cn(
-				"flex items-center gap-3 border-b border-v2-line px-4 py-3 last:border-b-0",
+				"flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0",
 				!item.enabled && "opacity-50",
 			)}
 		>
@@ -314,9 +314,9 @@ const DomainRow = ({
 					className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline"
 				>
 					<span className="truncate">{item.host}</span>
-					<ArrowUpRight className="size-3.5 shrink-0 text-v2-muted" />
+					<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
 				</a>
-				<span className="truncate text-xs text-v2-muted">
+				<span className="truncate text-xs text-muted-foreground">
 					{details.join(" · ")}
 				</span>
 			</div>
@@ -334,7 +334,7 @@ const DnsStatus = ({
 	onValidate: () => void;
 }) => {
 	const state = validation?.isLoading
-		? { label: "Checking", tone: "text-v2-muted" }
+		? { label: "Checking", tone: "text-muted-foreground" }
 		: validation?.ipMismatch
 			? { label: "Wrong IP", tone: "text-amber-500" }
 			: validation?.isValid
@@ -346,7 +346,7 @@ const DnsStatus = ({
 					}
 				: validation?.error
 					? { label: "DNS error", tone: "text-red-500" }
-					: { label: "Check DNS", tone: "text-v2-muted" };
+					: { label: "Check DNS", tone: "text-muted-foreground" };
 
 	return (
 		<TooltipProvider>
@@ -356,7 +356,7 @@ const DnsStatus = ({
 						type="button"
 						onClick={onValidate}
 						className={cn(
-							"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-v2-line-2 px-2 text-xs hover:bg-v2-hover",
+							"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 text-xs hover:bg-accent",
 							state.tone,
 						)}
 					>

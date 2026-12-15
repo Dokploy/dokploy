@@ -68,7 +68,7 @@ export const ShowComposeContainers = ({
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className="text-v2-muted"
+					className="text-muted-foreground"
 					aria-label="Refresh"
 					onClick={() => refetch()}
 					disabled={isFetching}
@@ -186,7 +186,7 @@ const ContainerRow = ({
 						<Button
 							variant="ghost"
 							size="icon-sm"
-							className="text-v2-muted"
+							className="text-muted-foreground"
 							aria-label="View logs"
 							title="Logs"
 							onClick={() => setLogsOpen(true)}
@@ -198,7 +198,7 @@ const ContainerRow = ({
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									className="text-v2-muted"
+									className="text-muted-foreground"
 									aria-label="Container actions"
 								>
 									{actionLoading ? (

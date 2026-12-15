@@ -83,7 +83,7 @@ export const HandleAiProviders = () => {
 				<DialogHeader>
 					<DialogTitle>Provider presets</DialogTitle>
 				</DialogHeader>
-				<p className="text-xs text-v2-muted">
+				<p className="text-xs text-muted-foreground">
 					Your own providers, like an internal LLM gateway. Once you add one,
 					only these can be used.
 				</p>
@@ -94,7 +94,7 @@ export const HandleAiProviders = () => {
 						className="flex flex-col gap-2"
 					>
 						{fields.length === 0 ? (
-							<p className="rounded-lg border border-dashed border-v2-line-2 px-3 py-4 text-center text-sm text-v2-muted">
+							<p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
 								No presets. The built-in providers are used.
 							</p>
 						) : (
@@ -131,7 +131,7 @@ export const HandleAiProviders = () => {
 										type="button"
 										variant="ghost"
 										size="icon"
-										className="text-v2-muted hover:text-red-500"
+										className="text-muted-foreground hover:text-red-500"
 										aria-label="Remove"
 										onClick={() => remove(index)}
 									>
@@ -144,7 +144,7 @@ export const HandleAiProviders = () => {
 							type="button"
 							variant="ghost"
 							size="xs"
-							className="self-start text-v2-muted"
+							className="self-start text-muted-foreground"
 							onClick={() => append({ name: "", apiUrl: "" })}
 						>
 							<Plus className="size-3.5" />

@@ -68,7 +68,7 @@ export function UsersSection() {
 		<div className="flex flex-col gap-4">
 			<nav
 				aria-label="Members sections"
-				className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-v2-line-2 p-0.5"
+				className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border p-0.5"
 			>
 				{visible.map((t) => (
 					<Link
@@ -81,13 +81,15 @@ export function UsersSection() {
 						className={cn(
 							"flex h-7 flex-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
 							t.id === active
-								? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-								: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+								? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+								: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 						)}
 					>
 						{t.label}
 						{t.count !== undefined && (
-							<span className="tabular-nums text-v2-faint">{t.count}</span>
+							<span className="tabular-nums text-muted-foreground/70">
+								{t.count}
+							</span>
 						)}
 					</Link>
 				))}
@@ -153,7 +155,7 @@ function MembersTable() {
 			{isPending ? (
 				<ListLoader rows={5} />
 			) : visibleMembers?.length === 0 ? (
-				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+				<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
 					No members match "{query.trim()}".
 				</p>
 			) : (
@@ -188,7 +190,7 @@ function MembersTable() {
 											{name || member.user.email}
 										</span>
 										{isMe && (
-											<span className="text-xs font-normal text-v2-faint">
+											<span className="text-xs font-normal text-muted-foreground/70">
 												You
 											</span>
 										)}
@@ -213,7 +215,7 @@ function MembersTable() {
 											compliance={complianceByUser.get(member.user.id)}
 											requirement={requirement}
 										/>
-										<span className="inline-flex h-6 w-20 items-center justify-center rounded-md border border-v2-line-2 px-2 text-xs capitalize text-v2-text-2">
+										<span className="inline-flex h-6 w-20 items-center justify-center rounded-md border border-border px-2 text-xs capitalize text-foreground/85">
 											<span className="truncate">{member.role}</span>
 										</span>
 									</span>
@@ -226,7 +228,7 @@ function MembersTable() {
 													<>
 														<DropdownMenuTrigger
 															aria-label={`Actions for ${member.user.email}`}
-															className="inline-flex size-7 items-center justify-center rounded-md text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+															className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
 														>
 															<MoreHorizontal className="size-4" />
 														</DropdownMenuTrigger>
@@ -256,7 +258,7 @@ function MembersTable() {
 																	onClose={closeMenu}
 																>
 																	<DropdownMenuItem
-																		className="cursor-pointer text-v2-err focus:text-v2-err"
+																		className="cursor-pointer text-destructive focus:text-destructive"
 																		onSelect={(e) => e.preventDefault()}
 																	>
 																		{isCloud
@@ -307,7 +309,7 @@ function SearchField({
 }) {
 	return (
 		<label className="v2-field flex h-8 w-[260px] items-center gap-2 border px-2.5 text-sm">
-			<Search className="size-3.5 flex-none text-v2-muted" />
+			<Search className="size-3.5 flex-none text-muted-foreground" />
 			<span className="sr-only">{placeholder}</span>
 			<input
 				type="search"
@@ -315,7 +317,7 @@ function SearchField({
 				onChange={(e) => onChange(e.target.value)}
 				placeholder={placeholder}
 				autoComplete="off"
-				className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+				className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 			/>
 		</label>
 	);
@@ -378,7 +380,7 @@ function InvitationsTable() {
 					description="Pending invitations to your organization show up here."
 				/>
 			) : rows?.length === 0 ? (
-				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+				<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
 					No invitations match "{query.trim()}".
 				</p>
 			) : (
@@ -416,7 +418,7 @@ function InvitationsTable() {
 										>
 											<span className="capitalize">{status}</span>
 										</StatusPill>
-										<span className="inline-flex h-6 w-20 items-center justify-center rounded-md border border-v2-line-2 px-2 text-xs capitalize text-v2-text-2">
+										<span className="inline-flex h-6 w-20 items-center justify-center rounded-md border border-border px-2 text-xs capitalize text-foreground/85">
 											<span className="truncate">{invitation.role}</span>
 										</span>
 									</span>
@@ -425,7 +427,7 @@ function InvitationsTable() {
 									<DropdownMenu>
 										<DropdownMenuTrigger
 											aria-label={`Actions for ${invitation.email}`}
-											className="inline-flex size-7 items-center justify-center rounded-md text-v2-muted hover:bg-v2-hover hover:text-v2-text"
+											className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
 										>
 											<MoreHorizontal className="size-4" />
 										</DropdownMenuTrigger>
@@ -452,7 +454,7 @@ function InvitationsTable() {
 												</DropdownMenuItem>
 											)}
 											<DropdownMenuItem
-												className="cursor-pointer text-v2-err focus:text-v2-err"
+												className="cursor-pointer text-destructive focus:text-destructive"
 												onSelect={() => remove(invitation.id)}
 											>
 												Remove
@@ -512,7 +514,7 @@ function TwoFactor({
 		<span
 			className={cn(
 				"text-xs max-sm:hidden",
-				enabled ? "text-v2-text-2" : "text-v2-faint",
+				enabled ? "text-foreground/85" : "text-muted-foreground/70",
 			)}
 		>
 			{sso ? "SSO" : enabled ? "2FA" : "No 2FA"}

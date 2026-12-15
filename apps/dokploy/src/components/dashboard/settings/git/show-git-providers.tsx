@@ -109,7 +109,7 @@ const AddGitProvider = () => {
 				<DialogHeader>
 					<DialogTitle>Add Git provider</DialogTitle>
 				</DialogHeader>
-				<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-v2-line-2 p-0.5 sm:grid-cols-5">
+				<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
 					{PROVIDERS.map((p) => (
 						<button
 							key={p.value}
@@ -118,8 +118,8 @@ const AddGitProvider = () => {
 							className={cn(
 								"flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-xs transition-colors",
 								selected === p.value
-									? "bg-foreground/10 font-medium text-v2-text ring-1 ring-v2-border-strong"
-									: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
+									? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+									: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 							)}
 						>
 							<p.icon className="size-5" />
@@ -217,7 +217,7 @@ export const ShowGitProviders = () => {
 									{gitProvider.isOwner && (
 										<Tooltip>
 											<TooltipTrigger asChild>
-												<span className="flex items-center gap-2 text-xs text-v2-muted">
+												<span className="flex items-center gap-2 text-xs text-muted-foreground">
 													Shared
 													<Switch
 														aria-label="Share with organization"
@@ -259,7 +259,7 @@ export const ShowGitProviders = () => {
 												aria-label="Install GitHub App"
 												className={cn(
 													buttonVariants({ variant: "ghost", size: "icon-sm" }),
-													"text-v2-muted",
+													"text-muted-foreground",
 												)}
 											>
 												<ImportIcon className="size-3.5" />
@@ -273,7 +273,7 @@ export const ShowGitProviders = () => {
 												aria-label="Open GitHub App"
 												className={cn(
 													buttonVariants({ variant: "ghost", size: "icon-sm" }),
-													"text-v2-muted",
+													"text-muted-foreground",
 												)}
 											>
 												<ExternalLinkIcon className="size-3.5" />
@@ -287,7 +287,7 @@ export const ShowGitProviders = () => {
 												aria-label="Authorize GitLab"
 												className={cn(
 													buttonVariants({ variant: "ghost", size: "icon-sm" }),
-													"text-v2-muted",
+													"text-muted-foreground",
 												)}
 											>
 												<ImportIcon className="size-3.5" />
@@ -349,7 +349,7 @@ export const ShowGitProviders = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-v2-muted hover:text-red-500"
+													className="text-muted-foreground hover:text-red-500"
 													aria-label="Delete"
 													isLoading={isRemoving}
 												>

@@ -99,7 +99,7 @@ export const ScimDialog = ({ children }: Props) => {
 							<Button
 								variant="ghost"
 								size="icon"
-								className="shrink-0 text-v2-muted"
+								className="shrink-0 text-muted-foreground"
 								aria-label="Copy endpoint URL"
 								onClick={() => handleCopy(scimUrl, "Endpoint URL")}
 								disabled={!baseURL}
@@ -122,7 +122,7 @@ export const ScimDialog = ({ children }: Props) => {
 								<Button
 									variant="ghost"
 									size="icon"
-									className="shrink-0 text-v2-muted"
+									className="shrink-0 text-muted-foreground"
 									aria-label="Copy token"
 									onClick={() =>
 										handleCopy(justCreatedToken.token, "Bearer token")
@@ -163,11 +163,13 @@ export const ScimDialog = ({ children }: Props) => {
 					</div>
 
 					{isPending ? (
-						<p className="text-xs text-v2-muted">Loading providers…</p>
+						<p className="text-xs text-muted-foreground">Loading providers…</p>
 					) : providers.length === 0 ? (
-						<p className="text-xs text-v2-muted">No SCIM providers yet.</p>
+						<p className="text-xs text-muted-foreground">
+							No SCIM providers yet.
+						</p>
 					) : (
-						<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+						<div className="divide-y divide-border rounded-lg border border-border">
 							{providers.map((provider) => (
 								<div
 									key={provider.id}
@@ -185,7 +187,7 @@ export const ScimDialog = ({ children }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-v2-muted hover:text-red-500"
+											className="text-muted-foreground hover:text-red-500"
 											aria-label="Remove"
 											disabled={isDeleting}
 										>
