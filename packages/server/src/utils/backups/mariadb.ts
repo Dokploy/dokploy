@@ -11,6 +11,7 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
+	getBackupErrorMessage,
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
@@ -72,8 +73,7 @@ export const runMariadbBackup = async (
 			projectName: project.name,
 			databaseType: "mariadb",
 			type: "error",
-			// @ts-ignore
-			errorMessage: error?.message || "Error message not provided",
+			errorMessage: getBackupErrorMessage(error),
 			organizationId: project.organizationId,
 			databaseName: backup.database,
 		});

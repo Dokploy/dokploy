@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 import { scheduledJobs } from "node-schedule";
 import { quote } from "shell-quote";
 import { scheduleSafeJob } from "../crons/safe-job";
+import { ExecError } from "../process/ExecError";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
 import { runLibsqlBackup } from "./libsql";
@@ -68,6 +69,18 @@ export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
 export const removeScheduleBackup = (backupId: string) => {
 	const currentJob = scheduledJobs[backupId];
 	currentJob?.cancel();
+};
+
+// Local exec puts stderr in error.message, remote exec keeps it apart; the
+// backup script writes the reason a backup failed to stderr.
+export const getBackupErrorMessage = (error: unknown) => {
+	if (!(error instanceof Error) || !error.message) {
+		return "Error message not provided";
+	}
+	const stderr = error instanceof ExecError ? error.stderr?.trim() : "";
+	return stderr && !error.message.includes(stderr)
+		? `${error.message}: ${stderr}`
+		: error.message;
 };
 
 export const getBackupTimestamp = () =>
