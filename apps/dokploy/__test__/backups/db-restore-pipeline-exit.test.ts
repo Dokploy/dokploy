@@ -3,7 +3,15 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { getRestoreCommand } from "@dokploy/server/utils/restore/utils";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterAll,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
 
 const exec = vi.hoisted(() => ({
 	execAsync: vi.fn(async () => ({ stdout: "", stderr: "" })),
@@ -17,6 +25,12 @@ const { restoreMySqlBackup } = await import(
 );
 const { restoreMariadbBackup } = await import(
 	"@dokploy/server/utils/restore/mariadb"
+);
+const { restorePostgresBackup } = await import(
+	"@dokploy/server/utils/restore/postgres"
+);
+const { restoreMongoBackup } = await import(
+	"@dokploy/server/utils/restore/mongo"
 );
 
 // Stubs stand in for docker and rclone. `docker exec` swallows its input and
@@ -65,8 +79,20 @@ const run = (command: string, downloadFails: boolean) => {
 	execFileSync("/bin/bash", ["-c", command], { env, stdio: "pipe" });
 };
 
-const build = (type: "mysql" | "mariadb") =>
-	getRestoreCommand({
+const build = (type: "mysql" | "mariadb" | "postgres") => {
+	if (type === "postgres") {
+		return getRestoreCommand({
+			appName: "my-app",
+			type,
+			restoreType: "database",
+			credentials: {
+				database: "dev",
+				databaseUser: "u",
+			},
+			rcloneCommand: `rclone cat ':s3:bucket/dump.sql.gz' | gunzip`,
+		});
+	}
+	return getRestoreCommand({
 		appName: "my-app",
 		type,
 		restoreType: "database",
@@ -77,9 +103,10 @@ const build = (type: "mysql" | "mariadb") =>
 		},
 		rcloneCommand: `rclone cat ':s3:bucket/dump.sql.gz' | gunzip`,
 	});
+};
 
 describe("database restore exit status", () => {
-	for (const type of ["mysql", "mariadb"] as const) {
+	for (const type of ["mysql", "mariadb", "postgres"] as const) {
 		it(`${type} restore fails when the backup download fails`, () => {
 			expect(() => run(build(type), true)).toThrow();
 		});
@@ -129,6 +156,39 @@ describe("database restore shell", () => {
 
 	it("runs mariadb restore in bash so pipefail applies", async () => {
 		await restoreMariadbBackup(
+			{
+				appName: "my-app",
+				databaseUser: "u",
+				databasePassword: "pw",
+				serverId: null,
+			} as any,
+			destination as any,
+			backupInput as any,
+			() => {},
+		);
+		expect(exec.execAsync).toHaveBeenCalledWith(expect.any(String), {
+			shell: "/bin/bash",
+		});
+	});
+
+	it("runs postgres restore in bash so pipefail applies", async () => {
+		await restorePostgresBackup(
+			{
+				appName: "my-app",
+				databaseUser: "u",
+				serverId: null,
+			} as any,
+			destination as any,
+			backupInput as any,
+			() => {},
+		);
+		expect(exec.execAsync).toHaveBeenCalledWith(expect.any(String), {
+			shell: "/bin/bash",
+		});
+	});
+
+	it("runs mongo restore in bash so pipefail applies", async () => {
+		await restoreMongoBackup(
 			{
 				appName: "my-app",
 				databaseUser: "u",
