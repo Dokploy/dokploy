@@ -5,7 +5,6 @@ import { ShowImages } from "~/components/dashboard/docker/images/show-images";
 import { ShowContainers } from "~/components/dashboard/docker/show/show-containers";
 import { ShowVolumes } from "~/components/dashboard/docker/volumes/show-volumes";
 import { ShowNodes } from "~/components/dashboard/settings/cluster/nodes/show-nodes";
-import SwarmMonitorCard from "~/components/dashboard/swarm/monitoring-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
@@ -71,20 +70,5 @@ export const ContainersSection = ({ serverId }: Props) => {
 };
 
 export const SwarmSection = ({ serverId }: Props) => (
-	<Tabs defaultValue="overview">
-		<TabsList className={SUB_LIST}>
-			<TabsTrigger className={SUB_TRIGGER} value="overview">
-				Overview
-			</TabsTrigger>
-			<TabsTrigger className={SUB_TRIGGER} value="nodes">
-				Nodes
-			</TabsTrigger>
-		</TabsList>
-		<TabsContent value="overview">
-			<SwarmMonitorCard serverId={serverId} />
-		</TabsContent>
-		<TabsContent value="nodes">
-			<ShowNodes serverId={serverId} />
-		</TabsContent>
-	</Tabs>
+	<ShowNodes serverId={serverId} />
 );

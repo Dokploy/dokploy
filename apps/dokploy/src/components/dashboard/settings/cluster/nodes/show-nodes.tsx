@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
+import { ShowNodeApplications } from "~/components/dashboard/swarm/applications/show-applications";
+import { ShowNodeConfig } from "~/components/dashboard/swarm/details/show-node-config";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
 	ListLoader,
@@ -34,15 +36,26 @@ export const ShowNodes = ({ serverId }: Props) => {
 
 	const haveAtLeastOneRegistry = !!(registry && registry?.length > 0);
 	const canAdd = !!permissions?.server.create;
+	const readyCount =
+		data?.filter((node) => node.Status.State === "ready").length ?? 0;
+	const managerCount =
+		data?.filter((node) => node.Spec.Role === "manager").length ?? 0;
 
 	return (
 		<div className="flex w-full flex-col gap-3">
 			<div className="flex flex-wrap items-center gap-2">
-				<h3 className="v2-label mr-auto">
-					{data
-						? `${data.length} ${data.length === 1 ? "node" : "nodes"}`
-						: "Nodes"}
-				</h3>
+				<div className="mr-auto flex flex-wrap items-baseline gap-x-5 gap-y-1">
+					{[
+						[data?.length ?? 0, data?.length === 1 ? "node" : "nodes"],
+						[`${readyCount}/${data?.length ?? 0}`, "ready"],
+						[`${managerCount}/${data?.length ?? 0}`, "managers"],
+					].map(([value, label]) => (
+						<span key={label} className="flex items-baseline gap-1.5">
+							<span className="text-lg font-medium tabular-nums">{value}</span>
+							<span className="text-xs text-v2-muted">{label}</span>
+						</span>
+					))}
+				</div>
 				{canAdd && (
 					<>
 						<AddNode
@@ -112,46 +125,50 @@ export const ShowNodes = ({ serverId }: Props) => {
 									</StatusPill>
 								}
 								actions={
-									<DropdownMenu>
-										<DropdownMenuTrigger asChild>
-											<Button
-												variant="ghost"
-												size="icon-sm"
-												className="text-v2-muted"
-												aria-label="Node actions"
-											>
-												<MoreHorizontal className="size-3.5" />
-											</Button>
-										</DropdownMenuTrigger>
-										<DropdownMenuContent align="end">
-											<ShowNodeData data={node} />
-											{!node?.ManagerStatus?.Leader &&
-												permissions?.server.delete && (
-													<DialogAction
-														title="Remove node"
-														description="The node leaves the cluster and its services move to other nodes."
-														type="destructive"
-														onClick={async () => {
-															await deleteNode({ nodeId: node.ID, serverId })
-																.then(() => {
-																	refetch();
-																	toast.success("Node removed");
-																})
-																.catch(() => {
-																	toast.error("Error removing node");
-																});
-														}}
-													>
-														<DropdownMenuItem
-															className="text-red-500 focus:text-red-500"
-															onSelect={(e) => e.preventDefault()}
+									<>
+										<ShowNodeConfig nodeId={node.ID} serverId={serverId} />
+										<ShowNodeApplications serverId={serverId} />
+										<DropdownMenu>
+											<DropdownMenuTrigger asChild>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted"
+													aria-label="Node actions"
+												>
+													<MoreHorizontal className="size-3.5" />
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end">
+												<ShowNodeData data={node} />
+												{!node?.ManagerStatus?.Leader &&
+													permissions?.server.delete && (
+														<DialogAction
+															title="Remove node"
+															description="The node leaves the cluster and its services move to other nodes."
+															type="destructive"
+															onClick={async () => {
+																await deleteNode({ nodeId: node.ID, serverId })
+																	.then(() => {
+																		refetch();
+																		toast.success("Node removed");
+																	})
+																	.catch(() => {
+																		toast.error("Error removing node");
+																	});
+															}}
 														>
-															Remove
-														</DropdownMenuItem>
-													</DialogAction>
-												)}
-										</DropdownMenuContent>
-									</DropdownMenu>
+															<DropdownMenuItem
+																className="text-red-500 focus:text-red-500"
+																onSelect={(e) => e.preventDefault()}
+															>
+																Remove
+															</DropdownMenuItem>
+														</DialogAction>
+													)}
+											</DropdownMenuContent>
+										</DropdownMenu>
+									</>
 								}
 							/>
 						);

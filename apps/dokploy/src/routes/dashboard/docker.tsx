@@ -7,7 +7,6 @@ import { ShowContainers } from "~/components/dashboard/docker/show/show-containe
 import { ShowVolumes } from "~/components/dashboard/docker/volumes/show-volumes";
 import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
 import { ShowNodes } from "~/components/dashboard/settings/cluster/nodes/show-nodes";
-import SwarmMonitorCard from "~/components/dashboard/swarm/monitoring-card";
 import { ServerFilter } from "~/components/shared/server-filter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
@@ -84,18 +83,7 @@ function Dashboard() {
 						<ShowContainers serverId={serverId} />
 					</TabsContent>
 					<TabsContent value="swarm">
-						<Tabs value={activeSwarmTab} onValueChange={setSwarmTab}>
-							<TabsList>
-								<TabsTrigger value="overview">Overview</TabsTrigger>
-								<TabsTrigger value="nodes">Nodes</TabsTrigger>
-							</TabsList>
-							<TabsContent value="overview">
-								<SwarmMonitorCard serverId={serverId} />
-							</TabsContent>
-							<TabsContent value="nodes">
-								<ShowNodes serverId={serverId} />
-							</TabsContent>
-						</Tabs>
+						<ShowNodes serverId={serverId} />
 					</TabsContent>
 					<TabsContent value="images">
 						<ShowImages serverId={serverId} />
