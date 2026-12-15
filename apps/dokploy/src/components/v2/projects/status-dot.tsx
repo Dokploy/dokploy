@@ -1,7 +1,7 @@
 import { cn } from "~/lib/utils";
 
 const DOT_COLOR: Record<string, string> = {
-	done: "bg-v2-ok",
+	done: "bg-v2-faint",
 	running: "bg-v2-warn v2-pulse",
 	error: "bg-v2-err",
 	cancelled: "bg-v2-faint",

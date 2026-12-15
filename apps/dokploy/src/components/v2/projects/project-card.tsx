@@ -30,10 +30,12 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 						</p>
 					)}
 				</div>
-				<span className="flex flex-none items-center gap-1.5 text-xs text-v2-text-2">
-					<StatusDot status={health} className="size-2" />
-					{STATUS_LABEL[health]}
-				</span>
+				{health !== "done" && health !== "idle" && (
+					<span className="flex flex-none items-center gap-1.5 text-xs text-v2-text-2">
+						<StatusDot status={health} className="size-2" />
+						{STATUS_LABEL[health]}
+					</span>
+				)}
 				<ProjectActions project={project} hasServices={services.length > 0} />
 			</div>
 
@@ -46,7 +48,7 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 				{services.slice(0, MAX_CHIPS).map((service) => (
 					<span
 						key={service.id}
-						className="inline-flex h-[26px] items-center gap-1.5 bg-muted px-2 text-xs text-v2-text-2 ring-1 ring-v2-line-2 ring-inset rounded-md"
+						className="inline-flex h-[26px] items-center gap-1.5 px-2 text-xs text-v2-text-2 ring-1 ring-v2-line-2 ring-inset rounded-md"
 					>
 						<StatusDot status={service.status} />
 						{service.name}

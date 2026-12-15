@@ -26,7 +26,7 @@ const CHIP =
 	"h-9 border px-3 font-mono-v2 text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
 const CHIP_OFF =
 	"border-v2-border text-v2-muted hover:border-v2-sep hover:text-v2-text";
-const CHIP_ON = "border-v2-text bg-v2-text text-v2-bg";
+const CHIP_ON = "border-v2-line-2 bg-foreground/10 text-v2-text";
 
 export const ProjectsToolbar = ({
 	query,
@@ -114,7 +114,9 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		onClick={onClick}
 		className={cn(
 			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
-			active ? "bg-v2-text text-v2-bg" : "text-v2-muted hover:text-v2-text",
+			active
+				? "bg-foreground/10 text-v2-text"
+				: "text-v2-muted hover:text-v2-text",
 		)}
 	>
 		{children}
