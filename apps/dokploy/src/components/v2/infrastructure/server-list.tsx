@@ -3,10 +3,15 @@ import { PlusIcon } from "lucide-react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import type { InfraSection } from "./sections";
+import {
+	type InfraSection,
+	type InfraServer,
+	LOCAL_SERVER,
+	SECTION_PATHS,
+} from "./sections";
 
 interface Props {
-	servers: { serverId: string; name: string; ipAddress: string }[];
+	servers: InfraServer[];
 	selectedId?: string;
 	section?: InfraSection;
 }
@@ -30,7 +35,10 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 						role: "Local",
 					},
 				]),
-		...servers.map((server) => ({ ...server, role: "Remote" })),
+		...servers.map((server) => ({
+			...server,
+			role: server.serverType === "build" ? "Build" : "Remote",
+		})),
 	];
 
 	return (
@@ -57,10 +65,10 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 				const selected = item.serverId === selectedId;
 				return (
 					<Link
-						key={item.serverId ?? "local"}
-						to="/infrastructure/{-$serverId}"
-						params={{ serverId: item.serverId }}
-						search={{ section }}
+						key={item.serverId ?? LOCAL_SERVER}
+						// A section the target server lacks redirects to its first one.
+						to={section ? SECTION_PATHS[section] : "/infrastructure/$serverId"}
+						params={{ serverId: item.serverId ?? LOCAL_SERVER }}
 						aria-current={selected ? "page" : undefined}
 						className={cn(
 							"flex w-full flex-col gap-2.5 border border-v2-line bg-v2-surface p-3.5 transition-colors hover:bg-v2-row rounded-lg",
@@ -90,21 +98,30 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 };
 
 const ConnectionDot = ({ serverId }: { serverId?: string }) => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canCheck = !!serverId && !!permissions?.server.read;
 	const { isSuccess, isError } = api.server.checkConnection.useQuery(
 		{ serverId: serverId ?? "" },
 		{
-			enabled: !!serverId,
+			enabled: canCheck,
 			retry: false,
 			staleTime: 60_000,
 			refetchOnWindowFocus: false,
 		},
 	);
 	const ok = !serverId || isSuccess;
+	const label = ok
+		? "Reachable"
+		: isError
+			? "Unreachable"
+			: canCheck
+				? "Checking"
+				: "Status unavailable";
 	return (
 		<span
 			role="img"
-			aria-label={ok ? "Reachable" : isError ? "Unreachable" : "Checking"}
-			title={ok ? "Reachable" : isError ? "Unreachable" : "Checking"}
+			aria-label={label}
+			title={label}
 			className={cn(
 				"size-2 flex-none rounded-full",
 				ok ? "bg-v2-ok" : isError ? "bg-v2-err" : "bg-v2-faint",
