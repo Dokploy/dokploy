@@ -1,7 +1,12 @@
+import { ShowClusterSettings } from "~/components/dashboard/application/advanced/cluster/show-cluster-settings";
+import { ShowResources } from "~/components/dashboard/application/advanced/show-resources";
+import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
 import { ShowEnvironment } from "~/components/dashboard/application/environment/show-environment";
 import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
-import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
+import { AssignNetworks } from "~/components/dashboard/networks/assign-networks";
+import { ShowCustomCommand } from "~/components/dashboard/postgres/advanced/show-custom-command";
+import { RebuildDatabase } from "~/components/dashboard/shared/rebuild-database";
 import { TransferService } from "~/components/dashboard/shared/transfer-service";
 import { api } from "~/utils/api";
 import { DATABASES } from "./databases";
@@ -82,9 +87,38 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				{
 					id: "advanced",
 					settings: true,
-					label: "Advanced",
+					label: "Deploy",
 					hidden: !permissions?.service.create,
-					content: <ShowDatabaseAdvancedSettings id={service.id} type={type} />,
+					content: (
+						<>
+							<ShowCustomCommand id={service.id} type={type} />
+							{type !== "libsql" && (
+								<ShowClusterSettings id={service.id} type={type} />
+							)}
+							<ShowResources id={service.id} type={type} />
+						</>
+					),
+				},
+				{
+					id: "volumes",
+					settings: true,
+					label: "Volumes",
+					hidden: !permissions?.service.create,
+					content: <ShowVolumes id={service.id} type={type} />,
+				},
+				{
+					id: "networking",
+					settings: true,
+					label: "Networking",
+					hidden: !permissions?.service.create,
+					content: <AssignNetworks id={service.id} type={type} />,
+				},
+				{
+					id: "danger",
+					settings: true,
+					label: "Danger zone",
+					hidden: !permissions?.service.create,
+					content: <RebuildDatabase id={service.id} type={type} />,
 				},
 				{
 					id: "backups",

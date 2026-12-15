@@ -5,15 +5,8 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -131,21 +124,12 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
-					<CardTitle className="text-xl">Cluster Settings</CardTitle>
-					<CardDescription>
-						Modify swarm settings for the service.
-					</CardDescription>
-				</div>
+		<Card>
+			<CardHeader className="flex flex-row items-center justify-between gap-4">
+				<CardTitle>Swarm</CardTitle>
 				<AddSwarmSettings id={id} type={type} />
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<AlertBlock type="info">
-					Please remember to click Redeploy after modify the cluster settings to
-					apply the changes.
-				</AlertBlock>
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
@@ -238,7 +222,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 						)}
 
 						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" className="w-fit">
+							<Button isLoading={isPending} type="submit" size="sm">
 								Save
 							</Button>
 						</div>

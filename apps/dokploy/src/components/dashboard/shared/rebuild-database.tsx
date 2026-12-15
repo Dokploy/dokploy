@@ -1,4 +1,4 @@
-import { AlertTriangle, DatabaseIcon } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -54,31 +54,27 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background border-destructive/50">
+		<Card>
 			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
-					<AlertTriangle className="h-5 w-5 text-destructive" />
-					Danger Zone
-				</CardTitle>
+				<CardTitle>Danger zone</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<div className="flex flex-col gap-4">
-					<div className="flex flex-col gap-2">
-						<h3 className="text-base font-semibold">Rebuild Database</h3>
-						<p className="text-sm text-muted-foreground">
-							This action will completely reset your database to its initial
-							state. All data, tables, and configurations will be removed.
-						</p>
+				<div className="flex items-center justify-between gap-4 rounded-lg border border-red-500/25 px-4 py-3">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<span className="text-sm font-medium">Rebuild database</span>
+						<span className="text-xs text-v2-muted">
+							Deletes all data and volumes and starts from a clean state.
+						</span>
 					</div>
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
 							<Button
-								isLoading={isPending}
+								size="xs"
 								variant="outline"
-								className="w-full border-destructive/50 hover:bg-destructive/10 hover:text-destructive text-destructive"
+								isLoading={isPending}
+								className="shrink-0 border-red-500/40 text-red-500 hover:bg-red-500/10 hover:text-red-500"
 							>
-								<DatabaseIcon className="mr-2 h-4 w-4" />
-								Rebuild Database
+								Rebuild
 							</Button>
 						</AlertDialogTrigger>
 						<AlertDialogContent>

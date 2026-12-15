@@ -143,9 +143,9 @@ export const AddSwarmSettings = ({ id, type }: Props) => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="secondary" className="cursor-pointer w-fit">
-					<Settings className="size-4 text-muted-foreground" />
-					Swarm Settings
+				<Button variant="outline" size="xs">
+					<Settings className="size-3.5" />
+					Swarm settings
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-6xl max-h-[85vh]">

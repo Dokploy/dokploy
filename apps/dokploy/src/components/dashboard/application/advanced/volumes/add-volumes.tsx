@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -83,7 +83,7 @@ export const AddVolumes = ({
 	serviceId,
 	serviceType,
 	refetch,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = "Add volume",
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const { mutateAsync } = api.mounts.create.useMutation();
@@ -155,8 +155,11 @@ export const AddVolumes = ({
 
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			<DialogTrigger className="" asChild>
-				<Button>{children}</Button>
+			<DialogTrigger asChild>
+				<Button size="xs">
+					<Plus className="size-3.5" />
+					{children}
+				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-3xl">
 				<DialogHeader>

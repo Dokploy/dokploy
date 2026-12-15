@@ -1,22 +1,18 @@
-import { ShowExternalLibsqlCredentials } from "~/components/dashboard/libsql/general/show-external-libsql-credentials";
-import { ShowInternalLibsqlCredentials } from "~/components/dashboard/libsql/general/show-internal-libsql-credentials";
 import { UpdateLibsql } from "~/components/dashboard/libsql/update-libsql";
-import { ShowExternalMariadbCredentials } from "~/components/dashboard/mariadb/general/show-external-mariadb-credentials";
-import { ShowInternalMariadbCredentials } from "~/components/dashboard/mariadb/general/show-internal-mariadb-credentials";
 import { UpdateMariadb } from "~/components/dashboard/mariadb/update-mariadb";
-import { ShowExternalMongoCredentials } from "~/components/dashboard/mongo/general/show-external-mongo-credentials";
-import { ShowInternalMongoCredentials } from "~/components/dashboard/mongo/general/show-internal-mongo-credentials";
 import { UpdateMongo } from "~/components/dashboard/mongo/update-mongo";
-import { ShowExternalMysqlCredentials } from "~/components/dashboard/mysql/general/show-external-mysql-credentials";
-import { ShowInternalMysqlCredentials } from "~/components/dashboard/mysql/general/show-internal-mysql-credentials";
 import { UpdateMysql } from "~/components/dashboard/mysql/update-mysql";
-import { ShowExternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-external-postgres-credentials";
-import { ShowInternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-internal-postgres-credentials";
 import { UpdatePostgres } from "~/components/dashboard/postgres/update-postgres";
-import { ShowExternalRedisCredentials } from "~/components/dashboard/redis/general/show-external-redis-credentials";
-import { ShowInternalRedisCredentials } from "~/components/dashboard/redis/general/show-internal-redis-credentials";
 import { UpdateRedis } from "~/components/dashboard/redis/update-redis";
 import { api } from "~/utils/api";
+import {
+	LibsqlConnection,
+	MariadbConnection,
+	MongoConnection,
+	MysqlConnection,
+	PostgresConnection,
+	RedisConnection,
+} from "./database-connection";
 
 // The panel is keyed by service id, so each mounted DatabasePanel always calls the same useOne hook.
 export const DATABASES = {
@@ -24,66 +20,36 @@ export const DATABASES = {
 		useOne: (id: string) =>
 			api.postgres.one.useQuery({ postgresId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdatePostgres postgresId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalPostgresCredentials postgresId={id} />
-				<ShowExternalPostgresCredentials postgresId={id} />
-			</>
-		),
+		General: PostgresConnection,
 	},
 	mysql: {
 		useOne: (id: string) =>
 			api.mysql.one.useQuery({ mysqlId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdateMysql mysqlId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalMysqlCredentials mysqlId={id} />
-				<ShowExternalMysqlCredentials mysqlId={id} />
-			</>
-		),
+		General: MysqlConnection,
 	},
 	mariadb: {
 		useOne: (id: string) =>
 			api.mariadb.one.useQuery({ mariadbId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdateMariadb mariadbId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalMariadbCredentials mariadbId={id} />
-				<ShowExternalMariadbCredentials mariadbId={id} />
-			</>
-		),
+		General: MariadbConnection,
 	},
 	mongo: {
 		useOne: (id: string) =>
 			api.mongo.one.useQuery({ mongoId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdateMongo mongoId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalMongoCredentials mongoId={id} />
-				<ShowExternalMongoCredentials mongoId={id} />
-			</>
-		),
+		General: MongoConnection,
 	},
 	redis: {
 		useOne: (id: string) =>
 			api.redis.one.useQuery({ redisId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdateRedis redisId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalRedisCredentials redisId={id} />
-				<ShowExternalRedisCredentials redisId={id} />
-			</>
-		),
+		General: RedisConnection,
 	},
 	libsql: {
 		useOne: (id: string) =>
 			api.libsql.one.useQuery({ libsqlId: id }, { refetchInterval: 5000 }),
 		Update: ({ id }: { id: string }) => <UpdateLibsql libsqlId={id} />,
-		General: ({ id }: { id: string }) => (
-			<>
-				<ShowInternalLibsqlCredentials libsqlId={id} />
-				<ShowExternalLibsqlCredentials libsqlId={id} />
-			</>
-		),
+		General: LibsqlConnection,
 	},
 };
