@@ -7,6 +7,7 @@ import { SaveGitProvider } from "~/components/dashboard/application/general/gene
 import { SaveGiteaProvider } from "~/components/dashboard/application/general/generic/save-gitea-provider";
 import { SaveGithubProvider } from "~/components/dashboard/application/general/generic/save-github-provider";
 import {
+	AzureDevopsIcon,
 	BitbucketIcon,
 	DockerIcon,
 	GiteaIcon,
@@ -17,6 +18,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
+import { SaveAzureDevopsProvider } from "./save-azure-devops-provider";
 import { SaveBitbucketProvider } from "./save-bitbucket-provider";
 import { SaveDragNDrop } from "./save-drag-n-drop";
 import { SaveGitlabProvider } from "./save-gitlab-provider";
@@ -29,7 +31,8 @@ type TabState =
 	| "drop"
 	| "gitlab"
 	| "bitbucket"
-	| "gitea";
+	| "gitea"
+	| "azure-devops";
 
 interface Props {
 	applicationId: string;
@@ -44,6 +47,8 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 		api.bitbucket.bitbucketProviders.useQuery();
 	const { data: giteaProviders, isPending: isLoadingGitea } =
 		api.gitea.giteaProviders.useQuery();
+	const { data: azureDevopsProviders, isPending: isLoadingAzureDevops } =
+		api.azureDevops.azureDevopsProviders.useQuery();
 
 	const { data: application, refetch } = api.application.one.useQuery({
 		applicationId,
@@ -54,7 +59,11 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 	const [tab, setSab] = useState<TabState>(application?.sourceType || "github");
 
 	const isLoading =
-		isLoadingGithub || isLoadingGitlab || isLoadingBitbucket || isLoadingGitea;
+		isLoadingGithub ||
+		isLoadingGitlab ||
+		isLoadingBitbucket ||
+		isLoadingGitea ||
+		isLoadingAzureDevops;
 
 	const handleDisconnect = async () => {
 		try {
@@ -187,6 +196,13 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 								Gitea
 							</TabsTrigger>
 							<TabsTrigger
+								value="azure-devops"
+								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
+							>
+								<AzureDevopsIcon className="size-4" />
+								Azure DevOps
+							</TabsTrigger>
+							<TabsTrigger
 								value="docker"
 								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
 							>
@@ -279,6 +295,26 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 								<span className="text-base text-muted-foreground">
 									To deploy using Gitea, you need to configure your account
 									first. Please, go to{" "}
+									<Link
+										to="/dashboard/settings/git-providers"
+										className="text-foreground"
+									>
+										Settings
+									</Link>{" "}
+									to do so.
+								</span>
+							</div>
+						)}
+					</TabsContent>
+					<TabsContent value="azure-devops" className="w-full p-2">
+						{azureDevopsProviders && azureDevopsProviders.length > 0 ? (
+							<SaveAzureDevopsProvider id={applicationId} type="application" />
+						) : (
+							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
+								<AzureDevopsIcon className="size-8" />
+								<span className="text-base text-muted-foreground">
+									To deploy using Azure DevOps, you need to configure your
+									account first. Please, go to{" "}
 									<Link
 										to="/dashboard/settings/git-providers"
 										className="text-foreground"

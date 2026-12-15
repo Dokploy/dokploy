@@ -71,6 +71,7 @@ import {
 	apiFindOneApplication,
 	apiRedeployApplication,
 	apiReloadApplication,
+	apiSaveAzureDevopsProvider,
 	apiSaveBitbucketProvider,
 	apiSaveBuildType,
 	apiSaveDockerProvider,
@@ -299,6 +300,8 @@ export const applicationRouter = createTRPCRouter({
 						return application.bitbucket?.gitProviderId;
 					case "gitea":
 						return application.gitea?.gitProviderId;
+					case "azure-devops":
+						return application.azureDevops?.gitProviderId;
 					default:
 						return null;
 				}
@@ -371,6 +374,14 @@ export const applicationRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "UNAUTHORIZED",
 					message: "You are not authorized to delete this application",
+				});
+			}
+
+			if (application.applicationStatus === "running") {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message:
+						"The application is being deployed. Wait for it to finish or kill the build before deleting it.",
 				});
 			}
 
@@ -658,6 +669,31 @@ export const applicationRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	saveAzureDevopsProvider: protectedProcedure
+		.input(apiSaveAzureDevopsProvider)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["create"],
+			});
+			await assertServiceCredentialAccess(ctx.session, input);
+			await updateApplication(input.applicationId, {
+				azureDevopsProject: input.azureDevopsProject,
+				azureDevopsRepository: input.azureDevopsRepository,
+				azureDevopsBranch: input.azureDevopsBranch,
+				azureDevopsBuildPath: input.azureDevopsBuildPath,
+				azureDevopsId: input.azureDevopsId,
+				enableSubmodules: input.enableSubmodules,
+				sourceType: "azure-devops",
+			});
+			const application = await findApplicationById(input.applicationId);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "application",
+				resourceId: application.applicationId,
+				resourceName: application.appName,
+			});
+			return true;
+		}),
 	saveDockerProvider: protectedProcedure
 		.input(apiSaveDockerProvider)
 		.mutation(async ({ input, ctx }) => {
@@ -738,6 +774,12 @@ export const applicationRouter = createTRPCRouter({
 				giteaBranch: null,
 				giteaBuildPath: null,
 				giteaId: null,
+
+				azureDevopsProject: null,
+				azureDevopsRepository: null,
+				azureDevopsBranch: null,
+				azureDevopsBuildPath: null,
+				azureDevopsId: null,
 
 				customGitBranch: null,
 				customGitBuildPath: null,
@@ -947,7 +989,11 @@ export const applicationRouter = createTRPCRouter({
 				deployment: ["cancel"],
 			});
 			const application = await findApplicationById(input.applicationId);
-			await killDockerBuild("application", application.serverId);
+			await killDockerBuild(
+				"application",
+				application.appName,
+				application.buildServerId || application.serverId,
+			);
 			await audit(ctx, {
 				action: "stop",
 				resourceType: "application",
