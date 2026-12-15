@@ -1,5 +1,5 @@
 import { AlertCircle, HardDrive, Network } from "lucide-react";
-import { Badge } from "~/components/ui/badge";
+import { StatusPill } from "~/components/shared/list-states";
 import { TableCell, TableRow } from "~/components/ui/table";
 import {
 	Tooltip,
@@ -20,18 +20,16 @@ export const ContainerRow = ({ container, stat }: ContainerRowProps) => {
 	const hasError = container.Error && container.Error.trim() !== "";
 
 	const stateBadge = (
-		<Badge
-			variant={hasError ? "destructive" : isRunning ? "default" : "destructive"}
-		>
+		<StatusPill tone={!hasError && isRunning ? "success" : "error"}>
 			{container.CurrentState}
-		</Badge>
+		</StatusPill>
 	);
 
 	return (
 		<TableRow>
 			<TableCell>
 				<div className="flex flex-col gap-1">
-					<span className="font-medium text-sm">{container.Name}</span>
+					<span className="text-sm">{container.Name}</span>
 					<span className="text-xs text-muted-foreground truncate max-w-[230px]">
 						{container.Image}
 					</span>
@@ -62,14 +60,16 @@ export const ContainerRow = ({ container, stat }: ContainerRowProps) => {
 			</TableCell>
 			<TableCell className="text-right">
 				{stat ? (
-					<span className="text-sm font-medium">{formatCpu(stat.CPUPerc)}</span>
+					<span className="text-xs tabular-nums">
+						{formatCpu(stat.CPUPerc)}
+					</span>
 				) : (
 					<span className="text-xs text-muted-foreground">--</span>
 				)}
 			</TableCell>
 			<TableCell className="text-right">
 				{stat ? (
-					<span className="text-sm font-medium">
+					<span className="text-xs tabular-nums">
 						{formatMemUsage(stat.MemUsage)}
 					</span>
 				) : (
@@ -80,7 +80,9 @@ export const ContainerRow = ({ container, stat }: ContainerRowProps) => {
 				{stat ? (
 					<div className="flex items-center justify-end gap-1.5">
 						<HardDrive className="h-3 w-3 text-muted-foreground" />
-						<span className="text-sm">{formatIOValue(stat.BlockIO)}</span>
+						<span className="text-xs tabular-nums">
+							{formatIOValue(stat.BlockIO)}
+						</span>
 					</div>
 				) : (
 					<span className="text-xs text-muted-foreground">--</span>
@@ -90,7 +92,9 @@ export const ContainerRow = ({ container, stat }: ContainerRowProps) => {
 				{stat ? (
 					<div className="flex items-center justify-end gap-1.5">
 						<Network className="h-3 w-3 text-muted-foreground" />
-						<span className="text-sm">{formatIOValue(stat.NetIO)}</span>
+						<span className="text-xs tabular-nums">
+							{formatIOValue(stat.NetIO)}
+						</span>
 					</div>
 				) : (
 					<span className="text-xs text-muted-foreground">--</span>

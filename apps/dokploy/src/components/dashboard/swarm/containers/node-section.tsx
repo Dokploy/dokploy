@@ -1,6 +1,5 @@
-import { ChevronDown, ChevronRight, Server } from "lucide-react";
-import { Badge } from "~/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { StatusPill } from "~/components/shared/list-states";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -43,59 +42,44 @@ export const NodeSection = ({
 			open={isExpanded}
 			onOpenChange={() => onToggleNode(group.nodeName)}
 		>
-			<Card className="bg-background">
+			<div className="overflow-hidden rounded-lg border border-v2-line-2">
 				<CollapsibleTrigger asChild>
-					<CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors rounded-t-lg">
-						<div className="flex items-center justify-between">
-							<div className="flex items-center gap-3">
-								{isExpanded ? (
-									<ChevronDown className="h-4 w-4 text-muted-foreground" />
-								) : (
-									<ChevronRight className="h-4 w-4 text-muted-foreground" />
-								)}
-								<div className="relative">
-									<Server className="h-5 w-5 text-muted-foreground" />
-									{nodeDown && (
-										<span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-destructive" />
-									)}
-								</div>
-								<CardTitle className="text-base">{group.nodeName}</CardTitle>
-								{group.nodeStatus && (
-									<Badge
-										variant={
-											group.nodeStatus.ManagerStatus === "Leader"
-												? "default"
-												: group.nodeStatus.ManagerStatus === "Reachable"
-													? "secondary"
-													: "outline"
-										}
-										className="text-[10px]"
-									>
-										{group.nodeStatus.ManagerStatus || "Worker"}
-									</Badge>
-								)}
-								<Badge variant="secondary">
-									{group.containers.length} container
-									{group.containers.length !== 1 ? "s" : ""}
-								</Badge>
-								{nodeDown ? (
-									<Badge variant="destructive">
-										{group.nodeStatus?.Status} /{" "}
-										{group.nodeStatus?.Availability}
-									</Badge>
-								) : runningCount === group.containers.length ? (
-									<Badge variant="default">All Running</Badge>
-								) : (
-									<Badge variant="orange">
-										{runningCount}/{group.containers.length} Running
-									</Badge>
-								)}
-							</div>
-						</div>
-					</CardHeader>
+					<button
+						type="button"
+						className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-v2-row"
+					>
+						{isExpanded ? (
+							<ChevronDown className="size-4 text-v2-muted" />
+						) : (
+							<ChevronRight className="size-4 text-v2-muted" />
+						)}
+						<span className="text-sm font-medium">{group.nodeName}</span>
+						<span className="text-xs text-v2-muted">
+							{group.nodeStatus?.ManagerStatus || "Worker"} ·{" "}
+							{group.containers.length} container
+							{group.containers.length !== 1 ? "s" : ""}
+						</span>
+						<span className="ml-auto">
+							{nodeDown ? (
+								<StatusPill tone="error">
+									{group.nodeStatus?.Status} / {group.nodeStatus?.Availability}
+								</StatusPill>
+							) : (
+								<StatusPill
+									tone={
+										runningCount === group.containers.length
+											? "success"
+											: "warning"
+									}
+								>
+									{runningCount}/{group.containers.length} running
+								</StatusPill>
+							)}
+						</span>
+					</button>
 				</CollapsibleTrigger>
 				<CollapsibleContent>
-					<CardContent className="pt-0">
+					<div className="border-t border-v2-line">
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -120,9 +104,9 @@ export const NodeSection = ({
 								})}
 							</TableBody>
 						</Table>
-					</CardContent>
+					</div>
 				</CollapsibleContent>
-			</Card>
+			</div>
 		</Collapsible>
 	);
 };

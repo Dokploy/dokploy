@@ -1,15 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import {
-	AlertTriangle,
-	Container,
-	Info,
-	Loader2,
-	RefreshCw,
-} from "lucide-react";
+import { AlertTriangle, Info, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
-import { CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import {
 	NoRunningContainers,
@@ -18,7 +11,6 @@ import {
 	SwarmNotAvailable,
 } from "./empty-states";
 import { NodeSection } from "./node-section";
-import { SummaryCards } from "./summary-cards";
 import type { ContainerInfo, ContainerStat, SwarmNode } from "./types";
 
 interface Props {
@@ -256,31 +248,22 @@ export const ShowSwarmContainers = ({ serverId }: Props) => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
-			<header className="flex items-center flex-wrap gap-4 justify-between">
-				<div className="space-y-1">
-					<CardTitle className="text-xl flex flex-row gap-2">
-						<Container className="size-6 text-muted-foreground self-center" />
-						Container Breakdown by Node
-					</CardTitle>
-					<p className="text-sm text-muted-foreground">
-						Showing containers across {nodes?.length ?? 0} swarm node(s)
-						{statsLoading ? "" : " (metrics refresh every 5s)"}
-					</p>
-				</div>
-				<Button variant="outline" size="sm" onClick={handleRefresh}>
-					<RefreshCw className="h-4 w-4 mr-2" />
-					Refresh
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-3">
+				<h3 className="v2-label">
+					{runningContainers.length} running containers
+					{statsLoading ? "" : " · live"}
+				</h3>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-v2-muted"
+					aria-label="Refresh"
+					onClick={handleRefresh}
+				>
+					<RefreshCw className="size-3.5" />
 				</Button>
-			</header>
-
-			<SummaryCards
-				nodeCount={nodes?.length ?? 0}
-				downNodeCount={downNodes.length}
-				serviceCount={nodeApps?.length ?? 0}
-				unscheduledCount={unscheduledServices.length}
-				runningContainerCount={runningContainers.length}
-			/>
+			</div>
 
 			{downNodes.length > 0 && (
 				<Alert variant="destructive">
@@ -329,7 +312,7 @@ export const ShowSwarmContainers = ({ serverId }: Props) => {
 				</Alert>
 			)}
 
-			<div className="flex flex-col gap-4">
+			<div className="flex flex-col gap-3">
 				{nodeGroups.map((group) => (
 					<NodeSection
 						key={group.nodeName}

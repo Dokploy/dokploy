@@ -164,28 +164,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 		URL.revokeObjectURL(url);
 	};
 
-	const hasMem = !!health?.resources.memTotalBytes;
-	const hasDisk = !!health?.disk.totalBytes;
 	const stats = health && [
-		{
-			label: "Containers",
-			value: String(health.containers.containerCount),
-			note: `${health.containers.serviceCount} swarm services`,
-		},
-		{
-			label: "Memory",
-			value: hasMem ? `${memUsedPct}%` : "—",
-			note: hasMem
-				? `${bytesToGb(health.resources.memUsedBytes)} of ${bytesToGb(health.resources.memTotalBytes)} GB`
-				: "Not reported",
-		},
-		{
-			label: "Disk",
-			value: hasDisk ? `${diskUsedPct}%` : "—",
-			note: hasDisk
-				? `${bytesToGb(health.disk.usedBytes)} of ${bytesToGb(health.disk.totalBytes)} GB`
-				: "Not reported",
-		},
 		{
 			label: "Inotify",
 			value: health.inotify.maxInstances ? `${inotifyUsedPct}%` : "—",
@@ -275,7 +254,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			{stats && !health?.error && (
 				<div
 					className={cn(
-						"grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 transition-opacity md:grid-cols-3 xl:grid-cols-6",
+						"grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 transition-opacity md:grid-cols-3",
 						isFetching && "opacity-50",
 					)}
 				>
