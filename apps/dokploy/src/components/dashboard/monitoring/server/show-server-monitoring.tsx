@@ -226,12 +226,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 
 	if (!latest?.timestamp && !last) {
 		return (
-			<div
-				className={cn(
-					"flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-14 text-center",
-					className,
-				)}
-			>
+			<div className="flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-14 text-center">
 				<div className="flex size-12 items-center justify-center rounded-full bg-red-500/10">
 					<ServerCrash className="size-6 text-red-500" />
 				</div>
