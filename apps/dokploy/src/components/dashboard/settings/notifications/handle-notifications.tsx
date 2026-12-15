@@ -1620,9 +1620,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					</form>
 
 					{mutation?.isError && (
-						<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-							{mutation.error?.message}
-						</p>
+						<p className="v2-error">{mutation.error?.message}</p>
 					)}
 
 					<DialogFooter className="gap-2">

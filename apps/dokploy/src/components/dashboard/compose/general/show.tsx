@@ -17,7 +17,7 @@ export const ShowGeneralCompose = ({ composeId }: Props) => {
 
 	return (
 		<>
-			{permissions?.service.create && (
+			{permissions?.service.create && data && data.sourceType !== "raw" && (
 				<div className="overflow-hidden rounded-lg border">
 					<SwitchRow
 						label="Autodeploy"

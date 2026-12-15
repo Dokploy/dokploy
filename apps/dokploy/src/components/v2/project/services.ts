@@ -5,6 +5,7 @@ export interface CanvasService {
 	id: string;
 	type: ServiceType;
 	name: string;
+	environmentId: string;
 	status?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
@@ -51,6 +52,7 @@ export const getEnvironmentServices = (
 			id: s.applicationId,
 			type: "application" as const,
 			name: s.name,
+			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
@@ -59,6 +61,7 @@ export const getEnvironmentServices = (
 			id: s.composeId,
 			type: "compose" as const,
 			name: s.name,
+			environmentId: environment.environmentId,
 			status: s.composeStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
@@ -67,6 +70,7 @@ export const getEnvironmentServices = (
 			id: s.id,
 			type: s.type,
 			name: s.name,
+			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
 		})),

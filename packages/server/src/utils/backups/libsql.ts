@@ -31,8 +31,8 @@ export const runLibsqlBackup = async (
 
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
-		title: "Initializing Backup",
-		description: "Initializing Backup",
+		title: "libSQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	const backupFileName = getBackupFileName(
 		backup.customName,

@@ -101,11 +101,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Edit application</DialogTitle>
 				</DialogHeader>
-				{isError && (
-					<div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-						{error?.message}
-					</div>
-				)}
+				{isError && <div className="v2-error">{error?.message}</div>}
 
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">

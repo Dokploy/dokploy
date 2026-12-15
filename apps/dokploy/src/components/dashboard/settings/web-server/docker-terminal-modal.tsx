@@ -91,9 +91,9 @@ export const DockerTerminalModal = ({
 				onEscapeKeyDown={(event) => event.preventDefault()}
 			>
 				<DialogHeader>
-					<DialogTitle>Docker Terminal</DialogTitle>
+					<DialogTitle>Terminal</DialogTitle>
 					<DialogDescription>
-						Easy way to access to docker container
+						Open a shell in one of this service's containers.
 					</DialogDescription>
 				</DialogHeader>
 				<Select onValueChange={setContainerId} value={containerId}>
@@ -135,18 +135,16 @@ export const DockerTerminalModal = ({
 				<Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
 					<DialogContent onEscapeKeyDown={(event) => event.preventDefault()}>
 						<DialogHeader>
-							<DialogTitle>
-								Are you sure you want to close the terminal?
-							</DialogTitle>
+							<DialogTitle>Close the terminal?</DialogTitle>
 							<DialogDescription>
-								By clicking the confirm button, the terminal will be closed.
+								The current shell session will end.
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter>
 							<Button variant="outline" onClick={handleCancel}>
 								Cancel
 							</Button>
-							<Button onClick={handleConfirm}>Confirm</Button>
+							<Button onClick={handleConfirm}>Close</Button>
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>

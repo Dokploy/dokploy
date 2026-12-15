@@ -575,11 +575,7 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 						{vaultProviderId ? "Edit secrets provider" : "Add secrets provider"}
 					</DialogTitle>
 				</DialogHeader>
-				{isError && (
-					<div className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-						{error?.message}
-					</div>
-				)}
+				{isError && <div className="v2-error">{error?.message}</div>}
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}

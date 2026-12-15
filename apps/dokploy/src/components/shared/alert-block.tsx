@@ -7,24 +7,10 @@ interface Props extends React.ComponentPropsWithoutRef<"div"> {
 }
 
 const iconMap = {
-	info: {
-		className: "bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400",
-		icon: Info,
-	},
-	success: {
-		className:
-			"bg-green-50 dark:bg-green-950 text-green-600 dark:text-green-400",
-		icon: CheckCircle2,
-	},
-	warning: {
-		className:
-			"bg-orange-50 dark:bg-orange-950 text-orange-600 dark:text-orange-400",
-		icon: AlertCircle,
-	},
-	error: {
-		className: "bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-400",
-		icon: AlertTriangle,
-	},
+	info: { className: "text-v2-info", icon: Info },
+	success: { className: "text-v2-ok", icon: CheckCircle2 },
+	warning: { className: "text-v2-warn", icon: AlertCircle },
+	error: { className: "text-v2-err", icon: AlertTriangle },
 };
 
 export function AlertBlock({
@@ -39,16 +25,15 @@ export function AlertBlock({
 		<div
 			{...props}
 			className={cn(
-				"flex items-start flex-row gap-4 rounded-lg p-2",
-				iconClassName,
+				"flex flex-row items-start gap-2.5 rounded-lg border border-v2-line-2 bg-v2-surface px-3 py-2",
 				className,
 			)}
 		>
-			<div className="shrink-0 mt-0.5">
-				{icon || <Icon className="text-current" />}
+			<div className={cn("mt-0.5 shrink-0 [&_svg]:size-3.5", iconClassName)}>
+				{icon || <Icon />}
 			</div>
-			<div className="flex-1 min-w-0">
-				<span className="text-sm text-current wrap-break-word overflow-wrap-anywhere whitespace-pre-wrap">
+			<div className="min-w-0 flex-1">
+				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-v2-text-2">
 					{children}
 				</span>
 			</div>

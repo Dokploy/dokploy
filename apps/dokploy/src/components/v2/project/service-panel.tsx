@@ -62,6 +62,15 @@ export const ServicePanel = ({
 	const setTab = (id?: string) =>
 		navigate({ search: (prev) => ({ ...prev, tab: id }), replace: true });
 	const [closing, setClosing] = useState(false);
+	const tabsRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		const list = tabsRef.current;
+		const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+		if (!list || !selected) return;
+		list.scrollLeft =
+			selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
+	}, [current]);
 	const close = () => {
 		setClosing(true);
 		setTimeout(
@@ -90,9 +99,9 @@ export const ServicePanel = ({
 			)}
 		>
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
-				<div className="flex items-center gap-3">
+				<div className="flex flex-wrap items-center gap-3">
 					<ServiceBadge service={service} className="size-9" />
-					<div className="flex min-w-0 flex-1 flex-col">
+					<div className="flex min-w-0 flex-1 basis-40 flex-col">
 						<span className="flex items-center gap-2">
 							<span className="truncate text-base font-semibold tracking-[-0.01em]">
 								{service.name}
@@ -149,8 +158,9 @@ export const ServicePanel = ({
 					<p className="text-[13px] text-v2-muted">{description}</p>
 				)}
 				<div
+					ref={tabsRef}
 					role="tablist"
-					className="flex gap-0.5 overflow-x-auto border-b border-v2-line [scrollbar-width:none]"
+					className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-v2-line"
 				>
 					{tabs.map((s) => (
 						<button

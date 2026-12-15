@@ -26,8 +26,4 @@ export const AdvancedSection = ({
 );
 
 export const FormError = ({ message }: { message?: string }) =>
-	message ? (
-		<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-			{message}
-		</p>
-	) : null;
+	message ? <p className="v2-error">{message}</p> : null;

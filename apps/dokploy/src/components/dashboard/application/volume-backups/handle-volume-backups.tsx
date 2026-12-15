@@ -128,7 +128,7 @@ export const HandleVolumeBackups = ({
 	});
 
 	const serviceTypeForm = volumeBackupType;
-	const { data: destinations } = api.destination.all.useQuery();
+	const { data: destinations } = api.destination.volumeBackupOptions.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const selectedDestinationId = form.watch("destinationId");
 	const selectedDestination = destinations?.find(

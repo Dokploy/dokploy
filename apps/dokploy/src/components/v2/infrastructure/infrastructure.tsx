@@ -8,6 +8,7 @@ import {
 	PlusIcon,
 	ServerIcon,
 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -157,29 +158,11 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 			/>
 			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
 				<ServerHeader serverId={serverId} name={server?.name} />
-				<nav
-					aria-label="Server sections"
-					className="flex gap-0.5 overflow-x-auto border-b border-v2-line"
-				>
-					{visibleSections.map((s) => (
-						<Link
-							key={s.id}
-							to="/infrastructure/{-$serverId}"
-							params={{ serverId }}
-							search={{
-								section: s.id === visibleSections[0]?.id ? undefined : s.id,
-							}}
-							aria-current={s.id === active ? "page" : undefined}
-							className={cn(
-								"flex h-11 flex-none items-center px-3 font-mono-v2 text-xs uppercase tracking-[0.08em] text-v2-muted transition-colors hover:text-v2-text",
-								s.id === active &&
-									"text-v2-text shadow-[inset_0_-1px_0_var(--v2-text)]",
-							)}
-						>
-							{s.label}
-						</Link>
-					))}
-				</nav>
+				<SectionTabs
+					sections={visibleSections}
+					active={active}
+					serverId={serverId}
+				/>
 				<div
 					key={`${serverId ?? "local"}-${active}`}
 					ref={contentRef}
@@ -195,5 +178,53 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 				</div>
 			</div>
 		</div>
+	);
+};
+
+const SectionTabs = ({
+	sections,
+	active,
+	serverId,
+}: {
+	sections: { id: InfraSection; label: string }[];
+	active?: InfraSection;
+	serverId?: string;
+}) => {
+	const navRef = useRef<HTMLElement>(null);
+
+	useEffect(() => {
+		const nav = navRef.current;
+		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+		if (!nav || !current) return;
+		nav.scrollLeft =
+			current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+	}, [active]);
+
+	return (
+		<nav
+			ref={navRef}
+			aria-label="Server sections"
+			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-v2-line"
+		>
+			{sections.map((s) => (
+				<Link
+					key={s.id}
+					to="/infrastructure/{-$serverId}"
+					params={{ serverId }}
+					search={{
+						section: s.id === sections[0]?.id ? undefined : s.id,
+					}}
+					activeOptions={{ explicitUndefined: true }}
+					aria-current={s.id === active ? "page" : undefined}
+					className={cn(
+						"flex h-11 flex-none items-center px-3 font-mono-v2 text-xs uppercase tracking-[0.08em] text-v2-muted transition-colors hover:text-v2-text",
+						s.id === active &&
+							"text-v2-text shadow-[inset_0_-1px_0_var(--v2-text)]",
+					)}
+				>
+					{s.label}
+				</Link>
+			))}
+		</nav>
 	);
 };

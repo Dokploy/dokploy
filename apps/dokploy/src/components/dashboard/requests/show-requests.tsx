@@ -101,8 +101,8 @@ export const ShowRequests = () => {
 
 	if (activeError) {
 		return (
-			<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-				Couldn't read the Traefik config: {activeError.message}
+			<p className="v2-error">
+				Couldn't read the Traefik configuration. {activeError.message}
 			</p>
 		);
 	}

@@ -106,8 +106,8 @@ export const DockerTerminal: React.FC<Props> = ({
 		<div className="flex flex-col gap-4">
 			{hasContainer && (
 				<div className="flex flex-col gap-2  mt-4">
-					<span>
-						Select way to connect to <b>{containerId}</b>
+					<span className="text-sm text-muted-foreground">
+						Shell for <span className="font-mono">{containerId}</span>
 					</span>
 					<Tabs value={activeWay} onValueChange={setActiveWay}>
 						<TabsList>

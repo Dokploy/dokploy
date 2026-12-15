@@ -56,6 +56,7 @@ const RESOURCE_OPTIONS = [
 	{ value: "environment", label: "Environments" },
 	{ value: "deployment", label: "Deployments" },
 	{ value: "user", label: "Users" },
+	{ value: "invitation", label: "Invitations" },
 	{ value: "customRole", label: "Custom Roles" },
 	{ value: "domain", label: "Domains" },
 	{ value: "certificate", label: "Certificates" },
@@ -86,6 +87,7 @@ type AuditResourceType =
 	| "environment"
 	| "deployment"
 	| "user"
+	| "invitation"
 	| "customRole"
 	| "domain"
 	| "certificate"

@@ -38,7 +38,7 @@ export const runComposeBackup = async (
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "Compose Backup",
-		description: "Compose Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 
 	try {

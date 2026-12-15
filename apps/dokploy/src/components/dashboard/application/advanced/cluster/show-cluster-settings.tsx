@@ -114,36 +114,34 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 			replicas: data?.replicas,
 		})
 			.then(async () => {
-				toast.success("Command Updated");
+				toast.success("Swarm settings updated");
 				await refetch();
 			})
 			.catch(() => {
-				toast.error("Error updating the command");
+				toast.error("Error updating swarm settings");
 			});
 	};
 
 	return (
 		<Card>
-			<CardHeader className="flex flex-row items-center justify-between gap-4">
+			<CardHeader>
 				<CardTitle>Swarm</CardTitle>
-				<AddSwarmSettings id={id} type={type} />
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="flex flex-col gap-3"
 					>
-						<div className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="replicas"
-								render={({ field }) => (
-									<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
-										<FormLabel>Replicas</FormLabel>
+						<FormField
+							control={form.control}
+							name="replicas"
+							render={({ field }) => (
+								<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
+									<FormLabel>Replicas</FormLabel>
+									<div className="w-24 shrink-0">
 										<FormControl>
 											<Input
-												className="w-24"
 												placeholder="1"
 												{...field}
 												onChange={(e) => {
@@ -154,66 +152,60 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 												value={field.value || ""}
 											/>
 										</FormControl>
+									</div>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
-
-						{type === "application" && (
-							<>
-								{registries && registries?.length === 0 ? (
-									<p className="text-sm text-v2-muted">
-										Multi-node deploys need a{" "}
-										<Link
-											to="/settings/$section"
-											params={{ section: "registry" }}
-											className="text-foreground underline"
-										>
-											registry
-										</Link>
-										.
-									</p>
-								) : (
-									<>
-										<FormField
-											control={form.control}
-											name="registryId"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Select a registry</FormLabel>
-													<Select
-														onValueChange={field.onChange}
-														value={field.value}
-													>
-														<SelectTrigger>
-															<SelectValue placeholder="Select a registry" />
-														</SelectTrigger>
-														<SelectContent>
-															<SelectGroup>
-																{registries?.map((registry) => (
-																	<SelectItem
-																		key={registry.registryId}
-																		value={registry.registryId}
-																	>
-																		{registry.registryName}
-																	</SelectItem>
-																))}
-																<SelectItem value={"none"}>None</SelectItem>
-																<SelectLabel>
-																	Registries ({registries?.length})
-																</SelectLabel>
-															</SelectGroup>
-														</SelectContent>
-													</Select>
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-							</>
-						)}
+						{type === "application" &&
+							(registries && registries?.length === 0 ? (
+								<p className="text-xs text-v2-muted">
+									Multi-node deploys need a{" "}
+									<Link
+										to="/settings/$section"
+										params={{ section: "registry" }}
+										className="text-foreground underline"
+									>
+										registry
+									</Link>
+									.
+								</p>
+							) : (
+								<FormField
+									control={form.control}
+									name="registryId"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
+											<FormLabel>Registry</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+											>
+												<SelectTrigger className="w-56">
+													<SelectValue placeholder="Select a registry" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectGroup>
+														{registries?.map((registry) => (
+															<SelectItem
+																key={registry.registryId}
+																value={registry.registryId}
+															>
+																{registry.registryName}
+															</SelectItem>
+														))}
+														<SelectItem value={"none"}>None</SelectItem>
+														<SelectLabel>
+															Registries ({registries?.length})
+														</SelectLabel>
+													</SelectGroup>
+												</SelectContent>
+											</Select>
+										</FormItem>
+									)}
+								/>
+							))}
 
 						<div className="flex justify-end">
 							<Button isLoading={isPending} type="submit" size="sm">
@@ -222,6 +214,10 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 						</div>
 					</form>
 				</Form>
+				<div className="flex flex-col gap-2">
+					<span className="v2-label">Service spec</span>
+					<AddSwarmSettings id={id} type={type} values={data ?? undefined} />
+				</div>
 			</CardContent>
 		</Card>
 	);

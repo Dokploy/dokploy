@@ -51,11 +51,7 @@ export const ShowBackups = ({
 						api.compose.one.useQuery({ composeId: id }, { enabled: !!id }),
 				};
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	// Picking or editing a backup needs the destination list, which members can't read.
-	const canPickDestination = !!permissions?.destination.read;
-	const { data } = api.destination.all.useQuery(undefined, {
-		enabled: canPickDestination,
-	});
+	const { data } = api.destination.backupOptions.useQuery();
 	const key = backupType === "database" ? databaseType : "compose";
 	const query = queryMap[key as keyof typeof queryMap];
 	const { data: postgres, refetch } = query
@@ -89,7 +85,7 @@ export const ShowBackups = ({
 		postgres && "serverId" in postgres ? postgres.serverId : undefined;
 	const actions = (
 		<div className="flex items-center gap-2">
-			{permissions?.backup.restore && canPickDestination && (
+			{permissions?.backup.restore && (
 				<RestoreBackup
 					id={id}
 					databaseType={databaseType}
@@ -98,11 +94,15 @@ export const ShowBackups = ({
 				/>
 			)}
 			{(databaseType !== "web-server" || !postgres?.backups?.length) &&
-				permissions?.backup.create &&
-				canPickDestination && (
+				permissions?.backup.create && (
 					<HandleBackup
 						id={id}
 						databaseType={databaseType}
+						defaultDatabase={
+							postgres && "databaseName" in postgres
+								? postgres.databaseName
+								: undefined
+						}
 						backupType={backupType}
 						refetch={refetch}
 					/>
@@ -205,7 +205,7 @@ export const ShowBackups = ({
 												</Button>
 											)}
 											<ShowBackupFiles backupId={backup.backupId} />
-											{permissions?.backup.update && canPickDestination && (
+											{permissions?.backup.update && (
 												<HandleBackup
 													backupType={backup.backupType}
 													backupId={backup.backupId}

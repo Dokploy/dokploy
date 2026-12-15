@@ -42,7 +42,6 @@ export const ShowVolumeBackups = ({
 	);
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canPickDestination = !!permissions?.destination.read;
 	const { mutateAsync: deleteVolumeBackup, isPending: isDeleting } =
 		api.volumeBackups.delete.useMutation();
 	const { mutateAsync: runManually } =
@@ -67,10 +66,10 @@ export const ShowVolumeBackups = ({
 
 	const actions = (
 		<div className="flex items-center gap-2">
-			{permissions?.volumeBackup.restore && canPickDestination && (
+			{permissions?.volumeBackup.restore && (
 				<RestoreVolumeBackups id={id} type={type} serverId={serverId} />
 			)}
-			{permissions?.volumeBackup.create && canPickDestination && (
+			{permissions?.volumeBackup.create && (
 				<HandleVolumeBackups id={id} volumeBackupType={type} />
 			)}
 		</div>
@@ -153,14 +152,13 @@ export const ShowVolumeBackups = ({
 													)}
 												</Button>
 											)}
-											{permissions?.volumeBackup.update &&
-												canPickDestination && (
-													<HandleVolumeBackups
-														volumeBackupId={volumeBackup.volumeBackupId}
-														id={id}
-														volumeBackupType={type}
-													/>
-												)}
+											{permissions?.volumeBackup.update && (
+												<HandleVolumeBackups
+													volumeBackupId={volumeBackup.volumeBackupId}
+													id={id}
+													volumeBackupType={type}
+												/>
+											)}
 											{permissions?.volumeBackup.delete && (
 												<DialogAction
 													title="Delete volume backup"

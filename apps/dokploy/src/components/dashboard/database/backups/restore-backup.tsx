@@ -205,7 +205,7 @@ export const RestoreBackup = ({
 	const [search, setSearch] = useState("");
 	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
-	const { data: destinations = [] } = api.destination.all.useQuery();
+	const { data: destinations = [] } = api.destination.backupOptions.useQuery();
 
 	const form = useForm({
 		defaultValues: {

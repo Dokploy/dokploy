@@ -25,6 +25,7 @@ import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import { DeleteServiceDialog } from "./delete-service";
+import { RelocateServiceDialog } from "./relocate-service";
 import type { CanvasService } from "./services";
 
 interface Props {
@@ -96,10 +97,13 @@ export const ServiceActions = ({
 	} | null>(null);
 
 	const [deleting, setDeleting] = useState(false);
+	const [relocating, setRelocating] = useState<"move" | "duplicate">();
 	const canDeploy = !!permissions?.deployment.create;
 	const canDelete = !!permissions?.service.delete;
+	const canMove = !!permissions?.service.create;
+	const canDuplicate = !!permissions?.project.create;
 
-	if (!canDeploy && !canDelete) {
+	if (!canDeploy && !canDelete && !canMove && !canDuplicate) {
 		return null;
 	}
 
@@ -187,9 +191,26 @@ export const ServiceActions = ({
 							</DropdownMenuItem>
 						</>
 					)}
-					{canDelete && (
+					{(canMove || canDuplicate) && (
 						<>
 							{canDeploy && <DropdownMenuSeparator />}
+							{canMove && (
+								<DropdownMenuItem onSelect={() => setRelocating("move")}>
+									Move to…
+								</DropdownMenuItem>
+							)}
+							{canDuplicate && (
+								<DropdownMenuItem onSelect={() => setRelocating("duplicate")}>
+									Duplicate…
+								</DropdownMenuItem>
+							)}
+						</>
+					)}
+					{canDelete && (
+						<>
+							{(canDeploy || canMove || canDuplicate) && (
+								<DropdownMenuSeparator />
+							)}
 							<DropdownMenuItem
 								className="text-red-500 focus:text-red-500"
 								onSelect={() => setDeleting(true)}
@@ -205,6 +226,14 @@ export const ServiceActions = ({
 				open={deleting}
 				onOpenChange={setDeleting}
 			/>
+			{relocating && (
+				<RelocateServiceDialog
+					mode={relocating}
+					service={service}
+					open
+					onOpenChange={(open) => !open && setRelocating(undefined)}
+				/>
+			)}
 			{!canDeploy ? null : isDatabaseType(service.type) ? (
 				<DatabaseDeploy
 					id={service.id}

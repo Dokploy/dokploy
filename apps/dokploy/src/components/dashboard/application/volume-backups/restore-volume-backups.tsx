@@ -74,7 +74,8 @@ export const RestoreVolumeBackups = ({
 	const [search, setSearch] = useState("");
 	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
-	const { data: destinations = [] } = api.destination.all.useQuery();
+	const { data: destinations = [] } =
+		api.destination.volumeBackupOptions.useQuery();
 
 	const form = useForm({
 		defaultValues: {

@@ -1,6 +1,16 @@
 import { Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { CreateServiceMenu } from "./create-service-menu";
@@ -48,6 +58,10 @@ export const Canvas = ({
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
 	const [panning, setPanning] = useState(false);
+	const [confirm, setConfirm] = useState<{
+		service: CanvasService;
+		action: "deploy" | "stop";
+	} | null>(null);
 
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
@@ -240,7 +254,11 @@ export const Canvas = ({
 													tab,
 												)
 											}
-											onAction={(action) => runAction(service, action)}
+											onAction={(action) =>
+												action === "start"
+													? runAction(service, action)
+													: setConfirm({ service, action })
+											}
 										/>
 									</div>
 								);
@@ -289,6 +307,35 @@ export const Canvas = ({
 					</div>
 				</>
 			)}
+			<AlertDialog
+				open={!!confirm}
+				onOpenChange={(open) => !open && setConfirm(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
+							{confirm?.service.name}?
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.action === "stop"
+								? "The service will stop serving traffic until it is started again."
+								: "This starts a new deployment of the service."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant={confirm?.action === "stop" ? "destructive" : "default"}
+							onClick={() =>
+								confirm && runAction(confirm.service, confirm.action)
+							}
+						>
+							{confirm?.action === "stop" ? "Stop" : "Deploy"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 		</div>
 	);
 };

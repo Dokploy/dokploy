@@ -195,6 +195,7 @@ interface Props {
 	id?: string;
 	backupId?: string;
 	databaseType?: DatabaseType;
+	defaultDatabase?: string;
 	refetch: () => void;
 	backupType: "database" | "compose";
 }
@@ -203,12 +204,13 @@ export const HandleBackup = ({
 	id,
 	backupId,
 	databaseType = "postgres",
+	defaultDatabase = "",
 	refetch,
 	backupType = "database",
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
-	const { data, isPending } = api.destination.all.useQuery();
+	const { data, isPending } = api.destination.backupOptions.useQuery();
 	const { data: backup } = api.backup.one.useQuery(
 		{
 			backupId: backupId ?? "",
@@ -230,7 +232,7 @@ export const HandleBackup = ({
 					? "dokploy"
 					: databaseType === "libsql"
 						? "iku.db"
-						: "",
+						: defaultDatabase,
 			destinationId: "",
 			enabled: true,
 			includeEncryptionKey: true,
@@ -275,7 +277,7 @@ export const HandleBackup = ({
 					? "dokploy"
 					: databaseType === "libsql"
 						? "iku.db"
-						: "",
+						: defaultDatabase,
 			destinationId: backup?.destinationId ?? "",
 			enabled: backup?.enabled ?? true,
 			includeEncryptionKey: backup?.includeEncryptionKey ?? true,
@@ -288,7 +290,7 @@ export const HandleBackup = ({
 			backupType: backup?.backupType ?? backupType,
 			metadata: backup?.metadata ?? {},
 		});
-	}, [form, form.reset, backupId, backup]);
+	}, [form, form.reset, backupId, backup, defaultDatabase]);
 
 	const onSubmit = async (data: z.infer<typeof Schema>) => {
 		const getDatabaseId =

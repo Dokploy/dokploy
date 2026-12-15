@@ -34,7 +34,7 @@ export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MongoDB Backup",
-		description: "MongoDB Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);

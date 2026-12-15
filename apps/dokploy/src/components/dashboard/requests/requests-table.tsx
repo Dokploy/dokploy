@@ -118,9 +118,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			{isPending ? (
 				<ListLoader rows={5} />
 			) : error ? (
-				<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-					{error.message}
-				</p>
+				<p className="v2-error">{error.message}</p>
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (

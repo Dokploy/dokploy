@@ -73,7 +73,7 @@ export const ShowDockerLogsStack = ({
 			/>
 			{option === "swarm" &&
 				services?.find((c) => c.containerId === containerId)?.error && (
-					<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+					<p className="v2-error">
 						{services?.find((c) => c.containerId === containerId)?.error}
 					</p>
 				)}

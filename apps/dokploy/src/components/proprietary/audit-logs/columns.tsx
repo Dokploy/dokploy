@@ -49,6 +49,7 @@ const RESOURCE_LABELS: Record<string, string> = {
 	environment: "Environment",
 	deployment: "Deployment",
 	user: "User",
+	invitation: "Invitation",
 	customRole: "Custom Role",
 	domain: "Domain",
 	certificate: "Certificate",

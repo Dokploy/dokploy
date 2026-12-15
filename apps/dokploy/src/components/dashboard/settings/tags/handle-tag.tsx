@@ -216,11 +216,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 								color={colorValue || "#3b82f6"}
 							/>
 						</div>
-						{isError && (
-							<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-								{error?.message}
-							</p>
-						)}
+						{isError && <p className="v2-error">{error?.message}</p>}
 					</form>
 				</Form>
 

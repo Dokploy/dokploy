@@ -246,9 +246,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			)}
 
 			{health?.error && (
-				<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-					Couldn't read server health: {health.error}
-				</p>
+				<p className="v2-error">Couldn't read server health: {health.error}</p>
 			)}
 
 			{stats && !health?.error && (
