@@ -6,11 +6,13 @@ export const createEnvFileCommand = (
 	env: string | null,
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
+	sharedEnvs?: string[],
 ) => {
 	const envFileContent = prepareEnvironmentVariables(
 		env,
 		projectEnv,
 		environmentEnv,
+		sharedEnvs,
 	).join("\n");
 
 	const encodedContent = encodeBase64(envFileContent || "");

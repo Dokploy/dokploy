@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import { paths } from "@dokploy/server/constants";
+import { withSharedEnvs } from "@dokploy/server/services/shared-env";
 import type { InferResultType } from "@dokploy/server/types/with";
 import boxen from "boxen";
 import { quote } from "shell-quote";
@@ -15,10 +16,10 @@ import { withResolvedVaultRefs } from "../vault";
 export type ComposeNested = InferResultType<
 	"compose",
 	{ environment: { with: { project: true } }; mounts: true; domains: true }
->;
+> & { sharedEnvs?: string[] };
 
 export const getBuildComposeCommand = async (rawCompose: ComposeNested) => {
-	const compose = await withResolvedVaultRefs(rawCompose);
+	const compose = await withResolvedVaultRefs(await withSharedEnvs(rawCompose));
 	const { COMPOSE_PATH } = paths(!!compose.serverId);
 	const { sourceType, appName, mounts, composeType, domains } = compose;
 	const projectPath = join(COMPOSE_PATH, compose.appName, "code");
@@ -279,11 +280,13 @@ export const getCreateEnvFileCommand = (compose: ComposeNested) => {
 					envContent,
 					compose.environment.project.env,
 					compose.environment.env,
+					compose.sharedEnvs,
 				)
 			: prepareEnvironmentVariablesForFile(
 					envContent,
 					compose.environment.project.env,
 					compose.environment.env,
+					compose.sharedEnvs,
 				)
 	).join("\n");
 
@@ -301,6 +304,7 @@ const getExportEnvCommand = (compose: ComposeNested) => {
 		compose.env,
 		compose.environment.project.env,
 		compose.environment.env,
+		compose.sharedEnvs,
 	);
 	const exports = Object.entries(envVars)
 		.map(([key, value]) => `${key}=${quote([value])}`)

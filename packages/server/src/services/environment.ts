@@ -3,6 +3,7 @@ import {
 	type apiCreateEnvironment,
 	type apiDuplicateEnvironment,
 	environments,
+	sharedEnv,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
@@ -327,28 +328,43 @@ export const duplicateEnvironment = async (
 ) => {
 	// Find the original environment
 	const originalEnvironment = await findEnvironmentById(input.environmentId);
+	const groups = await db.query.sharedEnv.findMany({
+		where: eq(sharedEnv.environmentId, input.environmentId),
+		columns: { name: true, env: true },
+	});
 
-	// Create a new environment with the provided name and description
-	const newEnvironment = await db
-		.insert(environments)
-		.values({
-			name: input.name,
-			description: input.description || originalEnvironment.description,
-			projectId: originalEnvironment.projectId,
-			env: originalEnvironment.env,
-			assignedTo,
-		})
-		.returning()
-		.then((value) => value[0]);
+	return db.transaction(async (tx) => {
+		const newEnvironment = await tx
+			.insert(environments)
+			.values({
+				name: input.name,
+				description: input.description || originalEnvironment.description,
+				projectId: originalEnvironment.projectId,
+				env: originalEnvironment.env,
+				assignedTo,
+			})
+			.returning()
+			.then((value) => value[0]);
 
-	if (!newEnvironment) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "Error duplicating the environment",
-		});
-	}
+		if (!newEnvironment) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Error duplicating the environment",
+			});
+		}
 
-	return newEnvironment;
+		// Copies have no services, so no links.
+		if (groups.length > 0) {
+			await tx.insert(sharedEnv).values(
+				groups.map((group) => ({
+					...group,
+					environmentId: newEnvironment.environmentId,
+				})),
+			);
+		}
+
+		return newEnvironment;
+	});
 };
 
 interface EnvironmentWithServices {

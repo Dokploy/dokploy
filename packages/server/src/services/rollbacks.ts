@@ -30,6 +30,7 @@ import {
 	findRegistryByIdWithCredentials,
 	type Registry,
 } from "./registry";
+import { findLinkedSharedEnvs } from "./shared-env";
 
 export const createRollback = async (
 	input: z.infer<typeof createRollbackSchema>,
@@ -73,11 +74,17 @@ export const createRollback = async (
 			? await findRegistryByIdWithCredentials(rest.rollbackRegistryId)
 			: rest.rollbackRegistry;
 
+		const linkedSharedEnvs = await findLinkedSharedEnvs(
+			deployment.applicationId,
+			"application",
+		);
+
 		const fullContextWithCredentials = {
 			...rest,
 			registry,
 			buildRegistry,
 			rollbackRegistry,
+			sharedEnvs: linkedSharedEnvs.map((group) => group.env),
 		};
 
 		await tx
@@ -194,6 +201,7 @@ const rollbackApplication = async (
 		mounts: Mount[];
 		ports: Port[];
 		rollbackRegistry?: Registry | null;
+		sharedEnvs?: string[];
 	},
 ) => {
 	if (!fullContext) {
@@ -262,6 +270,7 @@ const rollbackApplication = async (
 		env,
 		resolvedContext.environment.project.env,
 		resolvedContext.environment.env,
+		resolvedContext.sharedEnvs,
 	);
 
 	let rollbackImage = image;

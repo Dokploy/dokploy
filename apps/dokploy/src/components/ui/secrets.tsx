@@ -17,6 +17,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Toggle } from "~/components/ui/toggle";
+import { cn } from "~/lib/utils";
 
 interface Props {
 	name: string;
@@ -26,6 +27,8 @@ interface Props {
 	completionSource?: CompletionSource;
 	projectId?: string;
 	environmentId?: string;
+	hideEditor?: boolean;
+	children?: ReactNode;
 }
 
 export const Secrets = (props: Props) => {
@@ -40,7 +43,12 @@ export const Secrets = (props: Props) => {
 					<CardDescription>{props.description}</CardDescription>
 				</div>
 
-				<div className="flex items-center gap-2">
+				<div
+					className={cn(
+						"flex items-center gap-2",
+						props.hideEditor && "hidden",
+					)}
+				>
 					<VaultImportDialog
 						projectId={props.projectId}
 						environmentId={props.environmentId}
@@ -62,7 +70,10 @@ export const Secrets = (props: Props) => {
 					</Toggle>
 				</div>
 			</CardHeader>
-			<CardContent className="w-full space-y-4 p-0">
+			{props.children}
+			<CardContent
+				className={cn("w-full space-y-4 p-0", props.hideEditor && "hidden")}
+			>
 				<FormField
 					control={form.control}
 					name={props.name}

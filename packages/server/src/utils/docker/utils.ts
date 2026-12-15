@@ -14,6 +14,7 @@ import type { MongoNested } from "../databases/mongo";
 import type { MysqlNested } from "../databases/mysql";
 import type { PostgresNested } from "../databases/postgres";
 import type { RedisNested } from "../databases/redis";
+import { mergeEnvLayers } from "../env/layers";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { spawnAsync } from "../process/spawnAsync";
 import { getRemoteDocker } from "../servers/remote-docker";
@@ -473,8 +474,14 @@ export const prepareEnvironmentVariables = (
 	serviceEnv: string | null,
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
+	sharedEnvs: (string | null | undefined)[] = [],
 ) => {
-	for (const source of [serviceEnv, projectEnv, environmentEnv]) {
+	for (const source of [
+		serviceEnv,
+		projectEnv,
+		environmentEnv,
+		...sharedEnvs,
+	]) {
 		if (source?.includes("${{vault.")) {
 			throw new Error(
 				"Unresolved vault reference: call withResolvedVaultRefs() on the entity before preparing environment variables",
@@ -489,7 +496,7 @@ export const prepareEnvironmentVariables = (
 	}
 	const projectVars = parse(projectEnv ?? "");
 	const environmentVars = parse(environmentEnv ?? "");
-	const serviceVars = parse(serviceEnv ?? "");
+	const serviceVars = mergeEnvLayers([...sharedEnvs, serviceEnv]);
 
 	const resolvedVars = Object.entries(serviceVars).map(([key, value]) => {
 		let resolvedValue = value;
@@ -540,11 +547,13 @@ export const prepareEnvironmentVariablesForShell = (
 	serviceEnv: string | null,
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
+	sharedEnvs?: (string | null | undefined)[],
 ): string[] => {
 	const envVars = prepareEnvironmentVariables(
 		serviceEnv,
 		projectEnv,
 		environmentEnv,
+		sharedEnvs,
 	);
 	// Using shell-quote library to properly escape shell arguments
 	// This is the standard way to handle special characters in shell commands
@@ -555,11 +564,13 @@ export const prepareEnvironmentVariablesForFile = (
 	serviceEnv: string | null,
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
+	sharedEnvs?: (string | null | undefined)[],
 ): string[] => {
 	const envVars = prepareEnvironmentVariables(
 		serviceEnv,
 		projectEnv,
 		environmentEnv,
+		sharedEnvs,
 	);
 
 	return envVars.map((pair) => {
@@ -587,8 +598,14 @@ export const getEnvironmentVariablesObject = (
 	input: string | null,
 	projectEnv?: string | null,
 	environmentEnv?: string | null,
+	sharedEnvs?: (string | null | undefined)[],
 ) => {
-	const envs = prepareEnvironmentVariables(input, projectEnv, environmentEnv);
+	const envs = prepareEnvironmentVariables(
+		input,
+		projectEnv,
+		environmentEnv,
+		sharedEnvs,
+	);
 
 	const jsonObject: Record<string, string> = {};
 

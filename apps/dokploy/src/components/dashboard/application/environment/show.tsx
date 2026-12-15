@@ -3,6 +3,10 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+	SharedEnvLayers,
+	useEnvView,
+} from "~/components/dashboard/shared-env/shared-env-layers";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
@@ -46,6 +50,8 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 			enabled: !!applicationId,
 		},
 	);
+
+	const [envView, setEnvView] = useEnvView(applicationId, "application");
 
 	const completionSource = useEnvCompletionSource({
 		projectEnv: data?.environment?.project?.env,
@@ -158,7 +164,15 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 						completionSource={completionSource}
 						projectId={data?.environment?.projectId}
 						environmentId={data?.environment?.environmentId}
-					/>
+						hideEditor={envView === "table"}
+					>
+						<SharedEnvLayers
+							serviceId={applicationId}
+							serviceType="application"
+							view={envView}
+							onViewChange={setEnvView}
+						/>
+					</Secrets>
 					{data?.buildType === "dockerfile" && (
 						<Secrets
 							name="buildArgs"

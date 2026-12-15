@@ -431,7 +431,7 @@ export const deployPreviewApplication = async ({
 				appName: previewDeployment.appName,
 				branch: previewDeployment.branch,
 			});
-			command += await getBuildCommand(application);
+			command += await getBuildCommand({ ...application, sharedEnvs: [] });
 
 			const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
 			if (serverId) {
@@ -552,7 +552,7 @@ export const rebuildPreviewApplication = async ({
 		const serverId = application.buildServerId || application.serverId;
 		let command = "set -e;";
 		// Only rebuild, don't clone repository
-		command += await getBuildCommand(application);
+		command += await getBuildCommand({ ...application, sharedEnvs: [] });
 		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
 		if (serverId) {
 			await execAsyncRemote(serverId, commandWithLog);

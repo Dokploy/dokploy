@@ -7,6 +7,7 @@ import {
 	CircuitBoard,
 	FolderInput,
 	GlobeIcon,
+	Layers,
 	Loader2,
 	Play,
 	PlusIcon,
@@ -29,6 +30,7 @@ import { AdvancedEnvironmentSelector } from "~/components/dashboard/project/adva
 import { DuplicateProject } from "~/components/dashboard/project/duplicate-project";
 import { EnvironmentVariables } from "~/components/dashboard/project/environment-variables";
 import { ProjectEnvironment } from "~/components/dashboard/projects/project-environment";
+import { SharedEnvDialog } from "~/components/dashboard/shared-env/shared-env-dialog";
 import {
 	LibsqlIcon,
 	MariadbIcon,
@@ -781,6 +783,11 @@ function EnvironmentPage() {
 											<SquareTerminal className="size-5 text-muted-foreground cursor-pointer" />
 										</Button>
 									</EnvironmentVariables>
+									<SharedEnvDialog environmentId={environmentId}>
+										<Button variant="ghost" size="icon" aria-label="Shared env">
+											<Layers className="size-5 text-muted-foreground" />
+										</Button>
+									</SharedEnvDialog>
 								</CardTitle>
 								<CardDescription>
 									{currentEnvironment.description || "No description provided"}

@@ -4,6 +4,10 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+	SharedEnvLayers,
+	useEnvView,
+} from "~/components/dashboard/shared-env/shared-env-layers";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -60,6 +64,8 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		? queryMap[type]()
 		: api.mongo.one.useQuery({ mongoId: id }, { enabled: !!id });
 	const [isEnvVisible, setIsEnvVisible] = useState(true);
+	const [envView, setEnvView] = useEnvView(id, "compose", type === "compose");
+	const isTable = type === "compose" && envView === "table";
 	const completionSource = useEnvCompletionSource({
 		projectEnv: data?.environment?.project?.env,
 		environmentEnv: data?.environment?.env,
@@ -176,6 +182,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 
 					<Toggle
 						aria-label="Toggle bold"
+						className={isTable ? "hidden" : undefined}
 						pressed={isEnvVisible}
 						onPressedChange={setIsEnvVisible}
 					>
@@ -193,11 +200,19 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 							onSubmit={form.handleSubmit(onSubmit)}
 							className="w-full space-y-4"
 						>
+							{type === "compose" && (
+								<SharedEnvLayers
+									serviceId={id}
+									serviceType="compose"
+									view={envView}
+									onViewChange={setEnvView}
+								/>
+							)}
 							<FormField
 								control={form.control}
 								name="environment"
 								render={({ field }) => (
-									<FormItem>
+									<FormItem className={isTable ? "hidden" : undefined}>
 										<div className="flex justify-end">
 											<VaultImportDialog
 												projectId={data?.environment?.projectId}

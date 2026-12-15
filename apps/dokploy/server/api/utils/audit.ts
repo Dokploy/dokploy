@@ -68,6 +68,8 @@ export const SENSITIVE_QUERY_PATHS = new Set([
 	"libsql.one",
 	"environment.one",
 	"environment.byProjectId",
+	"sharedEnv.byEnvironment",
+	"sharedEnv.forService",
 	"backup.one",
 	"licenseKey.getEnterpriseSettings",
 	"project.one",
