@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { AlertTriangle, Database, HelpCircle } from "lucide-react";
+import { ChevronRight, Database } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -13,6 +13,11 @@ import {
 	RedisIcon,
 } from "~/components/icons/data-tools-icons";
 import { Button } from "~/components/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
@@ -36,20 +41,12 @@ import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -182,27 +179,27 @@ const mySchema = z
 
 const databasesMap = {
 	postgres: {
-		icon: <PostgresqlIcon />,
+		icon: <PostgresqlIcon className="size-5" />,
 		label: "PostgreSQL",
 	},
 	mongo: {
-		icon: <MongodbIcon />,
+		icon: <MongodbIcon className="size-5" />,
 		label: "MongoDB",
 	},
 	mariadb: {
-		icon: <MariadbIcon />,
+		icon: <MariadbIcon className="size-5" />,
 		label: "MariaDB",
 	},
 	mysql: {
-		icon: <MysqlIcon />,
+		icon: <MysqlIcon className="size-5" />,
 		label: "MySQL",
 	},
 	redis: {
-		icon: <RedisIcon />,
+		icon: <RedisIcon className="size-5" />,
 		label: "Redis",
 	},
 	libsql: {
-		icon: <LibsqlIcon className="size-10" />,
+		icon: <LibsqlIcon className="size-5" />,
 		label: "libSQL",
 	},
 };
@@ -377,198 +374,204 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}
-			<DialogContent className="md:max-h-[90vh]  sm:max-w-2xl">
+			<DialogContent className="md:max-h-[90vh] sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Databases</DialogTitle>
+					<DialogTitle>New database</DialogTitle>
 				</DialogHeader>
 
 				<Form {...form}>
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full gap-5"
 					>
 						<FormField
 							control={form.control}
 							defaultValue={form.control._defaultValues.type}
 							name="type"
 							render={({ field }) => (
-								<FormItem className="space-y-3">
-									<FormLabel className="text-muted-foreground">
-										Select a database
-									</FormLabel>
+								<FormItem>
 									<FormControl>
 										<RadioGroup
 											onValueChange={field.onChange}
 											defaultValue={field.value}
-											className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
+											className="grid grid-cols-2 gap-2 sm:grid-cols-3"
 										>
 											{Object.entries(databasesMap).map(([key, value]) => (
-												<FormItem
+												<Label
 													key={key}
-													className="flex w-full items-center space-x-3 space-y-0"
+													htmlFor={`db-${key}`}
+													className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-v2-line-2 px-3 text-sm font-medium transition-colors hover:bg-v2-hover has-data-[state=checked]:border-v2-border-strong has-data-[state=checked]:bg-v2-row"
 												>
-													<FormControl className="w-full">
-														<div>
-															<RadioGroupItem
-																value={key}
-																id={key}
-																className="peer sr-only"
-															/>
-															<Label
-																htmlFor={key}
-																className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary has-data-[state=checked]:border-primary cursor-pointer"
-															>
-																{value.icon}
-																{value.label}
-															</Label>
-														</div>
-													</FormControl>
-												</FormItem>
+													<RadioGroupItem
+														value={key}
+														id={`db-${key}`}
+														className="sr-only"
+													/>
+													{value.icon}
+													{value.label}
+												</Label>
 											))}
 										</RadioGroup>
 									</FormControl>
 									<FormMessage />
-									{activeMutation[field.value].isError && (
-										<div className="flex flex-row gap-4 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-											<AlertTriangle className="text-red-600 dark:text-red-400" />
-											<span className="text-sm text-red-600 dark:text-red-400">
-												{activeMutation[field.value].error?.message}
-											</span>
-										</div>
-									)}
 								</FormItem>
 							)}
 						/>
-						<div className="flex flex-col gap-4">
-							<FormLabel className="text-lg font-semibold leading-none tracking-tight">
-								Fill the next fields.
-							</FormLabel>
-							<div className="flex flex-col gap-2">
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Name</FormLabel>
+										<FormControl>
+											<Input
+												placeholder={`My ${databasesMap[type].label}`}
+												{...field}
+												onChange={(e) => {
+													const val = e.target.value || "";
+													const serviceName = slugify(val.trim());
+													form.setValue("appName", `${slug}-${serviceName}`);
+													field.onChange(val);
+												}}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="appName"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Service name</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="my-app"
+												className="font-mono"
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							{shouldShowServerDropdown && (
 								<FormField
 									control={form.control}
-									name="name"
+									name="serverId"
 									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Name</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="Name"
-													{...field}
-													onChange={(e) => {
-														const val = e.target.value || "";
-														const serviceName = slugify(val.trim());
-														form.setValue("appName", `${slug}-${serviceName}`);
-														field.onChange(val);
-													}}
-												/>
-											</FormControl>
-
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Server</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												defaultValue={
+													field.value ||
+													(showLocalOption ? "dokploy" : undefined)
+												}
+											>
+												<SelectTrigger>
+													<SelectValue
+														placeholder={
+															showLocalOption ? "Dokploy" : "Select a server"
+														}
+													/>
+												</SelectTrigger>
+												<SelectContent>
+													{showLocalOption && (
+														<SelectItem value="dokploy">Dokploy</SelectItem>
+													)}
+													{servers?.map((server) => (
+														<SelectItem
+															key={server.serverId}
+															value={server.serverId}
+														>
+															{server.name}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
 											<FormMessage />
 										</FormItem>
 									)}
 								/>
-								{shouldShowServerDropdown && (
+							)}
+							{type === "libsql" && (
+								<FormField
+									control={form.control}
+									name="sqldNode"
+									render={({ field }) => (
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Node</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												defaultValue={field.value || "primary"}
+											>
+												<SelectTrigger>
+													<SelectValue placeholder="Primary" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value="primary">Primary</SelectItem>
+													<SelectItem value="replica">Replica</SelectItem>
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							)}
+							{type === "libsql" && sqldNode === "replica" && (
+								<FormField
+									control={form.control}
+									name="sqldPrimaryUrl"
+									render={({ field }) => (
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Primary URL</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="https://<host>:<port>"
+													autoComplete="off"
+													{...field}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							)}
+						</div>
+
+						<Collapsible className="rounded-lg border border-v2-line-2">
+							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+								<ChevronRight className="size-4 text-v2-muted transition-transform group-data-[state=open]:rotate-90" />
+								Advanced
+								<span className="ml-auto text-xs font-normal text-v2-muted">
+									Credentials, image, description
+								</span>
+							</CollapsibleTrigger>
+							<CollapsibleContent className="grid gap-4 border-t border-v2-line px-4 py-4 sm:grid-cols-2">
+								{type !== "redis" && (
 									<FormField
 										control={form.control}
-										name="serverId"
+										name="databaseUser"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Select a Server</FormLabel>
-												<Select
-													onValueChange={field.onChange}
-													defaultValue={
-														field.value ||
-														(showLocalOption ? "dokploy" : undefined)
-													}
-												>
-													<SelectTrigger>
-														<SelectValue
-															placeholder={
-																showLocalOption ? "Dokploy" : "Select a Server"
-															}
-														/>
-													</SelectTrigger>
-													<SelectContent>
-														<SelectGroup>
-															{showLocalOption && (
-																<SelectItem value="dokploy">
-																	<span className="flex items-center gap-2 justify-between w-full">
-																		<span>Dokploy</span>
-																		<span className="text-muted-foreground text-xs self-center">
-																			Default
-																		</span>
-																	</span>
-																</SelectItem>
-															)}
-															{servers?.map((server) => (
-																<SelectItem
-																	key={server.serverId}
-																	value={server.serverId}
-																>
-																	{server.name}
-																</SelectItem>
-															))}
-															<SelectLabel>
-																Servers (
-																{servers?.length + (showLocalOption ? 1 : 0)})
-															</SelectLabel>
-														</SelectGroup>
-													</SelectContent>
-												</Select>
+												<FormLabel>User</FormLabel>
+												<FormControl>
+													<Input
+														placeholder={databasesUserDefaultPlaceholder[type]}
+														autoComplete="off"
+														{...field}
+													/>
+												</FormControl>
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
 								)}
-								<FormField
-									control={form.control}
-									name="appName"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel className="flex items-center gap-2">
-												App Name
-												<TooltipProvider delayDuration={0}>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<HelpCircle className="size-4 text-muted-foreground" />
-														</TooltipTrigger>
-														<TooltipContent side="right">
-															<p>
-																This will be the name of the Docker Swarm
-																service
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</FormLabel>
-											<FormControl>
-												<Input placeholder="my-app" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="description"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Description</FormLabel>
-											<FormControl>
-												<Textarea
-													className="h-24"
-													placeholder="Description"
-													{...field}
-													value={field.value || ""}
-												/>
-											</FormControl>
-
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
 								{(type === "mariadb" ||
 									type === "mysql" ||
 									type === "postgres") && (
@@ -577,146 +580,30 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 										name="databaseName"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Database Name</FormLabel>
+												<FormLabel>Database</FormLabel>
 												<FormControl>
-													<Input placeholder="Database Name" {...field} />
+													<Input placeholder={type} {...field} />
 												</FormControl>
-
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
 								)}
-
-								{type === "libsql" && (
-									<FormField
-										control={form.control}
-										name="sqldNode"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Sqld Node</FormLabel>
-												<Select
-													onValueChange={field.onChange}
-													defaultValue={field.value || "primary"}
-												>
-													<SelectTrigger>
-														<SelectValue placeholder={"primary"} />
-													</SelectTrigger>
-													<SelectContent>
-														<SelectGroup>
-															{["primary", "replica"].map((node) => (
-																<SelectItem key={node} value={node}>
-																	{node.charAt(0).toUpperCase() + node.slice(1)}
-																</SelectItem>
-															))}
-														</SelectGroup>
-													</SelectContent>
-												</Select>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								)}
-								{type === "libsql" && sqldNode === "replica" && (
-									<FormField
-										control={form.control}
-										name="sqldPrimaryUrl"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Sqld Primary URL</FormLabel>
-												<FormControl>
-													<Input
-														placeholder={"https://<host>:<port>"}
-														autoComplete="off"
-														{...field}
-													/>
-												</FormControl>
-
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								)}
-								{type === "libsql" && (
-									<FormField
-										control={form.control}
-										name="enableNamespaces"
-										render={({ field }) => {
-											return (
-												<FormItem>
-													<FormLabel>Enable Namespaces</FormLabel>
-													<FormControl>
-														<Select
-															onValueChange={(value) =>
-																field.onChange(Boolean(value))
-															}
-															defaultValue={
-																field.value ? String(field.value) : "false"
-															}
-														>
-															<SelectTrigger>
-																<SelectValue placeholder={"false"} />
-															</SelectTrigger>
-															<SelectContent>
-																<SelectGroup>
-																	{["false", "true"].map((node) => (
-																		<SelectItem key={node} value={node}>
-																			{node.charAt(0).toUpperCase() +
-																				node.slice(1)}
-																		</SelectItem>
-																	))}
-																</SelectGroup>
-															</SelectContent>
-														</Select>
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											);
-										}}
-									/>
-								)}
-								{(type === "libsql" ||
-									type === "mariadb" ||
-									type === "mongo" ||
-									type === "mysql" ||
-									type === "postgres") && (
-									<FormField
-										control={form.control}
-										name="databaseUser"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Database User</FormLabel>
-												<FormControl>
-													<Input
-														placeholder={`Default ${databasesUserDefaultPlaceholder[type]}`}
-														autoComplete="off"
-														{...field}
-													/>
-												</FormControl>
-
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								)}
-
 								<FormField
 									control={form.control}
 									name="databasePassword"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Database Password</FormLabel>
+											<FormLabel>Password</FormLabel>
 											<FormControl>
 												<Input
 													type="password"
-													placeholder="******************"
+													placeholder="Generated"
 													autoComplete="one-time-code"
 													enablePasswordGenerator={true}
 													{...field}
 												/>
 											</FormControl>
-
 											<FormMessage />
 										</FormItem>
 									)}
@@ -727,68 +614,98 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 										name="databaseRootPassword"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Database Root password</FormLabel>
+												<FormLabel>Root password</FormLabel>
 												<FormControl>
 													<Input
 														type="password"
-														placeholder="******************"
+														placeholder="Generated"
+														autoComplete="one-time-code"
 														enablePasswordGenerator={true}
 														{...field}
 													/>
 												</FormControl>
-
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
 								)}
-
 								<FormField
 									control={form.control}
 									name="dockerImage"
-									defaultValue={form.formState.defaultValues?.dockerImage}
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Docker image</FormLabel>
-												<FormControl>
-													<Input
-														placeholder={`Default ${dockerImageDefaultPlaceholder[type]}`}
-														{...field}
-													/>
-												</FormControl>
-
-												<FormMessage />
-											</FormItem>
-										);
-									}}
+									render={({ field }) => (
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Docker image</FormLabel>
+											<FormControl>
+												<Input
+													placeholder={dockerImageDefaultPlaceholder[type]}
+													className="font-mono"
+													{...field}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
 								/>
-
+								<FormField
+									control={form.control}
+									name="description"
+									render={({ field }) => (
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Description</FormLabel>
+											<FormControl>
+												<Textarea
+													className="min-h-16"
+													placeholder="Optional"
+													{...field}
+													value={field.value || ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
 								{type === "mongo" && (
 									<FormField
 										control={form.control}
 										name="replicaSets"
-										render={({ field }) => {
-											return (
-												<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
-													<div className="space-y-0.5">
-														<FormLabel>Use Replica Sets</FormLabel>
-													</div>
-													<FormControl>
-														<Switch
-															checked={field.value}
-															onCheckedChange={field.onChange}
-														/>
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											);
-										}}
+										render={({ field }) => (
+											<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0 sm:col-span-2">
+												<FormLabel>Replica sets</FormLabel>
+												<FormControl>
+													<Switch
+														checked={field.value}
+														onCheckedChange={field.onChange}
+													/>
+												</FormControl>
+											</FormItem>
+										)}
 									/>
 								)}
-							</div>
-						</div>
+								{type === "libsql" && (
+									<FormField
+										control={form.control}
+										name="enableNamespaces"
+										render={({ field }) => (
+											<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0 sm:col-span-2">
+												<FormLabel>Namespaces</FormLabel>
+												<FormControl>
+													<Switch
+														checked={field.value ?? false}
+														onCheckedChange={field.onChange}
+													/>
+												</FormControl>
+											</FormItem>
+										)}
+									/>
+								)}
+							</CollapsibleContent>
+						</Collapsible>
+
+						{activeMutation[type].isError && (
+							<p className="rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+								{activeMutation[type].error?.message}
+							</p>
+						)}
 					</form>
 
 					<DialogFooter>
