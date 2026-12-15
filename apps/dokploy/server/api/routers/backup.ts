@@ -1,4 +1,5 @@
 import {
+	assertServerAccess,
 	createBackup,
 	findBackupById,
 	findBackupsByDbId,
@@ -523,17 +524,7 @@ export const backupRouter = createTRPCRouter({
 						message: "You don't have access to this destination.",
 					});
 				}
-				if (input.serverId) {
-					const targetServer = await findServerById(input.serverId);
-					if (
-						targetServer.organizationId !== ctx.session.activeOrganizationId
-					) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this server.",
-						});
-					}
-				}
+				await assertServerAccess(ctx.session, input.serverId);
 				const rcloneFlags = getS3Credentials(destination, {
 					serverId: input.serverId,
 				});

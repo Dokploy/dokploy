@@ -1,4 +1,5 @@
 import type { Destination } from "@dokploy/server/services/destination";
+import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -533,6 +534,43 @@ describe("backup.listBackupFiles keyless IAM role enforcement", () => {
 		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
 		expect(serverId).toBe("srv-1");
 		expect(command).toContain("--s3-env-auth=true");
+	});
+
+	it("rejects a serverId the member cannot access before running rclone", async () => {
+		const { backupCaller } = await loadModules(false);
+		mocks.assertServerAccess.mockRejectedValueOnce(
+			new TRPCError({ code: "UNAUTHORIZED" }),
+		);
+		await expect(
+			backupCaller.listBackupFiles({
+				destinationId: "dest-1",
+				search: "",
+				serverId: "srv-other",
+			}),
+		).rejects.toThrow("UNAUTHORIZED");
+		expect(mocks.assertServerAccess).toHaveBeenCalledWith(
+			expect.objectContaining({ activeOrganizationId: "org-a" }),
+			"srv-other",
+		);
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
+
+	it("checks server access without a serverId so Cloud never lists from its own host", async () => {
+		const { backupCaller } = await loadModules(true);
+		mocks.findDestinationById.mockResolvedValue(
+			makeDestination({ accessKey: "AKIAEXAMPLE", secretAccessKey: "SECRET" }),
+		);
+		mocks.assertServerAccess.mockRejectedValueOnce(
+			new TRPCError({ code: "UNAUTHORIZED" }),
+		);
+		await expect(
+			backupCaller.listBackupFiles({ destinationId: "dest-1", search: "" }),
+		).rejects.toThrow("UNAUTHORIZED");
+		expect(mocks.assertServerAccess).toHaveBeenCalledWith(
+			expect.objectContaining({ activeOrganizationId: "org-a" }),
+			undefined,
+		);
+		expect(mocks.execAsync).not.toHaveBeenCalled();
 	});
 
 	it("rejects keyless destinations on Cloud even when serverId is provided", async () => {
