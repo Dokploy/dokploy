@@ -6,7 +6,8 @@ import {
 } from "@dokploy/server/lib/encryption";
 import { generatePassword } from "@dokploy/server/templates";
 import { faker } from "@faker-js/faker/locale/en";
-import { customType, jsonb, text } from "drizzle-orm/pg-core";
+import { type SQL, sql } from "drizzle-orm";
+import { type AnyPgColumn, customType, jsonb, text } from "drizzle-orm/pg-core";
 import { customAlphabet } from "nanoid";
 import { z } from "zod";
 
@@ -23,6 +24,11 @@ const decryptOrPassThrough = (value: string) => {
 };
 
 export const encryptLookupValue = encryptDeterministic;
+
+// Also matches rows encrypt-secrets has not reached yet, but never an encrypted
+// row by its ciphertext.
+export const lookupTextMatches = (column: AnyPgColumn, value: string): SQL =>
+	sql`(${column} = ${encryptLookupValue(value)} OR (${column} = ${value} AND ${column} NOT LIKE 'enc:%'))`;
 
 export type EncryptedColumnKind = "text" | "lookup" | "json";
 
@@ -70,6 +76,13 @@ export const secretLookupText = <TName extends string>(name: TName) =>
 	);
 
 export const ENCRYPTED_JSON_KEY = "$enc";
+
+export const lookupJsonMatches = (
+	column: AnyPgColumn,
+	key: string,
+	value: string,
+): SQL =>
+	sql`(${column} ->> ${key} = ${encryptLookupValue(value)} OR (${column} ->> ${key} = ${value} AND NOT (${column} ? ${ENCRYPTED_JSON_KEY})))`;
 
 export const isEncryptedJsonWrapper = (
 	value: unknown,

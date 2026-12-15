@@ -12,7 +12,7 @@ import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
-import { encryptLookupValue } from "../db/schema/utils";
+import { lookupJsonMatches } from "../db/schema/utils";
 import { getWebServerSettings } from "./web-server-settings";
 
 const MINUTE = 60 * 1000;
@@ -135,7 +135,7 @@ const findAgentSource = async (token: string): Promise<AgentSource | null> => {
 	}
 
 	const match = await db.query.server.findFirst({
-		where: sql`${server.agentConfig} ->> 'token' = ${encryptLookupValue(token)}`,
+		where: lookupJsonMatches(server.agentConfig, "token", token),
 	});
 	if (!match) return null;
 	return {

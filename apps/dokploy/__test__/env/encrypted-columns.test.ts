@@ -11,6 +11,8 @@ import {
 import {
 	ENCRYPTED_JSON_KEY,
 	encryptLookupValue,
+	lookupJsonMatches,
+	lookupTextMatches,
 } from "@dokploy/server/db/schema/utils";
 import {
 	decryptValue,
@@ -20,7 +22,7 @@ import {
 	isEncrypted,
 } from "@dokploy/server/lib/encryption";
 import { eq } from "drizzle-orm";
-import { QueryBuilder } from "drizzle-orm/pg-core";
+import { PgDialect, QueryBuilder } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { createInsertSchema } from "drizzle-zod";
 import { describe, expect, it } from "vitest";
@@ -217,5 +219,33 @@ describe("encryption schemes", () => {
 		expect(isCurrentlyEncrypted(future)).toBe(false);
 		expect(encryptValue(future)).toBe(future);
 		expect(() => decryptValue(future)).toThrow(/unknown encryption scheme/);
+	});
+});
+
+describe("lookup matching", () => {
+	const dialect = new PgDialect();
+
+	it("matches the encrypted token or a not yet encrypted row, never ciphertext", () => {
+		const query = dialect.sqlToQuery(
+			lookupTextMatches(applications.refreshToken, "token"),
+		);
+		expect(query.sql).toBe(
+			`("application"."refreshToken" = $1 OR ("application"."refreshToken" = $2 AND "application"."refreshToken" NOT LIKE 'enc:%'))`,
+		);
+		expect(query.params).toEqual([encryptLookupValue("token"), "token"]);
+	});
+
+	it("only falls back to plaintext for unwrapped json rows", () => {
+		const query = dialect.sqlToQuery(
+			lookupJsonMatches(server.agentConfig, "token", "token"),
+		);
+		expect(query.sql).toContain(`NOT ("server"."agentConfig" ? $5)`);
+		expect(query.params).toEqual([
+			"token",
+			encryptLookupValue("token"),
+			"token",
+			"token",
+			ENCRYPTED_JSON_KEY,
+		]);
 	});
 });
