@@ -15,8 +15,8 @@ import { quote } from "shell-quote";
 import { ExecError, execAsync, execAsyncRemote } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
 import {
-	getBackupFilesInclude,
 	getBackupFolder,
+	getBackupListInclude,
 	getS3Credentials,
 } from "./utils";
 
@@ -121,7 +121,8 @@ export const listBackupFilesByBackupId = async (
 		ctx,
 		backupId,
 	);
-	const command = `rclone lsjson ${getS3Credentials(destination).join(" ")} --files-only --no-mimetype --use-server-modtime --include ${quote([getBackupFilesInclude(backup)])} ${quote([path])}`;
+	const include = getBackupListInclude(backup);
+	const command = `rclone lsjson ${getS3Credentials(destination).join(" ")} --files-only --no-mimetype --use-server-modtime --include ${quote([include])} ${quote([path])}`;
 
 	try {
 		const { stdout } = await runRclone(command, serverId);

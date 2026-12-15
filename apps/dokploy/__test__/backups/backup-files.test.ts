@@ -184,9 +184,24 @@ describe("listBackupFilesByBackupId", () => {
 		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
 		expect(serverId).toBe("server-1");
 		expect(command.replace(/\\/g, "")).toContain(
-			"--use-server-modtime --include {web-*,[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/",
+			"--use-server-modtime --include {web-*,*-web,[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/",
 		);
 		expect(mocks.execAsync).not.toHaveBeenCalled();
+	});
+
+	it("lists plain files with and without the custom name", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(false);
+		mocks.findBackupById.mockResolvedValue({
+			...baseBackup,
+			customName: "daily",
+		});
+		mocks.execAsync.mockResolvedValue({ stdout: "[]", stderr: "" });
+		await listBackupFilesByBackupId(ctx, "backup-1");
+		const [command] = mocks.execAsync.mock.calls[0] ?? [];
+		const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
+		expect(command.replace(/\\/g, "")).toContain(
+			`--include {web-*,*-web,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/`,
+		);
 	});
 
 	it("lists plain and encrypted files raw", async () => {

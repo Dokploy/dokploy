@@ -193,13 +193,25 @@ const Schema = z
 		}
 	});
 
+interface ExistingBackup {
+	backupId: string;
+	destinationId: string;
+	prefix: string;
+	customName: string | null;
+	serviceName: string | null;
+}
+
 interface Props {
 	id?: string;
 	backupId?: string;
 	databaseType?: DatabaseType;
 	refetch: () => void;
 	backupType: "database" | "compose";
+	backups?: ExistingBackup[];
 }
+
+const normalizePrefix = (prefix: string) =>
+	prefix.trim().replace(/^\/+|\/+$/g, "");
 
 export const HandleBackup = ({
 	id,
@@ -207,6 +219,7 @@ export const HandleBackup = ({
 	databaseType = "postgres",
 	refetch,
 	backupType = "database",
+	backups,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
@@ -251,6 +264,23 @@ export const HandleBackup = ({
 	const selectedDestination = data?.find(
 		(destination) => destination.destinationId === selectedDestinationId,
 	);
+	const [prefix, customName, serviceName] = form.watch([
+		"prefix",
+		"customName",
+		"serviceName",
+	]);
+	const sharesFolder =
+		databaseType !== "web-server" &&
+		!!selectedDestination &&
+		!!backups?.some(
+			(other) =>
+				other.backupId !== backupId &&
+				data?.find((d) => d.destinationId === other.destinationId)?.bucket ===
+					selectedDestination.bucket &&
+				normalizePrefix(other.prefix) === normalizePrefix(prefix ?? "") &&
+				(other.customName || "") === (customName?.trim() || "") &&
+				(other.serviceName || "") === (serviceName || ""),
+		);
 
 	const {
 		data: services,
@@ -672,11 +702,19 @@ export const HandleBackup = ({
 											<FormDescription>
 												Optional. Added before the automatically generated
 												timestamp, e.g.
-												"...-my-backup-2026-08-03T20-58-22-123Z.sql.gz". Only
+												"my-backup-2026-08-03T20-58-22-123Z.sql.gz". Only
 												letters, numbers, dots, hyphens and underscores are
 												allowed.
 											</FormDescription>
 											<FormMessage />
+											{sharesFolder && (
+												<AlertBlock type="info">
+													Another backup of this service saves to the same
+													folder with the same custom name, so the file names of
+													both get a short ID at the end. Set a different custom
+													name or prefix to keep plain names.
+												</AlertBlock>
+											)}
 										</FormItem>
 									);
 								}}
