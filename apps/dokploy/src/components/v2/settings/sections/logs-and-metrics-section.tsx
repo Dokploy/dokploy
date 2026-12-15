@@ -3,7 +3,7 @@ import { ShowTelemetryProviders } from "~/components/dashboard/settings/logs-and
 
 export function LogsAndMetricsSection() {
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-8">
 			<ShowTelemetryProviders />
 			<ShowServers />
 		</div>

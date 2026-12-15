@@ -1,34 +1,33 @@
 import { BuildsConcurrency } from "~/components/dashboard/settings/servers/actions/builds-concurrency";
-import { AlertBlock } from "~/components/shared/alert-block";
-import { ListLoader, ListTable } from "~/components/shared/list-states";
+import { ListLoader, RowList } from "~/components/shared/list-states";
 import { api } from "~/utils/api";
 
 export function BuildsSection() {
 	const { data: servers, isPending } = api.server.all.useQuery();
 
 	return (
-		<div className="flex flex-col gap-4">
-			<AlertBlock type="warning">
-				Each build runs its own builder and uses CPU, memory and disk. Raise
-				this only if the server can handle it.
-			</AlertBlock>
+		<div className="flex flex-col gap-3">
+			<p className="m-0 text-xs text-v2-muted">
+				Concurrent builds per server. Builds of the same service always run one
+				at a time.
+			</p>
 			{isPending ? (
 				<ListLoader rows={2} />
 			) : (
-				<ListTable columns={["Server", "Address", "Concurrent builds"]}>
-					<BuildsConcurrency asRow />
+				<RowList>
+					<BuildsConcurrency />
 					{servers?.map((server) => (
 						<BuildsConcurrency
 							key={server.serverId}
 							serverId={server.serverId}
 							label={server.name}
-							asRow
 						/>
 					))}
-				</ListTable>
+				</RowList>
 			)}
-			<p className="text-[13px] text-muted-foreground">
-				Builds of the same service always run one at a time.
+			<p className="m-0 text-xs text-amber-500">
+				Each build runs its own builder. Raise this only if the server has CPU,
+				memory and disk to spare.
 			</p>
 		</div>
 	);
