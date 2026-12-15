@@ -42,7 +42,11 @@ import { ZodError } from "zod";
 import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
-import { hideServerDetails, isHiddenInDemo } from "./utils/demo-privacy";
+import {
+	hideServerDetails,
+	isHiddenInDemo,
+	maskToken,
+} from "./utils/demo-privacy";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -223,7 +227,10 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 			result.error.message = await hideServerDetails(result.error.message);
 			return result;
 		}
-		return { ...result, data: await hideServerDetails(result.data) };
+		return {
+			...result,
+			data: await hideServerDetails(maskToken(path, result.data)),
+		};
 	},
 );
 

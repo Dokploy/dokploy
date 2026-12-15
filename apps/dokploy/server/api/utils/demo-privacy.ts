@@ -14,6 +14,8 @@ const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
 const HIDDEN_PROCEDURES = new Set([
 	"docker.readContainerFile",
 	"dockerVolume.readVolumeFile",
+]);
+const MASKED_TOKENS = new Set([
 	"admin.getAgentSettings",
 	"server.getAgentSettings",
 ]);
@@ -95,6 +97,11 @@ export const hideServerDetails = async <T>(value: T): Promise<T> => {
 	await refreshServerIps();
 	return hideInValue(value) as T;
 };
+
+export const maskToken = <T>(procedure: string, value: T): T =>
+	MASKED_TOKENS.has(procedure) && value && typeof value === "object"
+		? ({ ...value, token: DEMO_KEY_MASK } as T)
+		: value;
 
 const cleanPath = (value: string) =>
 	path.posix.normalize(value.trim().replaceAll("\\", "/")).replace(/\/+$/, "");

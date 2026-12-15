@@ -65,7 +65,11 @@ const router = createTRPCRouter({
 		getUpdateData: publicProcedure.mutation(getUpdateData),
 	}),
 	admin: createTRPCRouter({
-		getAgentSettings: publicProcedure.query(readFile),
+		getAgentSettings: publicProcedure.query(() => ({
+			url: "https://dokploy.example.com/api/agent/metrics",
+			token: "agent-secret-token",
+			interval: 60,
+		})),
 	}),
 	docker: createTRPCRouter({
 		readContainerFile: publicProcedure
@@ -133,7 +137,7 @@ describe("demo mode", () => {
 		);
 	});
 
-	it("hides container files, volume files and the agent token", async () => {
+	it("refuses to read container and volume files", async () => {
 		readFile.mockClear();
 		await expect(
 			caller.docker.readContainerFile({
@@ -144,10 +148,15 @@ describe("demo mode", () => {
 		await expect(
 			caller.dockerVolume.readVolumeFile({ volumeName: "v1", path: "/data" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
-		await expect(caller.admin.getAgentSettings()).rejects.toMatchObject({
-			code: "FORBIDDEN",
-		});
 		expect(readFile).not.toHaveBeenCalled();
+	});
+
+	it("masks the agent token but keeps the other settings", async () => {
+		await expect(caller.admin.getAgentSettings()).resolves.toEqual({
+			url: "https://dokploy.example.com/api/agent/metrics",
+			token: "********",
+			interval: 60,
+		});
 	});
 
 	it("still allows the update check", async () => {
