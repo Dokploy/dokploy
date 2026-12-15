@@ -1,8 +1,10 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
+import { FolderKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
+import { EmptyState } from "~/components/shared/list-states";
+import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ProjectCard } from "./project-card";
@@ -103,18 +105,38 @@ export const ProjectsHome = () => {
 				/>
 
 				{isPending ? (
-					<div className="flex min-h-[240px] items-center justify-center gap-2 text-sm text-v2-muted">
-						Loading projects
-						<Loader2 className="size-4 animate-spin" />
+					<div
+						aria-busy="true"
+						className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3.5"
+					>
+						{Array.from({ length: 3 }, (_, i) => (
+							<div
+								key={i}
+								className="flex h-[180px] flex-col gap-4 rounded-lg border border-v2-line-2 p-5"
+							>
+								<div className="flex items-center gap-3">
+									<Skeleton className="size-10" />
+									<Skeleton className="h-4 w-32" />
+								</div>
+								<Skeleton className="h-6 w-24" />
+								<Skeleton className="mt-auto h-3 w-full" />
+							</div>
+						))}
 					</div>
+				) : rows.length === 0 ? (
+					<EmptyState
+						icon={FolderKanban}
+						title="No projects"
+						description={
+							permissions?.project.create
+								? "Create a project to group your apps, databases and environments."
+								: "Ask an admin to give you access to a project."
+						}
+					/>
 				) : shown.length === 0 ? (
-					<div className="border border-dashed border-v2-border p-12 text-center text-sm text-v2-muted rounded-lg">
-						{rows.length === 0
-							? permissions?.project.create
-								? "No projects yet. Create one to get started."
-								: "No projects shared with you yet. Ask an admin for access."
-							: "No projects match this search."}
-					</div>
+					<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
+						No projects match this search.
+					</p>
 				) : view === "grid" ? (
 					<div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3.5">
 						{shown.map((row) => (

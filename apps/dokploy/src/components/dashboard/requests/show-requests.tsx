@@ -1,9 +1,9 @@
 import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { Activity, Calendar as CalendarIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { ListLoader } from "~/components/shared/list-states";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import { Input } from "~/components/ui/input";
@@ -116,15 +116,12 @@ export const ShowRequests = () => {
 
 	if (!isActive) {
 		return (
-			<div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-v2-line-2 px-6 py-12 text-center">
-				<div className="flex flex-col gap-1">
-					<p className="text-sm font-medium">Request logs are off</p>
-					<p className="max-w-sm text-sm text-v2-muted">
-						Turn them on to see the traffic that goes through Traefik.
-					</p>
-				</div>
-				{toggle}
-			</div>
+			<EmptyState
+				icon={Activity}
+				title="Request logs are off"
+				description="Turn them on to see the traffic that goes through Traefik."
+				action={toggle}
+			/>
 		);
 	}
 

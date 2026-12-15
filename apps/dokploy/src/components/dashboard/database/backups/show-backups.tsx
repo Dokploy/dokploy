@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ClipboardList, Play, Trash2 } from "lucide-react";
+import { ClipboardList, DatabaseBackup, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -134,10 +135,12 @@ export const ShowBackups = ({
 				) : !postgres ? (
 					<ListLoader rows={2} />
 				) : !postgres.backups.length ? (
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">No backups yet.</p>
-						{actions}
-					</div>
+					<EmptyState
+						icon={DatabaseBackup}
+						title="No backups"
+						description="Back up this database to S3 on a schedule."
+						action={actions}
+					/>
 				) : (
 					<RowList>
 						{postgres.backups.map((backup) => {

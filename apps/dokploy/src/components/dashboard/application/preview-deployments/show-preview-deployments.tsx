@@ -3,6 +3,7 @@ import {
 	ClipboardList,
 	FileText,
 	GitBranch,
+	GitPullRequest,
 	Hammer,
 	Pencil,
 	Trash2,
@@ -10,6 +11,7 @@ import {
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -84,9 +86,11 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 				) : isLoadingPreviewDeployments ? (
 					<ListLoader rows={2} />
 				) : !previewDeployments?.length ? (
-					<p className="text-sm text-v2-muted">
-						No preview deployments yet. Open a pull request to create one.
-					</p>
+					<EmptyState
+						icon={GitPullRequest}
+						title="No preview deployments"
+						description="Open a pull request to deploy a preview of it."
+					/>
 				) : (
 					<RowList>
 						{previewDeployments.map((deployment) => {

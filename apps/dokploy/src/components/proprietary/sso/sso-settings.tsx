@@ -1,10 +1,15 @@
 "use client";
 
-import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { ListLoader, Row, RowList } from "~/components/shared/list-states";
+import {
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -201,9 +206,11 @@ export const SSOSettings = () => {
 			{isPending ? (
 				<ListLoader rows={2} />
 			) : !providers?.length ? (
-				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-6 text-center text-sm text-v2-muted">
-					No identity providers yet.
-				</p>
+				<EmptyState
+					icon={KeyRound}
+					title="No identity providers"
+					description="Connect an OIDC or SAML provider to sign in with SSO."
+				/>
 			) : (
 				<RowList>
 					{providers.map((provider) => {

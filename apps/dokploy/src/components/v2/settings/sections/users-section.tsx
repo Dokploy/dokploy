@@ -1,7 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { MoreHorizontal, Search } from "lucide-react";
+import { Mail, MoreHorizontal, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -12,6 +12,7 @@ import { ShowProjectAssignments } from "~/components/dashboard/settings/users/pr
 import { SecuritySettings } from "~/components/dashboard/settings/users/security-settings";
 import { ManageCustomRoles } from "~/components/proprietary/roles/manage-custom-roles";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -370,11 +371,15 @@ function InvitationsTable() {
 			</div>
 			{isPending ? (
 				<ListLoader />
+			) : rows?.length === 0 && !q ? (
+				<EmptyState
+					icon={Mail}
+					title="No invitations"
+					description="Pending invitations to your organization show up here."
+				/>
 			) : rows?.length === 0 ? (
 				<p className="rounded-lg border border-dashed border-v2-line-2 px-4 py-8 text-center text-sm text-v2-muted">
-					{q
-						? `No invitations match "${query.trim()}".`
-						: "No invitations yet."}
+					No invitations match "{query.trim()}".
 				</p>
 			) : (
 				<RowList>

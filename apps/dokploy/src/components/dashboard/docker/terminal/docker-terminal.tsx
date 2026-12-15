@@ -1,6 +1,8 @@
 import { Terminal } from "@xterm/xterm";
+import { SquareTerminal } from "lucide-react";
 import React, { useEffect, useRef } from "react";
 import { FitAddon } from "xterm-addon-fit";
+import { EmptyState } from "~/components/shared/list-states";
 import "@xterm/xterm/css/xterm.css";
 import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
@@ -122,10 +124,12 @@ export const DockerTerminal: React.FC<Props> = ({
 					<div id={id} ref={termRef} className="h-full" />
 				</div>
 			) : (
-				<div className="flex h-[420px] w-full items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-					Select a container above to open a terminal. If none are listed, make
-					sure the service is deployed and running.
-				</div>
+				<EmptyState
+					icon={SquareTerminal}
+					title="Pick a container"
+					description="Choose one above to open a shell. If none are listed, deploy the service first."
+					className="h-[420px] justify-center"
+				/>
 			)}
 		</div>
 	);

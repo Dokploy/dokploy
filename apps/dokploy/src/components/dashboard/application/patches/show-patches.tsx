@@ -1,8 +1,13 @@
-import { Plus, Trash2 } from "lucide-react";
+import { FileDiff, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { ListLoader, Row, RowList } from "~/components/shared/list-states";
+import {
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Switch } from "~/components/ui/switch";
@@ -82,10 +87,12 @@ export const ShowPatches = ({ id, type }: Props) => {
 				{isPatchesLoading ? (
 					<ListLoader rows={2} />
 				) : !patches?.length ? (
-					<div className="flex items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">No patches yet.</p>
-						{createButton}
-					</div>
+					<EmptyState
+						icon={FileDiff}
+						title="No patches"
+						description="Change files in the repository at build time without committing them."
+						action={createButton}
+					/>
 				) : (
 					<RowList>
 						{patches.map((patch) => (

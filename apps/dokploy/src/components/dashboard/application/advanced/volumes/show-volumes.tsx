@@ -1,7 +1,12 @@
-import { Trash2 } from "lucide-react";
+import { HardDrive, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { ListLoader, Row, RowList } from "~/components/shared/list-states";
+import {
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
@@ -56,10 +61,12 @@ export const ShowVolumes = ({ id, type }: Props) => {
 				{!data ? (
 					<ListLoader rows={1} />
 				) : !data.mounts.length ? (
-					<div className="flex items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">No volumes yet.</p>
-						{addButton}
-					</div>
+					<EmptyState
+						icon={HardDrive}
+						title="No volumes"
+						description="Persist data across deploys with a volume, bind mount or file."
+						action={addButton}
+					/>
 				) : (
 					<RowList>
 						{data.mounts.map((mount) => (

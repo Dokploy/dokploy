@@ -1,8 +1,15 @@
-import { ClipboardList, Loader2, Play, Trash2 } from "lucide-react";
+import {
+	ClipboardList,
+	DatabaseBackup,
+	Loader2,
+	Play,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
+	EmptyState,
 	ListLoader,
 	Row,
 	RowList,
@@ -85,10 +92,12 @@ export const ShowVolumeBackups = ({
 				{isLoadingVolumeBackups ? (
 					<ListLoader rows={2} />
 				) : !volumeBackups?.length ? (
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">No volume backups yet.</p>
-						{actions}
-					</div>
+					<EmptyState
+						icon={DatabaseBackup}
+						title="No volume backups"
+						description="Back up a volume to S3 on a schedule."
+						action={actions}
+					/>
 				) : (
 					<RowList>
 						{volumeBackups.map((volumeBackup) => {
