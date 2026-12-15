@@ -11,9 +11,10 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
-import { scheduledJobs, scheduleJob } from "node-schedule";
+import { scheduledJobs } from "node-schedule";
 import { quote } from "shell-quote";
 import { getS3Credentials, normalizeS3Path } from "../backups/utils";
+import { scheduleSafeJob } from "../crons/safe-job";
 import { sendVolumeBackupNotifications } from "../notifications/volume-backup";
 import { backupVolume, getVolumeServiceAppName } from "./backup";
 
@@ -66,7 +67,7 @@ const getOrganizationId = (
 
 export const scheduleVolumeBackup = async (volumeBackupId: string) => {
 	const volumeBackup = await findVolumeBackupById(volumeBackupId);
-	scheduleJob(volumeBackupId, volumeBackup.cronExpression, async () => {
+	scheduleSafeJob(volumeBackupId, volumeBackup.cronExpression, async () => {
 		await runVolumeBackup(volumeBackupId);
 	});
 };

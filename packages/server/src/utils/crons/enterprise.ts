@@ -1,8 +1,8 @@
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { scheduleJob } from "node-schedule";
 import { db } from "../../db/index";
 import { user as userSchema } from "../../db/schema/user";
+import { scheduleSafeJob } from "./safe-job";
 
 export const LICENSE_KEY_URL =
 	// process.env.NODE_ENV === "development"
@@ -10,7 +10,7 @@ export const LICENSE_KEY_URL =
 	"https://licenses-api.dokploy.com";
 
 export const initEnterpriseBackupCronJobs = async () => {
-	scheduleJob("enterprise-check", "0 0 */3 * *", async () => {
+	scheduleSafeJob("enterprise-check", "0 0 */3 * *", async () => {
 		const users = await db.query.user.findMany({
 			where: and(
 				isNotNull(userSchema.licenseKey),

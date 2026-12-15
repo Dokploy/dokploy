@@ -4,7 +4,8 @@ import {
 	IS_CLOUD,
 	sendDockerCleanupNotifications,
 } from "@dokploy/server";
-import { scheduledJobs, scheduleJob } from "node-schedule";
+import { scheduleSafeJob } from "@dokploy/server/utils/crons/safe-job";
+import { scheduledJobs } from "node-schedule";
 import { removeJob, schedule } from "./backup";
 
 export const applyDockerCleanupSchedule = async (
@@ -20,7 +21,7 @@ export const applyDockerCleanupSchedule = async (
 				type: "server",
 			});
 		} else {
-			scheduleJob(serverId, CLEANUP_CRON_JOB, async () => {
+			scheduleSafeJob(serverId, CLEANUP_CRON_JOB, async () => {
 				await cleanupAll(serverId);
 				await sendDockerCleanupNotifications(organizationId);
 			});

@@ -114,4 +114,32 @@ describe("getBackupCommand", () => {
 		const log = readFileSync(logPath, "utf8");
 		expect(log).toContain("Container not found");
 	});
+
+	it("says the service is scaled to 0 in the log and on stderr", () => {
+		const logPath = join(makeTempDir("dokploy-backup-"), "backup.log");
+		const bin = makeTempDir("dokploy-stubs-");
+		writeStub(bin, "docker", 'if [ "$1" = "service" ]; then echo 0; fi');
+		writeStub(bin, "rclone", "exit 0");
+
+		const result = runCommand("sh", makeCommand(logPath), bin);
+
+		expect(result.status).toBe(1);
+		const reason = "Service english-program-db is scaled to 0";
+		expect(readFileSync(logPath, "utf8")).toContain(reason);
+		expect(result.stderr).toContain(reason);
+	});
+
+	it("says the service no longer exists when docker cannot inspect it", () => {
+		const logPath = join(makeTempDir("dokploy-backup-"), "backup.log");
+		const bin = makeTempDir("dokploy-stubs-");
+		writeStub(bin, "docker", 'if [ "$1" = "service" ]; then exit 1; fi');
+		writeStub(bin, "rclone", "exit 0");
+
+		const result = runCommand("sh", makeCommand(logPath), bin);
+
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain(
+			"Service english-program-db does not exist",
+		);
+	});
 });
