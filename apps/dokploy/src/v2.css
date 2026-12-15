@@ -399,3 +399,25 @@ html.v2
 	> h3 {
 	display: none;
 }
+
+/* Column headers read as quiet labels so the data carries the weight. */
+html.v2 [data-slot="table-head"] {
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--v2-muted);
+}
+
+html.v2 [data-slot="table-head"] [data-slot="button"] {
+	height: 1.75rem;
+	padding-inline: 0.5rem;
+	margin-left: -0.5rem;
+	font-size: 12px;
+	font-weight: 400;
+	color: var(--v2-muted);
+}
+
+html.v2 [data-slot="table-head"] [data-slot="button"] svg {
+	width: 0.75rem;
+	height: 0.75rem;
+	margin-left: 0;
+}
