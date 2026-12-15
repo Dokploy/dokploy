@@ -71,7 +71,7 @@ export const ContainerSelect = ({
 								)}
 								title={container.state}
 							/>
-							<span className="truncate font-mono">{container.name}</span>
+							<span className="truncate">{container.name}</span>
 							<span className="shrink-0 text-xs text-v2-muted">
 								{[container.status ?? container.currentState, container.node]
 									.filter(Boolean)

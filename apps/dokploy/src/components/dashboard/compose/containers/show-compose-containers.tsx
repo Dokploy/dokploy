@@ -164,7 +164,7 @@ const ContainerRow = ({
 	return (
 		<Row
 			title={
-				<span className="truncate font-mono" title={container.name}>
+				<span className="truncate" title={container.name}>
 					{shortName}
 				</span>
 			}

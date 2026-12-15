@@ -183,16 +183,10 @@ export const Overview = ({ serverId }: Props) => {
 							{containers.slice(0, 8).map((container) => (
 								<Row
 									key={container.containerId}
-									title={
-										<span className="truncate font-mono">{container.name}</span>
-									}
-									meta={
-										<span className="font-mono">
-											{[container.image, container.status, container.ports]
-												.filter(Boolean)
-												.join(" · ")}
-										</span>
-									}
+									title={<span className="truncate">{container.name}</span>}
+									meta={[container.image, container.status, container.ports]
+										.filter(Boolean)
+										.join(" · ")}
 									status={
 										<StatusPill tone={STATE_TONE[container.state] ?? "muted"}>
 											{container.state}
