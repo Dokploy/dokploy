@@ -42,30 +42,34 @@ export const ScheduleFormField = ({
 		render={({ field }) => (
 			<FormItem>
 				<FormLabel>Schedule</FormLabel>
-				<div className="flex flex-wrap gap-1.5">
-					{commonCronExpressions.map((expr) => (
-						<button
-							key={expr.value}
-							type="button"
-							onClick={() => field.onChange(expr.value)}
-							className={cn(
-								"h-7 rounded-md border px-2.5 text-xs transition-colors",
-								field.value === expr.value
-									? "border-v2-border-strong bg-v2-row text-v2-text"
-									: "border-v2-line-2 text-v2-muted hover:bg-v2-hover hover:text-v2-text",
-							)}
-						>
-							{expr.label}
-						</button>
-					))}
+				<div className="flex gap-2">
+					<FormControl>
+						<Input
+							placeholder="0 0 * * *"
+							className="flex-1 font-mono"
+							{...field}
+						/>
+					</FormControl>
+					<Select
+						value={
+							commonCronExpressions.some((e) => e.value === field.value)
+								? field.value
+								: ""
+						}
+						onValueChange={field.onChange}
+					>
+						<SelectTrigger className="w-36 shrink-0" aria-label="Preset">
+							<SelectValue placeholder="Custom" />
+						</SelectTrigger>
+						<SelectContent>
+							{commonCronExpressions.map((expr) => (
+								<SelectItem key={expr.value} value={expr.value}>
+									{expr.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
-				<FormControl>
-					<Input
-						placeholder="0 0 * * *  (minute hour day month weekday)"
-						className="font-mono"
-						{...field}
-					/>
-				</FormControl>
 				<FormMessage />
 			</FormItem>
 		)}
@@ -148,7 +152,7 @@ export const SwitchRow = ({
 	checked: boolean;
 	onCheckedChange: (checked: boolean) => void;
 }) => (
-	<div className="flex items-center justify-between gap-4 px-4 py-3">
+	<div className="flex items-center justify-between gap-4 px-4 py-2.5">
 		<div className="min-w-0">
 			<p className="text-sm font-medium">{title}</p>
 			{description && <p className="text-xs text-v2-muted">{description}</p>}

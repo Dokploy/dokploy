@@ -289,20 +289,6 @@ export const HandleVolumeBackups = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid gap-5"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="Uploads nightly" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
 						{serviceTypeForm === "compose" && (
 							<ComposeServiceField
 								formControl={form.control}
@@ -319,88 +305,104 @@ export const HandleVolumeBackups = ({
 							/>
 						)}
 
-						<FormField
-							control={form.control}
-							name="volumeName"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Volume</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="my-volume"
-											className="font-mono"
-											{...field}
-										/>
-									</FormControl>
-									{detectedVolumes.length > 0 && (
-										<div className="flex flex-wrap gap-1.5">
-											{detectedVolumes.map((volume) => (
-												<button
-													key={volume}
-													type="button"
-													onClick={() =>
-														form.setValue("volumeName", volume, {
-															shouldValidate: true,
-														})
-													}
-													className={cn(
-														"h-6 rounded-md border px-2 font-mono text-[11px] transition-colors",
-														field.value === volume
-															? "border-v2-border-strong bg-v2-row text-v2-text"
-															: "border-v2-line-2 text-v2-muted hover:bg-v2-hover hover:text-v2-text",
-													)}
-												>
-													{volume}
-												</button>
-											))}
-										</div>
-									)}
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Name</FormLabel>
+										<FormControl>
+											<Input placeholder="Uploads nightly" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+
+							<FormField
+								control={form.control}
+								name="volumeName"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Volume</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="my-volume"
+												className="font-mono"
+												{...field}
+											/>
+										</FormControl>
+										{detectedVolumes.length > 0 && (
+											<div className="flex flex-wrap gap-1.5">
+												{detectedVolumes.map((volume) => (
+													<button
+														key={volume}
+														type="button"
+														onClick={() =>
+															form.setValue("volumeName", volume, {
+																shouldValidate: true,
+															})
+														}
+														className={cn(
+															"h-6 rounded-md border px-2 font-mono text-[11px] transition-colors",
+															field.value === volume
+																? "border-v2-border-strong bg-v2-row text-v2-text"
+																: "border-v2-line-2 text-v2-muted hover:bg-v2-hover hover:text-v2-text",
+														)}
+													>
+														{volume}
+													</button>
+												))}
+											</div>
+										)}
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
 
 						<ScheduleFormField
 							name="cronExpression"
 							formControl={form.control}
 						/>
 
-						<FormField
-							control={form.control}
-							name="destinationId"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										Destination
-										{selectedDestination?.encryptionEnabled && (
-											<Lock
-												className="size-3 text-v2-muted"
-												aria-label="Encrypted"
-											/>
-										)}
-									</FormLabel>
-									<Select onValueChange={field.onChange} value={field.value}>
-										<FormControl>
-											<SelectTrigger>
-												<SelectValue placeholder="Select a destination" />
-											</SelectTrigger>
-										</FormControl>
-										<SelectContent>
-											{destinations?.map((destination) => (
-												<SelectItem
-													key={destination.destinationId}
-													value={destination.destinationId}
-												>
-													{destination.name}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid gap-4 sm:grid-cols-[1.4fr_1fr_6rem]">
+							<FormField
+								control={form.control}
+								name="destinationId"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel className="flex items-center gap-2">
+											Destination
+											{selectedDestination?.encryptionEnabled && (
+												<Lock
+													className="size-3 text-v2-muted"
+													aria-label="Encrypted"
+												/>
+											)}
+										</FormLabel>
+										<Select onValueChange={field.onChange} value={field.value}>
+											<FormControl>
+												<SelectTrigger>
+													<SelectValue placeholder="Select" />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{destinations?.map((destination) => (
+													<SelectItem
+														key={destination.destinationId}
+														value={destination.destinationId}
+													>
+														{destination.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
 							<FormField
 								control={form.control}
 								name="prefix"
@@ -423,7 +425,7 @@ export const HandleVolumeBackups = ({
 								name="keepLatestCount"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Keep latest</FormLabel>
+										<FormLabel>Keep</FormLabel>
 										<FormControl>
 											<Input
 												{...field}
