@@ -1,7 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { format } from "date-fns";
 import { ArrowUpDown } from "lucide-react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import type { LogEntry } from "./show-requests";
 
@@ -68,25 +67,24 @@ export const columns: ColumnDef<LogEntry>[] = [
 		cell: ({ row }) => {
 			const log = row.original;
 			return (
-				<div className="flex flex-col gap-2">
-					<div className="flex items-center flex-row flex-wrap gap-3 ">
-						{log.RequestMethod}{" "}
-						<div className="inline-flex items-center gap-2 bg-muted px-1.5 py-1 rounded-lg">
-							<span>{log.RequestAddr}</span>
-						</div>
-						<span className="break-all">{log.RequestPath}</span>
+				<div className="flex min-w-0 flex-col gap-0.5">
+					<div className="flex min-w-0 items-baseline gap-2 text-sm">
+						<span className="shrink-0 font-medium">{log.RequestMethod}</span>
+						<span className="truncate">
+							<span className="text-v2-muted">{log.RequestAddr}</span>
+							{log.RequestPath}
+						</span>
 					</div>
-					<div className="flex flex-row gap-3 w-full">
-						<Badge
-							variant={getStatusColor(log.OriginStatus || log.DownstreamStatus)}
+					<div className="flex flex-wrap items-center gap-x-3 text-xs text-v2-muted">
+						<span
+							className={statusTextColor(
+								log.OriginStatus || log.DownstreamStatus,
+							)}
 						>
-							Status:{" "}
 							{formatStatusLabel(log.OriginStatus || log.DownstreamStatus)}
-						</Badge>
-						<Badge variant={"secondary"}>
-							Exec Time: {formatDuration(log.Duration)}
-						</Badge>
-						<Badge variant={"secondary"}>IP: {log.ClientAddr}</Badge>
+						</span>
+						<span>{formatDuration(log.Duration)}</span>
+						<span>{log.ClientAddr}</span>
 					</div>
 				</div>
 			);
@@ -108,12 +106,18 @@ export const columns: ColumnDef<LogEntry>[] = [
 		cell: ({ row }) => {
 			const log = row.original;
 			return (
-				<div className="flex flex-col gap-2">
-					<div className="flex flex-row gap-3 w-full">
-						{format(new Date(log.StartUTC), "yyyy-MM-dd HH:mm:ss")}
-					</div>
-				</div>
+				<span className="whitespace-nowrap text-xs text-v2-muted">
+					{format(new Date(log.StartUTC), "MMM d, HH:mm:ss")}
+				</span>
 			);
 		},
 	},
 ];
+
+const statusTextColor = (status?: number) => {
+	if (!status) return "text-v2-muted";
+	if (status >= 500) return "text-red-500";
+	if (status >= 400) return "text-amber-500";
+	if (status >= 300) return "text-sky-500";
+	return "text-emerald-500";
+};
