@@ -267,7 +267,7 @@ const SettingsPage = ({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="px-[22px] pt-4 pb-3">
+			<div className="px-[22px] pt-4 pb-2">
 				<label className="flex h-9 items-center gap-2 rounded-md border border-v2-border bg-v2-surface px-3 text-v2-muted transition-colors focus-within:border-v2-border-strong focus-within:text-v2-text hover:border-v2-border-strong">
 					<Search className="size-3.5 shrink-0" />
 					<input
@@ -281,7 +281,7 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-3"
+				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
 				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
 					{sections.map((s) => (
