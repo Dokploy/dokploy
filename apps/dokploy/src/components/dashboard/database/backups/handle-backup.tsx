@@ -63,7 +63,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { ScheduleFormField } from "../../application/schedules/handle-schedules";
+import { ScheduleFormField } from "../../application/schedules/schedule-fields";
 
 type CacheType = "cache" | "fetch";
 

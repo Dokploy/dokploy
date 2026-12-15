@@ -1,16 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { DatabaseZap, Lock, Pencil, Plus, RefreshCw } from "lucide-react";
+import { Lock, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -18,7 +16,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -32,17 +29,14 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import type { CacheType } from "../domains/handle-domain";
-import { ScheduleFormField } from "../schedules/handle-schedules";
+import {
+	ComposeServiceField,
+	ScheduleFormField,
+	SwitchRow,
+} from "../schedules/schedule-fields";
 
 const formSchema = z
 	.object({
@@ -201,6 +195,11 @@ export const HandleVolumeBackups = ({
 		}
 	}, [form, volumeBackup, volumeBackupId]);
 
+	const detectedVolumes =
+		(volumeBackupType === "compose" ? mountsByService : mounts)
+			?.map((mount) => mount.Name)
+			.filter((name): name is string => !!name) ?? [];
+
 	const { mutateAsync, isPending } = volumeBackupId
 		? api.volumeBackups.update.useMutation()
 		: api.volumeBackups.create.useMutation();
@@ -278,41 +277,89 @@ export const HandleVolumeBackups = ({
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent
-				className={cn(
-					volumeBackupType === "compose" || volumeBackupType === "application"
-						? "sm:max-w-2xl"
-						: " sm:max-w-lg",
-				)}
-			>
+			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>
-						{volumeBackupId ? "Edit" : "Create"} Volume Backup
+						{volumeBackupId ? "Edit volume backup" : "New volume backup"}
 					</DialogTitle>
-					<DialogDescription>
-						Create a volume backup to backup your volume to a destination
-					</DialogDescription>
 				</DialogHeader>
 				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+					<form
+						id="hook-form-volume-backup"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid gap-5"
+					>
 						<FormField
 							control={form.control}
 							name="name"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										Task Name
-									</FormLabel>
+									<FormLabel>Name</FormLabel>
 									<FormControl>
-										<Input placeholder="Daily Database Backup" {...field} />
+										<Input placeholder="Uploads nightly" {...field} />
 									</FormControl>
-									<FormDescription>
-										A descriptive name for your scheduled task
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
+
+						{serviceTypeForm === "compose" && (
+							<ComposeServiceField
+								formControl={form.control}
+								services={services}
+								isLoading={isLoadingServices}
+								error={errorServices}
+								onRefresh={() => {
+									if (cacheType === "fetch") {
+										refetchServices();
+									} else {
+										setCacheType("fetch");
+									}
+								}}
+							/>
+						)}
+
+						<FormField
+							control={form.control}
+							name="volumeName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Volume</FormLabel>
+									<FormControl>
+										<Input
+											placeholder="my-volume"
+											className="font-mono"
+											{...field}
+										/>
+									</FormControl>
+									{detectedVolumes.length > 0 && (
+										<div className="flex flex-wrap gap-1.5">
+											{detectedVolumes.map((volume) => (
+												<button
+													key={volume}
+													type="button"
+													onClick={() =>
+														form.setValue("volumeName", volume, {
+															shouldValidate: true,
+														})
+													}
+													className={cn(
+														"h-6 rounded-md border px-2 font-mono text-[11px] transition-colors",
+														field.value === volume
+															? "border-v2-border-strong bg-v2-row text-v2-text"
+															: "border-v2-line-2 text-v2-muted hover:bg-v2-hover hover:text-v2-text",
+													)}
+												>
+													{volume}
+												</button>
+											))}
+										</div>
+									)}
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+
 						<ScheduleFormField
 							name="cronExpression"
 							formControl={form.control}
@@ -326,16 +373,13 @@ export const HandleVolumeBackups = ({
 									<FormLabel className="flex items-center gap-2">
 										Destination
 										{selectedDestination?.encryptionEnabled && (
-											<Badge variant="outline">
-												<Lock className="size-3" />
-												Encrypted
-											</Badge>
+											<Lock
+												className="size-3 text-v2-muted"
+												aria-label="Encrypted"
+											/>
 										)}
 									</FormLabel>
-									<Select
-										onValueChange={field.onChange}
-										defaultValue={field.value}
-									>
+									<Select onValueChange={field.onChange} value={field.value}>
 										<FormControl>
 											<SelectTrigger>
 												<SelectValue placeholder="Select a destination" />
@@ -352,311 +396,99 @@ export const HandleVolumeBackups = ({
 											))}
 										</SelectContent>
 									</Select>
-									<FormDescription>
-										Choose the backup destination where files will be stored
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
-						{serviceTypeForm === "compose" && (
-							<>
-								<div className="flex flex-col w-full gap-4">
-									{errorServices && (
-										<AlertBlock type="warning" className="wrap-anywhere">
-											{errorServices?.message}
-										</AlertBlock>
-									)}
-									<FormField
-										control={form.control}
-										name="serviceName"
-										render={({ field }) => (
-											<FormItem className="w-full">
-												<FormLabel>Service Name</FormLabel>
-												<div className="flex gap-2">
-													<Select
-														onValueChange={field.onChange}
-														defaultValue={field.value || ""}
-													>
-														<FormControl>
-															<SelectTrigger>
-																<SelectValue placeholder="Select a service name" />
-															</SelectTrigger>
-														</FormControl>
-
-														<SelectContent>
-															{services?.map((service, index) => (
-																<SelectItem
-																	value={service}
-																	key={`${service}-${index}`}
-																>
-																	{service}
-																</SelectItem>
-															))}
-															<SelectItem value="none" disabled>
-																Empty
-															</SelectItem>
-														</SelectContent>
-													</Select>
-													<TooltipProvider delayDuration={0}>
-														<Tooltip>
-															<TooltipTrigger asChild>
-																<Button
-																	variant="secondary"
-																	type="button"
-																	isLoading={isLoadingServices}
-																	onClick={() => {
-																		if (cacheType === "fetch") {
-																			refetchServices();
-																		} else {
-																			setCacheType("fetch");
-																		}
-																	}}
-																>
-																	<RefreshCw className="size-4 text-muted-foreground" />
-																</Button>
-															</TooltipTrigger>
-															<TooltipContent
-																side="left"
-																sideOffset={5}
-																className="max-w-40"
-															>
-																<p>
-																	Fetch: Will clone the repository and load the
-																	services
-																</p>
-															</TooltipContent>
-														</Tooltip>
-													</TooltipProvider>
-													<TooltipProvider delayDuration={0}>
-														<Tooltip>
-															<TooltipTrigger asChild>
-																<Button
-																	variant="secondary"
-																	type="button"
-																	isLoading={isLoadingServices}
-																	onClick={() => {
-																		if (cacheType === "cache") {
-																			refetchServices();
-																		} else {
-																			setCacheType("cache");
-																		}
-																	}}
-																>
-																	<DatabaseZap className="size-4 text-muted-foreground" />
-																</Button>
-															</TooltipTrigger>
-															<TooltipContent
-																side="left"
-																sideOffset={5}
-																className="max-w-40"
-															>
-																<p>
-																	Cache: If you previously deployed this
-																	compose, it will read the services from the
-																	last deployment/fetch from the repository
-																</p>
-															</TooltipContent>
-														</Tooltip>
-													</TooltipProvider>
-												</div>
-
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</div>
-								{mountsByService && mountsByService.length > 0 && (
-									<FormField
-										control={form.control}
-										name="volumeName"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Volumes</FormLabel>
-												<Select
-													onValueChange={field.onChange}
-													defaultValue={field.value || ""}
-												>
-													<FormControl>
-														<SelectTrigger>
-															<SelectValue placeholder="Select a volume name" />
-														</SelectTrigger>
-													</FormControl>
-													<SelectContent>
-														{mountsByService?.map((volume) => (
-															<SelectItem
-																key={volume.Name}
-																value={volume.Name || ""}
-															>
-																{volume.Name}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-												<FormDescription>
-													Choose the volume to backup. If you do not see the
-													volume here, you can type the volume name manually
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								)}
-							</>
-						)}
-						{serviceTypeForm === "application" && (
+						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField
 								control={form.control}
-								name="volumeName"
+								name="prefix"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Volumes</FormLabel>
-										<Select
-											onValueChange={field.onChange}
-											defaultValue={field.value || ""}
-										>
-											<FormControl>
-												<SelectTrigger>
-													<SelectValue placeholder="Select a volume name" />
-												</SelectTrigger>
-											</FormControl>
-											<SelectContent>
-												{mounts && mounts.length > 0 ? (
-													mounts.map((mount) => (
-														<SelectItem
-															key={mount.Name}
-															value={mount.Name || ""}
-														>
-															{mount.Name}
-														</SelectItem>
-													))
-												) : (
-													<SelectItem value="none" disabled>
-														No volumes found
-													</SelectItem>
-												)}
-											</SelectContent>
-										</Select>
-										<FormDescription>
-											Choose the volume to backup. If you do not see the volume
-											here, you can type the volume name manually
-										</FormDescription>
+										<FormLabel>Prefix</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="dokploy/"
+												className="font-mono"
+												{...field}
+											/>
+										</FormControl>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
-						)}
+							<FormField
+								control={form.control}
+								name="keepLatestCount"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Keep latest</FormLabel>
+										<FormControl>
+											<Input
+												{...field}
+												type="number"
+												min={1}
+												autoComplete="off"
+												placeholder="All"
+												value={keepLatestCountInput}
+												onChange={(e) => {
+													const raw = e.target.value;
+													setKeepLatestCountInput(raw);
+													if (raw === "") {
+														field.onChange(undefined);
+													} else if (/^\d+$/.test(raw)) {
+														field.onChange(Number(raw));
+													}
+												}}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
 
-						<FormField
-							control={form.control}
-							name="volumeName"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Volume Name</FormLabel>
-									<FormControl>
-										<Input placeholder="my-volume-name" {...field} />
-									</FormControl>
-									<FormDescription>
-										The name of the Docker volume to backup
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="prefix"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Backup Prefix</FormLabel>
-									<FormControl>
-										<Input placeholder="dokploy/" {...field} />
-									</FormControl>
-									<FormDescription>
-										Path in your bucket where backups are stored. Each service
-										gets its own folder inside it.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="keepLatestCount"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Keep Latest Backups</FormLabel>
-									<FormControl>
-										<Input
-											{...field}
-											type="number"
-											min={1}
-											autoComplete="off"
-											placeholder="Leave empty to keep all"
-											value={keepLatestCountInput}
-											onChange={(e) => {
-												const raw = e.target.value;
-												setKeepLatestCountInput(raw);
-												if (raw === "") {
-													field.onChange(undefined);
-												} else if (/^\d+$/.test(raw)) {
-													field.onChange(Number(raw));
-												}
-											}}
-										/>
-									</FormControl>
-									<FormDescription>
-										How many recent backups to keep. Empty means no cleanup.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="turnOff"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										Turn Off Container During Backup
-									</FormLabel>
-									<FormDescription className="text-amber-600 dark:text-amber-400">
-										⚠️ The container will be temporarily stopped during backup to
-										prevent file corruption. This ensures data integrity but may
-										cause temporary service interruption.
-									</FormDescription>
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="enabled"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										Enabled
-									</FormLabel>
-								</FormItem>
-							)}
-						/>
-
-						<Button type="submit" isLoading={isPending} className="w-full">
-							{volumeBackupId ? "Update" : "Create"} Volume Backup
-						</Button>
+						<div className="divide-y divide-v2-line rounded-lg border border-v2-line-2">
+							<FormField
+								control={form.control}
+								name="turnOff"
+								render={({ field }) => (
+									<SwitchRow
+										title="Stop service during backup"
+										description="Avoids corrupted files, but the service is down while it runs."
+										checked={field.value ?? false}
+										onCheckedChange={field.onChange}
+									/>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="enabled"
+								render={({ field }) => (
+									<SwitchRow
+										title="Enabled"
+										description="Run on the schedule above."
+										checked={field.value ?? false}
+										onCheckedChange={field.onChange}
+									/>
+								)}
+							/>
+						</div>
 					</form>
 				</Form>
+				<DialogFooter>
+					<Button variant="secondary" onClick={() => setIsOpen(false)}>
+						Cancel
+					</Button>
+					<Button
+						form="hook-form-volume-backup"
+						type="submit"
+						isLoading={isPending}
+					>
+						{volumeBackupId ? "Save" : "Create"}
+					</Button>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);
