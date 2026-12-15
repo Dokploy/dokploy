@@ -1,6 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { Server } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -140,10 +139,11 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 								control={form.control}
 								name="replicas"
 								render={({ field }) => (
-									<FormItem>
+									<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
 										<FormLabel>Replicas</FormLabel>
 										<FormControl>
 											<Input
+												className="w-24"
 												placeholder="1"
 												{...field}
 												onChange={(e) => {
@@ -164,23 +164,17 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 						{type === "application" && (
 							<>
 								{registries && registries?.length === 0 ? (
-									<div className="pt-10">
-										<div className="flex flex-col items-center gap-3">
-											<Server className="size-8 text-muted-foreground" />
-											<span className="text-base text-muted-foreground">
-												To use a cluster feature, you need to configure at least
-												a registry first. Please, go to{" "}
-												<Link
-													to="/dashboard/docker"
-													search={{ tab: "swarm", subtab: "nodes" }}
-													className="text-foreground"
-												>
-													Settings
-												</Link>{" "}
-												to do so.
-											</span>
-										</div>
-									</div>
+									<p className="text-sm text-v2-muted">
+										Multi-node deploys need a{" "}
+										<Link
+											to="/settings/$section"
+											params={{ section: "registry" }}
+											className="text-foreground underline"
+										>
+											registry
+										</Link>
+										.
+									</p>
 								) : (
 									<>
 										<FormField

@@ -1,7 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { useNavigate } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { AlertTriangle, Copy, HardDriveDownload } from "lucide-react";
+import { AlertTriangle, Copy } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -43,7 +42,6 @@ interface Props {
 }
 
 export const FreshVolumes = ({ composeId }: Props) => {
-	const navigate = useNavigate();
 	const [isOpen, setIsOpen] = useState(false);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canDeploy = permissions?.deployment.create ?? false;
@@ -74,15 +72,6 @@ export const FreshVolumes = ({ composeId }: Props) => {
 				setIsOpen(false);
 				form.reset();
 				refetch();
-				navigate({
-					to: "/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId",
-					params: {
-						projectId: data?.environment.projectId ?? "",
-						environmentId: data?.environmentId ?? "",
-						composeId,
-					},
-					search: { tab: "deployments" },
-				});
 			})
 			.catch(() => {
 				toast.error("Error deploying compose");
@@ -92,24 +81,20 @@ export const FreshVolumes = ({ composeId }: Props) => {
 	if (!canDeploy || data?.composeType !== "docker-compose") return null;
 
 	return (
-		<Card className="bg-background border-destructive/50">
+		<Card>
 			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
-					<AlertTriangle className="h-5 w-5 text-destructive" />
-					Danger Zone
-				</CardTitle>
+				<CardTitle>Danger zone</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<div className="flex flex-col gap-4">
-					<div className="flex flex-col gap-2">
-						<h3 className="text-base font-semibold">
-							Deploy with Fresh Volumes
-						</h3>
-						<p className="text-sm text-muted-foreground">
-							Permanently wipes every volume of this compose and redeploys it
-							from a clean state. All persistent data (databases, uploads,
-							caches) will be lost.
-						</p>
+				<div className="flex items-center justify-between gap-4 rounded-lg border border-red-500/25 px-4 py-3">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<span className="text-sm font-medium">
+							Deploy with fresh volumes
+						</span>
+						<span className="text-xs text-v2-muted">
+							Wipes every volume of this compose and redeploys from a clean
+							state.
+						</span>
 					</div>
 					<Dialog
 						open={isOpen}
@@ -120,12 +105,12 @@ export const FreshVolumes = ({ composeId }: Props) => {
 					>
 						<DialogTrigger asChild>
 							<Button
-								isLoading={isPending}
+								size="xs"
 								variant="outline"
-								className="w-full border-destructive/50 hover:bg-destructive/10 hover:text-destructive text-destructive"
+								isLoading={isPending}
+								className="shrink-0 border-red-500/40 text-red-500 hover:bg-red-500/10 hover:text-red-500"
 							>
-								<HardDriveDownload className="mr-2 h-4 w-4" />
-								Deploy with Fresh Volumes
+								Fresh deploy
 							</Button>
 						</DialogTrigger>
 						<DialogContent className="sm:max-w-lg">

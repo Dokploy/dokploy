@@ -158,12 +158,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					label: "Volumes",
 					settings: true,
 					hidden: !permissions?.service.create,
-					content: (
-						<>
-							<ShowVolumes id={composeId} type="compose" />
-							<FreshVolumes composeId={composeId} />
-						</>
-					),
+					content: <ShowVolumes id={composeId} type="compose" />,
 				},
 				{
 					id: "backups",
@@ -198,6 +193,13 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					label: "Patches",
 					hidden: data?.sourceType === "raw",
 					content: <ShowPatches id={composeId} type="compose" />,
+				},
+				{
+					id: "danger",
+					settings: true,
+					label: "Danger zone",
+					hidden: data?.composeType !== "docker-compose",
+					content: <FreshVolumes composeId={composeId} />,
 				},
 			]}
 		/>
