@@ -1,76 +1,54 @@
-import { ExternalLink, PlusIcon } from "lucide-react";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { PlusIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { AddManager } from "./manager/add-manager";
 import { AddWorker } from "./workers/add-worker";
 
 interface Props {
 	serverId?: string;
+	kind: "worker" | "manager";
+	disabled?: boolean;
 }
 
-export const AddNode = ({ serverId }: Props) => {
-	return (
-		<Dialog>
-			<DialogTrigger asChild>
-				<Button className="w-full cursor-pointer space-x-3">
-					<PlusIcon className="h-4 w-4" />
-					Add Node
-				</Button>
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-4xl">
-				<DialogHeader>
-					<DialogTitle>Add Node</DialogTitle>
-					<DialogDescription className="flex flex-col gap-2">
-						Follow the steps to add a new node to your cluster, before you start
-						using this feature, you need to understand how docker swarm works.{" "}
-						<a
-							href="https://docs.docker.com/engine/swarm/"
-							target="_blank"
-							className="text-primary flex flex-row gap-2 items-center"
-							rel="noopener"
-						>
-							Docker Swarm
-							<ExternalLink className="h-4 w-4" />
-						</a>
-						<a
-							href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
-							target="_blank"
-							className="text-primary flex flex-row gap-2 items-center"
-							rel="noopener"
-						>
-							Architecture
-							<ExternalLink className="h-4 w-4" />
-						</a>
-						<AlertBlock type="warning">
-							Make sure you use the same architecture as the node you are
-							adding.
-						</AlertBlock>
-					</DialogDescription>
-				</DialogHeader>
-				<div className="flex flex-col gap-2">
-					<Tabs defaultValue="worker">
-						<TabsList>
-							<TabsTrigger value="worker">Worker</TabsTrigger>
-							<TabsTrigger value="manager">Manager</TabsTrigger>
-						</TabsList>
-						<TabsContent value="worker" className="pt-4 overflow-hidden">
-							<AddWorker serverId={serverId} />
-						</TabsContent>
-						<TabsContent value="manager" className="pt-4 overflow-hidden">
-							<AddManager serverId={serverId} />
-						</TabsContent>
-					</Tabs>
-				</div>
-			</DialogContent>
-		</Dialog>
-	);
-};
+export const AddNode = ({ serverId, kind, disabled }: Props) => (
+	<Dialog>
+		<DialogTrigger asChild>
+			<Button size="xs" variant="outline" disabled={disabled}>
+				<PlusIcon className="size-3.5" />
+				{kind === "worker" ? "Add worker" : "Add manager"}
+			</Button>
+		</DialogTrigger>
+		<DialogContent className="sm:max-w-3xl">
+			<DialogHeader>
+				<DialogTitle>
+					{kind === "worker" ? "Add worker" : "Add manager"}
+				</DialogTitle>
+			</DialogHeader>
+			<p className="text-xs text-v2-muted">
+				{kind === "worker"
+					? "Workers run your services. "
+					: "Managers keep the cluster state and can also run services. "}
+				Use the same CPU architecture as this server.{" "}
+				<a
+					href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
+					target="_blank"
+					rel="noopener noreferrer"
+					className="text-v2-text underline-offset-2 hover:underline"
+				>
+					How swarm nodes work
+				</a>
+			</p>
+			{kind === "worker" ? (
+				<AddWorker serverId={serverId} />
+			) : (
+				<AddManager serverId={serverId} />
+			)}
+		</DialogContent>
+	</Dialog>
+);
