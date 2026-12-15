@@ -281,9 +281,9 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 gap-8 overflow-y-auto px-[22px] pt-6 pb-10"
+				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-6"
 			>
-				<div className="flex min-w-0 flex-1 flex-col gap-10">
+				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
 					{sections.map((s) => (
 						<SettingsSection key={s.id} section={s} />
 					))}
