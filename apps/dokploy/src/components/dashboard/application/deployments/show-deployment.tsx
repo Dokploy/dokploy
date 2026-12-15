@@ -1,6 +1,13 @@
 import copy from "copy-to-clipboard";
 import { Check, Copy, Loader2, Search, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { AnalyzeLogs } from "~/components/dashboard/docker/logs/analyze-logs";
 import { Button } from "~/components/ui/button";
@@ -80,32 +87,21 @@ const CopyLogsButton = ({ logs }: { logs: LogLine[] }) => {
 	);
 };
 
-const LogToolbar = ({
-	logs,
-	serverId,
+const ExtraLogsToggle = ({
 	showExtraLogs,
 	setShowExtraLogs,
-}: ReturnType<typeof useDeploymentLogs> & { serverId?: string }) => (
-	<div className="flex items-center gap-1">
-		{serverId && (
-			<label
-				htmlFor="deployment-extra-logs"
-				className="mr-2 flex items-center gap-2 text-xs text-muted-foreground"
-			>
-				<Checkbox
-					id="deployment-extra-logs"
-					checked={showExtraLogs}
-					onCheckedChange={(checked) => setShowExtraLogs(checked === true)}
-				/>
-				Extra logs
-			</label>
-		)}
-		<span className="mr-1 text-xs tabular-nums text-muted-foreground">
-			{logs.length} lines
-		</span>
-		<CopyLogsButton logs={logs} />
-		<AnalyzeLogs logs={logs} context="build" />
-	</div>
+}: ReturnType<typeof useDeploymentLogs>) => (
+	<label
+		htmlFor="deployment-extra-logs"
+		className="mr-2 flex items-center gap-2 text-xs text-muted-foreground"
+	>
+		<Checkbox
+			id="deployment-extra-logs"
+			checked={showExtraLogs}
+			onCheckedChange={(checked) => setShowExtraLogs(checked === true)}
+		/>
+		Extra logs
+	</label>
 );
 
 const LogBody = ({
@@ -169,12 +165,44 @@ export const DeploymentDrawer = ({
 	onClose: () => void;
 }) => {
 	const state = useDeploymentLogs(deployment.logPath, serverId, true);
+	return (
+		<StackedLogsPanel
+			title={deployment.title?.trim() || "Deployment"}
+			subtitle={deployment.description?.trim().slice(0, 7)}
+			status={<DeploymentStatusPill status={deployment.status} />}
+			meta={`${new Date(deployment.createdAt).toLocaleString()}${duration ? ` · ${duration}` : ""}`}
+			logs={state.logs}
+			errorMessage={deployment.errorMessage || ""}
+			toolbar={serverId ? <ExtraLogsToggle {...state} /> : null}
+			onClose={onClose}
+		/>
+	);
+};
+
+export const StackedLogsPanel = ({
+	title,
+	subtitle,
+	status,
+	meta,
+	logs: allLogs,
+	errorMessage,
+	toolbar,
+	onClose,
+}: {
+	title: string;
+	subtitle?: string;
+	status?: ReactNode;
+	meta?: string;
+	logs: LogLine[];
+	errorMessage?: string;
+	toolbar?: ReactNode;
+	onClose: () => void;
+}) => {
 	const [filter, setFilter] = useState("");
 	const term = filter.trim().toLowerCase();
 	const logs = term
-		? state.logs.filter((log) => log.message.toLowerCase().includes(term))
-		: state.logs;
-	const title = deployment.title?.trim() || "Deployment";
+		? allLogs.filter((log) => log.message.toLowerCase().includes(term))
+		: allLogs;
 
 	const [closing, setClosing] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -232,20 +260,24 @@ export const DeploymentDrawer = ({
 					<span className="min-w-0 truncate text-lg font-medium" title={title}>
 						{title}
 					</span>
-					{deployment.description?.trim() && (
+					{subtitle && (
 						<span className="shrink-0 text-sm text-muted-foreground">
-							{deployment.description.slice(0, 7)}
+							{subtitle}
 						</span>
 					)}
-					<DeploymentStatusPill status={deployment.status} />
-					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
-						{new Date(deployment.createdAt).toLocaleString()}
-						{duration && ` · ${duration}`}
-					</span>
+					{status}
+					{meta && (
+						<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+							{meta}
+						</span>
+					)}
 					<Button
 						variant="ghost"
 						size="icon"
-						className="size-8 shrink-0 text-muted-foreground"
+						className={cn(
+							"size-8 shrink-0 text-muted-foreground",
+							!meta && "ml-auto",
+						)}
 						aria-label="Close logs"
 						onClick={close}
 					>
@@ -266,11 +298,18 @@ export const DeploymentDrawer = ({
 							className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 						/>
 					</label>
-					<LogToolbar {...state} logs={logs} serverId={serverId} />
+					<div className="flex items-center gap-1">
+						{toolbar}
+						<span className="mr-1 text-xs tabular-nums text-muted-foreground">
+							{logs.length} lines
+						</span>
+						<CopyLogsButton logs={logs} />
+						<AnalyzeLogs logs={logs} context="build" />
+					</div>
 				</div>
 				<LogBody
 					logs={logs}
-					errorMessage={deployment.errorMessage || ""}
+					errorMessage={errorMessage}
 					className="min-h-0 flex-1 bg-background"
 				/>
 			</div>
@@ -300,7 +339,14 @@ export const ShowDeployment = ({
 			<DialogContent className="sm:max-w-5xl">
 				<DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
 					<DialogTitle>Deployment logs</DialogTitle>
-					<LogToolbar {...state} serverId={serverId} />
+					<div className="flex items-center gap-1">
+						{serverId && <ExtraLogsToggle {...state} />}
+						<span className="mr-1 text-xs tabular-nums text-muted-foreground">
+							{state.logs.length} lines
+						</span>
+						<CopyLogsButton logs={state.logs} />
+						<AnalyzeLogs logs={state.logs} context="build" />
+					</div>
 				</DialogHeader>
 				<LogBody
 					logs={state.logs}

@@ -23,6 +23,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
+import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import type { CanvasService } from "./services";
 
 interface Props {
@@ -176,15 +177,25 @@ export const ServiceActions = ({
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<DialogAction
-				title={`Deploy ${service.name}?`}
-				description="This starts a new deployment of the service."
-				onClick={() => run("Deploy", () => runServiceAction("deploy", service))}
-			>
-				<Button size="sm" className="h-8 px-4 font-semibold">
-					Deploy
-				</Button>
-			</DialogAction>
+			{isDatabaseType(service.type) ? (
+				<DatabaseDeploy
+					id={service.id}
+					type={service.type}
+					name={service.name}
+				/>
+			) : (
+				<DialogAction
+					title={`Deploy ${service.name}?`}
+					description="This starts a new deployment of the service."
+					onClick={() =>
+						run("Deploy", () => runServiceAction("deploy", service))
+					}
+				>
+					<Button size="sm" className="h-8 px-4 font-semibold">
+						Deploy
+					</Button>
+				</DialogAction>
+			)}
 			<AlertDialog
 				open={!!confirm}
 				onOpenChange={(open) => !open && setConfirm(null)}
