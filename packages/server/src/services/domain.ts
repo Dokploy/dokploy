@@ -5,7 +5,10 @@ import { promisify } from "node:util";
 import { db } from "@dokploy/server/db";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { generateRandomDomain } from "@dokploy/server/templates";
-import { isWildcardHostname } from "@dokploy/server/utils/hostname-validation";
+import {
+	isWildcardHostname,
+	WILDCARD_CERTIFICATE_MESSAGE,
+} from "@dokploy/server/utils/hostname-validation";
 import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { manageDomain } from "@dokploy/server/utils/traefik/domain";
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
@@ -19,7 +22,33 @@ import { findServerById } from "./server";
 
 export type Domain = typeof domains.$inferSelect;
 
+/**
+ * A wildcard certificate is only issued through a DNS-01 challenge, and the
+ * built-in "letsencrypt" resolver answers with HTTP-01. Refusing the pair here
+ * covers every writer (API, form, internal calls) and partial updates, where
+ * the host and the resolver may arrive in different requests.
+ */
+export const assertWildcardCertificate = (domain: {
+	host: string;
+	https: boolean;
+	certificateType: string;
+}) => {
+	if (
+		isWildcardHostname(domain.host) &&
+		domain.https &&
+		domain.certificateType === "letsencrypt"
+	) {
+		throw new Error(WILDCARD_CERTIFICATE_MESSAGE);
+	}
+};
+
 export const createDomain = async (input: z.infer<typeof apiCreateDomain>) => {
+	assertWildcardCertificate({
+		host: input.host?.trim() ?? "",
+		https: input.https ?? false,
+		certificateType: input.certificateType ?? "none",
+	});
+
 	const result = await db.transaction(async (tx) => {
 		const domain = await tx
 			.insert(domains)
@@ -129,6 +158,17 @@ export const updateDomainById = async (
 	domainId: string,
 	domainData: Partial<Domain>,
 ) => {
+	const current = await db.query.domains.findFirst({
+		where: eq(domains.domainId, domainId),
+	});
+	if (current) {
+		assertWildcardCertificate({
+			host: domainData.host?.trim() ?? current.host,
+			https: domainData.https ?? current.https,
+			certificateType: domainData.certificateType ?? current.certificateType,
+		});
+	}
+
 	const domain = await db
 		.update(domains)
 		.set({

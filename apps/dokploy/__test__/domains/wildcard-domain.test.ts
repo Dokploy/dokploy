@@ -1,5 +1,6 @@
 import type { ApplicationNested, Domain } from "@dokploy/server";
 import {
+	assertWildcardCertificate,
 	createRouterConfig,
 	domainCompose,
 	domain as domainSchema,
@@ -204,5 +205,47 @@ describe("validateDomain for a wildcard domain", () => {
 		expect(result.error).toContain("*.example.com");
 		expect(dnsMocks.resolve4).not.toHaveBeenCalled();
 		expect(dnsMocks.resolve6).not.toHaveBeenCalled();
+	});
+});
+
+describe("assertWildcardCertificate", () => {
+	test("refuses a wildcard on the built-in Let's Encrypt resolver", () => {
+		expect(() =>
+			assertWildcardCertificate({
+				host: "*.example.com",
+				https: true,
+				certificateType: "letsencrypt",
+			}),
+		).toThrow(WILDCARD_CERTIFICATE_MESSAGE);
+	});
+
+	test("allows a wildcard on a custom resolver", () => {
+		expect(() =>
+			assertWildcardCertificate({
+				host: "*.example.com",
+				https: true,
+				certificateType: "custom",
+			}),
+		).not.toThrow();
+	});
+
+	test("allows a wildcard without HTTPS", () => {
+		expect(() =>
+			assertWildcardCertificate({
+				host: "*.example.com",
+				https: false,
+				certificateType: "letsencrypt",
+			}),
+		).not.toThrow();
+	});
+
+	test("allows a plain host on the built-in resolver", () => {
+		expect(() =>
+			assertWildcardCertificate({
+				host: "app.example.com",
+				https: true,
+				certificateType: "letsencrypt",
+			}),
+		).not.toThrow();
 	});
 });
