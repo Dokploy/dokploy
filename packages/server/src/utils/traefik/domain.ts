@@ -16,6 +16,11 @@ import {
 	forwardAuthMiddlewareName,
 	removeForwardAuthMiddleware,
 } from "./forward-auth";
+import {
+	buildMaintenanceService,
+	maintenancePageUrl,
+	maintenanceServiceName,
+} from "./maintenance";
 import { createPathMiddlewares, removePathMiddlewares } from "./middleware";
 
 export const manageDomain = (app: ApplicationNested, domain: Domain) =>
@@ -75,6 +80,21 @@ const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 
 	config.http.services[serviceName] = createServiceConfig(appName, domain);
 
+	// Maintenance mode swaps the router's backend to the panel's 503 page.
+	// The application service stays defined so traffic resumes the moment the
+	// flag is turned off, and the maintenance service is dropped when it is.
+	const maintenanceService = maintenanceServiceName(
+		appName,
+		domain.uniqueConfigKey,
+	);
+	if (domain.maintenanceEnabled) {
+		config.http.services[maintenanceService] = buildMaintenanceService(
+			await maintenancePageUrl(),
+		);
+	} else {
+		delete config.http.services[maintenanceService];
+	}
+
 	await createPathMiddlewares(app, domain);
 	await createForwardAuthMiddleware(app, domain);
 
@@ -110,6 +130,11 @@ const deleteDomain = async (
 	}
 	if (config.http?.services?.[serviceKey]) {
 		delete config.http.services[serviceKey];
+	}
+
+	const maintenanceKey = maintenanceServiceName(appName, uniqueKey);
+	if (config.http?.services?.[maintenanceKey]) {
+		delete config.http.services[maintenanceKey];
 	}
 
 	await removePathMiddlewares(application, uniqueKey);
@@ -168,7 +193,9 @@ export const createRouterConfig = async (
 	const punycodeHost = toPunycode(host);
 	const routerConfig: HttpRouter = {
 		rule: `Host(\`${punycodeHost}\`)${path !== null && path !== "/" ? ` && PathPrefix(\`${path}\`)` : ""}`,
-		service: `${appName}-service-${uniqueConfigKey}`,
+		service: domain.maintenanceEnabled
+			? maintenanceServiceName(appName, uniqueConfigKey)
+			: `${appName}-service-${uniqueConfigKey}`,
 		middlewares: [],
 		entryPoints: [entryPoint],
 	};
