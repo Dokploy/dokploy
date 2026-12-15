@@ -39,10 +39,10 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
-import { DEMO_HIDDEN_FILE_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
-import { hideServerDetails, readsHiddenFile } from "./utils/demo-privacy";
+import { hideServerDetails, isHiddenInDemo } from "./utils/demo-privacy";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -212,10 +212,10 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 				message: DEMO_READ_ONLY_MESSAGE,
 			});
 		}
-		if (readsHiddenFile(path, await getRawInput())) {
+		if (isHiddenInDemo(path, await getRawInput())) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
-				message: DEMO_HIDDEN_FILE_MESSAGE,
+				message: DEMO_HIDDEN_MESSAGE,
 			});
 		}
 		const result = await next();

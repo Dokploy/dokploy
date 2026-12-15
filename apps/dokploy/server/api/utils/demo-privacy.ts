@@ -11,9 +11,11 @@ const REFRESH_MS = 60_000;
 const PRIVATE_KEY_BLOCK =
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
 const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
-const BLOCKED_FILE_READS = new Set([
+const HIDDEN_PROCEDURES = new Set([
 	"docker.readContainerFile",
 	"dockerVolume.readVolumeFile",
+	"admin.getAgentSettings",
+	"server.getAgentSettings",
 ]);
 const IGNORED_IPS = new Set(["127.0.0.1", "0.0.0.0", "::1", "::"]);
 
@@ -106,8 +108,8 @@ const hasHiddenPath = (input: unknown): boolean => {
 	return false;
 };
 
-export const readsHiddenFile = (procedure: string, input: unknown) =>
-	BLOCKED_FILE_READS.has(procedure) || hasHiddenPath(input);
+export const isHiddenInDemo = (procedure: string, input: unknown) =>
+	HIDDEN_PROCEDURES.has(procedure) || hasHiddenPath(input);
 
 export const hideServerDetailsInSocket = async (ws: WebSocket) => {
 	await refreshServerIps();

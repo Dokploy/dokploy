@@ -64,6 +64,9 @@ const router = createTRPCRouter({
 	settings: createTRPCRouter({
 		getUpdateData: publicProcedure.mutation(getUpdateData),
 	}),
+	admin: createTRPCRouter({
+		getAgentSettings: publicProcedure.query(readFile),
+	}),
 	docker: createTRPCRouter({
 		readContainerFile: publicProcedure
 			.input(z.object({ containerId: z.string(), path: z.string() }))
@@ -130,7 +133,7 @@ describe("demo mode", () => {
 		);
 	});
 
-	it("refuses to read container and volume files", async () => {
+	it("hides container files, volume files and the agent token", async () => {
 		readFile.mockClear();
 		await expect(
 			caller.docker.readContainerFile({
@@ -141,6 +144,9 @@ describe("demo mode", () => {
 		await expect(
 			caller.dockerVolume.readVolumeFile({ volumeName: "v1", path: "/data" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(caller.admin.getAgentSettings()).rejects.toMatchObject({
+			code: "FORBIDDEN",
+		});
 		expect(readFile).not.toHaveBeenCalled();
 	});
 
