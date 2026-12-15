@@ -59,8 +59,13 @@ export const EditPatchDialog = ({
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon" title="Edit patch">
-					<Pencil className="h-4 w-4" />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-v2-muted"
+					aria-label="Edit patch"
+				>
+					<Pencil className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0">

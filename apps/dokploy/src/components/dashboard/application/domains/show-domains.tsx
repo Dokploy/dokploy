@@ -170,8 +170,8 @@ export const ShowDomains = ({ id, type }: Props) => {
 
 	const addButton = canCreateDomain && (
 		<AddDomain id={id} type={type}>
-			<Button size="sm">
-				<Plus className="size-4" /> Add domain
+			<Button size="xs">
+				<Plus className="size-3.5" /> Add domain
 			</Button>
 		</AddDomain>
 	);

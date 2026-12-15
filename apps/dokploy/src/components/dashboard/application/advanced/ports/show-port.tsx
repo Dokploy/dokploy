@@ -38,7 +38,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 				</div>
 
 				{data && (
-					<HandlePorts applicationId={applicationId}>Add Port</HandlePorts>
+					<HandlePorts applicationId={applicationId}>Add port</HandlePorts>
 				)}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">

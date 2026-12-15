@@ -160,8 +160,8 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 		<div>
 			<Dialog open={isOpen} onOpenChange={setIsOpen}>
 				<DialogTrigger asChild>
-					<Button variant="outline">
-						<Settings2 className="size-4" />
+					<Button variant="outline" size="xs">
+						<Settings2 className="size-3.5" />
 						Configure
 					</Button>
 				</DialogTrigger>

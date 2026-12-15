@@ -322,9 +322,9 @@ export const RestoreBackup = ({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				{trigger ?? (
-					<Button variant="outline">
-						<RotateCcw className="mr-2 size-4" />
-						Restore Backup
+					<Button variant="outline" size="xs">
+						<RotateCcw className="size-3.5" />
+						Restore
 					</Button>
 				)}
 			</DialogTrigger>

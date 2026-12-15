@@ -4,7 +4,7 @@ import {
 	ChevronsUpDown,
 	DatabaseZap,
 	Lock,
-	PenBoxIcon,
+	Pencil,
 	PlusIcon,
 	RefreshCw,
 } from "lucide-react";
@@ -356,15 +356,16 @@ export const HandleBackup = ({
 				{backupId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 size-8"
+						size="icon-sm"
+						className="text-v2-muted"
+						aria-label="Edit backup"
 					>
-						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>
-						<PlusIcon className="h-4 w-4" />
-						{backupId ? "Update Backup" : "Create Backup"}
+					<Button size="xs">
+						<PlusIcon className="size-3.5" />
+						Add backup
 					</Button>
 				)}
 			</DialogTrigger>

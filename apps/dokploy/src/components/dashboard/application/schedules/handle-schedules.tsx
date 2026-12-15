@@ -4,8 +4,8 @@ import {
 	ChevronsUpDown,
 	DatabaseZap,
 	Info,
-	PenBoxIcon,
-	PlusCircle,
+	Pencil,
+	Plus,
 	RefreshCw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -324,14 +324,15 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 				{scheduleId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10"
+						size="icon-sm"
+						className="text-v2-muted"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="sm">
-						<PlusCircle className="size-4" />
+					<Button size="xs">
+						<Plus className="size-3.5" />
 						Add schedule
 					</Button>
 				)}

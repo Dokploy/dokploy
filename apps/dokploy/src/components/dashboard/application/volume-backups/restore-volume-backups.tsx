@@ -158,8 +158,8 @@ export const RestoreVolumeBackups = ({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				{trigger ?? (
-					<Button variant="outline" size="sm">
-						<RotateCcw className="size-4" />
+					<Button variant="outline" size="xs">
+						<RotateCcw className="size-3.5" />
 						Restore
 					</Button>
 				)}

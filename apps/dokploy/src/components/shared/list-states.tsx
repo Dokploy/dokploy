@@ -135,3 +135,70 @@ export function ListTable({
 		</div>
 	);
 }
+
+export function RowList({ children }: { children: ReactNode }) {
+	return (
+		<div className="overflow-hidden rounded-lg border border-v2-line-2">
+			{children}
+		</div>
+	);
+}
+
+export function Row({
+	title,
+	meta,
+	status,
+	actions,
+	dimmed,
+}: {
+	title: ReactNode;
+	meta?: ReactNode;
+	status?: ReactNode;
+	actions?: ReactNode;
+	dimmed?: boolean;
+}) {
+	return (
+		<div className="flex items-center gap-3 border-b border-v2-line px-4 py-3 transition-colors last:border-b-0 hover:bg-v2-row">
+			<div
+				className={cn(
+					"flex min-w-0 flex-1 flex-col gap-0.5",
+					dimmed && "opacity-50",
+				)}
+			>
+				<div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+					{title}
+				</div>
+				{meta && <div className="truncate text-xs text-v2-muted">{meta}</div>}
+			</div>
+			{status}
+			{actions && (
+				<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+			)}
+		</div>
+	);
+}
+
+export function StatusPill({
+	tone = "muted",
+	children,
+}: {
+	tone?: "muted" | "success" | "warning" | "error";
+	children: ReactNode;
+}) {
+	return (
+		<span
+			className={cn(
+				"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-v2-line-2 px-2 text-xs",
+				{
+					muted: "text-v2-muted",
+					success: "text-emerald-500",
+					warning: "text-amber-500",
+					error: "text-red-500",
+				}[tone],
+			)}
+		>
+			<span className="size-1.5 rounded-full bg-current" />
+			{children}
+		</span>
+	);
+}

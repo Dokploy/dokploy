@@ -42,7 +42,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 
 				{data && (
 					<HandleRedirect applicationId={applicationId}>
-						Add Redirect
+						Add redirect
 					</HandleRedirect>
 				)}
 			</CardHeader>

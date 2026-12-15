@@ -41,7 +41,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 
 				{data && (
 					<HandleSecurity applicationId={applicationId}>
-						Add Security
+						Add rule
 					</HandleSecurity>
 				)}
 			</CardHeader>

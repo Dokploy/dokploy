@@ -1,35 +1,22 @@
 import {
-	ExternalLink,
+	ArrowUpRight,
+	ClipboardList,
 	FileText,
-	GitPullRequest,
+	GitBranch,
 	Hammer,
-	Loader2,
-	PenSquare,
-	SquareStackIcon,
+	Pencil,
 	Trash2,
 } from "lucide-react";
-import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { toast } from "sonner";
-import { GithubIcon } from "~/components/icons/data-tools-icons";
-import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { StatusTooltip } from "~/components/shared/status-tooltip";
-import { Badge } from "~/components/ui/badge";
+import {
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import { ShowModalLogs } from "../../settings/web-server/show-modal-logs";
 import { ShowDeploymentsModal } from "../deployments/show-deployments-modal";
@@ -75,234 +62,186 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
-				<div className="flex flex-col gap-2">
-					<CardTitle>Preview deployments</CardTitle>
-					<CardDescription>See all the preview deployments</CardDescription>
-				</div>
+		<Card>
+			<CardHeader className="flex flex-row items-center justify-between gap-4">
+				<CardTitle>Preview deployments</CardTitle>
 				{data?.isPreviewDeploymentsActive && (
 					<ShowPreviewSettings applicationId={applicationId} />
 				)}
 			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
-				{data?.isPreviewDeploymentsActive ? (
-					<>
-						<div className="flex flex-col gap-2 text-sm">
-							<span>
-								Preview deployments are a way to test your application before it
-								is deployed to production. It will create a new deployment for
-								each pull request you create.
-							</span>
-						</div>
-						{isLoadingPreviewDeployments ? (
-							<div className="flex w-full flex-row items-center gap-2 py-2">
-								<Loader2 className="size-5 text-muted-foreground animate-spin" />
-								<span className="text-base text-muted-foreground">
-									Loading preview deployments...
-								</span>
-							</div>
-						) : !previewDeployments?.length ? (
-							<p className="text-sm text-v2-muted">
-								No preview deployments yet.
-							</p>
-						) : (
-							<div className="flex flex-col gap-4">
-								{previewDeployments?.map((deployment) => {
-									const deploymentUrl = `${deployment.domain?.https ? "https" : "http"}://${deployment.domain?.host}${deployment.domain?.path || "/"}`;
-									const status = deployment.previewStatus;
-									return (
-										<div
-											key={deployment.previewDeploymentId}
-											className="group relative overflow-hidden border rounded-lg transition-colors"
-										>
-											<div
-												className={`absolute left-0 top-0 w-1 h-full ${
-													status === "done"
-														? "bg-green-500"
-														: status === "running"
-															? "bg-yellow-500"
-															: "bg-red-500"
-												}`}
-											/>
-
-											<div className="p-4">
-												<div className="flex items-start justify-between mb-3">
-													<div className="flex items-start gap-3">
-														<GitPullRequest className="size-5 text-muted-foreground mt-1 shrink-0" />
-														<div>
-															<div className="font-medium text-sm">
-																{deployment.pullRequestTitle}
-															</div>
-															<div className="text-sm text-muted-foreground mt-1">
-																{deployment.branch}
-															</div>
-														</div>
-													</div>
-													<Badge variant="outline" className="gap-2">
-														<StatusTooltip
-															status={deployment.previewStatus}
-															className="size-2"
-														/>
-														<DateTooltip date={deployment.createdAt} />
-													</Badge>
-												</div>
-
-												<div className="pl-8 space-y-3">
-													<div className="relative grow">
-														<Input
-															value={deploymentUrl}
-															readOnly
-															className="pr-8 text-sm text-blue-500 hover:text-blue-600 cursor-pointer"
-															onClick={() =>
-																window.open(deploymentUrl, "_blank")
-															}
-														/>
-														<ExternalLink className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-gray-400" />
-													</div>
-
-													<div className="flex gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
-														<Button
-															variant="outline"
-															size="sm"
-															className="gap-2"
-															onClick={() =>
-																window.open(deployment.pullRequestURL, "_blank")
-															}
-														>
-															<GithubIcon className="size-4" />
-															Pull Request
-														</Button>
-														<ShowModalLogs
-															appName={deployment.appName}
-															serverId={data?.serverId || ""}
-														>
-															<Button
-																variant="outline"
-																size="sm"
-																className="gap-2"
-															>
-																<FileText className="size-4" />
-																Logs
-															</Button>
-														</ShowModalLogs>
-
-														<ShowDeploymentsModal
-															id={deployment.previewDeploymentId}
-															type="previewDeployment"
-															serverId={data?.serverId || ""}
-														>
-															<Button
-																variant="outline"
-																size="sm"
-																className="gap-2"
-															>
-																<SquareStackIcon className="size-4" />
-																Deployments
-															</Button>
-														</ShowDeploymentsModal>
-
-														<DialogAction
-															title="Rebuild Preview Deployment"
-															description="Are you sure you want to rebuild this preview deployment?"
-															type="default"
-															onClick={async () => {
-																await redeployPreviewDeployment({
-																	previewDeploymentId:
-																		deployment.previewDeploymentId,
-																})
-																	.then(() => {
-																		toast.success(
-																			"Preview deployment rebuild started",
-																		);
-																		refetchPreviewDeployments();
-																	})
-																	.catch(() => {
-																		toast.error(
-																			"Error rebuilding preview deployment",
-																		);
-																	});
-															}}
-														>
-															<Button
-																variant="outline"
-																size="sm"
-																isLoading={status === "running"}
-																className="gap-2"
-															>
-																<TooltipProvider>
-																	<Tooltip>
-																		<TooltipTrigger asChild>
-																			<div className="flex items-center gap-2">
-																				<Hammer className="size-4" />
-																				Rebuild
-																			</div>
-																		</TooltipTrigger>
-																		<TooltipPrimitive.Portal>
-																			<TooltipContent
-																				sideOffset={5}
-																				className="z-60"
-																			>
-																				<p>
-																					Rebuild the preview deployment without
-																					downloading new code
-																				</p>
-																			</TooltipContent>
-																		</TooltipPrimitive.Portal>
-																	</Tooltip>
-																</TooltipProvider>
-															</Button>
-														</DialogAction>
-
-														<AddPreviewDomain
-															previewDeploymentId={`${deployment.previewDeploymentId}`}
-															domainId={deployment.domain?.domainId}
-														>
-															<Button
-																variant="ghost"
-																size="sm"
-																className="gap-2"
-															>
-																<PenSquare className="size-4" />
-															</Button>
-														</AddPreviewDomain>
-														<DialogAction
-															type="destructive"
-															title="Delete Preview"
-															description="Are you sure you want to delete this preview?"
-															onClick={() =>
-																handleDeletePreviewDeployment(
-																	deployment.previewDeploymentId,
-																)
-															}
-														>
-															<Button
-																variant="ghost"
-																size="sm"
-																isLoading={isPending}
-																className="text-red-600 hover:text-red-700 hover:bg-red-50"
-															>
-																<Trash2 className="size-4" />
-															</Button>
-														</DialogAction>
-													</div>
-												</div>
-											</div>
-										</div>
-									);
-								})}
-							</div>
-						)}
-					</>
-				) : (
+			<CardContent>
+				{!data?.isPreviewDeploymentsActive ? (
 					<div className="flex items-center justify-between gap-3">
 						<p className="text-sm text-v2-muted">
 							Deploy every pull request to its own URL.
 						</p>
 						<ShowPreviewSettings applicationId={applicationId} />
 					</div>
+				) : isLoadingPreviewDeployments ? (
+					<ListLoader rows={2} />
+				) : !previewDeployments?.length ? (
+					<p className="text-sm text-v2-muted">
+						No preview deployments yet. Open a pull request to create one.
+					</p>
+				) : (
+					<RowList>
+						{previewDeployments.map((deployment) => {
+							const domain = deployment.domain;
+							const url = domain
+								? `${domain.https ? "https" : "http"}://${domain.host}${domain.path || "/"}`
+								: null;
+							const status = STATUS[deployment.previewStatus] ?? IDLE;
+							return (
+								<Row
+									key={deployment.previewDeploymentId}
+									title={
+										<a
+											href={deployment.pullRequestURL}
+											target="_blank"
+											rel="noopener"
+											className="flex min-w-0 items-center gap-1.5 hover:underline"
+										>
+											<span className="shrink-0 font-normal text-v2-muted">
+												#{deployment.pullRequestNumber}
+											</span>
+											<span className="truncate">
+												{deployment.pullRequestTitle}
+											</span>
+										</a>
+									}
+									meta={
+										<span className="flex min-w-0 items-center gap-1.5">
+											<GitBranch className="size-3 shrink-0" />
+											<span className="shrink-0">{deployment.branch}</span>
+											{url && (
+												<>
+													<span>·</span>
+													<a
+														href={url}
+														target="_blank"
+														rel="noopener"
+														className="inline-flex min-w-0 items-center gap-0.5 text-foreground/80 hover:underline"
+													>
+														<span className="truncate">{domain?.host}</span>
+														<ArrowUpRight className="size-3 shrink-0" />
+													</a>
+												</>
+											)}
+										</span>
+									}
+									status={
+										<StatusPill tone={status.tone}>{status.label}</StatusPill>
+									}
+									actions={
+										<>
+											<ShowModalLogs
+												appName={deployment.appName}
+												serverId={data?.serverId || ""}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted"
+													aria-label="Logs"
+												>
+													<FileText className="size-3.5" />
+												</Button>
+											</ShowModalLogs>
+											<ShowDeploymentsModal
+												id={deployment.previewDeploymentId}
+												type="previewDeployment"
+												serverId={data?.serverId || ""}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted"
+													aria-label="Deployments"
+												>
+													<ClipboardList className="size-3.5" />
+												</Button>
+											</ShowDeploymentsModal>
+											<DialogAction
+												title="Rebuild preview"
+												description="Rebuilds this preview without pulling new code."
+												type="default"
+												onClick={async () => {
+													await redeployPreviewDeployment({
+														previewDeploymentId: deployment.previewDeploymentId,
+													})
+														.then(() => {
+															toast.success("Rebuild started");
+															refetchPreviewDeployments();
+														})
+														.catch(() => {
+															toast.error(
+																"Error rebuilding preview deployment",
+															);
+														});
+												}}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted"
+													aria-label="Rebuild"
+													disabled={deployment.previewStatus === "running"}
+												>
+													<Hammer className="size-3.5" />
+												</Button>
+											</DialogAction>
+											<AddPreviewDomain
+												previewDeploymentId={deployment.previewDeploymentId}
+												domainId={domain?.domainId}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted"
+													aria-label="Edit domain"
+												>
+													<Pencil className="size-3.5" />
+												</Button>
+											</AddPreviewDomain>
+											<DialogAction
+												type="destructive"
+												title="Delete preview"
+												description={`The preview for #${deployment.pullRequestNumber} and its containers will be removed.`}
+												onClick={() =>
+													handleDeletePreviewDeployment(
+														deployment.previewDeploymentId,
+													)
+												}
+											>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-v2-muted hover:text-red-500"
+													aria-label="Delete"
+													isLoading={isPending}
+												>
+													<Trash2 className="size-3.5" />
+												</Button>
+											</DialogAction>
+										</>
+									}
+								/>
+							);
+						})}
+					</RowList>
 				)}
 			</CardContent>
 		</Card>
 	);
 };
+
+const STATUS: Record<
+	string,
+	{ label: string; tone: "success" | "warning" | "error" | "muted" }
+> = {
+	done: { label: "Ready", tone: "success" },
+	running: { label: "Building", tone: "warning" },
+	error: { label: "Failed", tone: "error" },
+};
+
+const IDLE = { label: "Idle", tone: "muted" } as const;
