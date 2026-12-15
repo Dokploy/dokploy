@@ -147,7 +147,7 @@ export const UpdateVolume = ({
 				mountId,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {
@@ -161,7 +161,7 @@ export const UpdateVolume = ({
 				mountId,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {
@@ -177,7 +177,7 @@ export const UpdateVolume = ({
 				expectedContent: diskContent,
 			})
 				.then(() => {
-					toast.success("Mount Update");
+					toast.success("Mount updated");
 					setIsOpen(false);
 				})
 				.catch(() => {

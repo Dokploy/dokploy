@@ -82,6 +82,24 @@ export const ServicePanel = ({
 		);
 	};
 
+	useEffect(() => {
+		// After creating a service focus is left outside the drawer (on body or the Create button), where the aside's own handler never sees Escape.
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key !== "Escape" || isDrawerStacked()) return;
+			const target = e.target as HTMLElement;
+			if (
+				target.closest(
+					"aside, [role=dialog], [role=alertdialog], [role=menu], [role=listbox], input, textarea, [contenteditable=true]",
+				)
+			) {
+				return;
+			}
+			close();
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	});
+
 	return (
 		<aside
 			aria-label="Service details"

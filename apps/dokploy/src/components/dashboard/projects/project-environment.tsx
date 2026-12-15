@@ -65,12 +65,8 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 		resolver: zodResolver(updateProjectSchema),
 	});
 	useEffect(() => {
-		if (data) {
-			form.reset({
-				env: data.env ?? "",
-			});
-		}
-	}, [data, form, form.reset]);
+		if (!isOpen) form.reset({ env: data?.env ?? "" });
+	}, [isOpen, data?.env, form]);
 
 	const onSubmit = async (formData: UpdateProject) => {
 		await mutateAsync({

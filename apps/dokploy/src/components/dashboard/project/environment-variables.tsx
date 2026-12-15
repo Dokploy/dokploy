@@ -67,12 +67,8 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 	});
 
 	useEffect(() => {
-		if (data) {
-			form.reset({
-				env: data.env ?? "",
-			});
-		}
-	}, [data, form, form.reset]);
+		if (!isOpen) form.reset({ env: data?.env ?? "" });
+	}, [isOpen, data?.env, form]);
 
 	const onSubmit = async (formData: UpdateEnvironment) => {
 		await mutateAsync({

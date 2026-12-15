@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ChevronDown, Search } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
@@ -13,10 +13,14 @@ export function SettingsNav({
 }) {
 	const [query, setQuery] = useState("");
 	const [open, setOpen] = useState(false);
+	const navigate = useNavigate();
 	const active = sections.find((section) => section.key === activeKey);
 	const q = query.trim().toLowerCase();
 	const matches = sections.filter(
-		(section) => !q || section.label.toLowerCase().includes(q),
+		(section) =>
+			!q ||
+			section.label.toLowerCase().includes(q) ||
+			section.description.toLowerCase().includes(q),
 	);
 
 	return (
@@ -52,6 +56,15 @@ export function SettingsNav({
 						placeholder="Search settings"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
+						onKeyDown={(e) => {
+							const first = matches[0];
+							if (e.key !== "Enter" || !q || !first) return;
+							setOpen(false);
+							navigate({
+								to: "/settings/$section",
+								params: { section: first.key },
+							});
+						}}
 						className="min-w-0 flex-1 appearance-none bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>

@@ -154,7 +154,7 @@ export const ShowRequests = () => {
 							onSelect={(range) =>
 								setDateRange({ from: range?.from, to: range?.to })
 							}
-							numberOfMonths={2}
+							numberOfMonths={window.innerWidth < 640 ? 1 : 2}
 						/>
 					</PopoverContent>
 				</Popover>

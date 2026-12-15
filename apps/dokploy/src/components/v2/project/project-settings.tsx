@@ -190,7 +190,8 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							meta={environment.description || undefined}
 							status={
 								<span className="font-mono-v2 text-xs text-v2-muted">
-									{serviceCount(environment)} services
+									{serviceCount(environment)}{" "}
+									{serviceCount(environment) === 1 ? "service" : "services"}
 								</span>
 							}
 							actions={

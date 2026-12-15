@@ -196,16 +196,21 @@ export const ShowDeployments = ({
 					>
 						{title}
 					</button>
-					<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-						<DateTooltip date={deployment.createdAt} />
-						{duration && <span>· {duration}</span>}
+					<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+						<DateTooltip
+							date={deployment.createdAt}
+							className="whitespace-nowrap"
+						/>
+						{duration && (
+							<span className="shrink-0 whitespace-nowrap">· {duration}</span>
+						)}
 						{deployment.description?.trim() &&
 							deployment.description.trim() !== title && (
-								<span className="truncate">
+								<span className="min-w-0 truncate">
 									·{" "}
-									{/^[0-9a-f]{7,40}$/i.test(deployment.description.trim())
-										? deployment.description.trim().slice(0, 7)
-										: deployment.description.trim()}
+									{deployment.description
+										.trim()
+										.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}
 								</span>
 							)}
 					</span>

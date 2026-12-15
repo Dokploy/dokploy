@@ -71,7 +71,7 @@ export function SettingsView({
 				<SettingsNav sections={sections} activeKey={current.key} />
 				<div
 					key={current.key}
-					className="box-border flex min-w-0 max-w-[1200px] flex-[1_1_520px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
+					className="box-border flex min-w-0 max-w-[1200px] flex-[1_1_460px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
 				>
 					<div className="flex flex-col gap-2.5">
 						<span className="v2-label">{current.group}</span>

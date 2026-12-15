@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { useNavigate } from "@tanstack/react-router";
 import { Layers } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -68,6 +69,7 @@ export const AddCompose = ({
 	projectName,
 }: Props) => {
 	const utils = api.useUtils();
+	const navigate = useNavigate();
 	const [visible, setVisible] = useState(false);
 	const wasOpen = useRef(false);
 	useEffect(() => {
@@ -112,7 +114,7 @@ export const AddCompose = ({
 			appName: data.appName,
 			serverId: data.serverId === "dokploy" ? undefined : data.serverId,
 		})
-			.then(async () => {
+			.then(async (compose) => {
 				toast.success("Compose Created");
 				setVisible(false);
 				// Invalidate the project query to refresh the environment data
@@ -121,6 +123,14 @@ export const AddCompose = ({
 				});
 				// Invalidate the project query to refresh the project data for the advance-breadcrumb
 				await utils.project.all.invalidate();
+				navigate({
+					to: ".",
+					search: (prev) => ({
+						...prev,
+						service: compose.composeId,
+						tab: "general",
+					}),
+				});
 			})
 			.catch(() => {
 				toast.error("Error creating the compose");

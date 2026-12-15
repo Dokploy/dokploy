@@ -69,20 +69,15 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Preview deployments</CardTitle>
-				{data?.isPreviewDeploymentsActive && canEditService && (
+				{canEditService && (
 					<ShowPreviewSettings applicationId={applicationId} />
 				)}
 			</CardHeader>
 			<CardContent>
 				{!data?.isPreviewDeploymentsActive ? (
-					<div className="flex items-center justify-between gap-3">
-						<p className="text-sm text-v2-muted">
-							Deploy every pull request to its own URL.
-						</p>
-						{canEditService && (
-							<ShowPreviewSettings applicationId={applicationId} />
-						)}
-					</div>
+					<p className="text-sm text-v2-muted">
+						Deploy every pull request to its own URL.
+					</p>
 				) : isLoadingPreviewDeployments ? (
 					<ListLoader rows={2} />
 				) : !previewDeployments?.length ? (

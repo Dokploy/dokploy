@@ -142,7 +142,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	}
 
 	return (
-		<div className="flex flex-1 flex-wrap">
+		<div className="flex flex-1 flex-wrap max-[900px]:content-start">
 			<ServerList
 				servers={servers ?? []}
 				selectedId={serverId}

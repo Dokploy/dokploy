@@ -195,7 +195,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 					id: "patches",
 					label: "Patches",
 					settings: true,
-					hidden: data?.sourceType === "docker",
+					hidden: !data || data.sourceType === "docker",
 					content: <ShowPatches id={applicationId} type="application" />,
 				},
 			]}

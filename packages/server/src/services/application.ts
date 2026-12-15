@@ -274,8 +274,10 @@ export const deployApplication = async ({
 
 		throw error;
 	} finally {
-		// Only extract commit info for non-docker sources
-		if (application.sourceType !== "docker") {
+		if (
+			application.sourceType !== "docker" &&
+			application.sourceType !== "drop"
+		) {
 			const commitInfo = await getGitCommitInfo({
 				appName: application.appName,
 				type: "application",

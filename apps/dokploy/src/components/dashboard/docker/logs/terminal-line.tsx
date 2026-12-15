@@ -73,7 +73,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			)}
 			<span
 				className={cn(
-					"w-12 shrink-0 select-none text-[10.5px]",
+					"w-12 shrink-0 select-none text-[10.5px] max-sm:hidden",
 					LEVEL_TEXT[type] ?? "text-v2-muted",
 				)}
 			>

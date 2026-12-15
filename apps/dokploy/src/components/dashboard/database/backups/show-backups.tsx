@@ -92,6 +92,11 @@ export const ShowBackups = ({
 					databaseType={databaseType}
 					backupType={backupType}
 					serverId={serverId}
+					defaultDatabase={
+						postgres && "databaseName" in postgres
+							? postgres.databaseName
+							: undefined
+					}
 				/>
 			)}
 			{(databaseType !== "web-server" || !postgres?.backups?.length) &&
