@@ -12,13 +12,17 @@ export const ServerConnectionGate = ({
 	serverId?: string;
 	children: ReactNode;
 }) => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	// checkConnection needs server.read, which roles with only docker.read or
+	// traefikFiles.read lack; those sections then report their own errors.
+	const canCheck = !!serverId && !!permissions?.server.read;
 	const { error, isPending, isFetching, refetch } =
 		api.server.checkConnection.useQuery(
 			{ serverId: serverId ?? "" },
-			{ enabled: !!serverId, retry: false, staleTime: 60_000 },
+			{ enabled: canCheck, retry: false, staleTime: 60_000 },
 		);
 
-	if (!serverId) return children;
+	if (!canCheck) return children;
 	if (isPending) return <LoadingState label="Connecting to the server" />;
 	if (error) {
 		return (

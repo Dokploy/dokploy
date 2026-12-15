@@ -98,12 +98,7 @@ export const RemoteServerActions = ({ server }: Props) => {
 				serverName={server.name}
 				open={dialog === "delete"}
 				onOpenChange={closeDialog}
-				onDeleted={() =>
-					navigate({
-						to: "/infrastructure/{-$serverId}",
-						params: { serverId: undefined },
-					})
-				}
+				onDeleted={() => navigate({ to: "/infrastructure" })}
 			/>
 		</>
 	);

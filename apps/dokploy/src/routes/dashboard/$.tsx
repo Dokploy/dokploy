@@ -1,13 +1,34 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import {
+	type InfraSection,
+	LOCAL_SERVER,
+	SECTION_PATHS,
+} from "~/components/v2/infrastructure/sections";
+
+const LEGACY_INFRA_PAGES: Record<string, InfraSection> = {
+	docker: "docker",
+	swarm: "docker",
+	networks: "networks",
+	monitoring: "monitoring",
+	traefik: "traefik",
+	requests: "requests",
+	schedules: "schedules",
+	sandboxes: "sandboxes",
+};
+
+const asString = (value: unknown) =>
+	typeof value === "string" ? value : undefined;
 
 // Links in emails, notifications and bookmarks still point at the old /dashboard/* pages.
 export const Route = createFileRoute("/dashboard/$")({
 	beforeLoad: ({ params, search }) => {
 		const parts = (params._splat ?? "").split("/").filter(Boolean);
-		const tab =
-			typeof (search as { tab?: unknown }).tab === "string"
-				? (search as { tab: string }).tab
-				: undefined;
+		const { tab: rawTab, serverId: rawServerId } = search as Record<
+			string,
+			unknown
+		>;
+		const tab = asString(rawTab);
+		const serverId = asString(rawServerId);
 
 		if (parts[0] === "project" && parts[1]) {
 			throw redirect({
@@ -21,8 +42,14 @@ export const Route = createFileRoute("/dashboard/$")({
 			});
 		}
 		if (parts[0] === "settings" && parts[1]) {
-			if (parts[1] === "servers" || parts[1] === "server") {
-				throw redirect({ to: "/infrastructure/{-$serverId}" });
+			if (parts[1] === "server") {
+				throw redirect({
+					to: "/infrastructure/$serverId",
+					params: { serverId: LOCAL_SERVER },
+				});
+			}
+			if (parts[1] === "servers") {
+				throw redirect({ to: "/infrastructure" });
 			}
 			throw redirect({
 				to: "/settings/$section",
@@ -32,17 +59,15 @@ export const Route = createFileRoute("/dashboard/$")({
 		if (parts[0] === "deployments" || parts[0] === "overview") {
 			throw redirect({ to: "/deployments" });
 		}
-		if (
-			[
-				"docker",
-				"swarm",
-				"monitoring",
-				"traefik",
-				"requests",
-				"schedules",
-			].includes(parts[0] ?? "")
-		) {
-			throw redirect({ to: "/infrastructure/{-$serverId}" });
+		const section =
+			parts[0] === "docker" && tab === "networks"
+				? "networks"
+				: LEGACY_INFRA_PAGES[parts[0] ?? ""];
+		if (section) {
+			throw redirect({
+				to: SECTION_PATHS[section],
+				params: { serverId: serverId ?? LOCAL_SERVER },
+			});
 		}
 		throw redirect({ to: "/projects" });
 	},

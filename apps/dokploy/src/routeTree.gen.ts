@@ -24,10 +24,20 @@ import { Route as V2ProjectsRouteImport } from './routes/_v2/projects'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
-import { Route as V2InfrastructureChar123ServerIdChar125RouteImport } from './routes/_v2/infrastructure/{-$serverId}'
+import { Route as V2InfrastructureIndexRouteImport } from './routes/_v2/infrastructure/index'
+import { Route as V2InfrastructureServerIdRouteRouteImport } from './routes/_v2/infrastructure/$serverId/route'
 import { Route as V2ProjectProjectIdRouteImport } from './routes/_v2/project/$projectId'
 import { Route as V2SettingsIndexRouteImport } from './routes/_v2/settings/index'
 import { Route as V2SettingsSectionRouteImport } from './routes/_v2/settings/$section'
+import { Route as V2InfrastructureServerIdIndexRouteImport } from './routes/_v2/infrastructure/$serverId/index'
+import { Route as V2InfrastructureServerIdDockerRouteImport } from './routes/_v2/infrastructure/$serverId/docker'
+import { Route as V2InfrastructureServerIdMonitoringRouteImport } from './routes/_v2/infrastructure/$serverId/monitoring'
+import { Route as V2InfrastructureServerIdNetworksRouteImport } from './routes/_v2/infrastructure/$serverId/networks'
+import { Route as V2InfrastructureServerIdRequestsRouteImport } from './routes/_v2/infrastructure/$serverId/requests'
+import { Route as V2InfrastructureServerIdSandboxesRouteImport } from './routes/_v2/infrastructure/$serverId/sandboxes'
+import { Route as V2InfrastructureServerIdSchedulesRouteImport } from './routes/_v2/infrastructure/$serverId/schedules'
+import { Route as V2InfrastructureServerIdSecurityRouteImport } from './routes/_v2/infrastructure/$serverId/security'
+import { Route as V2InfrastructureServerIdTraefikRouteImport } from './routes/_v2/infrastructure/$serverId/traefik'
 import { Route as V2SettingsUsersTabRouteImport } from './routes/_v2/settings/users.$tab'
 import { Route as V2SettingsDnsDnsProviderIdIndexRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/index'
 import { Route as V2SettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/$zoneId'
@@ -107,10 +117,15 @@ const DashboardHomeRoute = DashboardHomeRouteImport.update({
   path: '/dashboard/home',
   getParentRoute: () => rootRouteImport,
 } as any)
-const V2InfrastructureChar123ServerIdChar125Route =
-  V2InfrastructureChar123ServerIdChar125RouteImport.update({
-    id: '/infrastructure/{-$serverId}',
-    path: '/infrastructure/{-$serverId}',
+const V2InfrastructureIndexRoute = V2InfrastructureIndexRouteImport.update({
+  id: '/infrastructure/',
+  path: '/infrastructure/',
+  getParentRoute: () => V2RouteRoute,
+} as any)
+const V2InfrastructureServerIdRouteRoute =
+  V2InfrastructureServerIdRouteRouteImport.update({
+    id: '/infrastructure/$serverId',
+    path: '/infrastructure/$serverId',
     getParentRoute: () => V2RouteRoute,
   } as any)
 const V2ProjectProjectIdRoute = V2ProjectProjectIdRouteImport.update({
@@ -128,6 +143,60 @@ const V2SettingsSectionRoute = V2SettingsSectionRouteImport.update({
   path: '/settings/$section',
   getParentRoute: () => V2RouteRoute,
 } as any)
+const V2InfrastructureServerIdIndexRoute =
+  V2InfrastructureServerIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdDockerRoute =
+  V2InfrastructureServerIdDockerRouteImport.update({
+    id: '/docker',
+    path: '/docker',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdMonitoringRoute =
+  V2InfrastructureServerIdMonitoringRouteImport.update({
+    id: '/monitoring',
+    path: '/monitoring',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdNetworksRoute =
+  V2InfrastructureServerIdNetworksRouteImport.update({
+    id: '/networks',
+    path: '/networks',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdRequestsRoute =
+  V2InfrastructureServerIdRequestsRouteImport.update({
+    id: '/requests',
+    path: '/requests',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdSandboxesRoute =
+  V2InfrastructureServerIdSandboxesRouteImport.update({
+    id: '/sandboxes',
+    path: '/sandboxes',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdSchedulesRoute =
+  V2InfrastructureServerIdSchedulesRouteImport.update({
+    id: '/schedules',
+    path: '/schedules',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdSecurityRoute =
+  V2InfrastructureServerIdSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
+const V2InfrastructureServerIdTraefikRoute =
+  V2InfrastructureServerIdTraefikRouteImport.update({
+    id: '/traefik',
+    path: '/traefik',
+    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+  } as any)
 const V2SettingsUsersTabRoute = V2SettingsUsersTabRouteImport.update({
   id: '/settings/users/$tab',
   path: '/settings/users/$tab',
@@ -161,11 +230,21 @@ export interface FileRoutesByFullPath {
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
+  '/infrastructure/$serverId': typeof V2InfrastructureServerIdRouteRouteWithChildren
   '/project/$projectId': typeof V2ProjectProjectIdRoute
   '/settings/$section': typeof V2SettingsSectionRoute
+  '/infrastructure/': typeof V2InfrastructureIndexRoute
   '/settings/': typeof V2SettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
   '/settings/users/$tab': typeof V2SettingsUsersTabRoute
+  '/infrastructure/$serverId/': typeof V2InfrastructureServerIdIndexRoute
   '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
 }
@@ -184,11 +263,20 @@ export interface FileRoutesByTo {
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/project/$projectId': typeof V2ProjectProjectIdRoute
   '/settings/$section': typeof V2SettingsSectionRoute
+  '/infrastructure': typeof V2InfrastructureIndexRoute
   '/settings': typeof V2SettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
   '/settings/users/$tab': typeof V2SettingsUsersTabRoute
+  '/infrastructure/$serverId': typeof V2InfrastructureServerIdIndexRoute
   '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/settings/dns/$dnsProviderId': typeof V2SettingsDnsDnsProviderIdIndexRoute
 }
@@ -209,11 +297,21 @@ export interface FileRoutesById {
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/_v2/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
+  '/_v2/infrastructure/$serverId': typeof V2InfrastructureServerIdRouteRouteWithChildren
   '/_v2/project/$projectId': typeof V2ProjectProjectIdRoute
   '/_v2/settings/$section': typeof V2SettingsSectionRoute
+  '/_v2/infrastructure/': typeof V2InfrastructureIndexRoute
   '/_v2/settings/': typeof V2SettingsIndexRoute
+  '/_v2/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
+  '/_v2/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
+  '/_v2/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
+  '/_v2/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
+  '/_v2/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
+  '/_v2/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
+  '/_v2/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
+  '/_v2/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
   '/_v2/settings/users/$tab': typeof V2SettingsUsersTabRoute
+  '/_v2/infrastructure/$serverId/': typeof V2InfrastructureServerIdIndexRoute
   '/_v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/_v2/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
 }
@@ -234,11 +332,21 @@ export interface FileRouteTypes {
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
-    | '/infrastructure/{-$serverId}'
+    | '/infrastructure/$serverId'
     | '/project/$projectId'
     | '/settings/$section'
+    | '/infrastructure/'
     | '/settings/'
+    | '/infrastructure/$serverId/docker'
+    | '/infrastructure/$serverId/monitoring'
+    | '/infrastructure/$serverId/networks'
+    | '/infrastructure/$serverId/requests'
+    | '/infrastructure/$serverId/sandboxes'
+    | '/infrastructure/$serverId/schedules'
+    | '/infrastructure/$serverId/security'
+    | '/infrastructure/$serverId/traefik'
     | '/settings/users/$tab'
+    | '/infrastructure/$serverId/'
     | '/settings/dns/$dnsProviderId/$zoneId'
     | '/settings/dns/$dnsProviderId/'
   fileRoutesByTo: FileRoutesByTo
@@ -257,11 +365,20 @@ export interface FileRouteTypes {
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
-    | '/infrastructure/{-$serverId}'
     | '/project/$projectId'
     | '/settings/$section'
+    | '/infrastructure'
     | '/settings'
+    | '/infrastructure/$serverId/docker'
+    | '/infrastructure/$serverId/monitoring'
+    | '/infrastructure/$serverId/networks'
+    | '/infrastructure/$serverId/requests'
+    | '/infrastructure/$serverId/sandboxes'
+    | '/infrastructure/$serverId/schedules'
+    | '/infrastructure/$serverId/security'
+    | '/infrastructure/$serverId/traefik'
     | '/settings/users/$tab'
+    | '/infrastructure/$serverId'
     | '/settings/dns/$dnsProviderId/$zoneId'
     | '/settings/dns/$dnsProviderId'
   id:
@@ -281,11 +398,21 @@ export interface FileRouteTypes {
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
-    | '/_v2/infrastructure/{-$serverId}'
+    | '/_v2/infrastructure/$serverId'
     | '/_v2/project/$projectId'
     | '/_v2/settings/$section'
+    | '/_v2/infrastructure/'
     | '/_v2/settings/'
+    | '/_v2/infrastructure/$serverId/docker'
+    | '/_v2/infrastructure/$serverId/monitoring'
+    | '/_v2/infrastructure/$serverId/networks'
+    | '/_v2/infrastructure/$serverId/requests'
+    | '/_v2/infrastructure/$serverId/sandboxes'
+    | '/_v2/infrastructure/$serverId/schedules'
+    | '/_v2/infrastructure/$serverId/security'
+    | '/_v2/infrastructure/$serverId/traefik'
     | '/_v2/settings/users/$tab'
+    | '/_v2/infrastructure/$serverId/'
     | '/_v2/settings/dns/$dnsProviderId/$zoneId'
     | '/_v2/settings/dns/$dnsProviderId/'
   fileRoutesById: FileRoutesById
@@ -413,11 +540,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardHomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_v2/infrastructure/{-$serverId}': {
-      id: '/_v2/infrastructure/{-$serverId}'
-      path: '/infrastructure/{-$serverId}'
-      fullPath: '/infrastructure/{-$serverId}'
-      preLoaderRoute: typeof V2InfrastructureChar123ServerIdChar125RouteImport
+    '/_v2/infrastructure/': {
+      id: '/_v2/infrastructure/'
+      path: '/infrastructure'
+      fullPath: '/infrastructure/'
+      preLoaderRoute: typeof V2InfrastructureIndexRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/_v2/infrastructure/$serverId': {
+      id: '/_v2/infrastructure/$serverId'
+      path: '/infrastructure/$serverId'
+      fullPath: '/infrastructure/$serverId'
+      preLoaderRoute: typeof V2InfrastructureServerIdRouteRouteImport
       parentRoute: typeof V2RouteRoute
     }
     '/_v2/project/$projectId': {
@@ -440,6 +574,69 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/$section'
       preLoaderRoute: typeof V2SettingsSectionRouteImport
       parentRoute: typeof V2RouteRoute
+    }
+    '/_v2/infrastructure/$serverId/': {
+      id: '/_v2/infrastructure/$serverId/'
+      path: '/'
+      fullPath: '/infrastructure/$serverId/'
+      preLoaderRoute: typeof V2InfrastructureServerIdIndexRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/docker': {
+      id: '/_v2/infrastructure/$serverId/docker'
+      path: '/docker'
+      fullPath: '/infrastructure/$serverId/docker'
+      preLoaderRoute: typeof V2InfrastructureServerIdDockerRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/monitoring': {
+      id: '/_v2/infrastructure/$serverId/monitoring'
+      path: '/monitoring'
+      fullPath: '/infrastructure/$serverId/monitoring'
+      preLoaderRoute: typeof V2InfrastructureServerIdMonitoringRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/networks': {
+      id: '/_v2/infrastructure/$serverId/networks'
+      path: '/networks'
+      fullPath: '/infrastructure/$serverId/networks'
+      preLoaderRoute: typeof V2InfrastructureServerIdNetworksRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/requests': {
+      id: '/_v2/infrastructure/$serverId/requests'
+      path: '/requests'
+      fullPath: '/infrastructure/$serverId/requests'
+      preLoaderRoute: typeof V2InfrastructureServerIdRequestsRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/sandboxes': {
+      id: '/_v2/infrastructure/$serverId/sandboxes'
+      path: '/sandboxes'
+      fullPath: '/infrastructure/$serverId/sandboxes'
+      preLoaderRoute: typeof V2InfrastructureServerIdSandboxesRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/schedules': {
+      id: '/_v2/infrastructure/$serverId/schedules'
+      path: '/schedules'
+      fullPath: '/infrastructure/$serverId/schedules'
+      preLoaderRoute: typeof V2InfrastructureServerIdSchedulesRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/security': {
+      id: '/_v2/infrastructure/$serverId/security'
+      path: '/security'
+      fullPath: '/infrastructure/$serverId/security'
+      preLoaderRoute: typeof V2InfrastructureServerIdSecurityRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+    }
+    '/_v2/infrastructure/$serverId/traefik': {
+      id: '/_v2/infrastructure/$serverId/traefik'
+      path: '/traefik'
+      fullPath: '/infrastructure/$serverId/traefik'
+      preLoaderRoute: typeof V2InfrastructureServerIdTraefikRouteImport
+      parentRoute: typeof V2InfrastructureServerIdRouteRoute
     }
     '/_v2/settings/users/$tab': {
       id: '/_v2/settings/users/$tab'
@@ -465,12 +662,49 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface V2InfrastructureServerIdRouteRouteChildren {
+  V2InfrastructureServerIdDockerRoute: typeof V2InfrastructureServerIdDockerRoute
+  V2InfrastructureServerIdMonitoringRoute: typeof V2InfrastructureServerIdMonitoringRoute
+  V2InfrastructureServerIdNetworksRoute: typeof V2InfrastructureServerIdNetworksRoute
+  V2InfrastructureServerIdRequestsRoute: typeof V2InfrastructureServerIdRequestsRoute
+  V2InfrastructureServerIdSandboxesRoute: typeof V2InfrastructureServerIdSandboxesRoute
+  V2InfrastructureServerIdSchedulesRoute: typeof V2InfrastructureServerIdSchedulesRoute
+  V2InfrastructureServerIdSecurityRoute: typeof V2InfrastructureServerIdSecurityRoute
+  V2InfrastructureServerIdTraefikRoute: typeof V2InfrastructureServerIdTraefikRoute
+  V2InfrastructureServerIdIndexRoute: typeof V2InfrastructureServerIdIndexRoute
+}
+
+const V2InfrastructureServerIdRouteRouteChildren: V2InfrastructureServerIdRouteRouteChildren =
+  {
+    V2InfrastructureServerIdDockerRoute: V2InfrastructureServerIdDockerRoute,
+    V2InfrastructureServerIdMonitoringRoute:
+      V2InfrastructureServerIdMonitoringRoute,
+    V2InfrastructureServerIdNetworksRoute:
+      V2InfrastructureServerIdNetworksRoute,
+    V2InfrastructureServerIdRequestsRoute:
+      V2InfrastructureServerIdRequestsRoute,
+    V2InfrastructureServerIdSandboxesRoute:
+      V2InfrastructureServerIdSandboxesRoute,
+    V2InfrastructureServerIdSchedulesRoute:
+      V2InfrastructureServerIdSchedulesRoute,
+    V2InfrastructureServerIdSecurityRoute:
+      V2InfrastructureServerIdSecurityRoute,
+    V2InfrastructureServerIdTraefikRoute: V2InfrastructureServerIdTraefikRoute,
+    V2InfrastructureServerIdIndexRoute: V2InfrastructureServerIdIndexRoute,
+  }
+
+const V2InfrastructureServerIdRouteRouteWithChildren =
+  V2InfrastructureServerIdRouteRoute._addFileChildren(
+    V2InfrastructureServerIdRouteRouteChildren,
+  )
+
 interface V2RouteRouteChildren {
   V2DeploymentsRoute: typeof V2DeploymentsRoute
   V2ProjectsRoute: typeof V2ProjectsRoute
-  V2InfrastructureChar123ServerIdChar125Route: typeof V2InfrastructureChar123ServerIdChar125Route
+  V2InfrastructureServerIdRouteRoute: typeof V2InfrastructureServerIdRouteRouteWithChildren
   V2ProjectProjectIdRoute: typeof V2ProjectProjectIdRoute
   V2SettingsSectionRoute: typeof V2SettingsSectionRoute
+  V2InfrastructureIndexRoute: typeof V2InfrastructureIndexRoute
   V2SettingsIndexRoute: typeof V2SettingsIndexRoute
   V2SettingsUsersTabRoute: typeof V2SettingsUsersTabRoute
   V2SettingsDnsDnsProviderIdZoneIdRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRoute
@@ -480,10 +714,11 @@ interface V2RouteRouteChildren {
 const V2RouteRouteChildren: V2RouteRouteChildren = {
   V2DeploymentsRoute: V2DeploymentsRoute,
   V2ProjectsRoute: V2ProjectsRoute,
-  V2InfrastructureChar123ServerIdChar125Route:
-    V2InfrastructureChar123ServerIdChar125Route,
+  V2InfrastructureServerIdRouteRoute:
+    V2InfrastructureServerIdRouteRouteWithChildren,
   V2ProjectProjectIdRoute: V2ProjectProjectIdRoute,
   V2SettingsSectionRoute: V2SettingsSectionRoute,
+  V2InfrastructureIndexRoute: V2InfrastructureIndexRoute,
   V2SettingsIndexRoute: V2SettingsIndexRoute,
   V2SettingsUsersTabRoute: V2SettingsUsersTabRoute,
   V2SettingsDnsDnsProviderIdZoneIdRoute: V2SettingsDnsDnsProviderIdZoneIdRoute,

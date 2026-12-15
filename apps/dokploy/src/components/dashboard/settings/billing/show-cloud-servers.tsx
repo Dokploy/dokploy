@@ -73,6 +73,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { LOCAL_SERVER } from "~/components/v2/infrastructure/sections";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 
@@ -1279,8 +1280,8 @@ function CloudServerRow({
 							<TooltipTrigger asChild>
 								<Button variant="outline" size="sm" asChild>
 									<Link
-										to="/infrastructure/{-$serverId}"
-										params={{ serverId: s.serverId ?? undefined }}
+										to="/infrastructure/$serverId"
+										params={{ serverId: s.serverId ?? LOCAL_SERVER }}
 									>
 										<SquareTerminal className="size-3.5 mr-1.5" />
 										Terminal
@@ -1359,8 +1360,8 @@ function CloudServerRow({
 							label="Dokploy server"
 							value={
 								<Link
-									to="/infrastructure/{-$serverId}"
-									params={{ serverId: s.serverId ?? undefined }}
+									to="/infrastructure/$serverId"
+									params={{ serverId: s.serverId ?? LOCAL_SERVER }}
 									className="hover:underline"
 								>
 									{s.server.name}

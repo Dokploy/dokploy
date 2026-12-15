@@ -31,7 +31,7 @@ export const HeaderSlot = ({ children }: { children: ReactNode }) => {
 
 const NAV = [
 	{ to: "/projects", label: "Projects" },
-	{ to: "/infrastructure/{-$serverId}", label: "Infrastructure" },
+	{ to: "/infrastructure", label: "Infrastructure" },
 	{ to: "/settings", label: "Settings" },
 ] as const;
 
@@ -55,8 +55,7 @@ export const Header = () => {
 		permissions?.sandbox.read
 	);
 	const nav = NAV.filter(
-		(item) =>
-			item.to !== "/infrastructure/{-$serverId}" || canSeeInfrastructure,
+		(item) => item.to !== "/infrastructure" || canSeeInfrastructure,
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [orgDialog, setOrgDialog] = useState<"edit" | "create" | null>(null);
@@ -225,9 +224,7 @@ export const Header = () => {
 						</DropdownMenuItem>
 						{canSeeInfrastructure && (
 							<DropdownMenuItem asChild className="h-8">
-								<Link to="/infrastructure/{-$serverId}" params={{}}>
-									Infrastructure
-								</Link>
+								<Link to="/infrastructure">Infrastructure</Link>
 							</DropdownMenuItem>
 						)}
 						<DropdownMenuItem asChild className="h-8">

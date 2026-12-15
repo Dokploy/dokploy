@@ -224,14 +224,7 @@ export const SearchCommand = () => {
 						permissions?.server.read ||
 						permissions?.sandbox.read) && (
 						<CommandItem
-							onSelect={() =>
-								go(() =>
-									navigate({
-										to: "/infrastructure/{-$serverId}",
-										params: {},
-									}),
-								)
-							}
+							onSelect={() => go(() => navigate({ to: "/infrastructure" }))}
 						>
 							<ServerIcon className="size-4 shrink-0 text-v2-muted" />
 							Infrastructure
