@@ -22,7 +22,7 @@ interface Props {
 	className?: string;
 }
 
-const PALETTE = [1, 2, 3, 4, 5].map((i) => `hsl(var(--chart-${i}))`);
+const PALETTE = [1, 2, 3, 4, 5].map((i) => `var(--chart-${i})`);
 
 export const seriesColor = (index: number) =>
 	PALETTE[index] ?? `hsl(${(index * 137.5) % 360} 65% 55%)`;

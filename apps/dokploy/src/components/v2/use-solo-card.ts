@@ -2,7 +2,7 @@ import { useCallback } from "react";
 
 // Reused dashboard components bring their own Card title. When a v2 container
 // holds a single one, that title repeats the tab or page heading, so the
-// container is flagged and v2.css hides it.
+// container is flagged and styles.css hides it.
 export const useSoloCard = () =>
 	useCallback((el: HTMLElement | null) => {
 		if (!el) return;

@@ -189,7 +189,7 @@ export const ContainerMonitoring = ({
 							cpu: m.CPU,
 						}))}
 						series={[
-							{ key: "cpu", label: "CPU", color: "hsl(var(--chart-1))" },
+							{ key: "cpu", label: "CPU", color: "var(--chart-1)" },
 						]}
 						domain={domain}
 						format={(v) => `${toFixed(v)}%`}
@@ -208,7 +208,7 @@ export const ContainerMonitoring = ({
 							memory: m.Memory.used,
 						}))}
 						series={[
-							{ key: "memory", label: "Memory", color: "hsl(var(--chart-1))" },
+							{ key: "memory", label: "Memory", color: "var(--chart-1)" },
 						]}
 						domain={domain}
 						format={formatMB}
@@ -223,8 +223,8 @@ export const ContainerMonitoring = ({
 							tx: m.Network.output,
 						}))}
 						series={[
-							{ key: "rx", label: "In", color: "hsl(var(--chart-1))" },
-							{ key: "tx", label: "Out", color: "hsl(var(--chart-2))" },
+							{ key: "rx", label: "In", color: "var(--chart-1)" },
+							{ key: "tx", label: "Out", color: "var(--chart-2)" },
 						]}
 						domain={domain}
 						format={formatKBs}
@@ -239,8 +239,8 @@ export const ContainerMonitoring = ({
 							write: m.BlockIO.write,
 						}))}
 						series={[
-							{ key: "read", label: "Read", color: "hsl(var(--chart-1))" },
-							{ key: "write", label: "Write", color: "hsl(var(--chart-2))" },
+							{ key: "read", label: "Read", color: "var(--chart-1)" },
+							{ key: "write", label: "Write", color: "var(--chart-2)" },
 						]}
 						domain={domain}
 						format={formatKBs}
