@@ -28,7 +28,6 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -99,11 +98,12 @@ const SortableHeader = ({
 }) => (
 	<Button
 		variant="ghost"
-		className="-ml-3 h-8"
+		size="sm"
+		className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowUpDown className="size-3" />
 	</Button>
 );
 
@@ -123,8 +123,13 @@ const ShowImageConfig = ({
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon-sm" aria-label="View image config">
-					<Eye className="size-4" />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-v2-muted"
+					aria-label="View image config"
+				>
+					<Eye className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="w-full md:w-[70vw] min-w-[70vw]">
@@ -235,7 +240,7 @@ export const ShowImages = ({ serverId }: Props) => {
 				),
 				cell: ({ row }) => (
 					<div
-						className="max-w-[280px] truncate font-medium"
+						className="max-w-[280px] truncate"
 						title={row.original.Repository}
 					>
 						{row.original.Repository}
@@ -245,7 +250,9 @@ export const ShowImages = ({ serverId }: Props) => {
 			{
 				accessorKey: "Tag",
 				header: ({ column }) => <SortableHeader column={column} title="Tag" />,
-				cell: ({ row }) => <Badge variant="outline">{row.original.Tag}</Badge>,
+				cell: ({ row }) => (
+					<span className="text-xs text-v2-muted">{row.original.Tag}</span>
+				),
 			},
 			{
 				accessorKey: "ID",
@@ -263,7 +270,7 @@ export const ShowImages = ({ serverId }: Props) => {
 				accessorFn: (image) => parseSize(image.Size),
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
 				cell: ({ row }) => (
-					<span className="text-muted-foreground">{row.original.Size}</span>
+					<span className="text-xs text-v2-muted">{row.original.Size}</span>
 				),
 			},
 			{
@@ -273,7 +280,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Created" />
 				),
 				cell: ({ row }) => (
-					<span className="text-muted-foreground whitespace-nowrap">
+					<span className="text-xs whitespace-nowrap text-v2-muted">
 						{row.original.CreatedSince}
 					</span>
 				),
@@ -281,9 +288,9 @@ export const ShowImages = ({ serverId }: Props) => {
 			{
 				id: "actions",
 				enableSorting: false,
-				header: () => <div className="text-right">Actions</div>,
+				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-3">
+					<div className="flex items-center justify-end gap-0.5">
 						<ShowImageConfig imageRef={row.original.ID} serverId={serverId} />
 						<DialogAction
 							type="destructive"
@@ -291,8 +298,13 @@ export const ShowImages = ({ serverId }: Props) => {
 							description={`The image "${getReference(row.original)}" will be removed from Docker. This action cannot be undone.`}
 							onClick={() => handleDelete(row.original)}
 						>
-							<Button variant="ghost" size="icon-sm" aria-label="Delete image">
-								<Trash2 className="size-4 text-destructive" />
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="text-v2-muted hover:text-red-500"
+								aria-label="Delete image"
+							>
+								<Trash2 className="size-3.5" />
 							</Button>
 						</DialogAction>
 					</div>

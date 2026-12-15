@@ -10,6 +10,10 @@ import SwarmMonitorCard from "~/components/dashboard/swarm/monitoring-card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
+const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
+const SUB_TRIGGER =
+	"h-7 flex-none px-2.5 text-[13px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
+
 interface Props {
 	serverId?: string;
 }
@@ -21,13 +25,27 @@ export const ContainersSection = ({ serverId }: Props) => {
 
 	return (
 		<Tabs defaultValue="containers">
-			<TabsList className="max-w-full justify-start overflow-x-auto">
-				<TabsTrigger value="containers">Containers</TabsTrigger>
-				<TabsTrigger value="images">Images</TabsTrigger>
-				<TabsTrigger value="volumes">Volumes</TabsTrigger>
-				<TabsTrigger value="events">Events</TabsTrigger>
-				<TabsTrigger value="disk-usage">Disk Usage</TabsTrigger>
-				{canSeeHealth && <TabsTrigger value="health">Health</TabsTrigger>}
+			<TabsList className={SUB_LIST}>
+				<TabsTrigger className={SUB_TRIGGER} value="containers">
+					Containers
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="images">
+					Images
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="volumes">
+					Volumes
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="events">
+					Events
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="disk-usage">
+					Disk Usage
+				</TabsTrigger>
+				{canSeeHealth && (
+					<TabsTrigger className={SUB_TRIGGER} value="health">
+						Health
+					</TabsTrigger>
+				)}
 			</TabsList>
 			<TabsContent value="containers">
 				<ShowContainers serverId={serverId} />
@@ -55,10 +73,16 @@ export const ContainersSection = ({ serverId }: Props) => {
 
 export const SwarmSection = ({ serverId }: Props) => (
 	<Tabs defaultValue="overview">
-		<TabsList className="max-w-full justify-start overflow-x-auto">
-			<TabsTrigger value="overview">Overview</TabsTrigger>
-			<TabsTrigger value="containers">Containers</TabsTrigger>
-			<TabsTrigger value="nodes">Nodes</TabsTrigger>
+		<TabsList className={SUB_LIST}>
+			<TabsTrigger className={SUB_TRIGGER} value="overview">
+				Overview
+			</TabsTrigger>
+			<TabsTrigger className={SUB_TRIGGER} value="containers">
+				Containers
+			</TabsTrigger>
+			<TabsTrigger className={SUB_TRIGGER} value="nodes">
+				Nodes
+			</TabsTrigger>
 		</TabsList>
 		<TabsContent value="overview">
 			<SwarmMonitorCard serverId={serverId} />
