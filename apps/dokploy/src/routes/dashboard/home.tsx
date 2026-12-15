@@ -9,14 +9,22 @@ import {
 } from "~/components/dashboard/onboarding/onboarding-lock";
 import { OnboardingWizard } from "~/components/dashboard/onboarding/onboarding-wizard";
 import { isOnboardingScreen } from "~/lib/onboarding";
+import {
+	clearPricingSelection,
+	type PricingSearch,
+	parsePricingSelection,
+	savePricingSelection,
+	validatePricingSearch,
+} from "~/lib/pricing-selection";
 import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/dashboard/home")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { onboarding?: string } => ({
+	): { onboarding?: string } & PricingSearch => ({
 		onboarding:
 			typeof search.onboarding === "string" ? search.onboarding : undefined,
+		...validatePricingSearch(search),
 	}),
 	loader: async ({ context }) => {
 		await Promise.all([
@@ -30,7 +38,7 @@ export const Route = createFileRoute("/dashboard/home")({
 
 function Home() {
 	const navigate = useNavigate();
-	const { onboarding } = Route.useSearch();
+	const { onboarding, plan, interval } = Route.useSearch();
 	const { data } = api.project.onboardingStatus.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -45,6 +53,21 @@ function Home() {
 		api.project.completeOnboarding.useMutation();
 	const [showWizard, setShowWizard] = useState<boolean | null>(null);
 	const [wizardStep, setWizardStep] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!plan) return;
+		const selection = parsePricingSelection({ plan, interval });
+		if (selection) savePricingSelection(selection);
+		navigate({
+			to: "/dashboard/home",
+			search: (prev) => ({ ...prev, plan: undefined, interval: undefined }),
+			replace: true,
+		});
+	}, [plan, interval]);
+
+	useEffect(() => {
+		if (data && !data.requiresPlan) clearPricingSelection();
+	}, [data?.requiresPlan]);
 
 	useEffect(() => {
 		if (showWizard === null && data) {
