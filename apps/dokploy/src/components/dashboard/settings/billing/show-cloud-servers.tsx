@@ -259,17 +259,16 @@ function OrderServerDialog() {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="sm">
-					<Plus className="size-4 mr-2" />
-					New Cloud Server
+				<Button size="xs">
+					<Plus className="size-3.5" />
+					New cloud server
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
-					<DialogTitle>New Cloud Server</DialogTitle>
+					<DialogTitle>New cloud server</DialogTitle>
 					<DialogDescription>
-						We'll provision and configure a server for you automatically. Ready
-						in ~5 minutes.
+						We set it up for you. Ready in about 5 minutes.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -284,7 +283,7 @@ function OrderServerDialog() {
 							{/* Plan cards */}
 							<div className="space-y-2">
 								<Label>Plan</Label>
-								<div className="grid grid-cols-2 gap-2">
+								<div className="divide-y divide-v2-line overflow-hidden rounded-lg border border-v2-line-2">
 									{plans?.map((p) => (
 										<button
 											key={p.id}
@@ -297,29 +296,40 @@ function OrderServerDialog() {
 												}
 											}}
 											className={cn(
-												"flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
+												"flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
 												selectedPlan === p.id
-													? "border-primary bg-primary/5"
-													: "border-border hover:border-muted-foreground",
+													? "bg-foreground/[0.06]"
+													: "hover:bg-v2-row",
 											)}
 										>
-											<div className="flex items-center justify-between">
-												<p className="font-semibold text-sm">{p.name}</p>
-												<p className="text-sm font-medium text-primary">
-													{formatPrice(p.priceCents)}
-												</p>
-											</div>
-											<PlanSpecs
-												cpus={p.cpus}
-												memoryGb={p.memoryGb}
-												storageGb={p.storageGb}
-												transferTb={p.transferTb}
-											/>
+											<span
+												className={cn(
+													"flex size-4 shrink-0 items-center justify-center rounded-full border",
+													selectedPlan === p.id
+														? "border-v2-text"
+														: "border-v2-border-strong",
+												)}
+											>
+												{selectedPlan === p.id && (
+													<span className="size-2 rounded-full bg-v2-text" />
+												)}
+											</span>
+											<span className="flex min-w-0 flex-1 flex-col">
+												<span className="text-sm font-medium">{p.name}</span>
+												<span className="truncate text-xs text-v2-muted">
+													{p.cpus} vCPU · {p.memoryGb} GB RAM · {p.storageGb} GB
+													NVMe · {p.transferTb} TB transfer
+												</span>
+											</span>
+											<span className="shrink-0 text-sm tabular-nums">
+												{formatPrice(p.priceCents)}
+											</span>
 										</button>
 									))}
 								</div>
 								<p className="text-xs text-muted-foreground">
-									None of these fit your workload? <ContactLink />
+									Transfer above the included amount is {EXTRA_BANDWIDTH_PRICE}
+									/GB. Need something else? <ContactLink />
 								</p>
 							</div>
 
@@ -357,44 +367,6 @@ function OrderServerDialog() {
 								</Select>
 							</div>
 
-							{plan && selectedZone && (
-								<div className="rounded-lg bg-muted p-3 text-sm space-y-1">
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Plan</span>
-										<span className="font-medium">{plan.name}</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">CPU</span>
-										<span className="font-medium">{plan.cpus} vCPU</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">RAM</span>
-										<span className="font-medium">{plan.memoryGb} GB</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Storage</span>
-										<span className="font-medium">
-											{plan.storageGb} GB NVMe
-										</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Price</span>
-										<span className="font-medium">
-											{formatPrice(plan.priceCents)}
-										</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Zone</span>
-										<span className="font-medium">
-											<RegionLabel
-												countryCode={selectedZoneInfo?.countryCode}
-												name={selectedZoneInfo?.description ?? selectedZone}
-											/>
-										</span>
-									</div>
-								</div>
-							)}
-
 							<Button
 								className="w-full"
 								disabled={!selectedPlan || !selectedZone || purchase.isPending}
@@ -412,7 +384,7 @@ function OrderServerDialog() {
 										Redirecting to checkout...
 									</>
 								) : (
-									"Continue to payment"
+									`Continue to payment${plan ? ` · ${formatPrice(plan.priceCents)}` : ""}`
 								)}
 							</Button>
 						</div>
