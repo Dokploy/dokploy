@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { sharedEnvName } from "../validations/shared-env";
 import { applications } from "./application";
 import { compose } from "./compose";
 import { environments } from "./environment";
@@ -98,13 +99,6 @@ export const sharedEnvLinkRelations = relations(sharedEnvLink, ({ one }) => ({
 		references: [compose.composeId],
 	}),
 }));
-
-export const sharedEnvName = z
-	.string()
-	.regex(
-		/^[a-z0-9][a-z0-9_-]{0,63}$/,
-		"Use lowercase letters, digits, - and _ (max 64)",
-	);
 
 export const sharedEnvServiceType = z.enum(["application", "compose"]);
 export type SharedEnvServiceType = z.infer<typeof sharedEnvServiceType>;

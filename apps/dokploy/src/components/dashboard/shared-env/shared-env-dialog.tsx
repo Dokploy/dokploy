@@ -1,4 +1,4 @@
-import { sharedEnvName } from "@dokploy/server/db/schema";
+import { sharedEnvName } from "@dokploy/server/db/validations/shared-env";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Plus, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";

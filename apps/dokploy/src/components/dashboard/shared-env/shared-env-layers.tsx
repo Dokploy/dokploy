@@ -30,8 +30,7 @@ type Filter = "all" | "service" | "groups";
 type Source =
 	RouterOutputs["sharedEnv"]["forService"]["rows"][number]["source"];
 
-const groupStyle =
-	"border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-200";
+const groupStyle = "border-border bg-muted text-foreground";
 
 export const useEnvView = (
 	serviceId: string,
@@ -138,7 +137,7 @@ export const SharedEnvLayers = ({
 											linkedIds.filter((id) => id !== group.sharedEnvId),
 										)
 									}
-									className="grid size-6 place-items-center rounded-full hover:bg-blue-500/20"
+									className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
 								>
 									<X className="size-3.5" />
 								</button>
@@ -173,43 +172,42 @@ export const SharedEnvLayers = ({
 						</Button>
 					)}
 				</div>
-				<div className="flex flex-wrap items-center gap-2">
-					{view === "table" && (
-						<>
-							<Toggle
-								aria-label="Show values"
-								pressed={showValues}
-								onPressedChange={setShowValues}
-							>
-								{showValues ? (
-									<EyeOffIcon className="size-4 text-muted-foreground" />
-								) : (
-									<EyeIcon className="size-4 text-muted-foreground" />
-								)}
-							</Toggle>
-							<Tabs
-								value={filter}
-								onValueChange={(value) => setFilter(value as Filter)}
-							>
-								<TabsList>
-									<TabsTrigger value="all">All</TabsTrigger>
-									<TabsTrigger value="service">Service</TabsTrigger>
-									<TabsTrigger value="groups">Groups</TabsTrigger>
-								</TabsList>
-							</Tabs>
-						</>
-					)}
+				<Tabs
+					value={view}
+					onValueChange={(value) => onViewChange(value as EnvView)}
+				>
+					<TabsList>
+						<TabsTrigger value="table">Table</TabsTrigger>
+						<TabsTrigger value="raw">Raw</TabsTrigger>
+					</TabsList>
+				</Tabs>
+			</div>
+
+			{view === "table" && (
+				<div className="flex items-center justify-between gap-2">
 					<Tabs
-						value={view}
-						onValueChange={(value) => onViewChange(value as EnvView)}
+						value={filter}
+						onValueChange={(value) => setFilter(value as Filter)}
 					>
 						<TabsList>
-							<TabsTrigger value="table">Table</TabsTrigger>
-							<TabsTrigger value="raw">Raw</TabsTrigger>
+							<TabsTrigger value="all">All</TabsTrigger>
+							<TabsTrigger value="service">Service</TabsTrigger>
+							<TabsTrigger value="groups">Groups</TabsTrigger>
 						</TabsList>
 					</Tabs>
+					<Toggle
+						aria-label="Show values"
+						pressed={showValues}
+						onPressedChange={setShowValues}
+					>
+						{showValues ? (
+							<EyeOffIcon className="size-4 text-muted-foreground" />
+						) : (
+							<EyeIcon className="size-4 text-muted-foreground" />
+						)}
+					</Toggle>
 				</div>
-			</div>
+			)}
 
 			{view === "table" && (
 				<div className="rounded-lg border">
