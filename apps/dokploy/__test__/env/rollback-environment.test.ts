@@ -106,3 +106,43 @@ SELF_REFERENCE=\${{NODE_ENV}}
 		]);
 	});
 });
+
+describe("shared env groups in a rollback snapshot", () => {
+	it("applies the group envs captured at deploy time", () => {
+		const snapshot = {
+			...fullContext,
+			sharedEnvs: [
+				"REDIS_URL=redis://old-redis:6379\nFEATURE_FLAG=off",
+				"FEATURE_FLAG=on",
+			],
+		};
+
+		const result = prepareEnvironmentVariables(
+			"PORT=3000",
+			snapshot.environment.project.env,
+			snapshot.environment.env,
+			snapshot.sharedEnvs,
+		);
+
+		expect(result).toEqual([
+			"REDIS_URL=redis://old-redis:6379",
+			"FEATURE_FLAG=on",
+			"PORT=3000",
+		]);
+	});
+
+	it("keeps older snapshots without groups working", () => {
+		const result = prepareEnvironmentVariables(
+			fullContext.env,
+			fullContext.environment.project.env,
+			fullContext.environment.env,
+			undefined,
+		);
+
+		expect(result).toEqual([
+			"NODE_ENV=production",
+			"REDIS_URL=redis://redis.internal:6379",
+			"PORT=3000",
+		]);
+	});
+});
