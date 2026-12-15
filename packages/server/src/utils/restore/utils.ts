@@ -128,11 +128,12 @@ export const getRestoreCommand = ({
 	);
 	const restoreCommand = generateRestoreCommand(type, credentials);
 	// Without pipefail a failed rclone/gunzip is hidden by the client, which
-	// exits 0 after reading an empty stream.
+	// exits 0 after reading an empty stream. Set once, ahead of every branch,
+	// so the inner bash wrapper below inherits it instead of repeating it.
 	let cmd = `set -o pipefail; CONTAINER_ID=$(${containerSearch})`;
 
 	if (type === "mysql" || type === "mariadb") {
-		cmd = `bash -c ${quote([`set -o pipefail; ${cmd} && ${rcloneCommand} | ${stripDatabaseSwitchCommand} | ${restoreCommand}`])}`;
+		cmd = `bash -c ${quote([`${cmd} && ${rcloneCommand} | ${stripDatabaseSwitchCommand} | ${restoreCommand}`])}`;
 	} else if (type !== "mongo") {
 		cmd += ` && ${rcloneCommand} | ${restoreCommand}`;
 	} else {
