@@ -304,7 +304,7 @@ export const DockerLogsId: React.FC<Props> = ({
 	return (
 		<div className={cn("flex flex-col gap-3", fill && "min-h-0 flex-1")}>
 			<div className="flex flex-wrap items-center gap-1.5">
-				<label className="v2-field flex h-9 min-w-36 flex-1 items-center gap-2.5 border px-3">
+				<label className="v2-field flex h-8 min-w-36 flex-1 items-center gap-2.5 border px-3">
 					<Search className="size-3.5 shrink-0 text-v2-faint" />
 					<input
 						type="search"

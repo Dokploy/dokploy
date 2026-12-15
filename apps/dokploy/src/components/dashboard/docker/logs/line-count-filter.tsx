@@ -1,8 +1,7 @@
 import { Command as CommandPrimitive } from "cmdk";
 import debounce from "lodash/debounce";
-import { CheckIcon, Hash } from "lucide-react";
+import { CheckIcon, ChevronDown, Hash } from "lucide-react";
 import React, { useCallback, useRef } from "react";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Popover,
@@ -97,16 +96,13 @@ export function LineCountFilter({
 		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger asChild>
 				<Button
-					variant="outline"
+					variant="ghost"
 					size="sm"
 					title={title}
-					className="h-9 shrink-0 px-2.5 text-xs font-normal"
+					className="h-8 shrink-0 gap-1 px-2 text-xs font-normal text-v2-muted hover:text-v2-text"
 				>
-					<div className="space-x-1 flex">
-						<Badge variant="blank" className="rounded-sm px-1 font-normal">
-							{displayValue}
-						</Badge>
-					</div>
+					{displayValue}
+					<ChevronDown className="size-3 opacity-60" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[200px] p-0" align="start">

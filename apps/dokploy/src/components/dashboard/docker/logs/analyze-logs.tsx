@@ -87,14 +87,14 @@ export function AnalyzeLogs({ logs, context }: Props) {
 		>
 			<PopoverTrigger asChild>
 				<Button
-					variant="outline"
-					size="sm"
-					className="h-9"
+					variant="ghost"
+					size="icon-sm"
+					className="text-v2-muted"
 					disabled={logs.length === 0}
 					title="Analyze logs with AI"
+					aria-label="Analyze logs with AI"
 				>
-					<Bot className="mr-2 size-4" />
-					AI
+					<Bot className="size-3.5" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
