@@ -1,14 +1,11 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import copy from "copy-to-clipboard";
 import debounce from "lodash/debounce";
-import { CheckIcon, ChevronsUpDown, Copy, Lock, RotateCcw } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Lock, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DrawerLogs } from "~/components/shared/drawer-logs";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -166,16 +163,10 @@ export const RestoreVolumeBackups = ({
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle className="flex items-center">
-						<RotateCcw className="mr-2 size-4" />
-						Restore Volume Backup
-					</DialogTitle>
+					<DialogTitle>Restore volume backup</DialogTitle>
 					<DialogDescription>
-						Select a destination and search for volume backup files
+						The volume can't be in use by a running container.
 					</DialogDescription>
-					<AlertBlock>
-						Make sure the volume name is not being used by another container.
-					</AlertBlock>
 				</DialogHeader>
 
 				<Form {...form}>
@@ -204,7 +195,7 @@ export const RestoreVolumeBackups = ({
 														? destinations.find(
 																(d) => d.destinationId === field.value,
 															)?.name
-														: "Select Destination"}
+														: "Select a destination"}
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
@@ -232,7 +223,7 @@ export const RestoreVolumeBackups = ({
 																{destination.name}
 																<CheckIcon
 																	className={cn(
-																		"ml-auto h-4 w-4",
+																		"mt-0.5 h-4 w-4 shrink-0",
 																		destination.destinationId === field.value
 																			? "opacity-100"
 																			: "opacity-0",
@@ -255,23 +246,7 @@ export const RestoreVolumeBackups = ({
 							name="backupFile"
 							render={({ field }) => (
 								<FormItem className="">
-									<FormLabel className="flex items-center">
-										Search Backup Files
-										{field.value && (
-											<Badge variant="outline" className="truncate w-52">
-												{field.value}
-												<Copy
-													className="ml-2 size-4 cursor-pointer"
-													onClick={(e) => {
-														e.stopPropagation();
-														e.preventDefault();
-														copy(field.value);
-														toast.success("Backup file copied to clipboard");
-													}}
-												/>
-											</Badge>
-										)}
-									</FormLabel>
+									<FormLabel>Backup file</FormLabel>
 									<Popover modal>
 										<PopoverTrigger asChild>
 											<FormControl>
@@ -282,14 +257,17 @@ export const RestoreVolumeBackups = ({
 														!field.value && "text-muted-foreground",
 													)}
 												>
-													<span className="truncate text-left flex-1 w-52">
-														{field.value || "Search and select a backup file"}
+													<span className="min-w-0 flex-1 truncate text-left">
+														{field.value || "Search a backup file"}
 													</span>
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
-										<PopoverContent className="p-0" align="start">
+										<PopoverContent
+											className="w-[var(--radix-popover-trigger-width)] p-0"
+											align="start"
+										>
 											<Command>
 												<CommandInput
 													placeholder="Search backup files..."
@@ -298,20 +276,20 @@ export const RestoreVolumeBackups = ({
 													className="h-9"
 												/>
 												{isPending ? (
-													<div className="py-6 text-center text-sm">
-														Loading backup files...
+													<div className="py-6 text-center text-sm text-v2-muted">
+														Loading…
 													</div>
 												) : files.length === 0 && search ? (
-													<div className="py-6 text-center text-sm text-muted-foreground">
-														No backup files found for "{search}"
+													<div className="py-6 text-center text-sm text-v2-muted">
+														No files match "{search}"
 													</div>
 												) : files.length === 0 ? (
-													<div className="py-6 text-center text-sm text-muted-foreground">
-														No backup files available
+													<div className="py-6 text-center text-sm text-v2-muted">
+														No backups in this destination
 													</div>
 												) : (
 													<CommandList className="max-h-64">
-														<CommandGroup className="w-96">
+														<CommandGroup>
 															{files?.map((file) => (
 																<CommandItem
 																	value={file.Path}
@@ -327,11 +305,11 @@ export const RestoreVolumeBackups = ({
 																		}
 																	}}
 																>
-																	<div className="flex w-full flex-col gap-1">
-																		<div className="flex w-full justify-between">
-																			<span className="font-medium">
+																	<div className="flex w-full flex-col gap-0.5">
+																		<div className="flex w-full items-start justify-between gap-2">
+																			<span className="min-w-0 flex-1 break-all">
 																				{file.Path.endsWith(".bin") && (
-																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
+																					<Lock className="mr-1.5 inline size-3.5 text-v2-muted" />
 																				)}
 																				{file.Path}
 																			</span>
@@ -345,19 +323,11 @@ export const RestoreVolumeBackups = ({
 																				)}
 																			/>
 																		</div>
-																		<div className="flex items-center gap-4 text-xs text-muted-foreground">
-																			<span>
-																				Size: {formatBytes(file.Size)}
-																			</span>
-																			{file.IsDir && (
-																				<span className="text-blue-500">
-																					Directory
-																				</span>
-																			)}
-																			{file.Hashes?.MD5 && (
-																				<span>MD5: {file.Hashes.MD5}</span>
-																			)}
-																		</div>
+																		<span className="text-xs text-v2-muted">
+																			{file.IsDir
+																				? "Folder"
+																				: formatBytes(file.Size)}
+																		</span>
 																	</div>
 																</CommandItem>
 															))}
@@ -376,9 +346,9 @@ export const RestoreVolumeBackups = ({
 							name="volumeName"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Volume Name</FormLabel>
+									<FormLabel>Volume name</FormLabel>
 									<FormControl>
-										<Input placeholder="Enter volume name" {...field} />
+										<Input placeholder="my-app-data" {...field} />
 									</FormControl>
 									<FormMessage />
 								</FormItem>
@@ -387,13 +357,17 @@ export const RestoreVolumeBackups = ({
 
 						<DialogFooter>
 							<Button
+								variant="ghost"
+								type="button"
+								onClick={() => setIsOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button
 								isLoading={isDeploying}
 								form="hook-form-restore-backup"
 								type="submit"
-								// disabled={
-								// 	!form.watch("backupFile") ||
-								// 	(backupType === "compose" && !form.watch("databaseType"))
-								// }
+								disabled={!form.watch("backupFile")}
 							>
 								Restore
 							</Button>
@@ -407,7 +381,6 @@ export const RestoreVolumeBackups = ({
 						setIsDrawerOpen(false);
 						setFilteredLogs([]);
 						setIsDeploying(false);
-						// refetch();
 					}}
 					filteredLogs={filteredLogs}
 				/>
