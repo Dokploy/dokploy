@@ -19,6 +19,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Switch } from "~/components/ui/switch";
 import {
 	Table,
 	TableBody,
@@ -111,6 +112,7 @@ const SortableHeader = ({
 export const ShowDockerEvents = ({ serverId }: Props) => {
 	const [minutes, setMinutes] = useState(15);
 	const [search, setSearch] = useState("");
+	const [hideHealthChecks, setHideHealthChecks] = useState(true);
 	const [sorting, setSorting] = useState<SortingState>([
 		{ id: "time", desc: true },
 	]);
@@ -135,9 +137,12 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 	);
 
 	const filteredEvents = useMemo(() => {
-		if (!search.trim()) return events;
+		const visible = hideHealthChecks
+			? events.filter((event) => !event.Action?.startsWith("exec_"))
+			: events;
+		if (!search.trim()) return visible;
 		const query = search.toLowerCase();
-		return events.filter((event) => {
+		return visible.filter((event) => {
 			return (
 				event.Type?.toLowerCase().includes(query) ||
 				event.Action?.toLowerCase().includes(query) ||
@@ -145,7 +150,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 				event.Actor?.ID?.toLowerCase().includes(query)
 			);
 		});
-	}, [events, search]);
+	}, [events, search, hideHealthChecks]);
 
 	const columns = useMemo<ColumnDef<EventRow>[]>(
 		() => [
@@ -162,32 +167,28 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 				),
 			},
 			{
-				id: "type",
-				accessorFn: (event) => event.Type ?? "",
-				header: ({ column }) => <SortableHeader column={column} title="Type" />,
-				cell: ({ row }) => (
-					<span className="text-xs text-v2-muted">
-						{row.original.Type ?? "unknown"}
-					</span>
-				),
-			},
-			{
 				id: "action",
 				accessorFn: (event) => event.Action ?? "",
 				header: ({ column }) => (
-					<SortableHeader column={column} title="Action" />
+					<SortableHeader column={column} title="Event" />
 				),
 				cell: ({ row }) => (
-					<span
-						className={cn(
-							"text-xs",
-							getActionVariant(row.original.Action) === "red"
-								? "text-red-500"
-								: "text-v2-text",
-						)}
-					>
-						{row.original.Action ?? "-"}
-					</span>
+					<div className="flex max-w-[420px] items-baseline gap-2 text-xs">
+						<span className="shrink-0 text-v2-muted">
+							{row.original.Type ?? "unknown"}
+						</span>
+						<span
+							className={cn(
+								"truncate",
+								getActionVariant(row.original.Action) === "red"
+									? "text-red-500"
+									: "text-v2-text",
+							)}
+							title={row.original.Action}
+						>
+							{row.original.Action ?? "-"}
+						</span>
+					</div>
 				),
 			},
 			{
@@ -200,29 +201,10 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 					const resource = getResource(row.original);
 					return (
 						<div
-							className="max-w-[220px] truncate font-mono text-xs"
-							title={resource}
+							className="max-w-[320px] truncate text-xs text-v2-muted"
+							title={getAttributesText(row.original) || resource}
 						>
 							{resource}
-						</div>
-					);
-				},
-			},
-			{
-				id: "attributes",
-				accessorFn: (event) => getAttributesText(event),
-				header: () => (
-					<span className="text-xs font-normal text-v2-muted">Attributes</span>
-				),
-				enableSorting: false,
-				cell: ({ row }) => {
-					const attributesText = getAttributesText(row.original);
-					return (
-						<div
-							className="max-w-[360px] truncate text-xs text-muted-foreground"
-							title={attributesText}
-						>
-							{attributesText}
 						</div>
 					);
 				},
@@ -260,11 +242,21 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						}}
 					/>
 				</div>
+				<div className="ml-auto flex items-center gap-2">
+					<Switch
+						id="hide-health-checks"
+						checked={hideHealthChecks}
+						onCheckedChange={setHideHealthChecks}
+					/>
+					<label htmlFor="hide-health-checks" className="text-xs text-v2-muted">
+						Hide health checks
+					</label>
+				</div>
 				<Select
 					value={String(minutes)}
 					onValueChange={(value) => setMinutes(Number(value))}
 				>
-					<SelectTrigger className="ml-auto w-[160px]">
+					<SelectTrigger className="w-[160px]">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -335,7 +327,9 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 									colSpan={columns.length}
 									className="h-24 text-center text-muted-foreground"
 								>
-									No events found in the selected time range.
+									{hideHealthChecks && events.length > 0
+										? "Only health checks in this range."
+										: "No events in this range."}
 								</TableCell>
 							</TableRow>
 						)}
@@ -344,38 +338,14 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 			</div>
 			{table.getPageCount() > 1 && (
 				<div className="flex items-center justify-end gap-4">
-					<span className="text-sm text-muted-foreground">
+					<span className="text-xs text-v2-muted">
 						Page {table.getState().pagination.pageIndex + 1} of{" "}
 						{table.getPageCount()}
 					</span>
-					<div className="flex items-center gap-2">
-						<span className="text-sm text-muted-foreground">Go to</span>
-						<Input
-							type="number"
-							min={1}
-							max={table.getPageCount()}
-							defaultValue={table.getState().pagination.pageIndex + 1}
-							key={table.getState().pagination.pageIndex}
-							onKeyDown={(e) => {
-								if (e.key !== "Enter") return;
-								const value = Number((e.target as HTMLInputElement).value);
-								if (!Number.isFinite(value)) return;
-								const page = Math.min(Math.max(value, 1), table.getPageCount());
-								table.setPageIndex(page - 1);
-							}}
-							onBlur={(e) => {
-								const value = Number(e.target.value);
-								if (!Number.isFinite(value)) return;
-								const page = Math.min(Math.max(value, 1), table.getPageCount());
-								table.setPageIndex(page - 1);
-							}}
-							className="w-16 h-8"
-						/>
-					</div>
 					<div className="flex gap-2">
 						<Button
 							variant="outline"
-							size="sm"
+							size="xs"
 							onClick={() => table.previousPage()}
 							disabled={!table.getCanPreviousPage()}
 						>
@@ -383,7 +353,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						</Button>
 						<Button
 							variant="outline"
-							size="sm"
+							size="xs"
 							onClick={() => table.nextPage()}
 							disabled={!table.getCanNextPage()}
 						>
