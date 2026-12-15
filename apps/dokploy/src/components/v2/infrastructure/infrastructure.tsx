@@ -40,6 +40,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	const { data: servers, isPending } = api.server.withSSHKey.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: auth } = api.user.get.useQuery();
 	const contentRef = useSoloCard();
 
 	if (isPending) {
@@ -124,7 +125,10 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 		{
 			id: "schedules",
 			label: "Schedules",
-			visible: !!permissions?.schedule.read,
+			// Host-level schedules are owner/admin only on the server (schedule.list).
+			visible:
+				!!permissions?.schedule.read &&
+				(auth?.role === "owner" || auth?.role === "admin"),
 		},
 		{
 			id: "requests",

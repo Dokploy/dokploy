@@ -23,6 +23,10 @@ export const ProjectPage = () => {
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
 	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("canvas");
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canReadVariables =
+		!!permissions?.projectEnvVars.read ||
+		!!permissions?.environmentEnvVars.read;
 	const { data: project } = api.project.one.useQuery({ projectId });
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
@@ -48,21 +52,23 @@ export const ProjectPage = () => {
 
 	const tabs = (
 		<div role="tablist" aria-label="Project views" className="flex">
-			{VIEWS.map((v) => (
-				<button
-					key={v.id}
-					type="button"
-					role="tab"
-					aria-selected={v.id === view}
-					onClick={() => setView(v.id)}
-					className={cn(
-						"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
-						"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
-					)}
-				>
-					{v.label}
-				</button>
-			))}
+			{VIEWS.filter((v) => v.id !== "variables" || canReadVariables).map(
+				(v) => (
+					<button
+						key={v.id}
+						type="button"
+						role="tab"
+						aria-selected={v.id === view}
+						onClick={() => setView(v.id)}
+						className={cn(
+							"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
+							"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
+						)}
+					>
+						{v.label}
+					</button>
+				),
+			)}
 		</div>
 	);
 

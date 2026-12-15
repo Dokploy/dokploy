@@ -23,6 +23,15 @@ export const ProjectActions = ({ project, hasServices }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
 
+	if (
+		!permissions?.projectEnvVars.read &&
+		!permissions?.project.create &&
+		!permissions?.project.delete &&
+		!canTransfer
+	) {
+		return null;
+	}
+
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
@@ -38,7 +47,9 @@ export const ProjectActions = ({ project, hasServices }: Props) => {
 			<DropdownMenuContent align="end" className="w-52">
 				<DropdownMenuLabel className="v2-label">Actions</DropdownMenuLabel>
 				<ProjectEnvironment projectId={project.projectId} />
-				<HandleProject projectId={project.projectId} />
+				{permissions?.project.create && (
+					<HandleProject projectId={project.projectId} />
+				)}
 				{canTransfer && (
 					<ExportProject
 						projectId={project.projectId}

@@ -45,19 +45,20 @@ export const DockerTerminalModal = ({
 	appType,
 	serviceId,
 }: Props) => {
-	const { data, isPending } = api.docker.getContainersByAppNameMatch.useQuery(
-		{
-			appName,
-			appType,
-			serverId,
-		},
-		{
-			enabled: !!appName,
-		},
-	);
-
 	const [containerId, setContainerId] = useState<string | undefined>();
 	const [mainDialogOpen, setMainDialogOpen] = useState(false);
+	const { data, isPending, isFetching } =
+		api.docker.getContainersByAppNameMatch.useQuery(
+			{
+				appName,
+				appType,
+				serverId,
+			},
+			{
+				enabled: !!appName && mainDialogOpen,
+				staleTime: 0,
+			},
+		);
 	const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
 	const handleMainDialogOpenChange = (open: boolean) => {
@@ -128,7 +129,9 @@ export const DockerTerminalModal = ({
 					<Terminal
 						serverId={serverId || ""}
 						id="terminal"
-						containerId={containerId || "select-a-container"}
+						containerId={
+							isFetching ? undefined : containerId || "select-a-container"
+						}
 						serviceId={serviceId}
 					/>
 				</Suspense>

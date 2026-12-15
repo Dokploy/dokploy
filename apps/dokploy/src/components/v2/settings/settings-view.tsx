@@ -67,7 +67,7 @@ export function SettingsView({
 				</span>
 			</div>
 
-			<div className="flex flex-1 flex-wrap">
+			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
 				<SettingsNav sections={sections} activeKey={current.key} />
 				<div
 					key={current.key}

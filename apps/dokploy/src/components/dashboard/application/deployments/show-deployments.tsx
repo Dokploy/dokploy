@@ -167,7 +167,7 @@ export const ShowDeployments = ({
 		const title = deployment.title?.trim() || "Deployment";
 		const duration = durationOf(deployment);
 		const canDelete =
-			canDeploy &&
+			canCancel &&
 			(deployment.status === "done" || deployment.status === "error");
 		const canRollback =
 			canDeploy &&
@@ -175,7 +175,7 @@ export const ShowDeployments = ({
 			deployment.status === "done" &&
 			type === "application";
 		const canKill =
-			canDeploy && !!deployment.pid && deployment.status === "running";
+			canCancel && !!deployment.pid && deployment.status === "running";
 
 		return (
 			<div

@@ -155,8 +155,10 @@ export const SearchCommand = () => {
 									}
 								>
 									<Icon className="size-4 shrink-0 text-v2-muted" />
-									<span className="truncate">{service.name}</span>
-									<span className="truncate text-xs text-v2-muted">
+									<span className="max-w-[65%] shrink-0 truncate">
+										{service.name}
+									</span>
+									<span className="min-w-0 truncate text-xs text-v2-muted">
 										{project.name} / {service.environmentName}
 									</span>
 									{service.status && (
