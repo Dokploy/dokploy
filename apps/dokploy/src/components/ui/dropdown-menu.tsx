@@ -1,7 +1,10 @@
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import * as React from "react";
-import { markNestedPopupClosed } from "~/components/ui/nested-popup-context";
+import {
+	markNestedPopupClosed,
+	onDialogClosed,
+} from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
 function DropdownMenu({
@@ -15,6 +18,16 @@ function DropdownMenu({
 	);
 	const isControlled = open !== undefined;
 	const isOpen = isControlled ? open : uncontrolledOpen;
+	const onOpenChangeRef = React.useRef(onOpenChange);
+	onOpenChangeRef.current = onOpenChange;
+
+	React.useEffect(() => {
+		if (!isOpen) return;
+		return onDialogClosed(() => {
+			if (!isControlled) setUncontrolledOpen(false);
+			onOpenChangeRef.current?.(false);
+		});
+	}, [isOpen, isControlled]);
 
 	return (
 		<DropdownMenuPrimitive.Root

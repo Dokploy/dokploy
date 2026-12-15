@@ -1,14 +1,38 @@
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 import { Button } from "~/components/ui/button";
-import { wasNestedPopupJustClosed } from "~/components/ui/nested-popup-context";
+import {
+	notifyDialogClosed,
+	wasNestedPopupJustClosed,
+} from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
+function useNotifyOnClose(open: boolean | undefined) {
+	const wasOpen = React.useRef(open);
+	React.useEffect(() => {
+		if (wasOpen.current && open === false) notifyDialogClosed();
+		wasOpen.current = open;
+	}, [open]);
+}
+
 function Dialog({
+	open,
+	onOpenChange,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+	useNotifyOnClose(open);
+	return (
+		<DialogPrimitive.Root
+			data-slot="dialog"
+			open={open}
+			onOpenChange={(next) => {
+				onOpenChange?.(next);
+				if (!next && open === undefined) notifyDialogClosed();
+			}}
+			{...props}
+		/>
+	);
 }
 
 function DialogTrigger({
@@ -175,4 +199,5 @@ export {
 	DialogPortal,
 	DialogTitle,
 	DialogTrigger,
+	useNotifyOnClose,
 };
