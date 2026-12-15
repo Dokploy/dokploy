@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Infrastructure } from "~/components/v2/infrastructure/infrastructure";
 import {
 	INFRA_SECTIONS,
 	type InfraSection,
-	Infrastructure,
-} from "~/components/v2/infrastructure/infrastructure";
+} from "~/components/v2/infrastructure/sections";
 
 export const Route = createFileRoute("/_v2/infrastructure/{-$serverId}")({
 	validateSearch: (
