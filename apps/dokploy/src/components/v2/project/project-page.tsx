@@ -39,6 +39,26 @@ export const ProjectPage = () => {
 	const services = getEnvironmentServices(environment);
 	const selected = services.find((s) => s.id === search.service);
 
+	const tabs = (
+		<div role="tablist" aria-label="Project views" className="flex">
+			{VIEWS.map((v) => (
+				<button
+					key={v.id}
+					type="button"
+					role="tab"
+					aria-selected={v.id === view}
+					onClick={() => setView(v.id)}
+					className={cn(
+						"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
+						"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
+					)}
+				>
+					{v.label}
+				</button>
+			))}
+		</div>
+	);
+
 	return (
 		<div className="flex h-[calc(100dvh-57px)] flex-col">
 			<HeaderSlot>
@@ -47,11 +67,14 @@ export const ProjectPage = () => {
 				</span>
 				<Link
 					to="/projects"
-					className="max-w-40 truncate text-sm font-semibold hover:text-v2-muted"
+					className="max-w-40 truncate text-sm font-semibold hover:text-v2-muted max-sm:hidden"
 				>
 					{project?.name}
 				</Link>
-				<span aria-hidden className="text-lg text-v2-border-strong">
+				<span
+					aria-hidden
+					className="text-lg text-v2-border-strong max-sm:hidden"
+				>
 					/
 				</span>
 				{environments && (
@@ -62,28 +85,11 @@ export const ProjectPage = () => {
 						onSelect={(id) => navigate({ search: { environmentId: id } })}
 					/>
 				)}
-				<div
-					role="tablist"
-					aria-label="Project views"
-					className="ml-4 flex self-stretch max-lg:hidden"
-				>
-					{VIEWS.map((v) => (
-						<button
-							key={v.id}
-							type="button"
-							role="tab"
-							aria-selected={v.id === view}
-							onClick={() => setView(v.id)}
-							className={cn(
-								"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
-								"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
-							)}
-						>
-							{v.label}
-						</button>
-					))}
-				</div>
+				<div className="ml-4 flex self-stretch max-lg:hidden">{tabs}</div>
 			</HeaderSlot>
+			<div className="flex h-10 flex-none border-b border-v2-line px-2 lg:hidden">
+				{tabs}
+			</div>
 			{view === "canvas" && environmentId && (
 				<div className="relative flex min-h-0 flex-1 overflow-hidden">
 					<Canvas

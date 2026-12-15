@@ -113,10 +113,9 @@ export const ShowRequests = () => {
 	return (
 		<div className="flex w-full flex-col gap-4">
 			{shouldShowWarning && (
-				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-v2-muted">
-					Reload Traefik with the{" "}
-					<span className="font-medium text-v2-text">Traefik</span> button above
-					to start collecting requests.
+				<p className="text-xs text-amber-500">
+					No requests yet. Reload Traefik with the Traefik button above to start
+					collecting them.
 				</p>
 			)}
 			<div className="flex flex-wrap items-center gap-2">

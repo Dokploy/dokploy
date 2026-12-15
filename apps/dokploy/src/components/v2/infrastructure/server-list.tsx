@@ -68,10 +68,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 						)}
 					>
 						<span className="flex w-full items-center gap-2">
-							<span
-								aria-hidden
-								className="size-2 flex-none rounded-full bg-v2-ok"
-							/>
+							<ConnectionDot serverId={item.serverId} />
 							<span className="truncate text-sm font-semibold">
 								{item.name}
 							</span>
@@ -89,5 +86,29 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 				);
 			})}
 		</nav>
+	);
+};
+
+const ConnectionDot = ({ serverId }: { serverId?: string }) => {
+	const { isSuccess, isError } = api.server.checkConnection.useQuery(
+		{ serverId: serverId ?? "" },
+		{
+			enabled: !!serverId,
+			retry: false,
+			staleTime: 60_000,
+			refetchOnWindowFocus: false,
+		},
+	);
+	const ok = !serverId || isSuccess;
+	return (
+		<span
+			role="img"
+			aria-label={ok ? "Reachable" : isError ? "Unreachable" : "Checking"}
+			title={ok ? "Reachable" : isError ? "Unreachable" : "Checking"}
+			className={cn(
+				"size-2 flex-none rounded-full",
+				ok ? "bg-v2-ok" : isError ? "bg-v2-err" : "bg-v2-faint",
+			)}
+		/>
 	);
 };

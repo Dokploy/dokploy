@@ -37,7 +37,7 @@ export const RequestDistributionChart = ({
 				: undefined,
 		},
 		{
-			refetchInterval: 1333,
+			refetchInterval: 5000,
 		},
 	);
 

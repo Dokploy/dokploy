@@ -47,6 +47,7 @@ export const Canvas = ({
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
+	const [panning, setPanning] = useState(false);
 
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
@@ -79,6 +80,36 @@ export const Canvas = ({
 		viewport.addEventListener("wheel", onWheel, { passive: false });
 		return () => viewport.removeEventListener("wheel", onWheel);
 	}, [services.length]);
+
+	useEffect(() => {
+		const viewport = viewportRef.current;
+		const node = viewport?.querySelector(`[data-node-id="${selectedId}"]`);
+		if (!viewport || !node || window.innerWidth < 768) return;
+		const rect = viewport.getBoundingClientRect();
+		const box = node.getBoundingClientRect();
+		// Mirrors the drawer width in service-panel.tsx: clamp(680px, 66vw, 1120px).
+		const drawer = Math.min(1120, Math.max(680, window.innerWidth * 0.66));
+		const visibleRight = rect.right - drawer;
+		const margin = 32;
+		if (box.left >= rect.left + margin && box.right <= visibleRight - margin) {
+			return;
+		}
+		const target = rect.left + (visibleRight - rect.left - box.width) / 2;
+		const dx = Math.max(target, rect.left + margin) - box.left;
+		const dy =
+			box.top < rect.top + margin
+				? rect.top + margin - box.top
+				: box.bottom > rect.bottom - margin
+					? rect.bottom - margin - box.bottom
+					: 0;
+		setPanning(true);
+		setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+		const timer = setTimeout(() => setPanning(false), 300);
+		return () => {
+			clearTimeout(timer);
+			setPanning(false);
+		};
+	}, [selectedId]);
 
 	const positionOf = (id: string, index: number) =>
 		positions[id] ?? gridPosition(index);
@@ -158,6 +189,9 @@ export const Canvas = ({
 						style={{
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
+							transition: panning
+								? "background-position 300ms ease"
+								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
 						onKeyDown={(e) =>
@@ -170,6 +204,7 @@ export const Canvas = ({
 							className="pointer-events-none absolute top-0 left-0 origin-top-left"
 							style={{
 								transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
+								transition: panning ? "transform 300ms ease" : undefined,
 							}}
 						>
 							{services.map((service, index) => {
@@ -177,6 +212,7 @@ export const Canvas = ({
 								return (
 									<div
 										key={service.id}
+										data-node-id={service.id}
 										className="pointer-events-auto absolute cursor-default"
 										style={{ left: position.x, top: position.y }}
 										onPointerDown={(e) => {

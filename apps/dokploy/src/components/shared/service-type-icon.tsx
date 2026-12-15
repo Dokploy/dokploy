@@ -24,7 +24,7 @@ export const SERVICE_TYPE_OPTIONS: {
 	{ value: "mysql", label: "MySQL", icon: MysqlIcon },
 	{ value: "redis", label: "Redis", icon: RedisIcon },
 	{ value: "compose", label: "Compose", icon: Boxes },
-	{ value: "libsql", label: "Libsql", icon: LibsqlIcon },
+	{ value: "libsql", label: "libSQL", icon: LibsqlIcon },
 ];
 
 interface Props {
