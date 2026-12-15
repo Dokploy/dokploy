@@ -1,6 +1,8 @@
 import {
-	INVALID_HOSTNAME_MESSAGE,
-	VALID_HOSTNAME_REGEX,
+	INVALID_DOMAIN_HOSTNAME_MESSAGE,
+	isWildcardHostname,
+	VALID_DOMAIN_HOSTNAME_REGEX,
+	WILDCARD_CERTIFICATE_MESSAGE,
 } from "@dokploy/server/utils/hostname-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
@@ -60,8 +62,8 @@ export const domain = z
 				message: "Domain name cannot have leading or trailing spaces",
 			})
 			.transform((val) => val.trim())
-			.refine((val) => VALID_HOSTNAME_REGEX.test(val), {
-				message: INVALID_HOSTNAME_MESSAGE,
+			.refine((val) => VALID_DOMAIN_HOSTNAME_REGEX.test(val), {
+				message: INVALID_DOMAIN_HOSTNAME_MESSAGE,
 			}),
 		path: z.string().min(1).optional(),
 		internalPath: z.string().optional(),
@@ -94,6 +96,20 @@ export const domain = z
 				code: z.ZodIssueCode.custom,
 				path: ["customCertResolver"],
 				message: "Required",
+			});
+		}
+
+		// A wildcard certificate is only issued through a DNS-01 challenge, which
+		// the built-in Let's Encrypt resolver does not use.
+		if (
+			isWildcardHostname(input.host) &&
+			input.https &&
+			input.certificateType === "letsencrypt"
+		) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["certificateType"],
+				message: WILDCARD_CERTIFICATE_MESSAGE,
 			});
 		}
 

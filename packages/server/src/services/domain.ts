@@ -5,6 +5,7 @@ import { promisify } from "node:util";
 import { db } from "@dokploy/server/db";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { generateRandomDomain } from "@dokploy/server/templates";
+import { isWildcardHostname } from "@dokploy/server/utils/hostname-validation";
 import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { manageDomain } from "@dokploy/server/utils/traefik/domain";
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
@@ -187,6 +188,15 @@ export const validateDomain = async (
 	cdnProvider?: string;
 	ipMismatch?: boolean;
 }> => {
+	// A wildcard host has no record of its own to resolve; the record that has to
+	// exist is "*.example.com", so report that instead of a lookup failure.
+	if (isWildcardHostname(domain.trim())) {
+		return {
+			isValid: true,
+			error: `This is a wildcard host, so it cannot be looked up directly. Make sure a wildcard DNS record (${domain.trim()}) points at the server.`,
+		};
+	}
+
 	try {
 		// Remove protocol and path if present
 		const cleanDomain = domain.replace(/^https?:\/\//, "").split("/")[0];
