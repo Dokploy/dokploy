@@ -211,7 +211,9 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 			{
 				id: "attributes",
 				accessorFn: (event) => getAttributesText(event),
-				header: "Attributes",
+				header: () => (
+					<span className="text-xs font-normal text-v2-muted">Attributes</span>
+				),
 				enableSorting: false,
 				cell: ({ row }) => {
 					const attributesText = getAttributesText(row.original);
@@ -248,20 +250,21 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 		<div className="flex w-full flex-col gap-3">
 			{error && <p className="text-sm text-destructive">{error.message}</p>}
 			<div className="flex flex-wrap items-center gap-2">
-				<Input
-					placeholder="Filter by type, action or name"
-					value={search}
-					onChange={(e) => {
-						setSearch(e.target.value);
-						setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-					}}
-					className="max-w-xs"
-				/>
+				<div className="w-full max-w-xs">
+					<Input
+						placeholder="Filter by type, action or name"
+						value={search}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+						}}
+					/>
+				</div>
 				<Select
 					value={String(minutes)}
 					onValueChange={(value) => setMinutes(Number(value))}
 				>
-					<SelectTrigger className="w-[160px]">
+					<SelectTrigger className="ml-auto w-[160px]">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
@@ -275,7 +278,6 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 				<Button
 					variant="outline"
 					size="icon"
-					className="ml-auto"
 					aria-label="Refresh"
 					onClick={() => refetch()}
 					disabled={isRefetching}
