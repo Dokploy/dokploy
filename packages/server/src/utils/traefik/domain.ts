@@ -17,8 +17,10 @@ import {
 	removeForwardAuthMiddleware,
 } from "./forward-auth";
 import {
+	buildMaintenanceMiddleware,
 	buildMaintenanceService,
-	maintenancePageUrl,
+	maintenanceMiddlewareName,
+	maintenancePanelUrl,
 	maintenanceServiceName,
 } from "./maintenance";
 import { createPathMiddlewares, removePathMiddlewares } from "./middleware";
@@ -82,17 +84,26 @@ const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 
 	// Maintenance mode swaps the router's backend to the panel's 503 page.
 	// The application service stays defined so traffic resumes the moment the
-	// flag is turned off, and the maintenance service is dropped when it is.
+	// flag is turned off, and the maintenance service and its path-rewriting
+	// middleware are dropped when it is.
 	const maintenanceService = maintenanceServiceName(
+		appName,
+		domain.uniqueConfigKey,
+	);
+	const maintenanceMiddleware = maintenanceMiddlewareName(
 		appName,
 		domain.uniqueConfigKey,
 	);
 	if (domain.maintenanceEnabled) {
 		config.http.services[maintenanceService] = buildMaintenanceService(
-			await maintenancePageUrl(),
+			await maintenancePanelUrl(),
 		);
+		config.http.middlewares = config.http.middlewares || {};
+		config.http.middlewares[maintenanceMiddleware] =
+			buildMaintenanceMiddleware();
 	} else {
 		delete config.http.services[maintenanceService];
+		delete config.http.middlewares?.[maintenanceMiddleware];
 	}
 
 	await createPathMiddlewares(app, domain);
@@ -135,6 +146,10 @@ const deleteDomain = async (
 	const maintenanceKey = maintenanceServiceName(appName, uniqueKey);
 	if (config.http?.services?.[maintenanceKey]) {
 		delete config.http.services[maintenanceKey];
+	}
+	const maintenanceMiddleware = maintenanceMiddlewareName(appName, uniqueKey);
+	if (config.http?.middlewares?.[maintenanceMiddleware]) {
+		delete config.http.middlewares[maintenanceMiddleware];
 	}
 
 	await removePathMiddlewares(application, uniqueKey);
@@ -206,6 +221,31 @@ export const createRouterConfig = async (
 	// run on the websecure router where the request actually lands.
 	if (isRedirectRouter) {
 		routerConfig.middlewares?.push("redirect-to-https");
+	} else if (domain.maintenanceEnabled) {
+		// Traefik ignores the path of a server URL, so the maintenance page is
+		// reached by rewriting whatever path the visitor asked for. The
+		// application's own path rewrites and redirects are not attached: they
+		// would rewrite the maintenance path or send the visitor away from it.
+		routerConfig.middlewares?.push(
+			maintenanceMiddlewareName(appName, uniqueConfigKey),
+		);
+
+		// security
+		if (security.length > 0) {
+			let middlewareName = `auth-${appName}`;
+			if (domain.domainType === "preview") {
+				middlewareName = `auth-${appName.replace(
+					/^preview-(.+)-[^-]+$/,
+					"$1",
+				)}`;
+			}
+			routerConfig.middlewares?.push(middlewareName);
+		}
+
+		// custom middlewares from domain
+		if (domain.middlewares && domain.middlewares.length > 0) {
+			routerConfig.middlewares?.push(...domain.middlewares);
+		}
 	} else {
 		// Add path rewriting middleware if needed
 		// stripPrefix must come before addPrefix so Traefik strips the
