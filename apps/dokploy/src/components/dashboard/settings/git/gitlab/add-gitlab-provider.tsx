@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -202,9 +203,11 @@ export const AddGitlabProviderForm = ({ onClose }: { onClose: () => void }) => {
 
 				<DialogFooter>
 					<Button variant="ghost" type="button" onClick={onClose}>
+						<X />
 						Cancel
 					</Button>
 					<Button type="submit" isLoading={form.formState.isSubmitting}>
+						<Plus />
 						Add GitLab
 					</Button>
 				</DialogFooter>

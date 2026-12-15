@@ -225,6 +225,7 @@ export const ResourceActions = ({
 								disabled={!assignee}
 								onClick={onReassign}
 							>
+								<UserRoundPen />
 								Reassign
 							</Button>
 						</DialogFooter>

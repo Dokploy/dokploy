@@ -266,6 +266,7 @@ export const UpdateServer = ({
 				<div className="flex items-center justify-end mt-4">
 					<div className="flex items-center gap-2">
 						<Button variant="outline" onClick={() => onOpenChange?.(false)}>
+							<X />
 							Cancel
 						</Button>
 						{isUpdateAvailable ? (

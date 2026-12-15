@@ -1,9 +1,12 @@
 import {
+	ArrowRight,
 	ArrowRightIcon,
 	ArrowUpRightIcon,
 	BoxIcon,
 	GitBranchIcon,
 	Loader2,
+	MousePointerClick,
+	Rocket,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -308,6 +311,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 					}}
 				>
 					Go to my project
+					<ArrowRight />
 				</Button>
 			</section>
 		);
@@ -362,6 +366,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 						disabled={!serverId || !template}
 						onClick={handleDeploy}
 					>
+						{template ? <Rocket /> : <MousePointerClick />}
 						{template ? `Deploy ${template.name}` : "Pick a template"}
 					</Button>
 				)}

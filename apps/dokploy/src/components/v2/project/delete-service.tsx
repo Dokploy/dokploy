@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import { Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -121,6 +122,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 				</form>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => onOpenChange(false)}>
+						<X />
 						Cancel
 					</Button>
 					<Button
@@ -130,6 +132,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 						isLoading={mutation.isPending}
 						disabled={confirmName !== service.name}
 					>
+						<Trash2 />
 						Delete service
 					</Button>
 				</DialogFooter>

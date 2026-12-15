@@ -1,6 +1,13 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import debounce from "lodash/debounce";
-import { CheckIcon, ChevronsUpDown, Lock, RotateCcw } from "lucide-react";
+import {
+	ArchiveRestore,
+	CheckIcon,
+	ChevronsUpDown,
+	Lock,
+	RotateCcw,
+	X,
+} from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -372,6 +379,7 @@ export const RestoreVolumeBackups = ({
 								type="button"
 								onClick={() => setIsOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button
@@ -380,6 +388,7 @@ export const RestoreVolumeBackups = ({
 								type="submit"
 								disabled={!form.watch("backupFile")}
 							>
+								<ArchiveRestore />
 								Restore
 							</Button>
 						</DialogFooter>

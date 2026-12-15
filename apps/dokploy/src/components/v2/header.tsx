@@ -1,6 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronsUpDown, Menu, Search, X } from "lucide-react";
+import {
+	Check,
+	ChevronsUpDown,
+	LogOut,
+	Menu,
+	Palette,
+	Plus,
+	Search,
+	Server,
+	Settings,
+	User,
+	X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AddOrganization } from "~/components/dashboard/organization/handle-organization";
@@ -124,6 +136,7 @@ export const Header = () => {
 								className="h-9 px-2.5 text-muted-foreground"
 								onSelect={() => setOrgDialog("edit")}
 							>
+								<Settings className="text-muted-foreground" />
 								Organization settings
 							</DropdownMenuItem>
 						)}
@@ -132,6 +145,7 @@ export const Header = () => {
 								className="h-9 px-2.5 text-muted-foreground"
 								onSelect={() => setOrgDialog("create")}
 							>
+								<Plus className="text-muted-foreground" />
 								New organization
 							</DropdownMenuItem>
 						)}
@@ -219,20 +233,30 @@ export const Header = () => {
 						<DropdownMenuSeparator />
 						<DropdownMenuItem asChild className="h-8">
 							<Link to="/settings/$section" params={{ section: "profile" }}>
+								<User className="text-muted-foreground" />
 								Profile
 							</Link>
 						</DropdownMenuItem>
 						{canSeeInfrastructure && (
 							<DropdownMenuItem asChild className="h-8">
-								<Link to="/infrastructure">Infrastructure</Link>
+								<Link to="/infrastructure">
+									<Server className="text-muted-foreground" />
+									Infrastructure
+								</Link>
 							</DropdownMenuItem>
 						)}
 						<DropdownMenuItem asChild className="h-8">
-							<Link to="/settings">Settings</Link>
+							<Link to="/settings">
+								<Settings className="text-muted-foreground" />
+								Settings
+							</Link>
 						</DropdownMenuItem>
 						<DropdownMenuSeparator />
 						<div className="flex h-8 items-center justify-between px-1.5 text-sm">
-							Theme
+							<span className="flex items-center gap-1.5">
+								<Palette className="size-4 text-muted-foreground" />
+								Theme
+							</span>
 							<ThemeSwitcher />
 						</div>
 						<DropdownMenuSeparator />
@@ -245,6 +269,7 @@ export const Header = () => {
 								await navigate({ to: "/" });
 							}}
 						>
+							<LogOut className="text-muted-foreground" />
 							Log out
 						</DropdownMenuItem>
 					</DropdownMenuContent>

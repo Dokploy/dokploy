@@ -109,6 +109,7 @@ export function SignInWithSSO({
 					className="w-full"
 					isLoading={form.formState.isSubmitting}
 				>
+					<LogIn />
 					Continue with SSO
 				</Button>
 				{!enforce && (

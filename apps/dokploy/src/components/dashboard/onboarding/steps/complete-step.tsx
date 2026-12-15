@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { BookIcon } from "lucide-react";
+import { ArrowRight, BookIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { ScreenHeading } from "../cloud/screen-heading";
@@ -37,6 +37,7 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 			<div className="flex flex-wrap items-center gap-2">
 				<Button isLoading={isFinishing} onClick={handleFinish}>
 					Go to my project
+					<ArrowRight />
 				</Button>
 				<Button variant="ghost" asChild>
 					<a

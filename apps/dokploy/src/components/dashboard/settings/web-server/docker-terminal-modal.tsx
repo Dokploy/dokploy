@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import type React from "react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge } from "~/components/ui/badge";
@@ -145,9 +145,13 @@ export const DockerTerminalModal = ({
 						</DialogHeader>
 						<DialogFooter>
 							<Button variant="outline" onClick={handleCancel}>
+								<X />
 								Cancel
 							</Button>
-							<Button onClick={handleConfirm}>Close</Button>
+							<Button onClick={handleConfirm}>
+								<X />
+								Close
+							</Button>
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>

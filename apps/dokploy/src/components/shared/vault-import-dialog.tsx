@@ -1,4 +1,4 @@
-import { DownloadIcon, Loader2 } from "lucide-react";
+import { DownloadIcon, Import, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -305,6 +305,7 @@ export const VaultImportDialog = ({
 						onClick={handleImport}
 						disabled={selected.size === 0}
 					>
+						<Import />
 						Import {selected.size > 0 ? selected.size : ""} secret
 						{selected.size === 1 ? "" : "s"}
 					</Button>

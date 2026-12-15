@@ -8,9 +8,12 @@ import {
 	CreditCard,
 	FileText,
 	Loader2,
+	Mail,
 	MinusIcon,
 	PlusIcon,
+	Save,
 	Server,
+	Settings,
 	ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -195,6 +198,7 @@ export const ShowBilling = () => {
 										window.open(session.url);
 									}}
 								>
+									<Settings />
 									Manage Subscription
 								</Button>
 							</div>
@@ -222,6 +226,7 @@ export const ShowBilling = () => {
 									window.open(session.url);
 								}}
 							>
+								<Save />
 								Update payment method
 							</Button>
 						</div>
@@ -325,6 +330,7 @@ export const ShowBilling = () => {
 										window.open(session.url);
 									}}
 								>
+									<Settings />
 									Manage Subscription
 								</Button>
 							)}
@@ -860,6 +866,7 @@ export const ShowBilling = () => {
 												}
 												disabled={hobbyServerQuantity < 1}
 											>
+												<CreditCard />
 												Get Started
 											</Button>
 										)}
@@ -988,6 +995,7 @@ export const ShowBilling = () => {
 													startupServerQuantity < STARTUP_SERVERS_INCLUDED
 												}
 											>
+												<CreditCard />
 												Get Started
 											</Button>
 										)}
@@ -1036,6 +1044,7 @@ export const ShowBilling = () => {
 										target="_blank"
 										rel="noopener noreferrer"
 									>
+										<Mail />
 										Contact Sales
 									</a>
 								</Button>
@@ -1182,6 +1191,7 @@ export const ShowBilling = () => {
 														}}
 														disabled={hobbyServerQuantity < 1}
 													>
+														<CreditCard />
 														Subscribe
 													</Button>
 												)}

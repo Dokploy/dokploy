@@ -4,6 +4,7 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
+import { ArrowRight, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -50,7 +51,10 @@ function OwnershipTransfer() {
 		>
 			{isLoading ? null : !transfer ? (
 				<Button asChild className="w-full">
-					<Link to="/projects">Go to Dashboard</Link>
+					<Link to="/projects">
+						Go to Dashboard
+						<ArrowRight />
+					</Link>
 				</Button>
 			) : (
 				<>
@@ -102,6 +106,7 @@ function OwnershipTransfer() {
 								variant="ghost"
 								isLoading={isDeclining}
 							>
+								<X />
 								Decline
 							</Button>
 						</DialogAction>
@@ -124,6 +129,7 @@ function OwnershipTransfer() {
 							}}
 						>
 							<Button className="w-full sm:w-auto" isLoading={isAccepting}>
+								<Check />
 								Accept Ownership
 							</Button>
 						</DialogAction>

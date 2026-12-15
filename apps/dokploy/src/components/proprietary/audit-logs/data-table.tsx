@@ -9,7 +9,15 @@ import {
 	type VisibilityState,
 } from "@tanstack/react-table";
 import { endOfDay, format } from "date-fns";
-import { CalendarIcon, ClipboardList, Columns3, Search, X } from "lucide-react";
+import {
+	CalendarIcon,
+	ChevronLeft,
+	ChevronRight,
+	ClipboardList,
+	Columns3,
+	Search,
+	X,
+} from "lucide-react";
 import React from "react";
 import type { DateRange } from "react-day-picker";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
@@ -413,6 +421,7 @@ export function DataTable({
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
+							<ChevronLeft />
 							Previous
 						</Button>
 						<span className="whitespace-nowrap px-1 tabular-nums">
@@ -425,6 +434,7 @@ export function DataTable({
 							disabled={pageIndex + 1 >= pageCount}
 						>
 							Next
+							<ChevronRight />
 						</Button>
 					</div>
 				</div>

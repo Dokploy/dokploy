@@ -1,5 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
-import { MoreHorizontal, Terminal } from "lucide-react";
+import {
+	MoreHorizontal,
+	Pencil,
+	Settings,
+	Terminal,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
@@ -62,10 +68,12 @@ export const RemoteServerActions = ({ server }: Props) => {
 				<DropdownMenuContent align="end" className="w-48">
 					{server.serverStatus === "active" && (
 						<DropdownMenuItem onSelect={() => setDialog("setup")}>
+							<Settings className="text-muted-foreground" />
 							Setup server
 						</DropdownMenuItem>
 					)}
 					<DropdownMenuItem onSelect={() => setDialog("edit")}>
+						<Pencil className="text-muted-foreground" />
 						Edit server
 					</DropdownMenuItem>
 					{permissions?.server.delete && !server.isCloudServer && (
@@ -75,6 +83,7 @@ export const RemoteServerActions = ({ server }: Props) => {
 								onSelect={() => setDialog("delete")}
 								className="text-destructive focus:text-destructive"
 							>
+								<Trash2 />
 								Delete server
 							</DropdownMenuItem>
 						</>

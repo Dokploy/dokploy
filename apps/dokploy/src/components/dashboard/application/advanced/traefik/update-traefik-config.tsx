@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Pencil, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -127,6 +128,7 @@ export const UpdateTraefikConfig = ({ applicationId }: Props) => {
 			{canWrite && (
 				<DialogTrigger asChild>
 					<Button variant="outline" size="sm" isLoading={isPending}>
+						<Pencil />
 						Edit
 					</Button>
 				</DialogTrigger>
@@ -198,6 +200,7 @@ routers:
 							variant="ghost"
 							onClick={() => setOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -205,6 +208,7 @@ routers:
 							form="hook-form-update-traefik-config"
 							type="submit"
 						>
+							<Save />
 							Save
 						</Button>
 					</DialogFooter>

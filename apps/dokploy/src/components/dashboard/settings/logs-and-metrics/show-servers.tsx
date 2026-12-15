@@ -1,4 +1,4 @@
-import { Copy, Server } from "lucide-react";
+import { Copy, Rocket, Server, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { telemetryProviderIcons } from "~/components/icons/telemetry-provider-icons";
@@ -213,6 +213,7 @@ export const ShowServers = () => {
 													className="text-muted-foreground"
 													disabled={isBusy}
 												>
+													<Trash2 />
 													Remove
 												</Button>
 											</DialogAction>
@@ -225,6 +226,7 @@ export const ShowServers = () => {
 												disabled={!hasEnabledSelected}
 												onClick={() => handleDeploy(target.serverId, ids)}
 											>
+												<Rocket />
 												{agentDeployed || saved.length > 0
 													? "Redeploy"
 													: "Deploy"}

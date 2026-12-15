@@ -1,5 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Pencil, Plus } from "lucide-react";
+import {
+	ChevronRight,
+	FlaskConical,
+	Pencil,
+	Plus,
+	Save,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -478,6 +485,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 						isLoading={isPending || isPendingById}
 						onClick={onTest}
 					>
+						<FlaskConical />
 						Test
 					</Button>
 					<div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -486,6 +494,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -493,6 +502,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 							form="hook-form-registry"
 							type="submit"
 						>
+							{registryId ? <Save /> : <Plus />}
 							{registryId ? "Save" : "Add registry"}
 						</Button>
 					</div>

@@ -1,4 +1,4 @@
-import { GlobeIcon } from "lucide-react";
+import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	ContextMenu,
@@ -86,25 +86,30 @@ export const ServiceNode = ({
 				<ContextMenuSeparator />
 				{canDeploy && (
 					<ContextMenuItem onSelect={() => onAction("deploy")}>
+						<Rocket className="text-muted-foreground" />
 						Deploy
 					</ContextMenuItem>
 				)}
 				{canDeploy && (
 					<ContextMenuItem onSelect={() => onAction("start")}>
+						<Play className="text-muted-foreground" />
 						Start
 					</ContextMenuItem>
 				)}
 				{permissions?.logs.read && (
 					<ContextMenuItem onSelect={() => onOpen("logs")}>
+						<Eye className="text-muted-foreground" />
 						View logs
 					</ContextMenuItem>
 				)}
 				{permissions?.envVars.read && (
 					<ContextMenuItem onSelect={() => onOpen("environment")}>
+						<Variable className="text-muted-foreground" />
 						Variables
 					</ContextMenuItem>
 				)}
 				<ContextMenuItem onSelect={() => onOpen("general")}>
+					<Eye className="text-muted-foreground" />
 					Open expanded
 				</ContextMenuItem>
 				{canDeploy && (
@@ -114,6 +119,7 @@ export const ServiceNode = ({
 							variant="destructive"
 							onSelect={() => onAction("stop")}
 						>
+							<Ban />
 							Stop
 						</ContextMenuItem>
 					</>

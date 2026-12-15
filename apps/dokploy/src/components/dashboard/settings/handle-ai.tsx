@@ -1,6 +1,14 @@
 "use client";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Check, ChevronDown, Pencil, Plus } from "lucide-react";
+import {
+	Check,
+	ChevronDown,
+	Pencil,
+	PlugZap,
+	Plus,
+	Save,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -450,9 +458,11 @@ export const HandleAi = ({ aiId }: Props) => {
 								variant="ghost"
 								onClick={() => setOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button type="submit" form="hook-form-ai" isLoading={isPending}>
+								{aiId ? <Save /> : <Plus />}
 								{aiId ? "Save" : "Add provider"}
 							</Button>
 						</div>
@@ -497,6 +507,7 @@ function TestConnectionButton({
 				mutate({ apiUrl, apiKey, model, ...(aiId ? { aiId } : {}) })
 			}
 		>
+			<PlugZap />
 			Test connection
 		</Button>
 	);

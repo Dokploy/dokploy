@@ -5,7 +5,7 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Save, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -279,6 +279,7 @@ function DetailsForm() {
 				</div>
 				<PanelFooter hint="Changing your email may require verifying it.">
 					<Button type="submit" size="xs" isLoading={isPending}>
+						<Save />
 						Save
 					</Button>
 				</PanelFooter>
@@ -355,6 +356,7 @@ function PasswordForm() {
 				</div>
 				<PanelFooter hint="Other sessions stay signed in.">
 					<Button type="submit" size="xs" isLoading={isPending}>
+						<Save />
 						Update password
 					</Button>
 				</PanelFooter>

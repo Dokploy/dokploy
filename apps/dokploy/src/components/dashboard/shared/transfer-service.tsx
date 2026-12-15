@@ -1,6 +1,6 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowRightLeft } from "lucide-react";
+import { ArrowRightLeft, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -222,6 +222,7 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 					)}
 					<DialogFooter>
 						<Button variant="secondary" onClick={() => setIsOpen(false)}>
+							<X />
 							Cancel
 						</Button>
 						{targets.length > 0 && (
@@ -230,6 +231,7 @@ export const TransferService = ({ id, type, serverId }: Props) => {
 								form="hook-form-transfer-service"
 								type="submit"
 							>
+								<ArrowRightLeft />
 								Transfer
 							</Button>
 						)}

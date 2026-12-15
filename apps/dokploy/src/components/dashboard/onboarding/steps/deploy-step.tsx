@@ -1,6 +1,7 @@
 import copy from "copy-to-clipboard";
 import {
 	ArrowUpRightIcon,
+	ChevronRight,
 	ChevronRightIcon,
 	CopyIcon,
 	GlobeIcon,
@@ -101,6 +102,7 @@ export const DeployStep = ({ environmentId, onNext }: Props) => {
 				</AlertBlock>
 				<Button onClick={onNext} className="w-fit">
 					Continue
+					<ChevronRight />
 				</Button>
 			</section>
 		);
@@ -220,6 +222,7 @@ export const DeployStep = ({ environmentId, onNext }: Props) => {
 					disabled={!isDone && !isError}
 				>
 					Continue
+					<ChevronRight />
 				</Button>
 			</section>
 		);

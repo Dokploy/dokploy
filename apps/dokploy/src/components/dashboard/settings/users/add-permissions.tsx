@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Pencil, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -399,6 +400,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Pencil className="text-muted-foreground" />
 					Edit permissions
 				</DropdownMenuItem>
 			</DialogTrigger>
@@ -1024,6 +1026,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 						size="sm"
 						onClick={() => handleOpenChange(false)}
 					>
+						<X />
 						Cancel
 					</Button>
 					<Button
@@ -1032,6 +1035,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 						form="hook-form-add-permissions"
 						type="submit"
 					>
+						<Save />
 						Save permissions
 					</Button>
 				</DialogFooter>

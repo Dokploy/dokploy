@@ -1,3 +1,4 @@
+import { Network } from "lucide-react";
 import { Row, RowList } from "~/components/shared/list-states";
 import {
 	Dialog,
@@ -52,6 +53,7 @@ export const ShowContainerNetworks = ({ containerId, serverId }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Network className="text-muted-foreground" />
 					Networks
 				</DropdownMenuItem>
 			</DialogTrigger>

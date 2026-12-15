@@ -1,5 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, FileDown, Globe2, HardDrive, HelpCircle } from "lucide-react";
+import {
+	Code2,
+	FileDown,
+	FolderOpen,
+	Globe2,
+	HardDrive,
+	HelpCircle,
+	Import,
+	X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -349,6 +358,7 @@ export const AddImport = ({
 									variant="outline"
 									isLoading={isCreating || isProcessing}
 								>
+									<FolderOpen />
 									Load
 								</Button>
 							</div>
@@ -469,9 +479,11 @@ export const AddImport = ({
 
 					<div className="flex justify-end gap-2 pt-4">
 						<Button variant="outline" onClick={handleCancelPreview}>
+							<X />
 							Cancel
 						</Button>
 						<Button isLoading={isImporting} onClick={handleImport}>
+							<Import />
 							Import
 						</Button>
 					</div>
@@ -496,7 +508,10 @@ export const AddImport = ({
 						/>
 					</ScrollArea>
 					<div className="flex justify-end gap-2 pt-4">
-						<Button onClick={() => setMountOpen(false)}>Close</Button>
+						<Button onClick={() => setMountOpen(false)}>
+							<X />
+							Close
+						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>

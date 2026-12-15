@@ -1,3 +1,4 @@
+import { Rocket } from "lucide-react";
 import { useState } from "react";
 import {
 	DeploymentStatusPill,
@@ -99,6 +100,7 @@ export const DatabaseDeploy = ({
 					className="h-8 px-4 font-semibold"
 					isLoading={deploying}
 				>
+					<Rocket />
 					Deploy
 				</Button>
 			</DialogAction>

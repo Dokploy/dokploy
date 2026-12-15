@@ -1,6 +1,6 @@
 import { normalizeSwarmHealthCheck } from "@dokploy/server/utils/docker/health-check";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, Trash2 } from "lucide-react";
+import { Eraser, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -274,9 +274,11 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 							});
 						}}
 					>
+						<Eraser />
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
+						<Save />
 						Save
 					</Button>
 				</div>

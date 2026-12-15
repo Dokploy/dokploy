@@ -1,3 +1,4 @@
+import { Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -175,6 +176,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 							disabled={!isDirty || !maxAuthTriesValid}
 							isLoading={updateSettings.isPending}
 						>
+							<Save />
 							Apply settings
 						</Button>
 					</DialogAction>
@@ -252,6 +254,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 														!canEdit || key.usedByDokploy || removeKey.isPending
 													}
 												>
+													<Trash2 />
 													Remove
 												</Button>
 											</DialogAction>

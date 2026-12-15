@@ -1,6 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CheckIcon, ChevronsUpDown } from "lucide-react";
+import {
+	ArrowRightLeft,
+	CheckIcon,
+	ChevronsUpDown,
+	Copy,
+	X,
+} from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -158,6 +164,7 @@ export const TransferOwnership = () => {
 									toast.success("Invitation link copied to clipboard");
 								}}
 							>
+								<Copy />
 								Copy invitation link
 							</Button>
 							<DialogAction
@@ -178,6 +185,7 @@ export const TransferOwnership = () => {
 								}}
 							>
 								<Button size="xs" variant="destructive" isLoading={isCanceling}>
+									<X />
 									Cancel transfer
 								</Button>
 							</DialogAction>
@@ -281,6 +289,7 @@ export const TransferOwnership = () => {
 							/>
 							<div className="flex justify-end">
 								<Button type="submit" size="xs" disabled={!form.watch("email")}>
+									<ArrowRightLeft />
 									Transfer ownership
 								</Button>
 							</div>
@@ -355,6 +364,7 @@ export const TransferOwnership = () => {
 								isLoading={isCreating}
 								disabled={!password}
 							>
+								<ArrowRightLeft />
 								Transfer Ownership
 							</Button>
 						</AlertDialogFooter>

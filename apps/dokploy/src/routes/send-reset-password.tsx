@@ -1,5 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -126,6 +127,7 @@ function SendResetPassword() {
 							)}
 						/>
 						<Button type="submit" isLoading={isLoading} className="w-full">
+							<Send />
 							Send reset link
 						</Button>
 					</form>

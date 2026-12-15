@@ -9,6 +9,7 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
+import { LogIn, Plus } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -186,7 +187,10 @@ function Invitation() {
 		>
 			{userAlreadyExists ? (
 				<Button asChild className="w-full">
-					<Link to="/">Sign in</Link>
+					<Link to="/">
+						<LogIn />
+						Sign in
+					</Link>
 				</Button>
 			) : (
 				<Form {...form}>
@@ -282,6 +286,7 @@ function Invitation() {
 							isLoading={form.formState.isSubmitting}
 							className="w-full"
 						>
+							<Plus />
 							Create account
 						</Button>
 					</form>

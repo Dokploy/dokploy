@@ -1,5 +1,12 @@
 import { format } from "date-fns";
-import { ArrowDown, ArrowUp, Download, Inbox } from "lucide-react";
+import {
+	ArrowDown,
+	ArrowUp,
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	Inbox,
+} from "lucide-react";
 import { useState } from "react";
 import {
 	EmptyState,
@@ -219,6 +226,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 						onClick={() => setPageIndex((p) => p - 1)}
 						disabled={pageIndex === 0}
 					>
+						<ChevronLeft />
 						Previous
 					</Button>
 					<Button
@@ -228,6 +236,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 						disabled={pageIndex >= lastPage}
 					>
 						Next
+						<ChevronRight />
 					</Button>
 				</div>
 			)}

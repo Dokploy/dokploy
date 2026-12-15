@@ -1,4 +1,4 @@
-import { Loader2, Pencil } from "lucide-react";
+import { Loader2, Pencil, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CodeEditor } from "~/components/shared/code-editor";
@@ -95,9 +95,13 @@ export const EditPatchDialog = ({
 				)}
 				<DialogFooter className="px-6 pb-6">
 					<DialogClose asChild>
-						<Button variant="outline">Cancel</Button>
+						<Button variant="outline">
+							<X />
+							Cancel
+						</Button>
 					</DialogClose>
 					<Button onClick={handleSave} isLoading={updatePatch.isPending}>
+						<Save />
 						Save
 					</Button>
 				</DialogFooter>

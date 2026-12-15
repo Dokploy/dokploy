@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Import, Loader2, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "~/components/dashboard/settings/servers/security/section-header";
@@ -289,6 +289,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 						variant="outline"
 						onClick={() => setOpen(false)}
 					>
+						<X />
 						Close
 					</Button>
 					<Button
@@ -297,6 +298,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 						isLoading={importMutation.isPending}
 						onClick={onImport}
 					>
+						<Import />
 						Import selected ({selected.size})
 					</Button>
 				</DialogFooter>

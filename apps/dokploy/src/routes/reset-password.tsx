@@ -9,6 +9,7 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -160,6 +161,7 @@ function ResetPassword() {
 						)}
 					/>
 					<Button type="submit" isLoading={isLoading} className="w-full">
+						<RotateCcw />
 						Reset password
 					</Button>
 				</form>

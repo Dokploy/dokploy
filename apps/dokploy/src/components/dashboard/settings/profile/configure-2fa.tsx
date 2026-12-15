@@ -1,6 +1,16 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CopyIcon, DownloadIcon, RefreshCw, ShieldOff } from "lucide-react";
+import {
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	CopyIcon,
+	DownloadIcon,
+	RefreshCw,
+	Settings,
+	ShieldOff,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -227,6 +237,7 @@ export const Configure2FA = () => {
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
 					<Button variant="outline" size="xs">
+						<Settings />
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
@@ -279,10 +290,12 @@ export const Configure2FA = () => {
 										variant="outline"
 										onClick={() => setIsDialogOpen(false)}
 									>
+										<X />
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isRegenerating}>
 										Continue
+										<ChevronRight />
 									</Button>
 								</div>
 							</form>
@@ -345,6 +358,7 @@ export const Configure2FA = () => {
 									variant="outline"
 									onClick={() => setIsDialogOpen(false)}
 								>
+									<X />
 									Close
 								</Button>
 							</div>
@@ -392,9 +406,13 @@ export const Configure2FA = () => {
 
 							<div className="flex justify-end gap-4">
 								<Button variant="outline" onClick={handleCloseDialog}>
+									<ChevronLeft />
 									Back to Actions
 								</Button>
-								<Button onClick={() => setIsDialogOpen(false)}>Done</Button>
+								<Button onClick={() => setIsDialogOpen(false)}>
+									<Check />
+									Done
+								</Button>
 							</div>
 						</div>
 					)}

@@ -1,6 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import copy from "copy-to-clipboard";
-import { ArrowUpDown, MoreHorizontal } from "lucide-react";
+import { ArrowUpDown, Copy, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { StatusPill } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
@@ -174,6 +174,7 @@ export const columns: ColumnDef<Container>[] = [
 								toast.success("Container ID copied to clipboard");
 							}}
 						>
+							<Copy className="text-muted-foreground" />
 							Copy Container ID
 						</DropdownMenuItem>
 						<ShowDockerModalLogs

@@ -4,8 +4,11 @@ import {
 	Mail,
 	Pencil,
 	Plus,
+	Save,
+	Send,
 	Trash2,
 	Webhook,
+	X,
 } from "lucide-react";
 import { type ComponentType, useEffect, useState } from "react";
 import { type Control, useFieldArray, useForm } from "react-hook-form";
@@ -1631,6 +1634,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 							isLoading={isTesting}
 							onClick={onTest}
 						>
+							<Send />
 							Send test
 						</Button>
 						<Button
@@ -1638,6 +1642,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 							type="button"
 							onClick={() => setVisible(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -1645,6 +1650,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 							form="hook-form-notification"
 							type="submit"
 						>
+							{notificationId ? <Save /> : <Plus />}
 							{notificationId ? "Save" : "Add notification"}
 						</Button>
 					</DialogFooter>

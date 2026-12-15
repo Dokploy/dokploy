@@ -1,7 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { CheckCircle2, CopyIcon, Loader2, Settings } from "lucide-react";
+import {
+	CheckCircle2,
+	CopyIcon,
+	Loader2,
+	Settings,
+	Sparkles,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Control, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -133,6 +140,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 							onClose();
 						}}
 					>
+						<X />
 						Close
 					</Button>
 					{!pending.runSetup && (
@@ -301,6 +309,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 						isLoading={isPending}
 						disabled={!canCreateMoreServers}
 					>
+						<Sparkles />
 						Generate command
 					</Button>
 				</div>

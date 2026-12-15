@@ -1,5 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
+import { Rocket, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -106,6 +107,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 								isLoading={isPending}
 								className="shrink-0 border-red-500/40 text-red-500 hover:bg-red-500/10 hover:text-red-500"
 							>
+								<Rocket />
 								Fresh deploy
 							</Button>
 						</DialogTrigger>
@@ -162,6 +164,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 							)}
 							<DialogFooter>
 								<Button variant="ghost" onClick={() => setIsOpen(false)}>
+									<X />
 									Cancel
 								</Button>
 								<Button
@@ -171,6 +174,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 									type="submit"
 									variant="destructive"
 								>
+									<Rocket />
 									Fresh deploy
 								</Button>
 							</DialogFooter>

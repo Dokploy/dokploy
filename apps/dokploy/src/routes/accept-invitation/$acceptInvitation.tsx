@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Check } from "lucide-react";
 import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
 import { Button } from "~/components/ui/button";
 import { authClient } from "~/lib/auth-client";
@@ -20,6 +21,7 @@ function AcceptInvitation() {
 					});
 				}}
 			>
+				<Check />
 				Accept invitation
 			</Button>
 		</OnboardingLayout>

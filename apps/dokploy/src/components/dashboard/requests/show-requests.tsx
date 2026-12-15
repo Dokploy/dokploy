@@ -1,5 +1,12 @@
 import { format } from "date-fns";
-import { Activity, Calendar as CalendarIcon } from "lucide-react";
+import {
+	Activity,
+	Calendar as CalendarIcon,
+	Power,
+	PowerOff,
+	Save,
+	Trash2,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -94,10 +101,14 @@ export const ShowRequests = () => {
 		>
 			{isActive ? (
 				<Button variant="ghost" size="xs" className="text-muted-foreground">
+					<PowerOff />
 					Turn off
 				</Button>
 			) : (
-				<Button size="sm">Turn on</Button>
+				<Button size="sm">
+					<Power />
+					Turn on
+				</Button>
 			)}
 		</DialogAction>
 	);
@@ -174,6 +185,7 @@ export const ShowRequests = () => {
 								size="xs"
 								className="text-muted-foreground"
 							>
+								<Trash2 />
 								Cleanup · {cronExpression || "0 0 * * *"}
 							</Button>
 						</PopoverTrigger>
@@ -208,6 +220,7 @@ export const ShowRequests = () => {
 									Keeps the last 1000 entries of the access log.
 								</p>
 								<Button type="submit" size="xs" className="justify-self-end">
+									<Save />
 									Save
 								</Button>
 							</form>

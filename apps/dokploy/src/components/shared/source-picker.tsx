@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import {
 	AzureDevopsIcon,
@@ -158,6 +159,7 @@ export const SourceSummary = ({
 		{children}
 		{onChange && (
 			<Button variant="outline" size="sm" onClick={onChange}>
+				<Pencil />
 				Change
 			</Button>
 		)}

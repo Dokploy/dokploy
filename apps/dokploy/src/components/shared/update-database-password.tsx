@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil } from "lucide-react";
+import { Pencil, Save, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -157,9 +157,11 @@ export const UpdateDatabasePassword = ({
 								variant="ghost"
 								onClick={() => setIsOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button isLoading={isPending} type="submit">
+								<Save />
 								Save
 							</Button>
 						</DialogFooter>

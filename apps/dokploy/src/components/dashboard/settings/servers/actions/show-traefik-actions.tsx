@@ -1,3 +1,11 @@
+import {
+	Eye,
+	FlaskConical,
+	LayoutDashboard,
+	Network,
+	Pencil,
+	RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -98,6 +106,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 						className="cursor-pointer"
 						disabled={isReloadHealthCheckExecuting}
 					>
+						<RefreshCw className="text-muted-foreground" />
 						<span>Reload</span>
 					</DropdownMenuItem>
 					<ShowModalLogs
@@ -109,6 +118,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Eye className="text-muted-foreground" />
 							View Logs
 						</DropdownMenuItem>
 					</ShowModalLogs>
@@ -117,6 +127,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Pencil className="text-muted-foreground" />
 							<span>Modify Environment</span>
 						</DropdownMenuItem>
 					</EditTraefikEnv>
@@ -163,6 +174,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="w-full cursor-pointer space-x-3"
 						>
+							<LayoutDashboard className="text-muted-foreground" />
 							<span>
 								{haveTraefikDashboardPortEnabled ? "Disable" : "Enable"}{" "}
 								Dashboard
@@ -174,6 +186,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<Network className="text-muted-foreground" />
 							<span>Additional Port Mappings</span>
 						</DropdownMenuItem>
 					</ManageTraefikPorts>
@@ -183,6 +196,7 @@ export const ShowTraefikActions = ({ serverId }: Props) => {
 							onSelect={(e) => e.preventDefault()}
 							className="cursor-pointer"
 						>
+							<FlaskConical className="text-muted-foreground" />
 							<span>Check Version</span>
 						</DropdownMenuItem>
 					</UpdateTraefikVersion>

@@ -1,5 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Fingerprint, KeyRound } from "lucide-react";
+import {
+	ArrowRightLeft,
+	Fingerprint,
+	KeyRound,
+	LogIn,
+	Star,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
@@ -217,6 +223,7 @@ function SignInRequirement() {
 							onClick={() => signInWithSSO(status.ssoProviderId as string)}
 							disabled={isBusy}
 						>
+							<LogIn />
 							Continue with SSO
 						</Button>
 					)}
@@ -257,6 +264,7 @@ function SignInRequirement() {
 										onClick={() => makeDefault(org.id)}
 										disabled={isBusy}
 									>
+										<Star />
 										Make default
 									</Button>
 									<Button
@@ -265,6 +273,7 @@ function SignInRequirement() {
 										onClick={() => switchOrganization(org.id)}
 										disabled={isBusy}
 									>
+										<ArrowRightLeft />
 										Switch
 									</Button>
 								</div>

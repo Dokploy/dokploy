@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Pencil, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -100,6 +101,7 @@ export const ChangeRole = ({
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Pencil className="text-muted-foreground" />
 					Change role
 				</DropdownMenuItem>
 			</DialogTrigger>
@@ -159,6 +161,7 @@ export const ChangeRole = ({
 						type="button"
 						onClick={() => handleOpenChange(false)}
 					>
+						<X />
 						Cancel
 					</Button>
 					<Button
@@ -166,6 +169,7 @@ export const ChangeRole = ({
 						form="hook-form-change-role"
 						type="submit"
 					>
+						<Save />
 						Save
 					</Button>
 				</DialogFooter>

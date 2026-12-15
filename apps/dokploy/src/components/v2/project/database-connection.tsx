@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { Copy, Eye, EyeOff } from "lucide-react";
+import { Copy, Eye, EyeOff, Save } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ListLoader } from "~/components/shared/list-states";
@@ -161,6 +161,7 @@ function ConnectionView({
 								isLoading={isSaving}
 								onClick={save}
 							>
+								<Save />
 								Save
 							</Button>
 						)}

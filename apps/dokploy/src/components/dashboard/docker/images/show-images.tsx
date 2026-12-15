@@ -11,7 +11,15 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowUpDown, Eye, Layers, Loader2, Trash2 } from "lucide-react";
+import {
+	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
+	Eye,
+	Layers,
+	Loader2,
+	Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
@@ -410,6 +418,7 @@ export const ShowImages = ({ serverId }: Props) => {
 									onClick={() => table.previousPage()}
 									disabled={!table.getCanPreviousPage()}
 								>
+									<ChevronLeft />
 									Previous
 								</Button>
 								<Button
@@ -419,6 +428,7 @@ export const ShowImages = ({ serverId }: Props) => {
 									disabled={!table.getCanNextPage()}
 								>
 									Next
+									<ChevronRight />
 								</Button>
 							</div>
 						</div>

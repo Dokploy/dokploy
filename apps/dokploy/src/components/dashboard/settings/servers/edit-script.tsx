@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileTerminal } from "lucide-react";
+import { FileTerminal, RotateCcw, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -152,6 +152,7 @@ echo "Hello world"
 							});
 						}}
 					>
+						<RotateCcw />
 						Reset
 					</Button>
 					<Button
@@ -159,6 +160,7 @@ echo "Hello world"
 						form="hook-form-delete-application"
 						type="submit"
 					>
+						<Save />
 						Save
 					</Button>
 				</DialogFooter>

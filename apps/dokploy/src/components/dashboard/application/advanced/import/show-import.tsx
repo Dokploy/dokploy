@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, Globe2, HardDrive } from "lucide-react";
+import { Code2, FolderOpen, Globe2, HardDrive, Import, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -174,6 +174,7 @@ export const ShowImport = ({ composeId }: Props) => {
 									isLoading={isLoadingTemplate}
 									onClick={handleLoadTemplate}
 								>
+									<FolderOpen />
 									Load
 								</Button>
 							</div>
@@ -296,6 +297,7 @@ export const ShowImport = ({ composeId }: Props) => {
 											variant="outline"
 											onClick={() => setShowModal(false)}
 										>
+											<X />
 											Cancel
 										</Button>
 										<Button
@@ -304,6 +306,7 @@ export const ShowImport = ({ composeId }: Props) => {
 											onClick={form.handleSubmit(onSubmit)}
 											className="w-fit"
 										>
+											<Import />
 											Import
 										</Button>
 									</div>
@@ -333,7 +336,10 @@ export const ShowImport = ({ composeId }: Props) => {
 					</ScrollArea>
 
 					<div className="flex justify-end gap-2 pt-4">
-						<Button onClick={() => setShowMountContent(false)}>Close</Button>
+						<Button onClick={() => setShowMountContent(false)}>
+							<X />
+							Close
+						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>

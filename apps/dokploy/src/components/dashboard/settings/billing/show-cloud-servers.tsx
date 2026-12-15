@@ -11,6 +11,7 @@ import { addDays, format, formatDistanceToNow } from "date-fns";
 import {
 	AlertCircle,
 	ArrowUpDown,
+	Ban,
 	CheckCircle2,
 	ChevronRight,
 	CircleArrowUp,
@@ -26,12 +27,14 @@ import {
 	Play,
 	Plus,
 	Power,
+	PowerOff,
 	RefreshCw,
 	RotateCw,
 	Server,
 	Shield,
 	SquareTerminal,
 	Trash2,
+	X,
 	XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -837,6 +840,7 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 										className="text-destructive hover:text-destructive"
 										disabled={disable.isPending}
 									>
+										<PowerOff />
 										Disable firewall
 									</Button>
 								</DialogAction>
@@ -844,6 +848,7 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 						</div>
 						<div className="flex gap-2">
 							<Button variant="secondary" onClick={() => setOpen(false)}>
+								<X />
 								Close
 							</Button>
 							<Button
@@ -1004,6 +1009,7 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 
 					<DialogFooter>
 						<Button variant="secondary" onClick={() => setOpen(false)}>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -1123,6 +1129,7 @@ function TerminateServerDialog({
 					)}
 					<DialogFooter>
 						<Button variant="secondary" onClick={() => setOpen(false)}>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -1133,6 +1140,7 @@ function TerminateServerDialog({
 								setOpen(false);
 							}}
 						>
+							<Ban />
 							Terminate
 						</Button>
 					</DialogFooter>

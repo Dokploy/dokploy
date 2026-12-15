@@ -6,6 +6,9 @@ import {
 	LayoutTemplate,
 	ListFilter,
 	Loader2,
+	Plus,
+	RotateCcw,
+	Save,
 	SearchIcon,
 	Settings2,
 	X,
@@ -494,10 +497,12 @@ const SourceSettings = ({
 									onChange(undefined);
 								}}
 							>
+								<RotateCcw />
 								Reset
 							</Button>
 						)}
 						<Button type="submit" size="xs">
+							<Save />
 							Apply
 						</Button>
 					</div>
@@ -627,9 +632,11 @@ const DeployTemplateDialog = ({
 						)}
 						<DialogFooter>
 							<Button variant="secondary" onClick={onClose}>
+								<X />
 								Cancel
 							</Button>
 							<Button isLoading={isPending} onClick={deploy}>
+								<Plus />
 								Create
 							</Button>
 						</DialogFooter>

@@ -6,7 +6,15 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
-import { Fingerprint, LogIn } from "lucide-react";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Fingerprint,
+	FlaskConical,
+	LifeBuoy,
+	LogIn,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -314,6 +322,7 @@ function Home() {
 					/>
 					<Button className="w-full" type="submit" isLoading={isLoginLoading}>
 						Continue
+						<ChevronRight />
 					</Button>
 				</form>
 			</Form>
@@ -365,7 +374,10 @@ function Home() {
 					"To reset your password, please contact your administrator. They will help you regain access to your account."}
 			</p>
 			<Button className="w-full" asChild>
-				<a href={`mailto:${whitelabeling?.supportEmail}`}>Get Support</a>
+				<a href={`mailto:${whitelabeling?.supportEmail}`}>
+					<LifeBuoy />
+					Get Support
+				</a>
 			</Button>
 		</div>
 	);
@@ -497,6 +509,7 @@ function Home() {
 									setTwoFactorCode("");
 								}}
 							>
+								<ChevronLeft />
 								Back
 							</Button>
 							<Button
@@ -504,6 +517,7 @@ function Home() {
 								type="submit"
 								isLoading={isTwoFactorLoading}
 							>
+								<FlaskConical />
 								Verify
 							</Button>
 						</div>
@@ -544,9 +558,11 @@ function Home() {
 											setBackupCode("");
 										}}
 									>
+										<X />
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isBackupCodeLoading}>
+										<FlaskConical />
 										Verify
 									</Button>
 								</div>

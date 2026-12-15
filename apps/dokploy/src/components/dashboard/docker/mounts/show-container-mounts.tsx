@@ -1,3 +1,4 @@
+import { HardDrive } from "lucide-react";
 import { Row, RowList } from "~/components/shared/list-states";
 import {
 	Dialog,
@@ -45,6 +46,7 @@ export const ShowContainerMounts = ({ containerId, serverId }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<HardDrive className="text-muted-foreground" />
 					Mounts
 				</DropdownMenuItem>
 			</DialogTrigger>

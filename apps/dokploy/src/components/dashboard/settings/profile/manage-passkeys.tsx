@@ -1,4 +1,4 @@
-import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, Loader2, Plus, Settings, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
@@ -90,6 +90,7 @@ export const ManagePasskeys = () => {
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="xs">
+					<Settings />
 					Manage passkeys
 				</Button>
 			</DialogTrigger>

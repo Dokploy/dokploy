@@ -10,6 +10,7 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
+import { Plus, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -229,6 +230,7 @@ function Register() {
 						isLoading={form.formState.isSubmitting}
 						className="w-full"
 					>
+						{isCloud ? <Plus /> : <UserPlus />}
 						{isCloud ? "Create account" : "Register"}
 					</Button>
 				</form>

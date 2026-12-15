@@ -1,7 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Mail, MoreHorizontal, Search } from "lucide-react";
+import { Copy, Mail, MoreHorizontal, Search, Trash2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -261,6 +261,7 @@ function MembersTable() {
 																		className="cursor-pointer text-destructive focus:text-destructive"
 																		onSelect={(e) => e.preventDefault()}
 																	>
+																		<Trash2 />
 																		{isCloud
 																			? "Remove from organization"
 																			: "Delete user"}
@@ -442,6 +443,7 @@ function InvitationsTable() {
 														toast.success("Invitation link copied");
 													}}
 												>
+													<Copy className="text-muted-foreground" />
 													Copy invitation link
 												</DropdownMenuItem>
 											)}
@@ -450,6 +452,7 @@ function InvitationsTable() {
 													className="cursor-pointer"
 													onSelect={() => cancel(invitation.id)}
 												>
+													<X className="text-muted-foreground" />
 													Cancel invitation
 												</DropdownMenuItem>
 											)}
@@ -457,6 +460,7 @@ function InvitationsTable() {
 												className="cursor-pointer text-destructive focus:text-destructive"
 												onSelect={() => remove(invitation.id)}
 											>
+												<Trash2 />
 												Remove
 											</DropdownMenuItem>
 										</DropdownMenuContent>

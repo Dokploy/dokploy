@@ -1,3 +1,4 @@
+import { Eye } from "lucide-react";
 import { Slot } from "radix-ui";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
@@ -44,6 +45,7 @@ export const ShowDeploymentsModal = ({
 			<Slot.Root onClick={() => setIsOpen(true)}>
 				{children ?? (
 					<Button size="sm" variant="outline">
+						<Eye />
 						View logs
 					</Button>
 				)}

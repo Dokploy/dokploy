@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2 } from "lucide-react";
+import { Eye, Loader2, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -153,6 +153,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 									onClick={generatePreview}
 									isLoading={isPreviewLoading}
 								>
+									<Eye />
 									Preview
 								</Button>
 								<Button
@@ -161,6 +162,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 									size="sm"
 									isLoading={form.formState.isSubmitting}
 								>
+									<Save />
 									Save
 								</Button>
 								<Dialog open={isOpenPreview} onOpenChange={setIsOpenPreview}>

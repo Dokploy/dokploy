@@ -1,3 +1,4 @@
+import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Row } from "~/components/shared/list-states";
@@ -92,6 +93,7 @@ export const BuildsConcurrency = ({ serverId, label }: Props) => {
 						onClick={handleSave}
 						isLoading={isPending}
 					>
+						<Save />
 						Save
 					</Button>
 				</div>

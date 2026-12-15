@@ -1,7 +1,14 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { HelpCircle, KeyRoundIcon, LockIcon, X } from "lucide-react";
+import {
+	HelpCircle,
+	KeyRoundIcon,
+	LockIcon,
+	Plus,
+	Save,
+	X,
+} from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -293,6 +300,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 												}
 											}}
 										>
+											<Plus />
 											Add
 										</Button>
 									</div>
@@ -321,6 +329,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 
 				<div className="flex flex-row justify-end">
 					<Button type="submit" className="w-fit" isLoading={isPending}>
+						<Save />
 						Save
 					</Button>
 				</div>

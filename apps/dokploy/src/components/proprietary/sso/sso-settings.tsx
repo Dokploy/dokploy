@@ -1,6 +1,15 @@
 "use client";
 
-import { Eye, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+	Eye,
+	KeyRound,
+	Pencil,
+	Plus,
+	Save,
+	ShieldCheck,
+	Trash2,
+	X,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -181,10 +190,12 @@ export const SSOSettings = () => {
 						className="text-muted-foreground"
 						onClick={() => setManageOriginsOpen(true)}
 					>
+						<ShieldCheck />
 						Trusted origins
 					</Button>
 					<ScimDialog>
 						<Button variant="ghost" size="xs" className="text-muted-foreground">
+							<ShieldCheck />
 							SCIM
 						</Button>
 					</ScimDialog>
@@ -343,6 +354,7 @@ export const SSOSettings = () => {
 					</dl>
 					<DialogFooter>
 						<Button variant="ghost" onClick={() => setDetailsProvider(null)}>
+							<X />
 							Close
 						</Button>
 					</DialogFooter>
@@ -376,6 +388,7 @@ export const SSOSettings = () => {
 								disabled={!newOriginInput.trim()}
 								isLoading={isAddingOrigin}
 							>
+								<Plus />
 								Add
 							</Button>
 						</div>
@@ -406,6 +419,7 @@ export const SSOSettings = () => {
 													disabled={!editingValue.trim()}
 													isLoading={isUpdatingOrigin}
 												>
+													<Save />
 													Save
 												</Button>
 												<Button
@@ -413,6 +427,7 @@ export const SSOSettings = () => {
 													variant="ghost"
 													onClick={handleCancelEdit}
 												>
+													<X />
 													Cancel
 												</Button>
 											</>
@@ -455,6 +470,7 @@ export const SSOSettings = () => {
 					</div>
 					<DialogFooter>
 						<Button variant="ghost" onClick={() => setManageOriginsOpen(false)}>
+							<X />
 							Close
 						</Button>
 					</DialogFooter>

@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { MoreHorizontal } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -159,6 +159,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 						className="self-end"
 						isLoading={update.isPending}
 					>
+						<Save />
 						Save
 					</Button>
 				)}
@@ -172,6 +173,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							variant="outline"
 							onClick={() => setEditing({ open: true })}
 						>
+							<Plus />
 							New environment
 						</Button>
 					)}
@@ -214,6 +216,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => setEditing({ open: true, environment })}
 											>
+												<Pencil className="text-muted-foreground" />
 												Edit
 											</DropdownMenuItem>
 										)}
@@ -221,6 +224,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => onDuplicate(environment)}
 											>
+												<Copy className="text-muted-foreground" />
 												Duplicate
 											</DropdownMenuItem>
 										)}
@@ -230,6 +234,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 													className="text-red-500 focus:text-red-500"
 													onSelect={() => setDeleting(environment)}
 												>
+													<Trash2 />
 													Delete
 												</DropdownMenuItem>
 											)}
@@ -297,6 +302,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 						}}
 					>
 						<Button variant="destructive" size="sm" disabled={hasServices}>
+							<Trash2 />
 							Delete project
 						</Button>
 					</DialogAction>

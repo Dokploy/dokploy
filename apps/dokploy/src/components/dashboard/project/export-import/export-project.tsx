@@ -209,6 +209,7 @@ export const ExportProject = ({
 						}
 						onClick={handleExport}
 					>
+						<Download />
 						Export
 					</Button>
 				</DialogFooter>

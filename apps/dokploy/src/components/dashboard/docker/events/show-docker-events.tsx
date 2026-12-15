@@ -8,7 +8,12 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { ArrowUpDown, RefreshCw } from "lucide-react";
+import {
+	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
+	RefreshCw,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -355,6 +360,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 							onClick={() => table.previousPage()}
 							disabled={!table.getCanPreviousPage()}
 						>
+							<ChevronLeft />
 							Previous
 						</Button>
 						<Button
@@ -364,6 +370,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 							disabled={!table.getCanNextPage()}
 						>
 							Next
+							<ChevronRight />
 						</Button>
 					</div>
 				</div>
