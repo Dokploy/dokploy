@@ -8,7 +8,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 interface Props {
@@ -16,13 +15,9 @@ interface Props {
 }
 
 export const AddWorker = ({ serverId }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
-	const { data, isPending, error, isError } = api.cluster.addWorker.useQuery(
-		{ serverId },
-		{ enabled: !demo },
-	);
-
-	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
+	const { data, isPending, error, isError } = api.cluster.addWorker.useQuery({
+		serverId,
+	});
 
 	return (
 		<CardContent className="sm:max-w-4xl   flex flex-col gap-4 px-0">

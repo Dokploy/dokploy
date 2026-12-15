@@ -24,7 +24,6 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { useHealthCheckAfterMutation } from "~/hooks/use-health-check-after-mutation";
-import { DEMO_EDITING_MESSAGE, DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 const schema = z.object({
@@ -41,11 +40,9 @@ interface Props {
 export const EditTraefikEnv = ({ children, serverId }: Props) => {
 	const [canEdit, setCanEdit] = useState(true);
 
-	const { data: demo } = api.settings.demo.useQuery();
-	const { data } = api.settings.readTraefikEnv.useQuery(
-		{ serverId },
-		{ enabled: demo === null },
-	);
+	const { data } = api.settings.readTraefikEnv.useQuery({
+		serverId,
+	});
 
 	const { mutateAsync, isPending, error, isError } =
 		api.settings.writeTraefikEnv.useMutation();
@@ -75,7 +72,6 @@ export const EditTraefikEnv = ({ children, serverId }: Props) => {
 	}, [form, form.reset, data]);
 
 	const onSubmit = async (data: Schema) => {
-		if (demo) return;
 		try {
 			await executeWithHealthCheck(() =>
 				mutateAsync({
@@ -115,35 +111,29 @@ export const EditTraefikEnv = ({ children, serverId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Update Traefik Environment</DialogTitle>
 					<DialogDescription>
-						{demo
-							? DEMO_EDITING_MESSAGE
-							: "Update the Traefik environment variables"}
+						Update the traefik environment variables
 					</DialogDescription>
 				</DialogHeader>
 				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
-				{demo ? (
-					<AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>
-				) : (
-					demo === null && (
-						<Form {...form}>
-							<form
-								id="hook-form-update-server-traefik-config"
-								onSubmit={form.handleSubmit(onSubmit)}
-								className="w-full space-y-4 relative overflow-auto"
-							>
-								<div className="flex flex-col">
-									<FormField
-										control={form.control}
-										name="env"
-										render={({ field }) => (
-											<FormItem className="relative">
-												<FormLabel>Env</FormLabel>
-												<FormControl>
-													<CodeEditor
-														language="properties"
-														wrapperClassName="h-140 font-mono"
-														placeholder={`TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL=test@localhost.com
+				<Form {...form}>
+					<form
+						id="hook-form-update-server-traefik-config"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="w-full space-y-4 relative overflow-auto"
+					>
+						<div className="flex flex-col">
+							<FormField
+								control={form.control}
+								name="env"
+								render={({ field }) => (
+									<FormItem className="relative">
+										<FormLabel>Env</FormLabel>
+										<FormControl>
+											<CodeEditor
+												language="properties"
+												wrapperClassName="h-140 font-mono"
+												placeholder={`TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_ACME_EMAIL=test@localhost.com
 TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_STORAGE=/etc/dokploy/traefik/dynamic/acme.json
 TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_HTTP_CHALLENGE=true
 TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_HTTP_CHALLENGE_PRETTY=true
@@ -151,44 +141,42 @@ TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_HTTP_CHALLENGE_ENTRYPOINT=web
 TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_HTTP_CHALLENGE_DNS_CHALLENGE=true
 TRAEFIK_CERTIFICATESRESOLVERS_LETSENCRYPT_HTTP_CHALLENGE_DNS_PROVIDER=cloudflare
                                                     `}
-														{...field}
-													/>
-												</FormControl>
+												{...field}
+											/>
+										</FormControl>
 
-												<pre>
-													<FormMessage />
-												</pre>
-												<div className="flex justify-end absolute z-50 right-6 top-0">
-													<Button
-														className="shadow-xs"
-														variant="secondary"
-														type="button"
-														onClick={async () => {
-															setCanEdit(!canEdit);
-														}}
-													>
-														{canEdit ? "Unlock" : "Lock"}
-													</Button>
-												</div>
-											</FormItem>
-										)}
-									/>
-								</div>
-							</form>
+										<pre>
+											<FormMessage />
+										</pre>
+										<div className="flex justify-end absolute z-50 right-6 top-0">
+											<Button
+												className="shadow-xs"
+												variant="secondary"
+												type="button"
+												onClick={async () => {
+													setCanEdit(!canEdit);
+												}}
+											>
+												{canEdit ? "Unlock" : "Lock"}
+											</Button>
+										</div>
+									</FormItem>
+								)}
+							/>
+						</div>
+					</form>
 
-							<DialogFooter>
-								<Button
-									isLoading={isPending || isHealthCheckExecuting}
-									disabled={canEdit || isPending || isHealthCheckExecuting}
-									form="hook-form-update-server-traefik-config"
-									type="submit"
-								>
-									Update
-								</Button>
-							</DialogFooter>
-						</Form>
-					)
-				)}
+					<DialogFooter>
+						<Button
+							isLoading={isPending || isHealthCheckExecuting}
+							disabled={canEdit || isPending || isHealthCheckExecuting}
+							form="hook-form-update-server-traefik-config"
+							type="submit"
+						>
+							Update
+						</Button>
+					</DialogFooter>
+				</Form>
 			</DialogContent>
 		</Dialog>
 	);

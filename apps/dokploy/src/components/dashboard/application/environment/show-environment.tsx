@@ -43,8 +43,7 @@ interface Props {
 
 export const ShowEnvironment = ({ id, type }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: demo } = api.settings.demo.useQuery();
-	const canWrite = !demo && (permissions?.envVars.write ?? false);
+	const canWrite = permissions?.envVars.write ?? false;
 	const queryMap = {
 		compose: () =>
 			api.compose.one.useQuery({ composeId: id }, { enabled: !!id }),

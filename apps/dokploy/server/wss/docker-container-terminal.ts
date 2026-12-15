@@ -4,7 +4,7 @@ import { IS_DEMO } from "@dokploy/server/constants";
 import { spawn } from "node-pty";
 import { Client } from "ssh2";
 import { WebSocketServer } from "ws";
-import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -40,8 +40,8 @@ export const setupDockerContainerTerminalWebSocketServer = (
 	// eslint-disable-next-line @typescript-eslint/no-misused-promises
 	wssTerm.on("connection", async (ws, req) => {
 		if (IS_DEMO) {
-			ws.send(`${DEMO_READ_ONLY_MESSAGE}\r\n`);
-			ws.close(4003, DEMO_READ_ONLY_MESSAGE);
+			ws.send(`${DEMO_TERMINAL_MESSAGE}\r\n`);
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
 			return;
 		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);

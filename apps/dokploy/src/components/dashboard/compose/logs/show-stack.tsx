@@ -2,7 +2,6 @@ import { Loader2 } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { badgeStateColor } from "~/components/dashboard/application/logs/show";
 import { resolveContainerSelection } from "~/components/dashboard/docker/logs/utils";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import {
 	Card,
@@ -22,7 +21,6 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 export const DockerLogs = lazy(() =>
 	import("~/components/dashboard/docker/logs/docker-logs-id").then((e) => ({
@@ -41,7 +39,6 @@ export const ShowDockerLogsStack = ({
 	serverId,
 	serviceId,
 }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const [option, setOption] = useState<"swarm" | "native">("native");
 	const [containerId, setContainerId] = useState<string | undefined>();
 
@@ -52,7 +49,7 @@ export const ShowDockerLogsStack = ({
 				serverId,
 			},
 			{
-				enabled: !demo && !!appName && option === "swarm",
+				enabled: !!appName && option === "swarm",
 				refetchInterval: 5000,
 			},
 		);
@@ -65,7 +62,7 @@ export const ShowDockerLogsStack = ({
 				serverId,
 			},
 			{
-				enabled: !demo && !!appName && option === "native",
+				enabled: !!appName && option === "native",
 				refetchInterval: 5000,
 			},
 		);
@@ -82,10 +79,6 @@ export const ShowDockerLogsStack = ({
 	const isLoading = option === "native" ? containersLoading : servicesLoading;
 	const containersLength =
 		option === "native" ? containers?.length : services?.length;
-
-	if (demo) {
-		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
-	}
 
 	return (
 		<Card className="bg-background">

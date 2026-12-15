@@ -18,7 +18,6 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Label } from "~/components/ui/label";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { validateAndFormatYAML } from "../application/advanced/traefik/update-traefik-config";
 
@@ -36,7 +35,6 @@ interface Props {
 }
 
 export const ShowTraefikFile = ({ path, serverId }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const {
 		data,
 		refetch,
@@ -47,7 +45,7 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 			serverId,
 		},
 		{
-			enabled: !demo && !!path,
+			enabled: !!path,
 		},
 	);
 	const [canEdit, setCanEdit] = useState(true);
@@ -95,8 +93,6 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 				toast.error("Error updating the Traefik config");
 			});
 	};
-
-	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
 
 	return (
 		<div>

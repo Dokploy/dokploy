@@ -5,7 +5,6 @@ import {
 	removeSSHKeyById,
 	updateSSHKeyById,
 } from "@dokploy/server";
-import { IS_DEMO } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
 import { cloudServer } from "@dokploy/server/db/schema/cloud-server";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
@@ -98,8 +97,8 @@ export const sshRouter = createTRPCRouter({
 					message: "You are not allowed to access this SSH key",
 				});
 			}
+			// encryptedText falls back to the ciphertext when decryption fails
 			if (
-				IS_DEMO ||
 				(ctx.user.role !== "owner" && ctx.user.role !== "admin") ||
 				isEncrypted(sshKey.privateKey)
 			) {

@@ -8,7 +8,6 @@ import {
 	DialogTrigger,
 } from "~/components/ui/dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 interface Props {
@@ -17,7 +16,6 @@ interface Props {
 }
 
 export const ShowContainerConfig = ({ containerId, serverId }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const { data } = api.docker.getConfig.useQuery(
 		{
 			containerId,
@@ -41,9 +39,7 @@ export const ShowContainerConfig = ({ containerId, serverId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Container Config</DialogTitle>
 					<DialogDescription>
-						{demo
-							? `Sensitive configuration: ${DEMO_HIDDEN_MESSAGE}`
-							: "See in detail the config of this container"}
+						See in detail the config of this container
 					</DialogDescription>
 				</DialogHeader>
 				<div className="text-wrap rounded-lg border p-4 overflow-y-auto text-sm bg-card max-h-[80vh]">

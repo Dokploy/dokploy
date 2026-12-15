@@ -33,8 +33,7 @@ interface Props {
 
 export const ShowEnvironment = ({ applicationId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: demo } = api.settings.demo.useQuery();
-	const canWrite = !demo && (permissions?.envVars.write ?? false);
+	const canWrite = permissions?.envVars.write ?? false;
 	const utils = api.useUtils();
 	const { mutateAsync, isPending } =
 		api.application.saveEnvironment.useMutation();

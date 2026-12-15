@@ -8,7 +8,7 @@ import {
 import { IS_DEMO } from "@dokploy/server/constants";
 import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
-import { DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -94,8 +94,8 @@ export const setupTerminalWebSocketServer = (
 
 	wssTerm.on("connection", async (ws, req) => {
 		if (IS_DEMO) {
-			ws.send(`${DEMO_READ_ONLY_MESSAGE}\r\n`);
-			ws.close(4003, DEMO_READ_ONLY_MESSAGE);
+			ws.send(`${DEMO_TERMINAL_MESSAGE}\r\n`);
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
 			return;
 		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);

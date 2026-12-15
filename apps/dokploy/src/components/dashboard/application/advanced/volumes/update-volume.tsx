@@ -25,7 +25,6 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 const mountSchema = z.object({
@@ -83,7 +82,6 @@ export const UpdateVolume = ({
 	refetch,
 	serviceType,
 }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const [isOpen, setIsOpen] = useState(false);
 	const _utils = api.useUtils();
 	const { data } = api.mounts.one.useQuery(
@@ -98,7 +96,7 @@ export const UpdateVolume = ({
 		api.mounts.readFileContent.useQuery(
 			{ mountId },
 			{
-				enabled: !demo && !!mountId && isOpen && type === "file",
+				enabled: !!mountId && isOpen && type === "file",
 				refetchOnWindowFocus: false,
 			},
 		);
@@ -214,135 +212,133 @@ export const UpdateVolume = ({
 					<DialogTitle>Update</DialogTitle>
 					<DialogDescription>Update the mount</DialogDescription>
 				</DialogHeader>
-				{demo ? (
-					<AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>
-				) : (
-					<>
-						{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-						{type === "file" && (
-							<AlertBlock type="warning">
-								Updating the mount will recreate the file or directory.
-							</AlertBlock>
-						)}
+				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{type === "file" && (
+					<AlertBlock type="warning">
+						Updating the mount will recreate the file or directory.
+					</AlertBlock>
+				)}
 
-						<Form {...form}>
-							<form
-								id="hook-form-update-volume"
-								onSubmit={form.handleSubmit(onSubmit)}
-								className="grid w-full gap-4"
-							>
-								<div className="flex flex-col gap-4">
-									{type === "bind" && (
-										<FormField
-											control={form.control}
-											name="hostPath"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Host Path</FormLabel>
-													<FormControl>
-														<Input placeholder="Host Path" {...field} />
-													</FormControl>
+				<Form {...form}>
+					<form
+						id="hook-form-update-volume"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid w-full gap-4"
+					>
+						<div className="flex flex-col gap-4">
+							{type === "bind" && (
+								<FormField
+									control={form.control}
+									name="hostPath"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Host Path</FormLabel>
+											<FormControl>
+												<Input placeholder="Host Path" {...field} />
+											</FormControl>
 
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
+											<FormMessage />
+										</FormItem>
 									)}
-									{type === "volume" && (
-										<FormField
-											control={form.control}
-											name="volumeName"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Volume Name</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="Volume Name"
-															{...field}
-															value={field.value || ""}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
+								/>
+							)}
+							{type === "volume" && (
+								<FormField
+									control={form.control}
+									name="volumeName"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Volume Name</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="Volume Name"
+													{...field}
+													value={field.value || ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
 									)}
+								/>
+							)}
 
-									{type === "file" && (
-										<>
-											<FormField
-												control={form.control}
-												name="content"
-												render={({ field }) => (
-													<FormItem className="w-full max-w-180">
-														<FormLabel>Content</FormLabel>
-														<FormControl>
-															<FormControl>
-																<CodeEditor
-																	language="properties"
-																	placeholder={`NODE_ENV=production
+							{type === "file" && (
+								<>
+									<FormField
+										control={form.control}
+										name="content"
+										render={({ field }) => (
+											<FormItem className="w-full max-w-180">
+												<FormLabel>Content</FormLabel>
+												<FormControl>
+													<FormControl>
+														<CodeEditor
+															language="properties"
+															placeholder={`NODE_ENV=production
 PORT=3000
 `}
-																	className="h-96 font-mono w-full"
-																	{...field}
-																	disabled={isReadingDisk}
-																/>
-															</FormControl>
-														</FormControl>
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-
-											<FormField
-												control={form.control}
-												name="filePath"
-												render={({ field }) => (
-													<FormItem>
-														<FormLabel>File Path</FormLabel>
-														<FormControl>
-															<Input
-																disabled
-																placeholder="Name of the file"
-																{...field}
-															/>
-														</FormControl>
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-										</>
-									)}
-									{serviceType !== "compose" && (
-										<FormField
-											control={form.control}
-											name="mountPath"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Mount Path (In the container)</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="Mount Path"
+															className="h-96 font-mono w-full"
 															{...field}
 															disabled={isReadingDisk}
 														/>
 													</FormControl>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
 
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
+									<FormField
+										control={form.control}
+										name="filePath"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>File Path</FormLabel>
+												<FormControl>
+													<Input
+														disabled
+														placeholder="Name of the file"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</>
+							)}
+							{serviceType !== "compose" && (
+								<FormField
+									control={form.control}
+									name="mountPath"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Mount Path (In the container)</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="Mount Path"
+													{...field}
+													disabled={isReadingDisk}
+												/>
+											</FormControl>
+
+											<FormMessage />
+										</FormItem>
 									)}
-								</div>
-								<DialogFooter>
-									<Button isLoading={isPending || isReadingDisk} type="submit">
-										Update
-									</Button>
-								</DialogFooter>
-							</form>
-						</Form>
-					</>
-				)}
+								/>
+							)}
+						</div>
+						<DialogFooter>
+							<Button
+								isLoading={isPending || isReadingDisk}
+								// form="hook-form-update-volume"
+								type="submit"
+							>
+								Update
+							</Button>
+						</DialogFooter>
+					</form>
+				</Form>
 			</DialogContent>
 		</Dialog>
 	);

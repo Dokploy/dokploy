@@ -4,7 +4,7 @@ import { IS_DEMO } from "@dokploy/server/constants";
 import { spawn } from "node-pty";
 import { Client } from "ssh2";
 import { WebSocketServer } from "ws";
-import { DEMO_HIDDEN_MESSAGE } from "@/lib/demo";
+import { hideServerDetailsInSocket } from "@/server/api/utils/demo-privacy";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -40,10 +40,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 
 	// eslint-disable-next-line @typescript-eslint/no-misused-promises
 	wssTerm.on("connection", async (ws, req) => {
-		if (IS_DEMO) {
-			ws.close(4003, DEMO_HIDDEN_MESSAGE);
-			return;
-		}
+		if (IS_DEMO) await hideServerDetailsInSocket(ws);
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const containerId = url.searchParams.get("containerId");
 		const tail = url.searchParams.get("tail") ?? "100";

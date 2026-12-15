@@ -30,7 +30,6 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
-import { DEMO_EDITING_MESSAGE, DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 type SSHKey = z.infer<typeof sshKeyCreate>;
@@ -41,7 +40,6 @@ interface Props {
 
 export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 	const utils = api.useUtils();
-	const { data: demo } = api.settings.demo.useQuery();
 
 	const [isOpen, setIsOpen] = useState(false);
 
@@ -84,7 +82,6 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 	}, [data, form, form.reset]);
 
 	const onSubmit = async (data: SSHKey) => {
-		if (demo) return;
 		await mutateAsync({
 			...data,
 			organizationId: "",
@@ -155,11 +152,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
-					<Button
-						className="cursor-pointer space-x-3"
-						disabled={!!demo}
-						title={demo ? DEMO_EDITING_MESSAGE : undefined}
-					>
+					<Button className="cursor-pointer space-x-3">
 						<PlusIcon className="h-4 w-4" />
 						Add SSH Key
 					</Button>
@@ -170,11 +163,10 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 					<DialogTitle>SSH Key</DialogTitle>
 					<DialogDescription className="space-y-4">
 						<div>
-							{demo
-								? DEMO_EDITING_MESSAGE
-								: "In this section you can add one of your keys or generate a new one."}
+							In this section you can add one of your keys or generate a new
+							one.
 						</div>
-						{!sshKeyId && demo === null && (
+						{!sshKeyId && (
 							<div className="flex gap-4">
 								<Button
 									variant={"secondary"}
@@ -221,11 +213,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									<FormItem>
 										<FormLabel>Name</FormLabel>
 										<FormControl>
-											<Input
-												readOnly={!!demo}
-												placeholder={"Personal projects"}
-												{...field}
-											/>
+											<Input placeholder={"Personal projects"} {...field} />
 										</FormControl>
 										<FormMessage />
 									</FormItem>
@@ -242,7 +230,6 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										<FormLabel>Description</FormLabel>
 										<FormControl>
 											<Input
-												readOnly={!!demo}
 												placeholder={"Used on my personal Hetzner VPS"}
 												{...field}
 											/>
@@ -262,12 +249,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									</div>
 									<FormControl>
 										<Textarea
-											readOnly={!!demo}
-											placeholder={
-												demo
-													? DEMO_HIDDEN_MESSAGE
-													: "-----BEGIN RSA PRIVATE KEY-----"
-											}
+											placeholder={"-----BEGIN RSA PRIVATE KEY-----"}
 											rows={5}
 											{...field}
 										/>
@@ -285,11 +267,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 										<FormLabel>Public Key</FormLabel>
 									</div>
 									<FormControl>
-										<Input
-											readOnly={!!demo}
-											placeholder={"ssh-rsa AAAAB3NzaC1yc2E"}
-											{...field}
-										/>
+										<Input placeholder={"ssh-rsa AAAAB3NzaC1yc2E"} {...field} />
 									</FormControl>
 									<FormMessage />
 								</FormItem>
@@ -326,7 +304,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									</Button>
 								)}
 							</div>
-							<Button disabled={!!demo} isLoading={isPending} type="submit">
+							<Button isLoading={isPending} type="submit">
 								{sshKeyId ? "Update" : "Create"}
 							</Button>
 						</DialogFooter>

@@ -1,5 +1,4 @@
 import { File, Loader2 } from "lucide-react";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import {
 	Card,
@@ -8,7 +7,6 @@ import {
 	CardHeader,
 	CardTitle,
 } from "~/components/ui/card";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { UpdateTraefikConfig } from "./update-traefik-config";
 
@@ -17,19 +15,16 @@ interface Props {
 }
 
 export const ShowTraefikConfig = ({ applicationId }: Props) => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canRead = permissions?.traefikFiles.read ?? false;
 	const { data, isPending } = api.application.readTraefikConfig.useQuery(
 		{
 			applicationId,
 		},
-		{ enabled: !demo && !!applicationId && canRead },
+		{ enabled: !!applicationId && canRead },
 	);
 
 	if (!canRead) return null;
-
-	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
 
 	return (
 		<Card className="bg-background">

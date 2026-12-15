@@ -39,10 +39,10 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
-import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
+import { DEMO_HIDDEN_FILE_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
-import { redactDemoResponse } from "./utils/demo-redaction";
+import { hideServerDetails, readsHiddenFile } from "./utils/demo-privacy";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -203,68 +203,27 @@ const auditedProcedure = t.procedure.use(
 
 const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
 
-const DEMO_BLOCKED_QUERIES = new Set([
-	"application.readLogs",
-	"application.readTraefikConfig",
-	"cluster.addManager",
-	"cluster.addWorker",
-	"compose.getConvertedCompose",
-	"compose.readLogs",
-	"deployment.readLogs",
-	"docker.listContainerFiles",
-	"docker.readContainerFile",
-	"dockerImage.getImageConfig",
-	"dockerVolume.getVolumeConfig",
-	"dockerVolume.listVolumeFiles",
-	"dockerVolume.readVolumeFile",
-	"libsql.readLogs",
-	"mariadb.readLogs",
-	"mongo.readLogs",
-	"mounts.readFileContent",
-	"mysql.readLogs",
-	"patch.readRepoFile",
-	"postgres.readLogs",
-	"redis.readLogs",
-	"sandbox.readFile",
-	"server.security",
-	"server.setupLog",
-	"serverSecurity.activity",
-	"serverSecurity.exposedPorts",
-	"serverSecurity.fail2banStatus",
-	"serverSecurity.pendingUpdates",
-	"serverSecurity.sshSecurity",
-	"settings.readMiddlewareTraefikConfig",
-	"settings.readStatsLogs",
-	"settings.readTraefikConfig",
-	"settings.readTraefikEnv",
-	"settings.readTraefikFile",
-	"settings.readWebServerTraefikConfig",
-]);
-
-const DEMO_UNREDACTED_QUERIES = new Set([
-	"customRole.all",
-	"customRole.getStatements",
-	"settings.demo",
-]);
-
 const readOnlyDemoProcedure = auditedProcedure.use(
-	async ({ path, type, next }) => {
+	async ({ path, type, getRawInput, next }) => {
 		if (!IS_DEMO) return next();
-		const blocked =
-			type === "query"
-				? DEMO_BLOCKED_QUERIES.has(path)
-				: !DEMO_ALLOWED_MUTATIONS.has(path);
-		if (blocked) {
+		if (type !== "query" && !DEMO_ALLOWED_MUTATIONS.has(path)) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
-				message:
-					type === "query" ? DEMO_HIDDEN_MESSAGE : DEMO_READ_ONLY_MESSAGE,
+				message: DEMO_READ_ONLY_MESSAGE,
 			});
 		}
-
+		if (readsHiddenFile(await getRawInput())) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: DEMO_HIDDEN_FILE_MESSAGE,
+			});
+		}
 		const result = await next();
-		if (!result.ok || DEMO_UNREDACTED_QUERIES.has(path)) return result;
-		return { ...result, data: redactDemoResponse(result.data) };
+		if (!result.ok) {
+			result.error.message = await hideServerDetails(result.error.message);
+			return result;
+		}
+		return { ...result, data: await hideServerDetails(result.data) };
 	},
 );
 

@@ -32,7 +32,6 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api, type RouterOutputs } from "~/utils/api";
 import { RequestDistributionChart } from "./request-distribution-chart";
 import { RequestsTable } from "./requests-table";
@@ -42,7 +41,6 @@ export type LogEntry = NonNullable<
 >[0];
 
 export const ShowRequests = () => {
-	const { data: demo } = api.settings.demo.useQuery();
 	const { data: isActive, refetch } =
 		api.settings.haveActivateRequests.useQuery();
 	const { mutateAsync: toggleRequests } =
@@ -77,7 +75,7 @@ export const ShowRequests = () => {
 			},
 		},
 		{
-			enabled: !demo && !!isActive,
+			enabled: !!isActive,
 			refetchInterval: 5000, // Check every 5 seconds when active
 		},
 	);
@@ -91,8 +89,6 @@ export const ShowRequests = () => {
 			setCronExpression(logCleanupStatus.cronExpression || "0 0 * * *");
 		}
 	}, [logCleanupStatus]);
-
-	if (demo) return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
 
 	return (
 		<>

@@ -20,23 +20,12 @@ import {
 	uploadFileToContainer,
 	writeContainerFile,
 } from "@dokploy/server";
-import { IS_DEMO } from "@dokploy/server/constants";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
-import { DEMO_MASK } from "@/server/api/utils/demo-redaction";
 import { uploadFileToContainerSchema } from "@/utils/schema";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
-
-const DEMO_EVENT_ATTRIBUTES = new Set([
-	"container",
-	"exitCode",
-	"image",
-	"name",
-	"signal",
-	"type",
-]);
 
 export const containerIdRegex = /^[a-zA-Z0-9.\-_]+$/;
 
@@ -244,47 +233,7 @@ export const dockerRouter = createTRPCRouter({
 					throw new TRPCError({ code: "UNAUTHORIZED" });
 				}
 			}
-			const config = await getConfig(input.containerId, input.serverId);
-			if (!IS_DEMO || !config) return config;
-
-			return {
-				Id: config.Id,
-				Name: config.Name,
-				Created: config.Created,
-				Image: config.Config?.Image,
-				Mounts: config.Mounts?.map(
-					({
-						Type,
-						Name,
-						Source,
-						Destination,
-						Mode,
-						RW,
-					}: {
-						Type: string;
-						Name?: string;
-						Source: string;
-						Destination: string;
-						Mode: string;
-						RW: boolean;
-					}) => ({ Type, Name, Source, Destination, Mode, RW }),
-				),
-				NetworkSettings: {
-					Networks: Object.fromEntries(
-						Object.entries<{
-							IPAddress?: string;
-							IPPrefixLen?: number;
-							Gateway?: string;
-							MacAddress?: string;
-						}>(config.NetworkSettings?.Networks ?? {}).map(
-							([name, { IPAddress, IPPrefixLen, Gateway, MacAddress }]) => [
-								name,
-								{ IPAddress, IPPrefixLen, Gateway, MacAddress },
-							],
-						),
-					),
-				},
-			};
+			return await getConfig(input.containerId, input.serverId);
 		}),
 
 	getContainersByAppNameMatch: withPermission("service", "read")
@@ -535,23 +484,6 @@ export const dockerRouter = createTRPCRouter({
 					throw new TRPCError({ code: "UNAUTHORIZED" });
 				}
 			}
-			const result = await getDockerEvents(input.serverId, input.minutes);
-			if (!IS_DEMO) return result;
-			return {
-				...result,
-				events: result.events.map(({ Type, Action, Actor, time }) => ({
-					Type,
-					Action: Action?.replace(/^(exec_\w+):.*$/s, `$1: ${DEMO_MASK}`),
-					Actor: {
-						ID: Actor?.ID,
-						Attributes: Object.fromEntries(
-							Object.entries(Actor?.Attributes ?? {}).filter(([key]) =>
-								DEMO_EVENT_ATTRIBUTES.has(key),
-							),
-						),
-					},
-					time,
-				})),
-			};
+			return await getDockerEvents(input.serverId, input.minutes);
 		}),
 });

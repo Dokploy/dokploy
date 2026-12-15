@@ -54,7 +54,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "~/components/ui/table";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 
 type ImageBase =
@@ -116,10 +115,9 @@ const ShowImageConfig = ({
 	serverId?: string;
 }) => {
 	const [open, setOpen] = useState(false);
-	const { data: demo } = api.settings.demo.useQuery();
 	const { data, isLoading, error } = api.dockerImage.getImageConfig.useQuery(
 		{ imageRef, serverId },
-		{ enabled: open && !demo },
+		{ enabled: open },
 	);
 
 	return (
@@ -136,9 +134,7 @@ const ShowImageConfig = ({
 						docker image inspect output for "{imageRef}"
 					</DialogDescription>
 				</DialogHeader>
-				{demo ? (
-					<AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>
-				) : error ? (
+				{error ? (
 					<AlertBlock type="error">{error.message}</AlertBlock>
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">

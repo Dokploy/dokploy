@@ -104,12 +104,12 @@ import { installDemoToastGuard } from "~/lib/demo-notice";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { NoServerBanner } from "../dashboard/billing/no-server-banner";
-import { DemoBanner } from "./demo-banner";
 import { AddOrganization } from "../dashboard/organization/handle-organization";
 import { DialogAction } from "../shared/dialog-action";
 import { Logo } from "../shared/logo";
 import { Button } from "../ui/button";
 import { TimeBadge } from "../ui/time-badge";
+import { DemoBanner } from "./demo-banner";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
 

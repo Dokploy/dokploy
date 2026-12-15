@@ -11,7 +11,6 @@ import React, { useEffect, useRef } from "react";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { DEMO_HIDDEN_MESSAGE } from "~/lib/demo";
 import { api } from "~/utils/api";
 import { AnalyzeLogs } from "./analyze-logs";
 import { LineCountFilter } from "./line-count-filter";
@@ -64,7 +63,6 @@ export const DockerLogsId: React.FC<Props> = ({
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
 
-	const { data: demo } = api.settings.demo.useQuery();
 	const { data } = api.docker.getConfig.useQuery(
 		{
 			containerId,
@@ -128,7 +126,6 @@ export const DockerLogsId: React.FC<Props> = ({
 	};
 
 	useEffect(() => {
-		if (demo) return;
 		if (!hasContainer) return;
 
 		let isCurrentConnection = true;
@@ -137,6 +134,7 @@ export const DockerLogsId: React.FC<Props> = ({
 		setRawLogs("");
 		setFilteredLogs([]);
 		setMessageBuffer([]);
+		// Reset pause state when container changes
 		setIsPaused(false);
 		isPausedRef.current = false;
 
@@ -222,7 +220,7 @@ export const DockerLogsId: React.FC<Props> = ({
 				ws.close();
 			}
 		};
-	}, [containerId, serverId, serviceId, lines, search, since, demo]);
+	}, [containerId, serverId, serviceId, lines, search, since]);
 
 	const handleDownload = () => {
 		const logContent = filteredLogs
@@ -298,10 +296,6 @@ export const DockerLogsId: React.FC<Props> = ({
 		const filtered = handleFilter(logs);
 		setFilteredLogs(filtered);
 	}, [rawLogs, search, lines, since, typeFilter]);
-
-	if (demo) {
-		return <AlertBlock type="info">{DEMO_HIDDEN_MESSAGE}</AlertBlock>;
-	}
 
 	return (
 		<div className="flex flex-col gap-4">

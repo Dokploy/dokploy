@@ -95,7 +95,6 @@ import {
 	requireSensitiveVerification,
 } from "../trpc";
 import { audit } from "../utils/audit";
-import { DEMO_MASK } from "../utils/demo-redaction";
 
 export const composeRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -575,7 +574,6 @@ export const composeRouter = createTRPCRouter({
 				service: ["create"],
 			});
 			const compose = await findComposeById(input.composeId);
-			if (IS_DEMO && compose.command?.trim()) return `docker ${DEMO_MASK}`;
 			const { COMPOSE_PATH } = paths(!!compose.serverId);
 			const projectPath = join(COMPOSE_PATH, compose.appName, "code");
 			const command = createCommand(
