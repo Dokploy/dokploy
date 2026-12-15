@@ -9,9 +9,9 @@ import {
 	server,
 } from "@dokploy/server/db/schema";
 import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { scheduleJob } from "node-schedule";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
-import { scheduleSafeJob } from "../utils/crons/safe-job";
 import { getWebServerSettings } from "./web-server-settings";
 
 const MINUTE = 60 * 1000;
@@ -308,7 +308,7 @@ export const processAgentMetrics = async () => {
 };
 
 export const initAgentMetricsJob = () => {
-	scheduleSafeJob("agent-metrics", "* * * * *", processAgentMetrics);
+	scheduleJob("agent-metrics", "* * * * *", processAgentMetrics);
 };
 
 const inRange = (serverId: string | null, range: AgentMetricRange) => {

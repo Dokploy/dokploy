@@ -63,10 +63,9 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { checkPermission } from "@dokploy/server/services/permission";
-import { scheduleSafeJob } from "@dokploy/server/utils/crons/safe-job";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
-import { scheduledJobs } from "node-schedule";
+import { scheduledJobs, scheduleJob } from "node-schedule";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
@@ -456,7 +455,7 @@ export const settingsRouter = createTRPCRouter({
 							type: "server",
 						});
 					} else {
-						scheduleSafeJob(server.serverId, CLEANUP_CRON_JOB, async () => {
+						scheduleJob(server.serverId, CLEANUP_CRON_JOB, async () => {
 							console.log(
 								`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
 							);
@@ -484,7 +483,7 @@ export const settingsRouter = createTRPCRouter({
 				});
 
 				if (settingsUpdated?.enableDockerCleanup) {
-					scheduleSafeJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
+					scheduleJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
 						console.log(
 							`Docker Cleanup ${new Date().toLocaleString()}] Running...`,
 						);

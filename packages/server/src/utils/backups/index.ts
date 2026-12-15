@@ -5,10 +5,10 @@ import { findDestinationById } from "@dokploy/server/services/destination";
 import { getAllServers } from "@dokploy/server/services/server";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { eq } from "drizzle-orm";
+import { scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { db } from "../../db/index";
 import { startLogCleanup } from "../access-log/handler";
-import { scheduleSafeJob } from "../crons/safe-job";
 import { cleanupAll } from "../docker/utils";
 import { sendDockerCleanupNotifications } from "../notifications/docker-cleanup";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
@@ -27,7 +27,7 @@ export const initCronJobs = async () => {
 
 	if (webServerSettings?.enableDockerCleanup) {
 		try {
-			scheduleSafeJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
+			scheduleJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
 				console.log(
 					`Docker Cleanup ${new Date().toLocaleString()}]  Running docker cleanup`,
 				);
@@ -52,7 +52,7 @@ export const initCronJobs = async () => {
 		const { serverId, enableDockerCleanup, name, organizationId } = server;
 		if (enableDockerCleanup) {
 			try {
-				scheduleSafeJob(serverId, CLEANUP_CRON_JOB, async () => {
+				scheduleJob(serverId, CLEANUP_CRON_JOB, async () => {
 					console.log(
 						`SERVER-BACKUP[${new Date().toLocaleString()}] Running Cleanup ${name}`,
 					);

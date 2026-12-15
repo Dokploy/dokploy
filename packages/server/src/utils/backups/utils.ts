@@ -7,9 +7,8 @@ import {
 } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
 import { TRPCError } from "@trpc/server";
-import { scheduledJobs } from "node-schedule";
+import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
-import { scheduleSafeJob } from "../crons/safe-job";
 import { ExecError } from "../process/ExecError";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
@@ -22,7 +21,7 @@ import { redactRcloneCredentials } from "./redact";
 import { runWebServerBackup } from "./web-server";
 
 export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
-	scheduleSafeJob(backupId, schedule, async () => {
+	scheduleJob(backupId, schedule, async () => {
 		const backup = await findBackupById(backupId).catch((error) => {
 			// Deleting a service cascades to its backup rows but leaves this
 			// in-memory job behind.
