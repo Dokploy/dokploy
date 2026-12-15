@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
@@ -38,10 +37,7 @@ export const ShowServerActions = ({ serverId, children }: Props) => {
 				className="sm:max-w-xl"
 				onCloseAutoFocus={(e) => e.preventDefault()}
 			>
-				<div className="flex flex-col gap-1">
-					<DialogTitle className="text-xl">Web server settings</DialogTitle>
-					<DialogDescription>Reload or clean the web server.</DialogDescription>
-				</div>
+				<DialogTitle>Server actions</DialogTitle>
 
 				<div className="grid grid-cols-2 w-full gap-4">
 					<ShowTraefikActions serverId={serverId} />

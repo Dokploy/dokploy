@@ -1,6 +1,6 @@
 import { MoreHorizontal, Terminal } from "lucide-react";
-import { ShowServerActions } from "~/components/dashboard/settings/servers/actions/show-server-actions";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
+import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
 import { DeleteServerModal } from "~/components/dashboard/settings/servers/delete-server-modal";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { SetupServer } from "~/components/dashboard/settings/servers/setup-server";
@@ -37,7 +37,10 @@ export const RemoteServerActions = ({ server }: Props) => {
 				</TerminalModal>
 			)}
 			{server.sshKeyId && !isBuildServer && (
-				<ShowStorageActions serverId={server.serverId} />
+				<>
+					<ShowTraefikActions serverId={server.serverId} />
+					<ShowStorageActions serverId={server.serverId} />
+				</>
 			)}
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
@@ -59,9 +62,6 @@ export const RemoteServerActions = ({ server }: Props) => {
 						</SetupServer>
 					)}
 					<HandleServers serverId={server.serverId} />
-					{server.sshKeyId && !isBuildServer && (
-						<ShowServerActions serverId={server.serverId} />
-					)}
 					{isCloud && server.sshKeyId && !isBuildServer && (
 						<ShowMonitoringModal serverId={server.serverId}>
 							<DropdownMenuItem onSelect={keepMenuOpen}>
