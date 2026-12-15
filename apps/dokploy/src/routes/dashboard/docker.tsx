@@ -7,10 +7,8 @@ import { ShowContainers } from "~/components/dashboard/docker/show/show-containe
 import { ShowVolumes } from "~/components/dashboard/docker/volumes/show-volumes";
 import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
 import { ShowNodes } from "~/components/dashboard/settings/cluster/nodes/show-nodes";
-import { ShowSwarmContainers } from "~/components/dashboard/swarm/containers/show-swarm-containers";
 import SwarmMonitorCard from "~/components/dashboard/swarm/monitoring-card";
 import { ServerFilter } from "~/components/shared/server-filter";
-import { Card } from "~/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
@@ -89,18 +87,10 @@ function Dashboard() {
 						<Tabs value={activeSwarmTab} onValueChange={setSwarmTab}>
 							<TabsList>
 								<TabsTrigger value="overview">Overview</TabsTrigger>
-								<TabsTrigger value="containers">Containers</TabsTrigger>
 								<TabsTrigger value="nodes">Nodes</TabsTrigger>
 							</TabsList>
 							<TabsContent value="overview">
 								<SwarmMonitorCard serverId={serverId} />
-							</TabsContent>
-							<TabsContent value="containers">
-								<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl mx-auto w-full">
-									<div className="rounded-xl bg-background shadow-md p-4 sm:p-6">
-										<ShowSwarmContainers serverId={serverId} />
-									</div>
-								</Card>
 							</TabsContent>
 							<TabsContent value="nodes">
 								<ShowNodes serverId={serverId} />
