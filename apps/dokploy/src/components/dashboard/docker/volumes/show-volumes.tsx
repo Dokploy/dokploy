@@ -268,6 +268,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							serverId={serverId}
 						/>
 						<DialogAction
+							type="destructive"
 							title="Delete volume"
 							description={`The volume "${row.original.Name}" will be removed from Docker. This action cannot be undone.`}
 							onClick={async () => {

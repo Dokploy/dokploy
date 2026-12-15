@@ -1,6 +1,5 @@
-import { Rss, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
 import {
@@ -30,33 +29,23 @@ export const ShowPorts = ({ applicationId }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
 				<div>
-					<CardTitle className="text-xl">Ports</CardTitle>
+					<CardTitle>Ports</CardTitle>
 					<CardDescription>
 						the ports allows you to expose your application to the internet
 					</CardDescription>
 				</div>
 
-				{data && data?.ports.length > 0 && (
+				{data && (
 					<HandlePorts applicationId={applicationId}>Add Port</HandlePorts>
 				)}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{data?.ports.length === 0 ? (
-					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-						<Rss className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground">
-							No ports configured
-						</span>
-						<HandlePorts applicationId={applicationId}>Add Port</HandlePorts>
-					</div>
+					<p className="text-sm text-v2-muted">No ports yet.</p>
 				) : (
 					<div className="flex flex-col pt-2 gap-4">
-						<AlertBlock type="info">
-							Please remember to click Redeploy after adding, editing, or
-							deleting the ports to apply the changes.
-						</AlertBlock>
 						<div className="flex flex-col gap-6">
 							{data?.ports.map((port) => (
 								<div key={port.portId}>

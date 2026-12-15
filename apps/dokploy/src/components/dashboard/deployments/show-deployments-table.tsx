@@ -13,9 +13,9 @@ import {
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	ArrowUpDown,
+	Boxes,
 	ChevronLeft,
 	ChevronRight,
-	CircuitBoard,
 	ExternalLink,
 	GlobeIcon,
 	Loader2,
@@ -207,7 +207,7 @@ export function ShowDeploymentsTable({
 							) : info.type === "Application" ? (
 								<GlobeIcon className="size-4 text-muted-foreground shrink-0" />
 							) : (
-								<CircuitBoard className="size-4 text-muted-foreground shrink-0" />
+								<Boxes className="size-4 text-muted-foreground shrink-0" />
 							)}
 							<div className="flex flex-col min-w-0">
 								<span className="font-medium truncate">{info.name}</span>

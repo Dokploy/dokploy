@@ -11,7 +11,6 @@ export function WhitelabelingSection() {
 						title: "Enterprise Whitelabeling",
 						description:
 							"Whitelabeling allows you to fully customize logos, colors, CSS, error pages, and more. Add a valid license to configure it.",
-						ctaLabel: "Go to License",
 					}}
 				>
 					<WhitelabelingSettings />

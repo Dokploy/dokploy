@@ -69,10 +69,11 @@ export const AssignNetworks = ({ id, type }: Props) => {
 	);
 	const hasDomains = (applicationDomains?.length ?? 0) > 0;
 
+	const networkKey = (networkIds ?? []).join(",");
 	useEffect(() => {
-		setSelected(networkIds ?? []);
+		setSelected(networkKey ? networkKey.split(",") : []);
 		setDetached(detachDokployNetwork ?? false);
-	}, [networkIds, detachDokployNetwork]);
+	}, [networkKey, detachDokployNetwork]);
 
 	const availableNetworks = (networks ?? []).filter(
 		(n) => n.driver === "overlay",

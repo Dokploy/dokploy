@@ -1,9 +1,10 @@
-import { Copy, Loader2, Server } from "lucide-react";
+import { Copy, Server } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { telemetryProviderIcons } from "~/components/icons/telemetry-provider-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -164,27 +165,19 @@ export const ShowServers = () => {
 							Servers
 						</CardTitle>
 						<CardDescription>
-							Pick which providers each server ships to, then deploy its Vector
-							agent; a provider receives every signal it sends, and cAdvisor
-							runs next to the agent on 127.0.0.1:4510 when metrics are shipped.
-							Services deployed before Logs & Metrics need a redeploy to get the
-							labels it uses; until then their logs and container metrics are
-							not shipped from the Dokploy server.
+							Choose which providers each server ships to and deploy its agent.
+							Services deployed earlier need a redeploy to ship their logs.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[15vh]">
-								<span>Checking servers...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader rows={2} />
 						) : !hasProviders && !visibleTargets?.length ? (
-							<div className="flex flex-col items-center gap-3 min-h-[15vh] justify-center">
-								<Server className="size-8 self-center text-muted-foreground" />
-								<span className="text-base text-muted-foreground text-center">
-									Add a provider first — there's nowhere to ship to yet
-								</span>
-							</div>
+							<EmptyState
+								icon={Server}
+								title="No providers to ship to"
+								description="Add a provider above, then pick the servers that send to it."
+							/>
 						) : (
 							<div className="flex flex-col gap-4">
 								{visibleTargets?.map((target) => {
@@ -344,12 +337,11 @@ export const ShowServers = () => {
 								})}
 
 								{visibleTargets?.length === 0 && (
-									<div className="flex flex-col items-center gap-3 min-h-[15vh] justify-center">
-										<Server className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any server yet
-										</span>
-									</div>
+									<EmptyState
+										icon={Server}
+										title="No servers yet"
+										description="Add a remote server to ship its logs and metrics."
+									/>
 								)}
 							</div>
 						)}

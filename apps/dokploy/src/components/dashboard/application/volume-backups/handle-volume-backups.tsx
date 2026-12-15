@@ -277,9 +277,9 @@ export const HandleVolumeBackups = ({
 						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
-					<Button>
-						<PlusCircle className="w-4 h-4 mr-2" />
-						Add Volume Backup
+					<Button size="sm">
+						<PlusCircle className="size-4" />
+						Add backup
 					</Button>
 				)}
 			</DialogTrigger>

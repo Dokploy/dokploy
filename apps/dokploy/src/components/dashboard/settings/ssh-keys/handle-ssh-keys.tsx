@@ -250,7 +250,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 									<FormControl>
 										<Textarea
 											placeholder={"-----BEGIN RSA PRIVATE KEY-----"}
-											rows={5}
+											className="field-sizing-fixed h-32 resize-none break-all text-xs"
 											{...field}
 										/>
 									</FormControl>

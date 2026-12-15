@@ -318,6 +318,7 @@ export const FilesExplorerModal = ({
 												<span className="truncate">{entry.name}</span>
 											</button>
 											<DialogAction
+												type="destructive"
 												title={`Delete ${entry.name}?`}
 												description={`This will permanently delete ${entryPath}${entry.isDirectory ? " and all its contents" : ""}.`}
 												onClick={() => deleteEntry(entryPath)}

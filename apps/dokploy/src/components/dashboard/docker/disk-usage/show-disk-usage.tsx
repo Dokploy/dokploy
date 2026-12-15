@@ -306,6 +306,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 								</CardDescription>
 							</div>
 							<DialogAction
+								type="destructive"
 								title="Prune build cache"
 								description="This will remove all build cache entries that are not currently in use. This action cannot be undone."
 								onClick={handlePrune}

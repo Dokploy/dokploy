@@ -62,7 +62,7 @@ export const ProjectsHome = () => {
 				aria-hidden
 				className="pointer-events-none absolute inset-y-0 right-4 left-4 border-x sm:right-8 sm:left-8 border-dashed border-v2-line-2"
 			/>
-			<section className="v2-fade-up relative isolate flex flex-col gap-8 pt-10">
+			<section className="relative isolate flex flex-col gap-8 pt-10">
 				<div
 					aria-hidden
 					className="pointer-events-none absolute top-0 -right-4 -left-4 border-t sm:-right-8 sm:-left-8 border-dashed border-v2-border"

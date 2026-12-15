@@ -6,7 +6,7 @@ import { sortOverviewServices } from "@dokploy/server/services/overview-shared";
 import { Link } from "@tanstack/react-router";
 import {
 	Ban,
-	CircuitBoard,
+	Boxes,
 	GlobeIcon,
 	Loader2,
 	MoreHorizontal,
@@ -262,7 +262,7 @@ export const ShowOverviewServices = () => {
 			);
 		}
 		return service.type === "compose" ? (
-			<CircuitBoard className="h-5 w-5" />
+			<Boxes className="h-5 w-5" />
 		) : (
 			<GlobeIcon className="h-5 w-5" />
 		);
@@ -470,6 +470,7 @@ export const ShowOverviewServices = () => {
 																</DropdownMenuItem>
 															</DialogAction>
 															<DialogAction
+																type="destructive"
 																title="Stop Service"
 																description={`Are you sure you want to stop "${service.name}"?`}
 																onClick={() => handleAction(service, "stop")}

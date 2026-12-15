@@ -1,5 +1,6 @@
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { Activity, Loader2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { EmptyState } from "~/components/shared/list-states";
 import {
 	Select,
 	SelectContent,
@@ -67,12 +68,14 @@ interface Props {
 	appName: string;
 	serviceId?: string;
 	serverId?: string;
+	toolbar?: ReactNode;
 }
 
 export const ContainerMonitoring = ({
 	appName,
 	serviceId,
 	serverId,
+	toolbar,
 }: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 
@@ -122,8 +125,8 @@ export const ContainerMonitoring = ({
 
 	if (isLoading) {
 		return (
-			<div className="flex h-[400px] w-full items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+			<div className="flex h-64 w-full items-center justify-center">
+				<Loader2 className="size-5 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -151,13 +154,11 @@ export const ContainerMonitoring = ({
 	}
 
 	return (
-		<>
-			<div className="flex items-center justify-between flex-wrap	 gap-2">
-				<h2 className="text-2xl font-bold tracking-tight">
-					Container Monitoring
-				</h2>
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-center gap-2">
+				{toolbar}
 				<Select value={range} onValueChange={(value: Range) => setRange(value)}>
-					<SelectTrigger className="w-[180px]">
+					<SelectTrigger className="ml-auto h-9 w-[150px]">
 						<SelectValue placeholder="Select range" />
 					</SelectTrigger>
 					<SelectContent>
@@ -171,13 +172,14 @@ export const ContainerMonitoring = ({
 			</div>
 
 			{!metrics ? (
-				<p className="py-20 text-center text-sm text-muted-foreground">
-					No data for this range yet. Data shows up a minute after the agent
-					starts reporting; longer ranges fill in as averages are computed.
-				</p>
+				<EmptyState
+					icon={Activity}
+					title="No metrics for this range"
+					description="Data shows up about a minute after the agent starts reporting."
+				/>
 			) : (
 				<>
-					<div className="grid grid-cols-2 gap-4 rounded-xl border p-4 md:grid-cols-4">
+					<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border p-4 md:grid-cols-4">
 						<Stat label="CPU" value={`${metrics.CPU}%`} percent={metrics.CPU} />
 						<Stat
 							label="Memory"
@@ -202,6 +204,6 @@ export const ContainerMonitoring = ({
 					</div>
 				</>
 			)}
-		</>
+		</div>
 	);
 };

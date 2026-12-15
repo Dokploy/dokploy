@@ -10,6 +10,7 @@ import {
 } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -126,45 +127,47 @@ export const ShowBackups = ({
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{data?.length === 0 ? (
-					<div className="flex flex-col items-center gap-3 min-h-[35vh] justify-center">
-						<DatabaseBackup className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground text-center">
-							To create a backup it is required to set at least 1 provider.
-							Please, go to{" "}
-							<Link
-								to="/dashboard/settings/destinations"
-								className="text-foreground"
-							>
-								S3 Destinations
-							</Link>{" "}
-							to do so.
-						</span>
-					</div>
+					<EmptyState
+						icon={DatabaseBackup}
+						title="No S3 destinations yet"
+						description="Backups are stored in an S3 destination. Add one first."
+						action={
+							<Button asChild size="sm">
+								<Link
+									to="/settings/$section"
+									params={{ section: "destinations" }}
+								>
+									Add destination
+								</Link>
+							</Button>
+						}
+					/>
 				) : (
 					<div className="flex flex-col gap-4 w-full">
 						{postgres?.backups.length === 0 ? (
-							<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-								<DatabaseBackup className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									No backups configured
-								</span>
-								<div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-									<HandleBackup
-										id={id}
-										databaseType={databaseType}
-										backupType={backupType}
-										refetch={refetch}
-									/>
-									<RestoreBackup
-										id={id}
-										databaseType={databaseType}
-										backupType={backupType}
-										serverId={
-											"serverId" in postgres ? postgres.serverId : undefined
-										}
-									/>
-								</div>
-							</div>
+							<EmptyState
+								icon={DatabaseBackup}
+								title="No backups yet"
+								description="Schedule a backup to keep a copy of this data in S3."
+								action={
+									<>
+										<HandleBackup
+											id={id}
+											databaseType={databaseType}
+											backupType={backupType}
+											refetch={refetch}
+										/>
+										<RestoreBackup
+											id={id}
+											databaseType={databaseType}
+											backupType={backupType}
+											serverId={
+												"serverId" in postgres ? postgres.serverId : undefined
+											}
+										/>
+									</>
+								}
+							/>
 						) : (
 							<div className="flex flex-col pt-2 gap-4">
 								{backupType === "compose" && (

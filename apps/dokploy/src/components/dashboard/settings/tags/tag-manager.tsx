@@ -1,7 +1,14 @@
-import { Loader2, TagIcon, Trash2 } from "lucide-react";
+import { TagIcon, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { TagBadge } from "~/components/shared/tag-badge";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -35,39 +42,44 @@ export const TagManager = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{!tags || tags.length === 0 ? (
-									<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-										<TagIcon className="size-6 text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											No tags yet. Create your first tag to start organizing
-											projects.
-										</span>
-										{permissions?.tag.create && <HandleTag />}
-									</div>
+									<EmptyState
+										icon={TagIcon}
+										title="No tags yet"
+										description="Create a tag to group and filter your projects."
+										action={permissions?.tag.create && <HandleTag />}
+									/>
 								) : (
-									<div className="flex flex-col gap-4 min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg">
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={tags?.length ?? 0} noun="tag">
+											{permissions?.tag.create && <HandleTag />}
+										</ListToolbar>
+										<ListTable columns={["Name", "Color", ""]}>
 											{tags.map((tag) => (
-												<div
-													key={tag.tagId}
-													className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
-												>
-													<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border w-full">
-														<div className="flex items-center gap-3">
-															<TagBadge name={tag.name} color={tag.color} />
-															{tag.color && (
-																<span className="text-xs text-muted-foreground font-mono">
-																	{tag.color}
-																</span>
-															)}
-														</div>
-														<div className="flex flex-row gap-1 items-center">
+												<tr key={tag.tagId} className={LIST_ROW}>
+													<td className={LIST_TD}>
+														<span className="flex items-center gap-2 font-medium text-foreground">
+															<span
+																className="size-2 shrink-0 rounded-full bg-muted-foreground"
+																style={
+																	tag.color
+																		? { backgroundColor: tag.color }
+																		: undefined
+																}
+															/>
+															{tag.name}
+														</span>
+													</td>
+													<td
+														className={`${LIST_TD} text-xs text-muted-foreground`}
+													>
+														{tag.color || "—"}
+													</td>
+													<td className={`${LIST_TD} whitespace-nowrap`}>
+														<div className="flex items-center justify-end gap-1">
 															{permissions?.tag.update && (
 																<HandleTag tagId={tag.tagId} />
 															)}
@@ -97,21 +109,15 @@ export const TagManager = () => {
 																		className="group hover:bg-red-500/10"
 																		isLoading={isRemoving}
 																	>
-																		<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																		<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 																	</Button>
 																</DialogAction>
 															)}
 														</div>
-													</div>
-												</div>
+													</td>
+												</tr>
 											))}
-										</div>
-
-										{permissions?.tag.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleTag />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

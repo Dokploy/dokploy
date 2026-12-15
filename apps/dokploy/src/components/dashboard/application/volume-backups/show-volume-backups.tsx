@@ -77,7 +77,7 @@ export const ShowVolumeBackups = ({
 	};
 
 	return (
-		<Card className="bg-background h-full min-h-[50vh]">
+		<Card>
 			<CardHeader className="flex flex-row items-center flex-wrap gap-4 justify-between">
 				<div className="flex flex-col gap-1">
 					<CardTitle className="text-xl">Volume Backups</CardTitle>
@@ -98,7 +98,7 @@ export const ShowVolumeBackups = ({
 			</CardHeader>
 			<CardContent>
 				{isLoadingVolumeBackups ? (
-					<div className="flex gap-4 w-full items-center justify-center text-center mx-auto min-h-[45vh]">
+					<div className="flex gap-4 w-full items-center justify-center text-center mx-auto py-6">
 						<Loader2 className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
 						<span className="text-sm text-muted-foreground/70">
 							Loading volume backups...
@@ -224,17 +224,11 @@ export const ShowVolumeBackups = ({
 						})}
 					</div>
 				) : (
-					<div className="flex flex-col gap-2 items-center justify-center py-12 rounded-lg">
-						<DatabaseBackup className="size-8 mb-4 text-muted-foreground" />
-						<p className="text-lg font-medium text-muted-foreground">
-							No volume backups
-						</p>
-						<p className="text-sm text-muted-foreground mt-1">
-							Create your first volume backup to automate your workflows
-						</p>
-						<div className="flex flex-wrap items-center justify-center gap-2">
-							<HandleVolumeBackups id={id} volumeBackupType={type} />
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<p className="text-sm text-v2-muted">No volume backups yet.</p>
+						<div className="flex items-center gap-2">
 							<RestoreVolumeBackups id={id} type={type} serverId={serverId} />
+							<HandleVolumeBackups id={id} volumeBackupType={type} />
 						</div>
 					</div>
 				)}

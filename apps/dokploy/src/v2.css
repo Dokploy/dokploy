@@ -42,14 +42,67 @@ html.v2 {
 	--v2-build: #ff8904;
 	--v2-err: #fb2c36;
 	--v2-info: #60a5fa;
+	--v2-sep: #404040;
+	--v2-row: #0d0d0d;
+	--v2-canvas: #030303;
 
 	color-scheme: dark;
-	background: #000000;
+	background: var(--v2-bg);
+}
+
+html.v2.light {
+	--background: #ffffff;
+	--foreground: #0a0a0a;
+	--card: #ffffff;
+	--card-foreground: #0a0a0a;
+	--popover: #ffffff;
+	--popover-foreground: #0a0a0a;
+	--primary: #0a0a0a;
+	--primary-foreground: #ffffff;
+	--secondary: #f4f4f4;
+	--secondary-foreground: #0a0a0a;
+	--muted: #f5f5f5;
+	--muted-foreground: #666666;
+	--accent: #f2f2f2;
+	--accent-foreground: #0a0a0a;
+	--destructive: #e7000b;
+	--border: #e5e5e5;
+	--input: #e0e0e0;
+	--ring: #a3a3a3;
+	--overlay: rgba(0, 0, 0, 0.35);
+	--sidebar: #ffffff;
+	--sidebar-foreground: #0a0a0a;
+	--sidebar-border: #ebebeb;
+	--sidebar-accent: #f2f2f2;
+	--sidebar-accent-foreground: #0a0a0a;
+
+	--v2-bg: #ffffff;
+	--v2-surface: #fafafa;
+	--v2-surface-2: #ffffff;
+	--v2-hover: #f0f0f0;
+	--v2-line: #ebebeb;
+	--v2-line-2: #e5e5e5;
+	--v2-border: #e0e0e0;
+	--v2-border-strong: #cfcfcf;
+	--v2-text: #0a0a0a;
+	--v2-text-2: #262626;
+	--v2-muted: #666666;
+	--v2-faint: #8f8f8f;
+	--v2-ok: #00a63e;
+	--v2-warn: #c27c00;
+	--v2-build: #e05d00;
+	--v2-err: #e7000b;
+	--v2-info: #2563eb;
+	--v2-sep: #c4c4c4;
+	--v2-row: #f7f7f7;
+	--v2-canvas: #fafafa;
+
+	color-scheme: light;
 }
 
 html.v2 body {
-	background: #000000;
-	color: #fafafa;
+	background: var(--v2-bg);
+	color: var(--v2-text);
 	font-family: "Inter Variable", sans-serif;
 	font-variant-numeric: tabular-nums;
 }
@@ -73,6 +126,9 @@ html.v2 body {
 	--color-v2-build: var(--v2-build);
 	--color-v2-err: var(--v2-err);
 	--color-v2-info: var(--v2-info);
+	--color-v2-sep: var(--v2-sep);
+	--color-v2-row: var(--v2-row);
+	--color-v2-canvas: var(--v2-canvas);
 }
 
 @utility v2-label {
@@ -87,26 +143,9 @@ html.v2 body {
 	animation: v2-pulse 1.6s ease-in-out infinite;
 }
 
-@utility v2-fade-up {
-	animation: v2-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 @keyframes v2-pulse {
 	50% {
 		opacity: 0.3;
-	}
-}
-
-@keyframes v2-fade-up {
-	from {
-		opacity: 0;
-		transform: translateY(8px);
-		filter: blur(3px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-		filter: none;
 	}
 }
 
@@ -130,4 +169,226 @@ html.v2
 		[data-slot="card-footer"]
 	):not([data-slot="card"] [data-slot="card"] *) {
 	padding-inline: 0;
+}
+
+html.v2
+	:is(.v2-flat, aside[aria-label="Service details"])
+	[data-slot="card"]:not([data-slot="card"] *)
+	> div {
+	padding-inline: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+html.v2
+	:is(.v2-flat, aside[aria-label="Service details"])
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
+	font-size: 15px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.4;
+}
+
+html.v2
+	:is(.v2-flat, aside[aria-label="Service details"])
+	[data-slot="card"]:not([data-slot="card"] *)
+	:is([data-slot="card-title"], [data-slot="card-header"]):not(
+		[data-slot="card"] [data-slot="card"] *
+	)
+	> svg {
+	display: none;
+}
+
+html.v2
+	:is(.v2-flat, aside[aria-label="Service details"])
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
+	font-size: 13px;
+	color: var(--v2-muted);
+}
+
+html.v2
+	:is(.v2-flat, aside[aria-label="Service details"])
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
+	border-top-width: 0;
+	padding-top: 0.75rem;
+}
+
+html.v2 .v2-flat [data-slot="card"]:not([data-slot="card"] *) {
+	padding-block: 0;
+}
+
+html.v2
+	.v2-flat
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *) {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+
+html.v2
+	.v2-flat
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
+	padding-bottom: 1rem;
+}
+
+/* A lone reused card repeats the heading of the v2 tab or page it sits in (see useSoloCard). */
+html.v2
+	[data-v2-solo]
+	[data-slot="card"]:not([data-slot="card"] *)
+	:is([data-slot="card-title"], [data-slot="card-description"]):not(
+		[data-slot="card"] [data-slot="card"] *
+	) {
+	display: none;
+}
+
+html.v2
+	[data-v2-solo]
+	[data-slot="card"]:not([data-slot="card"] *)
+	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *):not(
+		:has(button, a, input, [role="combobox"])
+	) {
+	display: none;
+}
+
+html.v2
+	[data-v2-solo]
+	[data-slot="card"]:not([data-slot="card"] *)
+	:is([data-slot="card-header"], header):not(
+		[data-slot="card"] [data-slot="card"] *
+	) {
+	padding-block: 0;
+	justify-content: flex-end;
+}
+
+html.v2 [data-v2-solo] [data-slot="card"]:not([data-slot="card"] *) > div {
+	padding-top: 0;
+}
+
+html.v2
+	:is(
+		input[data-slot="input"],
+		textarea[data-slot="textarea"],
+		[data-slot="select-trigger"],
+		.v2-field
+	) {
+	border-color: var(--v2-border);
+	background-color: var(--v2-bg);
+	border-radius: 8px;
+	font-size: 13.5px;
+	box-shadow: 0 1px 0 color-mix(in srgb, var(--v2-text) 3%, transparent);
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s,
+		background-color 0.15s;
+}
+
+html.v2
+	:is(
+		input[data-slot="input"],
+		textarea[data-slot="textarea"],
+		[data-slot="select-trigger"],
+		.v2-field
+	):hover:not(:disabled, :focus-visible, :focus-within) {
+	border-color: var(--v2-border-strong);
+}
+
+html.v2
+	:is(
+		input[data-slot="input"],
+		textarea[data-slot="textarea"],
+		[data-slot="select-trigger"]
+	):focus-visible,
+html.v2 .v2-field:focus-within {
+	border-color: var(--v2-muted);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--v2-text) 10%, transparent);
+}
+
+html.v2
+	:is(
+		input[data-slot="input"],
+		textarea[data-slot="textarea"]
+	)[aria-invalid="true"] {
+	border-color: color-mix(in srgb, var(--v2-err) 35%, var(--v2-border));
+	box-shadow: none;
+}
+
+html.v2
+	:is(input[data-slot="input"], textarea[data-slot="textarea"])::placeholder {
+	color: var(--v2-faint);
+}
+
+html.v2 [data-slot="label"] {
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--v2-text-2);
+}
+
+html.v2 p[id$="-form-item-message"] {
+	font-size: 12.5px;
+	font-weight: 400;
+	color: color-mix(in srgb, var(--v2-err) 55%, var(--v2-muted));
+}
+
+/* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
+html.v2 .v2-stackable {
+	transition:
+		transform 300ms ease-out,
+		filter 300ms ease-out;
+	transform-origin: left center;
+}
+
+html.v2 body[data-drawer-stacked] .v2-stackable {
+	transform: scale(0.985);
+	filter: brightness(0.55);
+}
+
+/* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */
+html.v2
+	[data-settings-section]
+	:is([data-slot="card-description"], [data-slot="form-description"]) {
+	display: none;
+}
+
+/* In settings every reused card becomes its own block, so groups read as separate pieces. */
+html.v2
+	aside[aria-label="Service details"]
+	[data-settings-section]
+	[data-slot="card"]:not([data-slot="card"] *) {
+	gap: 1rem;
+	padding: 1.25rem;
+	border: 1px solid var(--v2-line-2);
+	border-radius: 0.75rem;
+	background: var(--v2-surface);
+}
+
+html.v2
+	aside[aria-label="Service details"]
+	[data-settings-section]
+	[data-slot="card"]:not([data-slot="card"] *)
+	> :is(
+		[data-slot="card-header"],
+		[data-slot="card-content"],
+		[data-slot="card-footer"]
+	) {
+	padding: 0;
+}
+
+/* Legacy cards put a decorative icon beside their title; in settings blocks it only adds noise. */
+html.v2
+	[data-settings-section]
+	[data-slot="card"]:not([data-slot="card"] *)
+	> [data-slot="card-header"]
+	svg:not(:is(button, a, [role="combobox"]) *) {
+	display: none;
+}
+
+/* A group with a single card would repeat its name right above the card title. */
+html.v2
+	[data-settings-section]:has(> div > [data-slot="card"]:only-child)
+	> h3 {
+	display: none;
 }

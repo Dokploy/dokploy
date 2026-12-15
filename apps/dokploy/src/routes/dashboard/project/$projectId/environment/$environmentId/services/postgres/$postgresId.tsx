@@ -13,7 +13,6 @@ import { DeleteService } from "~/components/dashboard/compose/delete-service";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
 import { ShowExternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-external-postgres-credentials";
-import { ShowGeneralPostgres } from "~/components/dashboard/postgres/general/show-general-postgres";
 import { ShowInternalPostgresCredentials } from "~/components/dashboard/postgres/general/show-internal-postgres-credentials";
 import { UpdatePostgres } from "~/components/dashboard/postgres/update-postgres";
 import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
@@ -247,7 +246,6 @@ function Postgresql() {
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralPostgres postgresId={postgresId} />
 											<ShowInternalPostgresCredentials
 												postgresId={postgresId}
 											/>

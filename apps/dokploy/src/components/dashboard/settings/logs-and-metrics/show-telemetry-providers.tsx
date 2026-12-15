@@ -1,8 +1,15 @@
-import { Loader2, ScrollText, Trash2 } from "lucide-react";
+import { ScrollText, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { telemetryProviderIcons } from "~/components/icons/telemetry-provider-icons";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -22,7 +29,6 @@ interface TelemetryProviderRowProps {
 		providerType: string;
 		signals: string[];
 	};
-	index: number;
 	typeLabel: string;
 	canEdit: boolean;
 	canDelete: boolean;
@@ -31,7 +37,6 @@ interface TelemetryProviderRowProps {
 
 const TelemetryProviderRow = ({
 	provider,
-	index,
 	typeLabel,
 	canEdit,
 	canDelete,
@@ -45,28 +50,30 @@ const TelemetryProviderRow = ({
 		];
 
 	return (
-		<div className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg">
-			<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border  w-full">
-				<div className="flex flex-row items-center gap-3">
-					{ProviderIcon && <ProviderIcon className="size-7 shrink-0" />}
-					<div className="flex gap-2 flex-col">
-						<span className="text-sm font-medium flex items-center gap-2">
-							{index + 1}. {provider.name}
-							<Badge variant={provider.enabled ? "green" : "secondary"}>
-								{provider.enabled ? "Enabled" : "Disabled"}
-							</Badge>
-							{provider.signals.includes("logs") && (
-								<Badge variant="blue">Logs</Badge>
-							)}
-							{provider.signals.includes("metrics") && (
-								<Badge variant="orange">Metrics</Badge>
-							)}
-						</span>
-						<div className="text-xs text-muted-foreground">{typeLabel}</div>
-					</div>
-				</div>
-
-				<div className="flex flex-row gap-1">
+		<tr className={LIST_ROW}>
+			<td className={LIST_TD}>
+				<span className="flex items-center gap-3 font-medium text-foreground">
+					{ProviderIcon && <ProviderIcon className="size-5 shrink-0" />}
+					{provider.name}
+				</span>
+			</td>
+			<td className={`${LIST_TD} text-muted-foreground`}>{typeLabel}</td>
+			<td className={`${LIST_TD} text-muted-foreground`}>
+				{provider.signals
+					.filter((signal) => signal === "logs" || signal === "metrics")
+					.map((signal) => (signal === "logs" ? "Logs" : "Metrics"))
+					.join(" · ") || "—"}
+			</td>
+			<td className={`${LIST_TD} text-muted-foreground`}>
+				<span className="flex items-center gap-1.5">
+					<span
+						className={`size-1.5 rounded-full ${provider.enabled ? "bg-green-500" : "bg-muted-foreground/50"}`}
+					/>
+					{provider.enabled ? "Enabled" : "Disabled"}
+				</span>
+			</td>
+			<td className={`${LIST_TD} whitespace-nowrap`}>
+				<div className="flex items-center justify-end gap-1">
 					{canEdit && (
 						<HandleTelemetryProvider
 							telemetryProviderId={provider.telemetryProviderId}
@@ -102,16 +109,16 @@ const TelemetryProviderRow = ({
 							<Button
 								variant="ghost"
 								size="icon"
-								className="group hover:bg-red-500/10 "
+								className="group hover:bg-red-500/10"
 								isLoading={isRemoving}
 							>
-								<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+								<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 							</Button>
 						</DialogAction>
 					)}
 				</div>
-			</div>
-		</div>
+			</td>
+		</tr>
 	);
 };
 
@@ -121,9 +128,6 @@ export const ShowTelemetryProviders = () => {
 	const { data: availableTypes } =
 		api.telemetryProvider.availableTypes.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const providerListLabel = availableTypes?.length
-		? ` (${availableTypes.map((t) => t.label).join(", ")})`
-		: "";
 
 	return (
 		<div className="w-full">
@@ -132,38 +136,42 @@ export const ShowTelemetryProviders = () => {
 					<CardHeader className="">
 						<CardTitle className="text-xl flex flex-row gap-2">
 							<ScrollText className="size-6 text-muted-foreground self-center" />
-							Logs & Metrics
+							Providers
 						</CardTitle>
 						<CardDescription>
-							{`Ship container logs and host/container metrics to an external provider${providerListLabel}. Add one here, choose what it sends, then deploy the Vector agent on the servers below.`}
+							Send container logs and metrics to an external provider.
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{data?.length === 0 ? (
-									<div className="flex flex-col items-center gap-3  min-h-[25vh] justify-center">
-										<ScrollText className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any provider configured
-										</span>
-										{permissions?.telemetryProvider.create && (
-											<HandleTelemetryProvider />
-										)}
-									</div>
+									<EmptyState
+										icon={ScrollText}
+										title="No providers yet"
+										description="Connect Loki, Datadog, New Relic and more to ship logs and metrics."
+										action={
+											permissions?.telemetryProvider.create && (
+												<HandleTelemetryProvider />
+											)
+										}
+									/>
 								) : (
-									<div className="flex flex-col gap-4  min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg ">
-											{data?.map((provider, index) => (
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={data?.length ?? 0} noun="provider">
+											{permissions?.telemetryProvider.create && (
+												<HandleTelemetryProvider />
+											)}
+										</ListToolbar>
+										<ListTable
+											columns={["Name", "Type", "Signals", "Status", ""]}
+										>
+											{data?.map((provider) => (
 												<TelemetryProviderRow
 													key={provider.telemetryProviderId}
 													provider={provider}
-													index={index}
 													typeLabel={
 														availableTypes?.find(
 															(t) => t.type === provider.providerType,
@@ -177,13 +185,7 @@ export const ShowTelemetryProviders = () => {
 													}}
 												/>
 											))}
-										</div>
-
-										{permissions?.telemetryProvider.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleTelemetryProvider />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

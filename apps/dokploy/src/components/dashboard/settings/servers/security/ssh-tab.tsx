@@ -226,6 +226,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 										</TableCell>
 										<TableCell className="text-right">
 											<DialogAction
+												type="destructive"
 												title="Remove authorized key"
 												description={`Anyone using the key ${key.fingerprint} will no longer be able to log in as ${data.username}.`}
 												onClick={async () => {

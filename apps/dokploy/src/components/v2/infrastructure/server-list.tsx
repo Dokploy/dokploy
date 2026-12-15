@@ -46,7 +46,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 						<button
 							type="button"
 							aria-label="Add server"
-							className="flex size-[30px] items-center justify-center border border-v2-border transition-colors hover:border-white/25 hover:bg-v2-hover rounded-md"
+							className="flex size-[30px] items-center justify-center border border-v2-border transition-colors hover:border-v2-sep hover:bg-v2-hover rounded-md"
 						>
 							<PlusIcon className="size-3.5" />
 						</button>
@@ -58,12 +58,13 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 				return (
 					<Link
 						key={item.serverId ?? "local"}
-						to="/infrastructure"
-						search={{ serverId: item.serverId, section }}
+						to="/infrastructure/{-$serverId}"
+						params={{ serverId: item.serverId }}
+						search={{ section }}
 						aria-current={selected ? "page" : undefined}
 						className={cn(
-							"flex w-full flex-col gap-2.5 border border-v2-line bg-v2-surface p-3.5 transition-colors hover:bg-[#0f0f0f] rounded-lg",
-							selected && "border-v2-text bg-[#121212] hover:bg-[#121212]",
+							"flex w-full flex-col gap-2.5 border border-v2-line bg-v2-surface p-3.5 transition-colors hover:bg-v2-row rounded-lg",
+							selected && "border-v2-text bg-v2-hover hover:bg-v2-hover",
 						)}
 					>
 						<span className="flex w-full items-center gap-2">

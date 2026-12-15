@@ -1,11 +1,22 @@
+import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useEffect } from "react";
 import { api } from "~/utils/api";
+import { useSoloCard } from "../use-solo-card";
 import { SETTINGS_SECTIONS } from "./sections";
 import { SettingsNav } from "./settings-nav";
 
-export function SettingsView({ section }: { section?: string }) {
+export function SettingsView({
+	section,
+	children,
+}: {
+	section?: string;
+	children?: ReactNode;
+}) {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const contentRef = useSoloCard();
+	const navigate = useNavigate();
 
 	const sections = SETTINGS_SECTIONS.filter(
 		(item) =>
@@ -19,19 +30,35 @@ export function SettingsView({ section }: { section?: string }) {
 			: undefined) ??
 		sections[0];
 
+	useEffect(() => {
+		if (
+			current &&
+			auth &&
+			permissions &&
+			isCloud !== undefined &&
+			current.key !== section
+		) {
+			navigate({
+				to: "/settings/$section",
+				params: { section: current.key },
+				replace: true,
+			});
+		}
+	}, [current, auth, permissions, isCloud, section, navigate]);
+
 	if (!current) return null;
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-v2-line border-b bg-black/85 px-4 py-2 backdrop-blur-md sm:px-8">
+			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-v2-line border-b bg-v2-bg/85 px-4 py-2 backdrop-blur-md sm:px-8">
 				<nav
 					aria-label="Breadcrumb"
 					className="v2-label flex items-center gap-2.5"
 				>
 					<span>Settings</span>
-					<span className="text-[#404040]">/</span>
+					<span className="text-v2-sep">/</span>
 					<span>{current.group}</span>
-					<span className="text-[#404040]">/</span>
+					<span className="text-v2-sep">/</span>
 					<span className="text-v2-text">{current.label}</span>
 				</nav>
 				<span className="flex-1" />
@@ -46,7 +73,7 @@ export function SettingsView({ section }: { section?: string }) {
 					key={current.key}
 					className="box-border flex min-w-0 max-w-[1200px] flex-[1_1_520px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
 				>
-					<div className="v2-fade-up flex flex-col gap-2.5">
+					<div className="flex flex-col gap-2.5">
 						<span className="v2-label">{current.group}</span>
 						<h1 className="m-0 font-medium text-[28px] leading-[1.05] tracking-[-0.04em] sm:text-[36px]">
 							{current.label}
@@ -55,8 +82,8 @@ export function SettingsView({ section }: { section?: string }) {
 							{current.description}
 						</p>
 					</div>
-					<div className="v2-flat v2-fade-up">
-						<current.component />
+					<div ref={contentRef} className="v2-flat">
+						{children ?? <current.component />}
 					</div>
 				</div>
 			</div>

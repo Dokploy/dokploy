@@ -8,6 +8,7 @@ import { ShowBuildServer } from "~/components/dashboard/application/advanced/sho
 import { ShowResources } from "~/components/dashboard/application/advanced/show-resources";
 import { ShowTraefikConfig } from "~/components/dashboard/application/advanced/traefik/show-traefik-config";
 import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
+import { ShowBuildChooseForm } from "~/components/dashboard/application/build/show";
 import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
 import { ShowDomains } from "~/components/dashboard/application/domains/show-domains";
 import { ShowEnvironment } from "~/components/dashboard/application/environment/show";
@@ -42,8 +43,8 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				status: data?.applicationStatus ?? service.status,
 			}}
 			appName={data?.appName}
+			serverId={data?.serverId}
 			description={data?.description}
-			compact={["deployments", "logs", "environment", "domains"]}
 			menu={
 				permissions?.service.create && (
 					<>
@@ -58,15 +59,8 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 			}
 			sections={[
 				{
-					id: "general",
-					label: "General",
-					group: "Run",
-					content: <ShowGeneralApplication applicationId={applicationId} />,
-				},
-				{
 					id: "deployments",
 					label: "Deployments",
-					group: "Run",
 					hidden: !permissions?.deployment.read,
 					content: (
 						<ShowDeployments
@@ -78,16 +72,8 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 					),
 				},
 				{
-					id: "preview-deployments",
-					label: "Preview Deployments",
-					group: "Run",
-					hidden: !permissions?.deployment.read,
-					content: <ShowPreviewDeployments applicationId={applicationId} />,
-				},
-				{
 					id: "logs",
 					label: "Logs",
-					group: "Run",
 					hidden: !permissions?.logs.read,
 					content: (
 						<ShowDockerLogs
@@ -100,7 +86,6 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					group: "Run",
 					hidden:
 						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
 					content: (
@@ -114,42 +99,79 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "environment",
 					label: "Environment",
-					group: "Configure",
 					hidden: !permissions?.envVars.read,
 					content: <ShowEnvironment applicationId={applicationId} />,
 				},
 				{
-					id: "domains",
-					label: "Domains",
-					group: "Configure",
-					hidden: !permissions?.domain.read,
-					content: <ShowDomains id={applicationId} type="application" />,
+					id: "general",
+					label: "Source",
+					settings: true,
+					content: <ShowGeneralApplication applicationId={applicationId} />,
 				},
 				{
-					id: "advanced",
-					label: "Advanced",
-					group: "Configure",
+					id: "build",
+					label: "Build",
+					settings: true,
 					hidden: !permissions?.service.create,
 					content: (
 						<>
-							<AddCommand applicationId={applicationId} />
-							<ShowHighAvailability applicationId={applicationId} />
-							<ShowClusterSettings id={applicationId} type="application" />
+							<ShowBuildChooseForm applicationId={applicationId} />
 							<ShowBuildServer applicationId={applicationId} />
-							<ShowResources id={applicationId} type="application" />
-							<ShowVolumes id={applicationId} type="application" />
-							<AssignNetworks id={applicationId} type="application" />
-							<ShowRedirects applicationId={applicationId} />
-							<ShowSecurity applicationId={applicationId} />
-							<ShowPorts applicationId={applicationId} />
-							<ShowTraefikConfig applicationId={applicationId} />
 						</>
 					),
 				},
 				{
+					id: "domains",
+					label: "Networking",
+					settings: true,
+					hidden: !permissions?.domain.read,
+					content: (
+						<>
+							<ShowDomains id={applicationId} type="application" />
+							{permissions?.service.create && (
+								<>
+									<ShowPorts applicationId={applicationId} />
+									<ShowRedirects applicationId={applicationId} />
+									<ShowSecurity applicationId={applicationId} />
+									<AssignNetworks id={applicationId} type="application" />
+									<ShowTraefikConfig applicationId={applicationId} />
+								</>
+							)}
+						</>
+					),
+				},
+				{
+					id: "advanced",
+					label: "Deploy",
+					settings: true,
+					hidden: !permissions?.service.create,
+					content: (
+						<>
+							<AddCommand applicationId={applicationId} />
+							<ShowResources id={applicationId} type="application" />
+							<ShowHighAvailability applicationId={applicationId} />
+							<ShowClusterSettings id={applicationId} type="application" />
+						</>
+					),
+				},
+				{
+					id: "volumes",
+					label: "Volumes",
+					settings: true,
+					hidden: !permissions?.service.create,
+					content: <ShowVolumes id={applicationId} type="application" />,
+				},
+				{
+					id: "preview-deployments",
+					label: "Preview deployments",
+					settings: true,
+					hidden: !permissions?.deployment.read,
+					content: <ShowPreviewDeployments applicationId={applicationId} />,
+				},
+				{
 					id: "schedules",
 					label: "Schedules",
-					group: "Automate",
+					settings: true,
 					hidden: !permissions?.schedule.read,
 					content: (
 						<ShowSchedules id={applicationId} scheduleType="application" />
@@ -157,8 +179,8 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				},
 				{
 					id: "volume-backups",
-					label: "Volume Backups",
-					group: "Automate",
+					label: "Volume backups",
+					settings: true,
 					hidden: !permissions?.volumeBackup.read,
 					content: (
 						<ShowVolumeBackups
@@ -171,7 +193,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "patches",
 					label: "Patches",
-					group: "Automate",
+					settings: true,
 					hidden: data?.sourceType === "docker",
 					content: <ShowPatches id={applicationId} type="application" />,
 				},

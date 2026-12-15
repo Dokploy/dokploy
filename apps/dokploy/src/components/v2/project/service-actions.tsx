@@ -1,21 +1,57 @@
+import { MoreHorizontal, SquareTerminal } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import type { CanvasService } from "./services";
 
 interface Props {
 	service: CanvasService;
-	onOpenAll?: () => void;
+	appName?: string;
+	serverId?: string | null;
+	composeType?: "docker-compose" | "stack";
 }
 
-export const ServiceActions = ({ service, onOpenAll }: Props) => {
+export const ServiceActions = ({
+	service,
+	appName,
+	serverId,
+	composeType,
+}: Props) => {
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { runServiceAction } = useServiceActions();
 	const redeployApplication = api.application.redeploy.useMutation();
 	const redeployCompose = api.compose.redeploy.useMutation();
+	const reloadMutations = {
+		application: api.application.reload.useMutation(),
+		postgres: api.postgres.reload.useMutation(),
+		mysql: api.mysql.reload.useMutation(),
+		mariadb: api.mariadb.reload.useMutation(),
+		mongo: api.mongo.reload.useMutation(),
+		redis: api.redis.reload.useMutation(),
+		libsql: api.libsql.reload.useMutation(),
+	};
 
 	const run = async (
 		label: string,
@@ -34,70 +70,145 @@ export const ServiceActions = ({ service, onOpenAll }: Props) => {
 				? () => redeployCompose.mutateAsync({ composeId: service.id })
 				: undefined;
 
+	const reload =
+		appName && service.type !== "compose"
+			? () =>
+					reloadMutations[
+						service.type as keyof typeof reloadMutations
+					].mutateAsync({
+						[service.type === "application"
+							? "applicationId"
+							: `${service.type}Id`]: service.id,
+						appName,
+					} as never)
+			: undefined;
+
+	const [confirm, setConfirm] = useState<{
+		label: string;
+		description: string;
+		destructive?: boolean;
+		action: () => Promise<unknown> | undefined;
+	} | null>(null);
+
 	if (!permissions?.deployment.create) {
-		return onOpenAll ? (
-			<Button
-				variant="outline"
-				className="h-[38px] w-full border-v2-border-strong"
-				onClick={onOpenAll}
-			>
-				All settings →
-			</Button>
-		) : null;
+		return null;
 	}
 
 	return (
-		<div className="flex flex-col gap-2">
-			<div className="flex gap-2">
-				<DialogAction
-					title={`Deploy ${service.name}?`}
-					description="This starts a new deployment of the service."
-					onClick={() =>
-						run("Deploy", () => runServiceAction("deploy", service))
-					}
+		<>
+			{appName && (
+				<DockerTerminalModal
+					appName={appName}
+					serverId={serverId ?? ""}
+					serviceId={service.id}
+					appType={service.type === "compose" ? composeType : undefined}
 				>
-					<Button className="h-[38px] flex-1 font-semibold">Deploy</Button>
-				</DialogAction>
-				{onOpenAll && (
 					<Button
-						variant="outline"
-						className="h-[38px] flex-1 border-v2-border-strong"
-						onClick={onOpenAll}
+						variant="ghost"
+						size="icon-sm"
+						className="size-8 text-v2-muted"
+						aria-label="Open terminal"
 					>
-						All settings →
+						<SquareTerminal className="size-4" />
 					</Button>
-				)}
-			</div>
-			<div className="flex flex-wrap gap-1.5">
-				{redeploy && (
-					<DialogAction
-						title={`Redeploy ${service.name}?`}
-						description="Rebuilds and restarts the service with its current settings."
-						onClick={() => run("Redeploy", redeploy)}
+				</DockerTerminalModal>
+			)}
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="size-8 text-v2-muted"
+						aria-label="More actions"
 					>
-						<Button variant="outline" size="xs">
+						<MoreHorizontal className="size-4" />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-44">
+					{redeploy && (
+						<DropdownMenuItem
+							onSelect={() =>
+								setConfirm({
+									label: "Redeploy",
+									description:
+										"Rebuilds and restarts the service with its current settings.",
+									action: redeploy,
+								})
+							}
+						>
 							Redeploy
-						</Button>
-					</DialogAction>
-				)}
-				<Button
-					variant="outline"
-					size="xs"
-					onClick={() => run("Start", () => runServiceAction("start", service))}
-				>
-					Start
-				</Button>
-				<DialogAction
-					title={`Stop ${service.name}?`}
-					description="The service will stop serving traffic until it is started again."
-					type="destructive"
-					onClick={() => run("Stop", () => runServiceAction("stop", service))}
-				>
-					<Button variant="outline" size="xs">
+						</DropdownMenuItem>
+					)}
+					{reload && (
+						<DropdownMenuItem
+							onSelect={() =>
+								setConfirm({
+									label: "Reload",
+									description: "Restarts the service without rebuilding it.",
+									action: reload,
+								})
+							}
+						>
+							Reload
+						</DropdownMenuItem>
+					)}
+					<DropdownMenuItem
+						onSelect={() =>
+							run("Start", () => runServiceAction("start", service))
+						}
+					>
+						Start
+					</DropdownMenuItem>
+					<DropdownMenuSeparator />
+					<DropdownMenuItem
+						className="text-red-500 focus:text-red-500"
+						onSelect={() =>
+							setConfirm({
+								label: "Stop",
+								description:
+									"The service will stop serving traffic until it is started again.",
+								destructive: true,
+								action: () => runServiceAction("stop", service),
+							})
+						}
+					>
 						Stop
-					</Button>
-				</DialogAction>
-			</div>
-		</div>
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<DialogAction
+				title={`Deploy ${service.name}?`}
+				description="This starts a new deployment of the service."
+				onClick={() => run("Deploy", () => runServiceAction("deploy", service))}
+			>
+				<Button size="sm" className="h-8 px-4 font-semibold">
+					Deploy
+				</Button>
+			</DialogAction>
+			<AlertDialog
+				open={!!confirm}
+				onOpenChange={(open) => !open && setConfirm(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.label} {service.name}?
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.description}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant={confirm?.destructive ? "destructive" : "default"}
+							onClick={() => confirm && run(confirm.label, confirm.action)}
+						>
+							{confirm?.label}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
 	);
 };

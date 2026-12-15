@@ -142,8 +142,9 @@ export const Overview = ({ serverId }: Props) => {
 						</span>
 						<span className="flex-1" />
 						<Link
-							to="/infrastructure"
-							search={{ serverId, section: "containers" }}
+							to="/infrastructure/{-$serverId}"
+							params={{ serverId }}
+							search={{ section: "containers" }}
 							className="v2-label transition-colors hover:text-v2-text"
 						>
 							View all →
@@ -183,7 +184,7 @@ export const Overview = ({ serverId }: Props) => {
 								{containers?.slice(0, 8).map((container) => (
 									<tr
 										key={container.containerId}
-										className="transition-colors hover:bg-[#0d0d0d]"
+										className="transition-colors hover:bg-v2-row"
 									>
 										<td className="border-b border-v2-hover px-4 py-3">
 											<span className="font-semibold">{container.name}</span>

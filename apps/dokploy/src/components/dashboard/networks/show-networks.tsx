@@ -293,6 +293,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 							networkName={row.original.name}
 						/>
 						<DialogAction
+							type="destructive"
 							title="Delete network"
 							description={`The network "${row.original.name}" will be removed from Docker and Dokploy. This action cannot be undone.`}
 							onClick={async () => {

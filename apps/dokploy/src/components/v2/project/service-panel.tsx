@@ -1,11 +1,12 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { Link2, Maximize2, Minimize2, X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Link2, Search, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
+import { useSoloCard } from "../use-solo-card";
 import { ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
@@ -14,221 +15,303 @@ import type { CanvasService } from "./services";
 export interface Section {
 	id: string;
 	label: string;
-	group: "Run" | "Configure" | "Automate";
 	content: ReactNode;
 	hidden?: boolean;
+	settings?: boolean;
 }
 
 interface Props {
 	service: CanvasService;
 	appName?: string;
+	serverId?: string | null;
+	composeType?: "docker-compose" | "stack";
 	description?: string | null;
 	sections: Section[];
-	compact: string[];
 	menu?: ReactNode;
 }
 
 const route = getRouteApi("/_v2/project/$projectId");
 
+const isDrawerStacked = () => "drawerStacked" in document.body.dataset;
+
 export const ServicePanel = ({
 	service,
 	appName,
+	serverId,
+	composeType,
 	description,
 	sections,
-	compact,
 	menu,
 }: Props) => {
 	const { tab } = route.useSearch();
 	const navigate = route.useNavigate();
 	const visible = sections.filter((s) => !s.hidden);
-	const compactTabs = compact.flatMap((id) =>
-		visible.filter((s) => s.id === id),
-	);
-	const [expanded, setExpanded] = useState(
-		() => !!tab && !compact.includes(tab),
-	);
-	const list = expanded ? visible : compactTabs;
-	const current = list.find((s) => s.id === tab) ?? list[0];
+	const settings = visible.filter((s) => s.settings);
+	const tabs = [
+		...visible.filter((s) => !s.settings),
+		...(settings.length
+			? [{ id: "settings", label: "Settings", content: null }]
+			: []),
+	];
+	const settingsTarget = settings.find((s) => s.id === tab)?.id;
+	const current = settingsTarget
+		? "settings"
+		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
 	const setTab = (id?: string) =>
 		navigate({ search: (prev) => ({ ...prev, tab: id }), replace: true });
-	const close = () =>
-		navigate({
-			search: (prev) => ({ ...prev, service: undefined, tab: undefined }),
-		});
-	const toggleExpanded = () => {
-		if (expanded && tab && !compact.includes(tab)) setTab(undefined);
-		setExpanded(!expanded);
+	const [closing, setClosing] = useState(false);
+	const close = () => {
+		setClosing(true);
+		setTimeout(
+			() =>
+				navigate({
+					search: (prev) => ({ ...prev, service: undefined, tab: undefined }),
+				}),
+			180,
+		);
 	};
 
-	const header = (
-		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center gap-3">
-				<ServiceBadge service={service} className="size-10" />
-				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="truncate text-xl font-semibold tracking-[-0.02em]">
-						{service.name}
-					</span>
-					<span className="text-[13px] text-v2-muted">
-						{SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)?.label}
-					</span>
+	return (
+		<aside
+			aria-label="Service details"
+			onKeyDown={(e) => e.key === "Escape" && !isDrawerStacked() && close()}
+			className={cn(
+				"v2-stackable absolute inset-y-0 right-0 z-20 flex w-[clamp(620px,58vw,980px)] flex-col border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
+				closing
+					? "animate-out fade-out-0 slide-out-to-right-12 duration-200 ease-in fill-mode-forwards"
+					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",
+			)}
+		>
+			<div className="flex flex-col gap-3 px-[22px] pt-5">
+				<div className="flex items-center gap-3">
+					<ServiceBadge service={service} className="size-9" />
+					<div className="flex min-w-0 flex-1 flex-col">
+						<span className="flex items-center gap-2">
+							<span className="truncate text-base font-semibold tracking-[-0.01em]">
+								{service.name}
+							</span>
+							<ServiceStatus
+								status={service.status}
+								className="text-xs text-v2-muted"
+							/>
+						</span>
+						<span className="truncate text-xs text-v2-muted">
+							{[
+								SERVICE_TYPE_OPTIONS.find((o) => o.value === service.type)
+									?.label,
+								appName,
+								service.serverName ?? "Dokploy server",
+							]
+								.filter(Boolean)
+								.join(" · ")}
+						</span>
+					</div>
+					<div className="flex shrink-0 items-center gap-1">
+						{menu}
+						<ServiceActions
+							service={service}
+							appName={appName}
+							serverId={serverId}
+							composeType={composeType}
+						/>
+						<span aria-hidden className="mx-1 h-5 w-px bg-v2-line-2" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="size-8 text-v2-muted"
+							aria-label="Copy link to this panel"
+							onClick={() => {
+								copy(window.location.href);
+								toast.success("Link copied");
+							}}
+						>
+							<Link2 className="size-3.5" />
+						</Button>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="size-8 text-v2-muted"
+							aria-label="Close panel"
+							onClick={close}
+						>
+							<X className="size-4" />
+						</Button>
+					</div>
 				</div>
-				<ServiceStatus
-					status={service.status}
-					className="h-[26px] bg-v2-hover px-2.5 text-xs ring-1 ring-v2-border ring-inset max-md:order-last rounded-md"
+				{description && (
+					<p className="text-[13px] text-v2-muted">{description}</p>
+				)}
+				<div
+					role="tablist"
+					className="flex gap-0.5 overflow-x-auto border-b border-v2-line [scrollbar-width:none]"
+				>
+					{tabs.map((s) => (
+						<button
+							key={s.id}
+							type="button"
+							role="tab"
+							aria-selected={s.id === current}
+							onClick={() => setTab(s.id)}
+							className="h-10 flex-none px-2.5 text-[13px] text-v2-muted hover:text-v2-text aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]"
+						>
+							{s.label}
+						</button>
+					))}
+				</div>
+			</div>
+			{current === "settings" ? (
+				<SettingsPage
+					key="settings"
+					sections={settings}
+					target={settingsTarget}
 				/>
-				{expanded && <div className="max-md:order-last">{menu}</div>}
-				<Button
-					variant="outline"
-					size="icon-sm"
-					className="size-8 text-v2-muted"
-					aria-label="Copy link to this panel"
-					onClick={() => {
-						copy(window.location.href);
-						toast.success("Link copied");
-					}}
-				>
-					<Link2 className="size-3.5" />
-				</Button>
-				<Button
-					variant="outline"
-					size="icon-sm"
-					className="size-8 text-v2-muted"
-					aria-label={expanded ? "Collapse panel" : "Expand panel"}
-					onClick={toggleExpanded}
-				>
-					{expanded ? (
-						<Minimize2 className="size-3.5" />
-					) : (
-						<Maximize2 className="size-3.5" />
-					)}
-				</Button>
-				<Button
-					variant="outline"
-					size="icon-sm"
-					className="size-8 text-v2-muted"
-					aria-label="Close panel"
-					onClick={close}
-				>
-					<X className="size-3.5" />
-				</Button>
-			</div>
-			<div className="flex flex-col gap-1.5 font-mono-v2 text-xs text-v2-muted">
-				<span className="flex flex-wrap items-center gap-2">
-					<span className="text-v2-faint">{appName}</span>
-					<span className="inline-flex h-[22px] items-center border border-v2-border px-1.5 text-[11px] rounded-md">
-						{service.serverName ?? "Dokploy server"}
-					</span>
-				</span>
-				{description && <span className="font-sans">{description}</span>}
-			</div>
-			<ServiceActions
-				service={service}
-				onOpenAll={
-					expanded
-						? undefined
-						: () => {
-								setExpanded(true);
-								setTab("general");
-							}
-				}
-			/>
+			) : (
+				<TabContent key={current}>
+					{tabs.find((s) => s.id === current)?.content}
+				</TabContent>
+			)}
+		</aside>
+	);
+};
+
+const TabContent = ({ children }: { children: ReactNode }) => {
+	const ref = useSoloCard();
+	return (
+		<div
+			ref={ref}
+			className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[22px] pt-4 pb-6 *:shrink-0"
+		>
+			{children}
 		</div>
 	);
+};
 
-	if (!expanded) {
-		return (
-			<aside
-				aria-label="Service details"
-				onKeyDown={(e) => e.key === "Escape" && close()}
-				className="v2-fade-up flex w-[clamp(560px,50vw,860px)] flex-none flex-col overflow-y-auto border-l max-md:absolute max-md:inset-0 max-md:z-20 max-md:w-full border-v2-line bg-v2-surface-2"
+const SettingsSection = ({ section }: { section: Section }) => (
+	<section
+		id={`settings-${section.id}`}
+		data-settings-section={section.id}
+		className="flex flex-col gap-3"
+	>
+		<h3 className="v2-label">{section.label}</h3>
+		<div className="flex flex-col gap-3">{section.content}</div>
+	</section>
+);
+
+const SettingsPage = ({
+	sections,
+	target,
+}: {
+	sections: Section[];
+	target?: string;
+}) => {
+	const scrollRef = useRef<HTMLDivElement>(null);
+	const [query, setQuery] = useState("");
+	const [hidden, setHidden] = useState<Set<string>>(new Set());
+	const firstId = sections[0]?.id;
+	const [active, setActive] = useState(firstId);
+
+	// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
+	const scrollTo = (id: string, behavior: ScrollBehavior = "auto") => {
+		const root = scrollRef.current;
+		const el = document.getElementById(`settings-${id}`);
+		if (!root || !el) return;
+		root.scrollTo({
+			top:
+				el.getBoundingClientRect().top -
+				root.getBoundingClientRect().top +
+				root.scrollTop -
+				16,
+			behavior,
+		});
+	};
+
+	useEffect(() => {
+		if (target) scrollTo(target);
+	}, [target]);
+
+	useEffect(() => {
+		const root = scrollRef.current;
+		if (!root) return;
+		const q = query.trim().toLowerCase();
+		const next = new Set<string>();
+		for (const el of root.querySelectorAll<HTMLElement>(
+			"[data-settings-section]",
+		)) {
+			const id = el.dataset.settingsSection ?? "";
+			const match = !q || el.textContent?.toLowerCase().includes(q);
+			el.hidden = !match;
+			if (!match) next.add(id);
+		}
+		setHidden(next);
+	}, [query]);
+
+	useEffect(() => {
+		const root = scrollRef.current;
+		if (!root) return;
+		const onScroll = () => {
+			const top = root.getBoundingClientRect().top + 24;
+			let current = firstId;
+			for (const el of root.querySelectorAll<HTMLElement>(
+				"[data-settings-section]:not([hidden])",
+			)) {
+				if (el.getBoundingClientRect().top <= top)
+					current = el.dataset.settingsSection;
+			}
+			setActive(current);
+		};
+		onScroll();
+		root.addEventListener("scroll", onScroll, { passive: true });
+		return () => root.removeEventListener("scroll", onScroll);
+	}, [firstId]);
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<div className="px-[22px] pt-4">
+				<label className="flex h-9 items-center gap-2 rounded-md border border-v2-border bg-v2-surface px-3 text-v2-muted transition-colors focus-within:border-v2-border-strong focus-within:text-v2-text hover:border-v2-border-strong">
+					<Search className="size-3.5 shrink-0" />
+					<input
+						type="search"
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+						placeholder="Filter settings…"
+						className="h-full min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-muted"
+					/>
+				</label>
+			</div>
+			<div
+				ref={scrollRef}
+				className="@container flex min-h-0 flex-1 gap-8 overflow-y-auto px-[22px] pt-6 pb-10"
 			>
-				<div className="flex flex-col gap-4 px-[22px] pt-[22px]">
-					{header}
-					<div
-						role="tablist"
-						className="flex gap-0.5 overflow-x-auto border-b border-v2-line"
-					>
-						{compactTabs.map((s) => (
+				<div className="flex min-w-0 flex-1 flex-col gap-10">
+					{sections.map((s) => (
+						<SettingsSection key={s.id} section={s} />
+					))}
+					{hidden.size === sections.length && (
+						<p className="py-10 text-center text-sm text-v2-muted">
+							No settings match "{query}".
+						</p>
+					)}
+				</div>
+				<nav
+					aria-label="Settings sections"
+					className="sticky top-0 hidden w-32 flex-none flex-col gap-0.5 self-start @3xl:flex"
+				>
+					{sections
+						.filter((s) => !hidden.has(s.id))
+						.map((s) => (
 							<button
 								key={s.id}
 								type="button"
-								role="tab"
-								aria-selected={s.id === current?.id}
-								onClick={() => setTab(s.id)}
-								className="v2-label h-10 flex-none px-2.5 hover:text-v2-text aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]"
+								aria-current={s.id === active ? "true" : undefined}
+								onClick={() => scrollTo(s.id, "smooth")}
+								className="py-1 text-left text-[13px] leading-tight text-v2-muted transition-colors hover:text-v2-text aria-current:text-v2-text"
 							>
 								{s.label}
 							</button>
 						))}
-					</div>
-				</div>
-				<div
-					key={current?.id}
-					className="flex flex-col gap-4 px-[22px] pt-4 pb-6"
-				>
-					{current?.content}
-				</div>
-			</aside>
-		);
-	}
-
-	return (
-		<>
-			<div
-				aria-hidden
-				className="absolute inset-0 z-10 bg-black/60"
-				onClick={toggleExpanded}
-			/>
-			<aside
-				aria-label="Service details"
-				onKeyDown={(e) => e.key === "Escape" && toggleExpanded()}
-				className="v2-fade-up absolute inset-y-0 right-0 z-20 flex w-[min(76%,1180px)] flex-col border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.6)] max-lg:w-full"
-			>
-				<div className="px-7 py-6 max-md:p-4">{header}</div>
-				<div className="flex min-h-0 flex-1 border-t border-v2-line max-md:flex-col">
-					<nav
-						aria-label="Service sections"
-						className="flex w-[210px] flex-none flex-col gap-4 overflow-auto border-r border-v2-line px-2.5 py-4 max-md:w-full max-md:flex-row max-md:border-r-0 max-md:border-b max-md:py-2"
-					>
-						{(["Run", "Configure", "Automate"] as const).map((group) => (
-							<div
-								key={group}
-								className="flex flex-col gap-0.5 max-md:flex-row max-md:items-center"
-							>
-								<span className="v2-label px-2.5 pb-1.5 max-md:pb-0">
-									{group}
-								</span>
-								{visible
-									.filter((s) => s.group === group)
-									.map((s) => (
-										<button
-											key={s.id}
-											type="button"
-											aria-current={s.id === current?.id ? "page" : undefined}
-											onClick={() => setTab(s.id)}
-											className={cn(
-												"h-8 flex-none px-2.5 text-left text-[13px] whitespace-nowrap text-v2-muted transition-colors hover:bg-[#0f0f0f] hover:text-v2-text",
-												"aria-[current=page]:bg-v2-hover aria-[current=page]:text-v2-text aria-[current=page]:shadow-[inset_2px_0_0_var(--v2-text)]",
-											)}
-										>
-											{s.label}
-										</button>
-									))}
-							</div>
-						))}
-					</nav>
-					<div
-						key={current?.id}
-						className="v2-fade-up flex min-w-0 flex-1 flex-col gap-4 overflow-auto p-7 max-md:p-4"
-					>
-						<h2 className="text-2xl font-medium tracking-[-0.02em]">
-							{current?.label}
-						</h2>
-						{current?.content}
-					</div>
-				</div>
-			</aside>
-		</>
+				</nav>
+			</div>
+		</div>
 	);
 };

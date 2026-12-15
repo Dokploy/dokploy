@@ -42,6 +42,14 @@ export default defineConfig(({ command }) => ({
 	define: nextPublicEnv(),
 	// The production SSR bundle is self-contained, so the image only ships the API server's dependencies.
 	ssr: command === "build" ? { noExternal: true } : undefined,
+	// Start scopes dep discovery to its own entries, so these were served as ~80 loose modules per page load in dev.
+	optimizeDeps: {
+		include: [
+			"better-auth/client",
+			"better-auth/react",
+			"better-auth/client/plugins",
+		],
+	},
 	resolve: {
 		// One QueryClient context for the router integration and the tRPC hooks.
 		dedupe: ["@tanstack/react-query", "@tanstack/query-core"],

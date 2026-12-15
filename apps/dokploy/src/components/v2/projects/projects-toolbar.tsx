@@ -25,8 +25,8 @@ interface Props {
 const CHIP =
 	"h-9 border px-3 font-mono-v2 text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
 const CHIP_OFF =
-	"border-v2-border text-v2-muted hover:border-[#404040] hover:text-v2-text";
-const CHIP_ON = "border-v2-text bg-v2-text text-black";
+	"border-v2-border text-v2-muted hover:border-v2-sep hover:text-v2-text";
+const CHIP_ON = "border-v2-text bg-v2-text text-v2-bg";
 
 export const ProjectsToolbar = ({
 	query,
@@ -42,7 +42,7 @@ export const ProjectsToolbar = ({
 
 	return (
 		<div className="flex flex-wrap items-center gap-3">
-			<label className="flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border border-v2-border bg-v2-surface-2 px-3 focus-within:border-v2-border-strong rounded-md">
+			<label className="v2-field flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border px-3">
 				<Search className="size-4 flex-none text-v2-muted" />
 				<span className="sr-only">Search projects</span>
 				<input
@@ -51,7 +51,7 @@ export const ProjectsToolbar = ({
 					onChange={(e) => onQueryChange(e.target.value)}
 					placeholder="Search projects"
 					autoComplete="off"
-					className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint"
+					className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
 			<div className="flex flex-wrap gap-1.5">
@@ -114,7 +114,7 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		onClick={onClick}
 		className={cn(
 			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
-			active ? "bg-v2-text text-black" : "text-v2-muted hover:text-v2-text",
+			active ? "bg-v2-text text-v2-bg" : "text-v2-muted hover:text-v2-text",
 		)}
 	>
 		{children}

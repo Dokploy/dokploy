@@ -54,9 +54,9 @@ export const ServiceNode = ({
 					aria-pressed={selected}
 					onClick={() => onOpen()}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-white/12 bg-v2-surface p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-white/30 rounded-lg",
+						"flex w-[220px] flex-col gap-3 border border-v2-border bg-v2-surface p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-v2-sep rounded-lg",
 						selected &&
-							"border-v2-text shadow-[0_0_0_4px_rgba(255,255,255,0.07)] hover:border-v2-text",
+							"border-v2-text shadow-[0_0_0_4px_color-mix(in_srgb,var(--v2-text)_8%,transparent)] hover:border-v2-text",
 						dimmed && "opacity-40",
 					)}
 				>

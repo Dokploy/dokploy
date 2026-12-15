@@ -47,7 +47,7 @@ export const ShowConvertedCompose = ({ composeId }: Props) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				<Button className="max-lg:w-full" variant="outline">
+				<Button variant="outline" size="sm">
 					<Puzzle className="h-4 w-4" />
 					Preview Compose
 				</Button>

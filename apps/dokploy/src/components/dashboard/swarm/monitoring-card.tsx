@@ -8,7 +8,13 @@ import {
 } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardHeader,
+	CardTitle,
+} from "~/components/ui/card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -44,9 +50,9 @@ export default function SwarmMonitorCard({ serverId }: Props) {
 							<WorkflowIcon className="size-6 text-muted-foreground self-center" />
 							Docker Swarm Overview
 						</CardTitle>
-						<p className="text-sm text-muted-foreground">
+						<CardDescription>
 							Monitor and manage your Docker Swarm cluster
-						</p>
+						</CardDescription>
 					</div>
 					{!serverId && (
 						<Button

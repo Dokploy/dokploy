@@ -3,7 +3,7 @@ import { getBackupOverviewIcon } from "@dokploy/server/services/overview-shared"
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowUpDown,
-	CircuitBoard,
+	Boxes,
 	GlobeIcon,
 	Loader2,
 	RefreshCw,
@@ -49,7 +49,7 @@ const renderRowIcon = (row: OverviewBackup) => {
 		return <ServerIcon className="h-5 w-5 text-muted-foreground" />;
 	}
 	return icon.type === "compose" ? (
-		<CircuitBoard className="h-5 w-5" />
+		<Boxes className="h-5 w-5" />
 	) : (
 		<GlobeIcon className="h-5 w-5" />
 	);

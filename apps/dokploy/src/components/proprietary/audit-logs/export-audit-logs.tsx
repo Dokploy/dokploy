@@ -3,7 +3,6 @@
 import type { AuditLog } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
 import {
-	ChevronDown,
 	Download,
 	FileJson,
 	FileSpreadsheet,
@@ -196,13 +195,19 @@ export function ExportAuditLogs({
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
-				<Button variant="outline" disabled={isExporting || total === 0}>
+				<Button
+					variant="outline"
+					size="icon"
+					className="size-9"
+					aria-label="Export"
+					title="Export"
+					disabled={isExporting || total === 0}
+				>
 					{isExporting ? (
-						<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+						<Loader2 className="size-4 animate-spin" />
 					) : (
-						<Download className="mr-2 h-4 w-4" />
+						<Download className="size-4" />
 					)}
-					Export <ChevronDown className="ml-2 h-4 w-4" />
 				</Button>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-72">

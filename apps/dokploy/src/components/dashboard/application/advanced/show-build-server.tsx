@@ -128,36 +128,16 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 				</div>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<AlertBlock type="info">
-					Build servers offload the build process from your deployment servers.
-					Select a build server and registry to use for building your
-					application.
-				</AlertBlock>
-
-				<AlertBlock type="info">
-					📊 <strong>Important:</strong> Once the build finishes, you'll need to
-					wait a few seconds for the deployment server to download the image.
-					These download logs will <strong>NOT</strong> appear in the build
-					deployment logs. Check the <strong>Logs</strong> tab to see when the
-					container starts running.
-				</AlertBlock>
-
-				<AlertBlock type="info">
-					<strong>Note:</strong> Build Server and Build Registry must be
-					configured together. You can either select both or set both to None.
-				</AlertBlock>
-
 				{!registries || registries.length === 0 ? (
 					<AlertBlock type="warning">
-						You need to add at least one registry to use build servers. Please
-						go to{" "}
+						Build servers need a registry.{" "}
 						<Link
-							to="/dashboard/settings/registry"
-							className="text-primary underline"
+							to="/settings/$section"
+							params={{ section: "registry" }}
+							className="underline"
 						>
-							Settings
-						</Link>{" "}
-						to add a registry.
+							Add one
+						</Link>
 					</AlertBlock>
 				) : null}
 

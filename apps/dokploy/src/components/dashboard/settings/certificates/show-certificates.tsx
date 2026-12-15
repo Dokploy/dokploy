@@ -1,17 +1,16 @@
-import {
-	AlertCircle,
-	ChevronDown,
-	ChevronRight,
-	Link,
-	Loader2,
-	Server,
-	ShieldCheck,
-	Trash2,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -58,24 +57,25 @@ export const ShowCertificates = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{data?.length === 0 ? (
-									<div className="flex flex-col items-center gap-3  min-h-[25vh] justify-center">
-										<ShieldCheck className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any certificates created
-										</span>
-										{permissions?.certificate.create && <HandleCertificate />}
-									</div>
+									<EmptyState
+										icon={ShieldCheck}
+										title="No certificates yet"
+										description="Upload a custom SSL/TLS certificate to use with your domains."
+										action={
+											permissions?.certificate.create && <HandleCertificate />
+										}
+									/>
 								) : (
-									<div className="flex flex-col gap-4  min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg ">
-											{data?.map((certificate, index) => {
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={data?.length ?? 0} noun="certificate">
+											{permissions?.certificate.create && <HandleCertificate />}
+										</ListToolbar>
+										<ListTable columns={["Name", "Server", "Expiration", ""]}>
+											{data?.map((certificate) => {
 												const expiration = getExpirationStatus(
 													certificate.certificateData,
 												);
@@ -107,94 +107,81 @@ export const ShowCertificates = () => {
 												};
 
 												return (
-													<div
+													<tr
 														key={certificate.certificateId}
-														className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
+														className={LIST_ROW}
 													>
-														<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border  w-full">
-															<div className="flex items-center justify-between">
-																<div className="flex gap-2 flex-col">
-																	<span className="text-sm font-medium">
-																		{index + 1}. {certificate.name}
-																	</span>
-																	{commonName && (
-																		<span className="text-xs text-muted-foreground">
-																			CN: {commonName}
-																		</span>
+														<td className={LIST_TD}>
+															<span className="font-medium text-foreground">
+																{certificate.name}
+															</span>
+															{commonName && (
+																<span className="mt-0.5 block text-xs text-muted-foreground">
+																	{commonName}
+																</span>
+															)}
+															{chainInfo.isChain && (
+																<button
+																	type="button"
+																	onClick={toggleChain}
+																	className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+																>
+																	{isExpanded ? (
+																		<ChevronDown className="size-3" />
+																	) : (
+																		<ChevronRight className="size-3" />
 																	)}
-																	<span className="text-xs text-muted-foreground flex items-center gap-1">
-																		<Server className="size-3" />
-																		{certificate.server
-																			? `${certificate.server.name} (${certificate.server.ipAddress})`
-																			: "Dokploy (Local)"}
-																	</span>
-																	{chainInfo.isChain && (
-																		<div className="flex flex-col gap-1.5 mt-1">
-																			<button
-																				type="button"
-																				onClick={toggleChain}
-																				className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-muted/50 w-fit hover:bg-muted transition-colors"
+																	Chain · {chainInfo.count} certificates
+																</button>
+															)}
+															{isExpanded && (
+																<div className="mt-2 flex flex-col gap-2 border-l pl-3">
+																	{chainDetails?.map((cert) => (
+																		<div
+																			key={cert.index}
+																			className="flex flex-col"
+																		>
+																			<span className="text-xs text-foreground">
+																				{cert.label}
+																				{cert.commonName
+																					? ` · ${cert.commonName}`
+																					: ""}
+																			</span>
+																			<span
+																				className={`text-xs ${cert.className}`}
 																			>
-																				{isExpanded ? (
-																					<ChevronDown className="size-3 text-muted-foreground" />
-																				) : (
-																					<ChevronRight className="size-3 text-muted-foreground" />
-																				)}
-																				<Link className="size-3 text-muted-foreground" />
-																				<span className="text-xs text-muted-foreground">
-																					Chain ({chainInfo.count} certificates)
-																				</span>
-																			</button>
-																			{isExpanded && (
-																				<div className="flex flex-col gap-3 pl-2 border-l-2 border-muted">
-																					{chainDetails?.map((cert) => (
-																						<div
-																							key={cert.index}
-																							className="flex flex-col gap-1 p-2 rounded-md bg-muted/30"
-																						>
-																							<span className="text-xs font-medium text-muted-foreground">
-																								{cert.label}
-																							</span>
-																							{cert.commonName && (
-																								<span className="text-xs text-muted-foreground/80">
-																									CN: {cert.commonName}
-																								</span>
-																							)}
-																							<span
-																								className={`text-xs ${cert.className}`}
-																							>
-																								{cert.message}
-																							</span>
-																						</div>
-																					))}
-																				</div>
-																			)}
+																				{cert.message}
+																			</span>
 																		</div>
-																	)}
-																	<div
-																		className={`text-xs flex items-center gap-1.5 ${expiration.className}`}
-																	>
-																		{expiration.status !== "valid" && (
-																			<AlertCircle className="size-3" />
-																		)}
-																		{expiration.message}
-																		{certificate.autoRenew &&
-																			expiration.status !== "valid" && (
-																				<span className="text-xs text-emerald-500 ml-1">
-																					(Auto-renewal enabled)
-																				</span>
-																			)}
-																	</div>
+																	))}
 																</div>
-															</div>
-
-															<div className="flex flex-row gap-1">
+															)}
+														</td>
+														<td className={`${LIST_TD} text-muted-foreground`}>
+															{certificate.server
+																? certificate.server.name
+																: "Dokploy (Local)"}
+														</td>
+														<td className={LIST_TD}>
+															<span
+																className={`text-xs ${expiration.className}`}
+															>
+																{expiration.message}
+															</span>
+															{certificate.autoRenew &&
+																expiration.status !== "valid" && (
+																	<span className="mt-0.5 block text-xs text-muted-foreground">
+																		Auto-renewal on
+																	</span>
+																)}
+														</td>
+														<td className={`${LIST_TD} whitespace-nowrap`}>
+															<div className="flex items-center justify-end gap-1">
 																{permissions?.certificate.update && (
 																	<HandleCertificate
 																		certificateId={certificate.certificateId}
 																	/>
 																)}
-
 																{permissions?.certificate.delete && (
 																	<DialogAction
 																		title="Delete Certificate"
@@ -224,22 +211,16 @@ export const ShowCertificates = () => {
 																			className="group hover:bg-red-500/10"
 																			isLoading={isRemoving}
 																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																			<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 																		</Button>
 																	</DialogAction>
 																)}
 															</div>
-														</div>
-													</div>
+														</td>
+													</tr>
 												);
 											})}
-										</div>
-
-										{permissions?.certificate.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleCertificate />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

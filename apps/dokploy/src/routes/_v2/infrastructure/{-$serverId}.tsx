@@ -5,17 +5,17 @@ import {
 	Infrastructure,
 } from "~/components/v2/infrastructure/infrastructure";
 
-export const Route = createFileRoute("/_v2/infrastructure")({
+export const Route = createFileRoute("/_v2/infrastructure/{-$serverId}")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { serverId?: string; section?: InfraSection } => ({
-		serverId: typeof search.serverId === "string" ? search.serverId : undefined,
+	): { section?: InfraSection } => ({
 		section: INFRA_SECTIONS.find((section) => section === search.section),
 	}),
 	component: Page,
 });
 
 function Page() {
-	const { serverId, section } = Route.useSearch();
+	const { serverId } = Route.useParams();
+	const { section } = Route.useSearch();
 	return <Infrastructure serverId={serverId} section={section} />;
 }

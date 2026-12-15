@@ -24,7 +24,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 	const { data: environment } = api.environment.one.useQuery({ environmentId });
 
 	return (
-		<div className="v2-fade-up mx-auto flex w-full max-w-[1100px] flex-col gap-8 px-4 py-10 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[1100px] flex-col gap-8 px-4 py-10 sm:px-6">
 			<div className="flex flex-wrap items-end gap-4">
 				<div className="flex flex-[1_1_320px] flex-col gap-2">
 					<span className="v2-label">{project?.name}</span>

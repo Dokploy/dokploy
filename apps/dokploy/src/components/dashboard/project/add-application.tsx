@@ -64,11 +64,16 @@ const AddTemplateSchema = z.object({
 type AddTemplate = z.infer<typeof AddTemplateSchema>;
 
 interface Props {
+	trigger?: React.ReactNode;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddApplication = ({ environmentId, projectName }: Props) => {
+export const AddApplication = ({
+	trigger,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =
@@ -119,15 +124,19 @@ export const AddApplication = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<Folder className="size-4 text-muted-foreground" />
-					<span>Application</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
+			{trigger ? (
+				<DialogTrigger asChild>{trigger}</DialogTrigger>
+			) : (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer space-x-3"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<Folder className="size-4 text-muted-foreground" />
+						<span>Application</span>
+					</DropdownMenuItem>
+				</DialogTrigger>
+			)}
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Create</DialogTitle>

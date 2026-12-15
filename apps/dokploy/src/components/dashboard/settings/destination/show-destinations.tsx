@@ -1,6 +1,14 @@
-import { Database, FolderUp, Loader2, Lock, Trash2 } from "lucide-react";
+import { Database, FolderUp, Lock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -33,48 +41,53 @@ export const ShowDestinations = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{data?.length === 0 ? (
-									<div className="flex flex-col items-center gap-3  min-h-[25vh] justify-center">
-										<FolderUp className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground">
-											To create a backup it is required to set at least 1
-											provider.
-										</span>
-										{permissions?.destination.create && <HandleDestinations />}
-									</div>
+									<EmptyState
+										icon={FolderUp}
+										title="No S3 destinations yet"
+										description="Add an S3-compatible bucket to store your database and volume backups."
+										action={
+											permissions?.destination.create && <HandleDestinations />
+										}
+									/>
 								) : (
-									<div className="flex flex-col gap-4  min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg ">
-											{data?.map((destination, index) => (
-												<div
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={data?.length ?? 0} noun="destination">
+											{permissions?.destination.create && (
+												<HandleDestinations />
+											)}
+										</ListToolbar>
+										<ListTable columns={["Name", "Encryption", "Created", ""]}>
+											{data?.map((destination) => (
+												<tr
 													key={destination.destinationId}
-													className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
+													className={LIST_ROW}
 												>
-													<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border  w-full">
-														<div className="flex flex-col gap-1">
-															<span className="flex items-center gap-1.5 text-sm">
-																{index + 1}. {destination.name}
-																{destination.encryptionEnabled && (
-																	<Lock
-																		className="size-3.5 text-muted-foreground"
-																		aria-label="Encrypted"
-																	/>
-																)}
+													<td className={LIST_TD}>
+														<span className="font-medium text-foreground">
+															{destination.name}
+														</span>
+													</td>
+													<td className={`${LIST_TD} text-muted-foreground`}>
+														{destination.encryptionEnabled ? (
+															<span className="flex items-center gap-1.5">
+																<Lock className="size-3.5" />
+																Encrypted
 															</span>
-															<span className="text-xs text-muted-foreground">
-																Created at:{" "}
-																{new Date(
-																	destination.createdAt,
-																).toLocaleDateString()}
-															</span>
-														</div>
-														<div className="flex flex-row gap-1">
+														) : (
+															"None"
+														)}
+													</td>
+													<td className={`${LIST_TD} text-muted-foreground`}>
+														{new Date(
+															destination.createdAt,
+														).toLocaleDateString()}
+													</td>
+													<td className={`${LIST_TD} whitespace-nowrap`}>
+														<div className="flex items-center justify-end gap-1">
 															<HandleDestinations
 																destinationId={destination.destinationId}
 															/>
@@ -107,24 +120,18 @@ export const ShowDestinations = () => {
 																	<Button
 																		variant="ghost"
 																		size="icon"
-																		className="group hover:bg-red-500/10 "
+																		className="group hover:bg-red-500/10"
 																		isLoading={isRemoving}
 																	>
-																		<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																		<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 																	</Button>
 																</DialogAction>
 															)}
 														</div>
-													</div>
-												</div>
+													</td>
+												</tr>
 											))}
-										</div>
-
-										{permissions?.destination.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleDestinations />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

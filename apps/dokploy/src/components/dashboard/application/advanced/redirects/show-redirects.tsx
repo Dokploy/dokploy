@@ -1,4 +1,4 @@
-import { Split, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
@@ -31,16 +31,16 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
 				<div>
-					<CardTitle className="text-xl">Redirects</CardTitle>
+					<CardTitle>Redirects</CardTitle>
 					<CardDescription>
 						If you want to redirect requests to this application use the
 						following config to setup the redirects
 					</CardDescription>
 				</div>
 
-				{data && data?.redirects.length > 0 && (
+				{data && (
 					<HandleRedirect applicationId={applicationId}>
 						Add Redirect
 					</HandleRedirect>
@@ -48,15 +48,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{data?.redirects.length === 0 ? (
-					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-						<Split className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground">
-							No redirects configured
-						</span>
-						<HandleRedirect applicationId={applicationId}>
-							Add Redirect
-						</HandleRedirect>
-					</div>
+					<p className="text-sm text-v2-muted">No redirects yet.</p>
 				) : (
 					<div className="flex flex-col pt-2">
 						<div className="flex flex-col gap-6">

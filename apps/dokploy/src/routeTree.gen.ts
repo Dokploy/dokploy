@@ -19,9 +19,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
-import { Route as V2InfrastructureRouteImport } from './routes/_v2/infrastructure'
 import { Route as V2ProjectsRouteImport } from './routes/_v2/projects'
-import { Route as V2SettingsRouteImport } from './routes/_v2/settings'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
 import { Route as DashboardDeploymentsRouteImport } from './routes/dashboard/deployments'
 import { Route as DashboardDockerRouteImport } from './routes/dashboard/docker'
@@ -34,7 +32,10 @@ import { Route as DashboardRequestsRouteImport } from './routes/dashboard/reques
 import { Route as DashboardSchedulesRouteImport } from './routes/dashboard/schedules'
 import { Route as DashboardSwarmRouteImport } from './routes/dashboard/swarm'
 import { Route as DashboardTraefikRouteImport } from './routes/dashboard/traefik'
+import { Route as V2InfrastructureChar123ServerIdChar125RouteImport } from './routes/_v2/infrastructure/{-$serverId}'
 import { Route as V2ProjectProjectIdRouteImport } from './routes/_v2/project/$projectId'
+import { Route as V2SettingsIndexRouteImport } from './routes/_v2/settings/index'
+import { Route as V2SettingsSectionRouteImport } from './routes/_v2/settings/$section'
 import { Route as DashboardSandboxesIndexRouteImport } from './routes/dashboard/sandboxes/index'
 import { Route as DashboardSandboxesSandboxIdRouteImport } from './routes/dashboard/sandboxes/$sandboxId'
 import { Route as DashboardSettingsAiRouteImport } from './routes/dashboard/settings/ai'
@@ -60,7 +61,10 @@ import { Route as DashboardSettingsSsoRouteImport } from './routes/dashboard/set
 import { Route as DashboardSettingsTagsRouteImport } from './routes/dashboard/settings/tags'
 import { Route as DashboardSettingsUsersRouteImport } from './routes/dashboard/settings/users'
 import { Route as DashboardSettingsWhitelabelingRouteImport } from './routes/dashboard/settings/whitelabeling'
+import { Route as V2SettingsUsersTabRouteImport } from './routes/_v2/settings/users.$tab'
 import { Route as DashboardSettingsDnsIndexRouteImport } from './routes/dashboard/settings/dns/index'
+import { Route as V2SettingsDnsDnsProviderIdIndexRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/index'
+import { Route as V2SettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/$zoneId'
 import { Route as DashboardSettingsDnsDnsProviderIdIndexRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/index'
 import { Route as DashboardSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/$zoneId'
 import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/index'
@@ -122,19 +126,9 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
-const V2InfrastructureRoute = V2InfrastructureRouteImport.update({
-  id: '/infrastructure',
-  path: '/infrastructure',
-  getParentRoute: () => V2RouteRoute,
-} as any)
 const V2ProjectsRoute = V2ProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
-  getParentRoute: () => V2RouteRoute,
-} as any)
-const V2SettingsRoute = V2SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => V2RouteRoute,
 } as any)
 const AcceptInvitationAcceptInvitationRoute =
@@ -198,9 +192,25 @@ const DashboardTraefikRoute = DashboardTraefikRouteImport.update({
   path: '/traefik',
   getParentRoute: () => DashboardRouteRoute,
 } as any)
+const V2InfrastructureChar123ServerIdChar125Route =
+  V2InfrastructureChar123ServerIdChar125RouteImport.update({
+    id: '/infrastructure/{-$serverId}',
+    path: '/infrastructure/{-$serverId}',
+    getParentRoute: () => V2RouteRoute,
+  } as any)
 const V2ProjectProjectIdRoute = V2ProjectProjectIdRouteImport.update({
   id: '/project/$projectId',
   path: '/project/$projectId',
+  getParentRoute: () => V2RouteRoute,
+} as any)
+const V2SettingsIndexRoute = V2SettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => V2RouteRoute,
+} as any)
+const V2SettingsSectionRoute = V2SettingsSectionRouteImport.update({
+  id: '/settings/$section',
+  path: '/settings/$section',
   getParentRoute: () => V2RouteRoute,
 } as any)
 const DashboardSandboxesIndexRoute = DashboardSandboxesIndexRouteImport.update({
@@ -347,11 +357,28 @@ const DashboardSettingsWhitelabelingRoute =
     path: '/settings/whitelabeling',
     getParentRoute: () => DashboardRouteRoute,
   } as any)
+const V2SettingsUsersTabRoute = V2SettingsUsersTabRouteImport.update({
+  id: '/settings/users/$tab',
+  path: '/settings/users/$tab',
+  getParentRoute: () => V2RouteRoute,
+} as any)
 const DashboardSettingsDnsIndexRoute =
   DashboardSettingsDnsIndexRouteImport.update({
     id: '/settings/dns/',
     path: '/settings/dns/',
     getParentRoute: () => DashboardRouteRoute,
+  } as any)
+const V2SettingsDnsDnsProviderIdIndexRoute =
+  V2SettingsDnsDnsProviderIdIndexRouteImport.update({
+    id: '/settings/dns/$dnsProviderId/',
+    path: '/settings/dns/$dnsProviderId/',
+    getParentRoute: () => V2RouteRoute,
+  } as any)
+const V2SettingsDnsDnsProviderIdZoneIdRoute =
+  V2SettingsDnsDnsProviderIdZoneIdRouteImport.update({
+    id: '/settings/dns/$dnsProviderId/$zoneId',
+    path: '/settings/dns/$dnsProviderId/$zoneId',
+    getParentRoute: () => V2RouteRoute,
   } as any)
 const DashboardSettingsDnsDnsProviderIdIndexRoute =
   DashboardSettingsDnsDnsProviderIdIndexRouteImport.update({
@@ -446,9 +473,7 @@ export interface FileRoutesByFullPath {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/infrastructure': typeof V2InfrastructureRoute
   '/projects': typeof V2ProjectsRoute
-  '/settings': typeof V2SettingsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
@@ -461,7 +486,9 @@ export interface FileRoutesByFullPath {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/settings/$section': typeof V2SettingsSectionRoute
   '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
@@ -486,9 +513,13 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/settings/': typeof V2SettingsIndexRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
+  '/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
@@ -510,9 +541,7 @@ export interface FileRoutesByTo {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/infrastructure': typeof V2InfrastructureRoute
   '/projects': typeof V2ProjectsRoute
-  '/settings': typeof V2SettingsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
@@ -525,7 +554,9 @@ export interface FileRoutesByTo {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/settings/$section': typeof V2SettingsSectionRoute
   '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
@@ -550,9 +581,13 @@ export interface FileRoutesByTo {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/settings': typeof V2SettingsIndexRoute
   '/dashboard/sandboxes': typeof DashboardSandboxesIndexRoute
+  '/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns': typeof DashboardSettingsDnsIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/settings/dns/$dnsProviderId': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
@@ -576,9 +611,7 @@ export interface FileRoutesById {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/_v2/infrastructure': typeof V2InfrastructureRoute
   '/_v2/projects': typeof V2ProjectsRoute
-  '/_v2/settings': typeof V2SettingsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/deployments': typeof DashboardDeploymentsRoute
   '/dashboard/docker': typeof DashboardDockerRoute
@@ -591,7 +624,9 @@ export interface FileRoutesById {
   '/dashboard/schedules': typeof DashboardSchedulesRoute
   '/dashboard/swarm': typeof DashboardSwarmRoute
   '/dashboard/traefik': typeof DashboardTraefikRoute
+  '/_v2/infrastructure/{-$serverId}': typeof V2InfrastructureChar123ServerIdChar125Route
   '/_v2/project/$projectId': typeof V2ProjectProjectIdRoute
+  '/_v2/settings/$section': typeof V2SettingsSectionRoute
   '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
   '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
   '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
@@ -616,9 +651,13 @@ export interface FileRoutesById {
   '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
   '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
   '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
+  '/_v2/settings/': typeof V2SettingsIndexRoute
   '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
+  '/_v2/settings/users/$tab': typeof V2SettingsUsersTabRoute
   '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
+  '/_v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
   '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
+  '/_v2/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
   '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
   '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
@@ -642,9 +681,7 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/infrastructure'
     | '/projects'
-    | '/settings'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
     | '/dashboard/docker'
@@ -657,7 +694,9 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/infrastructure/{-$serverId}'
     | '/project/$projectId'
+    | '/settings/$section'
     | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
@@ -682,9 +721,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/settings/'
     | '/dashboard/sandboxes/'
+    | '/settings/users/$tab'
     | '/dashboard/settings/dns/'
+    | '/settings/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/settings/dns/$dnsProviderId/'
     | '/dashboard/settings/dns/$dnsProviderId/'
     | '/dashboard/project/$projectId/environment/$environmentId/'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
@@ -706,9 +749,7 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/infrastructure'
     | '/projects'
-    | '/settings'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
     | '/dashboard/docker'
@@ -721,7 +762,9 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/infrastructure/{-$serverId}'
     | '/project/$projectId'
+    | '/settings/$section'
     | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
@@ -746,9 +789,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/settings'
     | '/dashboard/sandboxes'
+    | '/settings/users/$tab'
     | '/dashboard/settings/dns'
+    | '/settings/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/settings/dns/$dnsProviderId'
     | '/dashboard/settings/dns/$dnsProviderId'
     | '/dashboard/project/$projectId/environment/$environmentId'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
@@ -771,9 +818,7 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/_v2/infrastructure'
     | '/_v2/projects'
-    | '/_v2/settings'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/deployments'
     | '/dashboard/docker'
@@ -786,7 +831,9 @@ export interface FileRouteTypes {
     | '/dashboard/schedules'
     | '/dashboard/swarm'
     | '/dashboard/traefik'
+    | '/_v2/infrastructure/{-$serverId}'
     | '/_v2/project/$projectId'
+    | '/_v2/settings/$section'
     | '/dashboard/sandboxes/$sandboxId'
     | '/dashboard/settings/ai'
     | '/dashboard/settings/audit-logs'
@@ -811,9 +858,13 @@ export interface FileRouteTypes {
     | '/dashboard/settings/tags'
     | '/dashboard/settings/users'
     | '/dashboard/settings/whitelabeling'
+    | '/_v2/settings/'
     | '/dashboard/sandboxes/'
+    | '/_v2/settings/users/$tab'
     | '/dashboard/settings/dns/'
+    | '/_v2/settings/dns/$dnsProviderId/$zoneId'
     | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    | '/_v2/settings/dns/$dnsProviderId/'
     | '/dashboard/settings/dns/$dnsProviderId/'
     | '/dashboard/project/$projectId/environment/$environmentId/'
     | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
@@ -912,25 +963,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_v2/infrastructure': {
-      id: '/_v2/infrastructure'
-      path: '/infrastructure'
-      fullPath: '/infrastructure'
-      preLoaderRoute: typeof V2InfrastructureRouteImport
-      parentRoute: typeof V2RouteRoute
-    }
     '/_v2/projects': {
       id: '/_v2/projects'
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof V2ProjectsRouteImport
-      parentRoute: typeof V2RouteRoute
-    }
-    '/_v2/settings': {
-      id: '/_v2/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof V2SettingsRouteImport
       parentRoute: typeof V2RouteRoute
     }
     '/accept-invitation/$acceptInvitation': {
@@ -1017,11 +1054,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardTraefikRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/_v2/infrastructure/{-$serverId}': {
+      id: '/_v2/infrastructure/{-$serverId}'
+      path: '/infrastructure/{-$serverId}'
+      fullPath: '/infrastructure/{-$serverId}'
+      preLoaderRoute: typeof V2InfrastructureChar123ServerIdChar125RouteImport
+      parentRoute: typeof V2RouteRoute
+    }
     '/_v2/project/$projectId': {
       id: '/_v2/project/$projectId'
       path: '/project/$projectId'
       fullPath: '/project/$projectId'
       preLoaderRoute: typeof V2ProjectProjectIdRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/_v2/settings/': {
+      id: '/_v2/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof V2SettingsIndexRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/_v2/settings/$section': {
+      id: '/_v2/settings/$section'
+      path: '/settings/$section'
+      fullPath: '/settings/$section'
+      preLoaderRoute: typeof V2SettingsSectionRouteImport
       parentRoute: typeof V2RouteRoute
     }
     '/dashboard/sandboxes/': {
@@ -1199,12 +1257,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSettingsWhitelabelingRouteImport
       parentRoute: typeof DashboardRouteRoute
     }
+    '/_v2/settings/users/$tab': {
+      id: '/_v2/settings/users/$tab'
+      path: '/settings/users/$tab'
+      fullPath: '/settings/users/$tab'
+      preLoaderRoute: typeof V2SettingsUsersTabRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
     '/dashboard/settings/dns/': {
       id: '/dashboard/settings/dns/'
       path: '/settings/dns'
       fullPath: '/dashboard/settings/dns/'
       preLoaderRoute: typeof DashboardSettingsDnsIndexRouteImport
       parentRoute: typeof DashboardRouteRoute
+    }
+    '/_v2/settings/dns/$dnsProviderId/': {
+      id: '/_v2/settings/dns/$dnsProviderId/'
+      path: '/settings/dns/$dnsProviderId'
+      fullPath: '/settings/dns/$dnsProviderId/'
+      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdIndexRouteImport
+      parentRoute: typeof V2RouteRoute
+    }
+    '/_v2/settings/dns/$dnsProviderId/$zoneId': {
+      id: '/_v2/settings/dns/$dnsProviderId/$zoneId'
+      path: '/settings/dns/$dnsProviderId/$zoneId'
+      fullPath: '/settings/dns/$dnsProviderId/$zoneId'
+      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRouteImport
+      parentRoute: typeof V2RouteRoute
     }
     '/dashboard/settings/dns/$dnsProviderId/': {
       id: '/dashboard/settings/dns/$dnsProviderId/'
@@ -1287,17 +1366,26 @@ declare module '@tanstack/react-router' {
 }
 
 interface V2RouteRouteChildren {
-  V2InfrastructureRoute: typeof V2InfrastructureRoute
   V2ProjectsRoute: typeof V2ProjectsRoute
-  V2SettingsRoute: typeof V2SettingsRoute
+  V2InfrastructureChar123ServerIdChar125Route: typeof V2InfrastructureChar123ServerIdChar125Route
   V2ProjectProjectIdRoute: typeof V2ProjectProjectIdRoute
+  V2SettingsSectionRoute: typeof V2SettingsSectionRoute
+  V2SettingsIndexRoute: typeof V2SettingsIndexRoute
+  V2SettingsUsersTabRoute: typeof V2SettingsUsersTabRoute
+  V2SettingsDnsDnsProviderIdZoneIdRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRoute
+  V2SettingsDnsDnsProviderIdIndexRoute: typeof V2SettingsDnsDnsProviderIdIndexRoute
 }
 
 const V2RouteRouteChildren: V2RouteRouteChildren = {
-  V2InfrastructureRoute: V2InfrastructureRoute,
   V2ProjectsRoute: V2ProjectsRoute,
-  V2SettingsRoute: V2SettingsRoute,
+  V2InfrastructureChar123ServerIdChar125Route:
+    V2InfrastructureChar123ServerIdChar125Route,
   V2ProjectProjectIdRoute: V2ProjectProjectIdRoute,
+  V2SettingsSectionRoute: V2SettingsSectionRoute,
+  V2SettingsIndexRoute: V2SettingsIndexRoute,
+  V2SettingsUsersTabRoute: V2SettingsUsersTabRoute,
+  V2SettingsDnsDnsProviderIdZoneIdRoute: V2SettingsDnsDnsProviderIdZoneIdRoute,
+  V2SettingsDnsDnsProviderIdIndexRoute: V2SettingsDnsDnsProviderIdIndexRoute,
 }
 
 const V2RouteRouteWithChildren =

@@ -11,9 +11,16 @@ import {
 	type VisibilityState,
 } from "@tanstack/react-table";
 import { endOfDay, format } from "date-fns";
-import { CalendarIcon, ChevronDown, X } from "lucide-react";
+import { CalendarIcon, ClipboardList, Columns3, Search, X } from "lucide-react";
 import React from "react";
 import type { DateRange } from "react-day-picker";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	LIST_TH,
+	ListLoader,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import {
@@ -22,7 +29,6 @@ import {
 	DropdownMenuContent,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { Input } from "~/components/ui/input";
 import {
 	Popover,
 	PopoverContent,
@@ -35,14 +41,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
 import {
 	type AuditLogQueryFilters,
 	ExportAuditLogs,
@@ -180,18 +178,26 @@ export function DataTable({
 	return (
 		<div className="flex flex-col gap-4 w-full">
 			<div className="flex items-center gap-2 flex-wrap">
-				<Input
-					placeholder="Filter by user..."
-					value={filters.userEmail}
-					onChange={(e) => onFilterChange("userEmail", e.target.value)}
-					className="max-w-xs"
-				/>
-				<Input
-					placeholder="Filter by name..."
-					value={filters.resourceName}
-					onChange={(e) => onFilterChange("resourceName", e.target.value)}
-					className="max-w-xs"
-				/>
+				<label className="v2-field flex h-9 w-[150px] items-center gap-2.5 border px-3">
+					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<input
+						type="search"
+						placeholder="Search user"
+						value={filters.userEmail}
+						onChange={(e) => onFilterChange("userEmail", e.target.value)}
+						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
+				<label className="v2-field flex h-9 w-[150px] items-center gap-2.5 border px-3">
+					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<input
+						type="search"
+						placeholder="Search name"
+						value={filters.resourceName}
+						onChange={(e) => onFilterChange("resourceName", e.target.value)}
+						className="min-w-0 flex-1 bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
 				<Select
 					value={filters.action || "__all__"}
 					onValueChange={(value) =>
@@ -201,7 +207,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="w-[160px]">
+					<SelectTrigger className="h-9 w-[130px]">
 						<SelectValue placeholder="All actions" />
 					</SelectTrigger>
 					<SelectContent>
@@ -222,7 +228,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="w-[200px]">
+					<SelectTrigger className="h-9 w-[140px]">
 						<SelectValue placeholder="All resources" />
 					</SelectTrigger>
 					<SelectContent>
@@ -293,8 +299,14 @@ export function DataTable({
 					/>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="outline">
-								Columns <ChevronDown className="ml-2 h-4 w-4" />
+							<Button
+								variant="outline"
+								size="icon"
+								className="size-9"
+								aria-label="Columns"
+								title="Columns"
+							>
+								<Columns3 className="size-4" />
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
@@ -316,107 +328,111 @@ export function DataTable({
 				</div>
 			</div>
 
-			<div className="rounded-md border overflow-auto">
-				<Table>
-					<TableHeader>
-						{table.getHeaderGroups().map((headerGroup) => (
-							<TableRow key={headerGroup.id}>
-								{headerGroup.headers.map((header) => (
-									<TableHead key={header.id}>
-										{header.isPlaceholder
-											? null
-											: flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)}
-									</TableHead>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
-					<TableBody>
-						{isLoading ? (
-							<TableRow>
-								<TableCell
-									colSpan={columns.length}
-									className="h-24 text-center text-muted-foreground"
-								>
-									Loading...
-								</TableCell>
-							</TableRow>
-						) : table.getRowModel().rows.length ? (
-							table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(
-												cell.column.columnDef.cell,
-												cell.getContext(),
-											)}
-										</TableCell>
+			{isLoading ? (
+				<ListLoader rows={6} />
+			) : total === 0 && !hasFilters ? (
+				<EmptyState
+					icon={ClipboardList}
+					title="No activity yet"
+					description="Actions by members of this organization will show up here."
+				/>
+			) : (
+				<div className="overflow-x-auto rounded-lg border">
+					<table className="w-full text-left text-[13px]">
+						<thead>
+							{table.getHeaderGroups().map((headerGroup) => (
+								<tr key={headerGroup.id}>
+									{headerGroup.headers.map((header) => (
+										<th
+											key={header.id}
+											className={`${LIST_TH} whitespace-nowrap`}
+										>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+										</th>
 									))}
-								</TableRow>
-							))
-						) : (
-							<TableRow>
-								<TableCell
-									colSpan={columns.length}
-									className="h-24 text-center text-muted-foreground"
-								>
-									No audit logs found.
-								</TableCell>
-							</TableRow>
-						)}
-					</TableBody>
-				</Table>
-			</div>
+								</tr>
+							))}
+						</thead>
+						<tbody>
+							{table.getRowModel().rows.length ? (
+								table.getRowModel().rows.map((row) => (
+									<tr key={row.id} className={LIST_ROW}>
+										{row.getVisibleCells().map((cell) => (
+											<td
+												key={cell.id}
+												className={`${LIST_TD} whitespace-nowrap`}
+											>
+												{flexRender(
+													cell.column.columnDef.cell,
+													cell.getContext(),
+												)}
+											</td>
+										))}
+									</tr>
+								))
+							) : (
+								<tr>
+									<td
+										colSpan={columns.length}
+										className="px-[18px] py-10 text-center text-muted-foreground"
+									>
+										No entries match these filters.
+									</td>
+								</tr>
+							)}
+						</tbody>
+					</table>
+				</div>
+			)}
 
-			<div className="flex items-center justify-between text-sm text-muted-foreground">
-				<span>
-					{total} {total === 1 ? "entry" : "entries"} total
-				</span>
-				<div className="flex items-center gap-3">
-					<div className="flex items-center gap-2">
-						<span className="text-sm whitespace-nowrap">Rows per page</span>
+			{!isLoading && total > 0 && (
+				<div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
+					<span>
+						{total} {total === 1 ? "entry" : "entries"}
+					</span>
+					<div className="flex items-center gap-4">
 						<Select
 							value={String(pageSize)}
 							onValueChange={(value) => onPageSizeChange(Number(value))}
 						>
-							<SelectTrigger className="w-[80px] h-8">
+							<SelectTrigger className="h-8 w-[110px]">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
 								{PAGE_SIZE_OPTIONS.map((size) => (
 									<SelectItem key={size} value={String(size)}>
-										{size}
+										{size} / page
 									</SelectItem>
 								))}
 							</SelectContent>
 						</Select>
-					</div>
-					<span className="whitespace-nowrap">
-						Page {pageIndex + 1} of {Math.max(1, pageCount)}
-					</span>
-					<div className="flex gap-2">
-						<Button
-							variant="outline"
-							size="sm"
+						<button
+							type="button"
+							className="v2-label hover:text-foreground disabled:opacity-40 disabled:hover:text-v2-muted"
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
-							Previous
-						</Button>
-						<Button
-							variant="outline"
-							size="sm"
+							← Prev
+						</button>
+						<span className="whitespace-nowrap">
+							{pageIndex + 1} / {Math.max(1, pageCount)}
+						</span>
+						<button
+							type="button"
+							className="v2-label hover:text-foreground disabled:opacity-40 disabled:hover:text-v2-muted"
 							onClick={() => onPageChange(pageIndex + 1)}
 							disabled={pageIndex + 1 >= pageCount}
 						>
-							Next
-						</Button>
+							Next →
+						</button>
 					</div>
 				</div>
-			</div>
+			)}
 		</div>
 	);
 }

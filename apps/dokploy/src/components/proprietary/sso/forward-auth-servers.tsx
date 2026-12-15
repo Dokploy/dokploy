@@ -236,14 +236,8 @@ export const ForwardAuthServers = () => {
 					Application Authentication
 				</CardTitle>
 				<CardDescription>
-					Each server has its own authentication domain and proxy. Set an auth
-					domain (e.g. auth.acme.com) per server, register its callback URL once
-					in your identity provider, then deploy the proxy. Apps on that server
-					under the same base domain are then one click to protect.
-					<span className="mt-2 block font-medium">
-						Only OIDC providers are supported — SAML is not compatible with the
-						forward-auth proxy.
-					</span>
+					Protect apps behind an OIDC login. Set an auth domain per server and
+					deploy its proxy.
 				</CardDescription>
 			</CardHeader>
 			<CardContent>

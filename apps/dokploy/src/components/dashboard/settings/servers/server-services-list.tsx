@@ -112,6 +112,7 @@ export const ServerServicesList = ({
 						</Button>
 					</a>
 					<DialogAction
+						type="destructive"
 						title="Delete Service"
 						description={`This will permanently delete "${service.name}" and all its associated data.`}
 						onClick={() => onDelete(service)}

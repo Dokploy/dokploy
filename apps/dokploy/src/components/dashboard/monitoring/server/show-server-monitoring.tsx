@@ -108,9 +108,10 @@ export const Stat = ({
 
 interface Props {
 	serverId?: string;
+	className?: string;
 }
 
-export const ShowServerMonitoring = ({ serverId }: Props) => {
+export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 	const [filter, setFilter] = useState("");
 
@@ -192,7 +193,9 @@ export const ShowServerMonitoring = ({ serverId }: Props) => {
 	};
 
 	return (
-		<div className="flex w-full flex-col gap-4 pt-5 pb-10 md:px-4">
+		<div
+			className={cn("flex w-full flex-col gap-4 pt-5 pb-10 md:px-4", className)}
+		>
 			{!isUp && (
 				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-500/50 bg-red-500/10 p-4">
 					<div className="flex items-start gap-3">

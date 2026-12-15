@@ -1,9 +1,8 @@
-import { Key, Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
-import { CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
@@ -32,7 +31,7 @@ export function LicenseKeySettings() {
 	const enabled = !!data?.enableEnterpriseFeatures;
 
 	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
+		<div className="flex flex-col gap-4 rounded-xl border p-5">
 			{isCheckingLicenseKey ? (
 				<div className="flex items-center gap-2 justify-center min-h-[25vh]">
 					<Loader2 className="size-6 text-muted-foreground animate-spin" />
@@ -42,51 +41,33 @@ export function LicenseKeySettings() {
 				</div>
 			) : (
 				<>
-					<div className="flex flex-col gap-2">
-						<div className="flex items-center justify-between gap-4">
-							<div className="flex items-center gap-2">
-								<Key className="size-6 text-muted-foreground" />
-								<CardTitle className="text-xl">License Key</CardTitle>
+					{enabled && (
+						<div className="flex items-center justify-between gap-4 border-b pb-4">
+							<div className="flex flex-col gap-0.5">
+								<span className="text-sm font-medium">Enterprise features</span>
+								<span className="text-[13px] text-muted-foreground">
+									Turn off to hide SSO, audit logs, whitelabeling and other
+									Enterprise settings.
+								</span>
 							</div>
-
-							{enabled && (
-								<div className="flex items-center gap-2">
-									<span className="text-xs text-muted-foreground">
-										{enabled ? "Enabled" : "Disabled"}
-									</span>
-									<Switch
-										checked={enabled}
-										disabled={isPending || isSaving || isDeactivating}
-										onCheckedChange={async (next) => {
-											try {
-												await updateEnterpriseSettings({
-													enableEnterpriseFeatures: next,
-												});
-												await utils.licenseKey.getEnterpriseSettings.invalidate();
-												toast.success("Enterprise features updated");
-											} catch (error) {
-												console.error(error);
-												toast.error("Failed to update enterprise features");
-											}
-										}}
-									/>
-								</div>
-							)}
+							<Switch
+								checked={enabled}
+								disabled={isPending || isSaving || isDeactivating}
+								onCheckedChange={async (next) => {
+									try {
+										await updateEnterpriseSettings({
+											enableEnterpriseFeatures: next,
+										});
+										await utils.licenseKey.getEnterpriseSettings.invalidate();
+										toast.success("Enterprise features updated");
+									} catch (error) {
+										console.error(error);
+										toast.error("Failed to update enterprise features");
+									}
+								}}
+							/>
 						</div>
-
-						<p className="text-sm text-muted-foreground">
-							To unlock extra features you need an enterprise license key.{" "}
-							<a
-								href="https://dokploy.com/contact"
-								target="_blank"
-								rel="noreferrer"
-								className="underline underline-offset-4"
-							>
-								Contact us
-							</a>
-							.
-						</p>
-					</div>
+					)}
 					{enabled ? (
 						<>
 							<div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
@@ -99,6 +80,8 @@ export function LicenseKeySettings() {
 									</label>
 									<Input
 										id="licenseKey"
+										type="password"
+										autoComplete="off"
 										placeholder="Enter your enterprise license key"
 										value={licenseKey}
 										onChange={(e) => setLicenseKey(e.target.value)}
@@ -107,6 +90,7 @@ export function LicenseKeySettings() {
 								<div className="md:justify-self-end flex gap-2">
 									{haveValidLicenseKey && (
 										<DialogAction
+											type="destructive"
 											title="Deactivate License Key"
 											description="Are you sure you want to deactivate this license key? This will disable enterprise features."
 											onClick={async () => {
@@ -195,40 +179,65 @@ export function LicenseKeySettings() {
 									)}
 								</div>
 							</div>
+							<p className="text-[13px] text-muted-foreground">
+								Don't have a license key?{" "}
+								<a
+									href="https://dokploy.com/contact"
+									target="_blank"
+									rel="noreferrer"
+									className="text-foreground underline underline-offset-4"
+								>
+									Contact us
+								</a>
+							</p>
 						</>
 					) : (
-						<div className="flex flex-col items-center gap-4 justify-center min-h-[30vh] text-center">
-							<div className="flex flex-col items-center gap-2 max-w-[400px]">
-								<div className="rounded-full bg-muted p-4">
-									<ShieldCheck className="size-8 text-muted-foreground" />
-								</div>
-								<div className="space-y-1">
-									<h3 className="text-lg font-semibold">Enterprise Features</h3>
-									<p className="text-sm text-muted-foreground">
-										Unlock advanced capabilities like SSO, Audit logs,
-										whitelabeling and more.
-									</p>
-								</div>
+						<div className="flex flex-col items-center gap-4 py-10 text-center">
+							<div className="flex size-11 items-center justify-center rounded-lg border bg-card shadow-xs">
+								<ShieldCheck className="size-[18px] text-muted-foreground" />
 							</div>
-
-							<Button
-								onClick={async () => {
-									try {
-										await updateEnterpriseSettings({
-											enableEnterpriseFeatures: true,
-										});
-										await utils.licenseKey.getEnterpriseSettings.invalidate();
-										toast.success("Enterprise features enabled");
-									} catch (error) {
-										console.error(error);
-										toast.error("Failed to enable enterprise features");
-									}
-								}}
-								isLoading={isSaving}
-								disabled={isPending || isDeactivating}
-							>
-								Enable Enterprise Features
-							</Button>
+							<div className="flex max-w-md flex-col items-center gap-1.5">
+								<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+									Enterprise
+								</span>
+								<span className="text-base font-medium">
+									Unlock Enterprise features
+								</span>
+								<span className="text-[13px] leading-relaxed text-muted-foreground">
+									SSO, audit logs, custom roles, whitelabeling and more. Enable
+									them, then add your license key.
+								</span>
+							</div>
+							<div className="flex items-center gap-2 pt-1">
+								<Button
+									size="sm"
+									onClick={async () => {
+										try {
+											await updateEnterpriseSettings({
+												enableEnterpriseFeatures: true,
+											});
+											await utils.licenseKey.getEnterpriseSettings.invalidate();
+											toast.success("Enterprise features enabled");
+										} catch (error) {
+											console.error(error);
+											toast.error("Failed to enable enterprise features");
+										}
+									}}
+									isLoading={isSaving}
+									disabled={isPending || isDeactivating}
+								>
+									Enable Enterprise features
+								</Button>
+								<Button asChild variant="ghost" size="sm">
+									<a
+										href="https://dokploy.com/contact"
+										target="_blank"
+										rel="noreferrer"
+									>
+										Contact us ↗
+									</a>
+								</Button>
+							</div>
 						</div>
 					)}
 				</>

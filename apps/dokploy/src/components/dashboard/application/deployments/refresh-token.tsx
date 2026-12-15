@@ -1,4 +1,3 @@
-import { RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -16,8 +15,9 @@ import { api } from "~/utils/api";
 interface Props {
 	id: string;
 	type: "application" | "compose";
+	children: React.ReactNode;
 }
-export const RefreshToken = ({ id, type }: Props) => {
+export const RefreshToken = ({ id, type, children }: Props) => {
 	const { mutateAsync } =
 		type === "application"
 			? api.application.refreshToken.useMutation()
@@ -25,9 +25,7 @@ export const RefreshToken = ({ id, type }: Props) => {
 	const utils = api.useUtils();
 	return (
 		<AlertDialog>
-			<AlertDialogTrigger>
-				<RefreshCcw className="h-4 w-4 cursor-pointer text-muted-foreground" />
-			</AlertDialogTrigger>
+			<AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>

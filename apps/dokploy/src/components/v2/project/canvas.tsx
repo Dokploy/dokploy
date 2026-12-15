@@ -142,7 +142,7 @@ export const Canvas = ({
 	};
 
 	return (
-		<div className="relative min-w-0 flex-1 overflow-hidden bg-[#030303]">
+		<div className="relative min-w-0 flex-1 overflow-hidden bg-v2-canvas">
 			{services.length === 0 ? (
 				<EmptyCanvas
 					environmentId={environmentId}
@@ -154,7 +154,7 @@ export const Canvas = ({
 					<div
 						ref={viewportRef}
 						tabIndex={-1}
-						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(rgba(255,255,255,0.1)_1px,transparent_1px)] select-none active:cursor-grabbing"
+						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
 						style={{
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
@@ -205,7 +205,7 @@ export const Canvas = ({
 						</div>
 					</div>
 					{!selectedId && (
-						<span className="v2-label pointer-events-none absolute bottom-5 left-6 max-sm:hidden">
+						<span className="v2-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
 							Drag to move · ⌘ scroll to zoom · right-click for actions
 						</span>
 					)}
@@ -215,7 +215,7 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					<div className="absolute right-6 bottom-5 flex border border-v2-border bg-v2-surface overflow-hidden rounded-lg">
+					<div className="absolute bottom-5 left-6 flex border border-v2-border bg-v2-surface overflow-hidden rounded-lg">
 						<button
 							type="button"
 							aria-label="Zoom out"

@@ -330,9 +330,9 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
 					</Button>
 				) : (
-					<Button>
-						<PlusCircle className="w-4 h-4 mr-2" />
-						Add Schedule
+					<Button size="sm">
+						<PlusCircle className="size-4" />
+						Add schedule
 					</Button>
 				)}
 			</DialogTrigger>

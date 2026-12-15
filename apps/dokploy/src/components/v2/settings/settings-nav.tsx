@@ -23,7 +23,7 @@ export function SettingsNav({
 				aria-label="Settings"
 				className="box-border flex flex-col gap-[18px] px-4 pt-6 pb-10 min-[761px]:sticky min-[761px]:top-[114px] min-[761px]:max-h-[calc(100vh-114px)] min-[761px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
 			>
-				<label className="flex h-9 flex-none items-center gap-2 rounded-md border border-v2-line-2 bg-v2-surface px-2.5 transition-colors focus-within:border-v2-border-strong hover:border-v2-border">
+				<label className="v2-field flex h-9 flex-none items-center gap-2 border px-2.5">
 					<Search className="size-4 flex-none text-v2-faint" aria-hidden />
 					<span className="sr-only">Search settings</span>
 					<input
@@ -31,7 +31,7 @@ export function SettingsNav({
 						placeholder="Search settings"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						className="min-w-0 flex-1 appearance-none bg-transparent text-[13px] text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						className="min-w-0 flex-1 appearance-none bg-transparent text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
 				{SETTINGS_GROUPS.map((group) => {
@@ -47,11 +47,11 @@ export function SettingsNav({
 								return (
 									<Link
 										key={section.key}
-										to="/settings"
-										search={{ section: section.key }}
+										to="/settings/$section"
+										params={{ section: section.key }}
 										aria-current={active ? "page" : undefined}
 										className={cn(
-											"flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm text-v2-muted transition-colors hover:bg-[#0f0f0f] hover:text-v2-text",
+											"flex h-[34px] items-center gap-2.5 rounded-md px-2.5 text-sm text-v2-muted transition-colors hover:bg-v2-row hover:text-v2-text",
 											active && "bg-v2-hover text-v2-text hover:bg-v2-hover",
 										)}
 									>

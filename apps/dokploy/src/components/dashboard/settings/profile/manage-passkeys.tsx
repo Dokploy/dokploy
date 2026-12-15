@@ -1,4 +1,4 @@
-import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
@@ -90,9 +90,9 @@ export const ManagePasskeys = () => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="secondary">
-					<Fingerprint className="size-4 text-muted-foreground" />
-					Passkeys
+				<Button variant="outline" size="sm">
+					<KeyRound className="size-4 text-muted-foreground" />
+					Manage passkeys
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
@@ -139,6 +139,7 @@ export const ManagePasskeys = () => {
 										)}
 									</div>
 									<DialogAction
+										type="destructive"
 										title="Remove this passkey?"
 										description={`You will no longer be able to sign in with it. This action cannot be undone.${lastPasskeyWarning}`}
 										onClick={() => handleDeletePasskey(passkey.id)}

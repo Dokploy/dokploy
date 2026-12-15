@@ -13,7 +13,6 @@ import { DeleteService } from "~/components/dashboard/compose/delete-service";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
 import { ShowExternalMysqlCredentials } from "~/components/dashboard/mysql/general/show-external-mysql-credentials";
-import { ShowGeneralMysql } from "~/components/dashboard/mysql/general/show-general-mysql";
 import { ShowInternalMysqlCredentials } from "~/components/dashboard/mysql/general/show-internal-mysql-credentials";
 import { UpdateMysql } from "~/components/dashboard/mysql/update-mysql";
 import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
@@ -248,7 +247,6 @@ function MySql() {
 
 										<TabsContent value="general">
 											<div className="flex flex-col gap-4 pt-2.5">
-												<ShowGeneralMysql mysqlId={mysqlId} />
 												<ShowInternalMysqlCredentials mysqlId={mysqlId} />
 												<ShowExternalMysqlCredentials mysqlId={mysqlId} />
 											</div>

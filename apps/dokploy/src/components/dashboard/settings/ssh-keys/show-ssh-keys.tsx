@@ -1,7 +1,15 @@
 import { formatDistanceToNow } from "date-fns";
-import { KeyRound, Loader2, Trash2 } from "lucide-react";
+import { KeyRound, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -35,56 +43,42 @@ export const ShowDestinations = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{data?.length === 0 ? (
-									<div className="flex flex-col items-center gap-3  min-h-[25vh] justify-center">
-										<KeyRound className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any SSH keys
-										</span>
-										{permissions?.sshKeys.create && <HandleSSHKeys />}
-									</div>
+									<EmptyState
+										icon={KeyRound}
+										title="No SSH keys yet"
+										description="Add an SSH key to connect to remote servers and private repositories."
+										action={permissions?.sshKeys.create && <HandleSSHKeys />}
+									/>
 								) : (
-									<div className="flex flex-col gap-4  min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg ">
-											{data?.map((sshKey, index) => (
-												<div
-													key={sshKey.sshKeyId}
-													className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
-												>
-													<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border  w-full">
-														<div className="flex items-center justify-between">
-															<div className="flex flex-col">
-																<span className="text-sm font-medium">
-																	{index + 1}. {sshKey.name}
-																</span>
-																{sshKey.description && (
-																	<div>
-																		<span className="text-xs text-muted-foreground">
-																			{sshKey.description}
-																		</span>
-																		<div className="text-xs  text-muted-foreground">
-																			Created:{" "}
-																			{formatDistanceToNow(
-																				new Date(sshKey.createdAt),
-																				{
-																					addSuffix: true,
-																				},
-																			)}
-																		</div>
-																	</div>
-																)}
-															</div>
-														</div>
-
-														<div className="flex flex-row gap-1">
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={data?.length ?? 0} noun="SSH key">
+											{permissions?.sshKeys.create && <HandleSSHKeys />}
+										</ListToolbar>
+										<ListTable columns={["Name", "Created", ""]}>
+											{data?.map((sshKey) => (
+												<tr key={sshKey.sshKeyId} className={LIST_ROW}>
+													<td className={LIST_TD}>
+														<span className="font-medium text-foreground">
+															{sshKey.name}
+														</span>
+														{sshKey.description && (
+															<span className="mt-0.5 block text-xs text-muted-foreground">
+																{sshKey.description}
+															</span>
+														)}
+													</td>
+													<td className={`${LIST_TD} text-muted-foreground`}>
+														{formatDistanceToNow(new Date(sshKey.createdAt), {
+															addSuffix: true,
+														})}
+													</td>
+													<td className={`${LIST_TD} whitespace-nowrap`}>
+														<div className="flex items-center justify-end gap-1">
 															<HandleSSHKeys sshKeyId={sshKey.sshKeyId} />
-
 															{permissions?.sshKeys.delete && (
 																<DialogAction
 																	title="Delete SSH Key"
@@ -108,24 +102,18 @@ export const ShowDestinations = () => {
 																	<Button
 																		variant="ghost"
 																		size="icon"
-																		className="group hover:bg-red-500/10 "
+																		className="group hover:bg-red-500/10"
 																		isLoading={isRemoving}
 																	>
-																		<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																		<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 																	</Button>
 																</DialogAction>
 															)}
 														</div>
-													</div>
-												</div>
+													</td>
+												</tr>
 											))}
-										</div>
-
-										{permissions?.sshKeys.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleSSHKeys />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

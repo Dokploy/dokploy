@@ -129,7 +129,9 @@ export const UpdateTraefikConfig = ({ applicationId }: Props) => {
 		>
 			{canWrite && (
 				<DialogTrigger asChild>
-					<Button isLoading={isPending}>Modify</Button>
+					<Button variant="outline" size="sm" isLoading={isPending}>
+						Edit
+					</Button>
 				</DialogTrigger>
 			)}
 			<DialogContent className="sm:max-w-4xl">

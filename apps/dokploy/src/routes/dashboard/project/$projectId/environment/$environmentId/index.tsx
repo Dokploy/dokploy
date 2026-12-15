@@ -1,10 +1,10 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import {
 	Ban,
+	Boxes,
 	Check,
 	CheckCircle2,
 	ChevronsUpDown,
-	CircuitBoard,
 	FolderInput,
 	GlobeIcon,
 	Loader2,
@@ -1447,7 +1447,7 @@ function EnvironmentPage() {
 																								className="size-7 object-contain rounded-sm"
 																							/>
 																						) : (
-																							<CircuitBoard className="h-6 w-6" />
+																							<Boxes className="h-6 w-6" />
 																						))}
 																					{service.type === "libsql" && (
 																						<LibsqlIcon className="h-6 w-6" />

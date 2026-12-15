@@ -40,7 +40,6 @@ function Page() {
 								title: "Enterprise SSO",
 								description:
 									"Single sign-on (SSO) with OIDC and SAML is part of Dokploy Enterprise. Add a valid license to configure it.",
-								ctaLabel: "Go to License",
 							}}
 						>
 							<SSOSettings />
@@ -54,7 +53,6 @@ function Page() {
 								title: "Application Authentication",
 								description:
 									"Protect deployed applications behind an OIDC SSO gate (oauth2-proxy). Part of Dokploy Enterprise.",
-								ctaLabel: "Go to License",
 							}}
 						>
 							<ForwardAuthServers />
@@ -69,7 +67,6 @@ function Page() {
 									title: "Self-hosted Restrictions",
 									description:
 										"Deployment and authentication restrictions are part of Dokploy Enterprise. Add a valid license to configure them.",
-									ctaLabel: "Go to License",
 								}}
 							>
 								<CardHeader>

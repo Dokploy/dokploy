@@ -101,6 +101,7 @@ export const BannedIps = ({
 							onChange={(e) => setIpToBan(e.target.value)}
 						/>
 						<DialogAction
+							type="destructive"
 							title="Ban IP permanently"
 							description={`${trimmedIp} will be blocked on every port of this server until you unban it.`}
 							onClick={handleBan}

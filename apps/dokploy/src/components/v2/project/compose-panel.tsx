@@ -38,8 +38,9 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 		<ServicePanel
 			service={{ ...service, status: data?.composeStatus ?? service.status }}
 			appName={data?.appName}
+			serverId={data?.serverId}
+			composeType={data?.composeType}
 			description={data?.description}
-			compact={["deployments", "logs", "environment", "domains"]}
 			menu={
 				permissions?.service.create && (
 					<>
@@ -54,15 +55,8 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 			}
 			sections={[
 				{
-					id: "general",
-					label: "General",
-					group: "Run",
-					content: <ShowGeneralCompose composeId={composeId} />,
-				},
-				{
 					id: "deployments",
 					label: "Deployments",
-					group: "Run",
 					hidden: !permissions?.deployment.read,
 					content: (
 						<ShowDeployments
@@ -76,7 +70,6 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "containers",
 					label: "Containers",
-					group: "Run",
 					hidden: !permissions?.service.read,
 					content: (
 						<ShowComposeContainers
@@ -90,7 +83,6 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "logs",
 					label: "Logs",
-					group: "Run",
 					hidden: !permissions?.logs.read,
 					content:
 						composeType === "docker-compose" ? (
@@ -111,7 +103,6 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					group: "Run",
 					hidden:
 						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
 					content: (
@@ -126,51 +117,72 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "environment",
 					label: "Environment",
-					group: "Configure",
 					hidden: !permissions?.envVars.read,
 					content: <ShowEnvironment id={composeId} type="compose" />,
 				},
 				{
+					id: "general",
+					label: "Source",
+					settings: true,
+					content: <ShowGeneralCompose composeId={composeId} />,
+				},
+				{
 					id: "domains",
-					label: "Domains",
-					group: "Configure",
+					label: "Networking",
+					settings: true,
 					hidden: !permissions?.domain.read,
-					content: <ShowDomains id={composeId} type="compose" />,
+					content: (
+						<>
+							<ShowDomains id={composeId} type="compose" />
+							{permissions?.service.create && (
+								<AssignComposeNetworks composeId={composeId} />
+							)}
+						</>
+					),
 				},
 				{
 					id: "advanced",
-					label: "Advanced",
-					group: "Configure",
+					label: "Deploy",
+					settings: true,
 					hidden: !permissions?.service.create,
 					content: (
 						<>
 							<AddCommandCompose composeId={composeId} />
-							<ShowVolumes id={composeId} type="compose" />
-							<ShowImport composeId={composeId} />
-							<AssignComposeNetworks composeId={composeId} />
 							<IsolatedDeploymentTab composeId={composeId} />
+							<ShowImport composeId={composeId} />
+						</>
+					),
+				},
+				{
+					id: "volumes",
+					label: "Volumes",
+					settings: true,
+					hidden: !permissions?.service.create,
+					content: (
+						<>
+							<ShowVolumes id={composeId} type="compose" />
 							<FreshVolumes composeId={composeId} />
 						</>
 					),
 				},
 				{
 					id: "backups",
+					settings: true,
 					label: "Backups",
-					group: "Automate",
 					hidden: !permissions?.service.create,
 					content: <ShowBackups id={composeId} backupType="compose" />,
 				},
 				{
 					id: "schedules",
+					settings: true,
 					label: "Schedules",
-					group: "Automate",
 					hidden: !permissions?.schedule.read,
 					content: <ShowSchedules id={composeId} scheduleType="compose" />,
 				},
 				{
 					id: "volume-backups",
-					label: "Volume Backups",
-					group: "Automate",
+					settings: true,
+					label: "Volume backups",
 					hidden: !permissions?.volumeBackup.read,
 					content: (
 						<ShowVolumeBackups
@@ -182,8 +194,8 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				},
 				{
 					id: "patches",
+					settings: true,
 					label: "Patches",
-					group: "Automate",
 					hidden: data?.sourceType === "raw",
 					content: <ShowPatches id={composeId} type="compose" />,
 				},

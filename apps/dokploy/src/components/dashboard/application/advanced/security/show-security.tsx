@@ -1,4 +1,4 @@
-import { LockKeyhole, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { ToggleVisibilityInput } from "~/components/shared/toggle-visibility-input";
@@ -33,13 +33,13 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 	const utils = api.useUtils();
 	return (
 		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between flex-wrap gap-4">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
 				<div>
-					<CardTitle className="text-xl">Security</CardTitle>
+					<CardTitle>Security</CardTitle>
 					<CardDescription>Add basic auth to your application</CardDescription>
 				</div>
 
-				{data && data?.security.length > 0 && (
+				{data && (
 					<HandleSecurity applicationId={applicationId}>
 						Add Security
 					</HandleSecurity>
@@ -47,15 +47,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				{data?.security.length === 0 ? (
-					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-						<LockKeyhole className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground">
-							No security configured
-						</span>
-						<HandleSecurity applicationId={applicationId}>
-							Add Security
-						</HandleSecurity>
-					</div>
+					<p className="text-sm text-v2-muted">No basic auth rules yet.</p>
 				) : (
 					<div className="flex flex-col pt-2">
 						<div className="flex flex-col gap-6 ">

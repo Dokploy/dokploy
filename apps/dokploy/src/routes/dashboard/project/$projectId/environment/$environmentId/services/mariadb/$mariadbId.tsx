@@ -12,7 +12,6 @@ import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
 import { DeleteService } from "~/components/dashboard/compose/delete-service";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { ShowExternalMariadbCredentials } from "~/components/dashboard/mariadb/general/show-external-mariadb-credentials";
-import { ShowGeneralMariadb } from "~/components/dashboard/mariadb/general/show-general-mariadb";
 import { ShowInternalMariadbCredentials } from "~/components/dashboard/mariadb/general/show-internal-mariadb-credentials";
 import { UpdateMariadb } from "~/components/dashboard/mariadb/update-mariadb";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
@@ -247,7 +246,6 @@ function Mariadb() {
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralMariadb mariadbId={mariadbId} />
 											<ShowInternalMariadbCredentials mariadbId={mariadbId} />
 											<ShowExternalMariadbCredentials mariadbId={mariadbId} />
 										</div>

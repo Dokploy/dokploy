@@ -39,7 +39,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	const hasServices = environments?.some((e) => serviceCount(e) > 0);
 
 	return (
-		<div className="v2-fade-up mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 py-10 sm:px-6">
+		<div className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 py-10 sm:px-6">
 			<div className="flex flex-col gap-2">
 				<span className="v2-label">{project?.name}</span>
 				<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">

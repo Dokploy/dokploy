@@ -90,7 +90,7 @@ export const RecentDeployments = () => {
 							return (
 								<tr
 									key={deployment.deploymentId}
-									className="transition-colors hover:bg-[#0d0d0d]"
+									className="transition-colors hover:bg-v2-row"
 								>
 									<td className={TD}>
 										{project ? (

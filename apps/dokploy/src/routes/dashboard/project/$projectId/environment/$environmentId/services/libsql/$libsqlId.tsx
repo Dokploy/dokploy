@@ -12,7 +12,6 @@ import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
 import { DeleteService } from "~/components/dashboard/compose/delete-service";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { ShowExternalLibsqlCredentials } from "~/components/dashboard/libsql/general/show-external-libsql-credentials";
-import { ShowGeneralLibsql } from "~/components/dashboard/libsql/general/show-general-libsql";
 import { ShowInternalLibsqlCredentials } from "~/components/dashboard/libsql/general/show-internal-libsql-credentials";
 import { UpdateLibsql } from "~/components/dashboard/libsql/update-libsql";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
@@ -225,7 +224,6 @@ function Libsql() {
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralLibsql libsqlId={libsqlId} />
 											<ShowInternalLibsqlCredentials libsqlId={libsqlId} />
 											<ShowExternalLibsqlCredentials libsqlId={libsqlId} />
 										</div>

@@ -1,4 +1,4 @@
-import { CircuitBoard, GlobeIcon, Pencil, Search, X } from "lucide-react";
+import { Boxes, GlobeIcon, Pencil, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -164,7 +164,7 @@ export const ShowIconSettings = ({
 							className="h-8 w-8 object-contain"
 						/>
 					) : serviceType === "compose" ? (
-						<CircuitBoard className="h-6 w-6 text-muted-foreground" />
+						<Boxes className="h-6 w-6 text-muted-foreground" />
 					) : (
 						<GlobeIcon className="h-6 w-6 text-muted-foreground" />
 					)}

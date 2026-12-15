@@ -286,6 +286,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					<div className="flex items-center justify-end gap-3">
 						<ShowImageConfig imageRef={row.original.ID} serverId={serverId} />
 						<DialogAction
+							type="destructive"
 							title="Delete image"
 							description={`The image "${getReference(row.original)}" will be removed from Docker. This action cannot be undone.`}
 							onClick={() => handleDelete(row.original)}

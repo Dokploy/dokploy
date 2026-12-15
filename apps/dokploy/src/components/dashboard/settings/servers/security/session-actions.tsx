@@ -65,6 +65,7 @@ export const SessionActions = ({
 				</Button>
 			</DialogAction>
 			<DialogAction
+				type="destructive"
 				title="Disconnect and ban IP"
 				description={`${target} will be disconnected and ${from} banned on every port until you unban it from the Fail2ban tab.`}
 				onClick={() => run(from ?? undefined)}

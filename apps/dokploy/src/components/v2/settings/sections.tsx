@@ -17,7 +17,6 @@ import {
 	Palette,
 	Receipt,
 	ScrollText,
-	Server,
 	ShieldCheck,
 	Smartphone,
 	Tags,
@@ -36,8 +35,6 @@ import { ShowDestinations } from "~/components/dashboard/settings/destination/sh
 import { ShowDnsProviders } from "~/components/dashboard/settings/dns/show-dns-providers";
 import { ShowGitProviders } from "~/components/dashboard/settings/git/show-git-providers";
 import { ShowNotifications } from "~/components/dashboard/settings/notifications/show-notifications";
-import { ShowServers } from "~/components/dashboard/settings/servers/show-servers";
-import { ShowSessions } from "~/components/dashboard/settings/sessions/show-sessions";
 import { ShowDestinations as ShowSshKeys } from "~/components/dashboard/settings/ssh-keys/show-ssh-keys";
 import { TagManager } from "~/components/dashboard/settings/tags/tag-manager";
 import { ShowVaultProviders } from "~/components/dashboard/settings/vault/show-vault-providers";
@@ -47,6 +44,7 @@ import { BuildsSection } from "./sections/builds-section";
 import { LicenseSection } from "./sections/license-section";
 import { LogsAndMetricsSection } from "./sections/logs-and-metrics-section";
 import { ProfileSection } from "./sections/profile-section";
+import { SessionsSection } from "./sections/sessions-section";
 import { SsoSection } from "./sections/sso-section";
 import { UsersSection } from "./sections/users-section";
 import { WebServerSection } from "./sections/web-server-section";
@@ -90,7 +88,7 @@ export const SETTINGS_SECTIONS: {
 		icon: Smartphone,
 		description:
 			"Devices signed in to your account. Revoke any session you do not recognize.",
-		component: ShowSessions,
+		component: SessionsSection,
 	},
 	{
 		key: "users",
@@ -165,8 +163,7 @@ export const SETTINGS_SECTIONS: {
 		label: "DNS Providers",
 		group: "Integrations",
 		icon: Globe,
-		description:
-			"Let Dokploy create records and verify domains in Cloudflare and Route53. Zones open as sub-pages.",
+		description: "Let Dokploy manage DNS records for your domains.",
 		component: ShowDnsProviders,
 		isEnabled: ({ permissions }) => !!permissions?.dnsProvider.read,
 	},
@@ -252,16 +249,6 @@ export const SETTINGS_SECTIONS: {
 		component: WebServerSection,
 		isEnabled: ({ permissions, isCloud }) =>
 			!!permissions?.organization.update && !isCloud,
-	},
-	{
-		key: "servers",
-		label: "Remote Servers",
-		group: "Platform",
-		icon: Server,
-		description:
-			"Servers Dokploy deploys to over SSH, including build servers and swarm nodes.",
-		component: ShowServers,
-		isEnabled: ({ permissions }) => !!permissions?.server.read,
 	},
 	{
 		key: "deployments",

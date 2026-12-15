@@ -43,10 +43,9 @@ const Providers = ({ children }: { children: ReactNode }) => {
 		<TooltipProvider>
 			<ThemeProvider
 				attribute="class"
-				defaultTheme="system"
+				defaultTheme="dark"
 				enableSystem
 				disableTransitionOnChange
-				forcedTheme={isV2 ? "dark" : undefined}
 			>
 				<NavigationProgress />
 				<Analytics />

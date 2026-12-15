@@ -1,76 +1,77 @@
 "use client";
 
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Loader2, Lock } from "lucide-react";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 interface EnterpriseFeatureLockedProps {
-	/** Optional title override */
 	title?: string;
-	/** Optional description override */
 	description?: string;
-	/** Optional custom CTA label */
 	ctaLabel?: string;
-	/** Optional CTA href (default: /dashboard/settings/license) */
-	ctaHref?: LinkProps["to"];
-	/** Compact variant (less padding, smaller icon) */
 	compact?: boolean;
 }
 
-/**
- * Displays a locked state for enterprise features when the user has no valid license.
- * Use standalone or via EnterpriseFeatureGate.
- */
 export function EnterpriseFeatureLocked({
 	title = "Enterprise feature",
 	description = "This feature is part of Dokploy Enterprise. Add a valid license to use it.",
-	ctaLabel = "Go to License",
-	ctaHref = "/dashboard/settings/license",
+	ctaLabel = "Add license",
 	compact = false,
 }: EnterpriseFeatureLockedProps) {
 	return (
-		<Card className="border-dashed bg-transparent">
-			<CardHeader className={compact ? "pb-2" : undefined}>
-				<div className="flex flex-col items-center gap-3 text-center">
-					<div
-						className={
-							compact
-								? "rounded-full bg-muted p-3"
-								: "rounded-full bg-muted p-4"
-						}
+		<div
+			className={cn(
+				"flex flex-col items-center rounded-xl border border-dashed text-center",
+				compact ? "gap-3 px-4 py-6" : "gap-4 px-6 py-12",
+			)}
+		>
+			<div
+				className={cn(
+					"flex items-center justify-center rounded-lg border bg-card shadow-xs",
+					compact ? "size-9" : "size-11",
+				)}
+			>
+				<Lock
+					className={cn(
+						"text-muted-foreground",
+						compact ? "size-4" : "size-[18px]",
+					)}
+				/>
+			</div>
+			<div className="flex max-w-md flex-col items-center gap-1.5">
+				<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+					Enterprise
+				</span>
+				<span
+					className={cn(
+						"font-medium text-foreground",
+						compact ? "text-sm" : "text-base",
+					)}
+				>
+					{title}
+				</span>
+				<span className="text-[13px] leading-relaxed text-muted-foreground">
+					{description}
+				</span>
+			</div>
+			<div className="flex items-center gap-2 pt-1">
+				<Button asChild size="sm">
+					<Link to="/settings/$section" params={{ section: "license" }}>
+						{ctaLabel}
+					</Link>
+				</Button>
+				<Button asChild variant="ghost" size="sm">
+					<a
+						href="https://dokploy.com/contact"
+						target="_blank"
+						rel="noreferrer"
 					>
-						<Lock
-							className={
-								compact
-									? "size-6 text-muted-foreground"
-									: "size-8 text-muted-foreground"
-							}
-						/>
-					</div>
-					<div className="space-y-1">
-						<CardTitle className="text-lg">{title}</CardTitle>
-						<CardDescription className="max-w-sm mx-auto">
-							{description}
-						</CardDescription>
-					</div>
-				</div>
-			</CardHeader>
-			<CardContent className={compact ? "pt-0" : undefined}>
-				<div className="flex justify-center">
-					<Button asChild variant="secondary" size={compact ? "sm" : "default"}>
-						<Link to={ctaHref}>{ctaLabel}</Link>
-					</Button>
-				</div>
-			</CardContent>
-		</Card>
+						Contact us ↗
+					</a>
+				</Button>
+			</div>
+		</div>
 	);
 }
 

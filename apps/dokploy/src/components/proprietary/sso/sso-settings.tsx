@@ -164,7 +164,7 @@ export const SSOSettings = () => {
 				<div className="flex flex-col gap-2">
 					<div className="flex items-center gap-2">
 						<LogIn className="size-6 text-muted-foreground" />
-						<CardTitle className="text-xl">Single Sign-On (SSO)</CardTitle>
+						<CardTitle className="text-xl">Identity providers</CardTitle>
 					</div>
 					<CardDescription>
 						Configure OIDC or SAML identity providers for enterprise sign-in.

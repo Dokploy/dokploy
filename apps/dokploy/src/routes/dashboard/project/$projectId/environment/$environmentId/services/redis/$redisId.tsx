@@ -12,7 +12,6 @@ import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
 import { DeleteService } from "~/components/dashboard/compose/delete-service";
 import { ContainerMonitoring } from "~/components/dashboard/monitoring/container/show-container-monitoring";
 import { ShowExternalRedisCredentials } from "~/components/dashboard/redis/general/show-external-redis-credentials";
-import { ShowGeneralRedis } from "~/components/dashboard/redis/general/show-general-redis";
 import { ShowInternalRedisCredentials } from "~/components/dashboard/redis/general/show-internal-redis-credentials";
 import { UpdateRedis } from "~/components/dashboard/redis/update-redis";
 import { ShowDatabaseAdvancedSettings } from "~/components/dashboard/shared/show-database-advanced-settings";
@@ -246,7 +245,6 @@ function Redis() {
 
 									<TabsContent value="general">
 										<div className="flex flex-col gap-4 pt-2.5">
-											<ShowGeneralRedis redisId={redisId} />
 											<ShowInternalRedisCredentials redisId={redisId} />
 											<ShowExternalRedisCredentials redisId={redisId} />
 										</div>

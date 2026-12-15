@@ -196,17 +196,11 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 			<DialogTrigger asChild>
 				<Button
 					variant="ghost"
-					size="icon"
-					className="group hover:bg-emerald-500/10"
-					title="SSO authentication"
+					size="icon-sm"
+					className={isEnabled ? "text-emerald-500" : "text-v2-muted"}
+					aria-label="SSO authentication"
 				>
-					<ShieldCheck
-						className={`size-4 ${
-							isEnabled
-								? "text-emerald-500"
-								: "text-primary group-hover:text-emerald-500"
-						}`}
-					/>
+					<ShieldCheck className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent>

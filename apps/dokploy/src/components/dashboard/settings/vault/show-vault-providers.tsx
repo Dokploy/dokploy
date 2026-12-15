@@ -1,8 +1,15 @@
-import { Loader2, Trash2, Vault } from "lucide-react";
+import { Trash2, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { vaultProviderIcons } from "~/components/icons/vault-provider-icons";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
+import {
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	ListLoader,
+	ListTable,
+	ListToolbar,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Card,
@@ -48,65 +55,69 @@ export const ShowVaultProviders = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<>
 								{data?.length === 0 ? (
-									<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-										<Vault className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any secrets providers configured
-										</span>
-										{permissions?.vaultProvider.create && (
-											<HandleVaultProvider />
-										)}
-									</div>
+									<EmptyState
+										icon={Vault}
+										title="No secrets providers yet"
+										description="Connect an external secrets manager and reference its secrets from environment variables."
+										action={
+											permissions?.vaultProvider.create && (
+												<HandleVaultProvider />
+											)
+										}
+									/>
 								) : (
-									<div className="flex flex-col gap-4 min-h-[25vh]">
-										<div className="flex flex-col gap-4 rounded-lg">
+									<div className="flex flex-col gap-4">
+										<ListToolbar count={data?.length ?? 0} noun="provider">
+											{permissions?.vaultProvider.create && (
+												<HandleVaultProvider />
+											)}
+										</ListToolbar>
+										<ListTable columns={["Name", "Type", "Assigned to", ""]}>
 											{data?.map((provider) => {
 												const ProviderIcon =
 													vaultProviderIcons[provider.providerType];
 												return (
-													<div
+													<tr
 														key={provider.vaultProviderId}
-														className="flex items-center justify-between bg-sidebar p-1 w-full rounded-lg"
+														className={LIST_ROW}
 													>
-														<div className="flex items-center justify-between p-3.5 rounded-lg bg-background border w-full">
-															<div className="flex flex-row items-center gap-3">
-																<ProviderIcon className="size-7 shrink-0" />
-																<div className="flex gap-2 flex-col">
-																	<span className="text-sm font-medium">
+														<td className={LIST_TD}>
+															<div className="flex items-center gap-3">
+																<ProviderIcon className="size-5 shrink-0" />
+																<div>
+																	<span className="font-medium text-foreground">
 																		{provider.name}
 																	</span>
-																	<div className="flex flex-row gap-2 items-center">
-																		{provider.assignments.length === 0 ? (
-																			<Badge variant="destructive">
-																				Not assigned
-																			</Badge>
-																		) : (
-																			<Badge variant="secondary">
-																				{provider.assignments.length}{" "}
-																				{provider.assignments.length === 1
-																					? "project"
-																					: "projects"}
-																			</Badge>
-																		)}
-																		<Badge variant="outline">
-																			{providerLabels[provider.providerType] ??
-																				provider.providerType}
-																		</Badge>
-																		<span className="text-xs text-muted-foreground">
-																			{"${{vault." + provider.name + ".…}}"}
-																		</span>
-																	</div>
+																	<span className="mt-0.5 block text-xs text-muted-foreground">
+																		{"${{vault." + provider.name + ".…}}"}
+																	</span>
 																</div>
 															</div>
-
-															<div className="flex flex-row gap-1">
+														</td>
+														<td className={`${LIST_TD} text-muted-foreground`}>
+															{providerLabels[provider.providerType] ??
+																provider.providerType}
+														</td>
+														<td className={`${LIST_TD} text-muted-foreground`}>
+															{provider.assignments.length === 0 ? (
+																<span className="flex items-center gap-1.5">
+																	<span className="size-1.5 rounded-full bg-amber-500" />
+																	Not assigned
+																</span>
+															) : (
+																`${provider.assignments.length} ${
+																	provider.assignments.length === 1
+																		? "project"
+																		: "projects"
+																}`
+															)}
+														</td>
+														<td className={`${LIST_TD} whitespace-nowrap`}>
+															<div className="flex items-center justify-end gap-1">
 																{permissions?.vaultProvider.update && (
 																	<HandleVaultProvider
 																		vaultProviderId={provider.vaultProviderId}
@@ -141,22 +152,16 @@ export const ShowVaultProviders = () => {
 																			className="group hover:bg-red-500/10"
 																			isLoading={isRemoving}
 																		>
-																			<Trash2 className="size-4 text-primary group-hover:text-red-500" />
+																			<Trash2 className="size-4 text-muted-foreground group-hover:text-red-500" />
 																		</Button>
 																	</DialogAction>
 																)}
 															</div>
-														</div>
-													</div>
+														</td>
+													</tr>
 												);
 											})}
-										</div>
-
-										{permissions?.vaultProvider.create && (
-											<div className="flex flex-row gap-2 flex-wrap w-full justify-end mr-4">
-												<HandleVaultProvider />
-											</div>
-										)}
+										</ListTable>
 									</div>
 								)}
 							</>

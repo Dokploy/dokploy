@@ -2,6 +2,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { HeaderSlot } from "../header";
 import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectSettings } from "./project-settings";
@@ -13,7 +14,7 @@ const route = getRouteApi("/_v2/project/$projectId");
 
 const VIEWS = [
 	{ id: "canvas", label: "Canvas" },
-	{ id: "variables", label: "Shared variables" },
+	{ id: "variables", label: "Variables" },
 	{ id: "settings", label: "Settings" },
 ] as const;
 
@@ -40,20 +41,22 @@ export const ProjectPage = () => {
 
 	return (
 		<div className="flex h-[calc(100dvh-57px)] flex-col">
-			<div className="flex min-h-14 flex-wrap items-center gap-3 border-b border-v2-line px-4 py-2 sm:px-6">
-				<nav
-					aria-label="Breadcrumb"
-					className="v2-label flex items-center gap-2.5"
+			<HeaderSlot>
+				<span aria-hidden className="text-lg text-v2-border-strong">
+					/
+				</span>
+				<Link
+					to="/projects"
+					className="max-w-40 truncate text-sm font-semibold hover:text-v2-muted"
 				>
-					<Link to="/projects" className="text-v2-muted hover:text-v2-text">
-						Projects
-					</Link>
-					<span className="text-[#404040]">/</span>
-					<span className="text-v2-text">{project?.name}</span>
-					<span className="text-[#404040]">/</span>
-				</nav>
+					{project?.name}
+				</Link>
+				<span aria-hidden className="text-lg text-v2-border-strong">
+					/
+				</span>
 				{environments && (
 					<EnvironmentSwitcher
+						projectId={projectId}
 						environments={environments}
 						currentId={environmentId}
 						onSelect={(id) => navigate({ search: { environmentId: id } })}
@@ -62,7 +65,7 @@ export const ProjectPage = () => {
 				<div
 					role="tablist"
 					aria-label="Project views"
-					className="flex gap-1 overflow-x-auto sm:ml-3"
+					className="ml-4 flex self-stretch max-lg:hidden"
 				>
 					{VIEWS.map((v) => (
 						<button
@@ -72,7 +75,7 @@ export const ProjectPage = () => {
 							aria-selected={v.id === view}
 							onClick={() => setView(v.id)}
 							className={cn(
-								"v2-label h-10 flex-none px-2.5 transition-colors hover:text-v2-text",
+								"flex-none px-3 text-sm font-medium text-v2-muted transition-colors hover:text-v2-text",
 								"aria-selected:text-v2-text aria-selected:shadow-[inset_0_-1px_0_var(--v2-text)]",
 							)}
 						>
@@ -80,9 +83,9 @@ export const ProjectPage = () => {
 						</button>
 					))}
 				</div>
-			</div>
+			</HeaderSlot>
 			{view === "canvas" && environmentId && (
-				<div className="relative flex min-h-0 flex-1">
+				<div className="relative flex min-h-0 flex-1 overflow-hidden">
 					<Canvas
 						services={services}
 						selectedId={selected?.id}

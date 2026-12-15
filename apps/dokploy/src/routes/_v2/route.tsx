@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_v2")({
 
 function V2Layout() {
 	return (
-		<div className="flex min-h-screen flex-col bg-black text-v2-text">
+		<div className="flex min-h-screen flex-col bg-v2-bg text-v2-text">
 			<Header />
 			<main className="flex min-w-0 flex-1 flex-col">
 				<Outlet />

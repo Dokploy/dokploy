@@ -28,8 +28,8 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				status: data?.applicationStatus ?? service.status,
 			}}
 			appName={data?.appName}
+			serverId={data?.serverId}
 			description={data?.description}
-			compact={["backups", "logs", "environment", "general"]}
 			menu={
 				permissions?.service.create && (
 					<>
@@ -45,14 +45,12 @@ export const DatabasePanel = ({ service, type }: Props) => {
 			sections={[
 				{
 					id: "general",
-					label: "General",
-					group: "Run",
+					label: "Connection",
 					content: <database.General id={service.id} />,
 				},
 				{
 					id: "logs",
 					label: "Logs",
-					group: "Run",
 					hidden: !permissions?.logs.read,
 					content: (
 						<ShowDockerLogs
@@ -65,7 +63,6 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					group: "Run",
 					hidden:
 						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
 					content: (
@@ -79,21 +76,19 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				{
 					id: "environment",
 					label: "Environment",
-					group: "Configure",
 					hidden: !permissions?.envVars.read,
 					content: <ShowEnvironment id={service.id} type={type} />,
 				},
 				{
 					id: "advanced",
+					settings: true,
 					label: "Advanced",
-					group: "Configure",
 					hidden: !permissions?.service.create,
 					content: <ShowDatabaseAdvancedSettings id={service.id} type={type} />,
 				},
 				{
 					id: "backups",
 					label: "Backups",
-					group: "Automate",
 					hidden: type === "redis",
 					content: type !== "redis" && (
 						<ShowBackups

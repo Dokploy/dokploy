@@ -78,7 +78,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<div className="flex flex-col gap-2">
-					<CardTitle className="text-xl">Preview Deployments</CardTitle>
+					<CardTitle>Preview deployments</CardTitle>
 					<CardDescription>See all the preview deployments</CardDescription>
 				</div>
 				{data?.isPreviewDeploymentsActive && (
@@ -96,19 +96,16 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 							</span>
 						</div>
 						{isLoadingPreviewDeployments ? (
-							<div className="flex w-full flex-row items-center justify-center gap-3 min-h-[35vh]">
+							<div className="flex w-full flex-row items-center gap-2 py-2">
 								<Loader2 className="size-5 text-muted-foreground animate-spin" />
 								<span className="text-base text-muted-foreground">
 									Loading preview deployments...
 								</span>
 							</div>
 						) : !previewDeployments?.length ? (
-							<div className="flex w-full flex-col items-center justify-center gap-3 min-h-[35vh]">
-								<SquareStackIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									No preview deployments found
-								</span>
-							</div>
+							<p className="text-sm text-v2-muted">
+								No preview deployments yet.
+							</p>
 						) : (
 							<div className="flex flex-col gap-4">
 								{previewDeployments?.map((deployment) => {
@@ -270,6 +267,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 															</Button>
 														</AddPreviewDomain>
 														<DialogAction
+															type="destructive"
 															title="Delete Preview"
 															description="Are you sure you want to delete this preview?"
 															onClick={() =>
@@ -297,12 +295,10 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 						)}
 					</>
 				) : (
-					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-						<SquareStackIcon className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground">
-							Preview deployments are disabled for this application, please
-							enable it
-						</span>
+					<div className="flex items-center justify-between gap-3">
+						<p className="text-sm text-v2-muted">
+							Deploy every pull request to its own URL.
+						</p>
 						<ShowPreviewSettings applicationId={applicationId} />
 					</div>
 				)}

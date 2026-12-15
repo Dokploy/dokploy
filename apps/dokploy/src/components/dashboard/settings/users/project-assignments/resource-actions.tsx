@@ -13,7 +13,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { pluralize } from "~/lib/utils";
+import { cn, pluralize } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import {
 	type Selection,
@@ -108,6 +108,8 @@ const resolveDeletion = (
 	};
 };
 
+const ACTION_BUTTON = "h-8 gap-1.5 px-2.5 text-v2-muted hover:text-v2-text";
+
 export const ResourceActions = ({
 	projects,
 	members,
@@ -155,19 +157,43 @@ export const ResourceActions = ({
 	const deletion = resolveDeletion(projects, selected);
 
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<span className="text-sm text-muted-foreground">
-				{count > 0 ? `${count} selected` : "Select items to act on them"}
-			</span>
-			<div className="ml-auto flex flex-wrap gap-2">
+		<div
+			className={cn(
+				"flex min-h-10 flex-wrap items-center gap-2 rounded-lg px-3",
+				count > 0 ? "border bg-v2-surface-2" : "px-0",
+			)}
+		>
+			{count === 0 ? (
+				<span className="text-sm text-muted-foreground">
+					{pluralize(projects.length, "project")}
+				</span>
+			) : (
+				<span className="flex items-center gap-3 text-sm font-medium text-v2-text">
+					{count} selected
+					<button
+						type="button"
+						onClick={onDone}
+						className="font-normal text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+					>
+						Clear
+					</button>
+				</span>
+			)}
+			<div
+				className={cn(
+					"ml-auto flex flex-wrap items-center gap-1",
+					count === 0 && "hidden",
+				)}
+			>
 				<Dialog open={isReassignOpen} onOpenChange={setIsReassignOpen}>
 					<DialogTrigger asChild>
 						<Button
-							variant="outline"
+							variant="ghost"
 							size="sm"
+							className={ACTION_BUTTON}
 							disabled={count === 0 || isBusy}
 						>
-							<UserRoundPen className="size-4" />
+							<UserRoundPen className="size-3.5" />
 							Reassign
 						</Button>
 					</DialogTrigger>
@@ -203,24 +229,30 @@ export const ResourceActions = ({
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={selected.services.length === 0 || isBusy}
-					onClick={() => run(() => startServices(selected.services))}
-				>
-					<Play className="size-4" />
-					Start
-				</Button>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={selected.services.length === 0 || isBusy}
-					onClick={() => run(() => stopServices(selected.services))}
-				>
-					<Ban className="size-4" />
-					Stop
-				</Button>
+				{selected.services.length > 0 && (
+					<>
+						<Button
+							variant="ghost"
+							size="sm"
+							className={ACTION_BUTTON}
+							disabled={isBusy}
+							onClick={() => run(() => startServices(selected.services))}
+						>
+							<Play className="size-3.5" />
+							Start
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							className={ACTION_BUTTON}
+							disabled={isBusy}
+							onClick={() => run(() => stopServices(selected.services))}
+						>
+							<Ban className="size-3.5" />
+							Stop
+						</Button>
+					</>
+				)}
 				<DialogAction
 					title="Delete selected items"
 					description={`This deletes ${pluralize(deletion.services.length, "service")}, ${pluralize(deletion.environments.length, "environment")} and ${pluralize(deletion.projects.length, "project")}, including everything inside the selected projects and environments. This cannot be undone.`}
@@ -229,12 +261,12 @@ export const ResourceActions = ({
 					onClick={() => run(() => deleteResources(deletion))}
 				>
 					<Button
-						variant="outline"
+						variant="ghost"
 						size="sm"
-						className="text-red-500 hover:text-red-600"
+						className="h-8 gap-1.5 px-2.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
 						disabled={count === 0 || isBusy}
 					>
-						<Trash2 className="size-4" />
+						<Trash2 className="size-3.5" />
 						Delete
 					</Button>
 				</DialogAction>

@@ -5,7 +5,6 @@ import {
 	BarChartHorizontalBigIcon,
 	Clock,
 	Key,
-	Loader2,
 	Network,
 	Pencil,
 	ServerIcon,
@@ -15,6 +14,11 @@ import {
 	Trash2,
 	User,
 } from "lucide-react";
+import {
+	EMPTY_STATE_CLASS,
+	EmptyStateContent,
+	ListLoader,
+} from "~/components/shared/list-states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -30,7 +34,6 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { TerminalModal } from "../web-server/terminal-modal";
 import { ShowServerActions } from "./actions/show-server-actions";
@@ -45,6 +48,7 @@ export const ShowServers = () => {
 	const navigate = useNavigate();
 	const { success, terminal } = useSearch({ strict: false });
 	const { data, refetch, isPending } = api.server.all.useQuery();
+	const isEmpty = data?.length === 0;
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: canCreateMoreServers } =
 		api.stripe.canCreateMoreServers.useQuery();
@@ -81,25 +85,34 @@ export const ShowServers = () => {
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
+							<ListLoader />
 						) : (
 							<div
-								className={cn(
-									"flex flex-col gap-4 min-h-[25vh]",
-									data?.length === 0 && "items-center justify-center gap-3",
-								)}
+								className={isEmpty ? EMPTY_STATE_CLASS : "flex flex-col gap-4"}
 							>
-								{data?.length === 0 ? (
-									<>
-										<ServerIcon className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground">
-											Start adding servers to deploy your applications remotely.
-										</span>
-									</>
-								) : (
+								{isEmpty && (
+									<EmptyStateContent
+										icon={ServerIcon}
+										title="No servers yet"
+										description="Add a remote server to deploy and build your applications on it."
+									/>
+								)}
+								{/* Same tree position in both states so the open dialog survives the first server appearing. */}
+								<div
+									className={
+										isEmpty
+											? "pt-1"
+											: "flex flex-wrap items-center justify-between gap-3"
+									}
+								>
+									{!isEmpty && (
+										<p className="text-sm text-muted-foreground">
+											{data?.length} server{data?.length === 1 ? "" : "s"}
+										</p>
+									)}
+									{permissions?.server.create && <HandleServers />}
+								</div>
+								{isEmpty ? null : (
 									<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 										{data?.map((server) => {
 											const isActive = server.serverStatus === "active";
@@ -403,18 +416,6 @@ export const ShowServers = () => {
 												</Card>
 											);
 										})}
-									</div>
-								)}
-								{/* Same tree position in both states so the open dialog survives the first server appearing. */}
-								{permissions?.server.create && (
-									<div
-										className={
-											data?.length === 0
-												? undefined
-												: "flex w-full justify-end mt-4"
-										}
-									>
-										<HandleServers />
 									</div>
 								)}
 							</div>

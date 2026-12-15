@@ -30,7 +30,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 				{rows.map(({ project, services, health }) => (
 					<tr
 						key={project.projectId}
-						className="relative transition-colors hover:bg-[#0d0d0d]"
+						className="relative transition-colors hover:bg-v2-row"
 					>
 						<td className={TD}>
 							<Link

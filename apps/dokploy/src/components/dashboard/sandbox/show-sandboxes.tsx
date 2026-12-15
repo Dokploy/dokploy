@@ -100,6 +100,7 @@ export const ShowSandboxes = ({ serverId }: Props) => {
 								{sandbox.status === "running" &&
 									permissions?.sandbox.create && (
 										<DialogAction
+											type="destructive"
 											title="Kill sandbox"
 											description={`The container for "${sandbox.name}" will be stopped and removed.`}
 											onClick={async () => {

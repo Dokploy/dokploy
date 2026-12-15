@@ -1,19 +1,283 @@
 import copy from "copy-to-clipboard";
-import { Check, Copy, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Loader2, Search, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnalyzeLogs } from "~/components/dashboard/docker/logs/analyze-logs";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
+import { cn } from "~/lib/utils";
+import type { RouterOutputs } from "~/utils/api";
 import { type LogLine, parseLogs } from "../../docker/logs/utils";
 import { VirtualLogList } from "../../docker/logs/virtual-log-list";
+
+const EXTRA_LOGS_MARKER =
+	"===================================EXTRA LOGS============================================";
+
+const useDeploymentLogs = (
+	logPath: string | null,
+	serverId: string | undefined,
+	enabled: boolean,
+) => {
+	const [data, setData] = useState("");
+	const [showExtraLogs, setShowExtraLogs] = useState(false);
+
+	useEffect(() => {
+		if (!enabled || !logPath) return;
+		setData("");
+		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+		const ws = new WebSocket(
+			`${protocol}//${window.location.host}/listen-deployment?logPath=${logPath}${serverId ? `&serverId=${serverId}` : ""}`,
+		);
+		ws.onmessage = (e) => setData((current) => current + e.data);
+		return () => {
+			// Closing a socket that is still connecting logs a browser error (StrictMode remounts hit this).
+			if (ws.readyState === WebSocket.CONNECTING) ws.onopen = () => ws.close();
+			else ws.close();
+		};
+	}, [logPath, serverId, enabled]);
+
+	const logs = useMemo(() => {
+		const parsed = parseLogs(data);
+		if (!serverId || showExtraLogs) return parsed;
+		const markerIndex = parsed.findIndex((log) =>
+			log.message.includes(EXTRA_LOGS_MARKER),
+		);
+		return markerIndex === -1 ? parsed : parsed.slice(0, markerIndex);
+	}, [data, serverId, showExtraLogs]);
+
+	return { logs, showExtraLogs, setShowExtraLogs };
+};
+
+const CopyLogsButton = ({ logs }: { logs: LogLine[] }) => {
+	const [copied, setCopied] = useState(false);
+	return (
+		<Button
+			variant="ghost"
+			size="icon"
+			className="size-8 text-muted-foreground"
+			aria-label="Copy logs"
+			disabled={logs.length === 0}
+			onClick={() => {
+				const content = logs
+					.map(({ timestamp, message }) =>
+						`${timestamp?.toISOString() || ""} ${message}`.trim(),
+					)
+					.join("\n");
+				if (copy(content)) {
+					setCopied(true);
+					setTimeout(() => setCopied(false), 2000);
+				}
+			}}
+		>
+			{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+		</Button>
+	);
+};
+
+const LogToolbar = ({
+	logs,
+	serverId,
+	showExtraLogs,
+	setShowExtraLogs,
+}: ReturnType<typeof useDeploymentLogs> & { serverId?: string }) => (
+	<div className="flex items-center gap-1">
+		{serverId && (
+			<label
+				htmlFor="deployment-extra-logs"
+				className="mr-2 flex items-center gap-2 text-xs text-muted-foreground"
+			>
+				<Checkbox
+					id="deployment-extra-logs"
+					checked={showExtraLogs}
+					onCheckedChange={(checked) => setShowExtraLogs(checked === true)}
+				/>
+				Extra logs
+			</label>
+		)}
+		<span className="mr-1 text-xs tabular-nums text-muted-foreground">
+			{logs.length} lines
+		</span>
+		<CopyLogsButton logs={logs} />
+		<AnalyzeLogs logs={logs} context="build" />
+	</div>
+);
+
+const LogBody = ({
+	logs,
+	errorMessage,
+	className,
+}: {
+	logs: LogLine[];
+	errorMessage?: string;
+	className: string;
+}) => (
+	<VirtualLogList
+		logs={logs.length > 0 ? logs : parseLogs(errorMessage || "")}
+		noTimestamp
+		className={className}
+	>
+		<div className="flex h-full items-center justify-center text-muted-foreground">
+			<Loader2 className="size-5 animate-spin" />
+		</div>
+	</VirtualLogList>
+);
+
+const STATUS_STYLES: Record<string, string> = {
+	done: "bg-emerald-500/10 text-emerald-500",
+	running: "bg-sky-500/10 text-sky-500",
+	error: "bg-red-500/10 text-red-500",
+	cancelled: "bg-v2-hover text-muted-foreground",
+};
+
+const STATUS_LABELS: Record<string, string> = {
+	done: "Success",
+	running: "Building",
+	error: "Failed",
+	cancelled: "Cancelled",
+};
+
+export const DeploymentStatusPill = ({
+	status,
+}: {
+	status?: string | null;
+}) => (
+	<span
+		className={cn(
+			"inline-flex h-6 w-[84px] shrink-0 items-center justify-center rounded-md text-[11px] font-medium uppercase tracking-wide",
+			STATUS_STYLES[status ?? ""] ?? STATUS_STYLES.cancelled,
+		)}
+	>
+		{STATUS_LABELS[status ?? ""] ?? status}
+	</span>
+);
+
+export const DeploymentDrawer = ({
+	deployment,
+	serverId,
+	duration,
+	onClose,
+}: {
+	deployment: RouterOutputs["deployment"]["all"][number];
+	serverId?: string;
+	duration: string | null;
+	onClose: () => void;
+}) => {
+	const state = useDeploymentLogs(deployment.logPath, serverId, true);
+	const [filter, setFilter] = useState("");
+	const term = filter.trim().toLowerCase();
+	const logs = term
+		? state.logs.filter((log) => log.message.toLowerCase().includes(term))
+		: state.logs;
+	const title = deployment.title?.trim() || "Deployment";
+
+	const [closing, setClosing] = useState(false);
+	const inputRef = useRef<HTMLInputElement>(null);
+	useEffect(() => inputRef.current?.focus(), []);
+	const close = () => {
+		setClosing(true);
+		delete document.body.dataset.drawerStacked;
+		setTimeout(onClose, 200);
+	};
+	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
+		null,
+	);
+
+	useLayoutEffect(() => {
+		const panel = document.querySelector<HTMLElement>(
+			'aside[aria-label="Service details"]',
+		);
+		if (!panel) return;
+		const measure = () => {
+			const rect = panel.getBoundingClientRect();
+			setFrame({ top: rect.top + 14, left: rect.left + 20 });
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(panel);
+		window.addEventListener("resize", measure);
+		document.body.dataset.drawerStacked = "";
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", measure);
+			delete document.body.dataset.drawerStacked;
+		};
+	}, []);
+
+	return createPortal(
+		<aside
+			aria-label="Deployment logs"
+			onKeyDown={(e) => {
+				if (e.key !== "Escape") return;
+				// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
+				e.stopPropagation();
+				close();
+			}}
+			style={frame ?? undefined}
+			className={cn(
+				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl border-t border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				closing
+					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
+					: "animate-in slide-in-from-right-full duration-300 ease-out",
+				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
+			)}
+		>
+			<div className="flex flex-col gap-3 border-b border-v2-line px-6 pt-5 pb-4">
+				<div className="flex items-center gap-3">
+					<span className="min-w-0 truncate text-lg font-medium" title={title}>
+						{title}
+					</span>
+					{deployment.description?.trim() && (
+						<span className="shrink-0 text-sm text-muted-foreground">
+							{deployment.description.slice(0, 7)}
+						</span>
+					)}
+					<DeploymentStatusPill status={deployment.status} />
+					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+						{new Date(deployment.createdAt).toLocaleString()}
+						{duration && ` · ${duration}`}
+					</span>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="size-8 shrink-0 text-muted-foreground"
+						aria-label="Close logs"
+						onClick={close}
+					>
+						<X className="size-4" />
+					</Button>
+				</div>
+			</div>
+			<div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+				<div className="flex items-center gap-2">
+					<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
+						<Search className="size-3.5 shrink-0 text-v2-faint" />
+						<input
+							ref={inputRef}
+							type="search"
+							placeholder="Filter logs"
+							value={filter}
+							onChange={(e) => setFilter(e.target.value)}
+							className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+						/>
+					</label>
+					<LogToolbar {...state} logs={logs} serverId={serverId} />
+				</div>
+				<LogBody
+					logs={logs}
+					errorMessage={deployment.errorMessage || ""}
+					className="min-h-0 flex-1 bg-background"
+				/>
+			</div>
+		</aside>,
+		document.body,
+	);
+};
 
 interface Props {
 	logPath: string | null;
@@ -22,6 +286,7 @@ interface Props {
 	serverId?: string;
 	errorMessage?: string;
 }
+
 export const ShowDeployment = ({
 	logPath,
 	open,
@@ -29,150 +294,19 @@ export const ShowDeployment = ({
 	serverId,
 	errorMessage,
 }: Props) => {
-	const [data, setData] = useState("");
-	const [showExtraLogs, setShowExtraLogs] = useState(false);
-	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
-	const wsRef = useRef<WebSocket | null>(null);
-	const [copied, setCopied] = useState(false);
-
-	useEffect(() => {
-		if (!open || !logPath) return;
-
-		setData("");
-		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-
-		const wsUrl = `${protocol}//${window.location.host}/listen-deployment?logPath=${logPath}${serverId ? `&serverId=${serverId}` : ""}`;
-		const ws = new WebSocket(wsUrl);
-		wsRef.current = ws; // Store WebSocket instance in ref
-
-		ws.onmessage = (e) => {
-			setData((currentData) => currentData + e.data);
-		};
-
-		ws.onerror = (error) => {
-			console.error("WebSocket error: ", error);
-		};
-
-		ws.onclose = () => {
-			wsRef.current = null; // Clear reference on close
-		};
-
-		return () => {
-			if (wsRef.current?.readyState === WebSocket.OPEN) {
-				ws.close();
-				wsRef.current = null;
-			}
-		};
-	}, [logPath, open]);
-
-	useEffect(() => {
-		const logs = parseLogs(data);
-		let filteredLogsResult = logs;
-		if (serverId) {
-			let hideSubsequentLogs = false;
-			filteredLogsResult = logs.filter((log) => {
-				if (
-					log.message.includes(
-						"===================================EXTRA LOGS============================================",
-					)
-				) {
-					hideSubsequentLogs = true;
-					return showExtraLogs;
-				}
-				return showExtraLogs ? true : !hideSubsequentLogs;
-			});
-		}
-
-		setFilteredLogs(filteredLogsResult);
-	}, [data, showExtraLogs]);
-
-	const handleCopy = () => {
-		const logContent = filteredLogs
-			.map(({ timestamp, message }: LogLine) =>
-				`${timestamp?.toISOString() || ""} ${message}`.trim(),
-			)
-			.join("\n");
-
-		const success = copy(logContent);
-		if (success) {
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		}
-	};
-
-	const optionalErrors = parseLogs(errorMessage || "");
-
+	const state = useDeploymentLogs(logPath, serverId, open);
 	return (
-		<Dialog
-			open={open}
-			onOpenChange={(e) => {
-				onClose();
-				if (!e) {
-					setData("");
-				}
-
-				if (wsRef.current) {
-					if (wsRef.current.readyState === WebSocket.OPEN) {
-						wsRef.current.close();
-					}
-				}
-			}}
-		>
-			<DialogContent className={"sm:max-w-5xl"}>
-				<DialogHeader>
-					<DialogTitle>Deployment</DialogTitle>
-					<DialogDescription className="flex items-center gap-2">
-						<span className="flex items-center gap-2">
-							See all the details of this deployment |{" "}
-							<Badge variant="blank" className="text-xs tabular-nums">
-								{filteredLogs.length} lines
-							</Badge>
-						</span>
-
-						<Button
-							variant="outline"
-							size="sm"
-							className="h-7"
-							onClick={handleCopy}
-							disabled={filteredLogs.length === 0}
-						>
-							{copied ? (
-								<Check className="h-3.5 w-3.5" />
-							) : (
-								<Copy className="h-3.5 w-3.5" />
-							)}
-						</Button>
-						<AnalyzeLogs logs={filteredLogs} context="build" />
-
-						{serverId && (
-							<div className="flex items-center space-x-2">
-								<Checkbox
-									id="show-extra-logs"
-									checked={showExtraLogs}
-									onCheckedChange={(checked) =>
-										setShowExtraLogs(checked as boolean)
-									}
-								/>
-								<label
-									htmlFor="show-extra-logs"
-									className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-								>
-									Show Extra Logs
-								</label>
-							</div>
-						)}
-					</DialogDescription>
+		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+			<DialogContent className="sm:max-w-5xl">
+				<DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
+					<DialogTitle>Deployment logs</DialogTitle>
+					<LogToolbar {...state} serverId={serverId} />
 				</DialogHeader>
-
-				<VirtualLogList
-					logs={filteredLogs.length > 0 ? filteredLogs : optionalErrors}
-					noTimestamp
-					className="h-[720px] bg-background"
-				>
-					<div className="flex justify-center items-center h-full text-muted-foreground">
-						<Loader2 className="h-6 w-6 animate-spin" />
-					</div>
-				</VirtualLogList>
+				<LogBody
+					logs={state.logs}
+					errorMessage={errorMessage}
+					className="h-[640px] bg-background"
+				/>
 			</DialogContent>
 		</Dialog>
 	);

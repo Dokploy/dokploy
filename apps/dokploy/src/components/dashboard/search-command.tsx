@@ -1,7 +1,7 @@
 "use client";
 
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { BookIcon, CircuitBoard, GlobeIcon } from "lucide-react";
+import { BookIcon, Boxes, GlobeIcon } from "lucide-react";
 import React from "react";
 import {
 	extractServices,
@@ -156,7 +156,7 @@ export const SearchCommand = () => {
 											<GlobeIcon className="h-6 w-6 mr-2" />
 										)}
 										{application.type === "compose" && (
-											<CircuitBoard className="h-6 w-6 mr-2" />
+											<Boxes className="h-6 w-6 mr-2" />
 										)}
 										<span className="grow">
 											{project.name} / {application.environmentName} /{" "}

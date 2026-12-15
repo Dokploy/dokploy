@@ -89,6 +89,7 @@ function SandboxPage() {
 								)}
 								{isRunning && permissions?.sandbox.create && (
 									<DialogAction
+										type="destructive"
 										title="Kill sandbox"
 										description="The container will be stopped and removed. Files inside it are lost."
 										onClick={async () => {
@@ -108,6 +109,7 @@ function SandboxPage() {
 								)}
 								{permissions?.sandbox.delete && (
 									<DialogAction
+										type="destructive"
 										title="Delete sandbox"
 										description="Removes the sandbox record (and its container if still running)."
 										onClick={async () => {

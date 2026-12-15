@@ -3,8 +3,8 @@ import copy from "copy-to-clipboard";
 import {
 	CopyIcon,
 	DownloadIcon,
-	KeyRound,
 	RefreshCw,
+	ShieldCheck,
 	ShieldOff,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -232,8 +232,8 @@ export const Configure2FA = () => {
 		<>
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
-					<Button variant="secondary">
-						<KeyRound className="size-4 text-muted-foreground" />
+					<Button variant="outline" size="sm">
+						<ShieldCheck className="size-4 text-muted-foreground" />
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
