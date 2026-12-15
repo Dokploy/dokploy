@@ -7,10 +7,9 @@ import { ShowSandboxes } from "~/components/dashboard/sandbox/show-sandboxes";
 import { api } from "~/utils/api";
 import { ContainersSection, SwarmSection } from "./docker-sections";
 import type { InfraSection } from "./infrastructure";
-import { Overview } from "./overview";
 
 interface Props {
-	section: InfraSection;
+	section?: InfraSection;
 	serverId?: string;
 }
 
@@ -47,6 +46,6 @@ export const SectionContent = ({ section, serverId }: Props) => {
 				</section>
 			);
 		default:
-			return <Overview serverId={serverId} />;
+			return null;
 	}
 };

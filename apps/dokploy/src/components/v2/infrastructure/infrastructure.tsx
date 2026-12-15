@@ -11,7 +11,6 @@ import { ServerList } from "./server-list";
 
 export const INFRA_SECTIONS = [
 	"monitoring",
-	"overview",
 	"containers",
 	"swarm",
 	"networks",
@@ -77,7 +76,6 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 			label: "Monitoring",
 			visible: !!permissions?.monitoring.read,
 		},
-		{ id: "overview", label: "Overview", visible: true },
 		{ id: "containers", label: "Containers", visible: canReadDocker },
 		{ id: "swarm", label: "Swarm", visible: canReadDocker },
 		{ id: "networks", label: "Networks", visible: canReadDocker },
@@ -99,9 +97,7 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 	];
 	const visibleSections = sections.filter((s) => s.visible);
 	const active =
-		visibleSections.find((s) => s.id === section)?.id ??
-		visibleSections[0]?.id ??
-		"overview";
+		visibleSections.find((s) => s.id === section)?.id ?? visibleSections[0]?.id;
 
 	return (
 		<div className="flex flex-1 flex-wrap">
