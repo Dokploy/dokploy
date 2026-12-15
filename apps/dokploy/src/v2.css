@@ -353,6 +353,10 @@ html.v2 body[data-drawer-stacked] .v2-stackable {
 	filter: brightness(0.55);
 }
 
+html.v2:not(.dark) body[data-drawer-stacked] .v2-stackable {
+	filter: brightness(0.94);
+}
+
 /* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */
 html.v2
 	[data-settings-section]

@@ -288,7 +288,7 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl border-t border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl border-t border-l border-v2-line bg-v2-surface-2 shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
 				closing
 					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-300 ease-out",
