@@ -1,9 +1,7 @@
-import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -21,10 +19,54 @@ interface Props {
 	children: React.ReactNode;
 }
 
-export const ShowServerSecurity = ({ serverId, children }: Props) => {
-	const [isOpen, setIsOpen] = useState(false);
+const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
+const SUB_TRIGGER =
+	"h-7 flex-none px-2.5 text-[13px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
+
+export const ServerSecurityTabs = ({ serverId }: { serverId: string }) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canEdit = !!permissions?.server.create;
+
+	return (
+		<Tabs defaultValue="fail2ban" className="w-full">
+			<TabsList className={SUB_LIST}>
+				<TabsTrigger className={SUB_TRIGGER} value="fail2ban">
+					Fail2ban
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="ports">
+					Exposed ports
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="ssh">
+					SSH
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="updates">
+					Updates
+				</TabsTrigger>
+				<TabsTrigger className={SUB_TRIGGER} value="activity">
+					Activity
+				</TabsTrigger>
+			</TabsList>
+			<TabsContent value="fail2ban">
+				<Fail2banTab serverId={serverId} canEdit={canEdit} />
+			</TabsContent>
+			<TabsContent value="ports">
+				<ExposedPortsTab serverId={serverId} />
+			</TabsContent>
+			<TabsContent value="ssh">
+				<SshTab serverId={serverId} canEdit={canEdit} />
+			</TabsContent>
+			<TabsContent value="updates">
+				<UpdatesTab serverId={serverId} />
+			</TabsContent>
+			<TabsContent value="activity">
+				<ActivityTab serverId={serverId} canEdit={canEdit} />
+			</TabsContent>
+		</Tabs>
+	);
+};
+
+export const ShowServerSecurity = ({ serverId, children }: Props) => {
+	const [isOpen, setIsOpen] = useState(false);
 
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -34,40 +76,9 @@ export const ShowServerSecurity = ({ serverId, children }: Props) => {
 				onCloseAutoFocus={(e) => e.preventDefault()}
 			>
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<ShieldCheck className="size-5" /> Server Security
-					</DialogTitle>
-					<DialogDescription>
-						Harden this server and review what is exposed and who is connecting
-						to it. Changes are applied directly on the server over SSH.
-					</DialogDescription>
+					<DialogTitle>Server security</DialogTitle>
 				</DialogHeader>
-				{isOpen && (
-					<Tabs defaultValue="fail2ban" className="w-full">
-						<TabsList className="w-full md:grid md:grid-cols-5">
-							<TabsTrigger value="fail2ban">Fail2ban</TabsTrigger>
-							<TabsTrigger value="ports">Exposed Ports</TabsTrigger>
-							<TabsTrigger value="ssh">SSH</TabsTrigger>
-							<TabsTrigger value="updates">Updates</TabsTrigger>
-							<TabsTrigger value="activity">Activity</TabsTrigger>
-						</TabsList>
-						<TabsContent value="fail2ban">
-							<Fail2banTab serverId={serverId} canEdit={canEdit} />
-						</TabsContent>
-						<TabsContent value="ports">
-							<ExposedPortsTab serverId={serverId} />
-						</TabsContent>
-						<TabsContent value="ssh">
-							<SshTab serverId={serverId} canEdit={canEdit} />
-						</TabsContent>
-						<TabsContent value="updates">
-							<UpdatesTab serverId={serverId} />
-						</TabsContent>
-						<TabsContent value="activity">
-							<ActivityTab serverId={serverId} canEdit={canEdit} />
-						</TabsContent>
-					</Tabs>
-				)}
+				{isOpen && <ServerSecurityTabs serverId={serverId} />}
 			</DialogContent>
 		</Dialog>
 	);

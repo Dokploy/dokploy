@@ -3,7 +3,6 @@ import { ShowServerActions } from "~/components/dashboard/settings/servers/actio
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { DeleteServerModal } from "~/components/dashboard/settings/servers/delete-server-modal";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { ShowServerSecurity } from "~/components/dashboard/settings/servers/security/show-server-security";
 import { SetupServer } from "~/components/dashboard/settings/servers/setup-server";
 import { ShowMonitoringModal } from "~/components/dashboard/settings/servers/show-monitoring-modal";
 import { TerminalModal } from "~/components/dashboard/settings/web-server/terminal-modal";
@@ -62,13 +61,6 @@ export const RemoteServerActions = ({ server }: Props) => {
 					<HandleServers serverId={server.serverId} />
 					{server.sshKeyId && !isBuildServer && (
 						<ShowServerActions serverId={server.serverId} />
-					)}
-					{server.sshKeyId && (
-						<ShowServerSecurity serverId={server.serverId}>
-							<DropdownMenuItem onSelect={keepMenuOpen}>
-								Security
-							</DropdownMenuItem>
-						</ShowServerSecurity>
 					)}
 					{isCloud && server.sshKeyId && !isBuildServer && (
 						<ShowMonitoringModal serverId={server.serverId}>

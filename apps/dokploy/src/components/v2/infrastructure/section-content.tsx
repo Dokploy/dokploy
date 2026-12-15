@@ -4,6 +4,7 @@ import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
 import { ShowRequests } from "~/components/dashboard/requests/show-requests";
 import { AddSandbox } from "~/components/dashboard/sandbox/add-sandbox";
 import { ShowSandboxes } from "~/components/dashboard/sandbox/show-sandboxes";
+import { ServerSecurityTabs } from "~/components/dashboard/settings/servers/security/show-server-security";
 import { api } from "~/utils/api";
 import { DockerSection } from "./docker-sections";
 import type { InfraSection } from "./infrastructure";
@@ -40,6 +41,12 @@ export const SectionContent = ({ section, serverId }: Props) => {
 					<ShowTraefikSystem serverId={serverId} />
 				</ServerConnectionGate>
 			);
+		case "security":
+			return serverId ? (
+				<ServerConnectionGate serverId={serverId}>
+					<ServerSecurityTabs serverId={serverId} />
+				</ServerConnectionGate>
+			) : null;
 		case "requests":
 			return <ShowRequests />;
 		case "sandboxes":
