@@ -221,7 +221,7 @@ export const CodeEditor = ({
 							: [],
 				]}
 				{...props}
-				editable={!props.disabled}
+				editable={!props.disabled && props.editable !== false}
 				className={cn(
 					"w-full h-full text-sm leading-relaxed relative",
 					`cm-theme-${resolvedTheme}`,
