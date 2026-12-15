@@ -179,11 +179,11 @@ export const AuthBackdrop = () => (
 						>
 							<span
 								className={cn(
-									"flex size-6 flex-none items-center justify-center rounded-md ring-1 ring-inset",
+									"flex size-5 flex-none items-center justify-center rounded ring-1 ring-inset",
 									TINT[node.tint],
 								)}
 							>
-								<node.icon className="size-3.5" />
+								<node.icon className="size-3" />
 							</span>
 							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 								<span className="truncate text-sm font-semibold text-v2-text">
