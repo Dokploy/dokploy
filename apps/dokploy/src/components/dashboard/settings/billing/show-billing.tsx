@@ -165,59 +165,7 @@ export const ShowBilling = () => {
 
 	return (
 		<div className="flex w-full flex-col gap-6">
-			<div className="flex w-full flex-col gap-6">
-				{(admin?.user.stripeSubscriptionId || isEnterpriseCloud) && (
-					<div className="flex justify-end">
-						<Dialog>
-							<DialogTrigger asChild>
-								<Button variant="ghost" size="xs" className="text-v2-muted">
-									<Bell className="size-3.5" />
-									Billing emails
-								</Button>
-							</DialogTrigger>
-							<DialogContent className="sm:max-w-md">
-								<DialogHeader>
-									<DialogTitle>Notification Settings</DialogTitle>
-									<DialogDescription>
-										Configure your billing email notifications.
-									</DialogDescription>
-								</DialogHeader>
-								<div className="flex items-center justify-between rounded-lg border p-4">
-									<div className="space-y-0.5">
-										<Label htmlFor="invoice-notifications">
-											Invoice Notifications
-										</Label>
-										<p className="text-sm text-muted-foreground">
-											Receive email notifications for payments and failed
-											charges.
-										</p>
-									</div>
-									<Switch
-										id="invoice-notifications"
-										checked={admin?.user.sendInvoiceNotifications ?? false}
-										onCheckedChange={async (checked) => {
-											await updateInvoiceNotifications({
-												enabled: checked,
-											})
-												.then(() => {
-													utils.user.get.invalidate();
-													toast.success(
-														checked
-															? "Invoice notifications enabled"
-															: "Invoice notifications disabled",
-													);
-												})
-												.catch(() => {
-													toast.error("Failed to update invoice notifications");
-												});
-										}}
-									/>
-								</div>
-							</DialogContent>
-						</Dialog>
-					</div>
-				)}
-
+			<div className="flex w-full flex-col gap-4">
 				{!isEnterpriseCloud && billingStatus && billingStatus.plan && (
 					<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border p-4 max-w-2xl">
 						<div className="flex items-center gap-3">
@@ -291,12 +239,65 @@ export const ShowBilling = () => {
 							</span>
 						</div>
 						<Progress value={safePercentage} className="h-1.5" />
-						{admin && admin.user.serversQuantity! <= (servers ?? 0) && (
-							<p className="text-xs text-amber-500">
-								You've reached your server limit. Add more servers to your plan
-								to create new ones.
-							</p>
-						)}
+						<div className="flex items-center gap-3">
+							{admin && admin.user.serversQuantity! <= (servers ?? 0) && (
+								<p className="text-xs text-amber-500">
+									You've reached your server limit. Add more servers to your
+									plan to create new ones.
+								</p>
+							)}
+							<div className="ml-auto">
+								<Dialog>
+									<DialogTrigger asChild>
+										<Button variant="ghost" size="xs" className="text-v2-muted">
+											<Bell className="size-3.5" />
+											Billing emails
+										</Button>
+									</DialogTrigger>
+									<DialogContent className="sm:max-w-md">
+										<DialogHeader>
+											<DialogTitle>Notification Settings</DialogTitle>
+											<DialogDescription>
+												Configure your billing email notifications.
+											</DialogDescription>
+										</DialogHeader>
+										<div className="flex items-center justify-between rounded-lg border p-4">
+											<div className="space-y-0.5">
+												<Label htmlFor="invoice-notifications">
+													Invoice Notifications
+												</Label>
+												<p className="text-sm text-muted-foreground">
+													Receive email notifications for payments and failed
+													charges.
+												</p>
+											</div>
+											<Switch
+												id="invoice-notifications"
+												checked={admin?.user.sendInvoiceNotifications ?? false}
+												onCheckedChange={async (checked) => {
+													await updateInvoiceNotifications({
+														enabled: checked,
+													})
+														.then(() => {
+															utils.user.get.invalidate();
+															toast.success(
+																checked
+																	? "Invoice notifications enabled"
+																	: "Invoice notifications disabled",
+															);
+														})
+														.catch(() => {
+															toast.error(
+																"Failed to update invoice notifications",
+															);
+														});
+												}}
+											/>
+										</div>
+									</DialogContent>
+								</Dialog>
+							</div>
+						</div>
 					</div>
 				)}
 				{isEnterpriseCloud && (
