@@ -9,7 +9,6 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "~/components/ui/popover";
-import { Separator } from "~/components/ui/separator";
 import { cn } from "~/lib/utils";
 
 const lineCountOptions = [
@@ -53,7 +52,7 @@ export function LineCountFilter({
 		setInputValue(input);
 
 		// Extract numbers from input and convert
-		const numValue = Number.parseInt(input.replace(/[^0-9]/g, ""));
+		const numValue = Number.parseInt(input.replace(/[^0-9]/g, ""), 10);
 		if (!Number.isNaN(numValue)) {
 			pendingValueRef.current = numValue;
 			debouncedValueChange(numValue);
@@ -71,7 +70,7 @@ export function LineCountFilter({
 			return;
 		}
 
-		const numValue = Number.parseInt(selectedValue);
+		const numValue = Number.parseInt(selectedValue, 10);
 		if (
 			!Number.isNaN(numValue) &&
 			numValue > 0 &&
@@ -100,10 +99,9 @@ export function LineCountFilter({
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					title={title}
+					className="h-9 shrink-0 px-2.5 text-xs font-normal"
 				>
-					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
 					<div className="space-x-1 flex">
 						<Badge variant="blank" className="rounded-sm px-1 font-normal">
 							{displayValue}
@@ -125,6 +123,7 @@ export function LineCountFilter({
 									e.preventDefault();
 									const numValue = Number.parseInt(
 										inputValue.replace(/[^0-9]/g, ""),
+										10,
 									);
 									if (
 										!Number.isNaN(numValue) &&

@@ -85,10 +85,10 @@ export function StatusLogsFilter({
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					className="h-9 shrink-0 px-2.5 text-xs font-normal"
 				>
 					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
+					<Separator orientation="vertical" className="mx-1.5 h-3.5" />
 					<div className="space-x-1 flex">{getSelectedBadges()}</div>
 				</Button>
 			</PopoverTrigger>

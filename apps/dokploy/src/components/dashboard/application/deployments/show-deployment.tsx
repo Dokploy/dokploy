@@ -180,33 +180,73 @@ export const DeploymentDrawer = ({
 };
 
 export const StackedLogsPanel = ({
-	title,
-	subtitle,
-	status,
-	meta,
 	logs: allLogs,
 	errorMessage,
 	toolbar,
-	onClose,
-}: {
-	title: string;
-	subtitle?: string;
-	status?: ReactNode;
-	meta?: string;
+	...frame
+}: Omit<StackedPanelProps, "children"> & {
 	logs: LogLine[];
 	errorMessage?: string;
 	toolbar?: ReactNode;
-	onClose: () => void;
 }) => {
 	const [filter, setFilter] = useState("");
 	const term = filter.trim().toLowerCase();
 	const logs = term
 		? allLogs.filter((log) => log.message.toLowerCase().includes(term))
 		: allLogs;
-
-	const [closing, setClosing] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 	useEffect(() => inputRef.current?.focus(), []);
+
+	return (
+		<StackedPanel {...frame}>
+			<div className="flex items-center gap-2">
+				<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
+					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<input
+						ref={inputRef}
+						type="search"
+						placeholder="Filter logs"
+						value={filter}
+						onChange={(e) => setFilter(e.target.value)}
+						className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
+				<div className="flex items-center gap-1">
+					{toolbar}
+					<span className="mr-1 text-xs tabular-nums text-muted-foreground">
+						{logs.length} lines
+					</span>
+					<CopyLogsButton logs={logs} />
+					<AnalyzeLogs logs={logs} context="build" />
+				</div>
+			</div>
+			<LogBody
+				logs={logs}
+				errorMessage={errorMessage}
+				className="min-h-0 flex-1 bg-background"
+			/>
+		</StackedPanel>
+	);
+};
+
+type StackedPanelProps = {
+	title: string;
+	subtitle?: string;
+	status?: ReactNode;
+	meta?: string;
+	onClose: () => void;
+	children: ReactNode;
+};
+
+export const StackedPanel = ({
+	title,
+	subtitle,
+	status,
+	meta,
+	onClose,
+	children,
+}: StackedPanelProps) => {
+	const [closing, setClosing] = useState(false);
 	const close = () => {
 		setClosing(true);
 		delete document.body.dataset.drawerStacked;
@@ -239,7 +279,7 @@ export const StackedLogsPanel = ({
 
 	return createPortal(
 		<aside
-			aria-label="Deployment logs"
+			aria-label={title}
 			onKeyDown={(e) => {
 				if (e.key !== "Escape") return;
 				// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
@@ -255,63 +295,36 @@ export const StackedLogsPanel = ({
 				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
 			)}
 		>
-			<div className="flex flex-col gap-3 border-b border-v2-line px-6 pt-5 pb-4">
-				<div className="flex items-center gap-3">
-					<span className="min-w-0 truncate text-lg font-medium" title={title}>
-						{title}
+			<div className="flex items-center gap-3 border-b border-v2-line px-6 pt-5 pb-4">
+				<span className="min-w-0 truncate text-lg font-medium" title={title}>
+					{title}
+				</span>
+				{subtitle && (
+					<span className="shrink-0 text-sm text-muted-foreground">
+						{subtitle}
 					</span>
-					{subtitle && (
-						<span className="shrink-0 text-sm text-muted-foreground">
-							{subtitle}
-						</span>
+				)}
+				{status}
+				{meta && (
+					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+						{meta}
+					</span>
+				)}
+				<Button
+					variant="ghost"
+					size="icon"
+					className={cn(
+						"size-8 shrink-0 text-muted-foreground",
+						!meta && "ml-auto",
 					)}
-					{status}
-					{meta && (
-						<span className="ml-auto shrink-0 text-xs text-muted-foreground">
-							{meta}
-						</span>
-					)}
-					<Button
-						variant="ghost"
-						size="icon"
-						className={cn(
-							"size-8 shrink-0 text-muted-foreground",
-							!meta && "ml-auto",
-						)}
-						aria-label="Close logs"
-						onClick={close}
-					>
-						<X className="size-4" />
-					</Button>
-				</div>
+					aria-label="Close"
+					onClick={close}
+				>
+					<X className="size-4" />
+				</Button>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
-				<div className="flex items-center gap-2">
-					<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
-						<Search className="size-3.5 shrink-0 text-v2-faint" />
-						<input
-							ref={inputRef}
-							type="search"
-							placeholder="Filter logs"
-							value={filter}
-							onChange={(e) => setFilter(e.target.value)}
-							className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
-						/>
-					</label>
-					<div className="flex items-center gap-1">
-						{toolbar}
-						<span className="mr-1 text-xs tabular-nums text-muted-foreground">
-							{logs.length} lines
-						</span>
-						<CopyLogsButton logs={logs} />
-						<AnalyzeLogs logs={logs} context="build" />
-					</div>
-				</div>
-				<LogBody
-					logs={logs}
-					errorMessage={errorMessage}
-					className="min-h-0 flex-1 bg-background"
-				/>
+			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+				{children}
 			</div>
 		</aside>,
 		document.body,

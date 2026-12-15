@@ -6,11 +6,11 @@ import {
 	Loader2,
 	Pause,
 	Play,
+	Search,
 } from "lucide-react";
 import React, { useEffect, useRef } from "react";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { AnalyzeLogs } from "./analyze-logs";
 import { LineCountFilter } from "./line-count-filter";
@@ -24,6 +24,7 @@ interface Props {
 	serverId?: string | null;
 	runType: "swarm" | "native";
 	serviceId?: string;
+	fill?: boolean;
 }
 
 // Sentinel the container-picker views fall back to before a real container
@@ -59,6 +60,7 @@ export const DockerLogsId: React.FC<Props> = ({
 	serverId,
 	runType,
 	serviceId,
+	fill,
 }) => {
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
@@ -298,122 +300,106 @@ export const DockerLogsId: React.FC<Props> = ({
 	}, [rawLogs, search, lines, since, typeFilter]);
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="rounded-lg">
-				<div className="space-y-4">
-					<div className="flex flex-wrap justify-between items-start sm:items-center gap-4">
-						<div className="flex flex-wrap gap-4">
-							<LineCountFilter value={lines} onValueChange={handleLines} />
-
-							<SinceLogsFilter
-								value={since}
-								onValueChange={handleSince}
-								showTimestamp={showTimestamp}
-								onTimestampChange={setShowTimestamp}
-							/>
-
-							<StatusLogsFilter
-								value={typeFilter}
-								setValue={setTypeFilter}
-								title="Log type"
-								options={priorities}
-							/>
-
-							<Input
-								type="search"
-								placeholder="Search logs..."
-								value={search}
-								onChange={handleSearch}
-								className="inline-flex h-9 text-sm placeholder-gray-400 w-full sm:w-auto"
-							/>
-						</div>
-
-						<div className="flex flex-wrap gap-2">
-							<Button
-								variant="outline"
-								size="sm"
-								className="h-9 flex-1 sm:flex-initial sm:w-auto"
-								onClick={handlePauseResume}
-								title={isPaused ? "Resume logs" : "Pause logs"}
-							>
-								{isPaused ? (
-									<Play className="size-4" />
-								) : (
-									<Pause className="size-4" />
-								)}
-								<span className="hidden lg:ml-2 lg:inline">
-									{isPaused ? "Resume" : "Pause"}
-								</span>
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								className="h-9 flex-1 sm:flex-initial sm:w-auto"
-								onClick={handleCopy}
-								disabled={filteredLogs.length === 0}
-								title="Copy logs to clipboard"
-							>
-								{copied ? (
-									<Check className="size-4" />
-								) : (
-									<Copy className="size-4" />
-								)}
-								<span className="hidden lg:ml-2 lg:inline">
-									{copied ? "Copied" : "Copy"}
-								</span>
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								className="h-9 flex-1 sm:flex-initial sm:w-auto"
-								onClick={handleDownload}
-								disabled={filteredLogs.length === 0 || !data?.Name}
-								title="Download logs as text file"
-							>
-								<DownloadIcon className="size-4" />
-								<span className="hidden lg:ml-2 lg:inline">Download logs</span>
-							</Button>
-							<AnalyzeLogs logs={filteredLogs} context="runtime" />
-						</div>
-					</div>
-					{isPaused && (
-						<AlertBlock type="warning" className="items-center">
-							<div className="flex items-center gap-2">
-								<Pause className="size-4" />
-								<span>
-									Logs paused
-									{messageBuffer.length > 0 && (
-										<span className="ml-1 font-medium">
-											({messageBuffer.length} messages buffered)
-										</span>
-									)}
-								</span>
-							</div>
-						</AlertBlock>
-					)}
-					<VirtualLogList
-						logs={filteredLogs}
-						searchTerm={search}
-						noTimestamp={!showTimestamp}
-						className="h-[50vh] sm:h-[720px] bg-[#fafafa] dark:bg-[#050506]"
+		<div className={cn("flex flex-col gap-3", fill && "min-h-0 flex-1")}>
+			<div className="flex flex-wrap items-center gap-2">
+				<label className="v2-field flex h-9 min-w-48 flex-1 items-center gap-2.5 border px-3">
+					<Search className="size-3.5 shrink-0 text-v2-faint" />
+					<input
+						type="search"
+						placeholder="Filter logs"
+						value={search}
+						onChange={handleSearch}
+						className="min-w-0 flex-1 bg-transparent text-sm text-v2-text outline-none placeholder:text-v2-faint [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
+				<LineCountFilter value={lines} onValueChange={handleLines} />
+				<SinceLogsFilter
+					value={since}
+					onValueChange={handleSince}
+					showTimestamp={showTimestamp}
+					onTimestampChange={setShowTimestamp}
+				/>
+				<StatusLogsFilter
+					value={typeFilter}
+					setValue={setTypeFilter}
+					title="Type"
+					options={priorities}
+				/>
+				<div className="flex items-center gap-0.5">
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className={cn("text-v2-muted", isPaused && "text-amber-500")}
+						onClick={handlePauseResume}
+						aria-label={isPaused ? "Resume logs" : "Pause logs"}
+						title={isPaused ? "Resume" : "Pause"}
 					>
-						{isLoading ? (
-							<div className="flex justify-center items-center h-full text-muted-foreground">
-								<Loader2 className="h-6 w-6 animate-spin" />
-							</div>
-						) : hasContainer ? (
-							<div className="flex justify-center items-center h-full text-muted-foreground">
-								No logs found
-							</div>
+						{isPaused ? (
+							<Play className="size-3.5" />
 						) : (
-							<div className="flex justify-center items-center h-full text-center text-sm text-muted-foreground px-8">
-								Select a container above to view its logs. If none are listed,
-								make sure the service is deployed and running.
-							</div>
+							<Pause className="size-3.5" />
 						)}
-					</VirtualLogList>
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-v2-muted"
+						onClick={handleCopy}
+						disabled={filteredLogs.length === 0}
+						aria-label="Copy logs"
+						title="Copy"
+					>
+						{copied ? (
+							<Check className="size-3.5" />
+						) : (
+							<Copy className="size-3.5" />
+						)}
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-v2-muted"
+						onClick={handleDownload}
+						disabled={filteredLogs.length === 0 || !data?.Name}
+						aria-label="Download logs"
+						title="Download"
+					>
+						<DownloadIcon className="size-3.5" />
+					</Button>
+					<AnalyzeLogs logs={filteredLogs} context="runtime" />
 				</div>
 			</div>
+			{isPaused && (
+				<p className="flex items-center gap-2 text-xs text-amber-500">
+					<Pause className="size-3" />
+					Paused
+					{messageBuffer.length > 0 &&
+						` · ${messageBuffer.length} new lines buffered`}
+				</p>
+			)}
+			<VirtualLogList
+				logs={filteredLogs}
+				searchTerm={search}
+				noTimestamp={!showTimestamp}
+				className={cn(
+					"bg-[#fafafa] dark:bg-[#050506]",
+					fill ? "min-h-0 flex-1" : "h-[50vh] sm:h-[680px]",
+				)}
+			>
+				{isLoading ? (
+					<div className="flex h-full items-center justify-center text-muted-foreground">
+						<Loader2 className="size-5 animate-spin" />
+					</div>
+				) : hasContainer ? (
+					<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+						No logs yet
+					</div>
+				) : (
+					<div className="flex h-full items-center justify-center px-8 text-center text-sm text-muted-foreground">
+						Select a container to view its logs.
+					</div>
+				)}
+			</VirtualLogList>
 		</div>
 	);
 };

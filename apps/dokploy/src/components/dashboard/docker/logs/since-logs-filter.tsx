@@ -70,10 +70,9 @@ export function SinceLogsFilter({
 				<Button
 					variant="outline"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					title={title}
+					className="h-9 shrink-0 px-2.5 text-xs font-normal"
 				>
-					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
 					<div className="space-x-1 flex">
 						<Badge variant="blank" className="rounded-sm px-1 font-normal">
 							{selectedLabel}
