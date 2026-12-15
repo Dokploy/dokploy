@@ -3,7 +3,7 @@ import { PlusIcon } from "lucide-react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import type { InfraSection } from "./infrastructure";
+import type { InfraSection } from "./sections";
 
 interface Props {
 	servers: { serverId: string; name: string; ipAddress: string }[];

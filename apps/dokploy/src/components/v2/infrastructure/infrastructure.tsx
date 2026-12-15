@@ -15,21 +15,9 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useSoloCard } from "../use-solo-card";
 import { SectionContent } from "./section-content";
+import type { InfraSection } from "./sections";
 import { ServerHeader } from "./server-header";
 import { ServerList } from "./server-list";
-
-export const INFRA_SECTIONS = [
-	"monitoring",
-	"docker",
-	"networks",
-	"traefik",
-	"security",
-	"schedules",
-	"requests",
-	"sandboxes",
-] as const;
-
-export type InfraSection = (typeof INFRA_SECTIONS)[number];
 
 interface Props {
 	serverId?: string;

@@ -6,7 +6,7 @@ import { ShowRequests } from "~/components/dashboard/requests/show-requests";
 import { SandboxesSection } from "~/components/dashboard/sandbox/show-sandboxes";
 import { ServerSecurityTabs } from "~/components/dashboard/settings/servers/security/show-server-security";
 import { DockerSection } from "./docker-sections";
-import type { InfraSection } from "./infrastructure";
+import type { InfraSection } from "./sections";
 import { ServerConnectionGate } from "./server-connection-gate";
 
 interface Props {
