@@ -68,7 +68,8 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 			});
 			refetch();
 			navigate({
-				to: "/dashboard/settings/git-providers",
+				to: "/settings/$section",
+				params: { section: "git-providers" },
 				search: {},
 				replace: true,
 			});
@@ -80,7 +81,8 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 				id: "gitea-connection-error",
 			});
 			navigate({
-				to: "/dashboard/settings/git-providers",
+				to: "/settings/$section",
+				params: { section: "git-providers" },
 				search: {},
 				replace: true,
 			});

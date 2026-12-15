@@ -6,7 +6,7 @@ export default async function handler(
 	res: ServerResponse,
 ) {
 	if (req.method === "POST") {
-		redirect(res, 307, "/dashboard/settings/git-providers");
+		redirect(res, 307, "/settings/git-providers");
 		return;
 	}
 	res.setHeader("Allow", ["POST"]);

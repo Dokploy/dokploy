@@ -144,7 +144,7 @@ export const SETTINGS_SECTIONS: {
 		group: "Integrations",
 		icon: GitBranch,
 		description:
-			"Connect GitHub, GitLab, Bitbucket and Gitea so services can deploy from a repository on every push.",
+			"Connect GitHub, GitLab, Bitbucket, Gitea and Azure DevOps so services can deploy from a repository on every push.",
 		component: ShowGitProviders,
 		isEnabled: ({ permissions }) => !!permissions?.gitProviders.read,
 	},
