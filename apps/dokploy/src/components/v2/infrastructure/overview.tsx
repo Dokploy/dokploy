@@ -13,10 +13,6 @@ interface Props {
 	serverId?: string;
 }
 
-const gb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-const pct = (used: number, total: number) =>
-	Math.min(100, Math.round((used / (total || 1)) * 100));
-
 const STATE_TONE: Record<string, "success" | "warning" | "error" | "muted"> = {
 	running: "success",
 	restarting: "warning",
@@ -43,60 +39,9 @@ export const Overview = ({ serverId }: Props) => {
 			{ enabled: canReadDocker, refetchOnWindowFocus: false },
 		);
 
-	const memPct = health
-		? pct(health.resources.memUsedBytes, health.resources.memTotalBytes)
-		: 0;
-	const diskPct = health
-		? pct(health.disk.usedBytes, health.disk.totalBytes)
-		: 0;
 	const fullNetworks =
 		health?.dockerNetworks.usage.filter((n) => (n.percentUsed ?? 0) >= 85) ??
 		[];
-
-	const hasMem = !!health?.resources.memTotalBytes;
-	const hasDisk = !!health?.disk.totalBytes;
-	const tiles = health && [
-		{
-			label: "Status",
-			value: health.error ? "Unreachable" : "Online",
-			note:
-				health.error ??
-				`Checked ${new Date(health.checkedAt).toLocaleTimeString()}`,
-			tone: health.error ? "bg-v2-err" : "bg-v2-ok",
-		},
-		{
-			label: "CPU",
-			value: health.resources.cpuCount
-				? `${health.resources.cpuCount} vCPU`
-				: "—",
-			note: health.reservation?.cpuReservedNanoCpus
-				? `${(health.reservation.cpuReservedNanoCpus / 1e9).toFixed(2)} cores reserved`
-				: "No reservations",
-		},
-		{
-			label: "Memory",
-			value: hasMem ? `${memPct}%` : "—",
-			note: hasMem
-				? `${gb(health.resources.memUsedBytes)} of ${gb(health.resources.memTotalBytes)}`
-				: "Not reported",
-			percent: hasMem ? memPct : undefined,
-		},
-		{
-			label: "Disk",
-			value: hasDisk ? `${diskPct}%` : "—",
-			note: !hasDisk
-				? "Not reported"
-				: diskPct >= 85
-					? "High · clean up images"
-					: `${gb(health.disk.usedBytes)} of ${gb(health.disk.totalBytes)}`,
-			percent: hasDisk ? diskPct : undefined,
-		},
-		{
-			label: "Containers",
-			value: String(health.containers.containerCount),
-			note: `${health.containers.serviceCount} swarm services`,
-		},
-	];
 
 	return (
 		<>
@@ -106,36 +51,27 @@ export const Overview = ({ serverId }: Props) => {
 					Checking server
 				</div>
 			)}
-			{tiles && (
-				<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-v2-line-2 p-4 md:grid-cols-3 xl:grid-cols-5">
-					{tiles.map((tile) => (
-						<div key={tile.label} className="flex min-w-0 flex-col gap-1">
-							<span className="text-xs text-v2-muted">{tile.label}</span>
-							<span className="flex items-center gap-2 text-lg font-medium tabular-nums">
-								{tile.tone && (
-									<span
-										aria-hidden
-										className={cn("size-2 flex-none rounded-full", tile.tone)}
-									/>
-								)}
-								{tile.value}
-							</span>
-							{tile.percent !== undefined ? (
-								<span className="mt-1 h-1 overflow-hidden rounded-full bg-foreground/10">
-									<span
-										className={cn(
-											"block h-full rounded-full",
-											tile.percent >= 85 ? "bg-v2-err" : "bg-foreground/60",
-										)}
-										style={{ width: `${tile.percent}%` }}
-									/>
-								</span>
-							) : null}
-							<span className="truncate text-xs text-v2-muted">
-								{tile.note}
-							</span>
-						</div>
-					))}
+			{health && (
+				<div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-v2-line-2 px-4 py-3">
+					<span className="flex items-baseline gap-2">
+						<span className="text-lg font-medium tabular-nums">
+							{health.containers.containerCount}
+						</span>
+						<span className="text-xs text-v2-muted">
+							containers · {health.containers.serviceCount} swarm services
+						</span>
+					</span>
+					<span className="ml-auto flex items-center gap-2 text-xs text-v2-muted">
+						<span
+							aria-hidden
+							className={cn(
+								"size-2 rounded-full",
+								health.error ? "bg-v2-err" : "bg-v2-ok",
+							)}
+						/>
+						{health.error ??
+							`Online · checked ${new Date(health.checkedAt).toLocaleTimeString()}`}
+					</span>
 				</div>
 			)}
 			{fullNetworks.map((network) => (

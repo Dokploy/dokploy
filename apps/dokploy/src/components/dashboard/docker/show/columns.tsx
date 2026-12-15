@@ -2,7 +2,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import copy from "copy-to-clipboard";
 import { ArrowUpDown, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "~/components/ui/badge";
+import { StatusPill } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
@@ -28,10 +28,12 @@ export const columns: ColumnDef<Container>[] = [
 			return (
 				<Button
 					variant="ghost"
+					size="sm"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Name
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowUpDown className="size-3" />
 				</Button>
 			);
 		},
@@ -46,29 +48,31 @@ export const columns: ColumnDef<Container>[] = [
 			return (
 				<Button
 					variant="ghost"
+					size="sm"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					State
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowUpDown className="size-3" />
 				</Button>
 			);
 		},
 		cell: ({ row }) => {
 			const value = row.getValue("state") as string;
 			return (
-				<div className="capitalize">
-					<Badge
-						variant={
-							value === "running"
-								? "default"
-								: value === "exited" || value === "dead"
-									? "destructive"
-									: "secondary"
-						}
-					>
-						{value}
-					</Badge>
-				</div>
+				<StatusPill
+					tone={
+						value === "running"
+							? "success"
+							: value === "exited" || value === "dead"
+								? "error"
+								: value === "restarting" || value === "paused"
+									? "warning"
+									: "muted"
+					}
+				>
+					{value}
+				</StatusPill>
 			);
 		},
 	},
@@ -78,15 +82,19 @@ export const columns: ColumnDef<Container>[] = [
 			return (
 				<Button
 					variant="ghost"
+					size="sm"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Status
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowUpDown className="size-3" />
 				</Button>
 			);
 		},
 		cell: ({ row }) => {
-			return <div className="capitalize">{row.getValue("status")}</div>;
+			return (
+				<div className="text-xs text-v2-muted">{row.getValue("status")}</div>
+			);
 		},
 	},
 	{
@@ -95,14 +103,18 @@ export const columns: ColumnDef<Container>[] = [
 			return (
 				<Button
 					variant="ghost"
+					size="sm"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Image
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowUpDown className="size-3" />
 				</Button>
 			);
 		},
-		cell: ({ row }) => <div className="lowercase">{row.getValue("image")}</div>,
+		cell: ({ row }) => (
+			<div className="text-xs text-v2-muted">{row.getValue("image")}</div>
+		),
 	},
 	{
 		accessorKey: "ports",
@@ -110,17 +122,19 @@ export const columns: ColumnDef<Container>[] = [
 			return (
 				<Button
 					variant="ghost"
+					size="sm"
+					className="-ml-2 h-7 px-2 text-xs font-normal text-v2-muted"
 					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 				>
 					Ports
-					<ArrowUpDown className="ml-2 h-4 w-4" />
+					<ArrowUpDown className="size-3" />
 				</Button>
 			);
 		},
 		cell: ({ row }) => {
 			const value = row.getValue("ports") as string;
 			return (
-				<div className="max-w-[16rem] truncate lowercase" title={value}>
+				<div className="max-w-[16rem] truncate text-xs text-v2-muted" title={value}>
 					{value}
 				</div>
 			);
