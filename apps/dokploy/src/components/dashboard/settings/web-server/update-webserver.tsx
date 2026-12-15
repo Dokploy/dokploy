@@ -20,7 +20,9 @@ import {
 	AlertDialogTrigger,
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
+import { Progress } from "~/components/ui/progress";
 import { api } from "~/utils/api";
+import { formatBytes } from "../../database/backups/restore-backup";
 
 type ServiceStatus = {
 	status: "healthy" | "unhealthy";
@@ -32,7 +34,15 @@ type HealthResult = {
 	traefik: ServiceStatus;
 };
 
-type ModalState = "idle" | "checking" | "results" | "updating";
+type ModalState = "idle" | "checking" | "results" | "pulling" | "updating";
+
+type PullProgress = {
+	status: string;
+	downloadedBytes: number;
+	totalBytes: number;
+	layersDone: number;
+	layersTotal: number;
+};
 
 const ServiceStatusItem = ({
 	name,
@@ -74,6 +84,7 @@ export const UpdateWebServer = ({
 	const [modalState, setModalState] = useState<ModalState>("idle");
 	const [open, setOpen] = useState(false);
 	const [healthResult, setHealthResult] = useState<HealthResult | null>(null);
+	const [pullProgress, setPullProgress] = useState<PullProgress | null>(null);
 
 	const { mutateAsync: updateServer } = api.settings.updateServer.useMutation();
 	const { refetch: checkHealth } =
@@ -121,7 +132,18 @@ export const UpdateWebServer = ({
 		}
 	};
 
-	const handleConfirm = async () => {
+	const failUpdate = (error: unknown) => {
+		setModalState("results");
+		setPullProgress(null);
+		console.error("Error updating server:", error);
+		const message =
+			error instanceof Error && error.message
+				? error.message
+				: "An error occurred while updating the server, please try again.";
+		toast.error(message);
+	};
+
+	const replaceServer = async () => {
 		try {
 			setModalState("updating");
 			await updateServer();
@@ -130,18 +152,40 @@ export const UpdateWebServer = ({
 
 			await checkIsUpdateFinished();
 		} catch (error) {
-			setModalState("results");
-			console.error("Error updating server:", error);
-			const message =
-				error instanceof Error && error.message
-					? error.message
-					: "An error occurred while updating the server, please try again.";
-			toast.error(message);
+			failUpdate(error);
 		}
 	};
 
+	api.settings.pullUpdateImage.useSubscription(undefined, {
+		enabled: modalState === "pulling",
+		onData(event) {
+			if (event.type === "progress") {
+				setPullProgress(event.progress);
+			} else if (event.type === "error") {
+				failUpdate(new Error(event.message));
+			} else {
+				void replaceServer();
+			}
+		},
+		onError(error) {
+			failUpdate(error);
+		},
+	});
+
+	const handleConfirm = () => {
+		setPullProgress(null);
+		setModalState("pulling");
+	};
+
+	const pullPercent =
+		pullProgress && pullProgress.totalBytes > 0
+			? Math.round(
+					(pullProgress.downloadedBytes / pullProgress.totalBytes) * 100,
+				)
+			: 0;
+
 	const handleClose = () => {
-		if (modalState !== "updating") {
+		if (modalState !== "updating" && modalState !== "pulling") {
 			setOpen(false);
 			setModalState("idle");
 			setHealthResult(null);
@@ -163,7 +207,8 @@ export const UpdateWebServer = ({
 						{modalState === "checking" && "Verifying services"}
 						{modalState === "results" &&
 							(allHealthy ? "Ready to update" : "Service issues detected")}
-						{modalState === "updating" && "Updating server"}
+						{modalState === "pulling" && "Downloading new version"}
+						{modalState === "updating" && "Restarting Dokploy"}
 					</AlertDialogTitle>
 					<AlertDialogDescription asChild>
 						<div className="flex flex-col gap-3">
@@ -217,11 +262,44 @@ export const UpdateWebServer = ({
 								</WarningNote>
 							)}
 
+							{modalState === "pulling" && (
+								<>
+									<span>
+										The panel keeps working while the new image downloads. It
+										only restarts once the download finishes.
+									</span>
+									<div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3.5">
+										<div className="flex items-center justify-between gap-3 text-sm">
+											<span className="flex items-center gap-2 text-foreground">
+												<Loader2 className="size-3.5 animate-spin" />
+												{pullProgress?.status ?? "Starting download"}
+											</span>
+											<span className="tabular-nums text-foreground">
+												{pullPercent}%
+											</span>
+										</div>
+										<Progress value={pullPercent} className="h-1.5" />
+										{pullProgress && pullProgress.totalBytes > 0 && (
+											<div className="flex items-center justify-between text-xs tabular-nums text-muted-foreground">
+												<span>
+													{formatBytes(pullProgress.downloadedBytes)} of{" "}
+													{formatBytes(pullProgress.totalBytes)}
+												</span>
+												<span>
+													{pullProgress.layersDone}/{pullProgress.layersTotal}{" "}
+													layers
+												</span>
+											</div>
+										)}
+									</div>
+								</>
+							)}
+
 							{modalState === "updating" && (
 								<>
 									<span className="flex items-center gap-2 text-foreground">
 										<Loader2 className="size-4 animate-spin" />
-										Pulling the new image and restarting Dokploy…
+										Waiting for the new version to come online…
 									</span>
 									<span>
 										Keep this tab open. The page will reload automatically.
