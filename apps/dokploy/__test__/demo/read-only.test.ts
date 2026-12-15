@@ -64,6 +64,16 @@ const router = createTRPCRouter({
 	settings: createTRPCRouter({
 		getUpdateData: publicProcedure.mutation(getUpdateData),
 	}),
+	docker: createTRPCRouter({
+		readContainerFile: publicProcedure
+			.input(z.object({ containerId: z.string(), path: z.string() }))
+			.query(readFile),
+	}),
+	dockerVolume: createTRPCRouter({
+		readVolumeFile: publicProcedure
+			.input(z.object({ volumeName: z.string(), path: z.string() }))
+			.query(readFile),
+	}),
 });
 const caller = router.createCaller({
 	user: { id: "demo-user", role: "admin" },
@@ -104,15 +114,34 @@ describe("demo mode", () => {
 	});
 
 	it("refuses to read acme.json", async () => {
-		await expect(
-			caller.server.readFile({
-				path: "/etc/dokploy/traefik/dynamic/acme.json",
-			}),
-		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		for (const path of [
+			"/etc/dokploy/traefik/dynamic/acme.json",
+			"/etc/dokploy/traefik/dynamic/acme.json/.",
+			"/etc/dokploy/traefik/dynamic//acme.json/",
+			"dynamic/../dynamic/ACME.json",
+		]) {
+			await expect(caller.server.readFile({ path })).rejects.toMatchObject({
+				code: "FORBIDDEN",
+			});
+		}
 		expect(readFile).not.toHaveBeenCalled();
 		await expect(caller.server.readFile({ path: "/etc/hosts" })).resolves.toBe(
 			"file",
 		);
+	});
+
+	it("refuses to read container and volume files", async () => {
+		readFile.mockClear();
+		await expect(
+			caller.docker.readContainerFile({
+				containerId: "c1",
+				path: "/etc/hosts",
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			caller.dockerVolume.readVolumeFile({ volumeName: "v1", path: "/data" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		expect(readFile).not.toHaveBeenCalled();
 	});
 
 	it("still allows the update check", async () => {

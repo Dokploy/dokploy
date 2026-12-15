@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import path from "node:path";
 import { db } from "@dokploy/server/db";
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import type { WebSocket } from "ws";
@@ -9,7 +10,11 @@ export const DEMO_KEY_MASK = "********";
 const REFRESH_MS = 60_000;
 const PRIVATE_KEY_BLOCK =
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
-const HIDDEN_FILES = /(?:^|[\\/])acme\.json$/i;
+const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
+const BLOCKED_FILE_READS = new Set([
+	"docker.readContainerFile",
+	"dockerVolume.readVolumeFile",
+]);
 const IGNORED_IPS = new Set(["127.0.0.1", "0.0.0.0", "::1", "::"]);
 
 let ipRules: [RegExp, string][] = [];
@@ -89,14 +94,20 @@ export const hideServerDetails = async <T>(value: T): Promise<T> => {
 	return hideInValue(value) as T;
 };
 
-export const readsHiddenFile = (input: unknown): boolean => {
-	if (typeof input === "string") return HIDDEN_FILES.test(input.trim());
-	if (Array.isArray(input)) return input.some(readsHiddenFile);
+const cleanPath = (value: string) =>
+	path.posix.normalize(value.trim().replaceAll("\\", "/")).replace(/\/+$/, "");
+
+const hasHiddenPath = (input: unknown): boolean => {
+	if (typeof input === "string") return HIDDEN_FILES.test(cleanPath(input));
+	if (Array.isArray(input)) return input.some(hasHiddenPath);
 	if (input && typeof input === "object") {
-		return Object.values(input).some(readsHiddenFile);
+		return Object.values(input).some(hasHiddenPath);
 	}
 	return false;
 };
+
+export const readsHiddenFile = (procedure: string, input: unknown) =>
+	BLOCKED_FILE_READS.has(procedure) || hasHiddenPath(input);
 
 export const hideServerDetailsInSocket = async (ws: WebSocket) => {
 	await refreshServerIps();

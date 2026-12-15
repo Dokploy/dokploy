@@ -212,7 +212,7 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 				message: DEMO_READ_ONLY_MESSAGE,
 			});
 		}
-		if (readsHiddenFile(await getRawInput())) {
+		if (readsHiddenFile(path, await getRawInput())) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: DEMO_HIDDEN_FILE_MESSAGE,
