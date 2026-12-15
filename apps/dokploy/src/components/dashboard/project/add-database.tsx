@@ -47,6 +47,7 @@ import {
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
+import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -366,11 +367,10 @@ export const AddDatabase = ({ trigger, environmentId, projectName }: Props) => {
 			) : (
 				<DialogTrigger className="w-full">
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<Database className="size-4 text-muted-foreground" />
-						<span>Database</span>
+						<CreateMenuItemContent icon={Database} label="Database" />
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}

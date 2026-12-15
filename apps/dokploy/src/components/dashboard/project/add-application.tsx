@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Folder } from "lucide-react";
+import { AppWindow } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -118,11 +119,10 @@ export const AddApplication = ({
 			) : (
 				<DialogTrigger className="w-full">
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<Folder className="size-4 text-muted-foreground" />
-						<span>Application</span>
+						<CreateMenuItemContent icon={AppWindow} label="Application" />
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}

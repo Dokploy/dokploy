@@ -92,8 +92,8 @@ export const ContainerSelect = ({
 						className={cn(
 							"h-full rounded-md px-3 text-xs capitalize transition-colors",
 							mode === option
-								? "bg-v2-row text-v2-text"
-								: "text-v2-muted hover:text-v2-text",
+								? "bg-foreground/10 font-medium text-v2-text"
+								: "text-v2-muted hover:bg-foreground/5 hover:text-v2-text",
 						)}
 					>
 						{option}

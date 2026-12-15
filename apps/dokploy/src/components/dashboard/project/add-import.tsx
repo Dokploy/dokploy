@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, FileInput, Globe2, HardDrive, HelpCircle } from "lucide-react";
+import { Code2, FileDown, Globe2, HardDrive, HelpCircle } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -44,6 +44,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -176,11 +177,10 @@ export const AddImport = ({ trigger, environmentId, projectName }: Props) => {
 				) : (
 					<DialogTrigger className="w-full">
 						<DropdownMenuItem
-							className="w-full cursor-pointer space-x-3"
+							className="w-full cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
-							<FileInput className="size-4 text-muted-foreground" />
-							<span>Import</span>
+							<CreateMenuItemContent icon={FileDown} label="Import" />
 						</DropdownMenuItem>
 					</DialogTrigger>
 				)}

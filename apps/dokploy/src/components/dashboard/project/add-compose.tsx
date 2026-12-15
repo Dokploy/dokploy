@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Boxes } from "lucide-react";
+import { Layers } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -122,11 +123,10 @@ export const AddCompose = ({ trigger, environmentId, projectName }: Props) => {
 			) : (
 				<DialogTrigger className="w-full">
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<Boxes className="size-4 text-muted-foreground" />
-						<span>Compose</span>
+						<CreateMenuItemContent icon={Layers} label="Compose" />
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}
@@ -203,8 +203,8 @@ export const AddCompose = ({ trigger, environmentId, projectName }: Props) => {
 												onClick={() => field.onChange(value)}
 												className={
 													field.value === value
-														? "h-8 rounded-md bg-v2-row text-sm text-v2-text"
-														: "h-8 rounded-md text-sm text-v2-muted hover:text-v2-text"
+														? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-v2-text ring-1 ring-v2-border-strong"
+														: "h-8 rounded-md text-sm text-v2-muted hover:bg-foreground/5 hover:text-v2-text"
 												}
 											>
 												{label}

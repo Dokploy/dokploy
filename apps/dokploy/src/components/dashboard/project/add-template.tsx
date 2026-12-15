@@ -3,9 +3,9 @@ import {
 	BookText,
 	CheckIcon,
 	Globe,
+	LayoutTemplate,
 	ListFilter,
 	Loader2,
-	PuzzleIcon,
 	SearchIcon,
 	Settings2,
 	X,
@@ -55,6 +55,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 
@@ -178,11 +179,10 @@ export const AddTemplate = ({ trigger, environmentId, baseUrl }: Props) => {
 			) : (
 				<DialogTrigger className="w-full">
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<PuzzleIcon className="size-4 text-muted-foreground" />
-						<span>Template</span>
+						<CreateMenuItemContent icon={LayoutTemplate} label="Template" />
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}
