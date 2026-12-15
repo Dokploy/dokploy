@@ -5,7 +5,7 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { DeleteAccount } from "~/components/dashboard/settings/profile/delete-ac
 import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
 import { ManagePasskeys } from "~/components/dashboard/settings/profile/manage-passkeys";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { StatusPill } from "~/components/shared/list-states";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
 import { Button } from "~/components/ui/button";
 import {
@@ -76,9 +77,9 @@ export function ProfileSection() {
 					title="Connected accounts"
 					description="Sign in with Google or GitHub."
 				>
-					<ClassicPanel>
+					<div className={panel}>
 						<LinkingAccount />
-					</ClassicPanel>
+					</div>
 				</Block>
 			)}
 			{permissions?.api.read && (
@@ -94,9 +95,9 @@ export function ProfileSection() {
 					title="Ownership"
 					description="Hand this instance and the organizations you own to another user."
 				>
-					<ClassicPanel>
+					<div className={panel}>
 						<TransferOwnership />
-					</ClassicPanel>
+					</div>
 				</Block>
 			)}
 			{isCloud && data.role === "owner" && (
@@ -104,9 +105,9 @@ export function ProfileSection() {
 					title="Danger zone"
 					description="Irreversible actions on your account."
 				>
-					<ClassicPanel danger>
+					<div className={cn(panel, "border-red-500/30")}>
 						<DeleteAccount />
-					</ClassicPanel>
+					</div>
 				</Block>
 			)}
 		</div>
@@ -135,31 +136,23 @@ function IdentityHero() {
 	};
 
 	return (
-		<div className="relative mb-2 overflow-hidden rounded-2xl border border-v2-border bg-v2-surface">
-			<div
-				aria-hidden
-				className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_0%_0%,color-mix(in_srgb,var(--v2-text)_9%,transparent),transparent_55%)]"
-			/>
-			<div
-				aria-hidden
-				className="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:linear-gradient(var(--v2-line)_1px,transparent_1px),linear-gradient(90deg,var(--v2-line)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:linear-gradient(90deg,transparent,black_60%)]"
-			/>
-			<div className="relative flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
+		<div className="mb-2 rounded-lg border border-v2-line-2">
+			<div className="flex items-center gap-4 px-4 py-4">
 				<Popover>
 					<PopoverTrigger asChild>
 						<button
 							type="button"
 							aria-label="Change avatar"
 							disabled={isPending}
-							className="group relative size-20 shrink-0 rounded-full ring-1 ring-v2-border-strong ring-offset-4 ring-offset-v2-surface transition hover:ring-v2-muted"
+							className="group relative size-12 shrink-0 rounded-full ring-1 ring-v2-line-2 transition hover:ring-v2-muted"
 						>
 							<UserAvatar
 								image={user.image}
 								name={name || user.email}
-								className="size-20 text-xl"
+								className="size-12 text-base"
 							/>
 							<span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100">
-								<Pencil className="size-4" />
+								<Pencil className="size-3.5" />
 							</span>
 						</button>
 					</PopoverTrigger>
@@ -176,24 +169,23 @@ function IdentityHero() {
 					</PopoverContent>
 				</Popover>
 
-				<div className="flex min-w-0 flex-col gap-2">
-					<h2 className="m-0 truncate font-medium text-[24px] leading-tight tracking-[-0.03em]">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+					<span className="truncate font-medium text-sm">
 						{name || "Unnamed"}
-					</h2>
-					<span className="truncate font-mono-v2 text-[13px] text-v2-muted">
-						{user.email}
 					</span>
-					<div className="mt-1 flex flex-wrap gap-2">
-						<Pill>{data.role}</Pill>
-						<Pill tone={user.twoFactorEnabled ? "ok" : "muted"}>
-							2FA {user.twoFactorEnabled ? "on" : "off"}
-						</Pill>
-						{data.createdAt && (
-							<Pill>
-								Member since {format(new Date(data.createdAt), "MMM yyyy")}
-							</Pill>
-						)}
-					</div>
+					<span className="truncate text-xs text-v2-muted">
+						{user.email}
+						{data.createdAt &&
+							` · member since ${format(new Date(data.createdAt), "MMM yyyy")}`}
+					</span>
+				</div>
+				<div className="flex shrink-0 items-center gap-2 max-sm:hidden">
+					<StatusPill tone={user.twoFactorEnabled ? "success" : "muted"}>
+						2FA {user.twoFactorEnabled ? "on" : "off"}
+					</StatusPill>
+					<span className="inline-flex h-6 items-center rounded-md border border-v2-line-2 px-2 text-xs capitalize text-v2-text-2">
+						{data.role}
+					</span>
 				</div>
 			</div>
 		</div>
@@ -244,7 +236,7 @@ function DetailsForm() {
 	return (
 		<Form {...form}>
 			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-5 sm:grid-cols-2">
+				<div className="grid gap-4 p-4 sm:grid-cols-2">
 					<FormField
 						control={form.control}
 						name="firstName"
@@ -286,7 +278,7 @@ function DetailsForm() {
 					/>
 				</div>
 				<PanelFooter hint="Changing your email may require verifying it.">
-					<Button type="submit" size="sm" isLoading={isPending}>
+					<Button type="submit" size="xs" isLoading={isPending}>
 						Save
 					</Button>
 				</PanelFooter>
@@ -325,7 +317,7 @@ function PasswordForm() {
 	return (
 		<Form {...form}>
 			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-5 sm:grid-cols-2">
+				<div className="grid gap-4 p-4 sm:grid-cols-2">
 					<FormField
 						control={form.control}
 						name="currentPassword"
@@ -362,7 +354,7 @@ function PasswordForm() {
 					/>
 				</div>
 				<PanelFooter hint="Other sessions stay signed in.">
-					<Button type="submit" size="sm" isLoading={isPending}>
+					<Button type="submit" size="xs" isLoading={isPending}>
 						Update password
 					</Button>
 				</PanelFooter>
@@ -383,9 +375,9 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 				title="Two-factor authentication"
 				description="Require a code from an authenticator app when you sign in."
 				status={
-					<Pill tone={twoFactor ? "ok" : "muted"}>
+					<StatusPill tone={twoFactor ? "success" : "muted"}>
 						{twoFactor ? "Enabled" : "Disabled"}
-					</Pill>
+					</StatusPill>
 				}
 			>
 				{twoFactor ? <Configure2FA /> : <Enable2FA />}
@@ -431,7 +423,7 @@ function ApiKeysPanel() {
 	return (
 		<div className={panel}>
 			{keys.length === 0 ? (
-				<p className="m-0 px-5 py-8 text-center text-[13px] text-v2-muted">
+				<p className="m-0 px-4 py-6 text-center text-sm text-v2-muted">
 					No API keys yet.
 				</p>
 			) : (
@@ -439,18 +431,18 @@ function ApiKeysPanel() {
 					{keys.map((key) => (
 						<li
 							key={key.id}
-							className="flex items-center justify-between gap-4 px-5 py-3.5"
+							className="flex items-center justify-between gap-4 px-4 py-3"
 						>
 							<div className="flex min-w-0 flex-col gap-0.5">
-								<span className="flex items-center gap-2 font-medium text-[14px]">
+								<span className="flex items-center gap-2 font-medium text-sm">
 									<span className="truncate">{key.name}</span>
 									{key.prefix && (
-										<span className="font-mono-v2 text-[12px] text-v2-faint">
+										<span className="font-mono text-xs font-normal text-v2-faint">
 											{key.prefix}…
 										</span>
 									)}
 								</span>
-								<span className="text-[13px] text-v2-muted">
+								<span className="text-xs text-v2-muted">
 									Created {formatDistanceToNow(new Date(key.createdAt))} ago
 									{key.expiresAt &&
 										` · expires in ${formatDistanceToNow(new Date(key.expiresAt))}`}
@@ -474,23 +466,25 @@ function ApiKeysPanel() {
 									}
 								}}
 							>
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									className="text-v2-muted hover:text-red-500"
+									aria-label="Delete"
 									disabled={isPending}
-									className="text-[13px] text-v2-muted transition-colors hover:text-v2-err disabled:opacity-40"
 								>
-									Delete
-								</button>
+									<Trash2 className="size-3.5" />
+								</Button>
 							</DialogAction>
 						</li>
 					))}
 				</ul>
 			)}
-			<div className="flex items-center justify-between gap-4 border-v2-line border-t bg-v2-surface-2 px-5 py-3">
+			<div className="flex items-center justify-between gap-4 border-v2-line border-t px-4 py-2.5">
 				<Link
 					to="/swagger"
 					target="_blank"
-					className="text-[12px] text-v2-faint transition-colors hover:text-v2-text"
+					className="text-xs text-v2-faint transition-colors hover:text-v2-text"
 				>
 					API reference ↗
 				</Link>
@@ -500,8 +494,7 @@ function ApiKeysPanel() {
 	);
 }
 
-const panel =
-	"overflow-hidden rounded-xl border border-v2-border bg-v2-surface";
+const panel = "overflow-hidden rounded-lg border border-v2-line-2";
 
 function Block({
 	title,
@@ -513,35 +506,15 @@ function Block({
 	children: ReactNode;
 }) {
 	return (
-		<section className="grid gap-4 border-v2-line border-b py-8 last:border-b-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
+		<section className="grid gap-3 border-v2-line border-b py-6 last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8">
 			<div className="flex flex-col gap-1">
-				<h3 className="m-0 font-medium text-[15px] tracking-[-0.01em]">
-					{title}
-				</h3>
-				<p className="m-0 text-[13px] text-v2-muted leading-[1.5]">
+				<h3 className="m-0 font-medium text-sm">{title}</h3>
+				<p className="m-0 text-xs text-v2-muted leading-normal">
 					{description}
 				</p>
 			</div>
 			<div className="min-w-0">{children}</div>
 		</section>
-	);
-}
-
-// The reused classic component carries its own title, which the block heading already shows.
-function ClassicPanel({
-	children,
-	danger,
-}: {
-	children: ReactNode;
-	danger?: boolean;
-}) {
-	return (
-		<div
-			data-v2-solo=""
-			className={cn(panel, "px-5 py-1", danger && "border-v2-err/40")}
-		>
-			{children}
-		</div>
 	);
 }
 
@@ -553,8 +526,8 @@ function PanelFooter({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex items-center justify-between gap-4 border-v2-line border-t bg-v2-surface-2 px-5 py-3">
-			<span className="text-[12px] text-v2-faint">{hint}</span>
+		<div className="flex items-center justify-between gap-4 border-v2-line border-t px-4 py-2.5">
+			<span className="text-xs text-v2-faint">{hint}</span>
 			{children}
 		</div>
 	);
@@ -572,43 +545,16 @@ function Row({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-			<div className="flex min-w-0 flex-col gap-1">
+		<div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+			<div className="flex min-w-0 flex-col gap-0.5">
 				<div className="flex items-center gap-2">
-					<span className="font-medium text-[14px]">{title}</span>
+					<span className="font-medium text-sm">{title}</span>
 					{status}
 				</div>
-				<span className="text-[13px] text-v2-muted">{description}</span>
+				<span className="text-xs text-v2-muted">{description}</span>
 			</div>
 			<div className="shrink-0">{children}</div>
 		</div>
-	);
-}
-
-function Pill({
-	children,
-	tone = "muted",
-}: {
-	children: ReactNode;
-	tone?: "ok" | "muted";
-}) {
-	return (
-		<span
-			className={cn(
-				"inline-flex h-6 items-center gap-1.5 rounded-full border px-2.5 font-mono-v2 text-[11px] uppercase tracking-[0.06em]",
-				tone === "ok"
-					? "border-v2-ok/30 bg-v2-ok/10 text-v2-ok"
-					: "border-v2-border text-v2-muted",
-			)}
-		>
-			<span
-				className={cn(
-					"size-1.5 rounded-full",
-					tone === "ok" ? "bg-v2-ok" : "bg-v2-faint",
-				)}
-			/>
-			{children}
-		</span>
 	);
 }
 

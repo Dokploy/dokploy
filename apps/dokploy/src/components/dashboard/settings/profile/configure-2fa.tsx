@@ -1,12 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import {
-	CopyIcon,
-	DownloadIcon,
-	RefreshCw,
-	ShieldCheck,
-	ShieldOff,
-} from "lucide-react";
+import { CopyIcon, DownloadIcon, RefreshCw, ShieldOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -232,17 +226,16 @@ export const Configure2FA = () => {
 		<>
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
-					<Button variant="outline" size="sm">
-						<ShieldCheck className="size-4 text-muted-foreground" />
+					<Button variant="outline" size="xs">
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{step === "password" && "Verify Your Identity"}
-							{step === "actions" && "2FA Configuration"}
-							{step === "backup-codes" && "New Backup Codes"}
+							{step === "password" && "Verify your identity"}
+							{step === "actions" && "Two-factor authentication"}
+							{step === "backup-codes" && "New backup codes"}
 						</DialogTitle>
 						<DialogDescription>
 							{step === "password" &&

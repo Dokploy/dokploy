@@ -1122,8 +1122,9 @@ const CustomRolesContent = () => {
 													role.memberCount > 0 ? (
 														<span className="block rounded-md border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm text-red-400">
 															{role.memberCount} member
-															{role.memberCount !== 1 ? "s are" : " is"} assigned
-															to this role. Reassign them before deleting.
+															{role.memberCount !== 1 ? "s are" : " is"}{" "}
+															assigned to this role. Reassign them before
+															deleting.
 														</span>
 													) : (
 														`"${role.role}" will be deleted. This can't be undone.`

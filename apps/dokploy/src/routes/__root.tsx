@@ -7,7 +7,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "next-themes";
-import { type ReactNode, useEffect } from "react";
+import type { ReactNode } from "react";
 import { SearchCommand } from "~/components/dashboard/search-command";
 import { Analytics } from "~/components/shared/analytics";
 import { ErrorPage } from "~/components/shared/error-page";
@@ -22,17 +22,6 @@ import appCss from "../styles.css?url";
 const DEFAULT_DESCRIPTION =
 	"The Open Source alternative to Netlify, Vercel, Heroku.";
 
-const AUTH_ROUTE_IDS = new Set<string>([
-	"/",
-	"/register",
-	"/send-reset-password",
-	"/reset-password",
-	"/invitation",
-	"/accept-invitation/$acceptInvitation",
-	"/sign-in-requirement",
-	"/ownership-transfer",
-]);
-
 const NavigationProgress = () => {
 	const loading = useRouterState({ select: (s) => s.status === "pending" });
 	if (!loading) return null;
@@ -42,17 +31,6 @@ const NavigationProgress = () => {
 };
 
 const Providers = ({ children }: { children: ReactNode }) => {
-	const isV2 = useRouterState({
-		select: (s) =>
-			s.matches.some(
-				(m) => m.routeId === "/_v2" || AUTH_ROUTE_IDS.has(m.routeId),
-			),
-	});
-
-	useEffect(() => {
-		document.documentElement.classList.toggle("v2", isV2);
-	}, [isV2]);
-
 	return (
 		<TooltipProvider>
 			<ThemeProvider
@@ -73,7 +51,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 };
 
 const RootDocument = ({ children }: { children: ReactNode }) => (
-	<html lang="en" className="font-sans" suppressHydrationWarning>
+	<html lang="en" className="v2 font-sans" suppressHydrationWarning>
 		<head>
 			<HeadContent />
 		</head>

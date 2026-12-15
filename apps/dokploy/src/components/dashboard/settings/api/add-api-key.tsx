@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -153,14 +153,14 @@ export const AddApiKey = () => {
 		<>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogTrigger asChild>
-					<Button size="sm">Generate New Key</Button>
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add API key
+					</Button>
 				</DialogTrigger>
 				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 					<DialogHeader>
-						<DialogTitle>New API key</DialogTitle>
-						<DialogDescription>
-							Use it to call the Dokploy API or sign in with the CLI.
-						</DialogDescription>
+						<DialogTitle>Add API key</DialogTitle>
 					</DialogHeader>
 					<Form {...form}>
 						<form

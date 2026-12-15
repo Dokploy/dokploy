@@ -1,4 +1,4 @@
-import { Fingerprint, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
@@ -8,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -90,18 +89,13 @@ export const ManagePasskeys = () => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="sm">
-					<KeyRound className="size-4 text-muted-foreground" />
+				<Button variant="outline" size="xs">
 					Manage passkeys
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Passkeys</DialogTitle>
-					<DialogDescription>
-						Sign in without a password using your device's biometrics, security
-						key, or password manager.
-					</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">

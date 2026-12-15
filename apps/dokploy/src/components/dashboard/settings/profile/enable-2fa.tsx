@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CopyIcon, DownloadIcon, QrCode, ShieldCheck } from "lucide-react";
+import { CopyIcon, DownloadIcon, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -262,14 +262,13 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="sm">
-					<ShieldCheck className="size-4 text-muted-foreground" />
+				<Button variant="outline" size="xs">
 					Enable 2FA
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>2FA Setup</DialogTitle>
+					<DialogTitle>Enable 2FA</DialogTitle>
 					<DialogDescription>
 						{step === "password"
 							? "Enter your password to begin 2FA setup"
