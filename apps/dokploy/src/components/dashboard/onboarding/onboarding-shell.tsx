@@ -13,7 +13,6 @@ interface Props {
 	steps: ShellStep[];
 	currentIndex: number;
 	onSkip?: () => void;
-	skipLabel?: string;
 	wide?: boolean;
 	children: ReactNode;
 }
@@ -22,7 +21,6 @@ export const OnboardingShell = ({
 	steps,
 	currentIndex,
 	onSkip,
-	skipLabel = "Skip all",
 	wide,
 	children,
 }: Props) => (
@@ -41,9 +39,20 @@ export const OnboardingShell = ({
 					<div className="flex flex-col gap-4">
 						<div className="flex items-center justify-between gap-4">
 							<Logo className="size-7" />
-							<span className="text-xs text-v2-faint tabular-nums">
-								{currentIndex + 1}/{steps.length}
-							</span>
+							<div className="flex items-center gap-3 text-xs">
+								<span className="text-v2-faint tabular-nums">
+									{currentIndex + 1}/{steps.length}
+								</span>
+								{onSkip && (
+									<button
+										type="button"
+										onClick={onSkip}
+										className="rounded-md border border-v2-line-2 px-2 py-1 text-v2-muted transition-colors hover:bg-foreground/[0.05] hover:text-v2-text"
+									>
+										Skip
+									</button>
+								)}
+							</div>
 						</div>
 						<ol
 							className="grid gap-1.5"
@@ -79,17 +88,6 @@ export const OnboardingShell = ({
 						</ol>
 					</div>
 					{children}
-					{onSkip && (
-						<div className="border-t border-v2-line pt-4">
-							<button
-								type="button"
-								onClick={onSkip}
-								className="text-[13px] text-v2-muted transition-colors hover:text-v2-text"
-							>
-								{skipLabel} →
-							</button>
-						</div>
-					)}
 				</div>
 			</main>
 		</div>

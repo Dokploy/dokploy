@@ -1,5 +1,9 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
+import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
+import { useHubSpotChat } from "~/components/shared/analytics";
 import { Header } from "~/components/v2/header";
+import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/_v2")({
 	ssr: false,
@@ -7,6 +11,10 @@ export const Route = createFileRoute("/_v2")({
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (!session) {
 			throw redirect({ to: "/" });
+		}
+		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		if (currentUser?.signInBlock) {
+			throw redirect({ to: "/sign-in-requirement" });
 		}
 		const onboarding = await context.trpc.project.onboardingStatus
 			.fetch()
@@ -28,12 +36,22 @@ export const Route = createFileRoute("/_v2")({
 });
 
 function V2Layout() {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
+	const { data: currentPlan } = api.stripe.getCurrentPlan.useQuery(undefined, {
+		enabled: isCloud === true,
+		refetchOnWindowFocus: false,
+	});
+	useHubSpotChat(isCloud === true && currentPlan === "startup");
+
 	return (
 		<div className="flex min-h-screen flex-col bg-v2-bg text-v2-text">
 			<Header />
+			{isCloud === true && <NoServerBanner />}
 			<main className="flex min-w-0 flex-1 flex-col">
 				<Outlet />
 			</main>
+			{haveRootAccess === true && <ImpersonationBar />}
 		</div>
 	);
 }

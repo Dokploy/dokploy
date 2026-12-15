@@ -6,7 +6,6 @@ import {
 	Loader2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import ConfettiExplosion from "react-confetti-explosion";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
@@ -277,15 +276,6 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 	if (deployment && deployStatus === "done") {
 		return (
 			<section className="flex flex-col gap-5">
-				<div className="fixed inset-x-0 top-0 flex justify-center pointer-events-none">
-					<ConfettiExplosion
-						duration={3000}
-						force={0.35}
-						particleCount={200}
-						width={1200}
-						zIndex={60}
-					/>
-				</div>
 				<ScreenHeading title={`${template?.name ?? "Your app"} is running`} />
 
 				{deployment.url && (

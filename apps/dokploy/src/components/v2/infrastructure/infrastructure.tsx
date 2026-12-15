@@ -23,6 +23,7 @@ export const INFRA_SECTIONS = [
 	"networks",
 	"traefik",
 	"security",
+	"schedules",
 	"requests",
 	"sandboxes",
 ] as const;
@@ -118,6 +119,11 @@ export const Infrastructure = ({ serverId: requestedId, section }: Props) => {
 			id: "security",
 			label: "Security",
 			visible: !isLocal && !!permissions?.server.read,
+		},
+		{
+			id: "schedules",
+			label: "Schedules",
+			visible: !!permissions?.schedule.read,
 		},
 		{
 			id: "requests",

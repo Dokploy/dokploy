@@ -132,10 +132,6 @@
 	}
 }
 
-body[data-scroll-locked] [data-slot="sidebar-inset"] {
-	overflow: hidden !important;
-}
-
 @utility no-scrollbar {
 	/* Chrome, Safari and Opera */
 	&::-webkit-scrollbar {
@@ -337,32 +333,6 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 		@apply min-h-100;
 	}
 
-	@keyframes heartbeat {
-		0% {
-			transform: scale(1);
-			opacity: 0.7;
-		}
-		25% {
-			transform: scale(1.1);
-			opacity: 1;
-		}
-		50% {
-			transform: scale(1);
-			opacity: 0.7;
-		}
-		75% {
-			transform: scale(1.1);
-			opacity: 1;
-		}
-		100% {
-			transform: scale(1);
-			opacity: 0.7;
-		}
-	}
-
-	.animate-heartbeat {
-		animation: heartbeat 2.5s infinite;
-	}
 	@media (prefers-color-scheme: dark) {
 		.swagger-ui {
 			background-color: white;
@@ -581,48 +551,6 @@ body[data-scroll-locked] [data-slot="sidebar-inset"] {
 		.t-panel-slide-x,
 		.t-panel-track {
 			transition: none !important;
-		}
-	}
-}
-
-@layer components {
-	.t-page-enter {
-		animation: t-page-enter var(--duration-fast) var(--ease-smooth-out) both;
-	}
-
-	.t-page-enter[data-direction="back"] {
-		animation-name: t-page-enter-back;
-	}
-
-	@keyframes t-page-enter {
-		from {
-			opacity: 0;
-			transform: translateX(var(--distance-base));
-			filter: blur(var(--blur-medium));
-		}
-		to {
-			opacity: 1;
-			transform: translateX(0);
-			filter: blur(0);
-		}
-	}
-
-	@keyframes t-page-enter-back {
-		from {
-			opacity: 0;
-			transform: translateX(calc(var(--distance-base) * -1));
-			filter: blur(var(--blur-medium));
-		}
-		to {
-			opacity: 1;
-			transform: translateX(0);
-			filter: blur(0);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.t-page-enter {
-			animation: none;
 		}
 	}
 }

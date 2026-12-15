@@ -105,7 +105,6 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 			steps={STEPS.map((title) => ({ id: title, title }))}
 			currentIndex={STEP_INDEX[screen]}
 			onSkip={screen === "plan" || screen === "cloud" ? undefined : skip}
-			skipLabel={screen === "deploy" ? "Skip for now" : "Look around first"}
 			wide={screen === "plan"}
 		>
 			{screen === "path" && (

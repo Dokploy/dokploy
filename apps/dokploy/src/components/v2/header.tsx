@@ -4,6 +4,7 @@ import { Check, ChevronsUpDown, Menu, Search, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AddOrganization } from "~/components/dashboard/organization/handle-organization";
+import { UpdateServerButton } from "~/components/layouts/update-server";
 import { resetPostHog } from "~/components/shared/analytics";
 import { Logo } from "~/components/shared/logo";
 import {
@@ -174,6 +175,8 @@ export const Header = () => {
 				</nav>
 
 				<span className="flex-1" />
+
+				{!isCloud && permissions?.organization.update && <UpdateServerButton />}
 
 				<button
 					type="button"

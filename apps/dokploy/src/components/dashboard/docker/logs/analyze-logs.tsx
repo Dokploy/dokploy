@@ -124,7 +124,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 									analyzing logs.
 								</p>
 								<Button size="sm" variant="outline" asChild>
-									<Link to="/dashboard/settings/ai">
+									<Link to="/settings/$section" params={{ section: "ai" }}>
 										<Settings className="mr-2 h-3.5 w-3.5" />
 										Configure AI Provider
 									</Link>

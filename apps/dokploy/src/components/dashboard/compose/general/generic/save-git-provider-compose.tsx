@@ -186,7 +186,12 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 						) : (
 							<Button
 								variant="secondary"
-								onClick={() => navigate({ to: "/dashboard/settings/ssh-keys" })}
+								onClick={() =>
+									navigate({
+										to: "/settings/$section",
+										params: { section: "ssh-keys" },
+									})
+								}
 								type="button"
 							>
 								<KeyRoundIcon className="size-4" /> Add SSH Key

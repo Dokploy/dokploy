@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ServerIcon } from "lucide-react";
-import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 
 export const NoServerBanner = () => {
@@ -22,20 +21,20 @@ export const NoServerBanner = () => {
 	}
 
 	return (
-		<div className="sticky top-0 z-20 mx-4 mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg border border-primary/20 bg-primary/10 px-4 py-2 text-sm">
+		<div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-v2-line bg-v2-surface px-4 py-2 text-[13px] text-v2-muted">
 			<span className="flex items-center gap-2">
-				<ServerIcon className="h-4 w-4 text-primary shrink-0" />
-				Connect a server to start deploying your apps.
+				<ServerIcon className="size-3.5 shrink-0" />
+				Connect a server to start deploying.
 			</span>
-			<Button
-				size="sm"
-				className="h-7"
+			<button
+				type="button"
+				className="font-medium text-v2-text hover:underline"
 				onClick={() =>
-					navigate({ to: "/dashboard/home", search: { onboarding: "path" } })
+					navigate({ to: "/onboarding", search: { onboarding: "path" } })
 				}
 			>
-				Add a server
-			</Button>
+				Add a server →
+			</button>
 		</div>
 	);
 };

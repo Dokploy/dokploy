@@ -1,3 +1,4 @@
+import { ShowSchedules } from "~/components/dashboard/application/schedules/show-schedules";
 import { ShowTraefikSystem } from "~/components/dashboard/file-system/show-traefik-system";
 import { ShowServerMonitoring } from "~/components/dashboard/monitoring/server/show-server-monitoring";
 import { ShowNetworks } from "~/components/dashboard/networks/show-networks";
@@ -43,6 +44,13 @@ export const SectionContent = ({ section, serverId }: Props) => {
 					<ServerSecurityTabs serverId={serverId} />
 				</ServerConnectionGate>
 			) : null;
+		case "schedules":
+			return (
+				<ShowSchedules
+					scheduleType={serverId ? "server" : "dokploy-server"}
+					id={serverId ?? "dokploy-server"}
+				/>
+			);
 		case "requests":
 			return <ShowRequests />;
 		case "sandboxes":

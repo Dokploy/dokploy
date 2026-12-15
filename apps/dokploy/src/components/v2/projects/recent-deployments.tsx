@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
 const LIMIT = 5;
@@ -31,6 +31,96 @@ const formatDuration = (start: string | null, end: string | null) => {
 		: `${seconds}s`;
 };
 
+type Deployment = RouterOutputs["deployment"]["allCentralized"][number];
+
+export const DeploymentsTable = ({
+	deployments,
+	empty = "No deployments yet.",
+}: {
+	deployments: Deployment[];
+	empty?: string;
+}) => (
+	<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
+		<table className="w-full min-w-[760px] border-collapse text-sm">
+			<thead>
+				<tr className="text-left">
+					<th className={TH}>Service</th>
+					<th className={TH}>Deployment</th>
+					<th className={TH}>Status</th>
+					<th className={TH}>Duration</th>
+					<th className={`${TH} text-right`}>When</th>
+				</tr>
+			</thead>
+			<tbody>
+				{deployments.length === 0 && (
+					<tr>
+						<td
+							colSpan={5}
+							className="px-[18px] py-8 text-center text-v2-muted"
+						>
+							{empty}
+						</td>
+					</tr>
+				)}
+				{deployments.map((deployment) => {
+					const service = deployment.application ?? deployment.compose;
+					const serviceId =
+						deployment.application?.applicationId ??
+						deployment.compose?.composeId;
+					const project = service?.environment.project;
+					return (
+						<tr
+							key={deployment.deploymentId}
+							className="transition-colors hover:bg-v2-row"
+						>
+							<td className={TD}>
+								{project ? (
+									<Link
+										to="/project/$projectId"
+										params={{ projectId: project.projectId }}
+										search={{
+											environmentId: service?.environment.environmentId,
+											service: serviceId,
+											tab: "deployments",
+										}}
+										className="font-semibold"
+									>
+										{service?.name}
+									</Link>
+								) : (
+									<span className="font-semibold">{service?.name}</span>
+								)}
+								{project && (
+									<span className="text-v2-faint"> · {project.name}</span>
+								)}
+							</td>
+							<td className={`${TD} max-w-[420px] truncate text-v2-text-2`}>
+								{deployment.title}
+							</td>
+							<td className={TD}>
+								<span className="inline-flex items-center gap-1.5 text-[13px]">
+									<StatusDot status={deployment.status} />
+									{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
+								</span>
+							</td>
+							<td className={`${TD} font-mono-v2 text-xs text-v2-muted`}>
+								{formatDuration(deployment.startedAt, deployment.finishedAt)}
+							</td>
+							<td
+								className={`${TD} text-right font-mono-v2 text-xs text-v2-muted`}
+							>
+								{formatDistanceToNow(new Date(deployment.createdAt), {
+									addSuffix: true,
+								})}
+							</td>
+						</tr>
+					);
+				})}
+			</tbody>
+		</table>
+	</div>
+);
+
 export const RecentDeployments = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
@@ -39,8 +129,6 @@ export const RecentDeployments = () => {
 	);
 
 	if (!permissions?.deployment.read) return null;
-
-	const recent = deployments?.slice(0, LIMIT) ?? [];
 
 	return (
 		<section
@@ -55,87 +143,11 @@ export const RecentDeployments = () => {
 					Recent deployments
 				</h2>
 				<span className="flex-1" />
-				<Link
-					to="/dashboard/deployments"
-					className="v2-label hover:text-v2-text"
-				>
+				<Link to="/deployments" className="v2-label hover:text-v2-text">
 					View all →
 				</Link>
 			</div>
-			<div className="overflow-x-auto border border-v2-line-2 bg-v2-surface rounded-lg">
-				<table className="w-full min-w-[760px] border-collapse text-sm">
-					<thead>
-						<tr className="text-left">
-							<th className={TH}>Service</th>
-							<th className={TH}>Deployment</th>
-							<th className={TH}>Status</th>
-							<th className={TH}>Duration</th>
-							<th className={`${TH} text-right`}>When</th>
-						</tr>
-					</thead>
-					<tbody>
-						{recent.length === 0 && (
-							<tr>
-								<td
-									colSpan={5}
-									className="px-[18px] py-8 text-center text-v2-muted"
-								>
-									No deployments yet.
-								</td>
-							</tr>
-						)}
-						{recent.map((deployment) => {
-							const service = deployment.application ?? deployment.compose;
-							const project = service?.environment.project;
-							return (
-								<tr
-									key={deployment.deploymentId}
-									className="transition-colors hover:bg-v2-row"
-								>
-									<td className={TD}>
-										{project ? (
-											<Link
-												to="/project/$projectId"
-												params={{ projectId: project.projectId }}
-												className="font-semibold"
-											>
-												{service?.name}
-											</Link>
-										) : (
-											<span className="font-semibold">{service?.name}</span>
-										)}
-										{project && (
-											<span className="text-v2-faint"> · {project.name}</span>
-										)}
-									</td>
-									<td className={`${TD} max-w-[420px] truncate text-v2-text-2`}>
-										{deployment.title}
-									</td>
-									<td className={TD}>
-										<span className="inline-flex items-center gap-1.5 text-[13px]">
-											<StatusDot status={deployment.status} />
-											{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
-										</span>
-									</td>
-									<td className={`${TD} font-mono-v2 text-xs text-v2-muted`}>
-										{formatDuration(
-											deployment.startedAt,
-											deployment.finishedAt,
-										)}
-									</td>
-									<td
-										className={`${TD} text-right font-mono-v2 text-xs text-v2-muted`}
-									>
-										{formatDistanceToNow(new Date(deployment.createdAt), {
-											addSuffix: true,
-										})}
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
+			<DeploymentsTable deployments={deployments?.slice(0, LIMIT) ?? []} />
 		</section>
 	);
 };

@@ -180,7 +180,12 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					) : (
 						<Button
 							variant="secondary"
-							onClick={() => navigate({ to: "/dashboard/settings/ssh-keys" })}
+							onClick={() =>
+								navigate({
+									to: "/settings/$section",
+									params: { section: "ssh-keys" },
+								})
+							}
 							type="button"
 							className="col-span-2 lg:col-span-1 lg:mt-7"
 						>

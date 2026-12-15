@@ -227,10 +227,10 @@ export const stripeRouter = createTRPCRouter({
 				allow_promotion_codes: true,
 				success_url: input.fromOnboarding
 					? `${WEBSITE_URL}/onboarding?onboarding=path`
-					: `${WEBSITE_URL}/dashboard/settings/servers?success=true`,
+					: `${WEBSITE_URL}/infrastructure?success=true`,
 				cancel_url: input.fromOnboarding
 					? `${WEBSITE_URL}/onboarding?onboarding=plan`
-					: `${WEBSITE_URL}/dashboard/settings/billing`,
+					: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { sessionId: session.id };
@@ -254,7 +254,7 @@ export const stripeRouter = createTRPCRouter({
 		try {
 			const session = await stripe.billingPortal.sessions.create({
 				customer: stripeCustomerId,
-				return_url: `${WEBSITE_URL}/dashboard/settings/billing`,
+				return_url: `${WEBSITE_URL}/settings/billing`,
 			});
 
 			return { url: session.url };

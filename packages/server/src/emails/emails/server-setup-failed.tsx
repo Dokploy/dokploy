@@ -32,7 +32,7 @@ export const ServerSetupFailedEmail = ({
 		"Wait for the resize to finish, then open the console as root.",
 		"Run the same command again.",
 	],
-	returnUrl = "https://app.dokploy.com/dashboard/home",
+	returnUrl = "https://app.dokploy.com/onboarding",
 }: TemplateProps) => {
 	return (
 		<Html>

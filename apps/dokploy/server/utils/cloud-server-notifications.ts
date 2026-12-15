@@ -33,8 +33,8 @@ const sendNotice = async (
 				: "View Cloud Servers",
 			// A Stripe portal link carries a secret that logs anyone in, so it never travels by email.
 			actionUrl: content.payment
-				? `${WEBSITE_URL}/dashboard/settings/billing`
-				: `${WEBSITE_URL}/dashboard/settings/cloud-servers`,
+				? `${WEBSITE_URL}/settings/billing`
+				: `${WEBSITE_URL}/settings/cloud-servers`,
 		}),
 	);
 	await sendEmail({

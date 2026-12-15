@@ -23,7 +23,7 @@ export type TemplateProps = {
 
 export const OnboardingReturnEmail = ({
 	userName = "User",
-	returnUrl = "https://app.dokploy.com/dashboard/home",
+	returnUrl = "https://app.dokploy.com/onboarding",
 	providers = [
 		{
 			name: "Hostinger",

@@ -242,7 +242,8 @@ export const HandleServers = ({
 							managed by Dokploy Cloud.{" "}
 							{auth?.role === "owner" && (
 								<Link
-									to="/dashboard/settings/cloud-servers"
+									to="/settings/$section"
+									params={{ section: "cloud-servers" }}
 									className="underline"
 								>
 									Manage it in Billing → Cloud Servers

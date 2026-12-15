@@ -273,7 +273,7 @@ export const getServicesByServerId = async (
 				name: row.name,
 				projectId,
 				environmentId,
-				url: `/dashboard/project/${projectId}/environment/${environmentId}/services/${type}/${row[idColumn]}`,
+				url: `/project/${projectId}?environmentId=${environmentId}&service=${row[idColumn]}`,
 			});
 		}
 	}

@@ -1279,8 +1279,8 @@ function CloudServerRow({
 							<TooltipTrigger asChild>
 								<Button variant="outline" size="sm" asChild>
 									<Link
-										to="/dashboard/settings/servers"
-										search={{ terminal: s.serverId ?? undefined }}
+										to="/infrastructure/{-$serverId}"
+										params={{ serverId: s.serverId ?? undefined }}
 									>
 										<SquareTerminal className="size-3.5 mr-1.5" />
 										Terminal
@@ -1359,7 +1359,8 @@ function CloudServerRow({
 							label="Dokploy server"
 							value={
 								<Link
-									to="/dashboard/settings/servers"
+									to="/infrastructure/{-$serverId}"
+									params={{ serverId: s.serverId ?? undefined }}
 									className="hover:underline"
 								>
 									{s.server.name}
@@ -1409,8 +1410,9 @@ export const ShowCloudServers = () => {
 			toast.info("Checkout cancelled. No charge was made.");
 		}
 		navigate({
-			to: "/dashboard/settings/cloud-servers",
-			search: (prev) => ({ ...prev, checkout: undefined }),
+			to: "/settings/$section",
+			params: { section: "cloud-servers" },
+			search: {},
 			replace: true,
 		});
 	}, [checkout, navigate]);

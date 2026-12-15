@@ -29,7 +29,7 @@ export const CloudServerNoticeEmail = ({
 	message = "we could not charge the payment for your cloud server acme-x7k2p9, so it has been powered off.",
 	warning,
 	actionLabel = "Update Payment Method",
-	actionUrl = "https://app.dokploy.com/dashboard/settings/billing",
+	actionUrl = "https://app.dokploy.com/settings/billing",
 }: TemplateProps) => {
 	return (
 		<Html>
