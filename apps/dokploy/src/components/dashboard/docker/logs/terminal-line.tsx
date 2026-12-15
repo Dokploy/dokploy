@@ -56,7 +56,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 					? "bg-red-500/10 hover:bg-red-500/15"
 					: type === "warning"
 						? "bg-amber-500/10 hover:bg-amber-500/15"
-						: "hover:bg-v2-row",
+						: "hover:bg-foreground/[0.06]",
 			)}
 		>
 			<span
