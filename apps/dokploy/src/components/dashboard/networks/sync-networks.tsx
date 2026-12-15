@@ -3,7 +3,7 @@
 import { Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { ErrorState } from "~/components/dashboard/settings/servers/security/section-header";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -27,7 +27,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const utils = api.useUtils();
 
-	const { data, isLoading, error, refetch } =
+	const { data, isLoading, isFetching, error, refetch } =
 		api.network.networksToSync.useQuery({ serverId }, { enabled: open });
 
 	const importMutation = api.network.import.useMutation();
@@ -139,7 +139,11 @@ export const SyncNetworks = ({ serverId }: Props) => {
 				</DialogHeader>
 
 				{error ? (
-					<AlertBlock type="error">{error.message}</AlertBlock>
+					<ErrorState
+						message={error.message}
+						onRetry={() => refetch()}
+						isRetrying={isFetching}
+					/>
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">
 						<span>Scanning Docker networks...</span>

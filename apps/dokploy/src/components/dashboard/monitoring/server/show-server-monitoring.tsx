@@ -9,6 +9,7 @@ import {
 	Loader2,
 	MemoryStick,
 	Monitor,
+	ServerCrash,
 	Terminal,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -222,6 +223,29 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 	const dockerCpu = dockerTop(data.docker.cpu);
 	const dockerMemory = dockerTop(data.docker.memory);
 	const dockerNetwork = dockerTop(data.docker.network);
+
+	if (!latest?.timestamp && !last) {
+		return (
+			<div
+				className={cn(
+					"flex flex-col items-center gap-4 rounded-lg border border-v2-line-2 px-6 py-14 text-center",
+					className,
+				)}
+			>
+				<div className="flex size-12 items-center justify-center rounded-full bg-red-500/10">
+					<ServerCrash className="size-6 text-red-500" />
+				</div>
+				<div className="max-w-md space-y-1">
+					<p className="font-semibold">The agent hasn't reported yet</p>
+					<p className="text-sm text-v2-muted">
+						The server may be offline, or the monitoring agent isn't running on
+						it. Redeploy the agent once the server is reachable.
+					</p>
+				</div>
+				<RedeployAgentButton serverId={serverId} />
+			</div>
+		);
+	}
 
 	return (
 		<div

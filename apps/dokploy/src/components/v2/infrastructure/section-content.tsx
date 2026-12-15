@@ -7,6 +7,7 @@ import { ShowSandboxes } from "~/components/dashboard/sandbox/show-sandboxes";
 import { api } from "~/utils/api";
 import { DockerSection } from "./docker-sections";
 import type { InfraSection } from "./infrastructure";
+import { ServerConnectionGate } from "./server-connection-gate";
 
 interface Props {
 	section?: InfraSection;
@@ -22,11 +23,23 @@ export const SectionContent = ({ section, serverId }: Props) => {
 				<ShowServerMonitoring serverId={serverId} className="pt-0 md:px-0" />
 			);
 		case "docker":
-			return <DockerSection serverId={serverId} />;
+			return (
+				<ServerConnectionGate serverId={serverId}>
+					<DockerSection serverId={serverId} />
+				</ServerConnectionGate>
+			);
 		case "networks":
-			return <ShowNetworks serverId={serverId} />;
+			return (
+				<ServerConnectionGate serverId={serverId}>
+					<ShowNetworks serverId={serverId} />
+				</ServerConnectionGate>
+			);
 		case "traefik":
-			return <ShowTraefikSystem serverId={serverId} />;
+			return (
+				<ServerConnectionGate serverId={serverId}>
+					<ShowTraefikSystem serverId={serverId} />
+				</ServerConnectionGate>
+			);
 		case "requests":
 			return <ShowRequests />;
 		case "sandboxes":
@@ -38,7 +51,9 @@ export const SectionContent = ({ section, serverId }: Props) => {
 						</p>
 						{permissions?.sandbox.create && <AddSandbox serverId={serverId} />}
 					</div>
-					<ShowSandboxes serverId={serverId} />
+					<ServerConnectionGate serverId={serverId}>
+						<ShowSandboxes serverId={serverId} />
+					</ServerConnectionGate>
 				</section>
 			);
 		default:
