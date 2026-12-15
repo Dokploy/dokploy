@@ -1,7 +1,5 @@
-import { Boxes, Clock } from "lucide-react";
+import { Boxes, Clock, Database, Zap } from "lucide-react";
 import type { ComponentType } from "react";
-import { PostgresqlIcon, RedisIcon } from "~/components/icons/data-tools-icons";
-import { cn } from "~/lib/utils";
 
 const NODE_WIDTH = 188;
 const NODE_HEIGHT = 58;
@@ -18,20 +16,12 @@ const NodejsIcon = ({ className }: { className?: string }) => (
 	</svg>
 );
 
-const TINT = {
-	application: "text-v2-info bg-v2-info/15 ring-v2-info/45",
-	compose: "text-orange-400 bg-orange-400/15 ring-orange-400/45",
-	database: "text-sky-400 bg-sky-400/15 ring-sky-400/45",
-	schedule: "text-v2-muted bg-foreground/5 ring-v2-border",
-};
-
 const NODES = {
 	web: {
 		x: 240,
 		y: 190,
 		name: "web",
 		kind: "Next.js",
-		tint: "application",
 		icon: NextjsIcon,
 	},
 	postgres: {
@@ -39,15 +29,13 @@ const NODES = {
 		y: 450,
 		name: "postgres",
 		kind: "PostgreSQL 17",
-		tint: "database",
-		icon: PostgresqlIcon,
+		icon: Database,
 	},
 	worker: {
 		x: 290,
 		y: 660,
 		name: "worker",
 		kind: "Compose",
-		tint: "compose",
 		icon: Boxes,
 	},
 	api: {
@@ -55,7 +43,6 @@ const NODES = {
 		y: 220,
 		name: "api",
 		kind: "Node.js",
-		tint: "application",
 		icon: NodejsIcon,
 	},
 	redis: {
@@ -63,15 +50,13 @@ const NODES = {
 		y: 460,
 		name: "redis",
 		kind: "Redis 7",
-		tint: "database",
-		icon: RedisIcon,
+		icon: Zap,
 	},
 	cron: {
 		x: 990,
 		y: 680,
 		name: "cron",
 		kind: "Schedule",
-		tint: "schedule",
 		icon: Clock,
 	},
 } satisfies Record<
@@ -81,7 +66,6 @@ const NODES = {
 		y: number;
 		name: string;
 		kind: string;
-		tint: keyof typeof TINT;
 		icon: ComponentType<{ className?: string }>;
 	}
 >;
@@ -119,85 +103,86 @@ const edgePath = (fromId: NodeId, toId: NodeId) => {
 };
 
 export const AuthBackdrop = () => (
-	<div aria-hidden className="pointer-events-none absolute inset-0">
-		<div className="absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_50%_0%,color-mix(in_srgb,var(--v2-text)_7%,transparent),transparent)]" />
-		<div className="absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--v2-text)_16%,transparent)_1px,transparent_1px)] bg-size-[22px_22px] mask-[radial-gradient(ellipse_75%_70%_at_50%_45%,black_20%,transparent_100%)]" />
-		<svg
-			viewBox="0 0 1440 900"
-			preserveAspectRatio="xMidYMid slice"
-			className="absolute inset-0 hidden size-full opacity-80 mask-[radial-gradient(ellipse_70%_75%_at_50%_45%,black_45%,transparent_100%)] md:block"
-		>
-			<g className="auth-graph">
-				{EDGES.map(([from, to], i) => (
-					<path
-						key={`${from}-${to}`}
-						d={edgePath(from, to)}
-						pathLength={1}
-						strokeDasharray="1"
-						className="auth-edge"
-						style={{ animationDelay: `${300 + i * 120}ms` }}
-						fill="none"
-						stroke="var(--v2-border-strong)"
-						strokeWidth={1}
-					/>
-				))}
-				{EDGES.map(([from, to], i) => (
-					<circle
-						key={`packet-${from}-${to}`}
-						r={2}
-						fill="var(--v2-text)"
-						opacity={0}
-						className="auth-packet"
-					>
-						<animateMotion
-							dur={`${5 + (i % 3) * 1.5}s`}
-							begin={`${2.5 + i * 1.7}s`}
-							repeatCount="indefinite"
-							path={edgePath(from, to)}
-						/>
-						<animate
-							attributeName="opacity"
-							values="0;0.6;0.6;0"
-							keyTimes="0;0.15;0.85;1"
-							dur={`${5 + (i % 3) * 1.5}s`}
-							begin={`${2.5 + i * 1.7}s`}
-							repeatCount="indefinite"
-						/>
-					</circle>
-				))}
-				{Object.values(NODES).map((node, i) => (
-					<foreignObject
-						key={node.name}
-						x={node.x}
-						y={node.y}
-						width={NODE_WIDTH}
-						height={NODE_HEIGHT}
-					>
-						<div
-							className="auth-node flex size-full items-center gap-2.5 rounded-lg border border-v2-border bg-v2-surface px-3"
-							style={{ animationDelay: `${150 + i * 90}ms` }}
-						>
-							<span
-								className={cn(
-									"flex size-5 flex-none items-center justify-center rounded ring-1 ring-inset",
-									TINT[node.tint],
-								)}
+	<div
+		aria-hidden
+		className="pointer-events-none absolute inset-0 overflow-hidden"
+	>
+		<div className="absolute inset-x-0 top-0 hidden h-[520px] dark:block bg-[radial-gradient(ellipse_50%_60%_at_50%_0%,color-mix(in_srgb,var(--v2-text)_7%,transparent),transparent)]" />
+		<div className="absolute inset-0 [perspective:1400px]">
+			<div className="absolute inset-[-5%_-8%_-15%] origin-[50%_60%] [transform:rotateX(40deg)] mask-[radial-gradient(ellipse_60%_60%_at_50%_50%,black_30%,transparent_85%)]">
+				<div className="absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--v2-text)_7%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_srgb,var(--v2-text)_7%,transparent)_1px,transparent_1px)] bg-size-[56px_56px]" />
+				<svg
+					viewBox="0 0 1440 900"
+					preserveAspectRatio="xMidYMid slice"
+					className="absolute inset-0 hidden size-full md:block"
+				>
+					<g className="auth-graph">
+						{EDGES.map(([from, to], i) => (
+							<path
+								key={`${from}-${to}`}
+								d={edgePath(from, to)}
+								pathLength={1}
+								strokeDasharray="1"
+								className="auth-edge"
+								style={{ animationDelay: `${300 + i * 120}ms` }}
+								fill="none"
+								stroke="var(--v2-border-strong)"
+								strokeWidth={1.25}
+							/>
+						))}
+						{EDGES.map(([from, to], i) => (
+							<circle
+								key={`packet-${from}-${to}`}
+								r={2.5}
+								fill="var(--v2-text)"
+								opacity={0}
 							>
-								<node.icon className="size-3" />
-							</span>
-							<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-								<span className="truncate text-sm font-semibold text-v2-text">
-									{node.name}
-								</span>
-								<span className="truncate text-xs text-v2-muted">
-									{node.kind}
-								</span>
-							</span>
-							<span className="size-1.5 flex-none self-start mt-1 rounded-full bg-v2-ok" />
-						</div>
-					</foreignObject>
-				))}
-			</g>
-		</svg>
+								<animateMotion
+									dur={`${5 + (i % 3) * 1.5}s`}
+									begin={`${2.5 + i * 1.7}s`}
+									repeatCount="indefinite"
+									path={edgePath(from, to)}
+								/>
+								<animate
+									attributeName="opacity"
+									values="0;0.7;0.7;0"
+									keyTimes="0;0.15;0.85;1"
+									dur={`${5 + (i % 3) * 1.5}s`}
+									begin={`${2.5 + i * 1.7}s`}
+									repeatCount="indefinite"
+								/>
+							</circle>
+						))}
+						{Object.values(NODES).map((node, i) => (
+							<foreignObject
+								key={node.name}
+								x={node.x}
+								y={node.y}
+								width={NODE_WIDTH}
+								height={NODE_HEIGHT}
+							>
+								<div
+									className="auth-node flex size-full items-center gap-2.5 rounded-lg border border-v2-line-2 bg-v2-bg px-3"
+									style={{ animationDelay: `${150 + i * 90}ms` }}
+								>
+									<span className="flex size-6 flex-none items-center justify-center rounded-md border border-v2-line-2 text-v2-muted">
+										<node.icon className="size-3.5" />
+									</span>
+									<span className="flex min-w-0 flex-1 flex-col gap-0.5">
+										<span className="truncate font-mono-v2 text-xs text-v2-text">
+											{node.name}
+										</span>
+										<span className="truncate text-[11px] text-v2-faint">
+											{node.kind}
+										</span>
+									</span>
+								</div>
+							</foreignObject>
+						))}
+					</g>
+				</svg>
+			</div>
+		</div>
+		<div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,var(--v2-bg),transparent)]" />
 	</div>
 );
