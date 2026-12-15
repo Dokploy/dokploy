@@ -175,8 +175,8 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 	};
 
 	const trigger = children ?? (
-		<Button>
-			<Plus className=" size-4" />
+		<Button size="xs">
+			<Plus className="size-3.5" />
 			Add network
 		</Button>
 	);

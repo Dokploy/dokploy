@@ -126,8 +126,8 @@ export const SyncNetworks = ({ serverId }: Props) => {
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="outline">
-					<RefreshCw className="size-4" />
+				<Button variant="outline" size="xs">
+					<RefreshCw className="size-3.5" />
 					Sync
 				</Button>
 			</DialogTrigger>
