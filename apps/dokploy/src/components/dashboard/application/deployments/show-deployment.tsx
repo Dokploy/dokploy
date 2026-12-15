@@ -168,7 +168,11 @@ export const DeploymentDrawer = ({
 	return (
 		<StackedLogsPanel
 			title={deployment.title?.trim() || "Deployment"}
-			subtitle={deployment.description?.trim().slice(0, 7)}
+			subtitle={
+				/^[0-9a-f]{7,40}$/i.test(deployment.description?.trim() ?? "")
+					? deployment.description?.trim().slice(0, 7)
+					: undefined
+			}
 			status={<DeploymentStatusPill status={deployment.status} />}
 			meta={`${new Date(deployment.createdAt).toLocaleString()}${duration ? ` · ${duration}` : ""}`}
 			logs={state.logs}
@@ -238,6 +242,8 @@ type StackedPanelProps = {
 	children: ReactNode;
 };
 
+let openStackedPanels = 0;
+
 export const StackedPanel = ({
 	title,
 	subtitle,
@@ -249,7 +255,7 @@ export const StackedPanel = ({
 	const [closing, setClosing] = useState(false);
 	const close = () => {
 		setClosing(true);
-		delete document.body.dataset.drawerStacked;
+		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
 		setTimeout(onClose, 200);
 	};
 	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
@@ -269,11 +275,13 @@ export const StackedPanel = ({
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
+		openStackedPanels++;
 		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
-			delete document.body.dataset.drawerStacked;
+			openStackedPanels--;
+			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};
 	}, []);
 

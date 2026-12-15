@@ -192,11 +192,15 @@ export const ShowDeployments = ({
 					<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
 						<DateTooltip date={deployment.createdAt} />
 						{duration && <span>· {duration}</span>}
-						{deployment.description?.trim() && (
-							<span className="truncate">
-								· {deployment.description.slice(0, 7)}
-							</span>
-						)}
+						{deployment.description?.trim() &&
+							deployment.description.trim() !== title && (
+								<span className="truncate">
+									·{" "}
+									{/^[0-9a-f]{7,40}$/i.test(deployment.description.trim())
+										? deployment.description.trim().slice(0, 7)
+										: deployment.description.trim()}
+								</span>
+							)}
 					</span>
 				</div>
 				<DropdownMenu>
@@ -319,13 +323,13 @@ export const ShowDeployments = ({
 				/>
 			) : (
 				<>
-					{active ? (
-						renderRow(active, true)
-					) : (
-						<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
-							There is no active deployment for this service.
-						</div>
-					)}
+					{active
+						? renderRow(active, true)
+						: (type === "application" || type === "compose") && (
+								<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+									There is no active deployment for this service.
+								</div>
+							)}
 
 					{past.length > 0 && (
 						<div className="flex flex-col gap-2">
