@@ -1,10 +1,12 @@
 import {
 	ADDITIONAL_FLAG_ERROR,
 	ADDITIONAL_FLAG_REGEX,
+	DISALLOWED_ADDITIONAL_FLAG_ERROR,
+	isDisallowedAdditionalFlag,
 } from "@dokploy/server/db/validations/destination";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { KeyRound, PenBoxIcon, PlusIcon, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -43,30 +45,83 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { S3_PROVIDERS } from "./constants";
 
-const addDestination = z.object({
-	name: z.string().min(1, "Name is required"),
-	provider: z.string().min(1, "Provider is required"),
-	accessKeyId: z.string().min(1, "Access Key Id is required"),
-	secretAccessKey: z.string().min(1, "Secret Access Key is required"),
-	bucket: z.string().min(1, "Bucket is required"),
-	region: z.string(),
-	endpoint: z.string().min(1, "Endpoint is required"),
-	serverId: z.string().optional(),
-	additionalFlags: z
-		.array(
-			z.object({
-				value: z
-					.string()
-					.min(1, "Flag cannot be empty")
-					.regex(ADDITIONAL_FLAG_REGEX, ADDITIONAL_FLAG_ERROR),
-			}),
-		)
-		.optional(),
-	encryptionEnabled: z.boolean(),
-	encryptionKey: z.string(),
-});
+const createAddDestinationSchema = (keysRequired: boolean) =>
+	z
+		.object({
+			name: z.string().min(1, "Name is required"),
+			provider: z.string().min(1, "Provider is required"),
+			accessKeyId: z.string(),
+			secretAccessKey: z.string(),
+			bucket: z.string().min(1, "Bucket is required"),
+			region: z.string(),
+			endpoint: z.string(),
+			serverId: z.string().optional(),
+			additionalFlags: z
+				.array(
+					z.object({
+						value: z
+							.string()
+							.min(1, "Flag cannot be empty")
+							.regex(ADDITIONAL_FLAG_REGEX, ADDITIONAL_FLAG_ERROR)
+							.refine(
+								(flag) => !isDisallowedAdditionalFlag(flag),
+								DISALLOWED_ADDITIONAL_FLAG_ERROR,
+							),
+					}),
+				)
+				.optional(),
+			encryptionEnabled: z.boolean(),
+			encryptionKey: z.string(),
+		})
+		.superRefine((data, ctx) => {
+			const hasAccessKey = data.accessKeyId.trim().length > 0;
+			const hasSecretAccessKey = data.secretAccessKey.trim().length > 0;
 
-type AddDestination = z.infer<typeof addDestination>;
+			if (keysRequired) {
+				if (!hasAccessKey) {
+					ctx.addIssue({
+						code: "custom",
+						message: "Access Key Id is required",
+						path: ["accessKeyId"],
+					});
+				}
+				if (!hasSecretAccessKey) {
+					ctx.addIssue({
+						code: "custom",
+						message: "Secret Access Key is required",
+						path: ["secretAccessKey"],
+					});
+				}
+			} else {
+				if (hasAccessKey && !hasSecretAccessKey) {
+					ctx.addIssue({
+						code: "custom",
+						message:
+							"Secret Access Key is required when Access Key Id is provided",
+						path: ["secretAccessKey"],
+					});
+				}
+
+				if (!hasAccessKey && hasSecretAccessKey) {
+					ctx.addIssue({
+						code: "custom",
+						message:
+							"Access Key Id is required when Secret Access Key is provided",
+						path: ["accessKeyId"],
+					});
+				}
+			}
+
+			if (data.provider !== "AWS" && !data.endpoint.trim()) {
+				ctx.addIssue({
+					code: "custom",
+					message: "Endpoint is required",
+					path: ["endpoint"],
+				});
+			}
+		});
+
+type AddDestination = z.infer<ReturnType<typeof createAddDestinationSchema>>;
 
 interface Props {
 	destinationId?: string;
@@ -77,6 +132,14 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 	const utils = api.useUtils();
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: user } = api.user.get.useQuery();
+	const { data: webServerSettings } =
+		api.settings.getWebServerSettings.useQuery();
+	const canUseKeyless = !isCloud && user?.role === "owner";
+	const hostEnvAuthEnabled =
+		canUseKeyless &&
+		!!webServerSettings?.s3EnvAuthOrganizationId &&
+		webServerSettings.s3EnvAuthOrganizationId === user?.organizationId;
 
 	const { mutateAsync, isError, error, isPending } = destinationId
 		? api.destination.update.useMutation()
@@ -98,6 +161,11 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 		isError: isErrorConnection,
 	} = api.destination.testConnection.useMutation();
 
+	const destinationSchema = useMemo(
+		() => createAddDestinationSchema(!canUseKeyless),
+		[canUseKeyless],
+	);
+
 	const form = useForm<AddDestination>({
 		defaultValues: {
 			provider: "",
@@ -111,11 +179,17 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			encryptionEnabled: false,
 			encryptionKey: "",
 		},
-		resolver: zodResolver(addDestination),
+		resolver: zodResolver(destinationSchema),
 	});
 
 	const hasStoredKey = typeof destination?.encryptionKey === "string";
 	const encryptionEnabled = form.watch("encryptionEnabled");
+	const selectedProvider = form.watch("provider");
+	const accessKeyId = form.watch("accessKeyId");
+	const secretAccessKey = form.watch("secretAccessKey");
+	const isKeyless =
+		canUseKeyless && !accessKeyId.trim() && !secretAccessKey.trim();
+	const showServerSelector = Boolean(isCloud || isKeyless);
 
 	const { fields, append, remove } = useFieldArray({
 		control: form.control,
@@ -153,14 +227,17 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			});
 			return;
 		}
+		const hasKeys =
+			data.accessKeyId.trim().length > 0 &&
+			data.secretAccessKey.trim().length > 0;
 		await mutateAsync({
 			provider: data.provider || "",
-			accessKey: data.accessKeyId,
+			accessKey: hasKeys ? data.accessKeyId : "",
 			bucket: data.bucket,
-			endpoint: data.endpoint,
+			endpoint: data.endpoint.trim(),
 			name: data.name,
 			region: data.region,
-			secretAccessKey: data.secretAccessKey,
+			secretAccessKey: hasKeys ? data.secretAccessKey : "",
 			destinationId: destinationId || "",
 			additionalFlags: data.additionalFlags?.map((f) => f.value) ?? [],
 			encryptionEnabled: data.encryptionEnabled,
@@ -210,19 +287,47 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			return;
 		}
 
-		if (isCloud && !serverId) {
+		const normalizedServerId =
+			serverId && serverId !== "none" ? serverId : undefined;
+
+		if (isCloud && !normalizedServerId) {
 			toast.error("Please select a server");
 			return;
 		}
 
 		const provider = form.getValues("provider");
-		const accessKey = form.getValues("accessKeyId");
-		const secretKey = form.getValues("secretAccessKey");
+		const accessKey = form.getValues("accessKeyId").trim()
+			? form.getValues("accessKeyId")
+			: "";
+		const secretKey = form.getValues("secretAccessKey").trim()
+			? form.getValues("secretAccessKey")
+			: "";
+
+		if (
+			!isCloud &&
+			!accessKey &&
+			!secretKey &&
+			!normalizedServerId &&
+			!hostEnvAuthEnabled
+		) {
+			toast.error(
+				"Please select a remote server to test IAM role authentication",
+			);
+			return;
+		}
 		const bucket = form.getValues("bucket");
-		const endpoint = form.getValues("endpoint");
+		const endpoint = form.getValues("endpoint").trim();
 		const region = form.getValues("region");
 
-		const connectionString = `:s3,provider=${provider},access_key_id=${accessKey},secret_access_key=${secretKey},endpoint=${endpoint}${region ? `,region=${region}` : ""}:${bucket}`;
+		const connectionParams = [
+			`provider=${provider}`,
+			...(accessKey && secretKey
+				? ["access_key_id=<access_key>", "secret_access_key=<secret_key>"]
+				: ["env_auth=true"]),
+			...(endpoint ? [`endpoint=${endpoint}`] : []),
+			...(region ? [`region=${region}`] : []),
+		];
+		const connectionString = `:s3,${connectionParams.join(",")}:${bucket}`;
 
 		await testConnection({
 			provider,
@@ -232,7 +337,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 			name: "Test",
 			region,
 			secretAccessKey: secretKey,
-			serverId,
+			serverId: normalizedServerId,
 			additionalFlags:
 				form.getValues("additionalFlags")?.map((f) => f.value) ?? [],
 		})
@@ -344,7 +449,9 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 							render={({ field }) => {
 								return (
 									<FormItem>
-										<FormLabel>Access Key Id</FormLabel>
+										<FormLabel>
+											Access Key Id{canUseKeyless ? " (Optional)" : ""}
+										</FormLabel>
 										<FormControl>
 											<Input placeholder={"xcas41dasde"} {...field} />
 										</FormControl>
@@ -359,11 +466,23 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 							render={({ field }) => (
 								<FormItem>
 									<div className="space-y-0.5">
-										<FormLabel>Secret Access Key</FormLabel>
+										<FormLabel>
+											Secret Access Key{canUseKeyless ? " (Optional)" : ""}
+										</FormLabel>
 									</div>
 									<FormControl>
 										<Input placeholder={"asd123asdasw"} {...field} />
 									</FormControl>
+									{canUseKeyless && (
+										<FormDescription>
+											Leave both keys empty to authenticate using an IAM role
+											(such as an AWS EC2 instance profile) or environment
+											credentials. Only the organization owner can do this. The
+											credentials must be available on each server running
+											backups with this destination; the Dokploy server needs
+											"Use this server's IAM role" enabled in S3 Destinations.
+										</FormDescription>
+									)}
 									<FormMessage />
 								</FormItem>
 							)}
@@ -403,13 +522,21 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 							name="endpoint"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Endpoint</FormLabel>
+									<FormLabel>
+										Endpoint{selectedProvider === "AWS" ? " (Optional)" : ""}
+									</FormLabel>
 									<FormControl>
 										<Input
 											placeholder={"https://us.bucket.aws/s3"}
 											{...field}
 										/>
 									</FormControl>
+									{selectedProvider === "AWS" && (
+										<FormDescription>
+											Optional for AWS S3. Leave empty to use the default
+											regional AWS endpoint.
+										</FormDescription>
+									)}
 									<FormMessage />
 								</FormItem>
 							)}
@@ -540,29 +667,41 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 
 					<DialogFooter
 						className={cn(
-							isCloud ? "flex-col!" : "flex-row",
+							showServerSelector ? "flex-col!" : "flex-row",
 							"flex w-full  justify-between! gap-4",
 						)}
 					>
-						{isCloud ? (
+						{showServerSelector ? (
 							<div className="flex flex-col gap-4 border p-2 rounded-lg">
 								<span className="text-sm text-muted-foreground">
-									Select a server to test the destination. If you don't have a
-									server choose the default one.
+									{isCloud
+										? "Select a server to test the destination. If you don't have a server choose the default one."
+										: hostEnvAuthEnabled
+											? "Select where to test IAM role / environment authentication."
+											: "Select a remote server to test IAM role / environment authentication."}
 								</span>
 								<FormField
 									control={form.control}
 									name="serverId"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Server (Optional)</FormLabel>
+											<FormLabel>
+												Server{isCloud ? " (Optional)" : ""}
+											</FormLabel>
 											<FormControl>
 												<Select
 													onValueChange={field.onChange}
 													defaultValue={field.value}
+													value={field.value}
 												>
 													<SelectTrigger className="w-full">
-														<SelectValue placeholder="Select a server" />
+														<SelectValue
+															placeholder={
+																isKeyless && hostEnvAuthEnabled
+																	? "Dokploy server"
+																	: "Select a server"
+															}
+														/>
 													</SelectTrigger>
 													<SelectContent>
 														<SelectGroup>
@@ -575,7 +714,14 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 																	{server.name}
 																</SelectItem>
 															))}
-															<SelectItem value={"none"}>None</SelectItem>
+															{isCloud && (
+																<SelectItem value={"none"}>None</SelectItem>
+															)}
+															{!isCloud && hostEnvAuthEnabled && (
+																<SelectItem value={"none"}>
+																	Dokploy server
+																</SelectItem>
+															)}
 														</SelectGroup>
 													</SelectContent>
 												</Select>
