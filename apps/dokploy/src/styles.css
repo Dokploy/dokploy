@@ -140,6 +140,15 @@
 	.dark .swagger-v2 .swagger-ui {
 		filter: invert(1) hue-rotate(180deg);
 	}
+
+	/* Code samples are already dark, so invert them back. */
+	.dark .swagger-v2 .swagger-ui .microlight {
+		filter: invert(1) hue-rotate(180deg);
+	}
+
+	.dark .swagger-v2 .swagger-ui .dialog-ux .backdrop-ux {
+		background: rgba(255, 255, 255, 0.8) !important;
+	}
 }
 
 /* xterm marks pasted text with these classes and gives it no color of its own. */
