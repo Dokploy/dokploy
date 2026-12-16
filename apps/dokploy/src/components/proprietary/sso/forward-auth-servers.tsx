@@ -325,6 +325,7 @@ export const ForwardAuthServers = () => {
 											<span className="text-xs font-medium">HTTPS</span>
 											<div className="flex h-9 items-center">
 												<Switch
+													aria-label="HTTPS"
 													checked={f?.https ?? true}
 													onCheckedChange={(checked) =>
 														patchForm(srv.serverId, {
