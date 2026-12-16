@@ -13,6 +13,10 @@ import { resetPostHog } from "~/components/shared/analytics";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { authClient } from "~/lib/auth-client";
+import {
+	clearPricingSelection,
+	readPricingSelection,
+} from "~/lib/pricing-selection";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { OtherOrganizations } from "./other-organizations";
@@ -111,9 +115,16 @@ export const PlanScreen = () => {
 	const canManageBilling = status?.canManageBilling === true;
 	const isOwner = status?.isOwner === true;
 
-	const [choice, setChoice] = useState<Choice>("cloud");
-	const [isAnnual, setIsAnnual] = useState(false);
-	const [size, setSize] = useState("starter");
+	const [preselected] = useState(readPricingSelection);
+	const [choice, setChoice] = useState<Choice>(preselected?.choice ?? "cloud");
+	const [isAnnual, setIsAnnual] = useState(
+		preselected?.choice === "connect" && preselected.isAnnual,
+	);
+	const [size, setSize] = useState<string>(
+		preselected?.choice === "cloud" ? preselected.size : "starter",
+	);
+	const pickedTier =
+		preselected?.choice === "connect" ? preselected.tier : undefined;
 	const [zone, setZone] = useState<string | null>(null);
 	const [showAllRegions, setShowAllRegions] = useState(false);
 	const [loading, setLoading] = useState<string | null>(null);
@@ -145,7 +156,17 @@ export const PlanScreen = () => {
 	const closest = featured[closestFeaturedIndex()] ?? featured.find(Boolean);
 
 	useEffect(() => {
-		if (!zone && closest) setZone(closest.id);
+		if (zone || !closest) return;
+		// The closest region may not offer the size picked on the pricing page.
+		const offering =
+			preselected?.choice === "cloud" && !closest.plans.includes(size)
+				? (dataCenters?.find(
+						(dc) =>
+							dc.continent === closest.continent && dc.plans.includes(size),
+					) ?? dataCenters?.find((dc) => dc.plans.includes(size)))
+				: undefined;
+		if (offering && !featured.includes(offering)) setShowAllRegions(true);
+		setZone((offering ?? closest).id);
 	}, [closest?.id]);
 
 	const featuredRegions = featured.filter((dc) => dc !== undefined);
@@ -164,6 +185,14 @@ export const PlanScreen = () => {
 			plan: tier,
 			source: "onboarding",
 			interval: isAnnual ? "year" : "month",
+			...(preselected && {
+				preselected: "true",
+				changed: String(
+					preselected.choice !== "connect" ||
+						preselected.tier !== tier ||
+						preselected.isAnnual !== isAnnual,
+				),
+			}),
 		});
 		setLoading(tier);
 		try {
@@ -187,6 +216,13 @@ export const PlanScreen = () => {
 		trackOnboarding("cloud_server_chosen", {
 			plan: selectedSize.id,
 			zone: region.id,
+			...(preselected && {
+				preselected: "true",
+				changed: String(
+					preselected.choice !== "cloud" ||
+						preselected.size !== selectedSize.id,
+				),
+			}),
 		});
 		setLoading("cloud");
 		try {
@@ -205,6 +241,7 @@ export const PlanScreen = () => {
 	};
 
 	const signOut = async () => {
+		clearPricingSelection();
 		await authClient.signOut();
 		resetPostHog();
 		queryClient.clear();
@@ -373,7 +410,11 @@ export const PlanScreen = () => {
 							return (
 								<div
 									key={plan.tier}
-									className="flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-3"
+									className={cn(
+										"flex items-center justify-between gap-3 rounded-lg border border-border px-3.5 py-3",
+										pickedTier === plan.tier &&
+											"border-foreground ring-1 ring-foreground",
+									)}
 								>
 									<div className="flex min-w-0 flex-col gap-0.5">
 										<span className="text-sm font-medium text-foreground">
@@ -391,6 +432,11 @@ export const PlanScreen = () => {
 									</div>
 									<Button
 										size="sm"
+										variant={
+											pickedTier && pickedTier !== plan.tier
+												? "outline"
+												: "default"
+										}
 										isLoading={loading === plan.tier}
 										disabled={loading !== null || !productId}
 										onClick={() => handleConnectCheckout(plan.tier)}

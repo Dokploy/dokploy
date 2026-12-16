@@ -8,21 +8,38 @@ import {
 } from "~/components/dashboard/onboarding/onboarding-lock";
 import { OnboardingWizard } from "~/components/dashboard/onboarding/onboarding-wizard";
 import { isOnboardingScreen } from "~/lib/onboarding";
+import {
+	clearPricingSelection,
+	type PricingSearch,
+	parsePricingSelection,
+	savePricingSelection,
+	validatePricingSearch,
+} from "~/lib/pricing-selection";
 import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/onboarding")({
 	ssr: false,
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { onboarding?: string; signup?: string } => ({
+	): {
+		onboarding?: string;
+		signup?: string;
+		error?: string;
+	} & PricingSearch => ({
 		onboarding:
 			typeof search.onboarding === "string" ? search.onboarding : undefined,
 		signup: typeof search.signup === "string" ? search.signup : undefined,
+		error: typeof search.error === "string" ? search.error : undefined,
+		...validatePricingSearch(search),
 	}),
 	beforeLoad: async ({ context, search }) => {
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (!session) {
-			throw redirect({ to: "/" });
+			// An expired verification link lands here with ?error=; the login page shows it.
+			throw redirect({
+				to: "/",
+				search: search.error ? { error: search.error } : {},
+			});
 		}
 		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
 		if (currentUser?.signInBlock) {
@@ -31,6 +48,8 @@ export const Route = createFileRoute("/onboarding")({
 		const status = await context.trpc.project.onboardingStatus
 			.fetch()
 			.catch(() => null);
+		const selection = parsePricingSelection(search);
+		if (selection && status?.requiresPlan) savePricingSelection(selection);
 		if (
 			!search.onboarding &&
 			!isOnboardingActive() &&
@@ -51,7 +70,7 @@ export const Route = createFileRoute("/onboarding")({
 
 function Onboarding() {
 	const navigate = useNavigate();
-	const { onboarding } = Route.useSearch();
+	const { onboarding, plan } = Route.useSearch();
 	const { data } = api.project.onboardingStatus.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -64,6 +83,19 @@ function Onboarding() {
 	const { mutateAsync: completeOnboarding } =
 		api.project.completeOnboarding.useMutation();
 	const [wizardStep, setWizardStep] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!plan) return;
+		navigate({
+			to: "/onboarding",
+			search: (prev) => ({ ...prev, plan: undefined, interval: undefined }),
+			replace: true,
+		});
+	}, [plan]);
+
+	useEffect(() => {
+		if (data && !data.requiresPlan) clearPricingSelection();
+	}, [data?.requiresPlan]);
 
 	useEffect(() => {
 		if (data && (isOnboardingActive() || data.shouldShowOnboarding)) {

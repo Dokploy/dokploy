@@ -33,6 +33,12 @@ import {
 import { Input } from "~/components/ui/input";
 import { pushToDataLayer } from "~/lib/analytics";
 import { authClient } from "~/lib/auth-client";
+import {
+	parsePricingSelection,
+	savePricingSelection,
+	toPricingQuery,
+	validatePricingSearch,
+} from "~/lib/pricing-selection";
 
 const registerSchema = z
 	.object({
@@ -78,12 +84,13 @@ const registerSchema = z
 type Register = z.infer<typeof registerSchema>;
 
 export const Route = createFileRoute("/register")({
-	beforeLoad: async ({ context }) => {
+	validateSearch: validatePricingSearch,
+	beforeLoad: async ({ context, search }) => {
 		const isCloud = await context.trpc.settings.isCloud.fetch();
 		if (isCloud) {
 			const session = await context.trpc.user.session.fetch().catch(() => null);
 			if (session) {
-				throw redirect({ to: "/projects" });
+				throw redirect({ to: "/onboarding", search });
 			}
 		} else if (await context.trpc.settings.isAdminPresent.fetch()) {
 			throw redirect({ to: "/" });
@@ -99,6 +106,7 @@ export const Route = createFileRoute("/register")({
 
 function Register() {
 	const { isCloud } = Route.useLoaderData();
+	const search = Route.useSearch();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const [isError, setIsError] = useState(false);
@@ -120,12 +128,21 @@ function Register() {
 		form.reset();
 	}, [form, form.reset, form.formState.isSubmitSuccessful]);
 
+	const selection = parsePricingSelection(search);
+	useEffect(() => {
+		if (selection) savePricingSelection(selection);
+	}, [search.plan, search.interval]);
+
 	const onSubmit = async (values: Register) => {
 		const { data, error } = await authClient.signUp.email({
 			email: values.email,
 			password: values.password,
 			name: values.name,
 			lastName: values.lastName,
+			// Carries the plan to a verification link opened on another device.
+			...(selection && {
+				callbackURL: `/onboarding?${toPricingQuery(selection)}`,
+			}),
 		});
 
 		if (error) {

@@ -16,6 +16,7 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
+import { clearPricingSelection } from "~/lib/pricing-selection";
 import { cn, getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ThemeSwitcher } from "./theme-switcher";
@@ -239,6 +240,7 @@ export const Header = () => {
 						<DropdownMenuItem
 							className="h-8"
 							onSelect={async () => {
+								clearPricingSelection();
 								await authClient.signOut();
 								resetPostHog();
 								queryClient.clear();

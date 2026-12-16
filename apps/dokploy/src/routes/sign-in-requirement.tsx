@@ -9,6 +9,7 @@ import {
 } from "~/components/layouts/onboarding-layout";
 import { Button } from "~/components/ui/button";
 import { authClient } from "~/lib/auth-client";
+import { clearPricingSelection } from "~/lib/pricing-selection";
 import {
 	saveReauthContext,
 	withSensitiveVerification,
@@ -154,6 +155,7 @@ function SignInRequirement() {
 	};
 
 	const signOut = async () => {
+		clearPricingSelection();
 		await authClient.signOut();
 		window.location.assign("/");
 	};
