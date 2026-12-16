@@ -188,9 +188,7 @@ export const ContainerMonitoring = ({
 							timestamp: m.timestamp,
 							cpu: m.CPU,
 						}))}
-						series={[
-							{ key: "cpu", label: "CPU", color: "var(--chart-1)" },
-						]}
+						series={[{ key: "cpu", label: "CPU", color: "var(--chart-1)" }]}
 						domain={domain}
 						format={(v) => `${toFixed(v)}%`}
 						max={100}
