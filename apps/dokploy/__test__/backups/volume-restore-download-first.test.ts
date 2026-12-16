@@ -81,3 +81,57 @@ it("recreates the replaced volume with its driver, options and labels", async ()
 		"create arg: [data]",
 	]);
 });
+
+it("empties the recreated volume before extracting the backup", async () => {
+	const command = await restoreVolume(
+		"app-1",
+		"destination",
+		"data",
+		"backup.tar.bin",
+		"",
+		"application",
+	);
+	const shims = [
+		'docker() { echo "docker $*" >&2; if [ "$1 $2" = "volume ls" ]; then echo data; fi; }',
+		"rclone() { :; }",
+		"mkdir() { :; }",
+	].join("\n");
+	const result = spawnSync("bash", ["-c", `${shims}\n${command}`], {
+		encoding: "utf8",
+	});
+
+	const createAt = result.stderr.indexOf("docker volume create");
+	const clearAt = result.stderr.indexOf("find /volume_data -mindepth 1");
+	const extractAt = result.stderr.indexOf("tar -C /volume_data -xvf");
+	expect(result.status).toBe(0);
+	expect(clearAt).toBeGreaterThan(createAt);
+	expect(extractAt).toBeGreaterThan(clearAt);
+});
+
+it("keeps a read-only volume and stops the restore", async () => {
+	const command = await restoreVolume(
+		"app-1",
+		"destination",
+		"data",
+		"backup.tar.bin",
+		"",
+		"application",
+	);
+	const shims = [
+		"docker() {",
+		'	echo "docker $*" >&2',
+		'	case "$1 $2" in',
+		'		"volume ls") echo data ;;',
+		'		"volume inspect") echo bind,ro ;;',
+		"	esac",
+		"}",
+		"rclone() { :; }",
+		"mkdir() { :; }",
+	].join("\n");
+	const result = spawnSync("bash", ["-c", `${shims}\n${command}`], {
+		encoding: "utf8",
+	});
+
+	expect(result.status).not.toBe(0);
+	expect(result.stderr).not.toContain("docker volume rm");
+});

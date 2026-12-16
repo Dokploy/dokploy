@@ -201,7 +201,6 @@ export const volumeBackupsRouter = createTRPCRouter({
 					volumeBackup: ["delete"],
 				});
 			}
-			const result = await removeVolumeBackup(input.volumeBackupId);
 			if (IS_CLOUD) {
 				await removeJob({
 					cronSchedule: vb.cronExpression,
@@ -211,6 +210,7 @@ export const volumeBackupsRouter = createTRPCRouter({
 			} else {
 				removeVolumeBackupJob(input.volumeBackupId);
 			}
+			const result = await removeVolumeBackup(input.volumeBackupId);
 			await audit(ctx, {
 				action: "delete",
 				resourceType: "volumeBackup",

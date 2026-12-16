@@ -582,6 +582,7 @@ export const createDeploymentVolumeBackup = async (
 			.insert(deployments)
 			.values({
 				volumeBackupId: deployment.volumeBackupId,
+				serverId: serverId || undefined,
 				title: deployment.title || "Deployment",
 				status: "running",
 				logPath: logFilePath,

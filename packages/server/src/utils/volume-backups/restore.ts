@@ -56,8 +56,16 @@ export const restoreVolume = async (
 	const baseRestoreCommand = `${fetchBackupCommand}${extractCommand}`;
 
 	// Recreates the volume with its original driver, options and labels,
-	// one argument per line so values with spaces stay intact
+	// one argument per line so values with spaces stay intact.
+	// Read-only volumes are rejected before anything is removed.
 	const replaceVolumeCommand = `
+	VOLUME_MOUNT_OPTS=$(docker volume inspect --format '{{index .Options "o"}}' ${volumeName})
+	case ",$VOLUME_MOUNT_OPTS," in
+		*,ro,*)
+			echo "❌ Volume ${volumeName} is mounted read-only, cannot restore into it"
+			exit 1
+			;;
+	esac
 	VOLUME_CREATE_ARGS=$(docker volume inspect --format '--driver={{.Driver}}{{range $k, $v := .Options}}{{println}}--opt={{$k}}={{$v}}{{end}}{{range $k, $v := .Labels}}{{println}}--label={{$k}}={{$v}}{{end}}' ${volumeName})
 	docker volume rm ${volumeName} --force
 	IFS='
@@ -66,6 +74,15 @@ export const restoreVolume = async (
 	docker volume create $VOLUME_CREATE_ARGS ${volumeName} > /dev/null
 	set +f
 	unset IFS
+	`;
+
+	// A recreated bind or NFS volume still points at its old data,
+	// so empty it first to match the backup exactly
+	const clearVolumeCommand = `
+	docker run --rm \
+		-v ${volumeName}:/volume_data \
+		ubuntu \
+		find /volume_data -mindepth 1 -delete
 	`;
 
 	// Function to check if volume exists and get containers using it
@@ -88,6 +105,7 @@ export const restoreVolume = async (
 			echo "Removing existing volume and proceeding with restore"
 			${fetchBackupCommand}
 			${replaceVolumeCommand}
+			${clearVolumeCommand}
 			${extractCommand}
 		else
 			echo ""

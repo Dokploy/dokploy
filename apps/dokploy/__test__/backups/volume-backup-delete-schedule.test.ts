@@ -87,4 +87,12 @@ describe("deleting a volume backup", () => {
 		expect(mocks.removeVolumeBackup).toHaveBeenCalledWith("vb-1");
 		expect(mocks.removeVolumeBackupJob).toHaveBeenCalledWith("vb-1");
 	});
+
+	it("unregisters the job before deleting the row", async () => {
+		await caller.delete({ volumeBackupId: "vb-1" });
+
+		const [jobRemovedAt] = mocks.removeVolumeBackupJob.mock.invocationCallOrder;
+		const [rowRemovedAt] = mocks.removeVolumeBackup.mock.invocationCallOrder;
+		expect(jobRemovedAt).toBeLessThan(rowRemovedAt ?? 0);
+	});
 });
