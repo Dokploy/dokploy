@@ -43,6 +43,7 @@ export * from "./security";
 export * from "./server";
 export * from "./session";
 export * from "./shared";
+export * from "./shared-env";
 export * from "./ssh-key";
 export * from "./sso";
 export * from "./tag";

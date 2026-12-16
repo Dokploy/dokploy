@@ -1,7 +1,11 @@
 import * as adminService from "@dokploy/server/services/admin";
 import * as applicationService from "@dokploy/server/services/application";
-import { deployApplication } from "@dokploy/server/services/application";
+import {
+	deployApplication,
+	rebuildApplication,
+} from "@dokploy/server/services/application";
 import * as deploymentService from "@dokploy/server/services/deployment";
+import * as sharedEnvService from "@dokploy/server/services/shared-env";
 import * as builders from "@dokploy/server/utils/builders";
 import * as notifications from "@dokploy/server/utils/notifications/build-success";
 import * as execProcess from "@dokploy/server/utils/process/execAsync";
@@ -98,6 +102,16 @@ vi.mock("@dokploy/server/utils/notifications/build-success", () => ({
 vi.mock("@dokploy/server/utils/notifications/build-error", () => ({
 	sendBuildErrorNotifications: vi.fn(),
 }));
+
+vi.mock("@dokploy/server/services/shared-env", async () => {
+	const actual = await vi.importActual<
+		typeof import("@dokploy/server/services/shared-env")
+	>("@dokploy/server/services/shared-env");
+	return {
+		...actual,
+		withSharedEnvs: vi.fn(async (entity) => ({ ...entity, sharedEnvs: [] })),
+	};
+});
 
 vi.mock("@dokploy/server/services/rollbacks", () => ({
 	createRollback: vi.fn(),
@@ -283,5 +297,27 @@ describe("deployApplication - Command Generation Tests", () => {
 		const fullCommand = execCalls[0]?.[0];
 
 		expect(fullCommand).toContain(">> /tmp/test-deployment.log 2>&1");
+	});
+	it.each([
+		["deploy", deployApplication],
+		["rebuild", rebuildApplication],
+	])("%s gives the build and the container one group load", async (_, run) => {
+		vi.mocked(sharedEnvService.withSharedEnvs).mockImplementationOnce(
+			async (entity) => ({ ...entity, sharedEnvs: ["REDIS_URL=redis://v1"] }),
+		);
+		vi.mocked(builders.getBuildCommand).mockResolvedValue("nixpacks build");
+
+		await run({
+			applicationId: "test-app-id",
+			titleLog: "Test",
+			descriptionLog: "",
+		});
+
+		const linked = expect.objectContaining({
+			sharedEnvs: ["REDIS_URL=redis://v1"],
+		});
+		expect(sharedEnvService.withSharedEnvs).toHaveBeenCalledTimes(1);
+		expect(builders.getBuildCommand).toHaveBeenCalledWith(linked);
+		expect(builders.mechanizeDockerContainer).toHaveBeenCalledWith(linked);
 	});
 });

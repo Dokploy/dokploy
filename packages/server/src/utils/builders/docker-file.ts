@@ -81,6 +81,7 @@ export const getDockerCommand = (application: ApplicationNested) => {
 				env,
 				application.environment.project.env,
 				application.environment.env,
+				application.sharedEnvs,
 			);
 		}
 

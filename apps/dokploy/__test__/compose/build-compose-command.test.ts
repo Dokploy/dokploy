@@ -21,6 +21,7 @@ const baseCompose = {
 	mounts: [],
 	domains: [],
 	environment: { project: { env: "" }, env: "" },
+	sharedEnvs: [],
 } as unknown as Parameters<typeof getBuildComposeCommand>[0];
 
 // Regression coverage for #4401: the deploy command runs under `env -i`, which

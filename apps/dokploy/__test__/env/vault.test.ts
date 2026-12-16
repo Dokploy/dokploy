@@ -194,6 +194,42 @@ describe("withResolvedVaultRefs + prepareEnvironmentVariables", () => {
 		expect(prepared).toEqual(["DATABASE_URL=postgres://user:s3cret@db"]);
 	});
 
+	it("resolves vault refs inside linked shared env groups", async () => {
+		findMany.mockResolvedValue([
+			{
+				name: "prod",
+				providerType: "doppler",
+				config: { providerType: "doppler", serviceToken: "dp.st.token" },
+				assignments: assignedEverywhere,
+			},
+		]);
+		mockFetch.mockResolvedValue(jsonResponse({ STRIPE_KEY: "sk_live" }));
+
+		const entity = {
+			env: "PORT=3000",
+			sharedEnvs: ["STRIPE_KEY=${{vault.prod.STRIPE_KEY}}", "LOG_LEVEL=info"],
+			environment: {
+				environmentId: "env-1",
+				env: null,
+				project: { projectId: "proj-1", env: null, organizationId: "org-1" },
+			},
+		};
+
+		const resolved = await withResolvedVaultRefs(entity);
+		expect(resolved.sharedEnvs).toEqual([
+			"STRIPE_KEY=sk_live",
+			"LOG_LEVEL=info",
+		]);
+		expect(
+			prepareEnvironmentVariables(
+				resolved.env,
+				resolved.environment.project.env,
+				resolved.environment.env,
+				resolved.sharedEnvs,
+			),
+		).toEqual(["STRIPE_KEY=sk_live", "LOG_LEVEL=info", "PORT=3000"]);
+	});
+
 	it("resolves buildArgs and buildSecrets when present", async () => {
 		findMany.mockResolvedValue([
 			{

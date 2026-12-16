@@ -94,6 +94,7 @@ const createApplication = (
 		ulimitsSwarm: null,
 		logDriverSwarm: null,
 		serverId: "server-id",
+		sharedEnvs: [],
 		...overrides,
 	}) as unknown as ApplicationNested;
 

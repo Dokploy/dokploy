@@ -181,6 +181,7 @@ describe("getBuildComposeCommand dokploy-network check", () => {
 		mounts: [],
 		domains: [],
 		environment: { project: { env: "" }, env: "" },
+		sharedEnvs: [],
 	} as unknown as Parameters<typeof getBuildComposeCommand>[0];
 
 	it("runs after the deploy command", async () => {

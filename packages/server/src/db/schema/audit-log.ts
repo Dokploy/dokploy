@@ -68,6 +68,7 @@ export type AuditResourceType =
 	| "project"
 	| "service"
 	| "environment"
+	| "sharedEnv"
 	| "deployment"
 	| "user"
 	| "customRole"

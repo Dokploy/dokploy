@@ -5,8 +5,10 @@ export const mechanizePreviewDockerContainer = async (
 	application: ApplicationNested,
 	previewDeploymentId: string,
 ) => {
-	const deployed = await mechanizeDockerContainer(application, (mutate) =>
-		withPreviewDeploymentLock(previewDeploymentId, mutate),
+	// Previews run PR code; keep shared groups out.
+	const deployed = await mechanizeDockerContainer(
+		{ ...application, sharedEnvs: [] },
+		(mutate) => withPreviewDeploymentLock(previewDeploymentId, mutate),
 	);
 	return deployed !== false;
 };

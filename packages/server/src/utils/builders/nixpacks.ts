@@ -15,6 +15,7 @@ export const getNixpacksCommand = (application: ApplicationNested) => {
 		env,
 		application.environment.project.env,
 		application.environment.env,
+		application.sharedEnvs,
 	);
 
 	const args = ["build", buildAppDirectory, "--name", appName];

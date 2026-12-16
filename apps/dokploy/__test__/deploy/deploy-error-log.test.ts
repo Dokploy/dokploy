@@ -62,6 +62,16 @@ vi.mock("@dokploy/server/utils/builders", async () => {
 	};
 });
 
+vi.mock("@dokploy/server/services/shared-env", async () => {
+	const actual = await vi.importActual<
+		typeof import("@dokploy/server/services/shared-env")
+	>("@dokploy/server/services/shared-env");
+	return {
+		...actual,
+		withSharedEnvs: vi.fn(async (entity) => ({ ...entity, sharedEnvs: [] })),
+	};
+});
+
 vi.mock("@dokploy/server/utils/notifications/build-success", () => ({
 	sendBuildSuccessNotifications: vi.fn(),
 }));

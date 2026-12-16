@@ -56,6 +56,7 @@ import { sensitiveActionRouter } from "./routers/sensitive-action";
 import { serverRouter } from "./routers/server";
 import { serverSecurityRouter } from "./routers/server-security";
 import { settingsRouter } from "./routers/settings";
+import { sharedEnvRouter } from "./routers/shared-env";
 import { sshRouter } from "./routers/ssh-key";
 import { stripeRouter } from "./routers/stripe";
 import { swarmRouter } from "./routers/swarm";
@@ -131,6 +132,7 @@ export const appRouter = createTRPCRouter({
 	rollback: rollbackRouter,
 	volumeBackups: volumeBackupsRouter,
 	environment: environmentRouter,
+	sharedEnv: sharedEnvRouter,
 	tag: tagRouter,
 	patch: patchRouter,
 	overview: overviewRouter,

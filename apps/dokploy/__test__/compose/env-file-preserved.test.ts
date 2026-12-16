@@ -22,6 +22,7 @@ const baseCompose = {
 	mounts: [],
 	domains: [],
 	environment: { project: { env: "" }, env: "" },
+	sharedEnvs: [],
 } as unknown as Parameters<typeof getBuildComposeCommand>[0];
 
 describe("getBuildComposeCommand createEnvFile toggle", () => {
@@ -41,5 +42,20 @@ describe("getBuildComposeCommand createEnvFile toggle", () => {
 		});
 
 		expect(command).toContain("base64 -d >");
+	});
+
+	it("writes linked group vars, with service vars winning", async () => {
+		const command = await getBuildComposeCommand({
+			...baseCompose,
+			createEnvFile: true,
+			env: "FOO=bar",
+			sharedEnvs: ["FOO=group\nSHARED=1"],
+		});
+
+		const encoded = /echo "([^"]+)" \| base64 -d >/.exec(command)?.[1] ?? "";
+		const envFile = Buffer.from(encoded, "base64").toString("utf8");
+		expect(envFile).toContain("SHARED=");
+		expect(envFile).toMatch(/FOO="?bar"?/);
+		expect(envFile).not.toContain("group");
 	});
 });

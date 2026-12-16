@@ -4,6 +4,7 @@ import {
 } from "@dokploy/server/db/schema/utils";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
+import { withSharedEnvs } from "@dokploy/server/services/shared-env";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
@@ -48,7 +49,7 @@ export type ApplicationNested = InferResultType<
 		deployments: true;
 		environment: { with: { project: true } };
 	}
->;
+> & { sharedEnvs?: string[] };
 
 const assertSafeBuildFields = (application: ApplicationNested) => {
 	const paths = {
@@ -82,7 +83,9 @@ const assertSafeBuildFields = (application: ApplicationNested) => {
 };
 
 export const getBuildCommand = async (rawApplication: ApplicationNested) => {
-	const application = await withResolvedVaultRefs(rawApplication);
+	const application = await withResolvedVaultRefs(
+		await withSharedEnvs(rawApplication),
+	);
 	let command = "";
 
 	if (application.sourceType !== "docker") {
@@ -127,7 +130,9 @@ export const mechanizeDockerContainer = async (
 		mutate: () => Promise<true>,
 	) => Promise<true | undefined>,
 ) => {
-	const application = await withResolvedVaultRefs(rawApplication);
+	const application = await withResolvedVaultRefs(
+		await withSharedEnvs(rawApplication),
+	);
 	const {
 		appName,
 		env,
@@ -173,6 +178,7 @@ export const mechanizeDockerContainer = async (
 		env,
 		application.environment.project.env,
 		application.environment.env,
+		application.sharedEnvs,
 	);
 
 	const image = await getImageName(application);
