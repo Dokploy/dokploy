@@ -51,6 +51,7 @@ import {
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { validUniqueServerAppName } from "./project";
+import { withSharedEnvs } from "./shared-env";
 export type Application = typeof applications.$inferSelect;
 
 export const createApplication = async (
@@ -185,7 +186,10 @@ export const deployApplication = async ({
 	titleLog: string;
 	descriptionLog: string;
 }) => {
-	const application = await findApplicationById(applicationId);
+	// One load: build, container and rollback match.
+	const application = await withSharedEnvs(
+		await findApplicationById(applicationId),
+	);
 	const serverId = application.buildServerId || application.serverId;
 	const applicationEntity = {
 		...application,
@@ -301,7 +305,10 @@ export const rebuildApplication = async ({
 	titleLog: string;
 	descriptionLog: string;
 }) => {
-	const application = await findApplicationById(applicationId);
+	// One load: build, container and rollback match.
+	const application = await withSharedEnvs(
+		await findApplicationById(applicationId),
+	);
 	const serverId = application.buildServerId || application.serverId;
 	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
 

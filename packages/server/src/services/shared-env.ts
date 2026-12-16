@@ -172,6 +172,21 @@ const findLinkableService = async (
 	return service;
 };
 
+const serviceEnvironmentId = (
+	serviceId: string,
+	serviceType: SharedEnvServiceType,
+) =>
+	serviceType === "application"
+		? db
+				.select({ environmentId: applications.environmentId })
+				.from(applications)
+				.where(eq(applications.applicationId, serviceId))
+		: db
+				.select({ environmentId: compose.environmentId })
+				.from(compose)
+				.where(eq(compose.composeId, serviceId));
+
+// Skip links left by a service move.
 export const findLinkedSharedEnvs = (
 	serviceId: string,
 	serviceType: SharedEnvServiceType,
@@ -184,8 +199,21 @@ export const findLinkedSharedEnvs = (
 		})
 		.from(sharedEnvLink)
 		.innerJoin(sharedEnv, eq(sharedEnvLink.sharedEnvId, sharedEnv.sharedEnvId))
-		.where(eq(linkColumn(serviceType), serviceId))
+		.where(
+			and(
+				eq(linkColumn(serviceType), serviceId),
+				inArray(
+					sharedEnv.environmentId,
+					serviceEnvironmentId(serviceId, serviceType),
+				),
+			),
+		)
 		.orderBy(asc(sharedEnvLink.position));
+
+export const removeSharedEnvLinks = (
+	serviceId: string,
+	serviceType: SharedEnvServiceType,
+) => db.delete(sharedEnvLink).where(eq(linkColumn(serviceType), serviceId));
 
 export const setSharedEnvLinks = async ({
 	serviceId,
@@ -198,29 +226,46 @@ export const setSharedEnvLinks = async ({
 }) => {
 	const service = await findLinkableService(serviceId, serviceType);
 	const ids = [...new Set(sharedEnvIds)];
-
-	if (ids.length > 0) {
-		const groups = await db
-			.select({
-				sharedEnvId: sharedEnv.sharedEnvId,
-				environmentId: sharedEnv.environmentId,
-			})
-			.from(sharedEnv)
-			.where(inArray(sharedEnv.sharedEnvId, ids));
-		const sameEnvironment = groups.every(
-			(group) => group.environmentId === service.environmentId,
-		);
-		if (groups.length !== ids.length || !sameEnvironment) {
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message: "Link only groups from the service environment",
-			});
-		}
-	}
-
 	const serviceColumn =
 		serviceType === "application" ? "applicationId" : "composeId";
+
 	await db.transaction(async (tx) => {
+		// Lock row so concurrent saves don't merge.
+		const [locked] =
+			serviceType === "application"
+				? await tx
+						.select({ environmentId: applications.environmentId })
+						.from(applications)
+						.where(eq(applications.applicationId, serviceId))
+						.for("update")
+				: await tx
+						.select({ environmentId: compose.environmentId })
+						.from(compose)
+						.where(eq(compose.composeId, serviceId))
+						.for("update");
+		if (!locked) {
+			throw new TRPCError({ code: "NOT_FOUND", message: "Service not found" });
+		}
+
+		if (ids.length > 0) {
+			const groups = await tx
+				.select({
+					sharedEnvId: sharedEnv.sharedEnvId,
+					environmentId: sharedEnv.environmentId,
+				})
+				.from(sharedEnv)
+				.where(inArray(sharedEnv.sharedEnvId, ids));
+			const sameEnvironment = groups.every(
+				(group) => group.environmentId === locked.environmentId,
+			);
+			if (groups.length !== ids.length || !sameEnvironment) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "Link only groups from the service environment",
+				});
+			}
+		}
+
 		await tx
 			.delete(sharedEnvLink)
 			.where(eq(linkColumn(serviceType), serviceId));

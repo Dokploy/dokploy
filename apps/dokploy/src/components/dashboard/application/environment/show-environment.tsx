@@ -46,6 +46,7 @@ interface Props {
 }
 
 export const ShowEnvironment = ({ id, type }: Props) => {
+	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canWrite = permissions?.envVars.write ?? false;
 	const queryMap = {
@@ -136,6 +137,12 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			.then(async () => {
 				toast.success("Environments Added");
 				await refetch();
+				if (type === "compose") {
+					await utils.sharedEnv.forService.invalidate({
+						serviceId: id,
+						serviceType: "compose",
+					});
+				}
 			})
 			.catch(() => {
 				toast.error("Error adding environment");

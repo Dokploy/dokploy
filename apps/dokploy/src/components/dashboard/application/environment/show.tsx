@@ -110,6 +110,10 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 				);
 				form.reset(formData);
 				await refetch();
+				await utils.sharedEnv.forService.invalidate({
+					serviceId: applicationId,
+					serviceType: "application",
+				});
 			})
 			.catch(() => {
 				toast.error("Error adding environment");

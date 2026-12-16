@@ -29,6 +29,7 @@ import {
 	removeComposeDirectory,
 	removeDeploymentsByComposeId,
 	removeDomainById,
+	removeSharedEnvLinks,
 	startCompose,
 	stopCompose,
 	updateCompose,
@@ -836,6 +837,8 @@ export const composeRouter = createTRPCRouter({
 					message: "Failed to move compose",
 				});
 			}
+			// Groups belong to the old environment.
+			await removeSharedEnvLinks(input.composeId, "compose");
 
 			await audit(ctx, {
 				action: "update",

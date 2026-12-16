@@ -27,6 +27,7 @@ import {
 	removeDirectoryCode,
 	removePreviewDeployment,
 	removeService,
+	removeSharedEnvLinks,
 	removeTraefikConfig,
 	startService,
 	startServiceRemote,
@@ -1201,6 +1202,8 @@ export const applicationRouter = createTRPCRouter({
 					message: "Failed to move application",
 				});
 			}
+			// Groups belong to the old environment.
+			await removeSharedEnvLinks(input.applicationId, "application");
 			await audit(ctx, {
 				action: "update",
 				resourceType: "application",
