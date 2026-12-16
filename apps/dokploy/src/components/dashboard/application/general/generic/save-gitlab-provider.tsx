@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { GitlabIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
+import { ProviderFormFooter } from "~/components/shared/provider-form-footer";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -45,6 +46,11 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import {
+	useProviderAutoSelect,
+	useUnsavedChangesWarning,
+} from "~/hooks/use-provider-form";
+import { resetFormAfterSave, setAutoSelectedField } from "~/lib/provider-form";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -71,9 +77,10 @@ type GitlabProvider = z.infer<typeof GitlabProviderSchema>;
 
 interface Props {
 	applicationId: string;
+	onDirtyChange?: (isDirty: boolean) => void;
 }
 
-export const SaveGitlabProvider = ({ applicationId }: Props) => {
+export const SaveGitlabProvider = ({ applicationId, onDirtyChange }: Props) => {
 	const { data: gitlabProviders } = api.gitlab.gitlabProviders.useQuery();
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
@@ -156,21 +163,53 @@ export const SaveGitlabProvider = ({ applicationId }: Props) => {
 		}
 	}, [form.reset, data?.applicationId, form]);
 
-	const onSubmit = async (data: GitlabProvider) => {
+	const selectedRepo = repositories?.find(
+		(repo) => repo.url === repository?.gitlabPathNamespace,
+	);
+
+	useProviderAutoSelect({
+		isReady: Boolean(data),
+		resetKey: data?.applicationId,
+		providers: gitlabProviders,
+		getProviderId: (provider) => provider.gitlabId,
+		getCurrentProviderId: () => form.getValues("gitlabId"),
+		onSelectProvider: (nextId) => {
+			setAutoSelectedField(form, "gitlabId", nextId);
+		},
+		branches,
+		isFetchingBranches: status === "pending" && fetchStatus === "fetching",
+		repositoryKey:
+			repository?.owner && repository?.repo && gitlabId
+				? `${gitlabId}:${repository.owner}/${repository.repo}`
+				: "",
+		getCurrentBranch: () => form.getValues("branch"),
+		defaultBranch: selectedRepo?.defaultBranch,
+		onSelectBranch: (nextBranch) => {
+			setAutoSelectedField(form, "branch", nextBranch);
+		},
+	});
+
+	useUnsavedChangesWarning({
+		isDirty: form.formState.isDirty,
+		onDirtyChange,
+	});
+
+	const onSubmit = async (values: GitlabProvider) => {
 		await mutateAsync({
-			gitlabBranch: data.branch,
-			gitlabRepository: data.repository.repo,
-			gitlabOwner: data.repository.owner,
-			gitlabBuildPath: data.buildPath,
-			gitlabId: data.gitlabId,
+			gitlabBranch: values.branch,
+			gitlabRepository: values.repository.repo,
+			gitlabOwner: values.repository.owner,
+			gitlabBuildPath: values.buildPath,
+			gitlabId: values.gitlabId,
 			applicationId,
-			gitlabProjectId: data.repository.id,
-			gitlabPathNamespace: data.repository.gitlabPathNamespace,
-			watchPaths: data.watchPaths || [],
-			enableSubmodules: data.enableSubmodules,
+			gitlabProjectId: values.repository.id,
+			gitlabPathNamespace: values.repository.gitlabPathNamespace,
+			watchPaths: values.watchPaths || [],
+			enableSubmodules: values.enableSubmodules,
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
+				resetFormAfterSave(form, values);
 				await refetch();
 			})
 			.catch(() => {
@@ -199,13 +238,17 @@ export const SaveGitlabProvider = ({ applicationId }: Props) => {
 												return;
 											}
 											field.onChange(value);
-											form.setValue("repository", {
-												owner: "",
-												repo: "",
-												id: null,
-												gitlabPathNamespace: "",
-											});
-											form.setValue("branch", "");
+											form.setValue(
+												"repository",
+												{
+													owner: "",
+													repo: "",
+													id: null,
+													gitlabPathNamespace: "",
+												},
+												{ shouldDirty: true },
+											);
+											form.setValue("branch", "", { shouldDirty: true });
 										}}
 										value={field.value}
 									>
@@ -303,13 +346,19 @@ export const SaveGitlabProvider = ({ applicationId }: Props) => {
 																	value={repo.url}
 																	key={repo.url}
 																	onSelect={() => {
-																		form.setValue("repository", {
-																			owner: repo.owner.username as string,
-																			repo: repo.name,
-																			id: repo.id,
-																			gitlabPathNamespace: repo.url,
+																		form.setValue(
+																			"repository",
+																			{
+																				owner: repo.owner.username as string,
+																				repo: repo.name,
+																				id: repo.id,
+																				gitlabPathNamespace: repo.url,
+																			},
+																			{ shouldDirty: true },
+																		);
+																		form.setValue("branch", "", {
+																			shouldDirty: true,
 																		});
-																		form.setValue("branch", "");
 																	}}
 																>
 																	<span className="flex min-w-0 items-center gap-2">
@@ -400,7 +449,9 @@ export const SaveGitlabProvider = ({ applicationId }: Props) => {
 																value={branch.name}
 																key={branch.commit.id}
 																onSelect={() => {
-																	form.setValue("branch", branch.name);
+																	form.setValue("branch", branch.name, {
+																		shouldDirty: true,
+																	});
 																}}
 															>
 																<span className="truncate">{branch.name}</span>
@@ -536,15 +587,10 @@ export const SaveGitlabProvider = ({ applicationId }: Props) => {
 							)}
 						/>
 					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGitlabProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
-					</div>
+					<ProviderFormFooter
+						isDirty={form.formState.isDirty}
+						isLoading={isSavingGitlabProvider}
+					/>
 				</form>
 			</Form>
 		</div>
