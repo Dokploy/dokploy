@@ -11,6 +11,7 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
+	getBackupErrorMessage,
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
@@ -73,8 +74,7 @@ export const runLibsqlBackup = async (
 			projectName: project.name,
 			databaseType: "libsql",
 			type: "error",
-			// @ts-ignore
-			errorMessage: error?.message || "Error message not provided",
+			errorMessage: getBackupErrorMessage(error),
 			organizationId: project.organizationId,
 			databaseName: backup.database,
 		});

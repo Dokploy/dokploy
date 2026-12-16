@@ -6,8 +6,10 @@ import {
 	findBackupById,
 } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
+import { TRPCError } from "@trpc/server";
 import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
+import { ExecError } from "../process/ExecError";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
 import { runLibsqlBackup } from "./libsql";
@@ -20,7 +22,20 @@ import { runWebServerBackup } from "./web-server";
 
 export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
 	scheduleJob(backupId, schedule, async () => {
-		const backup = await findBackupById(backupId);
+		const backup = await findBackupById(backupId).catch((error) => {
+			// Deleting a service cascades to its backup rows but leaves this
+			// in-memory job behind.
+			if (error instanceof TRPCError && error.code === "NOT_FOUND") {
+				logger.warn(
+					{ backupId },
+					"Backup no longer exists, cancelling its orphaned schedule",
+				);
+				removeScheduleBackup(backupId);
+				return null;
+			}
+			throw error;
+		});
+		if (!backup) return;
 		const { databaseType, postgres, mysql, mongo, mariadb, libsql, compose } =
 			backup;
 		if (backup.backupType === "database") {
@@ -53,6 +68,18 @@ export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
 export const removeScheduleBackup = (backupId: string) => {
 	const currentJob = scheduledJobs[backupId];
 	currentJob?.cancel();
+};
+
+// Local exec puts stderr in error.message, remote exec keeps it apart; the
+// backup script writes the reason a backup failed to stderr.
+export const getBackupErrorMessage = (error: unknown) => {
+	if (!(error instanceof Error) || !error.message) {
+		return "Error message not provided";
+	}
+	const stderr = error instanceof ExecError ? error.stderr?.trim() : "";
+	return stderr && !error.message.includes(stderr)
+		? `${error.message}: ${stderr}`
+		: error.message;
 };
 
 export const getBackupTimestamp = () =>
@@ -244,6 +271,41 @@ const getContainerSearchCommand = (backup: BackupSchedule) => {
 	}
 };
 
+const getSwarmServiceName = (backup: BackupSchedule) => {
+	const { backupType, compose, serviceName } = backup;
+	if (backupType === "database") {
+		return (
+			backup.postgres?.appName ||
+			backup.mysql?.appName ||
+			backup.mariadb?.appName ||
+			backup.mongo?.appName ||
+			backup.libsql?.appName ||
+			null
+		);
+	}
+	if (backupType === "compose" && compose?.composeType === "stack") {
+		return `${compose.appName}_${serviceName}`;
+	}
+	return null;
+};
+
+// Sets $REASON so the failure says why there is no container: a service that
+// is scaled to 0 or was removed keeps its backup schedule.
+const getContainerNotFoundReason = (backup: BackupSchedule) => {
+	const service = getSwarmServiceName(backup);
+	if (!service) {
+		return 'REASON="No running container found for the service";';
+	}
+	return `SERVICE=${quote([service])};
+		if ! REPLICAS=$(docker service inspect --format '{{if .Spec.Mode.Replicated}}{{.Spec.Mode.Replicated.Replicas}}{{end}}' "$SERVICE" 2>/dev/null); then
+			REASON="Service $SERVICE does not exist; delete this backup or recreate the service";
+		elif [ "$REPLICAS" = "0" ]; then
+			REASON="Service $SERVICE is scaled to 0, there is no container to back up";
+		else
+			REASON="Service $SERVICE has no running container";
+		fi;`;
+};
+
 export const generateBackupCommand = (backup: BackupSchedule) => {
 	const { backupType, databaseType } = backup;
 	switch (databaseType) {
@@ -354,7 +416,9 @@ export const getBackupCommand = (
 	CONTAINER_ID=$(${containerSearch});
 
 	if [ -z "$CONTAINER_ID" ]; then
-		echo "[$(date)] ❌ Error: Container not found" >> ${logPath};
+		${getContainerNotFoundReason(backup)}
+		echo "[$(date)] ❌ Error: Container not found. $REASON" >> ${logPath};
+		echo "$REASON" >&2;
 		exit 1;
 	fi;
 
