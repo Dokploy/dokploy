@@ -1,4 +1,10 @@
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
+import {
+	Link,
+	Outlet,
+	useLocation,
+	useNavigate,
+	useSearch,
+} from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -8,7 +14,7 @@ import {
 	PlusIcon,
 	ServerIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
@@ -156,6 +162,15 @@ export const NoInfrastructureAccess = () => (
 
 export const NoServers = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const navigate = useNavigate();
+	const { addServer } = useSearch({ from: "/_app/infrastructure/" });
+	const [isAddOpen, setIsAddOpen] = useState(!!addServer);
+	const handleAddOpenChange = (open: boolean) => {
+		setIsAddOpen(open);
+		if (!open && addServer) {
+			navigate({ to: "/infrastructure", search: {}, replace: true });
+		}
+	};
 	return (
 		<div className="flex flex-1 items-center justify-center p-8">
 			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
@@ -187,12 +202,16 @@ export const NoServers = () => {
 					))}
 				</div>
 				{permissions?.server.create && (
-					<HandleServers>
-						<Button>
+					<>
+						<Button onClick={() => setIsAddOpen(true)}>
 							<PlusIcon className="size-4" />
 							Add Server
 						</Button>
-					</HandleServers>
+						<HandleServers
+							open={isAddOpen}
+							onOpenChange={handleAddOpenChange}
+						/>
+					</>
 				)}
 			</div>
 		</div>

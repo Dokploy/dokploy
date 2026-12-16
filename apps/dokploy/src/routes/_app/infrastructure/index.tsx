@@ -6,6 +6,10 @@ import {
 } from "~/components/dashboard/infrastructure/sections";
 
 export const Route = createFileRoute("/_app/infrastructure/")({
+	validateSearch: (search: Record<string, unknown>): { addServer?: boolean } =>
+		search.addServer === true || search.addServer === "true"
+			? { addServer: true }
+			: {},
 	beforeLoad: async ({ context }) => {
 		const { isCloud, servers } = await loadInfrastructure(
 			context.trpc,

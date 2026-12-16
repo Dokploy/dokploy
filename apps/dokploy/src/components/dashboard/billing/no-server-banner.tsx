@@ -30,7 +30,7 @@ export const NoServerBanner = () => {
 				type="button"
 				className="font-medium text-foreground hover:underline"
 				onClick={() =>
-					navigate({ to: "/onboarding", search: { onboarding: "path" } })
+					navigate({ to: "/infrastructure", search: { addServer: true } })
 				}
 			>
 				Add a server →
