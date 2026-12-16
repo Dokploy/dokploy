@@ -14,6 +14,7 @@ import {
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -42,7 +43,11 @@ export const runLibsqlBackup = async (
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(libsql.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

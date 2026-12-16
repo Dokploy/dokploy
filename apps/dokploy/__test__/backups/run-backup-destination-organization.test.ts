@@ -46,6 +46,9 @@ vi.mock("@dokploy/server/utils/backups/utils", () => ({
 	getBackupFolder: vi.fn(() => ""),
 	getRcloneFlags: vi.fn(() => []),
 	getS3Credentials: vi.fn(() => []),
+	getS3CredentialsOptions: vi.fn(async (serverId?: string | null) => ({
+		serverId,
+	})),
 	getUploadRemote: vi.fn(() => ""),
 	normalizeS3Path: vi.fn(() => ""),
 }));

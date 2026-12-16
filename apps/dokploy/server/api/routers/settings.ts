@@ -91,6 +91,7 @@ import {
 	adminProcedure,
 	createTRPCRouter,
 	enterpriseProcedure,
+	instanceOwnerProcedure,
 	protectedProcedure,
 	publicProcedure,
 	requireSensitiveVerification,
@@ -526,6 +527,30 @@ export const settingsRouter = createTRPCRouter({
 				action: "update",
 				resourceType: "settings",
 				resourceName: "remote-servers-only",
+			});
+			return true;
+		}),
+
+	updateS3EnvAuth: instanceOwnerProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ enabled: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (input.enabled && ctx.user.role !== "owner") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You must be the owner of the active organization",
+				});
+			}
+			await updateWebServerSettings({
+				s3EnvAuthOrganizationId: input.enabled
+					? ctx.session.activeOrganizationId
+					: null,
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "s3-env-auth",
 			});
 			return true;
 		}),

@@ -13,6 +13,7 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
+import { clearPricingSelection } from "~/lib/pricing-selection";
 import { getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ModeToggle } from "../ui/modeToggle";
@@ -152,6 +153,7 @@ export const UserNav = () => {
 				<DropdownMenuItem
 					className="cursor-pointer"
 					onClick={async () => {
+						clearPricingSelection();
 						await authClient.signOut();
 						resetPostHog();
 						queryClient.clear();
