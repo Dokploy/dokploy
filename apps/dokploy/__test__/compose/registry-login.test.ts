@@ -51,8 +51,14 @@ describe("loginOrganizationRegistries (#5565)", () => {
 	it("logs in on the Dokploy host with the password on stdin", async () => {
 		findMany.mockResolvedValue([gitlab] as never);
 
-		await loginOrganizationRegistries("org-1", null, logPath);
+		await loginOrganizationRegistries(
+			"org-1",
+			null,
+			logPath,
+			"docker compose config --images",
+		);
 
+		expect(localExec).not.toHaveBeenCalled();
 		expect(localExecFile).toHaveBeenCalledWith(
 			"docker",
 			[
@@ -79,17 +85,181 @@ describe("loginOrganizationRegistries (#5565)", () => {
 		);
 	});
 
-	it("logs in to the newest registry last so it wins for a shared host", async () => {
-		const older = registry("Old", "ghcr.io", "old", "2026-01-01T00:00:00.000Z");
-		const newer = registry("New", "ghcr.io", "new", "2026-02-01T00:00:00.000Z");
-		findMany.mockResolvedValue([newer, older] as never);
+	const older = {
+		...registry("Old", "ghcr.io", "old"),
+		imagePrefix: "ghcr.io/user-a",
+	};
+	const newer = {
+		...registry("New", "ghcr.io", "new", "2026-02-01T00:00:00.000Z"),
+		imagePrefix: "user-b",
+	};
+	const imagesCommand = "docker compose config --images";
 
-		await loginOrganizationRegistries("org-1", null, logPath);
+	it("uses the matching prefix instead of the newest login on a shared host (#6223)", async () => {
+		findMany.mockResolvedValue([newer, older] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/user-a/private-image:latest\n",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
 
 		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
 			{ input: "old" },
+		]);
+	});
+
+	it("uses an existing registry on the target server without re-saving it (#6227)", async () => {
+		findMany.mockResolvedValue([older, newer] as never);
+		remoteExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/user-b/app@sha256:abc\r\n",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries(
+			"org-1",
+			"server-1",
+			logPath,
+			imagesCommand,
+		);
+
+		expect(remoteExec.mock.calls).toEqual([
+			["server-1", imagesCommand],
+			[
+				"server-1",
+				"docker login 'ghcr.io' --username 'New-user' --password-stdin",
+				undefined,
+				"new",
+			],
+		]);
+		expect(localExecFile).not.toHaveBeenCalled();
+	});
+
+	it("leaves a server's saved login alone when accounts have no matching prefix (#6227)", async () => {
+		findMany.mockResolvedValue([
+			registry("First", "registry.example.com", "first"),
+			registry("Second", "registry.example.com", "second"),
+		] as never);
+		remoteExec.mockResolvedValueOnce({
+			stdout: "registry.example.com/project/api:latest",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries(
+			"org-1",
+			"server-1",
+			logPath,
+			imagesCommand,
+		);
+
+		expect(remoteExec.mock.calls).toEqual([
+			["server-1", imagesCommand],
+			["server-1", expect.stringContaining("Keeping the existing login")],
+		]);
+		expect(localExecFile).not.toHaveBeenCalled();
+	});
+
+	it("skips shared hosts that are absent from the Compose project", async () => {
+		findMany.mockResolvedValue([older, newer] as never);
+		localExec.mockResolvedValueOnce({ stdout: "alpine:latest", stderr: "" });
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+		expect(localExecFile).not.toHaveBeenCalled();
+		expect(localExec.mock.calls).toEqual([[imagesCommand]]);
+	});
+
+	it("preserves shared logins when a custom command has no image list", async () => {
+		findMany.mockResolvedValue([older, newer] as never);
+		await loginOrganizationRegistries("org-1", null, logPath);
+		expect(localExecFile).not.toHaveBeenCalled();
+		expect(localExec).toHaveBeenCalledWith(
+			expect.stringContaining("Keeping the existing login"),
+		);
+	});
+
+	it.each([
+		"ghcr.io/user-a-team/app",
+		"ghcr.io/user-a/app\nghcr.io/user-b/app",
+	])(
+		"preserves the current login when no one account matches %s",
+		async (images) => {
+			findMany.mockResolvedValue([older, newer] as never);
+			localExec.mockResolvedValueOnce({ stdout: images, stderr: "" });
+
+			await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+			expect(localExecFile).not.toHaveBeenCalled();
+			expect(localExec).toHaveBeenLastCalledWith(
+				expect.stringContaining("ghcr.io"),
+			);
+		},
+	);
+
+	it("matches the longest complete namespace and keeps ports distinct", async () => {
+		const host = "registry.example.com:5000";
+		findMany.mockResolvedValue([
+			{ ...older, registryUrl: host, imagePrefix: "team/" },
+			{ ...newer, registryUrl: host, imagePrefix: "team/api" },
+		] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: `${host}/team/api/image:dev\nregistry.example.com:6000/team/web`,
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
 			{ input: "new" },
 		]);
+	});
+
+	it("groups Docker Hub aliases and falls back to the username for a missing prefix", async () => {
+		findMany.mockResolvedValue([
+			registry("One", "", "first"),
+			registry("Two", "docker.io", "second"),
+		] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "one-user/app:latest",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
+			{ input: "first" },
+		]);
+	});
+
+	it("keeps the server login for identical prefixes", async () => {
+		findMany.mockResolvedValue([
+			older,
+			{ ...newer, imagePrefix: "user-a" },
+		] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/user-a/app",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile).not.toHaveBeenCalled();
+		expect(localExec).toHaveBeenLastCalledWith(
+			expect.stringContaining("Keeping the existing login"),
+		);
+	});
+
+	it("does not overwrite shared credentials or log config errors if image discovery fails", async () => {
+		findMany.mockResolvedValue([older, newer, gitlab] as never);
+		localExec.mockRejectedValueOnce(new Error("private env value"));
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
+			{ input: "glpat-secret" },
+		]);
+		expect(localExec).toHaveBeenLastCalledWith(
+			expect.stringContaining("ghcr.io"),
+		);
+		expect(localExec.mock.calls[1]?.[0]).not.toContain("private env value");
 	});
 
 	it("logs in to a Docker Hub registry saved with a blank URL as-is", async () => {

@@ -59,14 +59,101 @@ export async function dockerLogin(
 	}
 }
 
+const registryHost = (url: string) => {
+	const host = url.toLowerCase();
+	return !host || host === "index.docker.io" || host === "registry-1.docker.io"
+		? "docker.io"
+		: host;
+};
+
+function imageRepository(image: string) {
+	const repository = image
+		.trim()
+		.replace(/@.*$/, "")
+		.replace(/:[^/]+$/, "");
+	const slash = repository.indexOf("/");
+	const first = repository.slice(0, slash);
+	if (slash !== -1 && (first === "localhost" || /[.:]/.test(first))) {
+		return { host: registryHost(first), path: repository.slice(slash + 1) };
+	}
+	return {
+		host: "docker.io",
+		path: slash === -1 ? `library/${repository}` : repository,
+	};
+}
+
+function matchRegistry(candidates: Registry[], host: string, path: string) {
+	let best: Registry | undefined;
+	let length = 0;
+	for (const candidate of candidates) {
+		// Like getRegistryTag, accept a namespace or fall back to the username.
+		const prefix = (candidate.imagePrefix?.trim() || candidate.username)
+			.toLowerCase()
+			.replace(/^\/+|\/+$/g, "");
+		const relative = prefix.startsWith(`${host}/`)
+			? prefix.slice(host.length + 1)
+			: prefix;
+		if (!relative || (path !== relative && !path.startsWith(`${relative}/`)))
+			continue;
+		if (relative.length > length) {
+			best = candidate;
+			length = relative.length;
+		} else if (relative.length === length) {
+			best = undefined;
+		}
+	}
+	return best;
+}
+
 export const loginOrganizationRegistries = async (
 	organizationId: string,
 	serverId: string | null,
 	logPath: string,
+	imagesCommand?: string,
 ) => {
 	const registries = await findAllRegistryByOrganizationId(organizationId);
-	registries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+	const byHost = new Map<string, Registry[]>();
 	for (const registry of registries) {
+		const host = registryHost(registry.registryUrl);
+		const group = byHost.get(host) ?? [];
+		group.push(registry);
+		byHost.set(host, group);
+	}
+
+	const run = (command: string) =>
+		serverId ? execAsyncRemote(serverId, command) : execAsync(command);
+	const warn = (message: string) =>
+		run(`echo ${shEscape(`⚠️ ${message}`)} >> ${shEscape(logPath)}`).catch(
+			() => {},
+		);
+
+	// Preserve unique logins, including private base images used only in Dockerfiles.
+	const shared = [...byHost.values()].some((group) => group.length > 1);
+	const images =
+		shared && imagesCommand
+			? await run(imagesCommand)
+					.then(({ stdout }) =>
+						stdout.split(/\r?\n/).filter(Boolean).map(imageRepository),
+					)
+					.catch(() => undefined)
+			: undefined;
+	for (const [host, group] of byHost) {
+		let [registry] = group;
+		if (group.length > 1) {
+			// Docker stores only one login per host. Never guess based on creation order.
+			const paths = images?.filter((image) => image.host === host);
+			if (paths?.length === 0) continue;
+			const matches = new Set(
+				paths?.map(({ path }) => matchRegistry(group, host, path)),
+			);
+			registry = matches.size === 1 ? matches.values().next().value : undefined;
+		}
+		if (!registry) {
+			await warn(
+				`Multiple registries share ${host}. Could not select a single login for the Compose images. Keeping the existing login.`,
+			);
+			continue;
+		}
 		try {
 			await dockerLogin(
 				registry.registryUrl,
@@ -75,11 +162,9 @@ export const loginOrganizationRegistries = async (
 				serverId,
 			);
 		} catch (error) {
-			const warning = `echo ${shEscape(`⚠️ Could not log in to registry ${registry.registryName}: ${(error as Error).message}`)} >> ${shEscape(logPath)}`;
-			await (serverId
-				? execAsyncRemote(serverId, warning)
-				: execAsync(warning)
-			).catch(() => {});
+			await warn(
+				`Could not log in to registry ${registry.registryName}: ${(error as Error).message}`,
+			);
 		}
 	}
 };
