@@ -181,8 +181,10 @@ while true; do
 done
 
 ${exec}
+EXIT_CODE=$?
 
 echo "Execution completed."
+exit $EXIT_CODE
 `;
 
 // A stopped Traefik must stay startable; keeping its container also keeps its image from `image prune --all`.
