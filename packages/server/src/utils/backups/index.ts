@@ -1,15 +1,17 @@
-import { CLEANUP_CRON_JOB, IS_CLOUD } from "@dokploy/server/constants";
+import { IS_CLOUD } from "@dokploy/server/constants";
 import { member } from "@dokploy/server/db/schema";
 import type { BackupSchedule } from "@dokploy/server/services/backup";
 import { findDestinationById } from "@dokploy/server/services/destination";
 import { getAllServers } from "@dokploy/server/services/server";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
 import { eq } from "drizzle-orm";
-import { scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { db } from "../../db/index";
 import { startLogCleanup } from "../access-log/handler";
-import { cleanupAll } from "../docker/utils";
+import {
+	scheduleDockerCleanupJob,
+	WEB_SERVER_DOCKER_CLEANUP_JOB,
+} from "../docker/cleanup-schedule";
 import { sendDockerCleanupNotifications } from "../notifications/docker-cleanup";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import { redactRcloneCredentials } from "./redact";
@@ -27,19 +29,17 @@ export const initCronJobs = async () => {
 
 	if (webServerSettings?.enableDockerCleanup) {
 		try {
-			scheduleJob("docker-cleanup", CLEANUP_CRON_JOB, async () => {
-				console.log(
-					`Docker Cleanup ${new Date().toLocaleString()}]  Running docker cleanup`,
-				);
-
-				await cleanupAll();
-
-				const owner = await db.query.member.findFirst({
-					where: eq(member.role, "owner"),
-				});
-				if (owner) {
-					await sendDockerCleanupNotifications(owner.organizationId);
-				}
+			scheduleDockerCleanupJob({
+				jobName: WEB_SERVER_DOCKER_CLEANUP_JOB,
+				config: webServerSettings.dockerCleanupConfig,
+				onCompleted: async () => {
+					const owner = await db.query.member.findFirst({
+						where: eq(member.role, "owner"),
+					});
+					if (owner) {
+						await sendDockerCleanupNotifications(owner.organizationId);
+					}
+				},
 			});
 		} catch (error) {
 			console.error("[Backup] Docker Cleanup Error", error);
@@ -52,17 +52,15 @@ export const initCronJobs = async () => {
 		const { serverId, enableDockerCleanup, name, organizationId } = server;
 		if (enableDockerCleanup) {
 			try {
-				scheduleJob(serverId, CLEANUP_CRON_JOB, async () => {
-					console.log(
-						`SERVER-BACKUP[${new Date().toLocaleString()}] Running Cleanup ${name}`,
-					);
-
-					await cleanupAll(serverId);
-
-					await sendDockerCleanupNotifications(
-						organizationId,
-						`Docker cleanup for Server ${name} (${serverId})`,
-					);
+				scheduleDockerCleanupJob({
+					jobName: serverId,
+					config: server.dockerCleanupConfig,
+					serverId,
+					onCompleted: () =>
+						sendDockerCleanupNotifications(
+							organizationId,
+							`Docker cleanup for Server ${name} (${serverId})`,
+						),
 				});
 			} catch (error) {
 				console.error(`[Backup] ${error}`);

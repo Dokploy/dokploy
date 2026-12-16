@@ -244,3 +244,45 @@ export const defaultAgentConfig: AgentConfig = {
 	retentionDays: 30,
 	thresholds: { cpu: 0, memory: 0 },
 };
+
+export const dockerCleanupScopes = [
+	"containers",
+	"images",
+	"buildCache",
+	"networks",
+	"volumes",
+] as const;
+
+export type DockerCleanupScope = (typeof dockerCleanupScopes)[number];
+
+// Accepts standard 5-field cron syntax (plus an optional seconds field) without pulling in a parser.
+const cronExpressionSchema = z
+	.string()
+	.trim()
+	.refine(
+		(value) => {
+			const fields = value.split(/\s+/);
+			return (
+				(fields.length === 5 || fields.length === 6) &&
+				fields.every((field) => /^[\d*,/\-A-Za-z?LW#]+$/.test(field))
+			);
+		},
+		{ message: "Invalid cron expression" },
+	);
+
+export const dockerCleanupConfigSchema = z.object({
+	cron: cronExpressionSchema,
+	scope: z
+		.array(z.enum(dockerCleanupScopes))
+		.min(1, "Select at least one resource to clean up"),
+	diskThreshold: z.number().int().min(1).max(99).nullable(),
+});
+
+export type DockerCleanupConfig = z.infer<typeof dockerCleanupConfigSchema>;
+
+// Matches the behaviour of the former fixed daily cleanup, so existing installs keep it.
+export const defaultDockerCleanupConfig: DockerCleanupConfig = {
+	cron: "50 23 * * *",
+	scope: ["containers", "images", "buildCache", "networks"],
+	diskThreshold: null,
+};

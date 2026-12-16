@@ -1,0 +1,2 @@
+ALTER TABLE "server" ADD COLUMN "dockerCleanupConfig" jsonb DEFAULT '{"cron":"50 23 * * *","scope":["containers","images","buildCache","networks"],"diskThreshold":null}'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "webServerSettings" ADD COLUMN "dockerCleanupConfig" jsonb DEFAULT '{"cron":"50 23 * * *","scope":["containers","images","buildCache","networks"],"diskThreshold":null}'::jsonb NOT NULL;

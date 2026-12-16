@@ -20,8 +20,6 @@ export const DOKPLOY_DOCKER_PORT = process.env.DOKPLOY_DOCKER_PORT
 	? Number(process.env.DOKPLOY_DOCKER_PORT)
 	: undefined;
 
-export const CLEANUP_CRON_JOB = "50 23 * * *";
-
 // Body size limits for the OpenAPI catch-all route (pages/api/[...trpc].ts).
 const parseByteSize = (envVar: string, fallback: number): number => {
 	const raw = process.env[envVar];

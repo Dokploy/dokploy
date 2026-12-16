@@ -27,7 +27,10 @@ import { schedules } from "./schedule";
 import {
 	type AgentConfig,
 	agentConfigSchema,
+	type DockerCleanupConfig,
 	defaultAgentConfig,
+	defaultDockerCleanupConfig,
+	dockerCleanupConfigSchema,
 } from "./shared";
 import { sshKeys } from "./ssh-key";
 import { generateAppName } from "./utils";
@@ -48,6 +51,10 @@ export const server = pgTable("server", {
 		.notNull()
 		.$defaultFn(() => generateAppName("server")),
 	enableDockerCleanup: boolean("enableDockerCleanup").notNull().default(false),
+	dockerCleanupConfig: jsonb("dockerCleanupConfig")
+		.$type<DockerCleanupConfig>()
+		.notNull()
+		.default(defaultDockerCleanupConfig),
 	telemetryProviderIds: text("telemetryProviderIds")
 		.array()
 		.notNull()
@@ -105,6 +112,7 @@ export const serverRelations = relations(server, ({ one, many }) => ({
 
 const createSchema = createInsertSchema(server, {
 	serverId: z.string().min(1),
+	dockerCleanupConfig: dockerCleanupConfigSchema,
 	name: z.string().min(1),
 	description: z.string().optional(),
 	serverType: z.enum(["deploy", "build"]).optional(),
