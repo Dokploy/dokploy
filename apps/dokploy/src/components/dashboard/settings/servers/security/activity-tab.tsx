@@ -100,7 +100,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 			</div>
 
 			<div className="space-y-2">
-				<h4 className="v2-label">Active sessions</h4>
+				<h4 className="app-label">Active sessions</h4>
 				<div className="rounded-lg border border-border">
 					<Table>
 						<TableHeader>
@@ -155,7 +155,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 
 			<div className="grid gap-4 lg:grid-cols-2">
 				<div className="space-y-2">
-					<h4 className="v2-label">Recent logins</h4>
+					<h4 className="app-label">Recent logins</h4>
 					<div className="rounded-lg border border-border">
 						<Table>
 							<TableHeader>
@@ -186,7 +186,7 @@ export const ActivityTab = ({ serverId, canEdit }: Props) => {
 
 				<div className="space-y-2">
 					<div className="flex items-center justify-between gap-2">
-						<h4 className="v2-label">
+						<h4 className="app-label">
 							Top failed login sources ({failedWindow})
 						</h4>
 						{failedLogins.length > 0 && (

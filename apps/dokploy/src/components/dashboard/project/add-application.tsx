@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -31,7 +32,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -254,7 +254,7 @@ export const AddApplication = ({
 								</FormItem>
 							)}
 						/>
-						{isError && <p className="v2-error">{error?.message}</p>}
+						{isError && <p className="app-error">{error?.message}</p>}
 					</form>
 					<DialogFooter>
 						<Button isLoading={isPending} form="hook-form" type="submit">

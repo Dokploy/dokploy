@@ -19,6 +19,7 @@ import {
 	useState,
 } from "react";
 import { toast } from "sonner";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
@@ -55,7 +56,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 

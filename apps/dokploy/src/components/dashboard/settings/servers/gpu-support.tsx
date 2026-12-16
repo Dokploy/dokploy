@@ -113,7 +113,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 			) : (
 				<>
 					<div className="grid gap-2.5 rounded-lg border border-border p-4">
-						<span className="v2-label">Prerequisites</span>
+						<span className="app-label">Prerequisites</span>
 						<StatusRow
 							label="NVIDIA Driver"
 							isEnabled={gpuStatus?.driverInstalled}
@@ -156,7 +156,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 						/>
 					</div>
 					<div className="grid gap-2.5 rounded-lg border border-border p-4">
-						<span className="v2-label">Swarm GPU</span>
+						<span className="app-label">Swarm GPU</span>
 						<StatusRow
 							label="Runtime Configuration"
 							isEnabled={gpuStatus?.runtimeConfigured}

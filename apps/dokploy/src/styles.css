@@ -127,26 +127,26 @@
 		@apply min-h-100;
 	}
 
-	.swagger-v2 .swagger-ui {
+	.swagger-page .swagger-ui {
 		font-family: var(--font-sans);
 	}
 
-	.swagger-v2 .swagger-ui .info {
+	.swagger-page .swagger-ui .info {
 		margin: 0 !important;
 		padding-top: 1.5rem !important;
 	}
 
 	/* Swagger UI ships no dark theme; inverting keeps its own contrast and hue-rotate restores the method colors. */
-	.dark .swagger-v2 .swagger-ui {
+	.dark .swagger-page .swagger-ui {
 		filter: invert(1) hue-rotate(180deg);
 	}
 
 	/* Code samples are already dark, so invert them back. */
-	.dark .swagger-v2 .swagger-ui .microlight {
+	.dark .swagger-page .swagger-ui .microlight {
 		filter: invert(1) hue-rotate(180deg);
 	}
 
-	.dark .swagger-v2 .swagger-ui .dialog-ux .backdrop-ux {
+	.dark .swagger-page .swagger-ui .dialog-ux .backdrop-ux {
 		background: rgba(255, 255, 255, 0.8) !important;
 	}
 }
@@ -371,7 +371,7 @@ html.light {
 	--radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@utility v2-label {
+@utility app-label {
 	font-family: var(--font-sans);
 	font-size: 11px;
 	letter-spacing: 0.08em;
@@ -379,7 +379,7 @@ html.light {
 	color: var(--muted-foreground);
 }
 
-@utility v2-error {
+@utility app-error {
 	display: block;
 	position: relative;
 	padding: 0.5rem 0.75rem 0.5rem 2rem;
@@ -405,19 +405,19 @@ html.light {
 	}
 }
 
-@utility v2-pulse {
-	animation: v2-pulse 1.6s ease-in-out infinite;
+@utility app-pulse {
+	animation: app-pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes v2-pulse {
+@keyframes app-pulse {
 	50% {
 		opacity: 0.3;
 	}
 }
 
-/* Reused dashboard components wrap themselves in Card chrome; inside v2 shells the outermost card becomes a flat section. */
+/* Reused dashboard components wrap themselves in Card chrome; inside page shells the outermost card becomes a flat section. */
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
 	margin-inline: 0;
@@ -427,7 +427,7 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is(
 		[data-slot="card-header"],
@@ -438,7 +438,7 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	> div {
 	padding-inline: 0;
@@ -447,7 +447,7 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
 	font-size: 15px;
@@ -457,7 +457,7 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is([data-slot="card-title"], [data-slot="card-header"]):not(
 		[data-slot="card"] [data-slot="card"] *
@@ -467,7 +467,7 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
 	font-size: 13px;
@@ -475,19 +475,19 @@ html
 }
 
 html
-	:is(.v2-flat, aside[aria-label="Service details"])
+	:is(.app-flat, aside[aria-label="Service details"])
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
 	border-top-width: 0;
 	padding-top: 0.75rem;
 }
 
-html .v2-flat [data-slot="card"]:not([data-slot="card"] *) {
+html .app-flat [data-slot="card"]:not([data-slot="card"] *) {
 	padding-block: 0;
 }
 
 html
-	.v2-flat
+	.app-flat
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *) {
 	padding-top: 0;
@@ -495,15 +495,15 @@ html
 }
 
 html
-	.v2-flat
+	.app-flat
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
 	padding-bottom: 1rem;
 }
 
-/* A lone reused card repeats the heading of the v2 tab or page it sits in (see useSoloCard). */
+/* A lone reused card repeats the heading of the tab or page it sits in (see useSoloCard). */
 html
-	[data-v2-solo]
+	[data-solo-card]
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is([data-slot="card-title"], [data-slot="card-description"]):not(
 		[data-slot="card"] [data-slot="card"] *
@@ -512,7 +512,7 @@ html
 }
 
 html
-	[data-v2-solo]
+	[data-solo-card]
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-header"]:not([data-slot="card"] [data-slot="card"] *):not(
 		:has(button, a, input, [role="combobox"])
@@ -521,7 +521,7 @@ html
 }
 
 html
-	[data-v2-solo]
+	[data-solo-card]
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is([data-slot="card-header"], header):not(
 		[data-slot="card"] [data-slot="card"] *
@@ -530,7 +530,7 @@ html
 	justify-content: flex-end;
 }
 
-html [data-v2-solo] [data-slot="card"]:not([data-slot="card"] *) > div {
+html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) > div {
 	padding-top: 0;
 }
 
@@ -540,7 +540,7 @@ html
 		textarea[data-slot="textarea"],
 		[data-slot="select-trigger"],
 		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
-		.v2-field
+		.app-field
 	) {
 	border-color: var(--input);
 	background-color: var(--background);
@@ -559,7 +559,7 @@ html
 		textarea[data-slot="textarea"],
 		[data-slot="select-trigger"],
 		[data-slot="popover-trigger"][data-variant="outline"][data-size="default"],
-		.v2-field
+		.app-field
 	):hover:not(:disabled, :focus-visible, :focus-within) {
 	border-color: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
 }
@@ -575,7 +575,7 @@ html
 		textarea[data-slot="textarea"],
 		[data-slot="select-trigger"]
 	):focus-visible,
-html .v2-field:focus-within {
+html .app-field:focus-within {
 	border-color: var(--muted-foreground);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
@@ -607,19 +607,19 @@ html p[id$="-form-item-message"] {
 }
 
 /* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
-html .v2-stackable {
+html .app-stackable {
 	transition:
 		transform 300ms ease-out,
 		filter 300ms ease-out;
 	transform-origin: left center;
 }
 
-html body[data-drawer-stacked] .v2-stackable {
+html body[data-drawer-stacked] .app-stackable {
 	transform: scale(0.985);
 	filter: brightness(0.55);
 }
 
-html:not(.dark) body[data-drawer-stacked] .v2-stackable {
+html:not(.dark) body[data-drawer-stacked] .app-stackable {
 	filter: brightness(0.94);
 }
 

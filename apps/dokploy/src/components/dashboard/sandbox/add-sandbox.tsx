@@ -342,7 +342,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 							</CollapsibleContent>
 						</Collapsible>
 					</form>
-					{error && <p className="v2-error">{error.message}</p>}
+					{error && <p className="app-error">{error.message}</p>}
 					<DialogFooter>
 						<Button
 							variant="ghost"

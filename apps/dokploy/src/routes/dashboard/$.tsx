@@ -3,7 +3,7 @@ import {
 	type InfraSection,
 	LOCAL_SERVER,
 	SECTION_PATHS,
-} from "~/components/v2/infrastructure/sections";
+} from "~/components/dashboard/infrastructure/sections";
 
 const LEGACY_INFRA_PAGES: Record<string, InfraSection> = {
 	docker: "docker",

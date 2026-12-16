@@ -76,7 +76,7 @@ const SortableHeader = ({
 	<button
 		type="button"
 		className={cn(
-			"v2-label inline-flex items-center gap-1 hover:text-foreground",
+			"app-label inline-flex items-center gap-1 hover:text-foreground",
 			className,
 		)}
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
@@ -335,7 +335,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				)}
 			</div>
 			<div>
-				{isError && <p className="v2-error">{error.message}</p>}
+				{isError && <p className="app-error">{error.message}</p>}
 				<div
 					className={cn(
 						"flex flex-col-reverse lg:flex-row lg:items-start",
@@ -354,7 +354,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 						) : (
 							<>
 								<div className="flex flex-wrap items-center gap-2">
-									<label className="v2-field flex h-9 min-w-52 flex-1 items-center gap-2.5 border px-3">
+									<label className="app-field flex h-9 min-w-52 flex-1 items-center gap-2.5 border px-3">
 										<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 										<input
 											type="search"
@@ -400,7 +400,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 														<TableHead
 															key={header.id}
 															className={cn(
-																"v2-label h-10 px-4 font-normal",
+																"app-label h-10 px-4 font-normal",
 																header.id === "actions" && "text-right",
 															)}
 														>
@@ -495,7 +495,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 										</Select>
 										<button
 											type="button"
-											className="v2-label hover:text-foreground disabled:opacity-40"
+											className="app-label hover:text-foreground disabled:opacity-40"
 											onClick={() => table.previousPage()}
 											disabled={!table.getCanPreviousPage()}
 										>
@@ -506,7 +506,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 										</span>
 										<button
 											type="button"
-											className="v2-label hover:text-foreground disabled:opacity-40"
+											className="app-label hover:text-foreground disabled:opacity-40"
 											onClick={() => table.nextPage()}
 											disabled={!table.getCanNextPage()}
 										>

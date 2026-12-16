@@ -152,7 +152,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 				) : (
 					<div className="flex flex-col gap-4">
 						<div className="flex flex-col gap-2">
-							<span className="v2-label">
+							<span className="app-label">
 								In Docker · {data?.importable.length ?? 0}
 							</span>
 							{data?.importable.length ? (

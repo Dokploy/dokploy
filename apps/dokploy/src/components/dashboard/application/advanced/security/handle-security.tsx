@@ -166,7 +166,7 @@ export const HandleSecurity = ({
 						</div>
 					</form>
 
-					{isError && <p className="v2-error">{error?.message}</p>}
+					{isError && <p className="app-error">{error?.message}</p>}
 
 					<DialogFooter>
 						<Button

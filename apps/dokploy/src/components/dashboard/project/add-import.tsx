@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
 import { Button } from "~/components/ui/button";
@@ -43,7 +44,6 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";

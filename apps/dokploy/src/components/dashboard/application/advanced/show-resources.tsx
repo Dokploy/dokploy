@@ -241,8 +241,8 @@ export const ShowResources = ({ id, type }: Props) => {
 					>
 						<div className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
 							<span />
-							<span className="v2-label">Limit</span>
-							<span className="v2-label">Reservation</span>
+							<span className="app-label">Limit</span>
+							<span className="app-label">Reservation</span>
 							<span className="pt-2 text-sm">Memory</span>
 							<FormField
 								control={form.control}

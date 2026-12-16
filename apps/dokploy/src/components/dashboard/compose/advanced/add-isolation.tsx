@@ -121,7 +121,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 							id="isolated-deployment-form"
 							className="grid w-full gap-4"
 						>
-							{isError && <div className="v2-error">{error?.message}</div>}
+							{isError && <div className="app-error">{error?.message}</div>}
 
 							<div className="flex flex-col lg:flex-col gap-4 w-full">
 								<div>

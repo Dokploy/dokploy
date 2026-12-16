@@ -476,7 +476,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 						</Collapsible>
 					</form>
 
-					{errorMessage && <p className="v2-error">{errorMessage}</p>}
+					{errorMessage && <p className="app-error">{errorMessage}</p>}
 
 					<DialogFooter className="sm:justify-between">
 						<div className="flex items-center gap-2">

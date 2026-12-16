@@ -32,13 +32,13 @@ export const WebServer = () => {
 					<CardContent className="px-3 sm:px-6 space-y-4 py-6 border-t">
 						<div className="grid overflow-hidden rounded-lg border sm:grid-cols-3">
 							<div className="flex flex-col gap-1.5 border-b p-4 sm:border-r sm:border-b-0">
-								<span className="v2-label">Version</span>
+								<span className="app-label">Version</span>
 								<span className="text-sm text-foreground">
 									{dokployVersion ?? "—"}
 								</span>
 							</div>
 							<div className="flex flex-col gap-1.5 border-b p-4 sm:border-r sm:border-b-0">
-								<span className="v2-label">Server IP</span>
+								<span className="app-label">Server IP</span>
 								<span className="flex items-center gap-1.5 text-sm text-foreground">
 									{webServerSettings?.serverIp ?? "—"}
 									{webServerSettings?.serverIp && (
@@ -57,7 +57,7 @@ export const WebServer = () => {
 								</span>
 							</div>
 							<div className="flex flex-col gap-1.5 p-4">
-								<span className="v2-label">Docker cleanup</span>
+								<span className="app-label">Docker cleanup</span>
 								<ToggleDockerCleanup label="Daily" />
 							</div>
 						</div>

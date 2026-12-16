@@ -295,7 +295,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 			</div>
 			<section className="flex flex-col gap-3">
 				<div className="flex flex-wrap items-center gap-2">
-					<h3 className="v2-label mr-2">Build cache</h3>
+					<h3 className="app-label mr-2">Build cache</h3>
 					{!!buildCache?.length && (
 						<div className="w-full max-w-xs">
 							<Input

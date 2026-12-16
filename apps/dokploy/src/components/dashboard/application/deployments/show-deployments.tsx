@@ -416,7 +416,7 @@ export const ShowDeployments = ({
 								<button
 									type="button"
 									onClick={() => setHistoryOpen(!historyOpen)}
-									className="v2-label flex items-center gap-1.5 hover:text-foreground"
+									className="app-label flex items-center gap-1.5 hover:text-foreground"
 								>
 									<ChevronDown
 										className={cn(

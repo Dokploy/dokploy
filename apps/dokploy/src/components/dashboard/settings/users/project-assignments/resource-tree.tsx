@@ -1,11 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ServiceBadge } from "~/components/dashboard/project/service-badge";
+import { ServiceStatus } from "~/components/dashboard/project/service-status";
 import { userName } from "~/components/shared/user-picker";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
-import { ServiceBadge } from "~/components/v2/project/service-badge";
-import { ServiceStatus } from "~/components/v2/project/service-status";
 import { cn, pluralize } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { extractServices, type Services } from "../add-permissions";

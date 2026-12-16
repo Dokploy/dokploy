@@ -204,7 +204,7 @@ export const StackedLogsPanel = ({
 	return (
 		<StackedPanel {...frame}>
 			<div className="flex items-center gap-2">
-				<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
+				<label className="app-field flex h-9 min-w-0 flex-1 items-center gap-2.5 border px-3">
 					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						ref={inputRef}
@@ -307,7 +307,7 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"v2 fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
 				closing
 					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-300 ease-out",

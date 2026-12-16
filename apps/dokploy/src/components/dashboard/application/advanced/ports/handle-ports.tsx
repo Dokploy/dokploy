@@ -258,7 +258,7 @@ export const HandlePorts = ({
 							Ingress unless you need it.
 						</p>
 					)}
-					{isError && <p className="v2-error">{error?.message}</p>}
+					{isError && <p className="app-error">{error?.message}</p>}
 
 					<DialogFooter>
 						<Button

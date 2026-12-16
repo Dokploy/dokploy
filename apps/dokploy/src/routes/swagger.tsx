@@ -64,7 +64,7 @@ function Swagger() {
 				<span className="text-muted-foreground/40">/</span>
 				<span className="text-[13px] font-medium">API reference</span>
 			</header>
-			<div className="swagger-v2 mx-auto max-w-6xl px-2 pb-10">
+			<div className="swagger-page mx-auto max-w-6xl px-2 pb-10">
 				<ClientOnly>
 					<Suspense fallback={null}>
 						<SwaggerUI

@@ -1,6 +1,7 @@
 import { Box, Terminal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ServerConnectionGate } from "~/components/dashboard/infrastructure/server-connection-gate";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
 import {
@@ -10,7 +11,6 @@ import {
 	RowList,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import { ServerConnectionGate } from "~/components/v2/infrastructure/server-connection-gate";
 import { api } from "~/utils/api";
 import { AddSandbox } from "./add-sandbox";
 import { SandboxPanel } from "./sandbox-panel";

@@ -118,7 +118,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			{isPending ? (
 				<ListLoader rows={5} />
 			) : error ? (
-				<p className="v2-error">{error.message}</p>
+				<p className="app-error">{error.message}</p>
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (
@@ -136,7 +136,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 									<button
 										type="button"
 										onClick={() => setNewestFirst((v) => !v)}
-										className="v2-label inline-flex items-center gap-1 hover:text-foreground"
+										className="app-label inline-flex items-center gap-1 hover:text-foreground"
 									>
 										Time
 										{newestFirst ? (

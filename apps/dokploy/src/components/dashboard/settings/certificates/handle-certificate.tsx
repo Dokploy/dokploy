@@ -179,7 +179,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 						{certificateId ? "Edit certificate" : "Add certificate"}
 					</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="v2-error">{error?.message}</div>}
+				{isError && <div className="app-error">{error?.message}</div>}
 
 				<Form {...form}>
 					<form

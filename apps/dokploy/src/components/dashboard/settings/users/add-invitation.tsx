@@ -358,7 +358,7 @@ export const AddInvitation = () => {
 							</div>
 						)}
 
-						{error && <p className="v2-error">{error}</p>}
+						{error && <p className="app-error">{error}</p>}
 
 						<DialogFooter>
 							<Button

@@ -10,7 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as V2RouteRouteImport } from './routes/_v2/route'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as InvitationRouteImport } from './routes/invitation'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OwnershipTransferRouteImport } from './routes/ownership-transfer'
@@ -19,36 +19,36 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
-import { Route as V2DeploymentsRouteImport } from './routes/_v2/deployments'
-import { Route as V2ProjectsRouteImport } from './routes/_v2/projects'
+import { Route as AppDeploymentsRouteImport } from './routes/_app/deployments'
+import { Route as AppProjectsRouteImport } from './routes/_app/projects'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
-import { Route as V2InfrastructureIndexRouteImport } from './routes/_v2/infrastructure/index'
-import { Route as V2InfrastructureServerIdRouteRouteImport } from './routes/_v2/infrastructure/$serverId/route'
-import { Route as V2ProjectProjectIdRouteImport } from './routes/_v2/project/$projectId'
-import { Route as V2SettingsIndexRouteImport } from './routes/_v2/settings/index'
-import { Route as V2SettingsSectionRouteImport } from './routes/_v2/settings/$section'
-import { Route as V2InfrastructureServerIdIndexRouteImport } from './routes/_v2/infrastructure/$serverId/index'
-import { Route as V2InfrastructureServerIdDockerRouteImport } from './routes/_v2/infrastructure/$serverId/docker'
-import { Route as V2InfrastructureServerIdMonitoringRouteImport } from './routes/_v2/infrastructure/$serverId/monitoring'
-import { Route as V2InfrastructureServerIdNetworksRouteImport } from './routes/_v2/infrastructure/$serverId/networks'
-import { Route as V2InfrastructureServerIdRequestsRouteImport } from './routes/_v2/infrastructure/$serverId/requests'
-import { Route as V2InfrastructureServerIdSandboxesRouteImport } from './routes/_v2/infrastructure/$serverId/sandboxes'
-import { Route as V2InfrastructureServerIdSchedulesRouteImport } from './routes/_v2/infrastructure/$serverId/schedules'
-import { Route as V2InfrastructureServerIdSecurityRouteImport } from './routes/_v2/infrastructure/$serverId/security'
-import { Route as V2InfrastructureServerIdTraefikRouteImport } from './routes/_v2/infrastructure/$serverId/traefik'
-import { Route as V2SettingsUsersTabRouteImport } from './routes/_v2/settings/users.$tab'
-import { Route as V2SettingsDnsDnsProviderIdIndexRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/index'
-import { Route as V2SettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/_v2/settings/dns/$dnsProviderId/$zoneId'
+import { Route as AppInfrastructureIndexRouteImport } from './routes/_app/infrastructure/index'
+import { Route as AppInfrastructureServerIdRouteRouteImport } from './routes/_app/infrastructure/$serverId/route'
+import { Route as AppProjectProjectIdRouteImport } from './routes/_app/project/$projectId'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
+import { Route as AppInfrastructureServerIdIndexRouteImport } from './routes/_app/infrastructure/$serverId/index'
+import { Route as AppInfrastructureServerIdDockerRouteImport } from './routes/_app/infrastructure/$serverId/docker'
+import { Route as AppInfrastructureServerIdMonitoringRouteImport } from './routes/_app/infrastructure/$serverId/monitoring'
+import { Route as AppInfrastructureServerIdNetworksRouteImport } from './routes/_app/infrastructure/$serverId/networks'
+import { Route as AppInfrastructureServerIdRequestsRouteImport } from './routes/_app/infrastructure/$serverId/requests'
+import { Route as AppInfrastructureServerIdSandboxesRouteImport } from './routes/_app/infrastructure/$serverId/sandboxes'
+import { Route as AppInfrastructureServerIdSchedulesRouteImport } from './routes/_app/infrastructure/$serverId/schedules'
+import { Route as AppInfrastructureServerIdSecurityRouteImport } from './routes/_app/infrastructure/$serverId/security'
+import { Route as AppInfrastructureServerIdTraefikRouteImport } from './routes/_app/infrastructure/$serverId/traefik'
+import { Route as AppSettingsUsersTabRouteImport } from './routes/_app/settings/users.$tab'
+import { Route as AppSettingsDnsDnsProviderIdIndexRouteImport } from './routes/_app/settings/dns/$dnsProviderId/index'
+import { Route as AppSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/_app/settings/dns/$dnsProviderId/$zoneId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const V2RouteRoute = V2RouteRouteImport.update({
-  id: '/_v2',
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvitationRoute = InvitationRouteImport.update({
@@ -91,15 +91,15 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
-const V2DeploymentsRoute = V2DeploymentsRouteImport.update({
+const AppDeploymentsRoute = AppDeploymentsRouteImport.update({
   id: '/deployments',
   path: '/deployments',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2ProjectsRoute = V2ProjectsRouteImport.update({
+const AppProjectsRoute = AppProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
 const AcceptInvitationAcceptInvitationRoute =
   AcceptInvitationAcceptInvitationRouteImport.update({
@@ -117,102 +117,102 @@ const DashboardHomeRoute = DashboardHomeRouteImport.update({
   path: '/dashboard/home',
   getParentRoute: () => rootRouteImport,
 } as any)
-const V2InfrastructureIndexRoute = V2InfrastructureIndexRouteImport.update({
+const AppInfrastructureIndexRoute = AppInfrastructureIndexRouteImport.update({
   id: '/infrastructure/',
   path: '/infrastructure/',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2InfrastructureServerIdRouteRoute =
-  V2InfrastructureServerIdRouteRouteImport.update({
+const AppInfrastructureServerIdRouteRoute =
+  AppInfrastructureServerIdRouteRouteImport.update({
     id: '/infrastructure/$serverId',
     path: '/infrastructure/$serverId',
-    getParentRoute: () => V2RouteRoute,
+    getParentRoute: () => AppRouteRoute,
   } as any)
-const V2ProjectProjectIdRoute = V2ProjectProjectIdRouteImport.update({
+const AppProjectProjectIdRoute = AppProjectProjectIdRouteImport.update({
   id: '/project/$projectId',
   path: '/project/$projectId',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2SettingsIndexRoute = V2SettingsIndexRouteImport.update({
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2SettingsSectionRoute = V2SettingsSectionRouteImport.update({
+const AppSettingsSectionRoute = AppSettingsSectionRouteImport.update({
   id: '/settings/$section',
   path: '/settings/$section',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2InfrastructureServerIdIndexRoute =
-  V2InfrastructureServerIdIndexRouteImport.update({
+const AppInfrastructureServerIdIndexRoute =
+  AppInfrastructureServerIdIndexRouteImport.update({
     id: '/',
     path: '/',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdDockerRoute =
-  V2InfrastructureServerIdDockerRouteImport.update({
+const AppInfrastructureServerIdDockerRoute =
+  AppInfrastructureServerIdDockerRouteImport.update({
     id: '/docker',
     path: '/docker',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdMonitoringRoute =
-  V2InfrastructureServerIdMonitoringRouteImport.update({
+const AppInfrastructureServerIdMonitoringRoute =
+  AppInfrastructureServerIdMonitoringRouteImport.update({
     id: '/monitoring',
     path: '/monitoring',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdNetworksRoute =
-  V2InfrastructureServerIdNetworksRouteImport.update({
+const AppInfrastructureServerIdNetworksRoute =
+  AppInfrastructureServerIdNetworksRouteImport.update({
     id: '/networks',
     path: '/networks',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdRequestsRoute =
-  V2InfrastructureServerIdRequestsRouteImport.update({
+const AppInfrastructureServerIdRequestsRoute =
+  AppInfrastructureServerIdRequestsRouteImport.update({
     id: '/requests',
     path: '/requests',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdSandboxesRoute =
-  V2InfrastructureServerIdSandboxesRouteImport.update({
+const AppInfrastructureServerIdSandboxesRoute =
+  AppInfrastructureServerIdSandboxesRouteImport.update({
     id: '/sandboxes',
     path: '/sandboxes',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdSchedulesRoute =
-  V2InfrastructureServerIdSchedulesRouteImport.update({
+const AppInfrastructureServerIdSchedulesRoute =
+  AppInfrastructureServerIdSchedulesRouteImport.update({
     id: '/schedules',
     path: '/schedules',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdSecurityRoute =
-  V2InfrastructureServerIdSecurityRouteImport.update({
+const AppInfrastructureServerIdSecurityRoute =
+  AppInfrastructureServerIdSecurityRouteImport.update({
     id: '/security',
     path: '/security',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2InfrastructureServerIdTraefikRoute =
-  V2InfrastructureServerIdTraefikRouteImport.update({
+const AppInfrastructureServerIdTraefikRoute =
+  AppInfrastructureServerIdTraefikRouteImport.update({
     id: '/traefik',
     path: '/traefik',
-    getParentRoute: () => V2InfrastructureServerIdRouteRoute,
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
   } as any)
-const V2SettingsUsersTabRoute = V2SettingsUsersTabRouteImport.update({
+const AppSettingsUsersTabRoute = AppSettingsUsersTabRouteImport.update({
   id: '/settings/users/$tab',
   path: '/settings/users/$tab',
-  getParentRoute: () => V2RouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const V2SettingsDnsDnsProviderIdIndexRoute =
-  V2SettingsDnsDnsProviderIdIndexRouteImport.update({
+const AppSettingsDnsDnsProviderIdIndexRoute =
+  AppSettingsDnsDnsProviderIdIndexRouteImport.update({
     id: '/settings/dns/$dnsProviderId/',
     path: '/settings/dns/$dnsProviderId/',
-    getParentRoute: () => V2RouteRoute,
+    getParentRoute: () => AppRouteRoute,
   } as any)
-const V2SettingsDnsDnsProviderIdZoneIdRoute =
-  V2SettingsDnsDnsProviderIdZoneIdRouteImport.update({
+const AppSettingsDnsDnsProviderIdZoneIdRoute =
+  AppSettingsDnsDnsProviderIdZoneIdRouteImport.update({
     id: '/settings/dns/$dnsProviderId/$zoneId',
     path: '/settings/dns/$dnsProviderId/$zoneId',
-    getParentRoute: () => V2RouteRoute,
+    getParentRoute: () => AppRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -225,28 +225,28 @@ export interface FileRoutesByFullPath {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof V2DeploymentsRoute
-  '/projects': typeof V2ProjectsRoute
+  '/deployments': typeof AppDeploymentsRoute
+  '/projects': typeof AppProjectsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/infrastructure/$serverId': typeof V2InfrastructureServerIdRouteRouteWithChildren
-  '/project/$projectId': typeof V2ProjectProjectIdRoute
-  '/settings/$section': typeof V2SettingsSectionRoute
-  '/infrastructure/': typeof V2InfrastructureIndexRoute
-  '/settings/': typeof V2SettingsIndexRoute
-  '/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
-  '/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
-  '/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
-  '/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
-  '/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
-  '/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
-  '/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
-  '/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
-  '/settings/users/$tab': typeof V2SettingsUsersTabRoute
-  '/infrastructure/$serverId/': typeof V2InfrastructureServerIdIndexRoute
-  '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
-  '/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
+  '/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/project/$projectId': typeof AppProjectProjectIdRoute
+  '/settings/$section': typeof AppSettingsSectionRoute
+  '/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/infrastructure/$serverId/': typeof AppInfrastructureServerIdIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId/': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -258,32 +258,32 @@ export interface FileRoutesByTo {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof V2DeploymentsRoute
-  '/projects': typeof V2ProjectsRoute
+  '/deployments': typeof AppDeploymentsRoute
+  '/projects': typeof AppProjectsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/project/$projectId': typeof V2ProjectProjectIdRoute
-  '/settings/$section': typeof V2SettingsSectionRoute
-  '/infrastructure': typeof V2InfrastructureIndexRoute
-  '/settings': typeof V2SettingsIndexRoute
-  '/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
-  '/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
-  '/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
-  '/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
-  '/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
-  '/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
-  '/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
-  '/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
-  '/settings/users/$tab': typeof V2SettingsUsersTabRoute
-  '/infrastructure/$serverId': typeof V2InfrastructureServerIdIndexRoute
-  '/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
-  '/settings/dns/$dnsProviderId': typeof V2SettingsDnsDnsProviderIdIndexRoute
+  '/project/$projectId': typeof AppProjectProjectIdRoute
+  '/settings/$section': typeof AppSettingsSectionRoute
+  '/infrastructure': typeof AppInfrastructureIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/infrastructure/$serverId': typeof AppInfrastructureServerIdIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_v2': typeof V2RouteRouteWithChildren
+  '/_app': typeof AppRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
@@ -292,28 +292,28 @@ export interface FileRoutesById {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/_v2/deployments': typeof V2DeploymentsRoute
-  '/_v2/projects': typeof V2ProjectsRoute
+  '/_app/deployments': typeof AppDeploymentsRoute
+  '/_app/projects': typeof AppProjectsRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/_v2/infrastructure/$serverId': typeof V2InfrastructureServerIdRouteRouteWithChildren
-  '/_v2/project/$projectId': typeof V2ProjectProjectIdRoute
-  '/_v2/settings/$section': typeof V2SettingsSectionRoute
-  '/_v2/infrastructure/': typeof V2InfrastructureIndexRoute
-  '/_v2/settings/': typeof V2SettingsIndexRoute
-  '/_v2/infrastructure/$serverId/docker': typeof V2InfrastructureServerIdDockerRoute
-  '/_v2/infrastructure/$serverId/monitoring': typeof V2InfrastructureServerIdMonitoringRoute
-  '/_v2/infrastructure/$serverId/networks': typeof V2InfrastructureServerIdNetworksRoute
-  '/_v2/infrastructure/$serverId/requests': typeof V2InfrastructureServerIdRequestsRoute
-  '/_v2/infrastructure/$serverId/sandboxes': typeof V2InfrastructureServerIdSandboxesRoute
-  '/_v2/infrastructure/$serverId/schedules': typeof V2InfrastructureServerIdSchedulesRoute
-  '/_v2/infrastructure/$serverId/security': typeof V2InfrastructureServerIdSecurityRoute
-  '/_v2/infrastructure/$serverId/traefik': typeof V2InfrastructureServerIdTraefikRoute
-  '/_v2/settings/users/$tab': typeof V2SettingsUsersTabRoute
-  '/_v2/infrastructure/$serverId/': typeof V2InfrastructureServerIdIndexRoute
-  '/_v2/settings/dns/$dnsProviderId/$zoneId': typeof V2SettingsDnsDnsProviderIdZoneIdRoute
-  '/_v2/settings/dns/$dnsProviderId/': typeof V2SettingsDnsDnsProviderIdIndexRoute
+  '/_app/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/_app/project/$projectId': typeof AppProjectProjectIdRoute
+  '/_app/settings/$section': typeof AppSettingsSectionRoute
+  '/_app/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/_app/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/_app/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/_app/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/_app/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/_app/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/_app/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/_app/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/_app/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/_app/infrastructure/$serverId/': typeof AppInfrastructureServerIdIndexRoute
+  '/_app/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/_app/settings/dns/$dnsProviderId/': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -384,7 +384,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/_v2'
+    | '/_app'
     | '/invitation'
     | '/onboarding'
     | '/ownership-transfer'
@@ -393,33 +393,33 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/_v2/deployments'
-    | '/_v2/projects'
+    | '/_app/deployments'
+    | '/_app/projects'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
-    | '/_v2/infrastructure/$serverId'
-    | '/_v2/project/$projectId'
-    | '/_v2/settings/$section'
-    | '/_v2/infrastructure/'
-    | '/_v2/settings/'
-    | '/_v2/infrastructure/$serverId/docker'
-    | '/_v2/infrastructure/$serverId/monitoring'
-    | '/_v2/infrastructure/$serverId/networks'
-    | '/_v2/infrastructure/$serverId/requests'
-    | '/_v2/infrastructure/$serverId/sandboxes'
-    | '/_v2/infrastructure/$serverId/schedules'
-    | '/_v2/infrastructure/$serverId/security'
-    | '/_v2/infrastructure/$serverId/traefik'
-    | '/_v2/settings/users/$tab'
-    | '/_v2/infrastructure/$serverId/'
-    | '/_v2/settings/dns/$dnsProviderId/$zoneId'
-    | '/_v2/settings/dns/$dnsProviderId/'
+    | '/_app/infrastructure/$serverId'
+    | '/_app/project/$projectId'
+    | '/_app/settings/$section'
+    | '/_app/infrastructure/'
+    | '/_app/settings/'
+    | '/_app/infrastructure/$serverId/docker'
+    | '/_app/infrastructure/$serverId/monitoring'
+    | '/_app/infrastructure/$serverId/networks'
+    | '/_app/infrastructure/$serverId/requests'
+    | '/_app/infrastructure/$serverId/sandboxes'
+    | '/_app/infrastructure/$serverId/schedules'
+    | '/_app/infrastructure/$serverId/security'
+    | '/_app/infrastructure/$serverId/traefik'
+    | '/_app/settings/users/$tab'
+    | '/_app/infrastructure/$serverId/'
+    | '/_app/settings/dns/$dnsProviderId/$zoneId'
+    | '/_app/settings/dns/$dnsProviderId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  V2RouteRoute: typeof V2RouteRouteWithChildren
+  AppRouteRoute: typeof AppRouteRouteWithChildren
   InvitationRoute: typeof InvitationRoute
   OnboardingRoute: typeof OnboardingRoute
   OwnershipTransferRoute: typeof OwnershipTransferRoute
@@ -442,11 +442,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_v2': {
-      id: '/_v2'
+    '/_app': {
+      id: '/_app'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof V2RouteRouteImport
+      preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invitation': {
@@ -505,19 +505,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_v2/deployments': {
-      id: '/_v2/deployments'
+    '/_app/deployments': {
+      id: '/_app/deployments'
       path: '/deployments'
       fullPath: '/deployments'
-      preLoaderRoute: typeof V2DeploymentsRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppDeploymentsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/projects': {
-      id: '/_v2/projects'
+    '/_app/projects': {
+      id: '/_app/projects'
       path: '/projects'
       fullPath: '/projects'
-      preLoaderRoute: typeof V2ProjectsRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppProjectsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
     '/accept-invitation/$acceptInvitation': {
       id: '/accept-invitation/$acceptInvitation'
@@ -540,197 +540,200 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardHomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_v2/infrastructure/': {
-      id: '/_v2/infrastructure/'
+    '/_app/infrastructure/': {
+      id: '/_app/infrastructure/'
       path: '/infrastructure'
       fullPath: '/infrastructure/'
-      preLoaderRoute: typeof V2InfrastructureIndexRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppInfrastructureIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/infrastructure/$serverId': {
-      id: '/_v2/infrastructure/$serverId'
+    '/_app/infrastructure/$serverId': {
+      id: '/_app/infrastructure/$serverId'
       path: '/infrastructure/$serverId'
       fullPath: '/infrastructure/$serverId'
-      preLoaderRoute: typeof V2InfrastructureServerIdRouteRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdRouteRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/project/$projectId': {
-      id: '/_v2/project/$projectId'
+    '/_app/project/$projectId': {
+      id: '/_app/project/$projectId'
       path: '/project/$projectId'
       fullPath: '/project/$projectId'
-      preLoaderRoute: typeof V2ProjectProjectIdRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppProjectProjectIdRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/settings/': {
-      id: '/_v2/settings/'
+    '/_app/settings/': {
+      id: '/_app/settings/'
       path: '/settings'
       fullPath: '/settings/'
-      preLoaderRoute: typeof V2SettingsIndexRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/settings/$section': {
-      id: '/_v2/settings/$section'
+    '/_app/settings/$section': {
+      id: '/_app/settings/$section'
       path: '/settings/$section'
       fullPath: '/settings/$section'
-      preLoaderRoute: typeof V2SettingsSectionRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppSettingsSectionRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/infrastructure/$serverId/': {
-      id: '/_v2/infrastructure/$serverId/'
+    '/_app/infrastructure/$serverId/': {
+      id: '/_app/infrastructure/$serverId/'
       path: '/'
       fullPath: '/infrastructure/$serverId/'
-      preLoaderRoute: typeof V2InfrastructureServerIdIndexRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdIndexRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/docker': {
-      id: '/_v2/infrastructure/$serverId/docker'
+    '/_app/infrastructure/$serverId/docker': {
+      id: '/_app/infrastructure/$serverId/docker'
       path: '/docker'
       fullPath: '/infrastructure/$serverId/docker'
-      preLoaderRoute: typeof V2InfrastructureServerIdDockerRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdDockerRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/monitoring': {
-      id: '/_v2/infrastructure/$serverId/monitoring'
+    '/_app/infrastructure/$serverId/monitoring': {
+      id: '/_app/infrastructure/$serverId/monitoring'
       path: '/monitoring'
       fullPath: '/infrastructure/$serverId/monitoring'
-      preLoaderRoute: typeof V2InfrastructureServerIdMonitoringRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdMonitoringRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/networks': {
-      id: '/_v2/infrastructure/$serverId/networks'
+    '/_app/infrastructure/$serverId/networks': {
+      id: '/_app/infrastructure/$serverId/networks'
       path: '/networks'
       fullPath: '/infrastructure/$serverId/networks'
-      preLoaderRoute: typeof V2InfrastructureServerIdNetworksRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdNetworksRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/requests': {
-      id: '/_v2/infrastructure/$serverId/requests'
+    '/_app/infrastructure/$serverId/requests': {
+      id: '/_app/infrastructure/$serverId/requests'
       path: '/requests'
       fullPath: '/infrastructure/$serverId/requests'
-      preLoaderRoute: typeof V2InfrastructureServerIdRequestsRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdRequestsRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/sandboxes': {
-      id: '/_v2/infrastructure/$serverId/sandboxes'
+    '/_app/infrastructure/$serverId/sandboxes': {
+      id: '/_app/infrastructure/$serverId/sandboxes'
       path: '/sandboxes'
       fullPath: '/infrastructure/$serverId/sandboxes'
-      preLoaderRoute: typeof V2InfrastructureServerIdSandboxesRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdSandboxesRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/schedules': {
-      id: '/_v2/infrastructure/$serverId/schedules'
+    '/_app/infrastructure/$serverId/schedules': {
+      id: '/_app/infrastructure/$serverId/schedules'
       path: '/schedules'
       fullPath: '/infrastructure/$serverId/schedules'
-      preLoaderRoute: typeof V2InfrastructureServerIdSchedulesRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdSchedulesRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/security': {
-      id: '/_v2/infrastructure/$serverId/security'
+    '/_app/infrastructure/$serverId/security': {
+      id: '/_app/infrastructure/$serverId/security'
       path: '/security'
       fullPath: '/infrastructure/$serverId/security'
-      preLoaderRoute: typeof V2InfrastructureServerIdSecurityRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdSecurityRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/infrastructure/$serverId/traefik': {
-      id: '/_v2/infrastructure/$serverId/traefik'
+    '/_app/infrastructure/$serverId/traefik': {
+      id: '/_app/infrastructure/$serverId/traefik'
       path: '/traefik'
       fullPath: '/infrastructure/$serverId/traefik'
-      preLoaderRoute: typeof V2InfrastructureServerIdTraefikRouteImport
-      parentRoute: typeof V2InfrastructureServerIdRouteRoute
+      preLoaderRoute: typeof AppInfrastructureServerIdTraefikRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/_v2/settings/users/$tab': {
-      id: '/_v2/settings/users/$tab'
+    '/_app/settings/users/$tab': {
+      id: '/_app/settings/users/$tab'
       path: '/settings/users/$tab'
       fullPath: '/settings/users/$tab'
-      preLoaderRoute: typeof V2SettingsUsersTabRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppSettingsUsersTabRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/settings/dns/$dnsProviderId/': {
-      id: '/_v2/settings/dns/$dnsProviderId/'
+    '/_app/settings/dns/$dnsProviderId/': {
+      id: '/_app/settings/dns/$dnsProviderId/'
       path: '/settings/dns/$dnsProviderId'
       fullPath: '/settings/dns/$dnsProviderId/'
-      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdIndexRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppSettingsDnsDnsProviderIdIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_v2/settings/dns/$dnsProviderId/$zoneId': {
-      id: '/_v2/settings/dns/$dnsProviderId/$zoneId'
+    '/_app/settings/dns/$dnsProviderId/$zoneId': {
+      id: '/_app/settings/dns/$dnsProviderId/$zoneId'
       path: '/settings/dns/$dnsProviderId/$zoneId'
       fullPath: '/settings/dns/$dnsProviderId/$zoneId'
-      preLoaderRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRouteImport
-      parentRoute: typeof V2RouteRoute
+      preLoaderRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRouteImport
+      parentRoute: typeof AppRouteRoute
     }
   }
 }
 
-interface V2InfrastructureServerIdRouteRouteChildren {
-  V2InfrastructureServerIdDockerRoute: typeof V2InfrastructureServerIdDockerRoute
-  V2InfrastructureServerIdMonitoringRoute: typeof V2InfrastructureServerIdMonitoringRoute
-  V2InfrastructureServerIdNetworksRoute: typeof V2InfrastructureServerIdNetworksRoute
-  V2InfrastructureServerIdRequestsRoute: typeof V2InfrastructureServerIdRequestsRoute
-  V2InfrastructureServerIdSandboxesRoute: typeof V2InfrastructureServerIdSandboxesRoute
-  V2InfrastructureServerIdSchedulesRoute: typeof V2InfrastructureServerIdSchedulesRoute
-  V2InfrastructureServerIdSecurityRoute: typeof V2InfrastructureServerIdSecurityRoute
-  V2InfrastructureServerIdTraefikRoute: typeof V2InfrastructureServerIdTraefikRoute
-  V2InfrastructureServerIdIndexRoute: typeof V2InfrastructureServerIdIndexRoute
+interface AppInfrastructureServerIdRouteRouteChildren {
+  AppInfrastructureServerIdDockerRoute: typeof AppInfrastructureServerIdDockerRoute
+  AppInfrastructureServerIdMonitoringRoute: typeof AppInfrastructureServerIdMonitoringRoute
+  AppInfrastructureServerIdNetworksRoute: typeof AppInfrastructureServerIdNetworksRoute
+  AppInfrastructureServerIdRequestsRoute: typeof AppInfrastructureServerIdRequestsRoute
+  AppInfrastructureServerIdSandboxesRoute: typeof AppInfrastructureServerIdSandboxesRoute
+  AppInfrastructureServerIdSchedulesRoute: typeof AppInfrastructureServerIdSchedulesRoute
+  AppInfrastructureServerIdSecurityRoute: typeof AppInfrastructureServerIdSecurityRoute
+  AppInfrastructureServerIdTraefikRoute: typeof AppInfrastructureServerIdTraefikRoute
+  AppInfrastructureServerIdIndexRoute: typeof AppInfrastructureServerIdIndexRoute
 }
 
-const V2InfrastructureServerIdRouteRouteChildren: V2InfrastructureServerIdRouteRouteChildren =
+const AppInfrastructureServerIdRouteRouteChildren: AppInfrastructureServerIdRouteRouteChildren =
   {
-    V2InfrastructureServerIdDockerRoute: V2InfrastructureServerIdDockerRoute,
-    V2InfrastructureServerIdMonitoringRoute:
-      V2InfrastructureServerIdMonitoringRoute,
-    V2InfrastructureServerIdNetworksRoute:
-      V2InfrastructureServerIdNetworksRoute,
-    V2InfrastructureServerIdRequestsRoute:
-      V2InfrastructureServerIdRequestsRoute,
-    V2InfrastructureServerIdSandboxesRoute:
-      V2InfrastructureServerIdSandboxesRoute,
-    V2InfrastructureServerIdSchedulesRoute:
-      V2InfrastructureServerIdSchedulesRoute,
-    V2InfrastructureServerIdSecurityRoute:
-      V2InfrastructureServerIdSecurityRoute,
-    V2InfrastructureServerIdTraefikRoute: V2InfrastructureServerIdTraefikRoute,
-    V2InfrastructureServerIdIndexRoute: V2InfrastructureServerIdIndexRoute,
+    AppInfrastructureServerIdDockerRoute: AppInfrastructureServerIdDockerRoute,
+    AppInfrastructureServerIdMonitoringRoute:
+      AppInfrastructureServerIdMonitoringRoute,
+    AppInfrastructureServerIdNetworksRoute:
+      AppInfrastructureServerIdNetworksRoute,
+    AppInfrastructureServerIdRequestsRoute:
+      AppInfrastructureServerIdRequestsRoute,
+    AppInfrastructureServerIdSandboxesRoute:
+      AppInfrastructureServerIdSandboxesRoute,
+    AppInfrastructureServerIdSchedulesRoute:
+      AppInfrastructureServerIdSchedulesRoute,
+    AppInfrastructureServerIdSecurityRoute:
+      AppInfrastructureServerIdSecurityRoute,
+    AppInfrastructureServerIdTraefikRoute:
+      AppInfrastructureServerIdTraefikRoute,
+    AppInfrastructureServerIdIndexRoute: AppInfrastructureServerIdIndexRoute,
   }
 
-const V2InfrastructureServerIdRouteRouteWithChildren =
-  V2InfrastructureServerIdRouteRoute._addFileChildren(
-    V2InfrastructureServerIdRouteRouteChildren,
+const AppInfrastructureServerIdRouteRouteWithChildren =
+  AppInfrastructureServerIdRouteRoute._addFileChildren(
+    AppInfrastructureServerIdRouteRouteChildren,
   )
 
-interface V2RouteRouteChildren {
-  V2DeploymentsRoute: typeof V2DeploymentsRoute
-  V2ProjectsRoute: typeof V2ProjectsRoute
-  V2InfrastructureServerIdRouteRoute: typeof V2InfrastructureServerIdRouteRouteWithChildren
-  V2ProjectProjectIdRoute: typeof V2ProjectProjectIdRoute
-  V2SettingsSectionRoute: typeof V2SettingsSectionRoute
-  V2InfrastructureIndexRoute: typeof V2InfrastructureIndexRoute
-  V2SettingsIndexRoute: typeof V2SettingsIndexRoute
-  V2SettingsUsersTabRoute: typeof V2SettingsUsersTabRoute
-  V2SettingsDnsDnsProviderIdZoneIdRoute: typeof V2SettingsDnsDnsProviderIdZoneIdRoute
-  V2SettingsDnsDnsProviderIdIndexRoute: typeof V2SettingsDnsDnsProviderIdIndexRoute
+interface AppRouteRouteChildren {
+  AppDeploymentsRoute: typeof AppDeploymentsRoute
+  AppProjectsRoute: typeof AppProjectsRoute
+  AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
+  AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
+  AppSettingsSectionRoute: typeof AppSettingsSectionRoute
+  AppInfrastructureIndexRoute: typeof AppInfrastructureIndexRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppSettingsUsersTabRoute: typeof AppSettingsUsersTabRoute
+  AppSettingsDnsDnsProviderIdZoneIdRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  AppSettingsDnsDnsProviderIdIndexRoute: typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 
-const V2RouteRouteChildren: V2RouteRouteChildren = {
-  V2DeploymentsRoute: V2DeploymentsRoute,
-  V2ProjectsRoute: V2ProjectsRoute,
-  V2InfrastructureServerIdRouteRoute:
-    V2InfrastructureServerIdRouteRouteWithChildren,
-  V2ProjectProjectIdRoute: V2ProjectProjectIdRoute,
-  V2SettingsSectionRoute: V2SettingsSectionRoute,
-  V2InfrastructureIndexRoute: V2InfrastructureIndexRoute,
-  V2SettingsIndexRoute: V2SettingsIndexRoute,
-  V2SettingsUsersTabRoute: V2SettingsUsersTabRoute,
-  V2SettingsDnsDnsProviderIdZoneIdRoute: V2SettingsDnsDnsProviderIdZoneIdRoute,
-  V2SettingsDnsDnsProviderIdIndexRoute: V2SettingsDnsDnsProviderIdIndexRoute,
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppDeploymentsRoute: AppDeploymentsRoute,
+  AppProjectsRoute: AppProjectsRoute,
+  AppInfrastructureServerIdRouteRoute:
+    AppInfrastructureServerIdRouteRouteWithChildren,
+  AppProjectProjectIdRoute: AppProjectProjectIdRoute,
+  AppSettingsSectionRoute: AppSettingsSectionRoute,
+  AppInfrastructureIndexRoute: AppInfrastructureIndexRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppSettingsUsersTabRoute: AppSettingsUsersTabRoute,
+  AppSettingsDnsDnsProviderIdZoneIdRoute:
+    AppSettingsDnsDnsProviderIdZoneIdRoute,
+  AppSettingsDnsDnsProviderIdIndexRoute: AppSettingsDnsDnsProviderIdIndexRoute,
 }
 
-const V2RouteRouteWithChildren =
-  V2RouteRoute._addFileChildren(V2RouteRouteChildren)
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  V2RouteRoute: V2RouteRouteWithChildren,
+  AppRouteRoute: AppRouteRouteWithChildren,
   InvitationRoute: InvitationRoute,
   OnboardingRoute: OnboardingRoute,
   OwnershipTransferRoute: OwnershipTransferRoute,

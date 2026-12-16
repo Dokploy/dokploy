@@ -867,7 +867,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 							</CollapsibleContent>
 						</Collapsible>
 
-						{isError && <p className="v2-error">{error?.message}</p>}
+						{isError && <p className="app-error">{error?.message}</p>}
 					</form>
 
 					<DialogFooter>

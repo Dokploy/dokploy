@@ -12,7 +12,7 @@ import { formatExpiresIn, SandboxStatusBadge } from "./sandbox-status-badge";
 
 const Field = ({ label, value }: { label: string; value: ReactNode }) => (
 	<div className="flex min-w-0 flex-col gap-0.5">
-		<span className="v2-label">{label}</span>
+		<span className="app-label">{label}</span>
 		<span className="truncate text-sm">{value}</span>
 	</div>
 );

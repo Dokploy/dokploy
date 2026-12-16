@@ -157,7 +157,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 
 	if (queryError || !data) {
 		return (
-			<p className="v2-error">Couldn't load metrics. {queryError?.message}</p>
+			<p className="app-error">Couldn't load metrics. {queryError?.message}</p>
 		);
 	}
 
@@ -388,7 +388,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 			) : (
 				<>
 					<section className="flex flex-col gap-3">
-						<h3 className="v2-label">System</h3>
+						<h3 className="app-label">System</h3>
 						<div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
 							<MetricChart
 								title="CPU"
@@ -444,7 +444,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 					</section>
 					<section className="flex flex-col gap-3">
 						<div className="flex items-center justify-between gap-3">
-							<h3 className="v2-label">Containers</h3>
+							<h3 className="app-label">Containers</h3>
 							<DockerFilter value={filter} onChange={setFilter} />
 						</div>
 						<div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">

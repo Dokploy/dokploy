@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { LOCAL_SERVER } from "~/components/dashboard/infrastructure/sections";
 import {
 	ServerServicesList,
 	useServerServices,
@@ -73,7 +74,6 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
-import { LOCAL_SERVER } from "~/components/v2/infrastructure/sections";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 

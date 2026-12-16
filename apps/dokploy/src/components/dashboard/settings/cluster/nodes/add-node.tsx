@@ -60,7 +60,7 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 					</a>
 				</p>
 				{error ? (
-					<p className="v2-error">{error.message}</p>
+					<p className="app-error">{error.message}</p>
 				) : isPending ? (
 					<div className="flex justify-center py-6">
 						<Loader2 className="size-5 animate-spin text-muted-foreground" />

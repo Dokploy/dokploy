@@ -286,7 +286,7 @@ export const ShowServers = () => {
 								)}
 
 								{error && (
-									<div className="flex flex-col gap-2 v2-error">
+									<div className="flex flex-col gap-2 app-error">
 										<div className="flex items-center justify-between gap-2">
 											<span className="font-medium">{error.title}</span>
 											<Button

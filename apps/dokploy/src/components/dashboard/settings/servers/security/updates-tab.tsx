@@ -77,7 +77,7 @@ export const UpdatesTab = ({ serverId }: Props) => {
 					</div>
 					<div className="rounded-lg border border-border p-4">
 						<div className="flex items-center justify-between">
-							<h4 className="v2-label">Pending security updates</h4>
+							<h4 className="app-label">Pending security updates</h4>
 							<StatePill variant={pending.length > 0 ? "yellow" : "green"}>
 								{pending.length}
 							</StatePill>
@@ -98,7 +98,7 @@ export const UpdatesTab = ({ serverId }: Props) => {
 					</div>
 					<div className="rounded-lg border border-border p-4">
 						<div className="flex items-center justify-between">
-							<h4 className="v2-label">Reboot required</h4>
+							<h4 className="app-label">Reboot required</h4>
 							<StatePill variant={data.rebootRequired ? "orange" : "green"}>
 								{data.rebootRequired ? "Yes" : "No"}
 							</StatePill>

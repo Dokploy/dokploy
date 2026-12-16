@@ -353,7 +353,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 					</DialogTitle>
 				</DialogHeader>
 				{(isError || testIsError || testByIdIsError) && (
-					<div className="v2-error break-words">
+					<div className="app-error break-words">
 						{testError?.message || testByIdError?.message || error?.message}
 					</div>
 				)}

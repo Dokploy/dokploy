@@ -469,7 +469,7 @@ export const HandleRegistry = ({ registryId }: Props) => {
 					</form>
 				</Form>
 
-				{errorMessage && <p className="v2-error">{errorMessage}</p>}
+				{errorMessage && <p className="app-error">{errorMessage}</p>}
 
 				<DialogFooter className="sm:justify-between">
 					<Button

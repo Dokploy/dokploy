@@ -160,7 +160,7 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>{sshKeyId ? "Edit SSH key" : "Add SSH key"}</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="v2-error">{error?.message}</div>}
+				{isError && <div className="app-error">{error?.message}</div>}
 
 				<Form {...form}>
 					<form

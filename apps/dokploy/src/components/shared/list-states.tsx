@@ -107,7 +107,7 @@ export function ListLoader({ rows = 4 }: { rows?: number }) {
 	);
 }
 
-export const LIST_TH = "v2-label border-b px-[18px] py-3 font-normal";
+export const LIST_TH = "app-label border-b px-[18px] py-3 font-normal";
 export const LIST_TD = "border-b border-accent px-[18px] py-3 align-middle";
 export const LIST_ROW =
 	"transition-colors hover:bg-muted [&:last-child>td]:border-b-0";

@@ -210,7 +210,7 @@ export const UpdateVolume = ({
 				<DialogHeader>
 					<DialogTitle>Edit mount</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="v2-error">{error?.message}</div>}
+				{isError && <div className="app-error">{error?.message}</div>}
 
 				<Form {...form}>
 					<form

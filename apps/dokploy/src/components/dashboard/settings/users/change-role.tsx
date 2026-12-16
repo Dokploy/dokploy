@@ -149,7 +149,7 @@ export const ChangeRole = ({
 								</FormItem>
 							)}
 						/>
-						{isError && <p className="v2-error">{error?.message}</p>}
+						{isError && <p className="app-error">{error?.message}</p>}
 					</form>
 				</Form>
 

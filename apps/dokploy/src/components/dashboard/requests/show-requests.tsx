@@ -104,7 +104,7 @@ export const ShowRequests = () => {
 
 	if (activeError) {
 		return (
-			<p className="v2-error">
+			<p className="app-error">
 				Couldn't read the Traefik configuration. {activeError.message}
 			</p>
 		);

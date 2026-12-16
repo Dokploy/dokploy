@@ -82,7 +82,7 @@ export const ShowProjectAssignments = () => {
 			) : (
 				<>
 					<div className="flex flex-col gap-2 lg:flex-row">
-						<label className="v2-field flex h-9 min-w-0 flex-1 items-center gap-2 border px-2.5 text-sm">
+						<label className="app-field flex h-9 min-w-0 flex-1 items-center gap-2 border px-2.5 text-sm">
 							<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 							<input
 								type="search"

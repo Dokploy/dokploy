@@ -11,6 +11,7 @@ import {
 	SettingsIcon,
 } from "lucide-react";
 import React from "react";
+import { SETTINGS_SECTION_META } from "~/components/dashboard/settings/section-meta";
 import {
 	extractServices,
 	type Services,
@@ -31,7 +32,6 @@ import {
 	CommandList,
 	CommandSeparator,
 } from "~/components/ui/command";
-import { SETTINGS_SECTION_META } from "~/components/v2/settings/section-meta";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";

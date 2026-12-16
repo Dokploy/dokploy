@@ -1122,7 +1122,7 @@ const CustomRolesContent = () => {
 												title="Delete role"
 												description={
 													role.memberCount > 0 ? (
-														<span className="block v2-error">
+														<span className="block app-error">
 															{role.memberCount} member
 															{role.memberCount !== 1 ? "s are" : " is"}{" "}
 															assigned to this role. Reassign them before
@@ -1157,7 +1157,7 @@ const CustomRolesContent = () => {
 	);
 };
 
-const ROLE_TH = "v2-label border-b border-border px-[18px] py-3 font-normal";
+const ROLE_TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 
 function MembersBadge({
 	roleName,

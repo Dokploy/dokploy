@@ -54,7 +54,7 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 		<div className="flex flex-col gap-4">
 			<DnsBreadcrumb providerName={provider?.name} />
 			{isError ? (
-				<p className="v2-error">{error.message}</p>
+				<p className="app-error">{error.message}</p>
 			) : isPending ? (
 				<ListLoader rows={4} />
 			) : data?.length === 0 ? (

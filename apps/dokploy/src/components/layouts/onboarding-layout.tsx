@@ -107,7 +107,7 @@ export const OnboardingLayout = ({
 };
 
 export const AuthError = ({ children }: { children: React.ReactNode }) => (
-	<div className="v2-error">{children}</div>
+	<div className="app-error">{children}</div>
 );
 
 export const AuthDivider = () => (

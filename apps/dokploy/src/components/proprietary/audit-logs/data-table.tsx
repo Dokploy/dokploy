@@ -172,7 +172,7 @@ export function DataTable({
 	return (
 		<div className="flex w-full flex-col gap-3">
 			<div className="flex items-center gap-2 flex-wrap">
-				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
+				<label className="app-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
 					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						type="search"
@@ -182,7 +182,7 @@ export function DataTable({
 						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<label className="v2-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
+				<label className="app-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
 					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
 					<input
 						type="search"
@@ -335,7 +335,7 @@ export function DataTable({
 									{headerGroup.headers.map((header) => (
 										<th
 											key={header.id}
-											className="v2-label whitespace-nowrap border-border border-b px-4 py-2.5 font-normal"
+											className="app-label whitespace-nowrap border-border border-b px-4 py-2.5 font-normal"
 										>
 											{header.isPlaceholder
 												? null

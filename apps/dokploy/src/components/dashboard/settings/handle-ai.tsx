@@ -199,7 +199,9 @@ export const HandleAi = ({ aiId }: Props) => {
 					</DialogTitle>
 				</DialogHeader>
 				<Form {...form}>
-					{modelsError && <div className="v2-error">{modelsError.message}</div>}
+					{modelsError && (
+						<div className="app-error">{modelsError.message}</div>
+					)}
 					<form
 						id="hook-form-ai"
 						onSubmit={form.handleSubmit(onSubmit)}

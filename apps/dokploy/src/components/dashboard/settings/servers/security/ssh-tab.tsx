@@ -182,7 +182,7 @@ export const SshTab = ({ serverId, canEdit }: Props) => {
 			</fieldset>
 
 			<div className="space-y-2">
-				<h4 className="v2-label">Authorized keys for {data.username}</h4>
+				<h4 className="app-label">Authorized keys for {data.username}</h4>
 				<div className="rounded-lg border border-border">
 					<Table>
 						<TableHeader>

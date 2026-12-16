@@ -1,0 +1,62 @@
+import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
+import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
+import { Header } from "~/components/layouts/header";
+import { useHubSpotChat } from "~/components/shared/analytics";
+import { api } from "~/utils/api";
+
+export const Route = createFileRoute("/_app")({
+	ssr: false,
+	beforeLoad: async ({ context, location }) => {
+		const session = await context.trpc.user.session.fetch().catch(() => null);
+		if (!session) {
+			// An expired verification link lands here with ?error=; the login page shows it.
+			const { error } = location.search as { error?: unknown };
+			throw redirect({
+				to: "/",
+				search: typeof error === "string" ? { error } : {},
+			});
+		}
+		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		if (currentUser?.signInBlock) {
+			throw redirect({ to: "/sign-in-requirement" });
+		}
+		const onboarding = await context.trpc.project.onboardingStatus
+			.fetch()
+			.catch(() => null);
+		if (onboarding?.shouldShowOnboarding || onboarding?.requiresPlan) {
+			throw redirect({ to: "/onboarding" });
+		}
+	},
+	loader: async ({ context: { trpc } }) => {
+		await Promise.allSettled([
+			trpc.user.get.ensureData(),
+			trpc.user.getPermissions.ensureData(),
+			trpc.settings.isCloud.ensureData(),
+			trpc.organization.active.ensureData(),
+			trpc.organization.all.ensureData(),
+		]);
+	},
+	component: AppLayout,
+});
+
+function AppLayout() {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
+	const { data: currentPlan } = api.stripe.getCurrentPlan.useQuery(undefined, {
+		enabled: isCloud === true,
+		refetchOnWindowFocus: false,
+	});
+	useHubSpotChat(isCloud === true && currentPlan === "startup");
+
+	return (
+		<div className="flex min-h-screen flex-col bg-background text-foreground">
+			<Header />
+			{isCloud === true && <NoServerBanner />}
+			<main className="flex min-w-0 flex-1 flex-col">
+				<Outlet />
+			</main>
+			{haveRootAccess === true && <ImpersonationBar />}
+		</div>
+	);
+}

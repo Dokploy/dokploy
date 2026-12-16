@@ -28,4 +28,4 @@ export const AdvancedSection = ({
 );
 
 export const FormError = ({ message }: { message?: string }) =>
-	message ? <p className="v2-error">{message}</p> : null;
+	message ? <p className="app-error">{message}</p> : null;

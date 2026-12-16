@@ -137,7 +137,7 @@ export const UpdateServer = ({
 				<div className="flex flex-col gap-4 px-5 pb-5">
 					<div className="divide-y divide-border rounded-lg border border-border bg-card">
 						<div className="flex items-center justify-between gap-3 px-3.5 py-3">
-							<span className="v2-label">Current</span>
+							<span className="app-label">Current</span>
 							<span className="flex items-center gap-2 text-sm font-medium">
 								{dokployVersion ?? "—"}
 								{(releaseTag === "canary" || releaseTag === "feature") && (
@@ -148,7 +148,7 @@ export const UpdateServer = ({
 							</span>
 						</div>
 						<div className="flex items-center justify-between gap-3 px-3.5 py-3">
-							<span className="v2-label">Latest</span>
+							<span className="app-label">Latest</span>
 							{isPending ? (
 								<span className="flex items-center gap-2 text-sm text-muted-foreground">
 									<Loader2 className="size-3.5 animate-spin" />

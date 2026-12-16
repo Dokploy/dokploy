@@ -490,7 +490,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					</form>
 				</Form>
 
-				{isError && <p className="v2-error">{extractErrorMessage(error)}</p>}
+				{isError && <p className="app-error">{extractErrorMessage(error)}</p>}
 
 				<DialogFooter className="sm:justify-between">
 					<Button

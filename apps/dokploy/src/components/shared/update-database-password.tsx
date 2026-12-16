@@ -109,7 +109,7 @@ export const UpdateDatabasePassword = ({
 					Updates the running container and Dokploy. The service must be
 					running.
 				</p>
-				{error && <div className="v2-error">{error}</div>}
+				{error && <div className="app-error">{error}</div>}
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}

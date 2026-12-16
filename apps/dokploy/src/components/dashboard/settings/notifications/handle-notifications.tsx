@@ -1595,7 +1595,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						)}
 
 						<div className="flex flex-col gap-2">
-							<span className="v2-label">Events</span>
+							<span className="app-label">Events</span>
 							<div className="divide-y divide-border rounded-lg border border-border">
 								{NOTIFICATION_EVENTS.filter(
 									(event) =>
@@ -1620,7 +1620,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					</form>
 
 					{mutation?.isError && (
-						<p className="v2-error">{mutation.error?.message}</p>
+						<p className="app-error">{mutation.error?.message}</p>
 					)}
 
 					<DialogFooter className="gap-2">

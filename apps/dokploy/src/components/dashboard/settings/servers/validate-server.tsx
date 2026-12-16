@@ -51,7 +51,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 					Checking the server
 				</div>
 			) : isError ? (
-				<p className="v2-error">{error.message}</p>
+				<p className="app-error">{error.message}</p>
 			) : (
 				<div className="grid gap-2.5 rounded-lg border border-border p-4">
 					<StatusRow

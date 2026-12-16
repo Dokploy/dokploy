@@ -254,7 +254,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 			)}
 
 			{health?.error && (
-				<p className="v2-error">Couldn't read server health: {health.error}</p>
+				<p className="app-error">Couldn't read server health: {health.error}</p>
 			)}
 
 			{stats && !health?.error && (
@@ -295,7 +295,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 				(health.dockerNetworks.usage.length > 0 ||
 					health.dockerNetworks.usageError) && (
 					<section className="flex flex-col gap-2">
-						<h4 className="v2-label">Network IP usage</h4>
+						<h4 className="app-label">Network IP usage</h4>
 						{health.dockerNetworks.usageError ? (
 							<p className="text-sm text-destructive">
 								{health.dockerNetworks.usageError}
@@ -338,7 +338,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 
 			{health && !health.error && (
 				<section className="flex flex-col gap-2">
-					<h4 className="v2-label">Daemon errors</h4>
+					<h4 className="app-label">Daemon errors</h4>
 					<CodeEditor
 						value={daemonErrorsText}
 						language="shell"

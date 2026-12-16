@@ -426,7 +426,7 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 						</button>
 					))}
 				</nav>
-				{isError && <p className="v2-error">{error?.message}</p>}
+				{isError && <p className="app-error">{error?.message}</p>}
 
 				<Form {...form}>
 					<form

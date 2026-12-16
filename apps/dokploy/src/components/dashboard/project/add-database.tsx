@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import {
 	LibsqlIcon,
 	MariadbIcon,
@@ -47,7 +48,6 @@ import {
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
-import { CreateMenuItemContent } from "~/components/v2/project/create-menu-item";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -714,7 +714,7 @@ export const AddDatabase = ({
 						</Collapsible>
 
 						{activeMutation[type].isError && (
-							<p className="v2-error">{activeMutation[type].error?.message}</p>
+							<p className="app-error">{activeMutation[type].error?.message}</p>
 						)}
 					</form>
 
