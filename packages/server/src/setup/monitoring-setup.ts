@@ -131,6 +131,16 @@ const pullAgentImage = async (
 	}
 };
 
+// In development the panel runs on the host machine, which agents on Docker
+// Desktop (local or a test server container) can't reach through the public IP.
+const withDevUrl = (config: AgentConfig): AgentConfig =>
+	process.env.NODE_ENV === "development"
+		? {
+				...config,
+				url: `http://host.docker.internal:${process.env.PORT ?? 3000}/api/agent/metrics`,
+			}
+		: config;
+
 export const setupMonitoring = async (serverId: string) => {
 	const server = await findServerById(serverId);
 	const docker = await getRemoteDocker(serverId);
@@ -138,7 +148,10 @@ export const setupMonitoring = async (serverId: string) => {
 	await pullAgentImage(docker, () =>
 		pullRemoteImage(getAgentImage(), serverId),
 	);
-	await deployAgentService(docker, getAgentServiceSpec(server.agentConfig));
+	await deployAgentService(
+		docker,
+		getAgentServiceSpec(withDevUrl(server.agentConfig)),
+	);
 };
 
 export const setupWebMonitoring = async () => {
@@ -149,7 +162,10 @@ export const setupWebMonitoring = async () => {
 	const docker = await getRemoteDocker();
 
 	await pullAgentImage(docker, () => pullImage(getAgentImage()));
-	await deployAgentService(docker, getAgentServiceSpec(settings.agentConfig));
+	await deployAgentService(
+		docker,
+		getAgentServiceSpec(withDevUrl(settings.agentConfig)),
+	);
 };
 
 const generateToken = () => {

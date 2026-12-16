@@ -25,7 +25,7 @@ const Schema = z.object({
 	description: z.string().max(200).optional(),
 	serverType: z.enum(["deploy", "build"]).default("deploy"),
 	enableDockerCleanup: z.boolean().default(true),
-	runSetup: z.boolean().default(false),
+	runSetup: z.boolean().default(true),
 });
 
 type Schema = z.infer<typeof Schema>;
@@ -85,7 +85,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 			description: "",
 			serverType: "deploy",
 			enableDockerCleanup: true,
-			runSetup: false,
+			runSetup: true,
 		},
 		resolver: zodResolver(Schema),
 	});

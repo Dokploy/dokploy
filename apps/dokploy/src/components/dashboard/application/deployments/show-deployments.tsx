@@ -181,7 +181,7 @@ export const ShowDeployments = ({
 			<div
 				key={deployment.deploymentId}
 				className={cn(
-					"flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-muted",
+					"relative flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-muted",
 					highlighted && "border-muted-foreground/30 bg-card",
 					removingDeploymentIds.has(deployment.deploymentId) && "opacity-50",
 				)}
@@ -191,8 +191,7 @@ export const ShowDeployments = ({
 					<button
 						type="button"
 						onClick={() => setActiveLog(deployment)}
-						className="truncate text-left text-sm font-medium hover:underline"
-						title={title}
+						className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:rounded-lg"
 					>
 						{title}
 					</button>
@@ -220,7 +219,7 @@ export const ShowDeployments = ({
 						<Button
 							variant="ghost"
 							size="icon"
-							className="size-8 shrink-0 text-muted-foreground"
+							className="relative size-8 shrink-0 text-muted-foreground"
 							aria-label="Deployment actions"
 						>
 							<MoreHorizontal className="size-4" />

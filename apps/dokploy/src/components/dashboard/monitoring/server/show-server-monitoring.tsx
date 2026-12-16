@@ -54,6 +54,10 @@ const RANGE_MS: Record<Range, number> = {
 	"30d": 30 * 24 * 60 * 60 * 1000,
 };
 
+// The agent sends its first report ~5s after starting, then once per interval
+// (60s by default), so poll fast until that first report lands.
+const AWAITING_FIRST_REPORT_MS = 5_000;
+
 const DOCKER_TOP = 5;
 const OTHER_KEY = "__other";
 
@@ -126,12 +130,21 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 		error: queryError,
 	} = api.server.getAgentMetrics.useQuery(
 		{ serverId, range },
-		{ refetchInterval: 60_000 },
+		{
+			refetchInterval: (query) =>
+				query.state.data?.enabled && query.state.data.points.length === 0
+					? AWAITING_FIRST_REPORT_MS
+					: 60_000,
+		},
 	);
 	const { data: latest, isLoading: isLoadingLatest } =
 		api.server.getAgentLatestContainers.useQuery(
 			{ serverId },
-			{ refetchInterval: 60_000, enabled: !!data?.enabled },
+			{
+				refetchInterval: (query) =>
+					query.state.data?.timestamp ? 60_000 : AWAITING_FIRST_REPORT_MS,
+				enabled: !!data?.enabled,
+			},
 		);
 
 	if (isLoading || isLoadingLatest) {

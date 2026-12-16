@@ -85,7 +85,16 @@ export const TerminalModal = ({
 
 				<div className="flex flex-col gap-4 h-[552px]">
 					<Suspense>
-						<Terminal id="terminal" key={terminalKey} serverId={serverId} />
+						<Terminal
+							id="terminal"
+							key={terminalKey}
+							serverId={serverId}
+							title={
+								isLocalServer
+									? "Dokploy server — ssh"
+									: `${data?.username ?? "root"}@${data?.ipAddress ?? serverId} — ssh`
+							}
+						/>
 					</Suspense>
 				</div>
 			</DialogContent>
