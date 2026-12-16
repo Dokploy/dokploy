@@ -7,7 +7,7 @@
  * need to use are documented accordingly near the end.
  */
 
-import { IS_CLOUD } from "@dokploy/server/constants";
+import { IS_CLOUD, IS_DEMO } from "@dokploy/server/constants";
 // import { getServerAuthSession } from "@/server/auth";
 import { db } from "@dokploy/server/db";
 import { hasValidLicense, isInstanceOwner } from "@dokploy/server/index";
@@ -39,8 +39,14 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
+import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import {
+	hideServerDetails,
+	isHiddenInDemo,
+	maskToken,
+} from "./utils/demo-privacy";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -199,6 +205,35 @@ const auditedProcedure = t.procedure.use(
 	},
 );
 
+const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
+
+const readOnlyDemoProcedure = auditedProcedure.use(
+	async ({ path, type, getRawInput, next }) => {
+		if (!IS_DEMO) return next();
+		if (type !== "query" && !DEMO_ALLOWED_MUTATIONS.has(path)) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: DEMO_READ_ONLY_MESSAGE,
+			});
+		}
+		if (isHiddenInDemo(path, await getRawInput())) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: DEMO_HIDDEN_MESSAGE,
+			});
+		}
+		const result = await next();
+		if (!result.ok) {
+			result.error.message = await hideServerDetails(result.error.message);
+			return result;
+		}
+		return {
+			...result,
+			data: await hideServerDetails(maskToken(path, result.data)),
+		};
+	},
+);
+
 const ROUTERS_WITHOUT_PLAN = ["stripe.", "cloudServer.", "sensitiveAction."];
 
 const PATHS_WITHOUT_PLAN = new Set([
@@ -243,7 +278,7 @@ const PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED = new Set([
 	"organization.setDefault",
 ]);
 
-const signInRequirementProcedure = auditedProcedure.use(
+const signInRequirementProcedure = readOnlyDemoProcedure.use(
 	({ ctx, path, next }) => {
 		const block = ctx.session?.signInBlock;
 		if (
@@ -280,14 +315,7 @@ const planProcedure = signInRequirementProcedure.use(
 	},
 );
 
-/**
- * Public (unauthenticated) procedure
- *
- * This is the base piece you use to build new queries and mutations on your tRPC API. It does not
- * guarantee that a user querying is authorized, but you can still access user session data if they
- * are logged in.
- */
-export const publicProcedure = auditedProcedure;
+export const publicProcedure = readOnlyDemoProcedure;
 
 /**
  * Protected (authenticated) procedure

@@ -15,6 +15,7 @@ import {
 	getUserByToken,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	isDisposableEmail,
 	isInstanceOwner,
 	removeUserById,
@@ -461,7 +462,13 @@ export const userRouter = createTRPCRouter({
 					eq(member.organizationId, ctx.session.activeOrganizationId),
 				),
 			)
-			.where(isOwner ? undefined : eq(session.userId, ctx.user.id))
+			.where(
+				IS_DEMO
+					? eq(session.id, ctx.session.id)
+					: isOwner
+						? undefined
+						: eq(session.userId, ctx.user.id),
+			)
 			.orderBy(desc(session.createdAt));
 
 		return sessions.map((s) => ({

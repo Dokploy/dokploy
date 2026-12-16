@@ -100,6 +100,7 @@ import {
 	useSidebar,
 } from "~/components/ui/sidebar";
 import { authClient } from "~/lib/auth-client";
+import { installDemoToastGuard } from "~/lib/demo-notice";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { NoServerBanner } from "../dashboard/billing/no-server-banner";
@@ -108,6 +109,7 @@ import { DialogAction } from "../shared/dialog-action";
 import { Logo } from "../shared/logo";
 import { Button } from "../ui/button";
 import { TimeBadge } from "../ui/time-badge";
+import { DemoBanner } from "./demo-banner";
 import { UpdateServerButton } from "./update-server";
 import { UserNav } from "./user-nav";
 
@@ -976,6 +978,11 @@ export default function Page({ children }: Props) {
 
 	const includesProjects = pathname?.includes("/dashboard/project");
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: demo } = api.settings.demo.useQuery();
+
+	useEffect(() => {
+		if (demo) installDemoToastGuard();
+	}, [demo]);
 
 	const {
 		home: filteredHome,
@@ -1253,6 +1260,7 @@ export default function Page({ children }: Props) {
 				<SidebarRail />
 			</Sidebar>
 			<SidebarInset>
+				{demo && <DemoBanner />}
 				{isCloud === true && <NoServerBanner />}
 				{!includesProjects && (
 					<header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
