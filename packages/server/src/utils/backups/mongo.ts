@@ -14,6 +14,7 @@ import {
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -38,7 +39,11 @@ export const runMongoBackup = async (mongo: Mongo, backup: BackupSchedule) => {
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(mongo.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
