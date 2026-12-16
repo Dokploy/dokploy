@@ -109,6 +109,9 @@ export const pipeBetweenServers = async ({
 	});
 	from.stdout.on("error", () => {});
 	from.stdout.pipe(to.stdin);
+	// pipe() pauses the source when the target closes. If the source has already
+	// exited, nothing resumes it, so its output is never read and exit never resolves.
+	to.stdin.once("close", () => from.stdout.resume());
 
 	const targetExit = to.exit.then((code) => {
 		if (code !== 0) from.close();
