@@ -203,7 +203,7 @@ function SignInRequirement() {
 										: "Register a passkey"}
 								</Button>
 							) : !status.hasPasskey || status.twoFactorEnabled ? (
-								<p className="text-xs text-amber-500">
+								<p className="text-xs text-yellow-600 dark:text-yellow-500">
 									{status.hasPasskey
 										? "Lost your passkey? Sign in again with your password and authenticator code to register a new one."
 										: "Sign in again with your password and authenticator code to register a passkey."}
@@ -227,7 +227,7 @@ function SignInRequirement() {
 				</div>
 			) : (
 				<div className="flex flex-col gap-2">
-					<p className="text-xs text-amber-500">
+					<p className="text-xs text-yellow-600 dark:text-yellow-500">
 						Another organization you belong to requires passkey sign-in. Sign in
 						with your passkey to set up two-factor authentication.
 					</p>

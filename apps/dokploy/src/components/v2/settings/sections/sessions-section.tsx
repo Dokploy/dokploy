@@ -289,7 +289,7 @@ function SessionRow({
 						<Button
 							variant="ghost"
 							size="xs"
-							className="text-muted-foreground hover:text-red-500"
+							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>
 							Revoke

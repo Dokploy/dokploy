@@ -38,7 +38,7 @@ export const DrawerLogs = ({
 				<VirtualLogList
 					logs={filteredLogs}
 					noTimestamp
-					className="h-[720px] bg-[#fafafa] dark:bg-[#050506]"
+					className="h-[720px] bg-card"
 				>
 					<div className="flex justify-center items-center h-full text-muted-foreground">
 						<Loader2 className="h-6 w-6 animate-spin" />

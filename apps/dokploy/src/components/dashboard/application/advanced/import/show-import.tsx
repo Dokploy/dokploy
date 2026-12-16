@@ -180,9 +180,7 @@ export const ShowImport = ({ composeId }: Props) => {
 							<Dialog open={showModal} onOpenChange={setShowModal}>
 								<DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col">
 									<DialogHeader>
-										<DialogTitle className="text-2xl font-bold">
-											Template Information
-										</DialogTitle>
+										<DialogTitle>Template Information</DialogTitle>
 										<DialogDescription className="space-y-2">
 											<p>Review the template information before importing</p>
 											<AlertBlock type="warning">

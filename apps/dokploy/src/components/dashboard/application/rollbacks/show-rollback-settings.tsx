@@ -164,7 +164,7 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 											</SelectContent>
 										</Select>
 										{!registries || registries.length === 0 ? (
-											<p className="text-xs text-amber-500">
+											<p className="text-xs text-yellow-600 dark:text-yellow-500">
 												No registries yet.{" "}
 												<Link
 													to="/settings/$section"

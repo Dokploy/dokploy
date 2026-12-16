@@ -1005,7 +1005,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						variant="ghost"
 						size="icon-sm"
 						type="button"
-						className="mt-1.5 text-muted-foreground hover:text-red-500"
+						className="mt-1.5 text-muted-foreground hover:text-destructive"
 						aria-label="Remove address"
 						onClick={() => remove(index)}
 					>
@@ -1483,7 +1483,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 								variant="ghost"
 								size="icon-sm"
 								type="button"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove header"
 								onClick={() => removeHeader(index)}
 							>

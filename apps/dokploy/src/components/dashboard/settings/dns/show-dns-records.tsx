@@ -270,7 +270,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+												className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 												isLoading={deletingId === record.id}
 											>
 												<Trash2 className="size-4" />

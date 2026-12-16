@@ -248,7 +248,7 @@ const ContainerRow = ({
 									Stop
 								</DropdownMenuItem>
 								<DropdownMenuItem
-									className="text-red-500 focus:text-red-500"
+									className="text-destructive focus:text-destructive"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("kill", killMutation)}
 								>

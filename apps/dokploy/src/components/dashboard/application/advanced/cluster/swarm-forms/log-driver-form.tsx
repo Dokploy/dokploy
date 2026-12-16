@@ -239,7 +239,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove option"
 								onClick={() => remove(index)}
 							>

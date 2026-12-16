@@ -277,7 +277,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 								)}
 							/>
 						</div>
-						<p className="text-xs text-amber-500">
+						<p className="text-xs text-yellow-600 dark:text-yellow-500">
 							Saved to the Traefik directory. An invalid certificate can break
 							Traefik and take your domains offline.
 						</p>

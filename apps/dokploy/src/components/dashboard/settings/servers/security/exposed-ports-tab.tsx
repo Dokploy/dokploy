@@ -77,8 +77,8 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 			</div>
 
 			{risky.length > 0 && (
-				<p className="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs text-muted-foreground">
-					<span className="font-medium text-red-500">
+				<p className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2 text-xs text-muted-foreground">
+					<span className="font-medium text-destructive">
 						{risky.length} sensitive{" "}
 						{risky.length === 1 ? "port is" : "ports are"} public.
 					</span>{" "}

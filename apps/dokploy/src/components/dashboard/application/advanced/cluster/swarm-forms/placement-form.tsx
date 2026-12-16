@@ -230,7 +230,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove constraint"
 								onClick={() => removeConstraint(index)}
 							>
@@ -265,7 +265,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove preference"
 								onClick={() => removePreference(index)}
 							>
@@ -326,7 +326,7 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove platform"
 								onClick={() => removePlatform(index)}
 							>

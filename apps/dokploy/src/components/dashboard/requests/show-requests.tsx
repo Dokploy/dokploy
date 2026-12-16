@@ -128,7 +128,7 @@ export const ShowRequests = () => {
 	return (
 		<div className="flex w-full flex-col gap-4">
 			{shouldShowWarning && (
-				<p className="text-xs text-amber-500">
+				<p className="text-xs text-yellow-600 dark:text-yellow-500">
 					No requests yet. Reload Traefik with the Traefik button above to start
 					collecting them.
 				</p>

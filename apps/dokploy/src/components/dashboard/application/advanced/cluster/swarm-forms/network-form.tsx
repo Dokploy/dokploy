@@ -218,7 +218,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 									type="button"
 									variant="ghost"
 									size="icon-sm"
-									className="mt-7 text-muted-foreground hover:text-red-500"
+									className="mt-7 text-muted-foreground hover:text-destructive"
 									aria-label="Remove network"
 									onClick={() => remove(index)}
 								>
@@ -283,7 +283,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 												type="button"
 												variant="ghost"
 												size="icon-sm"
-												className="text-muted-foreground hover:text-red-500"
+												className="text-muted-foreground hover:text-destructive"
 												aria-label="Remove option"
 												onClick={() => {
 													const entries =

@@ -334,7 +334,7 @@ export const DockerLogsId: React.FC<Props> = ({
 						size="icon-sm"
 						className={cn(
 							"text-muted-foreground",
-							isPaused && "text-amber-500",
+							isPaused && "text-yellow-600 dark:text-yellow-500",
 						)}
 						onClick={handlePauseResume}
 						aria-label={isPaused ? "Resume logs" : "Pause logs"}
@@ -376,7 +376,7 @@ export const DockerLogsId: React.FC<Props> = ({
 				</div>
 			</div>
 			{isPaused && (
-				<p className="flex items-center gap-2 text-xs text-amber-500">
+				<p className="flex items-center gap-2 text-xs text-yellow-600 dark:text-yellow-500">
 					<Pause className="size-3" />
 					Paused
 					{messageBuffer.length > 0 &&
@@ -388,7 +388,7 @@ export const DockerLogsId: React.FC<Props> = ({
 				searchTerm={search}
 				noTimestamp={!showTimestamp}
 				className={cn(
-					"bg-[#fafafa] dark:bg-[#050506]",
+					"bg-card",
 					fill ? "min-h-0 flex-1" : (listClassName ?? "h-[50vh] sm:h-[680px]"),
 				)}
 			>

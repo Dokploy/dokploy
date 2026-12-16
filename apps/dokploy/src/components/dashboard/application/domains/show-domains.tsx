@@ -241,7 +241,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-muted-foreground hover:text-red-500"
+													className="text-muted-foreground hover:text-destructive"
 													aria-label="Delete domain"
 													isLoading={isRemoving}
 												>
@@ -336,16 +336,16 @@ const DnsStatus = ({
 	const state = validation?.isLoading
 		? { label: "Checking", tone: "text-muted-foreground" }
 		: validation?.ipMismatch
-			? { label: "Wrong IP", tone: "text-amber-500" }
+			? { label: "Wrong IP", tone: "text-yellow-600 dark:text-yellow-500" }
 			: validation?.isValid
 				? {
 						label: validation.cdnProvider
 							? `Via ${validation.cdnProvider}`
 							: "DNS ok",
-						tone: "text-emerald-500",
+						tone: "text-green-600 dark:text-green-500",
 					}
 				: validation?.error
-					? { label: "DNS error", tone: "text-red-500" }
+					? { label: "DNS error", tone: "text-destructive" }
 					: { label: "Check DNS", tone: "text-muted-foreground" };
 
 	return (

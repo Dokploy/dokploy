@@ -280,7 +280,7 @@ export const ShowServers = () => {
 								)}
 
 								{ids.length > 0 && !hasEnabledSelected && (
-									<p className="m-0 text-xs text-amber-500">
+									<p className="m-0 text-xs text-yellow-600 dark:text-yellow-500">
 										Every selected provider is disabled, nothing would ship.
 									</p>
 								)}

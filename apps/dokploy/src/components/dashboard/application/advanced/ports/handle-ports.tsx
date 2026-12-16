@@ -253,7 +253,7 @@ export const HandlePorts = ({
 					</form>
 
 					{publishMode === "host" && (
-						<p className="text-xs text-amber-500">
+						<p className="text-xs text-yellow-600 dark:text-yellow-500">
 							Host mode may keep old containers running after a deploy. Prefer
 							Ingress unless you need it.
 						</p>

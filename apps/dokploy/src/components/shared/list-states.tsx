@@ -201,9 +201,9 @@ export function StatusPill({
 				"inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 text-xs",
 				{
 					muted: "text-muted-foreground",
-					success: "text-emerald-500",
-					warning: "text-amber-500",
-					error: "text-red-500",
+					success: "text-green-600 dark:text-green-500",
+					warning: "text-yellow-600 dark:text-yellow-500",
+					error: "text-destructive",
 				}[tone],
 			)}
 		>

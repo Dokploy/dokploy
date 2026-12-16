@@ -294,7 +294,7 @@ PORT=3000
 														{...field}
 													/>
 												</FormControl>
-												<p className="text-xs text-amber-500">
+												<p className="text-xs text-yellow-600 dark:text-yellow-500">
 													Saving recreates the file in the container.
 												</p>
 												<FormMessage />

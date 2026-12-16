@@ -77,7 +77,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 								<Button
 									variant="outline"
 									size="xs"
-									className="text-red-500"
+									className="text-destructive"
 									isLoading={isKilling}
 								>
 									Kill
@@ -102,7 +102,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									className="text-muted-foreground hover:text-red-500"
+									className="text-muted-foreground hover:text-destructive"
 									aria-label="Delete sandbox"
 								>
 									<Trash2 className="size-3.5" />

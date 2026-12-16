@@ -245,7 +245,7 @@ export const PlanScreen = () => {
 				>
 					<span className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
 						Dokploy Cloud
-						<span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-500">
+						<span className="rounded-md border border-green-600/30 dark:border-green-500/30 bg-green-600/10 dark:bg-green-500/10 px-1.5 py-0.5 text-[11px] font-medium text-green-600 dark:text-green-500">
 							Recommended
 						</span>
 					</span>

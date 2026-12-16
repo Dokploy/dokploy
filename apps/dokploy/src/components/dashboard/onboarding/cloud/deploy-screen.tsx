@@ -285,7 +285,7 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 						rel="noreferrer"
 						className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 transition-colors hover:bg-foreground/[0.03]"
 					>
-						<span className="size-2 shrink-0 rounded-full bg-emerald-500" />
+						<span className="size-2 shrink-0 rounded-full bg-green-600 dark:bg-green-500" />
 						<span className="truncate font-sans text-[13px] text-foreground">
 							{deployment.url}
 						</span>

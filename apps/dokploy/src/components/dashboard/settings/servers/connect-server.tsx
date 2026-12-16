@@ -210,8 +210,8 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 				className="grid w-full gap-4"
 			>
 				{canCreateMoreServers === false && (
-					<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
-						<span className="font-medium text-amber-500">
+					<p className="rounded-md border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-600/5 dark:bg-yellow-500/5 px-3 py-2 text-xs text-muted-foreground">
+						<span className="font-medium text-yellow-600 dark:text-yellow-500">
 							Server limit reached.
 						</span>{" "}
 						<Link

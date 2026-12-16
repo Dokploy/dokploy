@@ -220,7 +220,7 @@ export const EnvSaveBar = ({
 		{hasChanges && (
 			<>
 				<span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
-					<span className="size-1.5 rounded-full bg-amber-500" />
+					<span className="size-1.5 rounded-full bg-yellow-600 dark:bg-yellow-500" />
 					Unsaved changes
 				</span>
 				<Button type="button" variant="ghost" size="sm" onClick={onCancel}>

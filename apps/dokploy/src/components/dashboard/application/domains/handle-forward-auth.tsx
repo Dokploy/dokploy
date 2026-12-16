@@ -197,7 +197,11 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 				<Button
 					variant="ghost"
 					size="icon-sm"
-					className={isEnabled ? "text-emerald-500" : "text-muted-foreground"}
+					className={
+						isEnabled
+							? "text-green-600 dark:text-green-500"
+							: "text-muted-foreground"
+					}
 					aria-label="SSO authentication"
 				>
 					<ShieldCheck className="size-3.5" />

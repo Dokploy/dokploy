@@ -127,15 +127,18 @@
 		@apply min-h-100;
 	}
 
-	@media (prefers-color-scheme: dark) {
-		.swagger-ui {
-			background-color: white;
-		}
+	.swagger-v2 .swagger-ui {
+		font-family: var(--font-sans);
+	}
 
-		.swagger-ui .info {
-			margin: 0px !important;
-			padding-top: 1rem !important;
-		}
+	.swagger-v2 .swagger-ui .info {
+		margin: 0 !important;
+		padding-top: 1.5rem !important;
+	}
+
+	/* Swagger UI ships no dark theme; inverting keeps its own contrast and hue-rotate restores the method colors. */
+	.dark .swagger-v2 .swagger-ui {
+		filter: invert(1) hue-rotate(180deg);
 	}
 }
 

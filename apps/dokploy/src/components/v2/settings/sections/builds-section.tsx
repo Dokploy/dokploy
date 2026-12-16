@@ -25,7 +25,7 @@ export function BuildsSection() {
 					))}
 				</RowList>
 			)}
-			<p className="m-0 text-xs text-amber-500">
+			<p className="m-0 text-xs text-yellow-600 dark:text-yellow-500">
 				Each build runs its own builder. Raise this only if the server has CPU,
 				memory and disk to spare.
 			</p>

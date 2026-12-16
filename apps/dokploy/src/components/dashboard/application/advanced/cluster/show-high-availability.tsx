@@ -98,7 +98,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						<span
 							className={
 								data.enabled
-									? "text-xs text-emerald-500"
+									? "text-xs text-green-600 dark:text-green-500"
 									: "text-xs text-muted-foreground"
 							}
 						>
@@ -156,7 +156,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						<ul className="flex flex-col gap-1.5">
 							{failing.map((check) => (
 								<li key={check.id} className="flex items-start gap-2 text-sm">
-									<XCircle className="mt-0.5 size-3.5 shrink-0 text-red-500" />
+									<XCircle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
 									<span>{check.message}</span>
 								</li>
 							))}
@@ -164,7 +164,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 					</div>
 				) : (
 					<span className="flex items-center gap-2 text-sm text-muted-foreground">
-						<CheckCircle2 className="size-3.5 text-emerald-500" />
+						<CheckCircle2 className="size-3.5 text-green-600 dark:text-green-500" />
 						All requirements met
 					</span>
 				)}

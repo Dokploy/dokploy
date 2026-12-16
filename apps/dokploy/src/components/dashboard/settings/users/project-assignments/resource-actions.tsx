@@ -264,7 +264,7 @@ export const ResourceActions = ({
 					<Button
 						variant="ghost"
 						size="sm"
-						className="h-8 gap-1.5 px-2.5 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+						className="h-8 gap-1.5 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
 						disabled={count === 0 || isBusy}
 					>
 						<Trash2 className="size-3.5" />

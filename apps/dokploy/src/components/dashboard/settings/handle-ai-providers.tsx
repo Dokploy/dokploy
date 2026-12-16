@@ -131,7 +131,7 @@ export const HandleAiProviders = () => {
 										type="button"
 										variant="ghost"
 										size="icon"
-										className="text-muted-foreground hover:text-red-500"
+										className="text-muted-foreground hover:text-destructive"
 										aria-label="Remove"
 										onClick={() => remove(index)}
 									>

@@ -281,8 +281,8 @@ export const ShowHealth = ({ serverId }: Props) => {
 			)}
 
 			{nearPoolLimit && (
-				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
-					<span className="font-medium text-amber-500">
+				<p className="rounded-md border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-600/5 dark:bg-yellow-500/5 px-3 py-2 text-xs text-muted-foreground">
+					<span className="font-medium text-yellow-600 dark:text-yellow-500">
 						Close to the default address pool limit.
 					</span>{" "}
 					Set <code>default-address-pools</code> in /etc/docker/daemon.json to
@@ -297,7 +297,7 @@ export const ShowHealth = ({ serverId }: Props) => {
 					<section className="flex flex-col gap-2">
 						<h4 className="v2-label">Network IP usage</h4>
 						{health.dockerNetworks.usageError ? (
-							<p className="text-sm text-red-400">
+							<p className="text-sm text-destructive">
 								{health.dockerNetworks.usageError}
 							</p>
 						) : (

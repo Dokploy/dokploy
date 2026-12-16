@@ -218,7 +218,7 @@ export const EditBitbucketProvider = ({ bitbucketId }: Props) => {
 												{...field}
 											/>
 										</FormControl>
-										<p className="text-xs text-amber-500">
+										<p className="text-xs text-yellow-600 dark:text-yellow-500">
 											App passwords stop working on June 9, 2026. Use an API
 											token.
 										</p>

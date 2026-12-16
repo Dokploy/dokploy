@@ -82,7 +82,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 				<CardTitle>Danger zone</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<div className="flex items-center justify-between gap-4 rounded-lg border border-red-500/25 px-4 py-3">
+				<div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/25 px-4 py-3">
 					<div className="flex min-w-0 flex-col gap-0.5">
 						<span className="text-sm font-medium">
 							Deploy with fresh volumes
@@ -104,7 +104,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 								size="xs"
 								variant="outline"
 								isLoading={isPending}
-								className="shrink-0 border-red-500/40 text-red-500 hover:bg-red-500/10 hover:text-red-500"
+								className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
 							>
 								Fresh deploy
 							</Button>
@@ -156,7 +156,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 								</form>
 							</Form>
 							{isRunning && (
-								<p className="text-xs text-amber-500">
+								<p className="text-xs text-yellow-600 dark:text-yellow-500">
 									A deployment is running. Wait for it to finish.
 								</p>
 							)}

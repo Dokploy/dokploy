@@ -42,10 +42,10 @@ const formatDuration = (nanos: number) => {
 
 const statusTextColor = (status?: number) => {
 	if (!status) return "text-muted-foreground";
-	if (status >= 500) return "text-red-500";
-	if (status >= 400) return "text-amber-500";
+	if (status >= 500) return "text-destructive";
+	if (status >= 400) return "text-yellow-600 dark:text-yellow-500";
 	if (status >= 300) return "text-sky-500";
-	return "text-emerald-500";
+	return "text-green-600 dark:text-green-500";
 };
 
 const statusOf = (log: LogEntry) => log.OriginStatus || log.DownstreamStatus;

@@ -93,7 +93,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-muted-foreground hover:text-red-500"
+											className="text-muted-foreground hover:text-destructive"
 											aria-label="Delete rule"
 											isLoading={isRemoving}
 										>

@@ -131,7 +131,7 @@ export const ScimDialog = ({ children }: Props) => {
 									<Copy className="size-3.5" />
 								</Button>
 							</div>
-							<p className="text-xs text-amber-500">
+							<p className="text-xs text-yellow-600 dark:text-yellow-500">
 								Copy it now, it won't be shown again.
 							</p>
 						</div>
@@ -187,7 +187,7 @@ export const ScimDialog = ({ children }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-muted-foreground hover:text-red-500"
+											className="text-muted-foreground hover:text-destructive"
 											aria-label="Remove"
 											disabled={isDeleting}
 										>

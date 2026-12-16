@@ -192,7 +192,7 @@ function Register() {
 		>
 			{isError && <AuthError>{error}</AuthError>}
 			{isCloud && data && (
-				<div className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500">
+				<div className="rounded-md border border-green-600/25 dark:border-green-500/25 bg-green-600/10 dark:bg-green-500/10 px-3 py-2 text-sm text-green-600 dark:text-green-500">
 					Check your inbox (or spam folder) to confirm your account.
 				</div>
 			)}

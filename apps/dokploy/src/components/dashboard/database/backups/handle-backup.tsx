@@ -382,7 +382,7 @@ export const HandleBackup = ({
 					>
 						<div className="grid grid-cols-1 gap-4">
 							{errorServices && (
-								<p className="text-xs text-amber-500 wrap-anywhere">
+								<p className="text-xs text-yellow-600 dark:text-yellow-500 wrap-anywhere">
 									{errorServices?.message}
 								</p>
 							)}

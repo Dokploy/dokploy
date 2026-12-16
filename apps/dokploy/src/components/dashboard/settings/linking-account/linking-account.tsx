@@ -127,7 +127,7 @@ export function LinkingAccount() {
 							<Button
 								variant="ghost"
 								size="xs"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								onClick={() => handleUnlink(acc.providerId, acc.accountId)}
 								isLoading={unlinkingProviderId === acc.providerId}
 							>

@@ -18,15 +18,15 @@ type Container = {
 };
 
 const STATE_DOT: Record<string, string> = {
-	running: "bg-emerald-500",
-	ready: "bg-emerald-500",
-	starting: "bg-amber-500",
-	restarting: "bg-amber-500",
+	running: "bg-green-600 dark:bg-green-500",
+	ready: "bg-green-600 dark:bg-green-500",
+	starting: "bg-yellow-600 dark:bg-yellow-500",
+	restarting: "bg-yellow-600 dark:bg-yellow-500",
 	created: "bg-sky-500",
 	accepted: "bg-sky-500",
-	exited: "bg-red-500",
-	shutdown: "bg-red-500",
-	dead: "bg-red-500",
+	exited: "bg-destructive",
+	shutdown: "bg-destructive",
+	dead: "bg-destructive",
 };
 
 export const ContainerSelect = ({

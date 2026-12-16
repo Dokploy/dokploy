@@ -1139,7 +1139,7 @@ const CustomRolesContent = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-muted-foreground hover:text-red-500"
+													className="text-muted-foreground hover:text-destructive"
 													aria-label="Delete"
 												>
 													<Trash2 className="size-3.5" />

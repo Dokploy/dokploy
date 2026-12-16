@@ -260,7 +260,7 @@ export const ForwardAuthServers = () => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-muted-foreground hover:text-red-500"
+													className="text-muted-foreground hover:text-destructive"
 													aria-label="Remove proxy"
 													isLoading={isRemoving}
 												>
@@ -393,7 +393,7 @@ export const ForwardAuthServers = () => {
 										</SelectContent>
 									</Select>
 									{providers && !hasProviders && (
-										<p className="text-xs text-amber-500">
+										<p className="text-xs text-yellow-600 dark:text-yellow-500">
 											Add an OIDC identity provider first.
 										</p>
 									)}

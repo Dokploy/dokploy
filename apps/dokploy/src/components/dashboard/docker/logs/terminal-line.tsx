@@ -53,9 +53,9 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			className={cn(
 				"group flex gap-3 px-2 py-px font-mono text-[11.5px] leading-5",
 				type === "error"
-					? "bg-red-500/10 hover:bg-red-500/15"
+					? "bg-destructive/10 hover:bg-destructive/15"
 					: type === "warning"
-						? "bg-amber-500/10 hover:bg-amber-500/15"
+						? "bg-yellow-600/10 dark:bg-yellow-500/10 hover:bg-yellow-600/15 dark:hover:bg-yellow-500/15"
 						: "hover:bg-foreground/[0.06]",
 			)}
 		>
@@ -87,9 +87,9 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 }
 
 const LEVEL_TEXT: Record<string, string> = {
-	error: "text-red-500",
-	warning: "text-amber-500",
+	error: "text-destructive",
+	warning: "text-yellow-600 dark:text-yellow-500",
 	debug: "text-yellow-600 dark:text-yellow-500/80",
-	success: "text-emerald-500",
+	success: "text-green-600 dark:text-green-500",
 	info: "text-sky-500/80",
 };

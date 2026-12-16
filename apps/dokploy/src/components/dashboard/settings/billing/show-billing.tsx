@@ -241,7 +241,7 @@ export const ShowBilling = () => {
 						<Progress value={safePercentage} className="h-1.5" />
 						<div className="flex items-center gap-3">
 							{admin && admin.user.serversQuantity! <= (servers ?? 0) && (
-								<p className="text-xs text-amber-500">
+								<p className="text-xs text-yellow-600 dark:text-yellow-500">
 									You've reached your server limit. Add more servers to your
 									plan to create new ones.
 								</p>

@@ -227,7 +227,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 										{permissions?.environment.delete &&
 											!environment.isDefault && (
 												<DropdownMenuItem
-													className="text-red-500 focus:text-red-500"
+													className="text-destructive focus:text-destructive"
 													onSelect={() => setDeleting(environment)}
 												>
 													Delete

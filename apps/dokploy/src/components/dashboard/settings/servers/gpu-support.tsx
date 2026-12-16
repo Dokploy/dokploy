@@ -204,14 +204,14 @@ export function StatusRow({
 				{showIcon ? (
 					<>
 						<span
-							className={`text-sm ${isEnabled ? "text-emerald-500" : "text-red-500"}`}
+							className={`text-sm ${isEnabled ? "text-green-600 dark:text-green-500" : "text-destructive"}`}
 						>
 							{description || (isEnabled ? "Installed" : "Not Installed")}
 						</span>
 						{isEnabled ? (
-							<CheckCircle2 className="size-4 text-emerald-500" />
+							<CheckCircle2 className="size-4 text-green-600 dark:text-green-500" />
 						) : (
-							<XCircle className="size-4 text-red-500" />
+							<XCircle className="size-4 text-destructive" />
 						)}
 					</>
 				) : (

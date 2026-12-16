@@ -290,7 +290,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							role="alert"
 							className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]"
 						>
-							<span className="text-red-400">
+							<span className="text-destructive">
 								{generateError?.message ?? "Couldn't generate the command."}
 							</span>
 							<Button size="sm" variant="outline" onClick={generate}>
@@ -311,8 +311,8 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					aria-live="polite"
 				>
 					<span className="relative flex size-2 shrink-0">
-						<span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400/60" />
-						<span className="relative inline-flex size-2 rounded-full bg-amber-400" />
+						<span className="absolute inline-flex size-full animate-ping rounded-full bg-yellow-600/60 dark:bg-yellow-500/60" />
+						<span className="relative inline-flex size-2 rounded-full bg-yellow-600 dark:bg-yellow-500" />
 					</span>
 					<span className="text-foreground">Waiting for your server…</span>
 				</div>
@@ -327,7 +327,9 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 						<span
 							className={cn(
 								"size-2 shrink-0 rounded-full",
-								failure ? "bg-red-500" : "animate-pulse bg-amber-400",
+								failure
+									? "bg-destructive"
+									: "animate-pulse bg-yellow-600 dark:bg-yellow-500",
 							)}
 						/>
 						<span className="text-xs text-muted-foreground">
@@ -352,9 +354,9 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									)}
 								>
 									{bad ? (
-										<XCircle className="size-4 shrink-0 text-red-500" />
+										<XCircle className="size-4 shrink-0 text-destructive" />
 									) : done ? (
-										<CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
+										<CheckCircle2 className="size-4 shrink-0 text-green-600 dark:text-green-500" />
 									) : active ? (
 										<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
 									) : (
@@ -382,7 +384,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					{failure && (
 						<div
 							role="alert"
-							className="flex flex-col gap-2 border-t border-border bg-red-500/[0.06] px-3.5 py-3"
+							className="flex flex-col gap-2 border-t border-border bg-destructive/[0.06] px-3.5 py-3"
 						>
 							<span className="text-[13px] font-medium">{failure.title}</span>
 							<span className="text-xs text-muted-foreground">

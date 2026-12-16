@@ -97,7 +97,7 @@ export const SetupServer = ({
 					<DialogTitle>Setup server</DialogTitle>
 				</DialogHeader>
 				{!server?.sshKeyId ? (
-					<p className="text-xs text-amber-500">
+					<p className="text-xs text-yellow-600 dark:text-yellow-500">
 						Assign an SSH key to this server (Edit server) before setting it up.
 					</p>
 				) : (

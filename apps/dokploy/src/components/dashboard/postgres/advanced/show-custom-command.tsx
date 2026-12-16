@@ -236,7 +236,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 															type="button"
 															variant="ghost"
 															size="icon-sm"
-															className="shrink-0 text-muted-foreground hover:text-red-500"
+															className="shrink-0 text-muted-foreground hover:text-destructive"
 															aria-label="Remove argument"
 															onClick={() => remove(index)}
 														>

@@ -238,7 +238,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 								<Plus className="size-4" />
 								Add mapping
 							</Button>
-							<p className="text-xs text-amber-500">
+							<p className="text-xs text-yellow-600 dark:text-yellow-500">
 								Saving recreates the Traefik container, which may briefly
 								interrupt your applications.
 							</p>

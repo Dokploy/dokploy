@@ -169,7 +169,7 @@ function ConnectionView({
 						(ip ? (
 							<FieldList fields={externalUrls(ip)} show={show} />
 						) : (
-							<p className="text-xs text-amber-500">
+							<p className="text-xs text-yellow-600 dark:text-yellow-500">
 								Set the{" "}
 								<Link
 									to="/settings/$section"

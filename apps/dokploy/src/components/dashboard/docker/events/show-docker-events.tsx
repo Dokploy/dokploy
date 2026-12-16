@@ -182,7 +182,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 							className={cn(
 								"truncate",
 								getActionVariant(row.original.Action) === "red"
-									? "text-red-500"
+									? "text-destructive"
 									: "text-foreground",
 							)}
 							title={row.original.Action}

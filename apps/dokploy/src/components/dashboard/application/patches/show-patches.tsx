@@ -142,7 +142,7 @@ export const ShowPatches = ({ id, type }: Props) => {
 												<Button
 													variant="ghost"
 													size="icon-sm"
-													className="text-muted-foreground hover:text-red-500"
+													className="text-muted-foreground hover:text-destructive"
 													aria-label="Delete patch"
 												>
 													<Trash2 className="size-3.5" />
@@ -182,7 +182,7 @@ export const ShowPatches = ({ id, type }: Props) => {
 };
 
 const PATCH_TONE: Record<string, string> = {
-	create: "text-emerald-500",
+	create: "text-green-600 dark:text-green-500",
 	update: "text-muted-foreground",
-	delete: "text-red-500",
+	delete: "text-destructive",
 };

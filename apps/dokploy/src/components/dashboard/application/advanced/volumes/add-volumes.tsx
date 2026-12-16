@@ -211,7 +211,7 @@ export const AddVolumes = ({
 										<FormControl>
 											<Input placeholder="/opt/data" {...field} />
 										</FormControl>
-										<p className="text-xs text-amber-500">
+										<p className="text-xs text-yellow-600 dark:text-yellow-500">
 											Must exist on the host, and on every node when using a
 											cluster.
 										</p>

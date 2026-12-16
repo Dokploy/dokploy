@@ -80,7 +80,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 				)}
 			</div>
 			{registry && !haveAtLeastOneRegistry && (
-				<p className="rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
+				<p className="rounded-md border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-600/5 dark:bg-yellow-500/5 px-3 py-2 text-xs text-muted-foreground">
 					New nodes pull images from a registry.{" "}
 					<Link
 						to="/settings/$section"
@@ -169,7 +169,7 @@ export const ShowNodes = ({ serverId }: Props) => {
 															}}
 														>
 															<DropdownMenuItem
-																className="text-red-500 focus:text-red-500"
+																className="text-destructive focus:text-destructive"
 																onSelect={(e) => e.preventDefault()}
 															>
 																Remove

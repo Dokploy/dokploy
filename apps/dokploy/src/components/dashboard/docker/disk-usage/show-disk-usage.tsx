@@ -251,7 +251,9 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 				cell: ({ row }) => (
 					<div className="flex gap-1">
 						{row.original.inUse && (
-							<span className="text-xs text-emerald-500">in use</span>
+							<span className="text-xs text-green-600 dark:text-green-500">
+								in use
+							</span>
 						)}
 						{row.original.shared && (
 							<span className="text-xs text-muted-foreground">shared</span>

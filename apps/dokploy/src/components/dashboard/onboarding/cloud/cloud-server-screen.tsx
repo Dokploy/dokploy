@@ -42,10 +42,10 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 			{status === "error" ? (
 				<div
 					role="alert"
-					className="flex flex-col gap-1 rounded-lg border border-border bg-red-500/[0.06] px-3.5 py-3"
+					className="flex flex-col gap-1 rounded-lg border border-border bg-destructive/[0.06] px-3.5 py-3"
 				>
 					<span className="flex items-center gap-2 text-[13px] font-medium">
-						<XCircle className="size-4 shrink-0 text-red-500" />
+						<XCircle className="size-4 shrink-0 text-destructive" />
 						Setup failed
 					</span>
 					<span className="text-xs text-muted-foreground">
@@ -67,7 +67,7 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 				>
 					<div className="h-1 bg-border">
 						<div
-							className="h-full bg-emerald-500 transition-all duration-700"
+							className="h-full bg-green-600 dark:bg-green-500 transition-all duration-700"
 							style={{
 								width: `${status === "ready" ? 100 : ((current + 0.5) / STEPS.length) * 100}%`,
 							}}
@@ -86,7 +86,7 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 									)}
 								>
 									{done ? (
-										<CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
+										<CheckCircle2 className="size-4 shrink-0 text-green-600 dark:text-green-500" />
 									) : active ? (
 										<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
 									) : (

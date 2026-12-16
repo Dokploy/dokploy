@@ -136,7 +136,7 @@ function MembersTable() {
 	return (
 		<div className="flex flex-col gap-3">
 			{!hasValidLicense && customRoleMembers > 0 && (
-				<p className="text-xs text-amber-500">
+				<p className="text-xs text-yellow-600 dark:text-yellow-500">
 					{customRoleMembers === 1
 						? "1 member has"
 						: `${customRoleMembers} members have`}{" "}
@@ -498,7 +498,7 @@ function TwoFactor({
 	if (compliance && !compliant) {
 		return (
 			<span
-				className="text-xs text-amber-500 max-sm:hidden"
+				className="text-xs text-yellow-600 dark:text-yellow-500 max-sm:hidden"
 				title={
 					apiKeys > 0
 						? `${apiKeys} API key${apiKeys === 1 ? "" : "s"}`

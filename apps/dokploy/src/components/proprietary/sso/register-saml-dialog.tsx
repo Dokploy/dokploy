@@ -317,7 +317,7 @@ export function RegisterSamlDialog({
 										/>
 									</FormControl>
 									{domainsMessage ? (
-										<p className="text-sm text-red-400">{domainsMessage}</p>
+										<p className="text-sm text-destructive">{domainsMessage}</p>
 									) : (
 										<p className="text-xs text-muted-foreground">
 											Members with these email domains sign in with this

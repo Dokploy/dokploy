@@ -105,7 +105,7 @@ export function ProfileSection() {
 					title="Danger zone"
 					description="Irreversible actions on your account."
 				>
-					<div className={cn(panel, "border-red-500/30")}>
+					<div className={cn(panel, "border-destructive/30")}>
 						<DeleteAccount />
 					</div>
 				</Block>
@@ -469,7 +469,7 @@ function ApiKeysPanel() {
 								<Button
 									variant="ghost"
 									size="icon-sm"
-									className="text-muted-foreground hover:text-red-500"
+									className="text-muted-foreground hover:text-destructive"
 									aria-label="Delete"
 									disabled={isPending}
 								>

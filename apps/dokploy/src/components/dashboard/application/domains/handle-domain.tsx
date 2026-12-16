@@ -374,7 +374,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 						{domainType === "compose" && (
 							<div className="flex flex-col gap-2">
 								{errorServices && (
-									<p className="text-xs text-amber-500 wrap-anywhere">
+									<p className="text-xs text-yellow-600 dark:text-yellow-500 wrap-anywhere">
 										{errorServices?.message}
 									</p>
 								)}
@@ -570,7 +570,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 									</div>
 									{!canGenerateTraefikMeDomains &&
 										field.value.includes("sslip.io") && (
-											<p className="text-xs text-amber-500">
+											<p className="text-xs text-yellow-600 dark:text-yellow-500">
 												sslip.io needs the server IP set in{" "}
 												{application?.serverId
 													? "the remote server settings"

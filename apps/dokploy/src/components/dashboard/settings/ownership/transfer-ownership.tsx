@@ -184,7 +184,7 @@ export const TransferOwnership = () => {
 						</div>
 					</div>
 				) : !hasPassword ? (
-					<p className="text-xs text-amber-500">
+					<p className="text-xs text-yellow-600 dark:text-yellow-500">
 						Your account has no password, so ownership can't be transferred from
 						here. Run <code>pnpm run transfer-ownership &lt;email&gt;</code>{" "}
 						inside the Dokploy container instead.

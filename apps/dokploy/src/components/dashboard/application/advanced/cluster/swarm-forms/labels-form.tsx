@@ -185,7 +185,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 								type="button"
 								variant="ghost"
 								size="icon-sm"
-								className="text-muted-foreground hover:text-red-500"
+								className="text-muted-foreground hover:text-destructive"
 								aria-label="Remove label"
 								onClick={() => remove(index)}
 							>

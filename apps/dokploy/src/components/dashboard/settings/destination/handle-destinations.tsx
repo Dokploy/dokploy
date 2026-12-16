@@ -401,7 +401,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 													</Button>
 												)}
 											</div>
-											<p className="text-xs text-amber-500">
+											<p className="text-xs text-yellow-600 dark:text-yellow-500">
 												{hasStoredKey
 													? "Can't be changed. Keep a copy outside Dokploy or encrypted backups can't be restored."
 													: "Can't be changed once saved. Keep a copy outside Dokploy or encrypted backups can't be restored."}
@@ -460,7 +460,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 														type="button"
 														variant="ghost"
 														size="icon-sm"
-														className="text-muted-foreground hover:text-red-500"
+														className="text-muted-foreground hover:text-destructive"
 														aria-label="Remove flag"
 														onClick={() => remove(index)}
 													>

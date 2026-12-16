@@ -110,7 +110,7 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 						onChange={(e) => setGithubUrl(e.target.value)}
 					/>
 					{githubUrlError ? (
-						<span className="text-xs text-red-400">{githubUrlError}</span>
+						<span className="text-xs text-destructive">{githubUrlError}</span>
 					) : (
 						<span className="text-xs text-muted-foreground">
 							Your instance URL, e.g. https://github.acme.com

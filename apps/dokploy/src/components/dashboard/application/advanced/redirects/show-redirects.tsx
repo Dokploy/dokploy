@@ -82,7 +82,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 										<Button
 											variant="ghost"
 											size="icon-sm"
-											className="text-muted-foreground hover:text-red-500"
+											className="text-muted-foreground hover:text-destructive"
 											aria-label="Delete redirect"
 											isLoading={isRemoving}
 										>

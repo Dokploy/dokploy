@@ -176,7 +176,7 @@ export const ServiceActions = ({
 							</DropdownMenuItem>
 							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="text-red-500 focus:text-red-500"
+								className="text-destructive focus:text-destructive"
 								onSelect={() =>
 									setConfirm({
 										label: "Stop",
@@ -212,7 +212,7 @@ export const ServiceActions = ({
 								<DropdownMenuSeparator />
 							)}
 							<DropdownMenuItem
-								className="text-red-500 focus:text-red-500"
+								className="text-destructive focus:text-destructive"
 								onSelect={() => setDeleting(true)}
 							>
 								Delete service

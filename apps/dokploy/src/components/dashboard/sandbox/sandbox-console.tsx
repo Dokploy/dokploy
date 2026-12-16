@@ -26,7 +26,7 @@ const lineClass: Record<Line["kind"], string> = {
 	stdout: "text-foreground",
 	stderr: "text-orange-500",
 	exit: "text-muted-foreground/70 italic",
-	error: "text-red-400",
+	error: "text-destructive",
 	info: "text-muted-foreground",
 };
 
@@ -123,7 +123,9 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 				<span
 					className={cn(
 						"size-1.5 rounded-full",
-						connected ? "bg-emerald-500" : "bg-muted-foreground/70",
+						connected
+							? "bg-green-600 dark:bg-green-500"
+							: "bg-muted-foreground/70",
 					)}
 				/>
 				<span className="text-xs text-muted-foreground">

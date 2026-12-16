@@ -105,7 +105,7 @@ export const UpdateDatabasePassword = ({
 				<DialogHeader>
 					<DialogTitle>Change {label.toLowerCase()}</DialogTitle>
 				</DialogHeader>
-				<p className="text-xs text-amber-500">
+				<p className="text-xs text-yellow-600 dark:text-yellow-500">
 					Updates the running container and Dokploy. The service must be
 					running.
 				</p>

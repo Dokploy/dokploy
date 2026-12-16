@@ -168,7 +168,7 @@ export function LicenseKeySettings() {
 									>
 										<Button
 											variant="ghost"
-											className="text-red-500 hover:text-red-500"
+											className="text-destructive hover:text-destructive"
 											isLoading={isDeactivating}
 										>
 											Deactivate

@@ -125,9 +125,9 @@ const LogBody = ({
 );
 
 const STATUS_STYLES: Record<string, string> = {
-	done: "bg-emerald-500/10 text-emerald-500",
+	done: "bg-green-600/10 dark:bg-green-500/10 text-green-600 dark:text-green-500",
 	running: "bg-sky-500/10 text-sky-500",
-	error: "bg-red-500/10 text-red-500",
+	error: "bg-destructive/10 text-destructive",
 	cancelled: "bg-accent text-muted-foreground",
 };
 

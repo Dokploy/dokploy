@@ -216,8 +216,8 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 	if (!latest?.timestamp && !last) {
 		return (
 			<div className="flex flex-col items-center gap-4 rounded-lg border border-border px-6 py-14 text-center">
-				<div className="flex size-12 items-center justify-center rounded-full bg-red-500/10">
-					<ServerCrash className="size-6 text-red-500" />
+				<div className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
+					<ServerCrash className="size-6 text-destructive" />
 				</div>
 				<div className="max-w-md space-y-1">
 					<p className="font-semibold">The agent hasn't reported yet</p>
@@ -236,13 +236,11 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 			className={cn("flex w-full flex-col gap-4 pt-5 pb-10 md:px-4", className)}
 		>
 			{!isUp && (
-				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-500/50 bg-red-500/10 p-4">
+				<div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/10 p-4">
 					<div className="flex items-start gap-3">
-						<AlertTriangle className="mt-0.5 size-5 shrink-0 text-red-500" />
+						<AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
 						<div className="space-y-1">
-							<p className="font-semibold text-red-600 dark:text-red-400">
-								Server is down
-							</p>
+							<p className="font-semibold text-destructive">Server is down</p>
 							<p className="text-sm text-muted-foreground">
 								{latest?.timestamp
 									? `No metrics received since ${formatDistanceToNow(latest.timestamp, { addSuffix: true })}. The server may be offline or the agent was removed.`
@@ -284,10 +282,12 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 							<span
 								className={cn(
 									"size-2 rounded-full",
-									isUp ? "bg-green-500" : "animate-pulse bg-red-500",
+									isUp
+										? "bg-green-600 dark:bg-green-500"
+										: "animate-pulse bg-destructive",
 								)}
 							/>
-							<span className={cn(!isUp && "font-medium text-red-500")}>
+							<span className={cn(!isUp && "font-medium text-destructive")}>
 								{isUp ? "Up" : "Down"}
 							</span>
 						</span>
