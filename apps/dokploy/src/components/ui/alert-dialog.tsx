@@ -3,8 +3,8 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
 import { Button } from "~/components/ui/button";
-import { useNotifyOnClose } from "~/components/ui/dialog";
-import { notifyDialogClosed } from "~/components/ui/nested-popup-context";
+import { useCloseOwnerMenu } from "~/components/ui/dialog";
+import { CloseOwnerMenuContext } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
 function AlertDialog({
@@ -12,17 +12,19 @@ function AlertDialog({
 	onOpenChange,
 	...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-	useNotifyOnClose(open);
+	const onClose = useCloseOwnerMenu(open);
 	return (
-		<AlertDialogPrimitive.Root
-			data-slot="alert-dialog"
-			open={open}
-			onOpenChange={(next) => {
-				onOpenChange?.(next);
-				if (!next && open === undefined) notifyDialogClosed();
-			}}
-			{...props}
-		/>
+		<CloseOwnerMenuContext.Provider value={null}>
+			<AlertDialogPrimitive.Root
+				data-slot="alert-dialog"
+				open={open}
+				onOpenChange={(next) => {
+					onOpenChange?.(next);
+					onClose(next);
+				}}
+				{...props}
+			/>
+		</CloseOwnerMenuContext.Provider>
 	);
 }
 

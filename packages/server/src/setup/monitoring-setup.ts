@@ -133,8 +133,9 @@ const pullAgentImage = async (
 
 // In development the panel runs on the host machine, which agents on Docker
 // Desktop (local or a test server container) can't reach through the public IP.
+// An explicitly configured URL is kept so real remote servers still report.
 const withDevUrl = (config: AgentConfig): AgentConfig =>
-	process.env.NODE_ENV === "development"
+	process.env.NODE_ENV === "development" && !config.url
 		? {
 				...config,
 				url: `http://host.docker.internal:${process.env.PORT ?? 3000}/api/agent/metrics`,

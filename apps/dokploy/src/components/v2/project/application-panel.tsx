@@ -125,10 +125,12 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 					id: "domains",
 					label: "Networking",
 					settings: true,
-					hidden: !permissions?.domain.read,
+					hidden: !permissions?.domain.read && !permissions?.service.create,
 					content: (
 						<>
-							<ShowDomains id={applicationId} type="application" />
+							{permissions?.domain.read && (
+								<ShowDomains id={applicationId} type="application" />
+							)}
 							{permissions?.service.create && (
 								<>
 									<ShowPorts applicationId={applicationId} />

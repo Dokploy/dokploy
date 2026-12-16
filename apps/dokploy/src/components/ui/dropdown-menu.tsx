@@ -2,8 +2,8 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import * as React from "react";
 import {
+	CloseOwnerMenuContext,
 	markNestedPopupClosed,
-	onDialogClosed,
 } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
@@ -21,33 +21,32 @@ function DropdownMenu({
 	const onOpenChangeRef = React.useRef(onOpenChange);
 	onOpenChangeRef.current = onOpenChange;
 
-	React.useEffect(() => {
-		if (!isOpen) return;
-		return onDialogClosed(() => {
-			if (!isControlled) setUncontrolledOpen(false);
-			onOpenChangeRef.current?.(false);
-		});
-	}, [isOpen, isControlled]);
+	const closeMenu = React.useCallback(() => {
+		if (!isControlled) setUncontrolledOpen(false);
+		onOpenChangeRef.current?.(false);
+	}, [isControlled]);
 
 	return (
-		<DropdownMenuPrimitive.Root
-			data-slot="dropdown-menu"
-			open={isOpen}
-			onOpenChange={(nextOpen) => {
-				// Radix closes menus on window blur, unmounting any dialog rendered inside
-				if (!nextOpen && !document.hasFocus()) {
-					return;
-				}
-				if (!isControlled) {
-					setUncontrolledOpen(nextOpen);
-				}
-				if (!nextOpen) {
-					markNestedPopupClosed();
-				}
-				onOpenChange?.(nextOpen);
-			}}
-			{...props}
-		/>
+		<CloseOwnerMenuContext.Provider value={closeMenu}>
+			<DropdownMenuPrimitive.Root
+				data-slot="dropdown-menu"
+				open={isOpen}
+				onOpenChange={(nextOpen) => {
+					// Radix closes menus on window blur, unmounting any dialog rendered inside
+					if (!nextOpen && !document.hasFocus()) {
+						return;
+					}
+					if (!isControlled) {
+						setUncontrolledOpen(nextOpen);
+					}
+					if (!nextOpen) {
+						markNestedPopupClosed();
+					}
+					onOpenChange?.(nextOpen);
+				}}
+				{...props}
+			/>
+		</CloseOwnerMenuContext.Provider>
 	);
 }
 

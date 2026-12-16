@@ -177,7 +177,13 @@ export const SETTINGS_SECTION_META: {
 		icon: Vault,
 		description:
 			"Vault providers referenced from environment variables with one syntax.",
-		isEnabled: ({ permissions }) => !!permissions?.vaultProvider.create,
+		// Members get vaultProvider.read only for env editor autocomplete, so read alone does not open the page.
+		isEnabled: ({ permissions }) =>
+			!!(
+				permissions?.vaultProvider.create ||
+				permissions?.vaultProvider.update ||
+				permissions?.vaultProvider.delete
+			),
 	},
 	{
 		key: "ssh-keys",

@@ -3,17 +3,21 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { Button } from "~/components/ui/button";
 import {
-	notifyDialogClosed,
+	CloseOwnerMenuContext,
 	wasNestedPopupJustClosed,
 } from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
-function useNotifyOnClose(open: boolean | undefined) {
+function useCloseOwnerMenu(open: boolean | undefined) {
+	const closeOwnerMenu = React.useContext(CloseOwnerMenuContext);
 	const wasOpen = React.useRef(open);
 	React.useEffect(() => {
-		if (wasOpen.current && open === false) notifyDialogClosed();
+		if (wasOpen.current && open === false) closeOwnerMenu?.();
 		wasOpen.current = open;
-	}, [open]);
+	}, [open, closeOwnerMenu]);
+	return (next: boolean) => {
+		if (!next && open === undefined) closeOwnerMenu?.();
+	};
 }
 
 function Dialog({
@@ -21,17 +25,19 @@ function Dialog({
 	onOpenChange,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-	useNotifyOnClose(open);
+	const onClose = useCloseOwnerMenu(open);
 	return (
-		<DialogPrimitive.Root
-			data-slot="dialog"
-			open={open}
-			onOpenChange={(next) => {
-				onOpenChange?.(next);
-				if (!next && open === undefined) notifyDialogClosed();
-			}}
-			{...props}
-		/>
+		<CloseOwnerMenuContext.Provider value={null}>
+			<DialogPrimitive.Root
+				data-slot="dialog"
+				open={open}
+				onOpenChange={(next) => {
+					onOpenChange?.(next);
+					onClose(next);
+				}}
+				{...props}
+			/>
+		</CloseOwnerMenuContext.Provider>
 	);
 }
 
@@ -199,5 +205,5 @@ export {
 	DialogPortal,
 	DialogTitle,
 	DialogTrigger,
-	useNotifyOnClose,
+	useCloseOwnerMenu,
 };

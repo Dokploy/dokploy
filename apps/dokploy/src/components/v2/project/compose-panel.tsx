@@ -131,10 +131,12 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					id: "domains",
 					label: "Networking",
 					settings: true,
-					hidden: !permissions?.domain.read,
+					hidden: !permissions?.domain.read && !permissions?.service.create,
 					content: (
 						<>
-							<ShowDomains id={composeId} type="compose" />
+							{permissions?.domain.read && (
+								<ShowDomains id={composeId} type="compose" />
+							)}
 							{permissions?.service.create && (
 								<AssignComposeNetworks composeId={composeId} />
 							)}
