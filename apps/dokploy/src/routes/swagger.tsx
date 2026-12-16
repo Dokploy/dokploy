@@ -7,9 +7,14 @@ import {
 import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "~/utils/api";
-import "swagger-ui-react/swagger-ui.css";
 
-const SwaggerUI = lazy(() => import("swagger-ui-react"));
+// The stylesheet loads with the component: a top-level import would ship it on every page, since the route tree imports this file eagerly.
+const SwaggerUI = lazy(() =>
+	Promise.all([
+		import("swagger-ui-react"),
+		import("swagger-ui-react/swagger-ui.css"),
+	]).then(([module]) => module),
+);
 
 export const Route = createFileRoute("/swagger")({
 	beforeLoad: async ({ context }) => {

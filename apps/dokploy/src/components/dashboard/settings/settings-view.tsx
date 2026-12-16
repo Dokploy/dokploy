@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, Suspense, useEffect } from "react";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { api } from "~/utils/api";
 import { SETTINGS_SECTIONS } from "./sections";
@@ -83,7 +83,11 @@ export function SettingsView({
 						</p>
 					</div>
 					<div ref={contentRef} className="app-flat">
-						{children ?? <current.component />}
+						{children ?? (
+							<Suspense fallback={null}>
+								<current.component />
+							</Suspense>
+						)}
 					</div>
 				</div>
 			</div>
