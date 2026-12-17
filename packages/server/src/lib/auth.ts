@@ -27,6 +27,7 @@ import {
 	getUserByToken,
 } from "../services/admin";
 import { transferGitProvidersToOrganizationOwner } from "../services/git-provider";
+import { getOrganizationMembershipLimit } from "../services/organization";
 import { createAuditLog } from "../services/proprietary/audit-log";
 import { resolveOrganizationDefaultRole } from "../services/proprietary/license-key";
 import {
@@ -952,6 +953,8 @@ const createBetterAuth = () =>
 					enabled: true,
 					maximumRolesPerOrganization: 10,
 				},
+				membershipLimit: (_user, organization) =>
+					getOrganizationMembershipLimit(organization.id),
 				organizationHooks: {
 					beforeRemoveMember: async ({ member, organization }) => {
 						await transferGitProvidersToOrganizationOwner(
