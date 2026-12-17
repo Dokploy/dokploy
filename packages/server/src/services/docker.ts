@@ -467,9 +467,12 @@ export const getContainerLogs = async (
 	}
 
 	const sinceFlag = since === "all" ? "" : `--since ${since}`;
-	const logsCommand = isService
-		? `docker service logs --timestamps --raw`
-		: `docker container logs --timestamps`;
+	const dockerLogsCommand = isService
+		? "docker service logs --timestamps --raw"
+		: "docker container logs --timestamps";
+	// docker logs can hang forever (e.g. on the deleted log file of a removed
+	// container) and nothing kills it when the request gives up.
+	const logsCommand = `timeout -k 5 60 ${dockerLogsCommand}`;
 
 	// exec rejects with the output read so far when it exceeds maxBuffer;
 	// return that output instead of failing.
