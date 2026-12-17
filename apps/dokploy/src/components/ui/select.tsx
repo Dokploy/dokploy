@@ -68,8 +68,11 @@ function SelectContent({
 	children,
 	position = "popper",
 	align = "center",
+	emptyMessage = "No options",
 	...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+	emptyMessage?: React.ReactNode;
+}) {
 	return (
 		<SelectPrimitive.Portal>
 			<SelectPrimitive.Content
@@ -90,10 +93,17 @@ function SelectContent({
 					data-position={position}
 					className={cn(
 						"p-1 data-[position=popper]:h-(--radix-select-trigger-height) data-[position=popper]:w-full data-[position=popper]:min-w-(--radix-select-trigger-width)",
-						position === "popper" && "",
+						"[&:has([role=option])>[data-slot=select-empty]]:hidden",
 					)}
 				>
 					{children}
+					{/* Shown by CSS only when no item rendered, so callers don't have to count their options. */}
+					<div
+						data-slot="select-empty"
+						className="px-2 py-1.5 text-sm text-muted-foreground"
+					>
+						{emptyMessage}
+					</div>
 				</SelectPrimitive.Viewport>
 				<SelectScrollDownButton />
 			</SelectPrimitive.Content>
