@@ -68,23 +68,40 @@ describe("dockerCleanupConfigSchema", () => {
 		).toBe(true);
 	});
 
-	it.each(["*/15 * * * *", "0 */6 * * *", "0 3 * * 1-5", "30 0 3 * * *"])(
-		"accepts the cron expression %s",
-		(cron) => {
-			expect(
-				dockerCleanupConfigSchema.safeParse(withConfig({ cron })).success,
-			).toBe(true);
-		},
-	);
+	it.each([
+		"*/15 * * * *",
+		"0 */6 * * *",
+		"0 3 * * 1-5",
+		"30 0 3 * * *",
+		"0 0 1,15 * *",
+		"0 4 * jan-mar mon",
+		"0 0 * * 7",
+	])("accepts the cron expression %s", (cron) => {
+		expect(
+			dockerCleanupConfigSchema.safeParse(withConfig({ cron })).success,
+		).toBe(true);
+	});
 
-	it.each(["", "every day", "* * * *", "0 0 * * * * *", "0 0 * * *; rm -rf /"])(
-		"rejects the cron expression %j",
-		(cron) => {
-			expect(
-				dockerCleanupConfigSchema.safeParse(withConfig({ cron })).success,
-			).toBe(false);
-		},
-	);
+	it.each([
+		"",
+		"every day",
+		"* * * *",
+		"0 0 * * * * *",
+		"0 0 * * *; rm -rf /",
+		"99 99 * * *",
+		"0 24 * * *",
+		"0 0 0 * *",
+		"0 0 32 * *",
+		"0 0 * 13 *",
+		"0 0 * * 8",
+		"*/0 * * * *",
+		"60 0 0 * * *",
+		"0 0 * foo *",
+	])("rejects the cron expression %j", (cron) => {
+		expect(
+			dockerCleanupConfigSchema.safeParse(withConfig({ cron })).success,
+		).toBe(false);
+	});
 
 	it("requires at least one scope", () => {
 		expect(

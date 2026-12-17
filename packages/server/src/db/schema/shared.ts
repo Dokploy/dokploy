@@ -255,16 +255,77 @@ export const dockerCleanupScopes = [
 
 export type DockerCleanupScope = (typeof dockerCleanupScopes)[number];
 
+const cronMonthNames = [
+	"jan",
+	"feb",
+	"mar",
+	"apr",
+	"may",
+	"jun",
+	"jul",
+	"aug",
+	"sep",
+	"oct",
+	"nov",
+	"dec",
+];
+const cronDayNames = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+// [min, max, names] for each field of a 5-field cron expression.
+const cronFieldRanges: [number, number, string[]][] = [
+	[0, 59, []], // minute
+	[0, 23, []], // hour
+	[1, 31, []], // day of month
+	[1, 12, cronMonthNames], // month
+	[0, 7, cronDayNames], // day of week
+];
+
+const isCronValueInRange = (
+	value: string,
+	[min, max, names]: [number, number, string[]],
+) => {
+	const nameIndex = names.indexOf(value.toLowerCase());
+	if (nameIndex >= 0) return true;
+	if (!/^\d+$/.test(value)) return false;
+	const number = Number(value);
+	return number >= min && number <= max;
+};
+
+const isCronFieldValid = (field: string, range: [number, number, string[]]) =>
+	field.split(",").every((part) => {
+		const [base = "", step, ...rest] = part.split("/");
+		if (rest.length > 0) return false;
+		if (step !== undefined && !/^[1-9]\d*$/.test(step)) return false;
+		if (base === "*" || base === "?") return true;
+		// Special day forms (L, W, #) are left to the scheduler, but their numbers must be in range.
+		if (/[LW#]/.test(base)) {
+			return (
+				/^[\dLW#]+$/.test(base) &&
+				(base.match(/\d+/g) ?? []).every((n) => isCronValueInRange(n, range))
+			);
+		}
+		const bounds = base.split("-");
+		if (bounds.length > 2) return false;
+		return bounds.every((bound) => isCronValueInRange(bound, range));
+	});
+
 // Accepts standard 5-field cron syntax (plus an optional seconds field) without pulling in a parser.
+// Each value must be in range for its field, so the scheduler can always register the job.
 const cronExpressionSchema = z
 	.string()
 	.trim()
 	.refine(
 		(value) => {
 			const fields = value.split(/\s+/);
-			return (
-				(fields.length === 5 || fields.length === 6) &&
-				fields.every((field) => /^[\d*,/\-A-Za-z?LW#]+$/.test(field))
+			if (fields.length !== 5 && fields.length !== 6) return false;
+			const ranges: [number, number, string[]][] =
+				fields.length === 6
+					? [[0, 59, []], ...cronFieldRanges]
+					: cronFieldRanges;
+			return fields.every(
+				(field, index) =>
+					/^[\d*,/\-A-Za-z?LW#]+$/.test(field) &&
+					isCronFieldValid(field, ranges[index] as [number, number, string[]]),
 			);
 		},
 		{ message: "Invalid cron expression" },
