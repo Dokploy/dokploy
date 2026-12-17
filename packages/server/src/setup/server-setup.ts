@@ -814,15 +814,29 @@ EOF
 
 const TRAEFIK_BOOT_START_HELPER_IMAGE = "alpine";
 
-// Read-only check: is dokploy-traefik.timer on the host? The bind mount fails
-// when the host has no /etc/systemd/system, so non-systemd hosts are skipped.
+// Read-only check: is dokploy-traefik.timer installed and enabled on the host?
+// A unit file without the timers.target.wants link (an install that stopped
+// half way) counts as missing, so the next startup tries again. The bind mount
+// fails when the host has no /etc/systemd/system, so non-systemd hosts are
+// skipped.
 export const getTraefikBootStartCheckCommand = () =>
-	`docker run --rm --mount type=bind,source=/etc/systemd/system,target=/host-systemd,readonly ${TRAEFIK_BOOT_START_HELPER_IMAGE} sh -c 'test -f /host-systemd/dokploy-traefik.timer && echo present || echo missing'`;
+	`docker run --rm --mount type=bind,source=/etc/systemd/system,target=/host-systemd,readonly ${TRAEFIK_BOOT_START_HELPER_IMAGE} sh -c 'test -f /host-systemd/dokploy-traefik.timer && test -L /host-systemd/timers.target.wants/dokploy-traefik.timer && echo present || echo missing'`;
+
+// Fails the install when systemd is there but the timer did not end up
+// enabled and active, so the error is logged instead of the success message.
+const verifyTraefikBootStart = () => `
+	if [ -d /run/systemd/system ]; then
+		if ! systemctl is-enabled --quiet dokploy-traefik.timer || ! systemctl is-active --quiet dokploy-traefik.timer; then
+			echo "dokploy-traefik.timer is not enabled and active" >&2
+			exit 1
+		fi
+	fi
+`;
 
 // Runs enableTraefikBootStart() on the host, in the host's namespaces, from a
 // short-lived container. The script goes in as base64 so no quoting can break it.
 export const getTraefikBootStartInstallCommand = () => {
-	const script = `SUDO_CMD=""\n${enableTraefikBootStart()}`;
+	const script = `SUDO_CMD=""\n${enableTraefikBootStart()}\n${verifyTraefikBootStart()}`;
 	const encoded = Buffer.from(script).toString("base64");
 	return `docker run --rm --privileged --pid=host ${TRAEFIK_BOOT_START_HELPER_IMAGE} nsenter -t 1 -m -u -i -n -- sh -c "echo ${encoded} | base64 -d | sh"`;
 };
@@ -844,8 +858,8 @@ export const ensureTraefikBootStart = async () => {
 		const result = await execAsync(getTraefikBootStartInstallCommand());
 		console.log(result.stdout.trim());
 	} catch (error) {
-		console.log(
-			"Traefik start at boot not checked:",
+		console.error(
+			"Could not enable Traefik start at boot:",
 			error instanceof Error ? error.message : error,
 		);
 	}

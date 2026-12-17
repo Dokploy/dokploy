@@ -30,7 +30,24 @@ describe("getTraefikBootStartInstallCommand", () => {
 			["-c", hostCommand(command).replace(/ \| sh$/, "")],
 			{ encoding: "utf8" },
 		);
-		expect(decoded).toBe(`SUDO_CMD=""\n${enableTraefikBootStart()}`);
+		expect(
+			decoded.startsWith(`SUDO_CMD=""\n${enableTraefikBootStart()}\n`),
+		).toBe(true);
+	});
+
+	it("fails when the timer did not end up enabled and active", () => {
+		const decoded = execFileSync(
+			"sh",
+			["-c", hostCommand(command).replace(/ \| sh$/, "")],
+			{ encoding: "utf8" },
+		);
+		expect(decoded).toContain(
+			"systemctl is-enabled --quiet dokploy-traefik.timer",
+		);
+		expect(decoded).toContain(
+			"systemctl is-active --quiet dokploy-traefik.timer",
+		);
+		expect(decoded.trimEnd()).toMatch(/exit 1\n\s*fi\n\s*fi$/);
 	});
 
 	it("decodes to a valid shell script", () => {
@@ -64,5 +81,11 @@ describe("getTraefikBootStartCheckCommand", () => {
 
 	it("looks for the timer, which only units from #6265 have", () => {
 		expect(command).toContain("test -f /host-systemd/dokploy-traefik.timer");
+	});
+
+	it("treats a timer that is not enabled as missing, so a failed install is retried", () => {
+		expect(command).toContain(
+			"test -L /host-systemd/timers.target.wants/dokploy-traefik.timer",
+		);
 	});
 });
