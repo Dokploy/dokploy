@@ -34,6 +34,10 @@ import { RemoveUserDialog } from "./project-assignments/remove-user-dialog";
 export const ShowUsers = () => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data, isPending } = api.user.all.useQuery();
+	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: compliance } = api.organization.signInCompliance.useQuery();
+	const complianceByUser = new Map(compliance?.map((c) => [c.userId, c]));
+	const signInRequirement = activeOrganization?.signInRequirement ?? "none";
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: hasValidLicense } =
 		api.licenseKey.haveValidLicenseKey.useQuery();
@@ -181,9 +185,15 @@ export const ShowUsers = () => {
 																</Badge>
 															</TableCell>
 															<TableCell className="text-center">
-																{member.user.twoFactorEnabled
-																	? "Enabled"
-																	: "Disabled"}
+																<TwoFactorCell
+																	twoFactorEnabled={
+																		!!member.user.twoFactorEnabled
+																	}
+																	compliance={complianceByUser.get(
+																		member.user.id,
+																	)}
+																	requirement={signInRequirement}
+																/>
 															</TableCell>
 															<TableCell className="text-center">
 																<span className="text-sm text-muted-foreground">
@@ -285,6 +295,48 @@ export const ShowUsers = () => {
 					</CardContent>
 				</div>
 			</Card>
+		</div>
+	);
+};
+
+const TwoFactorCell = ({
+	twoFactorEnabled,
+	compliance,
+	requirement,
+}: {
+	twoFactorEnabled: boolean;
+	compliance?: {
+		hasPasswordAccount: boolean;
+		meetsTwoFactor: boolean;
+		meetsPasskey: boolean;
+		apiKeysCount: number;
+	};
+	requirement: string;
+}) => {
+	const label =
+		compliance && !compliance.hasPasswordAccount
+			? "No password (SSO/social)"
+			: twoFactorEnabled
+				? "Enabled"
+				: "Disabled";
+	const compliant =
+		requirement === "two_factor"
+			? compliance?.meetsTwoFactor
+			: requirement === "passkey"
+				? compliance?.meetsPasskey
+				: true;
+
+	return (
+		<div className="flex flex-col items-center gap-1">
+			<span>{label}</span>
+			{compliance && !compliant && (
+				<Badge variant="destructive">
+					Not compliant
+					{compliance.apiKeysCount > 0
+						? ` · ${compliance.apiKeysCount} API key${compliance.apiKeysCount === 1 ? "" : "s"}`
+						: ""}
+				</Badge>
+			)}
 		</div>
 	);
 };

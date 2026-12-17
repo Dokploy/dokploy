@@ -28,6 +28,15 @@ export const ManagePasskeys = () => {
 			enabled: isDialogOpen,
 		},
 	);
+	const { data: requiringOrgs } = api.user.signInRequirementOrgs.useQuery(
+		undefined,
+		{ enabled: isDialogOpen },
+	);
+	const passkeyOrgNames = requiringOrgs?.passkey.map((o) => o.name) ?? [];
+	const lastPasskeyWarning =
+		passkeys?.length === 1 && passkeyOrgNames.length > 0
+			? ` ${passkeyOrgNames.join(", ")} ${passkeyOrgNames.length === 1 ? "requires" : "require"} signing in with a passkey.`
+			: "";
 	const [name, setName] = useState("");
 	const [isAdding, setIsAdding] = useState(false);
 	const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -131,7 +140,7 @@ export const ManagePasskeys = () => {
 									</div>
 									<DialogAction
 										title="Remove this passkey?"
-										description="You will no longer be able to sign in with it. This action cannot be undone."
+										description={`You will no longer be able to sign in with it. This action cannot be undone.${lastPasskeyWarning}`}
 										onClick={() => handleDeletePasskey(passkey.id)}
 									>
 										<Button

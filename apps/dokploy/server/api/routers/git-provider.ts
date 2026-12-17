@@ -36,6 +36,7 @@ export const gitProviderRouter = createTRPCRouter({
 				bitbucket: true,
 				github: true,
 				gitea: true,
+				azureDevops: true,
 			},
 			orderBy: desc(gitProvider.createdAt),
 			where: inArray(gitProvider.gitProviderId, [...accessibleIds]),
@@ -80,6 +81,12 @@ export const gitProviderRouter = createTRPCRouter({
 						giteaUrl: r.gitea.giteaUrl,
 						clientId: r.gitea.clientId,
 						isConfigured: !!(r.gitea.accessToken && r.gitea.refreshToken),
+					}
+				: null,
+			azureDevops: r.azureDevops
+				? {
+						azureDevopsId: r.azureDevops.azureDevopsId,
+						organizationUrl: r.azureDevops.organizationUrl,
 					}
 				: null,
 		}));

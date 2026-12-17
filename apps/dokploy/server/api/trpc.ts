@@ -27,6 +27,11 @@ import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
 } from "@dokploy/server/services/sensitive-action";
+import {
+	getSignInBlockForOrg,
+	type SignInBlock,
+	type SignInSessionInfo,
+} from "@dokploy/server/services/sign-in-requirement";
 import type { OpenApiMeta } from "@dokploy/trpc-openapi";
 import { initTRPC, TRPCError } from "@trpc/server";
 import type { CreateNextContextOptions } from "@trpc/server/adapters/next";
@@ -58,7 +63,13 @@ interface CreateContextOptions {
 		  })
 		| null;
 	session:
-		| (Session & { activeOrganizationId: string; impersonatedBy?: string })
+		| (Session & {
+				activeOrganizationId: string;
+				impersonatedBy?: string;
+				authMethod?: string | null;
+				authProviderId?: string | null;
+				signInBlock?: SignInBlock;
+		  })
 		| null;
 	req: CreateNextContextOptions["req"];
 	res: CreateNextContextOptions["res"];
@@ -201,6 +212,7 @@ const PATHS_WITHOUT_PLAN = new Set([
 	"user.listSessions",
 	"user.revokeSession",
 	"user.listPasskeys",
+	"user.signInRequirementStatus",
 	"user.requestAccountDeletionCode",
 	"user.deleteAccount",
 	"organization.all",
@@ -220,26 +232,53 @@ const PATHS_WITHOUT_PLAN = new Set([
 	"server.withSSHKey",
 ]);
 
-const planProcedure = auditedProcedure.use(async ({ ctx, path, next }) => {
-	if (
-		!IS_CLOUD ||
-		!ctx.user?.ownerId ||
-		!ctx.session?.activeOrganizationId ||
-		PATHS_WITHOUT_PLAN.has(path) ||
-		ROUTERS_WITHOUT_PLAN.some((router) => path.startsWith(router))
-	) {
+// What the sign-in requirement page needs to let a blocked member set up 2FA, register a passkey or switch organization.
+const PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED = new Set([
+	"user.get",
+	"user.getPermissions",
+	"user.listPasskeys",
+	"user.signInRequirementStatus",
+	"organization.all",
+	"organization.active",
+	"organization.setDefault",
+]);
+
+const signInRequirementProcedure = auditedProcedure.use(
+	({ ctx, path, next }) => {
+		const block = ctx.session?.signInBlock;
+		if (
+			!block ||
+			PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED.has(path) ||
+			path.startsWith("sensitiveAction.")
+		) {
+			return next();
+		}
+		throw new TRPCError({ code: "FORBIDDEN", message: block });
+	},
+);
+
+const planProcedure = signInRequirementProcedure.use(
+	async ({ ctx, path, next }) => {
+		if (
+			!IS_CLOUD ||
+			!ctx.user?.ownerId ||
+			!ctx.session?.activeOrganizationId ||
+			PATHS_WITHOUT_PLAN.has(path) ||
+			ROUTERS_WITHOUT_PLAN.some((router) => path.startsWith(router))
+		) {
+			return next();
+		}
+		if (
+			!(await hasPlanAccess(ctx.user.ownerId, ctx.session.activeOrganizationId))
+		) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "Subscribe to a plan in Settings → Billing to use Dokploy",
+			});
+		}
 		return next();
-	}
-	if (
-		!(await hasPlanAccess(ctx.user.ownerId, ctx.session.activeOrganizationId))
-	) {
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "Subscribe to a plan in Settings → Billing to use Dokploy",
-		});
-	}
-	return next();
-});
+	},
+);
 
 /**
  * Public (unauthenticated) procedure
@@ -369,6 +408,36 @@ export const instanceOwnerProcedure = selfHostedProcedure.use(
 		return next();
 	},
 );
+
+// For procedures that act on an organization taken from the input instead of the active one.
+export const assertSignInRequirementForOrganization = async (
+	ctx: {
+		user: { id: string; twoFactorEnabled?: boolean | null };
+		session: SignInSessionInfo & { activeOrganizationId: string };
+		req?: { headers?: Record<string, string | string[] | undefined> };
+	},
+	organizationId: string,
+) => {
+	const isApiKeyRequest = !!ctx.req?.headers?.["x-api-key"];
+	const block = await getSignInBlockForOrg({
+		organizationId,
+		user: ctx.user,
+		session: ctx.session,
+		// An API key is bound to one organization; it must not unlock another.
+		isApiKeyRequest:
+			isApiKeyRequest && organizationId === ctx.session.activeOrganizationId,
+	});
+	// Not the bare code: the client redirects on the code, which is only right for the active organization.
+	if (block) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message:
+				block === "PASSKEY_REQUIRED"
+					? "That organization requires signing in with a passkey. Switch to it to continue."
+					: "That organization requires two-factor authentication. Switch to it to set it up.",
+		});
+	}
+};
 
 export const requireSensitiveVerification = t.middleware(
 	async ({ ctx, next }) => {

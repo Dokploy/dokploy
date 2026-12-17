@@ -60,7 +60,7 @@ vi.mock("@dokploy/server/utils/digitalocean", () => ({
 }));
 
 vi.mock("@dokploy/server/services/server", () => ({
-	findServerById: async () => ({ metricsConfig: { server: { port: 4500 } } }),
+	findServerById: async () => ({}),
 }));
 vi.mock("@dokploy/server/services/ssh-key", () => ({}));
 vi.mock("@dokploy/server/services/deployment", () => ({}));
@@ -159,7 +159,7 @@ describe("cloud server firewall", () => {
 		expect(mocks.createDroplet.mock.calls[0]?.[0].vpcId).toBe("vpc-1");
 	});
 
-	it("opens only ssh, monitoring, web and the organization's own VPC when the customer enables it", async () => {
+	it("opens only ssh, web and the organization's own VPC when the customer enables it", async () => {
 		const record = readyRecord({ providerFirewallId: null });
 		mocks.record = record as unknown as Record<string, unknown>;
 
@@ -168,7 +168,6 @@ describe("cloud server firewall", () => {
 
 		expect(sentRules(mocks.createFirewall)).toEqual([
 			{ protocol: "tcp", ports: "22", sources: { addresses: ANYWHERE } },
-			{ protocol: "tcp", ports: "4500", sources: { addresses: ANYWHERE } },
 			{
 				protocol: "tcp",
 				ports: "1-65535",
@@ -193,7 +192,6 @@ describe("cloud server firewall", () => {
 	it("lists the private network as a locked rule and hides it from the editable ones", async () => {
 		mocks.doFirewallRules = [
 			{ protocol: "tcp", ports: "22", sources: { addresses: ANYWHERE } },
-			{ protocol: "tcp", ports: "4500", sources: { addresses: ANYWHERE } },
 			{ protocol: "tcp", ports: "0", sources: { addresses: [VPC_RANGE] } },
 			{ protocol: "udp", ports: "all", sources: { addresses: [VPC_RANGE] } },
 			{ protocol: "tcp", ports: "80", sources: { addresses: ANYWHERE } },
@@ -202,7 +200,7 @@ describe("cloud server firewall", () => {
 		const firewall = await getCloudServerFirewall(readyRecord());
 
 		expect(firewall.enabled).toBe(true);
-		expect(firewall.systemRules).toHaveLength(4);
+		expect(firewall.systemRules).toHaveLength(3);
 		expect(firewall.rules).toEqual([
 			{ protocol: "tcp", ports: "80", sources: ANYWHERE },
 		]);
@@ -232,7 +230,6 @@ describe("cloud server firewall", () => {
 
 		expect(sentRules(mocks.updateFirewall)).toEqual([
 			{ protocol: "tcp", ports: "22", sources: { addresses: ANYWHERE } },
-			{ protocol: "tcp", ports: "4500", sources: { addresses: ANYWHERE } },
 			{
 				protocol: "tcp",
 				ports: "1-65535",
@@ -267,7 +264,7 @@ describe("cloud server firewall", () => {
 		);
 
 		expect(mocks.getVpcRange).not.toHaveBeenCalled();
-		expect(firewall.systemRules).toHaveLength(2);
+		expect(firewall.systemRules).toHaveLength(1);
 	});
 
 	it("refuses to touch the firewall of a server that isn't ready", async () => {

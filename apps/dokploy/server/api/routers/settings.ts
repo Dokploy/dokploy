@@ -44,7 +44,6 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
-	recreateDirectory,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
 	sendDockerCleanupNotifications,
@@ -92,6 +91,7 @@ import {
 	adminProcedure,
 	createTRPCRouter,
 	enterpriseProcedure,
+	instanceOwnerProcedure,
 	protectedProcedure,
 	publicProcedure,
 	requireSensitiveVerification,
@@ -128,7 +128,7 @@ const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
 export const settingsRouter = createTRPCRouter({
-	getWebServerSettings: protectedProcedure.query(async ({ ctx }) => {
+	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
 			return null;
 		}
@@ -136,18 +136,8 @@ export const settingsRouter = createTRPCRouter({
 		if (!current) {
 			return current;
 		}
-		const { sshPrivateKey: _, ...settings } = current;
-		if (ctx.user.role === "owner" || ctx.user.role === "admin") {
-			return settings;
-		}
-		const { metricsConfig } = settings;
-		return {
-			...settings,
-			metricsConfig: {
-				...metricsConfig,
-				server: { ...metricsConfig.server, token: "" },
-			},
-		};
+		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
+		return settings;
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
@@ -347,19 +337,6 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
-			return true;
-		}
-		const { MONITORING_PATH } = paths();
-		await recreateDirectory(MONITORING_PATH);
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "clean-monitoring",
-		});
-		return true;
-	}),
 	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
 		if (IS_CLOUD) {
 			return [];
@@ -550,6 +527,30 @@ export const settingsRouter = createTRPCRouter({
 				action: "update",
 				resourceType: "settings",
 				resourceName: "remote-servers-only",
+			});
+			return true;
+		}),
+
+	updateS3EnvAuth: instanceOwnerProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ enabled: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (input.enabled && ctx.user.role !== "owner") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You must be the owner of the active organization",
+				});
+			}
+			await updateWebServerSettings({
+				s3EnvAuthOrganizationId: input.enabled
+					? ctx.session.activeOrganizationId
+					: null,
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "s3-env-auth",
 			});
 			return true;
 		}),
@@ -845,6 +846,7 @@ export const settingsRouter = createTRPCRouter({
 					"github",
 					"gitlab",
 					"gitea",
+					"azureDevops",
 					"tag",
 					"patch",
 					"server",
