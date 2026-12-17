@@ -60,11 +60,13 @@ const DefaultOrgStar = ({
 		className={cn(
 			"flex size-6 flex-none items-center justify-center rounded-md transition-colors hover:bg-foreground/10",
 			isDefault
-				? "text-amber-500!"
+				? "text-amber-500"
 				: "text-muted-foreground opacity-0 group-hover/org:opacity-100 focus-visible:opacity-100",
 		)}
 	>
-		<Star className={cn("size-3.5", isDefault && "fill-current")} />
+		<Star
+			className={cn("size-3.5", isDefault && "fill-amber-500 stroke-amber-500")}
+		/>
 	</button>
 );
 
