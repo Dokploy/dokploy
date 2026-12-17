@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { HandleSSHKeys } from "~/components/dashboard/settings/ssh-keys/handle-ssh-keys";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
@@ -124,6 +125,8 @@ export const HandleServers = ({
 
 	const isCloudServer = !!data?.isCloudServer;
 	const { data: sshKeys } = api.sshKey.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canCreateSshKey = !!permissions?.sshKeys.create;
 	const { data: auth } = api.user.get.useQuery();
 	const { mutateAsync, error, isPending, isError } = serverId
 		? api.server.update.useMutation()
@@ -256,16 +259,38 @@ export const HandleServers = ({
 						name="sshKeyId"
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel>SSH key</FormLabel>
+								<div className="flex items-center justify-between">
+									<FormLabel>SSH key</FormLabel>
+									{canCreateSshKey && !isCloudServer && (
+										<HandleSSHKeys
+											trigger={
+												<Button
+													type="button"
+													variant="ghost"
+													size="xs"
+													className="text-muted-foreground"
+												>
+													<PlusIcon className="size-3.5" />
+													New key
+												</Button>
+											}
+											onCreated={(sshKey) =>
+												form.setValue("sshKeyId", sshKey.sshKeyId, {
+													shouldValidate: true,
+												})
+											}
+										/>
+									)}
+								</div>
 								<Select
 									onValueChange={field.onChange}
-									defaultValue={field.value}
+									value={field.value}
 									disabled={isCloudServer}
 								>
 									<SelectTrigger>
 										<SelectValue placeholder="Select a key" />
 									</SelectTrigger>
-									<SelectContent>
+									<SelectContent emptyMessage="No SSH keys yet">
 										<SelectGroup>
 											{sshKeys?.map((sshKey) => (
 												<SelectItem
@@ -278,6 +303,13 @@ export const HandleServers = ({
 										</SelectGroup>
 									</SelectContent>
 								</Select>
+								{sshKeys?.length === 0 && !isCloudServer && (
+									<p className="text-xs text-muted-foreground">
+										{canCreateSshKey
+											? "You don't have any SSH keys yet. Create one with New key."
+											: "You don't have any SSH keys yet. Ask an admin to add one."}
+									</p>
+								)}
 								<FormMessage />
 							</FormItem>
 						)}
