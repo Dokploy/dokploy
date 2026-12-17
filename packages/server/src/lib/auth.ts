@@ -61,6 +61,7 @@ import {
 } from "../verification/send-verification-email";
 import { getPublicIpWithFallback } from "../wss/utils";
 import { ac, adminRole, memberRole, ownerRole } from "./access-control";
+import { getApiKeyOrganizationId } from "./api-key-metadata";
 import {
 	emitAuditEvent,
 	isAuditStreamEnabled,
@@ -1059,16 +1060,13 @@ const resolveRequest = async (request: IncomingMessage) => {
 				};
 			}
 
-			const organizationId = (
-				JSON.parse(apiKeyRecord.metadata || "{}") as {
-					organizationId?: string;
-				}
-			).organizationId;
+			const organizationId = getApiKeyOrganizationId(apiKeyRecord.metadata);
 
 			if (!organizationId) {
 				return {
 					session: null,
 					user: null,
+					missingOrganization: true as const,
 				};
 			}
 
