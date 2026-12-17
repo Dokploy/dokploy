@@ -43,6 +43,7 @@ import {
 	MCP_SCOPES,
 	resolveOAuthAccessToken,
 } from "../services/mcp-oauth";
+import { getOrganizationMembershipLimit } from "../services/organization";
 import {
 	type AuditAction,
 	type AuditResourceType,
@@ -1155,6 +1156,8 @@ const createBetterAuth = () =>
 					enabled: true,
 					maximumRolesPerOrganization: 10,
 				},
+				membershipLimit: (_user, organization) =>
+					getOrganizationMembershipLimit(organization.id),
 				organizationHooks: {
 					beforeRemoveMember: async ({ member, organization }) => {
 						await transferGitProvidersToOrganizationOwner(

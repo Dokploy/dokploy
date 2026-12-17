@@ -12,6 +12,7 @@ import {
 	TWO_FACTOR_REQUIRED,
 	withInstanceOwnerLock,
 } from "@dokploy/server/index";
+import { MAX_ORGANIZATION_MEMBERSHIP_LIMIT } from "@dokploy/server/utils/organization-membership-limit";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, exists, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -38,12 +39,20 @@ import {
 	requireSensitiveVerification,
 	withPermission,
 } from "../trpc";
+
+const membershipLimitSchema = z
+	.number()
+	.int()
+	.min(1)
+	.max(MAX_ORGANIZATION_MEMBERSHIP_LIMIT);
+
 export const organizationRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(
 			z.object({
 				name: z.string().min(1),
 				logo: z.string().optional(),
+				membershipLimit: membershipLimitSchema.optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -172,6 +181,7 @@ export const organizationRouter = createTRPCRouter({
 				name: z.string().min(1),
 				logo: z.string().optional(),
 				defaultRole: z.string().min(1).nullable().optional(),
+				membershipLimit: membershipLimitSchema.optional(),
 			}),
 		)
 		.mutation(async ({ ctx, input }) => {
@@ -256,6 +266,9 @@ export const organizationRouter = createTRPCRouter({
 					logo: input.logo,
 					...(input.defaultRole !== undefined && {
 						defaultRole: input.defaultRole,
+					}),
+					...(input.membershipLimit !== undefined && {
+						membershipLimit: input.membershipLimit,
 					}),
 				})
 				.where(eq(organization.id, input.organizationId))

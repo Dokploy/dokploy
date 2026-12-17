@@ -10,7 +10,18 @@ import {
 	removeVectorAgent,
 	withVectorTargetLock,
 } from "@dokploy/server/setup/vector-setup";
+import { DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT } from "@dokploy/server/utils/organization-membership-limit";
 import { eq } from "drizzle-orm";
+
+export const getOrganizationMembershipLimit = async (
+	organizationId: string,
+) => {
+	const row = await db.query.organization.findFirst({
+		where: eq(organization.id, organizationId),
+		columns: { membershipLimit: true },
+	});
+	return row?.membershipLimit ?? DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT;
+};
 
 export const removeVectorAgents = async (organizationId: string) => {
 	// Even with an empty selection: Remove saves it before stopping the agent, so a failed Remove can leave one running.
