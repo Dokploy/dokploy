@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
 import { cn } from "~/lib/utils";
@@ -6,6 +6,7 @@ import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectSettings } from "./project-settings";
+import { ProjectSwitcher } from "./project-switcher";
 import { ServiceDetails } from "./service-details";
 import { getEnvironmentServices } from "./services";
 import { SharedVariables } from "./shared-variables";
@@ -79,12 +80,7 @@ export const ProjectPage = () => {
 				<span aria-hidden className="text-lg text-muted-foreground/30">
 					/
 				</span>
-				<Link
-					to="/projects"
-					className="max-w-40 truncate text-sm font-semibold hover:text-muted-foreground max-sm:hidden"
-				>
-					{project?.name}
-				</Link>
+				<ProjectSwitcher projectId={projectId} projectName={project?.name} />
 				<span
 					aria-hidden
 					className="text-lg text-muted-foreground/30 max-sm:hidden"

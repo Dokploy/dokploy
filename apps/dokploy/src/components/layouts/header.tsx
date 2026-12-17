@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronsUpDown, Menu, Search, X } from "lucide-react";
+import { Check, ChevronsUpDown, Menu, Search, Star, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import { AddOrganization } from "~/components/dashboard/organization/handle-organization";
 import { UpdateServerButton } from "~/components/layouts/update-server";
 import { resetPostHog } from "~/components/shared/analytics";
@@ -37,6 +38,36 @@ const NAV = [
 	{ to: "/settings", label: "Settings" },
 ] as const;
 
+const DefaultOrgStar = ({
+	isDefault,
+	onSet,
+}: {
+	isDefault: boolean;
+	onSet: () => void;
+}) => (
+	<button
+		type="button"
+		aria-label={isDefault ? "Default organization" : "Set as default"}
+		title={isDefault ? "Default organization" : "Set as default"}
+		aria-pressed={isDefault}
+		// Inside a menu item: without stopping the event, the click would also switch to this organization.
+		onClick={(e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			if (!isDefault) onSet();
+		}}
+		onKeyDown={(e) => e.stopPropagation()}
+		className={cn(
+			"flex size-6 flex-none items-center justify-center rounded-md transition-colors hover:bg-foreground/10",
+			isDefault
+				? "text-amber-500!"
+				: "text-muted-foreground opacity-0 group-hover/org:opacity-100 focus-visible:opacity-100",
+		)}
+	>
+		<Star className={cn("size-3.5", isDefault && "fill-current")} />
+	</button>
+);
+
 const openSearch = () =>
 	document.dispatchEvent(
 		new KeyboardEvent("keydown", { code: "KeyJ", metaKey: true }),
@@ -46,7 +77,9 @@ export const Header = () => {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const { data: user } = api.user.get.useQuery();
-	const { data: organizations } = api.organization.all.useQuery();
+	const { data: organizations, refetch: refetchOrganizations } =
+		api.organization.all.useQuery();
+	const setDefaultOrganization = api.organization.setDefault.useMutation();
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -104,7 +137,7 @@ export const Header = () => {
 						{organizations?.map((org) => (
 							<DropdownMenuItem
 								key={org.id}
-								className="h-9 gap-2.5"
+								className="group/org h-9 gap-2.5"
 								onSelect={async () => {
 									await authClient.organization.setActive({
 										organizationId: org.id,
@@ -118,6 +151,20 @@ export const Header = () => {
 									className="size-5 rounded-[5px] bg-input text-[11px]"
 								/>
 								<span className="flex-1 truncate font-medium">{org.name}</span>
+								<DefaultOrgStar
+									isDefault={org.members?.[0]?.isDefault ?? false}
+									onSet={async () => {
+										await setDefaultOrganization
+											.mutateAsync({ organizationId: org.id })
+											.then(() => {
+												refetchOrganizations();
+												toast.success(
+													`${org.name} is now your default organization`,
+												);
+											})
+											.catch((error) => toast.error(error.message));
+									}}
+								/>
 								{org.id === activeOrganization?.id && (
 									<Check className="size-3.5" />
 								)}

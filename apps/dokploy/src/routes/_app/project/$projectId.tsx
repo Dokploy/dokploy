@@ -36,5 +36,10 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 				.catch(() => null);
 		}
 	},
-	component: ProjectPage,
+	component: Page,
 });
+
+function Page() {
+	const { projectId } = Route.useParams();
+	return <ProjectPage key={projectId} />;
+}

@@ -59,6 +59,11 @@ export default defineConfig(({ command }) => ({
 			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core/ssr/client",
 			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core/scroll-restoration-script",
 			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core > seroval",
+			// The terminal is lazy-loaded, so without these Vite discovers xterm on first open, re-optimizes and the page fails with "Outdated Optimize Dep".
+			"@xterm/xterm",
+			"@xterm/addon-attach",
+			"@xterm/addon-clipboard",
+			"xterm-addon-fit",
 		],
 	},
 	resolve: {
