@@ -19,6 +19,7 @@ import { authClient } from "~/lib/auth-client";
 import { clearPricingSelection } from "~/lib/pricing-selection";
 import { cn, getFallbackAvatarInitials } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 import { ThemeSwitcher } from "./theme-switcher";
 
 const HEADER_SLOT_ID = "header-slot";
@@ -49,6 +50,7 @@ export const Header = () => {
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { config: whitelabeling } = useWhitelabeling();
 	const canSeeInfrastructure = !!(
 		permissions?.docker.read ||
 		permissions?.traefikFiles.read ||
@@ -70,7 +72,11 @@ export const Header = () => {
 		<header className="group/header sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
 			<div className="flex h-14 items-center gap-4 px-5">
 				<Link to="/projects" aria-label="Home" className="flex-none">
-					<Logo className="size-6" />
+					<Logo
+						className="size-6"
+						logoUrl={whitelabeling?.logoUrl || undefined}
+						logoLightUrl={whitelabeling?.logoLightUrl || undefined}
+					/>
 				</Link>
 				<span
 					aria-hidden

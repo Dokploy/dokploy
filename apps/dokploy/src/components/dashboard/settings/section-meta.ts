@@ -33,6 +33,7 @@ export const SETTINGS_GROUPS = [
 	"Security",
 	"Platform",
 	"Plan",
+	"Enterprise",
 ] as const;
 
 export const SETTINGS_SECTION_META: {
@@ -73,38 +74,12 @@ export const SETTINGS_SECTION_META: {
 		isEnabled: ({ permissions }) => !!permissions?.member.read,
 	},
 	{
-		key: "sso",
-		label: "SSO",
-		group: "Organization",
-		icon: LogIn,
-		description:
-			"Sign in with your identity provider over OIDC or SAML, and provision users with SCIM.",
-		isEnabled: ({ permissions }) => !!permissions?.organization.update,
-	},
-	{
-		key: "audit-logs",
-		label: "Audit Logs",
-		group: "Organization",
-		icon: ClipboardList,
-		description: "Who did what and when, across every project and setting.",
-		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
-	},
-	{
 		key: "tags",
 		label: "Tags",
 		group: "Organization",
 		icon: Tags,
 		description: "Labels for grouping and filtering projects and services.",
 		isEnabled: ({ permissions }) => !!permissions?.tag.read,
-	},
-	{
-		key: "whitelabeling",
-		label: "Whitelabeling",
-		group: "Organization",
-		icon: Palette,
-		description:
-			"Your logo, name and colors in place of Dokploy, plus your own docs and support links.",
-		isEnabled: ({ role, isCloud }) => role === "owner" && !isCloud,
 	},
 	{
 		key: "git-providers",
@@ -250,9 +225,35 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "license",
 		label: "License",
-		group: "Plan",
+		group: "Enterprise",
 		icon: Key,
 		description: "Your Enterprise license key and what it unlocks.",
 		isEnabled: ({ role }) => role === "owner",
+	},
+	{
+		key: "sso",
+		label: "SSO",
+		group: "Enterprise",
+		icon: LogIn,
+		description:
+			"Sign in with your identity provider over OIDC or SAML, and provision users with SCIM.",
+		isEnabled: ({ permissions }) => !!permissions?.organization.update,
+	},
+	{
+		key: "audit-logs",
+		label: "Audit Logs",
+		group: "Enterprise",
+		icon: ClipboardList,
+		description: "Who did what and when, across every project and setting.",
+		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
+	},
+	{
+		key: "whitelabeling",
+		label: "Whitelabeling",
+		group: "Enterprise",
+		icon: Palette,
+		description:
+			"Your logo, name and colors in place of Dokploy, plus your own docs and support links.",
+		isEnabled: ({ role, isCloud }) => role === "owner" && !isCloud,
 	},
 ];
