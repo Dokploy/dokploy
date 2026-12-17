@@ -16,6 +16,7 @@ import {
 	createRedis,
 	createSecurity,
 	deleteProject,
+	environmentHasServices,
 	findApplicationById,
 	findComposeById,
 	findEnvironmentById,
@@ -750,6 +751,13 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 				await checkProjectAccess(ctx, "delete", input.projectId);
+				if (currentProject.environments.some(environmentHasServices)) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Cannot delete project: it has active services. Delete all services first.",
+					});
+				}
 				const deletedProject = await deleteProject(input.projectId);
 
 				await audit(ctx, {
