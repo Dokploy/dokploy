@@ -18,12 +18,9 @@ RUN pnpm --filter=./apps/dokploy run build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter=./apps/dokploy --prod deploy --legacy /prod/app
 
-# Drops the optional peers pnpm installs anyway (Next, Prisma, TanStack Start, Vitest and their toolchains),
-# node-pty's Windows/macOS binaries (it is compiled for Linux above), type declarations, docs and sourcemaps.
-RUN node apps/dokploy/scripts/prune-runtime-deps.mjs /prod/app \
-    && rm -rf /prod/app/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds \
+# Drops node-pty's Windows/macOS binaries (it is compiled for Linux above), type declarations, docs and sourcemaps.
+RUN rm -rf /prod/app/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds \
     && find /prod/app/node_modules/.pnpm -type f \( -name "*.d.ts" -o -name "*.d.mts" -o -name "*.d.cts" -o -name "*.map" -o -name "*.md" \) -delete \
-    && find /prod/app/node_modules -xtype l -delete \
     && find apps/dokploy/dist-server -name "*.map" -delete
 
 FROM base AS dokploy
