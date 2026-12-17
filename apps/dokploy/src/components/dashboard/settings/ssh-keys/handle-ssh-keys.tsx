@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Download, Pencil, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -34,9 +34,11 @@ type SSHKey = z.infer<typeof sshKeyCreate>;
 
 interface Props {
 	sshKeyId?: string;
+	trigger?: ReactNode;
+	onCreated?: (sshKey: { sshKeyId: string; name: string }) => void;
 }
 
-export const HandleSSHKeys = ({ sshKeyId }: Props) => {
+export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 	const utils = api.useUtils();
 
 	const [isOpen, setIsOpen] = useState(false);
@@ -85,13 +87,14 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 			organizationId: "",
 			sshKeyId: sshKeyId || "",
 		})
-			.then(async () => {
+			.then(async (created) => {
 				toast.success(
 					sshKeyId
 						? "SSH key updated successfully"
 						: "SSH key created successfully",
 				);
 				await utils.sshKey.all.invalidate();
+				if (!sshKeyId && created) onCreated?.(created);
 				form.reset();
 				setIsOpen(false);
 			})
@@ -140,7 +143,9 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				{sshKeyId ? (
+				{trigger ? (
+					trigger
+				) : sshKeyId ? (
 					<Button
 						variant="ghost"
 						size="icon-sm"
@@ -166,7 +171,12 @@ export const HandleSSHKeys = ({ sshKeyId }: Props) => {
 					<form
 						id="hook-form-ssh-key"
 						className="grid w-full gap-4"
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => {
+							// Submit events bubble through the React tree, so without this a key
+							// created from inside another form's dialog would submit that form too.
+							e.stopPropagation();
+							form.handleSubmit(onSubmit)(e);
+						}}
 					>
 						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField

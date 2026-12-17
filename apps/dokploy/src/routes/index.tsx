@@ -304,6 +304,7 @@ function Home() {
 								<FormControl>
 									<Input
 										type="password"
+										placeholder="************"
 										autoComplete="current-password"
 										{...field}
 									/>
@@ -370,26 +371,33 @@ function Home() {
 		</div>
 	);
 
-	const forgotPasswordLink = IS_CLOUD ? (
-		<Link to="/send-reset-password">Forgot password?</Link>
+	const resetPasswordAction = IS_CLOUD ? (
+		<Link to="/send-reset-password">Reset Password</Link>
 	) : hasCustomPasswordReset && !isTwoFactor ? (
-		<button
-			type="button"
-			onClick={() => setShowForgotPassword((prev) => !prev)}
-		>
-			{showForgotPassword ? "Back to sign in" : "Forgot password?"}
-		</button>
+		showForgotPassword ? null : (
+			<button type="button" onClick={() => setShowForgotPassword(true)}>
+				Reset Password
+			</button>
+		)
 	) : !hasCustomPasswordReset ? (
 		<a
 			href="https://docs.dokploy.com/docs/core/reset-password"
 			target="_blank"
 			rel="noreferrer"
 		>
-			Forgot password?
+			Reset Password
 		</a>
 	) : null;
 
-	const appName = whitelabeling?.appName || "Dokploy";
+	const forgotPasswordLink = showForgotPassword ? (
+		<button type="button" onClick={() => setShowForgotPassword(false)}>
+			Back to sign in
+		</button>
+	) : resetPasswordAction ? (
+		<span className="ml-auto">
+			Having trouble logging in? {resetPasswordAction}
+		</span>
+	) : null;
 
 	return (
 		<OnboardingLayout
@@ -398,7 +406,7 @@ function Home() {
 					? "Two-factor authentication"
 					: showForgotPassword
 						? "Reset your password"
-						: `Sign in to ${appName}`
+						: "Sign in"
 			}
 			description={
 				isTwoFactor
@@ -408,8 +416,9 @@ function Home() {
 			footer={
 				IS_CLOUD ? (
 					<>
-						No account? <Link to="/register">Create one</Link>
-						<span className="text-muted-foreground/70">·</span>
+						<span>
+							No account? <Link to="/register">Create one</Link>
+						</span>
 						{forgotPasswordLink}
 					</>
 				) : (

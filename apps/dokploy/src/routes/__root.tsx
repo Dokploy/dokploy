@@ -41,7 +41,7 @@ const Providers = ({ children }: { children: ReactNode }) => {
 			>
 				<NavigationProgress />
 				<Analytics />
-				<Toaster richColors />
+				<Toaster />
 				<SearchCommand />
 				<SensitiveActionDialog />
 				{children}

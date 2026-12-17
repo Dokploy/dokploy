@@ -1,5 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import copy from "copy-to-clipboard";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -26,6 +28,13 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 	const utils = api.useUtils();
 	const [confirmName, setConfirmName] = useState("");
 	const [deleteVolumes, setDeleteVolumes] = useState(false);
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		if (!copied) return;
+		const timeout = setTimeout(() => setCopied(false), 1500);
+		return () => clearTimeout(timeout);
+	}, [copied]);
 
 	const mutations = {
 		application: api.application.delete.useMutation(),
@@ -92,7 +101,23 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 							Type{" "}
 							<span className="font-medium text-foreground">
 								{service.name}
-							</span>{" "}
+							</span>
+							<button
+								type="button"
+								onClick={() => {
+									copy(service.name);
+									setCopied(true);
+								}}
+								className="mx-1 inline-flex size-5 translate-y-0.5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								aria-label="Copy name"
+								title="Copy name"
+							>
+								{copied ? (
+									<CheckIcon className="size-3.5 text-emerald-500" />
+								) : (
+									<CopyIcon className="size-3.5" />
+								)}
+							</button>
 							to confirm
 						</label>
 						<Input

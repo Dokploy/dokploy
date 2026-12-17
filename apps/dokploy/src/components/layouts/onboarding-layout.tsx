@@ -49,35 +49,37 @@ export const OnboardingLayout = ({
 	return (
 		<div className="relative flex min-h-svh w-full flex-col overflow-hidden bg-background text-foreground">
 			<AuthBackdrop />
-			<main className="relative flex flex-1 items-center justify-center px-4 py-10 sm:pb-[10vh]">
+			<main className="relative flex flex-1 flex-col items-center justify-center gap-8 px-4 py-10 sm:pb-[10vh]">
+				<Link
+					to="/"
+					className="flex flex-col items-center gap-3 text-foreground"
+				>
+					<Logo
+						className="size-10"
+						logoUrl={
+							whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
+						}
+						logoLightUrl={
+							whitelabeling?.loginLogoLightUrl ||
+							whitelabeling?.logoLightUrl ||
+							undefined
+						}
+					/>
+					<span className="text-xl font-semibold tracking-[-0.02em]">
+						{whitelabeling?.appName || "Dokploy"}
+					</span>
+				</Link>
 				<div className="auth-card normal-nums w-full max-w-[400px] rounded-xl border border-border bg-card/85 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8">
 					<div className="flex flex-col gap-6">
-						<div className="flex flex-col gap-4">
-							<Link to="/" className="self-start">
-								<Logo
-									className="size-7"
-									logoUrl={
-										whitelabeling?.loginLogoUrl ||
-										whitelabeling?.logoUrl ||
-										undefined
-									}
-									logoLightUrl={
-										whitelabeling?.loginLogoLightUrl ||
-										whitelabeling?.logoLightUrl ||
-										undefined
-									}
-								/>
-							</Link>
-							<div className="flex flex-col gap-1">
-								<h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
-									{title}
-								</h1>
-								{description && (
-									<p className="text-[13px] text-muted-foreground">
-										{description}
-									</p>
-								)}
-							</div>
+						<div className="flex flex-col gap-1">
+							<h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
+								{title}
+							</h1>
+							{description && (
+								<p className="text-[13px] text-muted-foreground">
+									{description}
+								</p>
+							)}
 						</div>
 						{children}
 						{footer && (

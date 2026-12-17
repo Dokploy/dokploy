@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
+import { ArrowRight } from "lucide-react";
+import { Button } from "~/components/ui/button";
 import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
@@ -146,9 +148,12 @@ export const RecentDeployments = () => {
 					Recent deployments
 				</h2>
 				<span className="flex-1" />
-				<Link to="/deployments" className="app-label hover:text-foreground">
-					View all →
-				</Link>
+				<Button size="sm" asChild>
+					<Link to="/deployments">
+						View all
+						<ArrowRight className="size-3.5" />
+					</Link>
+				</Button>
 			</div>
 			<DeploymentsTable deployments={deployments?.slice(0, LIMIT) ?? []} />
 		</section>

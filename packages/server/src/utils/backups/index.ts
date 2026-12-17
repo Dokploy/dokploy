@@ -17,6 +17,7 @@ import {
 	getBackupFilesInclude,
 	getBackupFolder,
 	getS3Credentials,
+	getS3CredentialsOptions,
 	scheduleBackup,
 } from "./utils";
 
@@ -120,7 +121,10 @@ export const keepLatestNBackups = async (
 
 	try {
 		const destination = await findDestinationById(backup.destinationId);
-		const rcloneFlags = getS3Credentials(destination);
+		const rcloneFlags = getS3Credentials(
+			destination,
+			await getS3CredentialsOptions(serverId),
+		);
 		const backupFilesPath = `:s3:${destination.bucket}/${getBackupFolder(backup)}`;
 
 		// --files-only --include: only this backup's own files are touched by rclone

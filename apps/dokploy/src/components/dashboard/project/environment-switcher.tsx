@@ -1,7 +1,16 @@
-import { ChevronDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
+import {
+	Command,
+	CommandEmpty,
+	CommandGroup,
+	CommandInput,
+	CommandItem,
+	CommandList,
+	CommandSeparator,
+} from "~/components/ui/command";
 import {
 	Dialog,
 	DialogContent,
@@ -9,15 +18,13 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "~/components/ui/popover";
 import { api, type RouterOutputs } from "~/utils/api";
 
 interface Props {
@@ -35,47 +42,69 @@ export const EnvironmentSwitcher = ({
 }: Props) => {
 	const current = environments.find((e) => e.environmentId === currentId);
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const [open, setOpen] = useState(false);
 	const [isCreateOpen, setIsCreateOpen] = useState(false);
 
 	return (
 		<>
-			<DropdownMenu>
-				<DropdownMenuTrigger
+			<Popover open={open} onOpenChange={setOpen}>
+				<PopoverTrigger
 					aria-label="Switch environment"
-					className="inline-flex h-8 items-center gap-2 border border-input bg-card px-2.5 text-[13px] hover:border-muted-foreground/40 hover:bg-accent rounded-md"
+					className="flex h-[34px] min-w-0 items-center gap-2 rounded-md border border-transparent px-2 text-sm font-semibold hover:border-muted-foreground/30 hover:bg-accent aria-expanded:border-muted-foreground/30 aria-expanded:bg-accent"
 				>
-					{current?.name}
-					<ChevronDown className="size-3 text-muted-foreground" />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="start" className="w-56">
-					{environments.map((environment) => (
-						<DropdownMenuItem
-							key={environment.environmentId}
-							className="h-[34px] gap-2"
-							onSelect={() => onSelect(environment.environmentId)}
-						>
-							<span className="flex-1 truncate">{environment.name}</span>
-							{environment.environmentId === currentId && (
-								<span className="font-sans text-[11px] text-muted-foreground/70">
-									CURRENT
-								</span>
+					<span className="max-w-40 truncate">{current?.name}</span>
+					<ChevronsUpDown className="size-3.5 flex-none text-muted-foreground" />
+				</PopoverTrigger>
+				<PopoverContent align="start" className="w-72 p-0">
+					<Command>
+						<CommandInput placeholder="Find an environment…" />
+						<CommandList>
+							<CommandEmpty>No environments match.</CommandEmpty>
+							<CommandGroup heading="Environments">
+								{environments.map((environment) => (
+									<CommandItem
+										key={environment.environmentId}
+										value={`${environment.name} ${environment.environmentId}`}
+										onSelect={() => {
+											setOpen(false);
+											if (environment.environmentId !== currentId) {
+												onSelect(environment.environmentId);
+											}
+										}}
+										className="h-9 gap-2.5"
+									>
+										<span className="flex size-5 flex-none items-center justify-center rounded-[5px] bg-input text-[10px] font-semibold uppercase">
+											{environment.name.slice(0, 2)}
+										</span>
+										<span className="flex-1 truncate">{environment.name}</span>
+										{environment.environmentId === currentId && (
+											<Check className="size-3.5" />
+										)}
+									</CommandItem>
+								))}
+							</CommandGroup>
+							{permissions?.environment.create && (
+								<>
+									<CommandSeparator />
+									<CommandGroup>
+										<CommandItem
+											value="__new-environment"
+											onSelect={() => {
+												setOpen(false);
+												setIsCreateOpen(true);
+											}}
+											className="h-9 gap-2.5 text-muted-foreground"
+										>
+											<Plus className="size-3.5" />
+											New environment
+										</CommandItem>
+									</CommandGroup>
+								</>
 							)}
-						</DropdownMenuItem>
-					))}
-					{permissions?.environment.create && (
-						<>
-							<DropdownMenuSeparator />
-							<DropdownMenuItem
-								className="h-[34px] gap-2 text-muted-foreground"
-								onSelect={() => setIsCreateOpen(true)}
-							>
-								<Plus className="size-3.5" />
-								New environment
-							</DropdownMenuItem>
-						</>
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
+						</CommandList>
+					</Command>
+				</PopoverContent>
+			</Popover>
 			<EnvironmentDialog
 				projectId={projectId}
 				open={isCreateOpen}

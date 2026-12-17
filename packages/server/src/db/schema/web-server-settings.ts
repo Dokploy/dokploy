@@ -89,6 +89,10 @@ export const webServerSettings = pgTable("webServerSettings", {
 		}),
 	// Deployment Configuration (self-hosted only)
 	remoteServersOnly: boolean("remoteServersOnly").notNull().default(false),
+	s3EnvAuthOrganizationId: text("s3EnvAuthOrganizationId").references(
+		() => organization.id,
+		{ onDelete: "set null" },
+	),
 	// Concurrent builds on the local web server
 	buildsConcurrency: integer("buildsConcurrency").notNull().default(1),
 	// Auth Configuration (self-hosted only)
@@ -145,6 +149,7 @@ export const apiUpdateWebServerSettings = createSchema
 	.omit({
 		telemetryProviderIds: true,
 		vectorAgentOrganizationId: true,
+		s3EnvAuthOrganizationId: true,
 		instanceOwnerId: true,
 		pendingOwnerId: true,
 		pendingOwnerExpiresAt: true,

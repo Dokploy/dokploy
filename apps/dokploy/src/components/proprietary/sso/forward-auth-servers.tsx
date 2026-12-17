@@ -29,6 +29,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
 type Target = { serverId: string | null; name: string };
@@ -328,26 +329,51 @@ export const ForwardAuthServers = () => {
 									</div>
 								</div>
 								<div className="grid gap-1.5">
-									<Label>Certificate</Label>
-									<Select
-										value={f?.https ? f.certificateType : "none"}
-										onValueChange={(v) =>
-											patchForm(deployTarget.serverId, {
-												certificateType: v as CertType,
-												https: v !== "none",
-											})
-										}
-									>
-										<SelectTrigger>
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="none">None (HTTP)</SelectItem>
-											<SelectItem value="letsencrypt">Let's Encrypt</SelectItem>
-											<SelectItem value="custom">Custom resolver</SelectItem>
-										</SelectContent>
-									</Select>
+									<Label>HTTPS</Label>
+									<div className="flex h-9 items-center">
+										<Switch
+											aria-label="HTTPS"
+											checked={f?.https ?? true}
+											onCheckedChange={(checked) =>
+												patchForm(deployTarget.serverId, {
+													https: checked,
+													certificateType: checked ? "letsencrypt" : "none",
+												})
+											}
+										/>
+									</div>
 								</div>
+								{f?.https && (
+									<div className="grid gap-1.5 sm:col-span-2">
+										<Label>Certificate</Label>
+										<Select
+											value={f.certificateType}
+											onValueChange={(v) =>
+												patchForm(deployTarget.serverId, {
+													certificateType: v as CertType,
+												})
+											}
+										>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">None</SelectItem>
+												<SelectItem value="letsencrypt">
+													Let's Encrypt
+												</SelectItem>
+												<SelectItem value="custom">Custom resolver</SelectItem>
+											</SelectContent>
+										</Select>
+										{f.certificateType === "none" && (
+											<span className="text-xs text-muted-foreground">
+												Use this when TLS is terminated upstream (e.g. a load
+												balancer forwarding to port 443). The upstream must
+												present a valid certificate for this domain.
+											</span>
+										)}
+									</div>
+								)}
 								{f?.certificateType === "custom" && f?.https && (
 									<div className="grid gap-1.5 sm:col-span-2">
 										<Label>Certificate resolver</Label>

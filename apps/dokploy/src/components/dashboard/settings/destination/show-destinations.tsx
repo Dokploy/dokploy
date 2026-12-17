@@ -12,6 +12,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { HandleDestinations } from "./handle-destinations";
+import { ToggleS3EnvAuth } from "./toggle-s3-env-auth";
 
 export const ShowDestinations = () => {
 	const { data, isPending, refetch } = api.destination.all.useQuery();
@@ -25,17 +26,21 @@ export const ShowDestinations = () => {
 
 	if (!data?.length) {
 		return (
-			<EmptyState
-				icon={FolderUp}
-				title="No S3 destinations yet"
-				description="Add an S3-compatible bucket to store database and volume backups."
-				action={addButton}
-			/>
+			<div className="flex flex-col gap-4">
+				<ToggleS3EnvAuth />
+				<EmptyState
+					icon={FolderUp}
+					title="No S3 destinations yet"
+					description="Add an S3-compatible bucket to store database and volume backups."
+					action={addButton}
+				/>
+			</div>
 		);
 	}
 
 	return (
 		<div className="flex flex-col gap-4">
+			<ToggleS3EnvAuth />
 			<ListToolbar count={data.length} noun="destination">
 				{addButton}
 			</ListToolbar>
