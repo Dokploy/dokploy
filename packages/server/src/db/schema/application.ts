@@ -66,6 +66,8 @@ import {
 	optionalShmSizeSchema,
 } from "./utils";
 
+export const DEFAULT_RAILPACK_VERSION = "0.15.4";
+
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
 const buildToken = z.string().regex(BUILD_TOKEN_REGEX, BUILD_TOKEN_MESSAGE);
 export const sourceType = pgEnum("sourceType", [
@@ -214,7 +216,7 @@ export const applications = pgTable("application", {
 		.notNull()
 		.default("idle"),
 	buildType: buildType("buildType").notNull().default("nixpacks"),
-	railpackVersion: text("railpackVersion").default("0.15.4"),
+	railpackVersion: text("railpackVersion").default(DEFAULT_RAILPACK_VERSION),
 	herokuVersion: text("herokuVersion").default("24"),
 	publishDirectory: text("publishDirectory"),
 	isStaticSpa: boolean("isStaticSpa"),
@@ -494,7 +496,14 @@ export const apiSaveBuildType = createSchema
 		herokuVersion: true,
 		railpackVersion: true,
 	})
-	.required()
+	.required({ applicationId: true, buildType: true })
+	.extend({
+		dockerfile: buildPath.nullable().optional().default(null),
+		dockerContextPath: buildPath.nullable().optional().default(null),
+		dockerBuildStage: buildToken.nullable().optional().default(null),
+		herokuVersion: buildToken.nullable().optional().default(null),
+		railpackVersion: buildToken.nullable().optional().default(null),
+	})
 	.merge(createSchema.pick({ publishDirectory: true, isStaticSpa: true }));
 
 const branchField = z
@@ -604,7 +613,7 @@ export const apiSaveEnvironmentVariables = createSchema
 		buildSecrets: true,
 		createEnvFile: true,
 	})
-	.required();
+	.required({ applicationId: true, env: true });
 
 export const apiUpdateApplication = createSchema
 	.partial()
