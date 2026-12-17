@@ -69,9 +69,7 @@ export const getCurrentPlanForUser = async (
 		.autoPagingToArray({ limit: 1000 });
 
 	const relevantSubs = subscriptions.filter(
-		(sub) =>
-			!isCloudServerSubscription(sub) &&
-			(sub.status === "active" || sub.status === "trialing"),
+		(sub) => !isCloudServerSubscription(sub) && sub.status === "active",
 	);
 	if (relevantSubs.length === 0) return null;
 
@@ -97,22 +95,11 @@ export const getCurrentPlan = async (
 // alongside the new subscription.
 export const LIVE_SUBSCRIPTION_STATUSES: Stripe.Subscription.Status[] = [
 	"active",
-	"trialing",
 	"past_due",
 ];
 
-export type TrialTier = "hobby" | "startup";
-export const TRIAL_SERVER_LIMITS: Record<TrialTier, number> = {
-	hobby: 1,
-	startup: 3,
-};
-
 export interface BillingStatus {
 	plan: BillingPlan | null;
-	isOnTrial: boolean;
-	trialEndsAt: Date | null;
-	trialDaysRemaining: number | null;
-	hasUsedTrial: boolean;
 	hasActiveAccess: boolean;
 	hasPaymentIssue: boolean;
 	hasPaymentMethod: boolean;
@@ -137,10 +124,6 @@ export const getBillingStatus = async (
 	if (!IS_CLOUD) {
 		return {
 			plan: null,
-			isOnTrial: false,
-			trialEndsAt: null,
-			trialDaysRemaining: null,
-			hasUsedTrial: false,
 			hasActiveAccess: true,
 			hasPaymentIssue: false,
 			hasPaymentMethod: true,
@@ -153,10 +136,6 @@ export const getBillingStatus = async (
 	if (!owner?.stripeCustomerId) {
 		return {
 			plan: null,
-			isOnTrial: false,
-			trialEndsAt: null,
-			trialDaysRemaining: null,
-			hasUsedTrial: false,
 			hasActiveAccess: false,
 			hasPaymentIssue: false,
 			hasPaymentMethod: false,
@@ -179,18 +158,14 @@ export const getBillingStatus = async (
 	};
 
 	const relevantSubs = subscriptions.data.filter(
-		(sub) => sub.status === "active" || sub.status === "trialing",
+		(sub) => sub.status === "active",
 	);
 	const priceIds = relevantSubs.flatMap((sub) =>
 		sub.items.data.map((item) => (item.price as Stripe.Price).id),
 	);
 	const plan = planFromPriceIds(priceIds);
 
-	const trialingSub = subscriptions.data.find(
-		(sub) => sub.status === "trialing",
-	);
-
-	const currentSub = trialingSub ?? relevantSubs[0];
+	const currentSub = relevantSubs[0];
 	const customer = currentSub?.customer as Stripe.Customer | undefined;
 	const hasPaymentMethod =
 		!!currentSub?.default_payment_method ||
@@ -198,24 +173,11 @@ export const getBillingStatus = async (
 	const isAnnual =
 		(currentSub?.items.data[0]?.price as Stripe.Price | undefined)?.recurring
 			?.interval === "year";
-	const trialEndsAt = trialingSub?.trial_end
-		? new Date(trialingSub.trial_end * 1000)
-		: null;
-	const trialDaysRemaining = trialEndsAt
-		? Math.max(
-				0,
-				Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)),
-			)
-		: null;
 
 	return {
 		plan,
-		isOnTrial: !!trialingSub,
-		trialEndsAt,
-		trialDaysRemaining,
 		hasPaymentMethod,
-		hasUsedTrial: subscriptions.data.length > 0,
-		hasActiveAccess: plan !== null || !!trialingSub,
+		hasActiveAccess: plan !== null,
 		hasPaymentIssue:
 			plan === null &&
 			subscriptions.data.some((sub) => sub.status === "past_due"),

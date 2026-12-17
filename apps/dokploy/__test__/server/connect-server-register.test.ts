@@ -276,7 +276,7 @@ describe("registerConnectedServer", () => {
 		expect(mocks.prepareFirstServer).not.toHaveBeenCalled();
 	});
 
-	it("claims the command before the onboarding checks can start a trial", async () => {
+	it("claims the command before the onboarding checks run", async () => {
 		mocks.isCloud = true;
 		mocks.claimed = false;
 		const result = await registerConnectedServer({

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+	AzureDevopsIcon,
 	BitbucketIcon,
 	GiteaIcon,
 	GithubIcon,
@@ -33,6 +34,7 @@ import {
 } from "~/components/ui/tooltip";
 import { api } from "~/utils/api";
 import { DEFAULT_GITHUB_URL } from "~/utils/github-utils";
+import { HandleAzureDevopsProvider } from "./azure-devops/handle-azure-devops-provider";
 import { AddBitbucketProvider } from "./bitbucket/add-bitbucket-provider";
 import { EditBitbucketProvider } from "./bitbucket/edit-bitbucket-provider";
 import { AddGiteaProvider } from "./gitea/add-gitea-provider";
@@ -88,6 +90,7 @@ export const ShowGitProviders = () => {
 														<AddGitlabProvider />
 														<AddBitbucketProvider />
 														<AddGiteaProvider />
+														<HandleAzureDevopsProvider />
 													</div>
 												</div>
 											</div>
@@ -106,6 +109,7 @@ export const ShowGitProviders = () => {
 														<AddGitlabProvider />
 														<AddBitbucketProvider />
 														<AddGiteaProvider />
+														<HandleAzureDevopsProvider />
 													</div>
 												</div>
 											)}
@@ -118,6 +122,8 @@ export const ShowGitProviders = () => {
 												const isBitbucket =
 													gitProvider.providerType === "bitbucket";
 												const isGitea = gitProvider.providerType === "gitea";
+												const isAzureDevops =
+													gitProvider.providerType === "azure-devops";
 												const canManage = gitProvider.isOwner || isOrgAdmin;
 
 												const haveGithubRequirements =
@@ -144,6 +150,9 @@ export const ShowGitProviders = () => {
 																		<BitbucketIcon className="size-5" />
 																	)}
 																	{isGitea && <GiteaIcon className="size-5" />}
+																	{isAzureDevops && (
+																		<AzureDevopsIcon className="size-5" />
+																	)}
 																	<div className="flex flex-col gap-1">
 																		<span className="text-sm font-medium">
 																			{gitProvider.name}
@@ -311,6 +320,17 @@ export const ShowGitProviders = () => {
 																				giteaId={gitProvider.gitea.giteaId}
 																			/>
 																		)}
+
+																		{isAzureDevops &&
+																			gitProvider.azureDevops
+																				?.azureDevopsId && (
+																				<HandleAzureDevopsProvider
+																					azureDevopsId={
+																						gitProvider.azureDevops
+																							.azureDevopsId
+																					}
+																				/>
+																			)}
 
 																		<DialogAction
 																			title="Delete Git Provider"

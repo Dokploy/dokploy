@@ -32,15 +32,17 @@ export const sshRouter = createTRPCRouter({
 		.input(apiCreateSshKey)
 		.mutation(async ({ input, ctx }) => {
 			try {
-				await createSshKey({
+				const sshKey = await createSshKey({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
 				});
 				await audit(ctx, {
 					action: "create",
 					resourceType: "sshKey",
+					resourceId: sshKey.sshKeyId,
 					resourceName: input.name,
 				});
+				return { ...sshKey, privateKey: "" };
 			} catch (error) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
