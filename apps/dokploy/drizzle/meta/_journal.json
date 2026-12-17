@@ -1527,6 +1527,13 @@
       "when": 1797363596101,
       "tag": "0217_s3_env_auth_organization",
       "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797506612757,
+      "tag": "0218_organization_membership_limit",
+      "breakpoints": true
     }
   ]
 }

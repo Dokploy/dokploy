@@ -1,3 +1,7 @@
+import {
+	DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT,
+	MAX_ORGANIZATION_MEMBERSHIP_LIMIT,
+} from "@dokploy/server/utils/organization-membership-limit";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 
 import { PenBoxIcon, Plus, X } from "lucide-react";
@@ -20,6 +24,7 @@ import { Dropzone } from "~/components/ui/dropzone";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -35,9 +40,17 @@ const organizationSchema = z.object({
 		message: "Organization name is required",
 	}),
 	logo: z.string().optional(),
+	membershipLimit: z.coerce
+		.number({ message: "Member limit must be a number" })
+		.int({ message: "Member limit must be a whole number" })
+		.min(1, { message: "Member limit must be at least 1" })
+		.max(MAX_ORGANIZATION_MEMBERSHIP_LIMIT, {
+			message: "Member limit is too large",
+		}),
 });
 
-type OrganizationFormValues = z.infer<typeof organizationSchema>;
+type OrganizationFormInput = z.input<typeof organizationSchema>;
+type OrganizationFormValues = z.output<typeof organizationSchema>;
 
 interface Props {
 	organizationId?: string;
@@ -74,11 +87,12 @@ export function AddOrganization({
 		? api.organization.update.useMutation()
 		: api.organization.create.useMutation();
 
-	const form = useForm<OrganizationFormValues>({
+	const form = useForm<OrganizationFormInput, unknown, OrganizationFormValues>({
 		resolver: zodResolver(organizationSchema),
 		defaultValues: {
 			name: "",
 			logo: "",
+			membershipLimit: DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT,
 		},
 	});
 
@@ -89,6 +103,7 @@ export function AddOrganization({
 			form.reset({
 				name: organization.name,
 				logo: organization.logo || "",
+				membershipLimit: organization.membershipLimit,
 			});
 			setUploadedFileName(null);
 		}
@@ -99,6 +114,7 @@ export function AddOrganization({
 		await mutateAsync({
 			name: values.name,
 			logo: values.logo,
+			membershipLimit: values.membershipLimit,
 			organizationId: organizationId ?? "",
 		})
 			.then(() => {
@@ -243,7 +259,7 @@ export function AddOrganization({
 					</DialogTitle>
 					<DialogDescription>
 						{organizationId
-							? "Update the organization name and logo"
+							? "Update the organization name, logo and member limit"
 							: "Create a new organization to manage your projects."}
 					</DialogDescription>
 				</DialogHeader>
@@ -343,6 +359,28 @@ export function AddOrganization({
 									</FormItem>
 								);
 							}}
+						/>
+						<FormField
+							control={form.control}
+							name="membershipLimit"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Member limit</FormLabel>
+									<FormControl>
+										<Input
+											type="number"
+											min={1}
+											step={1}
+											{...field}
+											value={field.value as number | string}
+										/>
+									</FormControl>
+									<FormDescription>
+										Maximum number of members this organization can have.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
 						/>
 						<DialogFooter>
 							<Button type="submit" isLoading={isPending || isUploading}>
