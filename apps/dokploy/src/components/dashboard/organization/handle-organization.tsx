@@ -400,7 +400,9 @@ export function AddOrganization({
 										/>
 									</FormControl>
 									<FormDescription>
-										Maximum number of members this organization can have.
+										Maximum number of members this organization can have. If you
+										set it below the current count, existing members stay, but
+										no one new can join until the count drops below the limit.
 									</FormDescription>
 									<FormMessage />
 								</FormItem>
