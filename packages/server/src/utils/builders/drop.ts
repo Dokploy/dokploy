@@ -13,8 +13,10 @@ import {
 import { execAsyncRemote } from "../process/execAsync";
 
 // Letters and digits in any script, plus the punctuation common in file names.
-// Control characters and shell metacharacters such as $, ` and " are rejected.
+// This only rejects control and unusual characters; it is not shell escaping.
+// Names reach a shell only through shell-quote, and SFTP writes use no shell.
 const VALID_FILE_PATH = /^[\p{L}\p{M}\p{N}_/. :[\]+@~(),=%#&'!-]+$/u;
+const MAX_FILE_PATH_LENGTH = 500;
 
 export const unzipDrop = async (zipFile: File, application: Application) => {
 	let sftp: SFTPWrapper | null = null;
@@ -76,7 +78,12 @@ export const unzipDrop = async (zipFile: File, application: Application) => {
 				);
 			}
 
-			if (fullPath.length > 500 || !VALID_FILE_PATH.test(filePath)) {
+			if (fullPath.length > MAX_FILE_PATH_LENGTH) {
+				throw new Error(`File path is too long: ${filePath}`);
+			}
+
+			// Check the normalized path, so Windows-style "dir\\file" entries pass.
+			if (!VALID_FILE_PATH.test(filePath.replace(/\\/g, "/"))) {
 				throw new Error(`Unsupported character in file name: ${filePath}`);
 			}
 

@@ -84,6 +84,35 @@ describe("unzipDrop validates the ZIP before replacing the code", () => {
 		expect(await fs.readFile(previousFile, "utf8")).toBe("previous deploy");
 	});
 
+	it("keeps the previous code and reports a path that is too long", async () => {
+		const error = await unzipDrop(
+			zipWithRawEntry(`${"a".repeat(600)}.txt`),
+			app,
+		)
+			.then(() => null)
+			.catch((err: Error) => err);
+
+		expect(error?.message).toMatch(/File path is too long/);
+		expect(error?.message).not.toMatch(/Unsupported character/);
+		expect(await fs.readFile(previousFile, "utf8")).toBe("previous deploy");
+	});
+
+	it("extracts entries that use backslash separators", async () => {
+		await unzipDrop(zipWithRawEntry("dir\\file.txt"), app);
+
+		expect(
+			await fs.readFile(path.join(codePath, "dir", "file.txt"), "utf8"),
+		).toBe("data");
+	});
+
+	it("rejects backslash entries that escape the output directory", async () => {
+		await expect(
+			unzipDrop(zipWithRawEntry("..\\..\\other\\x.txt"), app),
+		).rejects.toThrow(/resolved path escapes output directory/);
+
+		expect(await fs.readFile(previousFile, "utf8")).toBe("previous deploy");
+	});
+
 	it("extracts files with non-ASCII and punctuation in their names", async () => {
 		const names = [
 			"café.txt",
