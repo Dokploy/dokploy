@@ -1611,6 +1611,13 @@
       "when": 1798629392513,
       "tag": "0229_project_icon",
       "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798776619803,
+      "tag": "0230_organization_membership_limit",
+      "breakpoints": true
     }
   ]
 }
