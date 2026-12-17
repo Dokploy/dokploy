@@ -4,6 +4,7 @@ import { paths } from "@dokploy/server/constants";
 import type { Domain } from "@dokploy/server/services/domain";
 import { quote } from "shell-quote";
 import { parse, stringify } from "yaml";
+import { getAccessLogPath } from "../access-log/path";
 import {
 	execAsync,
 	execAsyncRemote,
@@ -170,8 +171,7 @@ export const readMonitoringConfig = async (dateRange?: {
 	start?: string;
 	end?: string;
 }) => {
-	const { DYNAMIC_TRAEFIK_PATH } = paths();
-	const configPath = path.join(DYNAMIC_TRAEFIK_PATH, "access.log");
+	const configPath = getAccessLogPath();
 	if (!fs.existsSync(configPath)) {
 		return null;
 	}

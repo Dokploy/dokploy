@@ -96,6 +96,7 @@ export {
 	startLogCleanup,
 	stopLogCleanup,
 } from "./utils/access-log/handler";
+export * from "./utils/access-log/path";
 export * from "./utils/access-log/types";
 export * from "./utils/access-log/utils";
 export * from "./utils/backups/compose";
