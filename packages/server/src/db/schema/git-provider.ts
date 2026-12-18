@@ -3,6 +3,7 @@ import { boolean, jsonb, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
+import { azureDevops } from "./azure-devops";
 import { bitbucket } from "./bitbucket";
 import { gitea } from "./gitea";
 import { github } from "./github";
@@ -17,6 +18,7 @@ export const gitProviderType = pgEnum("gitProviderType", [
 	"gitlab",
 	"bitbucket",
 	"gitea",
+	"azure-devops",
 ]);
 
 export const gitProvider = pgTable("git_provider", {
@@ -60,6 +62,10 @@ export const gitProviderRelations = relations(gitProvider, ({ one }) => ({
 	gitea: one(gitea, {
 		fields: [gitProvider.gitProviderId],
 		references: [gitea.gitProviderId],
+	}),
+	azureDevops: one(azureDevops, {
+		fields: [gitProvider.gitProviderId],
+		references: [azureDevops.gitProviderId],
 	}),
 	organization: one(organization, {
 		fields: [gitProvider.organizationId],

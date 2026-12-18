@@ -17,7 +17,7 @@ export interface Gitea {
 	gitProvider: {
 		name: string;
 		gitProviderId: string;
-		providerType: "github" | "gitlab" | "bitbucket" | "gitea";
+		providerType: "github" | "gitlab" | "bitbucket" | "gitea" | "azure-devops";
 		createdAt: string;
 		organizationId: string;
 		userId: string;

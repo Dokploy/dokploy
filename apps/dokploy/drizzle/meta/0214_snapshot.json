@@ -1,5 +1,5 @@
 {
-  "id": "187ba567-346f-4fa8-b566-2ef223fe9317",
+  "id": "3a76dad4-1bcf-4797-8e87-2f20b883ec98",
   "prevId": "14b6e577-7530-4e5f-89e7-c9d9ac87bcc9",
   "version": "7",
   "dialect": "postgresql",
@@ -4000,13 +4000,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "excludedRepositories": {
-          "name": "excludedRepositories",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         }
       },
       "indexes": {},
@@ -9082,12 +9075,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
-        },
-        "trialPlanPromptSubscriptionId": {
-          "name": "trialPlanPromptSubscriptionId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "serverSetupFailedEmailAt": {
           "name": "serverSetupFailedEmailAt",

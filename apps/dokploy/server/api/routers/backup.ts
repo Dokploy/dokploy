@@ -1,4 +1,5 @@
 import {
+	assertServerAccess,
 	createBackup,
 	findBackupById,
 	findBackupsByDbId,
@@ -39,6 +40,7 @@ import { checkServicePermissionAndAccess } from "@dokploy/server/services/permis
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
 	getS3Credentials,
+	getS3CredentialsOptions,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import {
@@ -523,18 +525,11 @@ export const backupRouter = createTRPCRouter({
 						message: "You don't have access to this destination.",
 					});
 				}
-				if (input.serverId) {
-					const targetServer = await findServerById(input.serverId);
-					if (
-						targetServer.organizationId !== ctx.session.activeOrganizationId
-					) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this server.",
-						});
-					}
-				}
-				const rcloneFlags = getS3Credentials(destination);
+				await assertServerAccess(ctx.session, input.serverId);
+				const rcloneFlags = getS3Credentials(
+					destination,
+					await getS3CredentialsOptions(input.serverId),
+				);
 				const bucketPath = `:s3:${destination.bucket}`;
 
 				const lastSlashIndex = input.search.lastIndexOf("/");

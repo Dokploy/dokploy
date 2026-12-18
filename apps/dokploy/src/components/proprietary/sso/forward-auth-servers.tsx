@@ -39,6 +39,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
 type ServerStatus = "running" | "stopped" | "unknown";
@@ -321,15 +322,32 @@ export const ForwardAuthServers = () => {
 											</div>
 										</div>
 										<div className="flex flex-col gap-1">
+											<span className="text-xs font-medium">HTTPS</span>
+											<div className="flex h-9 items-center">
+												<Switch
+													aria-label="HTTPS"
+													checked={f?.https ?? true}
+													onCheckedChange={(checked) =>
+														patchForm(srv.serverId, {
+															https: checked,
+															certificateType: checked ? "letsencrypt" : "none",
+														})
+													}
+												/>
+											</div>
+										</div>
+									</div>
+
+									{f?.https && (
+										<div className="flex flex-col gap-1">
 											<span className="text-xs font-medium">
 												Certificate provider
 											</span>
 											<Select
-												value={f?.https ? f.certificateType : "none"}
+												value={f.certificateType}
 												onValueChange={(v) =>
 													patchForm(srv.serverId, {
 														certificateType: v as CertType,
-														https: v !== "none",
 													})
 												}
 											>
@@ -337,7 +355,7 @@ export const ForwardAuthServers = () => {
 													<SelectValue placeholder="Select a certificate provider" />
 												</SelectTrigger>
 												<SelectContent>
-													<SelectItem value="none">None (HTTP)</SelectItem>
+													<SelectItem value="none">None</SelectItem>
 													<SelectItem value="letsencrypt">
 														Let's Encrypt
 													</SelectItem>
@@ -346,8 +364,15 @@ export const ForwardAuthServers = () => {
 													</SelectItem>
 												</SelectContent>
 											</Select>
+											{f.certificateType === "none" && (
+												<span className="text-xs text-muted-foreground">
+													Use this when TLS is terminated upstream (e.g. a load
+													balancer forwarding to port 443). The upstream must
+													present a valid certificate for this domain.
+												</span>
+											)}
 										</div>
-									</div>
+									)}
 
 									{f?.certificateType === "custom" && f?.https && (
 										<div className="flex flex-col gap-1">

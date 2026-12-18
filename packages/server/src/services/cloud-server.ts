@@ -660,14 +660,9 @@ export const resizeCloudServerVm = async (
 
 const ANYWHERE = ["0.0.0.0/0", "::/0"];
 const ALL_PORTS = "1-65535";
-const DEFAULT_MONITORING_PORT = 4500;
 
-const getSystemFirewallRules = (
-	monitoringPort: number,
-	vpcRange: string | null,
-): FirewallRule[] => [
+const getSystemFirewallRules = (vpcRange: string | null): FirewallRule[] => [
 	{ protocol: "tcp", ports: "22", sources: ANYWHERE },
-	{ protocol: "tcp", ports: String(monitoringPort), sources: ANYWHERE },
 	...(vpcRange
 		? ([
 				{ protocol: "tcp", ports: ALL_PORTS, sources: [vpcRange] },
@@ -713,19 +708,12 @@ const isSameRule = (a: FirewallRule, b: FirewallRule) =>
 	a.sources.length === b.sources.length &&
 	a.sources.every((source) => b.sources.includes(source));
 
-const getMonitoringPort = async (record: CloudServer) => {
-	if (!record.serverId) return DEFAULT_MONITORING_PORT;
-	const linkedServer = await findServerById(record.serverId);
-	return linkedServer.metricsConfig?.server?.port ?? DEFAULT_MONITORING_PORT;
-};
-
-const getSystemRules = async (record: CloudServer) => {
-	const [monitoringPort, vpcRange] = await Promise.all([
-		getMonitoringPort(record),
-		record.providerVpcId ? getDigitalOceanVpcRange(record.providerVpcId) : null,
-	]);
-	return getSystemFirewallRules(monitoringPort, vpcRange);
-};
+const getSystemRules = async (record: CloudServer) =>
+	getSystemFirewallRules(
+		record.providerVpcId
+			? await getDigitalOceanVpcRange(record.providerVpcId)
+			: null,
+	);
 
 const toFirewallParams = (record: CloudServer, rules: FirewallRule[]) => ({
 	name: record.hostname ?? record.cloudServerId,

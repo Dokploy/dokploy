@@ -32,7 +32,6 @@ vi.mock("@dokploy/server", () => ({
 	paths: () => ({
 		MAIN_TRAEFIK_PATH: "/tmp",
 		LOGS_PATH: "/tmp",
-		MONITORING_PATH: "/tmp",
 		DYNAMIC_TRAEFIK_PATH: "/tmp",
 	}),
 	prepareEnvironmentVariables: noop,

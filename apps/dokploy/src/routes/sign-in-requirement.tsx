@@ -8,6 +8,7 @@ import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { CardDescription, CardTitle } from "~/components/ui/card";
 import { authClient } from "~/lib/auth-client";
+import { clearPricingSelection } from "~/lib/pricing-selection";
 import {
 	saveReauthContext,
 	withSensitiveVerification,
@@ -157,6 +158,7 @@ function SignInRequirement() {
 	};
 
 	const signOut = async () => {
+		clearPricingSelection();
 		await authClient.signOut();
 		window.location.assign("/");
 	};
