@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { Check, ChevronRight, Copy, Plus, X } from "lucide-react";
+import { Check, ChevronRight, Copy, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -465,7 +465,6 @@ export const AddApiKey = () => {
 									size="sm"
 									onClick={() => setOpen(false)}
 								>
-									<X />
 									Cancel
 								</Button>
 								<Button

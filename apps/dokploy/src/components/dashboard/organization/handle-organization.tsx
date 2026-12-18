@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 
-import { ImageIcon, PenBoxIcon, Plus, Save, Upload, X } from "lucide-react";
+import { ImageIcon, PenBoxIcon, Plus, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -374,11 +374,10 @@ export function AddOrganization({
 								variant="secondary"
 								onClick={() => setOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button type="submit" isLoading={isPending || isUploading}>
-								{organizationId ? <Save /> : <Plus />}
+								{!organizationId && <Plus />}
 								{organizationId ? "Save changes" : "Create organization"}
 							</Button>
 						</DialogFooter>

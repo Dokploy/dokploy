@@ -1,4 +1,4 @@
-import { Loader2, Trash2, X } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -103,7 +103,6 @@ export const DeleteServerModal = ({
 
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => setOpen(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button

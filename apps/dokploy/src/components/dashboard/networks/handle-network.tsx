@@ -1,7 +1,7 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -380,7 +380,6 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								variant="secondary"
 								onClick={() => setIsOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button type="submit" isLoading={isPending}>

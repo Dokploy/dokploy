@@ -295,7 +295,6 @@ export const ShowImport = ({ composeId }: Props) => {
 											variant="secondary"
 											onClick={() => setShowModal(false)}
 										>
-											<X />
 											Cancel
 										</Button>
 										<Button

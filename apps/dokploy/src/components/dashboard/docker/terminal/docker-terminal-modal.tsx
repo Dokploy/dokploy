@@ -87,7 +87,6 @@ export const DockerTerminalModal = ({
 						</DialogHeader>
 						<DialogFooter>
 							<Button variant="secondary" onClick={handleCancel}>
-								<X />
 								Cancel
 							</Button>
 							<Button onClick={handleConfirm}>

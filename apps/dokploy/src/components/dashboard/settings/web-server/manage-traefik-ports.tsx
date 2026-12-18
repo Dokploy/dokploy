@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, Save, Trash2, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -248,14 +248,12 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 									variant="secondary"
 									onClick={() => setOpen(false)}
 								>
-									<X />
 									Cancel
 								</Button>
 								<Button
 									type="submit"
 									isLoading={isPending || isHealthCheckExecuting}
 								>
-									<Save />
 									Save
 								</Button>
 							</DialogFooter>

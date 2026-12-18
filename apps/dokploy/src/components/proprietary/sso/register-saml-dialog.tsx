@@ -1,7 +1,7 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Plus, Save, X } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -371,7 +371,6 @@ export function RegisterSamlDialog({
 						onClick={() => setOpen(false)}
 						disabled={isSubmitting}
 					>
-						<X />
 						Cancel
 					</Button>
 					<Button
@@ -379,7 +378,7 @@ export function RegisterSamlDialog({
 						form="hook-form-saml-provider"
 						isLoading={isPending}
 					>
-						{isEdit ? <Save /> : <Plus />}
+						{!isEdit && <Plus />}
 						{isEdit ? "Save" : "Add provider"}
 					</Button>
 				</DialogFooter>

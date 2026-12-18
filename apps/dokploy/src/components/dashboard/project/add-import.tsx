@@ -479,7 +479,6 @@ export const AddImport = ({
 
 					<div className="flex justify-end gap-2 pt-4">
 						<Button variant="secondary" onClick={handleCancelPreview}>
-							<X />
 							Cancel
 						</Button>
 						<Button isLoading={isImporting} onClick={handleImport}>

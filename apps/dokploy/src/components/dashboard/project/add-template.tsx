@@ -8,7 +8,6 @@ import {
 	Loader2,
 	Plus,
 	RotateCcw,
-	Save,
 	SearchIcon,
 	Settings2,
 	X,
@@ -502,7 +501,6 @@ const SourceSettings = ({
 							</Button>
 						)}
 						<Button type="submit" size="xs">
-							<Save />
 							Apply
 						</Button>
 					</div>
@@ -632,7 +630,6 @@ const DeployTemplateDialog = ({
 						)}
 						<DialogFooter>
 							<Button variant="secondary" onClick={onClose}>
-								<X />
 								Cancel
 							</Button>
 							<Button isLoading={isPending} onClick={deploy}>

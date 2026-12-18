@@ -6,7 +6,6 @@ import {
 	LayoutTemplate,
 	Plus,
 	PlusIcon,
-	X,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -351,7 +350,6 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 							type="button"
 							onClick={() => setOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button

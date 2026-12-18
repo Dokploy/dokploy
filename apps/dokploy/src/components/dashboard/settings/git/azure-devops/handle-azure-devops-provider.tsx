@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil, PlugZap, Plus, Save, X } from "lucide-react";
+import { Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -170,11 +170,10 @@ export const AzureDevopsProviderForm = ({
 					</Button>
 					<div className="flex gap-2">
 						<Button variant="secondary" type="button" onClick={onClose}>
-							<X />
 							Cancel
 						</Button>
 						<Button type="submit" isLoading={form.formState.isSubmitting}>
-							{azureDevopsId ? <Save /> : <Plus />}
+							{!azureDevopsId && <Plus />}
 							{azureDevopsId ? "Save" : "Add Azure DevOps"}
 						</Button>
 					</div>

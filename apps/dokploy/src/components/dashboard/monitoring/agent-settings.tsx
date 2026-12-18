@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Save, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -182,7 +182,6 @@ export const AgentSettings = ({ serverId }: Props) => {
 						form="agent-settings-form"
 						isLoading={isPending}
 					>
-						<Save />
 						Save and redeploy
 					</Button>
 				</DialogFooter>

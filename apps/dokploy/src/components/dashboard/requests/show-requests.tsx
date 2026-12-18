@@ -4,7 +4,6 @@ import {
 	Calendar as CalendarIcon,
 	Power,
 	PowerOff,
-	Save,
 	Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -220,7 +219,6 @@ export const ShowRequests = () => {
 									Keeps the last 1000 entries of the access log.
 								</p>
 								<Button type="submit" size="xs" className="justify-self-end">
-									<Save />
 									Save
 								</Button>
 							</form>

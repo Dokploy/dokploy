@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { DialogFooter } from "~/components/ui/dialog";
@@ -122,7 +122,6 @@ export const AddGithubProviderForm = ({ onClose }: { onClose: () => void }) => {
 
 			<DialogFooter>
 				<Button variant="secondary" type="button" onClick={onClose}>
-					<X />
 					Cancel
 				</Button>
 				<Button

@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { Rocket, X } from "lucide-react";
+import { Rocket } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -164,7 +164,6 @@ export const FreshVolumes = ({ composeId }: Props) => {
 							)}
 							<DialogFooter>
 								<Button variant="secondary" onClick={() => setIsOpen(false)}>
-									<X />
 									Cancel
 								</Button>
 								<Button

@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { CheckIcon, CopyIcon, Trash2, X } from "lucide-react";
+import { CheckIcon, CopyIcon, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -146,7 +146,6 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 				</form>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => onOpenChange(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button

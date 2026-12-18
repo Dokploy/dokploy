@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, ChevronsUpDown, Loader2, RefreshCw, Save } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -207,7 +207,6 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 									disabled={!form.formState.isDirty}
 									isLoading={isPending}
 								>
-									<Save />
 									Save
 								</Button>
 							</div>

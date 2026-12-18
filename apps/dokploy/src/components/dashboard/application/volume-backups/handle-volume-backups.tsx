@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Lock, Pencil, Plus, Save, X } from "lucide-react";
+import { Lock, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -486,7 +486,6 @@ export const HandleVolumeBackups = ({
 				</Form>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => setIsOpen(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button
@@ -494,7 +493,7 @@ export const HandleVolumeBackups = ({
 						type="submit"
 						isLoading={isPending}
 					>
-						{volumeBackupId ? <Save /> : <Plus />}
+						{!volumeBackupId && <Plus />}
 						{volumeBackupId ? "Save" : "Create"}
 					</Button>
 				</DialogFooter>

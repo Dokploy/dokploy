@@ -11,9 +11,7 @@ import {
 	KeyRound,
 	Pencil,
 	Plus,
-	Save,
 	Trash2,
-	X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -464,7 +462,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 							{textField(
 								"secretAccessKey",
 								`Secret access key${canUseKeyless ? " (optional)" : ""}`,
-								"••••••••",
+								"************",
 							)}
 							{canUseKeyless && (
 								<p className="text-xs text-muted-foreground sm:col-span-2">
@@ -678,7 +676,6 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								type="button"
 								onClick={() => setOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button
@@ -686,7 +683,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								form="hook-form-destination-add"
 								type="submit"
 							>
-								{destinationId ? <Save /> : <Plus />}
+								{!destinationId && <Plus />}
 								{destinationId ? "Save" : "Add destination"}
 							</Button>
 						</div>

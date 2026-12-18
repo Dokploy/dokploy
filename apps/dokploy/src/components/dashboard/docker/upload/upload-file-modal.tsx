@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Trash2, Upload, X } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -172,7 +172,6 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 								variant="secondary"
 								onClick={() => setOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button

@@ -6,7 +6,6 @@ import {
 	MoreHorizontal,
 	Play,
 	RefreshCcw,
-	Rocket,
 	SquareTerminal,
 	Trash2,
 } from "lucide-react";
@@ -267,7 +266,6 @@ export const ServiceActions = ({
 					}
 				>
 					<Button size="sm" className="h-8 px-4 font-semibold">
-						<Rocket />
 						Deploy
 					</Button>
 				</DialogAction>

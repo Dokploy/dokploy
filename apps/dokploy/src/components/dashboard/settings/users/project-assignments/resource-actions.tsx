@@ -1,4 +1,4 @@
-import { Ban, Play, Trash2, UserRoundPen } from "lucide-react";
+import { Play, Trash2, UserRoundPen } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -250,7 +250,6 @@ export const ResourceActions = ({
 							disabled={isBusy}
 							onClick={() => run(() => stopServices(selected.services))}
 						>
-							<Ban className="size-3.5" />
 							Stop
 						</Button>
 					</>

@@ -4,10 +4,8 @@ import {
 	Loader2,
 	Pencil,
 	Plus,
-	Save,
 	ShieldCheck,
 	Trash2,
-	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -941,7 +939,6 @@ function HandleCustomRole({
 						type="button"
 						onClick={() => setOpen(false)}
 					>
-						<X />
 						Cancel
 					</Button>
 					<Button
@@ -949,7 +946,7 @@ function HandleCustomRole({
 						form="handle-role-form"
 						type="submit"
 					>
-						{isEdit ? <Save /> : <Plus />}
+						{!isEdit && <Plus />}
 						{isEdit ? "Save" : "Add role"}
 					</Button>
 				</DialogFooter>
@@ -1022,7 +1019,6 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					disabled={value === currentRole}
 					onClick={onSave}
 				>
-					<Save />
 					Save
 				</Button>
 			</div>

@@ -1,4 +1,3 @@
-import { Eraser, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -203,11 +202,9 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 							});
 						}}
 					>
-						<Eraser />
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						<Save />
 						Save
 					</Button>
 				</div>

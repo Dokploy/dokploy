@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil, Plus, Save, X } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -174,7 +174,6 @@ export const HandleSecurity = ({
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -182,7 +181,7 @@ export const HandleSecurity = ({
 							form="hook-form-add-security"
 							type="submit"
 						>
-							{securityId ? <Save /> : <Plus />}
+							{!securityId && <Plus />}
 							{securityId ? "Save" : "Add user"}
 						</Button>
 					</DialogFooter>

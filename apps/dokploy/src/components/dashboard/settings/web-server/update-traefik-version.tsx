@@ -5,7 +5,6 @@ import {
 	Info,
 	Loader2,
 	RefreshCcw,
-	Save,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -247,7 +246,6 @@ export const UpdateTraefikVersion = ({ children, serverId }: Props) => {
 							isFetching
 						}
 					>
-						<Save />
 						{data?.versionStatus === "outdated"
 							? `Update to v${data.recommendedVersion}`
 							: "Update"}

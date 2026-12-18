@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Save, Wrench } from "lucide-react";
+import { Wrench } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -307,7 +307,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 						/>
 						<div className="flex justify-end">
 							<Button type="submit" isLoading={configure.isPending}>
-								{data.installed ? <Save /> : <Wrench />}
+								{!data.installed && <Wrench />}
 								{data.installed ? "Save configuration" : "Install & enable"}
 							</Button>
 						</div>

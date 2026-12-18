@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Eye, EyeOff, Save, Settings2, X } from "lucide-react";
+import { Eye, EyeOff, Settings2, X } from "lucide-react";
 import { type CSSProperties, useEffect, useState } from "react";
 import { useForm, useFormContext } from "react-hook-form";
 import { toast } from "sonner";
@@ -426,7 +426,6 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 				</Form>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => setIsOpen(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button
@@ -434,7 +433,6 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 						form="hook-form-preview-settings"
 						type="submit"
 					>
-						<Save />
 						Save
 					</Button>
 				</DialogFooter>

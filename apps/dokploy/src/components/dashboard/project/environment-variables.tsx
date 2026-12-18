@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Save, Terminal, X } from "lucide-react";
+import { Terminal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -191,11 +191,9 @@ API_KEY=your-api-key-here
 											variant="secondary"
 											onClick={() => setIsOpen(false)}
 										>
-											<X />
 											Cancel
 										</Button>
 										<Button isLoading={isPending} type="submit">
-											<Save />
 											Save
 										</Button>
 									</DialogFooter>

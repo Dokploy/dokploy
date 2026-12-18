@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Pencil, PlugZap, Save, ShieldCheck, X } from "lucide-react";
+import { Pencil, PlugZap, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -292,7 +292,6 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 							type="button"
 							onClick={() => setOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -300,7 +299,6 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 							form="hook-form-edit-gitea"
 							isLoading={isUpdating}
 						>
-							<Save />
 							Save
 						</Button>
 					</div>

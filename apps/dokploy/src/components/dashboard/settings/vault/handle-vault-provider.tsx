@@ -1,13 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import {
-	Eraser,
-	MousePointerClick,
-	Pencil,
-	PlugZap,
-	Plus,
-	Save,
-	X,
-} from "lucide-react";
+import { Eraser, MousePointerClick, Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -1352,11 +1344,10 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 									variant="secondary"
 									onClick={() => setIsOpen(false)}
 								>
-									<X />
 									Cancel
 								</Button>
 								<Button type="submit" isLoading={isPending}>
-									{vaultProviderId ? <Save /> : <Plus />}
+									{!vaultProviderId && <Plus />}
 									{vaultProviderId ? "Save" : "Add provider"}
 								</Button>
 							</div>

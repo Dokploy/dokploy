@@ -1,6 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -193,11 +192,9 @@ export const ShowRollbackSettings = ({ applicationId, children }: Props) => {
 								variant="secondary"
 								onClick={() => setIsOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button type="submit" isLoading={isPending}>
-								<Save />
 								Save
 							</Button>
 						</DialogFooter>

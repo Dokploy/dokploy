@@ -11,7 +11,6 @@ import {
 	Mail,
 	MinusIcon,
 	PlusIcon,
-	Save,
 	Server,
 	Settings,
 	ShieldCheck,
@@ -226,7 +225,6 @@ export const ShowBilling = () => {
 									window.open(session.url);
 								}}
 							>
-								<Save />
 								Update payment method
 							</Button>
 						</div>

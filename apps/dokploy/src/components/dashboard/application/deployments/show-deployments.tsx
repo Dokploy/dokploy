@@ -358,7 +358,6 @@ export const ShowDeployments = ({
 					{(type === "compose" ? canDeploy : canCancel) && (
 						<CancelQueues id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-								<X className="text-muted-foreground" />
 								Cancel queued deployments
 							</DropdownMenuItem>
 						</CancelQueues>
@@ -407,7 +406,6 @@ export const ShowDeployments = ({
 								}
 							}}
 						>
-							<X />
 							Cancel deployment
 						</Button>
 					</div>

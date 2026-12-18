@@ -1,6 +1,6 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, PlusIcon, Save, SquarePen } from "lucide-react";
+import { Plus, PlusIcon, SquarePen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -241,7 +241,7 @@ export const HandleProject = ({ projectId }: Props) => {
 							form="hook-form-add-project"
 							type="submit"
 						>
-							{projectId ? <Save /> : <Plus />}
+							{!projectId && <Plus />}
 							{projectId ? "Update" : "Create"}
 						</Button>
 					</DialogFooter>

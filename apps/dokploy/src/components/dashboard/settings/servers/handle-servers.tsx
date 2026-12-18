@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { Pencil, Plus, PlusIcon, Save } from "lucide-react";
+import { Pencil, Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -410,7 +410,7 @@ export const HandleServers = ({
 						form="hook-form-add-server"
 						type="submit"
 					>
-						{serverId ? <Save /> : <Plus />}
+						{!serverId && <Plus />}
 						{serverId ? "Update" : "Create"}
 					</Button>
 				</DialogFooter>

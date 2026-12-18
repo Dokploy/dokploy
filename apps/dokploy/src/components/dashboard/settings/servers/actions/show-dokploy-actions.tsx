@@ -1,4 +1,4 @@
-import { Eye, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { UpdateServerIp } from "~/components/dashboard/settings/web-server/update-server-ip";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -69,7 +69,6 @@ export const ShowDokployActions = () => {
 							className="cursor-pointer"
 							onSelect={(e) => e.preventDefault()}
 						>
-							<Save className="text-muted-foreground" />
 							Update Server IP
 						</DropdownMenuItem>
 					</UpdateServerIp>

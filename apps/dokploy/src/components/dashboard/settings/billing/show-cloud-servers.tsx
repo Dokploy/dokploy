@@ -11,7 +11,6 @@ import { addDays, format, formatDistanceToNow } from "date-fns";
 import {
 	AlertCircle,
 	ArrowUpDown,
-	Ban,
 	CheckCircle2,
 	ChevronRight,
 	CircleArrowUp,
@@ -1009,7 +1008,6 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 
 					<DialogFooter>
 						<Button variant="secondary" onClick={() => setOpen(false)}>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -1129,7 +1127,6 @@ function TerminateServerDialog({
 					)}
 					<DialogFooter>
 						<Button variant="secondary" onClick={() => setOpen(false)}>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -1140,7 +1137,6 @@ function TerminateServerDialog({
 								setOpen(false);
 							}}
 						>
-							<Ban />
 							Terminate
 						</Button>
 					</DialogFooter>

@@ -1,6 +1,6 @@
 import { getPostgresDataPath } from "@dokploy/server/utils/databases/mount-path";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -256,7 +256,6 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 										isLoading={form.formState.isSubmitting}
 										type="submit"
 									>
-										<Save />
 										Save
 									</Button>
 								</div>

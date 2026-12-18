@@ -1,7 +1,7 @@
 import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Copy, Mail, MoreHorizontal, Search, Trash2, X } from "lucide-react";
+import { Copy, Mail, MoreHorizontal, Search, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -452,7 +452,6 @@ function InvitationsTable() {
 													className="cursor-pointer"
 													onSelect={() => cancel(invitation.id)}
 												>
-													<X className="text-muted-foreground" />
 													Cancel invitation
 												</DropdownMenuItem>
 											)}

@@ -3,7 +3,7 @@ import type {
 	TelemetrySignal,
 } from "@dokploy/server/services/logs-and-metrics/types";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Eraser, Pencil, PlugZap, Plus, Save, X } from "lucide-react";
+import { Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -507,7 +507,6 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 															field.onChange("");
 														}}
 													>
-														<Eraser />
 														{clearedKeys[credentialField.key]
 															? "Keep"
 															: "Clear"}
@@ -565,7 +564,6 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 							variant="secondary"
 							onClick={() => setIsOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -573,7 +571,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 							form="hook-form-telemetry-provider"
 							isLoading={isSaving}
 						>
-							{telemetryProviderId ? <Save /> : <Plus />}
+							{!telemetryProviderId && <Plus />}
 							{telemetryProviderId ? "Save" : "Add provider"}
 						</Button>
 					</div>

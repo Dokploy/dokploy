@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, Save, X } from "lucide-react";
+import { PenBoxIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -151,7 +151,6 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 										variant="secondary"
 										onClick={() => setIsOpen(false)}
 									>
-										<X />
 										Cancel
 									</Button>
 									<Button
@@ -159,7 +158,6 @@ export const UpdateLibsql = ({ libsqlId }: Props) => {
 										form="hook-form-update-libsql"
 										type="submit"
 									>
-										<Save />
 										Save
 									</Button>
 								</DialogFooter>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Dices, Rocket, Settings, Trash2, X } from "lucide-react";
+import { Copy, Dices, Settings, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DnsHelperModal } from "~/components/dashboard/application/domains/dns-helper-modal";
@@ -462,7 +462,6 @@ export const ForwardAuthServers = () => {
 
 					<DialogFooter>
 						<Button variant="secondary" onClick={closeDialog}>
-							<X />
 							Cancel
 						</Button>
 						<Button
@@ -472,7 +471,6 @@ export const ForwardAuthServers = () => {
 							}
 							onClick={handleDeploy}
 						>
-							<Rocket />
 							Deploy
 						</Button>
 					</DialogFooter>

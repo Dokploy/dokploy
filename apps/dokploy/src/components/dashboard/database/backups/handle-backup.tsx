@@ -8,8 +8,6 @@ import {
 	Plus,
 	PlusIcon,
 	RefreshCw,
-	Save,
-	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -817,7 +815,6 @@ export const HandleBackup = ({
 								type="button"
 								onClick={() => setIsOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button
@@ -825,7 +822,7 @@ export const HandleBackup = ({
 								form="hook-form-add-backup"
 								type="submit"
 							>
-								{backupId ? <Save /> : <Plus />}
+								{!backupId && <Plus />}
 								{backupId ? "Save" : "Add backup"}
 							</Button>
 						</DialogFooter>

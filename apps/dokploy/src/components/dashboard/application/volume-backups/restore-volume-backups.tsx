@@ -6,7 +6,6 @@ import {
 	ChevronsUpDown,
 	Lock,
 	RotateCcw,
-	X,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -379,7 +378,6 @@ export const RestoreVolumeBackups = ({
 								type="button"
 								onClick={() => setIsOpen(false)}
 							>
-								<X />
 								Cancel
 							</Button>
 							<Button

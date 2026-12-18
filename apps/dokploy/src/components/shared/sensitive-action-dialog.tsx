@@ -1,4 +1,4 @@
-import { Fingerprint, KeyRound, LogIn, ShieldCheck, X } from "lucide-react";
+import { Fingerprint, KeyRound, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -320,7 +320,6 @@ export const SensitiveActionDialog = () => {
 						onClick={() => resolveSensitiveVerification(false)}
 						disabled={isRedirecting}
 					>
-						<X />
 						Cancel
 					</Button>
 				</DialogFooter>

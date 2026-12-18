@@ -290,7 +290,6 @@ export const Configure2FA = () => {
 										variant="secondary"
 										onClick={() => setIsDialogOpen(false)}
 									>
-										<X />
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isRegenerating}>

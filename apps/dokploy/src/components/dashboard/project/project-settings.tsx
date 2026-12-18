@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { Copy, MoreHorizontal, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -159,7 +159,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 						className="self-end"
 						isLoading={update.isPending}
 					>
-						<Save />
 						Save
 					</Button>
 				)}

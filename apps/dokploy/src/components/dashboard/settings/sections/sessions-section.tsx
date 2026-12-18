@@ -1,5 +1,5 @@
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Ban, ChevronLeft, ChevronRight, LogOut, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -294,7 +294,6 @@ function SessionRow({
 							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>
-							<Ban />
 							Revoke
 						</Button>
 					</DialogAction>

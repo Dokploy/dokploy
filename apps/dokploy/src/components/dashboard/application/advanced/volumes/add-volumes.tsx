@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -301,7 +301,6 @@ export const AddVolumes = ({
 							variant="secondary"
 							onClick={() => setIsOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button

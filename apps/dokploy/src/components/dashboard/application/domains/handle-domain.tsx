@@ -10,7 +10,6 @@ import {
 	Dices,
 	Plus,
 	RefreshCw,
-	Save,
 	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -884,11 +883,10 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
-							<X />
 							Cancel
 						</Button>
 						<Button isLoading={isPending} form="hook-form" type="submit">
-							{domainId ? <Save /> : <Plus />}
+							{!domainId && <Plus />}
 							{domainId ? "Save" : "Add domain"}
 						</Button>
 					</DialogFooter>

@@ -153,7 +153,7 @@ export const ServicePanel = ({
 				close();
 			}}
 			className={cn(
-				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(50%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
+				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(60%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
 				closing
 					? "animate-out fade-out-0 slide-out-to-right-12 duration-200 ease-in fill-mode-forwards"
 					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",

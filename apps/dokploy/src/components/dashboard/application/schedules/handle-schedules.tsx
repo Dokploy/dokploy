@@ -1,5 +1,5 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, Pencil, Plus, Save, X } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -449,11 +449,10 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 				</Form>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => setIsOpen(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button form="hook-form-schedule" type="submit" isLoading={isPending}>
-						{scheduleId ? <Save /> : <Plus />}
+						{!scheduleId && <Plus />}
 						{scheduleId ? "Save" : "Create"}
 					</Button>
 				</DialogFooter>

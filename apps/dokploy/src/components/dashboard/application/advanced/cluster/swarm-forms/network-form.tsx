@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Eraser, Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -314,11 +314,9 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 							form.reset({ networks: [] });
 						}}
 					>
-						<Eraser />
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						<Save />
 						Save
 					</Button>
 				</div>

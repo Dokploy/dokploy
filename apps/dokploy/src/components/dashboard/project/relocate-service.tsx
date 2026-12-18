@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowRightLeft, Copy, X } from "lucide-react";
+import { ArrowRightLeft, Copy } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -144,7 +144,6 @@ export const RelocateServiceDialog = ({
 				</div>
 				<DialogFooter>
 					<Button variant="secondary" onClick={() => onOpenChange(false)}>
-						<X />
 						Cancel
 					</Button>
 					<Button

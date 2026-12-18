@@ -1,12 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import {
-	ArrowRightLeft,
-	CheckIcon,
-	ChevronsUpDown,
-	Copy,
-	X,
-} from "lucide-react";
+import { ArrowRightLeft, CheckIcon, ChevronsUpDown, Copy } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -185,7 +179,6 @@ export const TransferOwnership = () => {
 								}}
 							>
 								<Button size="xs" variant="destructive" isLoading={isCanceling}>
-									<X />
 									Cancel transfer
 								</Button>
 							</DialogAction>

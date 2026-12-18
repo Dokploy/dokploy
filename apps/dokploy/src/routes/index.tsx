@@ -13,7 +13,6 @@ import {
 	FlaskConical,
 	LifeBuoy,
 	LogIn,
-	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -567,7 +566,6 @@ function Home() {
 											setBackupCode("");
 										}}
 									>
-										<X />
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isBackupCodeLoading}>

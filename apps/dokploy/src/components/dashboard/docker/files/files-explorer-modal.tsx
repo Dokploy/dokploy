@@ -6,7 +6,6 @@ import {
 	FolderOpen,
 	Loader2,
 	RefreshCw,
-	Save,
 	Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -369,7 +368,6 @@ export const FilesExplorerModal = ({
 											disabled={isBinary || file?.truncated}
 											onClick={saveFile}
 										>
-											<Save />
 											Save
 										</Button>
 									</div>

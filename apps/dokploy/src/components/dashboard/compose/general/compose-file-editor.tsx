@@ -1,5 +1,4 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -174,7 +173,6 @@ services:
 							isLoading={isPending}
 							className="lg:w-fit w-full"
 						>
-							<Save />
 							Save
 						</Button>
 					)}

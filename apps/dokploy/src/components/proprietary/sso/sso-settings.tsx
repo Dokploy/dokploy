@@ -5,7 +5,6 @@ import {
 	KeyRound,
 	Pencil,
 	Plus,
-	Save,
 	ShieldCheck,
 	Trash2,
 	X,
@@ -419,7 +418,6 @@ export const SSOSettings = () => {
 													disabled={!editingValue.trim()}
 													isLoading={isUpdatingOrigin}
 												>
-													<Save />
 													Save
 												</Button>
 												<Button
@@ -427,7 +425,6 @@ export const SSOSettings = () => {
 													variant="secondary"
 													onClick={handleCancelEdit}
 												>
-													<X />
 													Cancel
 												</Button>
 											</>
