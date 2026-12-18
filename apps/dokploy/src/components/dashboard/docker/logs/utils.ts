@@ -63,6 +63,28 @@ const LOG_STYLES: Record<LogType, LogStyle> = {
 	},
 } as const;
 
+// Above VirtualLogList's threshold, so long deployments still render only the visible rows.
+export const MAX_DEPLOYMENT_LOG_LINES = 10000;
+
+export function keepLastLines(
+	text: string,
+	maxLines: number,
+): { text: string; trimmed: number } {
+	let idx = text.length;
+	// A trailing newline terminates the last line rather than starting a new one.
+	let seen = text.endsWith("\n") ? -1 : 0;
+	while (seen < maxLines) {
+		// lastIndexOf clamps a negative start to 0, which would match a leading newline forever.
+		if (idx === 0) return { text, trimmed: 0 };
+		idx = text.lastIndexOf("\n", idx - 1);
+		if (idx === -1) return { text, trimmed: 0 };
+		seen++;
+	}
+	const kept = text.slice(idx + 1);
+	const trimmed = text.slice(0, idx + 1).split("\n").length - 1;
+	return { text: kept, trimmed };
+}
+
 export function parseLogs(logString: string): LogLine[] {
 	// Regex to match the log line format
 	// Example of return :
