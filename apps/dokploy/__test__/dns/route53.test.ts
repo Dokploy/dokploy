@@ -5,7 +5,6 @@ type HasInput = { input: any };
 const {
 	send,
 	Route53Client,
-	GetHostedZoneCommand,
 	ListHostedZonesCommand,
 	ListResourceRecordSetsCommand,
 	ChangeResourceRecordSetsCommand,
@@ -25,7 +24,6 @@ const {
 	return {
 		send,
 		Route53Client,
-		GetHostedZoneCommand: class extends FakeCommand {},
 		ListHostedZonesCommand: class extends FakeCommand {},
 		ListResourceRecordSetsCommand: class extends FakeCommand {},
 		ChangeResourceRecordSetsCommand: class extends FakeCommand {},
@@ -34,7 +32,6 @@ const {
 
 vi.mock("@aws-sdk/client-route-53", () => ({
 	Route53Client,
-	GetHostedZoneCommand,
 	ListHostedZonesCommand,
 	ListResourceRecordSetsCommand,
 	ChangeResourceRecordSetsCommand,
@@ -197,7 +194,10 @@ describe("route53Client.listRecords", () => {
 	});
 });
 
-const hostedZoneResponse = { HostedZone: { Name: "example.com." } };
+const hostedZoneResponse = {
+	HostedZones: [{ Id: "/hostedzone/Z123", Name: "example.com." }],
+	IsTruncated: false,
+};
 
 describe("route53Client.upsertRecord", () => {
 	it("sends a single UPSERT change when nothing exists yet", async () => {
@@ -298,6 +298,34 @@ describe("route53Client.upsertRecord", () => {
 				`${expected}.`,
 			);
 		}
+	});
+
+	it("merges existing values case-insensitively when given an uppercase relative name", async () => {
+		send
+			.mockResolvedValueOnce(hostedZoneResponse)
+			.mockResolvedValueOnce({
+				ResourceRecordSets: [
+					{
+						Name: "app.example.com.",
+						Type: "A",
+						TTL: 300,
+						ResourceRecords: [{ Value: "1.1.1.1" }],
+					},
+				],
+			})
+			.mockResolvedValueOnce({});
+
+		await route53Client.upsertRecord(config, {
+			zoneId: "Z123",
+			type: "A",
+			name: "APP",
+			content: "2.2.2.2",
+		});
+
+		const command = send.mock.calls[2]?.[0] as HasInput;
+		expect(
+			command.input.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords,
+		).toEqual([{ Value: "1.1.1.1" }, { Value: "2.2.2.2" }]);
 	});
 
 	it("keeps the values already in the record set", async () => {

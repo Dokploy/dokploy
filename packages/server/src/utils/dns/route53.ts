@@ -43,14 +43,22 @@ const qualifyRecordName = (name: string, zoneName: string) => {
 };
 
 const getZoneName = async (config: Route53Config, zoneId: string) => {
+	const targetId = stripZonePrefix(zoneId);
 	const client = await createClient(config);
-	const { GetHostedZoneCommand } = await loadSdk();
-	const response = await client.send(new GetHostedZoneCommand({ Id: zoneId }));
-	const zoneName = response.HostedZone?.Name;
-	if (!zoneName) {
-		throw new Error(`Route53: hosted zone "${zoneId}" not found`);
-	}
-	return stripTrailingDot(zoneName);
+	const { ListHostedZonesCommand } = await loadSdk();
+	let marker: string | undefined;
+	do {
+		const response = await client.send(
+			new ListHostedZonesCommand({ Marker: marker, MaxItems: 100 }),
+		);
+		for (const zone of response.HostedZones ?? []) {
+			if (zone.Id && zone.Name && stripZonePrefix(zone.Id) === targetId) {
+				return stripTrailingDot(zone.Name);
+			}
+		}
+		marker = response.IsTruncated ? response.NextMarker : undefined;
+	} while (marker);
+	throw new Error(`Route53: hosted zone "${zoneId}" not found`);
 };
 // Route53 returns special characters in names as \ + three-digit octal code (e.g. * as \052).
 // Escaped dots (\056) and backslashes (\134) stay escaped so decoded names remain unique.
@@ -95,8 +103,8 @@ const findExactRecordSet = async (
 	if (
 		candidate &&
 		candidate.Type === type &&
-		stripTrailingDot(decodeRecordName(candidate.Name ?? "")) ===
-			stripTrailingDot(name)
+		stripTrailingDot(decodeRecordName(candidate.Name ?? "")).toLowerCase() ===
+			stripTrailingDot(name).toLowerCase()
 	) {
 		return candidate;
 	}
