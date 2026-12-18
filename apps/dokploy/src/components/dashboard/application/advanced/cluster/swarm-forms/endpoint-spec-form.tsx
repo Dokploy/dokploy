@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Eraser, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -149,9 +150,11 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 							});
 						}}
 					>
+						<Eraser />
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
+						<Save />
 						Save
 					</Button>
 				</div>

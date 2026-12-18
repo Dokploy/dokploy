@@ -1,5 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Pencil, Plus } from "lucide-react";
+import {
+	ChevronRight,
+	FlaskConical,
+	Pencil,
+	Plus,
+	Save,
+	X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -499,14 +506,16 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 						isLoading={isTesting}
 						onClick={onTestConnection}
 					>
+						<FlaskConical />
 						Test
 					</Button>
 					<div className="flex flex-col-reverse gap-2 sm:flex-row">
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -514,6 +523,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 							form="hook-form-dns-provider"
 							isLoading={isPending}
 						>
+							{dnsProviderId ? <Save /> : <Plus />}
 							{dnsProviderId ? "Save" : "Add provider"}
 						</Button>
 					</div>

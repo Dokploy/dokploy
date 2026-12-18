@@ -9,7 +9,13 @@ import {
 	useReactTable,
 	type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown, Container, RefreshCw } from "lucide-react";
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	Container,
+	RefreshCw,
+} from "lucide-react";
 import * as React from "react";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
@@ -270,6 +276,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 												onClick={() => table.previousPage()}
 												disabled={!table.getCanPreviousPage()}
 											>
+												<ChevronLeft />
 												Previous
 											</Button>
 											<Button
@@ -279,6 +286,7 @@ export const ShowContainers = ({ serverId }: Props) => {
 												disabled={!table.getCanNextPage()}
 											>
 												Next
+												<ChevronRight />
 											</Button>
 										</div>
 									</div>

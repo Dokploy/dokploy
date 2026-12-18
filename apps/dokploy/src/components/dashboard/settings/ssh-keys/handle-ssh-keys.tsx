@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Download, Pencil, Plus } from "lucide-react";
+import { Download, Pencil, Plus, Save, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -289,9 +289,10 @@ export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 					<div className="flex items-center gap-2">
 						<Button
 							type="button"
-							variant="ghost"
+							variant="secondary"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -299,6 +300,7 @@ export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 							form="hook-form-ssh-key"
 							type="submit"
 						>
+							{sshKeyId ? <Save /> : <Plus />}
 							{sshKeyId ? "Save" : "Add SSH key"}
 						</Button>
 					</div>

@@ -13,6 +13,8 @@ import {
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
 	Eye,
 	FolderOpen,
 	HardDrive,
@@ -374,6 +376,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 									onClick={() => table.previousPage()}
 									disabled={!table.getCanPreviousPage()}
 								>
+									<ChevronLeft />
 									Previous
 								</Button>
 								<Button
@@ -383,6 +386,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 									disabled={!table.getCanNextPage()}
 								>
 									Next
+									<ChevronRight />
 								</Button>
 							</div>
 						</div>

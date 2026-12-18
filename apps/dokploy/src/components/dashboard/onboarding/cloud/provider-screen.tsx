@@ -1,4 +1,4 @@
-import { ArrowUpRightIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronRight } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { SERVER_PROVIDERS, SERVER_REQUIREMENTS } from "~/lib/onboarding";
 import { cn } from "~/lib/utils";
@@ -77,7 +77,10 @@ export const ProviderScreen = ({
 
 			<div className="flex flex-col gap-2">
 				<div className="flex flex-wrap items-center gap-2">
-					<Button onClick={onContinue}>Continue</Button>
+					<Button onClick={onContinue}>
+						Continue
+						<ChevronRight />
+					</Button>
 					{current && (
 						<Button variant="outline" asChild>
 							<a

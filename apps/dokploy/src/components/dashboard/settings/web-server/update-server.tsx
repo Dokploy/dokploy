@@ -5,6 +5,7 @@ import {
 	Download,
 	Loader2,
 	RefreshCcw,
+	X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -203,7 +204,8 @@ export const UpdateServer = ({
 				<div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
 					<ToggleAutoCheckUpdates disabled={isPending} />
 					<div className="flex items-center justify-end gap-2">
-						<Button variant="outline" onClick={() => onOpenChange?.(false)}>
+						<Button variant="secondary" onClick={() => onOpenChange?.(false)}>
+							<X />
 							Cancel
 						</Button>
 						{isUpdateAvailable ? (

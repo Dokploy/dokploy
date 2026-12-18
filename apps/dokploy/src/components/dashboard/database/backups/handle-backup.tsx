@@ -5,8 +5,11 @@ import {
 	ChevronsUpDown,
 	Lock,
 	Pencil,
+	Plus,
 	PlusIcon,
 	RefreshCw,
+	Save,
+	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -733,7 +736,7 @@ export const HandleBackup = ({
 														<FormControl>
 															<Input
 																type="password"
-																placeholder="••••••••"
+																placeholder="************"
 																{...field}
 																value={field.value ?? ""}
 															/>
@@ -773,7 +776,7 @@ export const HandleBackup = ({
 														<FormControl>
 															<Input
 																type="password"
-																placeholder="••••••••"
+																placeholder="************"
 																{...field}
 																value={field.value ?? ""}
 															/>
@@ -795,7 +798,7 @@ export const HandleBackup = ({
 													<FormControl>
 														<Input
 															type="password"
-															placeholder="••••••••"
+															placeholder="************"
 															{...field}
 															value={field.value ?? ""}
 														/>
@@ -810,10 +813,11 @@ export const HandleBackup = ({
 						</div>
 						<DialogFooter>
 							<Button
-								variant="ghost"
+								variant="secondary"
 								type="button"
 								onClick={() => setIsOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button
@@ -821,6 +825,7 @@ export const HandleBackup = ({
 								form="hook-form-add-backup"
 								type="submit"
 							>
+								{backupId ? <Save /> : <Plus />}
 								{backupId ? "Save" : "Add backup"}
 							</Button>
 						</DialogFooter>

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { badgeStateColor } from "~/components/dashboard/application/logs/show";
@@ -112,6 +112,7 @@ export const ComposeMonitoring = ({
 							});
 						}}
 					>
+						<RefreshCw />
 						Restart
 					</Button>
 				</>

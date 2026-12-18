@@ -264,7 +264,10 @@ export const SetupServer = ({
 												setIsDeploying(true);
 											}}
 										>
-											<Button>Setup server</Button>
+											<Button>
+												<Settings />
+												Setup server
+											</Button>
 										</DialogAction>
 									</div>
 									<ShowDeployment

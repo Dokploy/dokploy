@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, X } from "lucide-react";
+import { Check, ChevronsUpDown, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -241,6 +241,7 @@ export const AssignNetworks = ({ id, type }: Props) => {
 
 				<div className="flex justify-end">
 					<Button disabled={!isDirty} isLoading={isUpdating} onClick={onSave}>
+						<Save />
 						Save
 					</Button>
 				</div>

@@ -1,4 +1,15 @@
-import { MoreHorizontal, SquareTerminal } from "lucide-react";
+import {
+	ArrowRightLeft,
+	Ban,
+	Copy,
+	Hammer,
+	MoreHorizontal,
+	Play,
+	RefreshCcw,
+	Rocket,
+	SquareTerminal,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DockerTerminalModal } from "~/components/dashboard/settings/web-server/docker-terminal-modal";
@@ -149,6 +160,7 @@ export const ServiceActions = ({
 								})
 							}
 						>
+							<Hammer className="text-muted-foreground" />
 							Redeploy
 						</DropdownMenuItem>
 					)}
@@ -162,6 +174,7 @@ export const ServiceActions = ({
 								})
 							}
 						>
+							<RefreshCcw className="text-muted-foreground" />
 							Reload
 						</DropdownMenuItem>
 					)}
@@ -172,11 +185,12 @@ export const ServiceActions = ({
 									run("Start", () => runServiceAction("start", service))
 								}
 							>
+								<Play className="text-muted-foreground" />
 								Start
 							</DropdownMenuItem>
 							<DropdownMenuSeparator />
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive"
+								className="text-destructive focus:text-destructive focus:**:text-destructive!"
 								onSelect={() =>
 									setConfirm({
 										label: "Stop",
@@ -187,6 +201,7 @@ export const ServiceActions = ({
 									})
 								}
 							>
+								<Ban />
 								Stop
 							</DropdownMenuItem>
 						</>
@@ -196,11 +211,13 @@ export const ServiceActions = ({
 							{canDeploy && <DropdownMenuSeparator />}
 							{canMove && (
 								<DropdownMenuItem onSelect={() => setRelocating("move")}>
+									<ArrowRightLeft className="text-muted-foreground" />
 									Move to…
 								</DropdownMenuItem>
 							)}
 							{canDuplicate && (
 								<DropdownMenuItem onSelect={() => setRelocating("duplicate")}>
+									<Copy className="text-muted-foreground" />
 									Duplicate…
 								</DropdownMenuItem>
 							)}
@@ -212,9 +229,10 @@ export const ServiceActions = ({
 								<DropdownMenuSeparator />
 							)}
 							<DropdownMenuItem
-								className="text-destructive focus:text-destructive"
+								className="text-destructive focus:text-destructive focus:**:text-destructive!"
 								onSelect={() => setDeleting(true)}
 							>
+								<Trash2 />
 								Delete service
 							</DropdownMenuItem>
 						</>
@@ -249,6 +267,7 @@ export const ServiceActions = ({
 					}
 				>
 					<Button size="sm" className="h-8 px-4 font-semibold">
+						<Rocket />
 						Deploy
 					</Button>
 				</DialogAction>

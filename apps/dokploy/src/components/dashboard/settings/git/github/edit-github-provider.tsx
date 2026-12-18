@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil } from "lucide-react";
+import { Pencil, PlugZap, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -162,14 +162,16 @@ export const EditGithubProvider = ({ githubId }: Props) => {
 								});
 						}}
 					>
+						<PlugZap />
 						Test connection
 					</Button>
 					<div className="flex gap-2">
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -177,6 +179,7 @@ export const EditGithubProvider = ({ githubId }: Props) => {
 							form="hook-form-edit-github"
 							isLoading={form.formState.isSubmitting}
 						>
+							<Save />
 							Save
 						</Button>
 					</div>

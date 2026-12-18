@@ -1,5 +1,16 @@
 import copy from "copy-to-clipboard";
-import { ChevronDown, MoreHorizontal, Rocket } from "lucide-react";
+import {
+	ChevronDown,
+	Copy,
+	Eraser,
+	Eye,
+	MoreHorizontal,
+	RefreshCw,
+	Rocket,
+	Trash2,
+	Undo2,
+	X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -227,6 +238,7 @@ export const ShowDeployments = ({
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-48">
 						<DropdownMenuItem onSelect={() => setActiveLog(deployment)}>
+							<Eye className="text-muted-foreground" />
 							View logs
 						</DropdownMenuItem>
 						{canRollback && (
@@ -245,6 +257,7 @@ export const ShowDeployments = ({
 									disabled={isRollingBack}
 									onSelect={(e) => e.preventDefault()}
 								>
+									<Undo2 className="text-muted-foreground" />
 									Rollback
 								</DropdownMenuItem>
 							</DialogAction>
@@ -264,6 +277,7 @@ export const ShowDeployments = ({
 									disabled={isKillingProcess}
 									onSelect={(e) => e.preventDefault()}
 								>
+									<X className="text-muted-foreground" />
 									Kill process
 								</DropdownMenuItem>
 							</DialogAction>
@@ -279,6 +293,7 @@ export const ShowDeployments = ({
 									variant="destructive"
 									onSelect={(e) => e.preventDefault()}
 								>
+									<Trash2 />
 									Delete
 								</DropdownMenuItem>
 							</DialogAction>
@@ -310,12 +325,14 @@ export const ShowDeployments = ({
 								toast.success("Webhook URL copied");
 							}}
 						>
+							<Copy className="text-muted-foreground" />
 							Copy webhook URL
 						</DropdownMenuItem>
 					)}
 					{refreshToken && canEditService && (
 						<RefreshToken id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<RefreshCw className="text-muted-foreground" />
 								Regenerate webhook
 							</DropdownMenuItem>
 						</RefreshToken>
@@ -323,6 +340,7 @@ export const ShowDeployments = ({
 					{type === "application" && canEditService && (
 						<ShowRollbackSettings applicationId={id}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<Undo2 className="text-muted-foreground" />
 								Rollback settings
 							</DropdownMenuItem>
 						</ShowRollbackSettings>
@@ -331,6 +349,7 @@ export const ShowDeployments = ({
 					{canCancel && (
 						<KillBuild id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<X className="text-muted-foreground" />
 								Kill build
 							</DropdownMenuItem>
 						</KillBuild>
@@ -339,6 +358,7 @@ export const ShowDeployments = ({
 					{(type === "compose" ? canDeploy : canCancel) && (
 						<CancelQueues id={id} type={type}>
 							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								<X className="text-muted-foreground" />
 								Cancel queued deployments
 							</DropdownMenuItem>
 						</CancelQueues>
@@ -349,6 +369,7 @@ export const ShowDeployments = ({
 								variant="destructive"
 								onSelect={(e) => e.preventDefault()}
 							>
+								<Eraser />
 								Clear deployments
 							</DropdownMenuItem>
 						</ClearDeployments>
@@ -386,6 +407,7 @@ export const ShowDeployments = ({
 								}
 							}}
 						>
+							<X />
 							Cancel deployment
 						</Button>
 					</div>

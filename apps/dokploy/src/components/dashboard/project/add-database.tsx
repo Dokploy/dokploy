@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Database } from "lucide-react";
+import { ChevronRight, Database, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -724,6 +724,7 @@ export const AddDatabase = ({
 							form="hook-form"
 							type="submit"
 						>
+							<Plus />
 							Create
 						</Button>
 					</DialogFooter>

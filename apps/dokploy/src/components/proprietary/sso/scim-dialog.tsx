@@ -1,7 +1,7 @@
 "use client";
 
 import copy from "copy-to-clipboard";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Sparkles, Trash2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -157,6 +157,7 @@ export const ScimDialog = ({ children }: Props) => {
 								disabled={!newProviderId.trim()}
 								isLoading={isGenerating}
 							>
+								<Sparkles />
 								Generate token
 							</Button>
 						</div>
@@ -201,6 +202,7 @@ export const ScimDialog = ({ children }: Props) => {
 				</div>
 				<DialogFooter>
 					<Button variant="ghost" onClick={() => handleOpenChange(false)}>
+						<X />
 						Close
 					</Button>
 				</DialogFooter>

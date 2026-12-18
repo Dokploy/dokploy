@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Clock } from "lucide-react";
+import { Clock, Save, X } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -104,7 +104,12 @@ export const ExtendSandboxTimeout = ({
 					</form>
 				</Form>
 				<DialogFooter>
-					<Button variant="ghost" type="button" onClick={() => setOpen(false)}>
+					<Button
+						variant="secondary"
+						type="button"
+						onClick={() => setOpen(false)}
+					>
+						<X />
 						Cancel
 					</Button>
 					<Button
@@ -113,6 +118,7 @@ export const ExtendSandboxTimeout = ({
 						isLoading={isPending}
 						disabled={isPending}
 					>
+						<Save />
 						Save
 					</Button>
 				</DialogFooter>

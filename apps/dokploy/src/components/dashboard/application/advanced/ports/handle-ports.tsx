@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -262,10 +262,11 @@ export const HandlePorts = ({
 
 					<DialogFooter>
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -273,6 +274,7 @@ export const HandlePorts = ({
 							form="hook-form-add-port"
 							type="submit"
 						>
+							{portId ? <Save /> : <Plus />}
 							{portId ? "Save" : "Add port"}
 						</Button>
 					</DialogFooter>

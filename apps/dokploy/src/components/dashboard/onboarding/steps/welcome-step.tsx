@@ -1,4 +1,9 @@
-import { GitBranchIcon, PuzzleIcon, ServerIcon } from "lucide-react";
+import {
+	CreditCard,
+	GitBranchIcon,
+	PuzzleIcon,
+	ServerIcon,
+} from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { ScreenHeading } from "../cloud/screen-heading";
 
@@ -47,6 +52,7 @@ export const WelcomeStep = ({ onNext }: Props) => (
 			))}
 		</ul>
 		<Button onClick={onNext} className="w-fit">
+			<CreditCard />
 			Get started
 		</Button>
 	</section>

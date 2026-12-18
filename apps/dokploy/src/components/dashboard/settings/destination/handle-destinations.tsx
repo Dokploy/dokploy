@@ -5,7 +5,16 @@ import {
 	isDisallowedAdditionalFlag,
 } from "@dokploy/server/db/validations/destination";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+	ChevronRight,
+	FlaskConical,
+	KeyRound,
+	Pencil,
+	Plus,
+	Save,
+	Trash2,
+	X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -659,15 +668,17 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 									)
 								}
 							>
+								<FlaskConical />
 								Test
 							</Button>
 						</div>
 						<div className="flex flex-col-reverse gap-2 sm:flex-row">
 							<Button
-								variant="ghost"
+								variant="secondary"
 								type="button"
 								onClick={() => setOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button
@@ -675,6 +686,7 @@ export const HandleDestinations = ({ destinationId }: Props) => {
 								form="hook-form-destination-add"
 								type="submit"
 							>
+								{destinationId ? <Save /> : <Plus />}
 								{destinationId ? "Save" : "Add destination"}
 							</Button>
 						</div>

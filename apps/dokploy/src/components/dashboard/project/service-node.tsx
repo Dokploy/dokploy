@@ -1,4 +1,4 @@
-import { GlobeIcon } from "lucide-react";
+import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	ContextMenu,
@@ -17,7 +17,6 @@ import type { CanvasService } from "./services";
 interface Props {
 	service: CanvasService;
 	selected: boolean;
-	dimmed: boolean;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;
 	onAction: (action: "deploy" | "start" | "stop") => void;
@@ -26,7 +25,6 @@ interface Props {
 export const ServiceNode = ({
 	service,
 	selected,
-	dimmed,
 	canDeploy,
 	onOpen,
 	onAction,
@@ -54,10 +52,9 @@ export const ServiceNode = ({
 					aria-pressed={selected}
 					onClick={() => onOpen()}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[opacity,border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
+						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
 						selected &&
 							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
-						dimmed && "opacity-40",
 					)}
 				>
 					<span className="flex items-center gap-2.5">
@@ -88,25 +85,30 @@ export const ServiceNode = ({
 				<ContextMenuSeparator />
 				{canDeploy && (
 					<ContextMenuItem onSelect={() => onAction("deploy")}>
+						<Rocket className="text-muted-foreground" />
 						Deploy
 					</ContextMenuItem>
 				)}
 				{canDeploy && (
 					<ContextMenuItem onSelect={() => onAction("start")}>
+						<Play className="text-muted-foreground" />
 						Start
 					</ContextMenuItem>
 				)}
 				{permissions?.logs.read && (
 					<ContextMenuItem onSelect={() => onOpen("logs")}>
+						<Eye className="text-muted-foreground" />
 						View logs
 					</ContextMenuItem>
 				)}
 				{permissions?.envVars.read && (
 					<ContextMenuItem onSelect={() => onOpen("environment")}>
+						<Variable className="text-muted-foreground" />
 						Variables
 					</ContextMenuItem>
 				)}
 				<ContextMenuItem onSelect={() => onOpen("general")}>
+					<Eye className="text-muted-foreground" />
 					Open expanded
 				</ContextMenuItem>
 				{canDeploy && (
@@ -116,6 +118,7 @@ export const ServiceNode = ({
 							variant="destructive"
 							onSelect={() => onAction("stop")}
 						>
+							<Ban />
 							Stop
 						</ContextMenuItem>
 					</>

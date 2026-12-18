@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon } from "lucide-react";
+import { PenBoxIcon, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -148,9 +148,10 @@ export const UpdateMongo = ({ mongoId }: Props) => {
 								<DialogFooter>
 									<Button
 										type="button"
-										variant="ghost"
+										variant="secondary"
 										onClick={() => setIsOpen(false)}
 									>
+										<X />
 										Cancel
 									</Button>
 									<Button
@@ -158,6 +159,7 @@ export const UpdateMongo = ({ mongoId }: Props) => {
 										form="hook-form-update-mongo"
 										type="submit"
 									>
+										<Save />
 										Save
 									</Button>
 								</DialogFooter>

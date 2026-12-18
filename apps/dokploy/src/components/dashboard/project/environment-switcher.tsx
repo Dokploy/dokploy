@@ -1,4 +1,4 @@
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -205,12 +205,14 @@ export const EnvironmentDialog = ({
 					<DialogFooter>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="secondary"
 							onClick={() => onOpenChange(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button type="submit" isLoading={isPending} disabled={!name.trim()}>
+							{environment ? <Save /> : <Plus />}
 							{environment ? "Save" : "Create environment"}
 						</Button>
 					</DialogFooter>

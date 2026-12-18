@@ -1,3 +1,4 @@
+import { ArrowRightLeft, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -61,6 +62,7 @@ export const OtherOrganizations = () => {
 							disabled={pending !== null}
 							onClick={() => accept(invitation.id, invitation.organizationId)}
 						>
+							<Check />
 							Accept
 						</Button>
 					</li>
@@ -83,6 +85,7 @@ export const OtherOrganizations = () => {
 								switchTo(org.id);
 							}}
 						>
+							<ArrowRightLeft />
 							Switch
 						</Button>
 					</li>

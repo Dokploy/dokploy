@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { Save, ShieldCheck, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -124,6 +124,7 @@ const SsoAllowlistForm = ({
 
 			<div className="flex justify-end">
 				<Button onClick={handleSave} isLoading={isPending}>
+					<Save />
 					Save
 				</Button>
 			</div>
@@ -273,6 +274,7 @@ export const HandleForwardAuth = ({ domainId, applicationId }: Props) => {
 
 				<DialogFooter>
 					<Button variant="outline" onClick={() => setIsOpen(false)}>
+						<X />
 						Close
 					</Button>
 				</DialogFooter>

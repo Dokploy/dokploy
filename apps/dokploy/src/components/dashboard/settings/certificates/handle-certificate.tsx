@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -286,9 +286,10 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 					<DialogFooter>
 						<Button
 							type="button"
-							variant="ghost"
+							variant="secondary"
 							onClick={() => setOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -296,6 +297,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 							form="hook-form-handle-certificate"
 							type="submit"
 						>
+							{certificateId ? <Save /> : <Plus />}
 							{certificateId ? "Save" : "Add certificate"}
 						</Button>
 					</DialogFooter>

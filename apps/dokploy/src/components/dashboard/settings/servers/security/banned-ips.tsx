@@ -1,4 +1,4 @@
-import { Ban, Search } from "lucide-react";
+import { Ban, Search, UserCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -205,6 +205,7 @@ export const BannedIps = ({
 												size="sm"
 												disabled={!canEdit || unbanIp.isPending}
 											>
+												<UserCheck />
 												Unban
 											</Button>
 										</DialogAction>

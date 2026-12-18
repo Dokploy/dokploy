@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { FlaskConical, Mail, Power, PowerOff, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -64,6 +64,7 @@ export function LicenseKeySettings() {
 							isLoading={isSaving}
 							disabled={isPending || isDeactivating}
 						>
+							<Power />
 							Turn on
 						</Button>
 						<Button asChild variant="ghost" size="xs">
@@ -72,6 +73,7 @@ export function LicenseKeySettings() {
 								target="_blank"
 								rel="noreferrer"
 							>
+								<Mail />
 								Contact us
 							</a>
 						</Button>
@@ -142,6 +144,7 @@ export function LicenseKeySettings() {
 											}
 										}}
 									>
+										<FlaskConical />
 										Validate
 									</Button>
 									<DialogAction
@@ -166,11 +169,8 @@ export function LicenseKeySettings() {
 										}}
 										disabled={isDeactivating}
 									>
-										<Button
-											variant="ghost"
-											className="text-destructive hover:text-destructive"
-											isLoading={isDeactivating}
-										>
+										<Button variant="destructive" isLoading={isDeactivating}>
+											<PowerOff />
 											Deactivate
 										</Button>
 									</DialogAction>
@@ -200,6 +200,7 @@ export function LicenseKeySettings() {
 										}
 									}}
 								>
+									<Power />
 									Activate
 								</Button>
 							)}

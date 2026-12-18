@@ -1,4 +1,4 @@
-import { Tags } from "lucide-react";
+import { Eraser, Tags } from "lucide-react";
 import * as React from "react";
 import { HandleTag } from "~/components/dashboard/settings/tags/handle-tag";
 import { TagBadge } from "~/components/shared/tag-badge";
@@ -87,6 +87,7 @@ export function TagFilter({
 									onClick={handleClearAll}
 									className="h-8 px-2 text-xs"
 								>
+									<Eraser />
 									Clear
 								</Button>
 							)}

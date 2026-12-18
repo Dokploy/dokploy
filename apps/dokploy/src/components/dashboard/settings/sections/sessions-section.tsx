@@ -1,5 +1,5 @@
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { LogOut, Search } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, LogOut, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -198,6 +198,7 @@ export function SessionsSection() {
 								disabled={safePage === 0}
 								onClick={() => setPage(safePage - 1)}
 							>
+								<ChevronLeft />
 								Previous
 							</Button>
 							<Button
@@ -207,6 +208,7 @@ export function SessionsSection() {
 								onClick={() => setPage(safePage + 1)}
 							>
 								Next
+								<ChevronRight />
 							</Button>
 						</div>
 					)}
@@ -292,6 +294,7 @@ function SessionRow({
 							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>
+							<Ban />
 							Revoke
 						</Button>
 					</DialogAction>

@@ -1,6 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CopyIcon, DownloadIcon, QrCode } from "lucide-react";
+import {
+	ChevronRight,
+	CopyIcon,
+	DownloadIcon,
+	Power,
+	QrCode,
+} from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -263,6 +269,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="xs">
+					<Power />
 					Enable 2FA
 				</Button>
 			</DialogTrigger>
@@ -330,6 +337,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 								isLoading={isPasswordLoading}
 							>
 								Continue
+								<ChevronRight />
 							</Button>
 						</form>
 					</Form>
@@ -459,6 +467,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 								isLoading={isPasswordLoading}
 								disabled={otpValue.length !== 6}
 							>
+								<Power />
 								Enable 2FA
 							</Button>
 						</form>

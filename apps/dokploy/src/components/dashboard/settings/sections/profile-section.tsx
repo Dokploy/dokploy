@@ -5,7 +5,7 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Save, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
 import { ManagePasskeys } from "~/components/dashboard/settings/profile/manage-passkeys";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { StatusPill } from "~/components/shared/list-states";
-import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
+import { UserAvatar } from "~/components/shared/user-avatar";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
@@ -37,8 +37,7 @@ import {
 	PopoverTrigger,
 } from "~/components/ui/popover";
 import { Switch } from "~/components/ui/switch";
-import { isSolidColorAvatar } from "~/lib/avatar-utils";
-import { cn, getFallbackAvatarInitials } from "~/lib/utils";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 export function ProfileSection() {
@@ -279,6 +278,7 @@ function DetailsForm() {
 				</div>
 				<PanelFooter hint="Changing your email may require verifying it.">
 					<Button type="submit" size="xs" isLoading={isPending}>
+						<Save />
 						Save
 					</Button>
 				</PanelFooter>
@@ -355,6 +355,7 @@ function PasswordForm() {
 				</div>
 				<PanelFooter hint="Other sessions stay signed in.">
 					<Button type="submit" size="xs" isLoading={isPending}>
+						<Save />
 						Update password
 					</Button>
 				</PanelFooter>
@@ -555,32 +556,5 @@ function Row({
 			</div>
 			<div className="shrink-0">{children}</div>
 		</div>
-	);
-}
-
-function UserAvatar({
-	image,
-	name,
-	className,
-}: {
-	image?: string | null;
-	name: string;
-	className?: string;
-}) {
-	return (
-		<Avatar className={className}>
-			{image && !isSolidColorAvatar(image) && (
-				<AvatarImage src={image} alt="" className="object-cover" />
-			)}
-			<AvatarFallback
-				style={{
-					backgroundColor: isSolidColorAvatar(image)
-						? (image ?? "")
-						: undefined,
-				}}
-			>
-				{isSolidColorAvatar(image) ? "" : getFallbackAvatarInitials(name)}
-			</AvatarFallback>
-		</Avatar>
 	);
 }

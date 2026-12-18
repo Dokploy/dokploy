@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { Pencil } from "lucide-react";
+import { Pencil, PlugZap, Save, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -274,6 +274,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 							onClick={handleTestConnection}
 							isLoading={isTesting}
 						>
+							<PlugZap />
 							Test connection
 						</Button>
 						<Button
@@ -281,15 +282,17 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 							variant="ghost"
 							onClick={() => window.open(getGiteaOAuthUrl(giteaId), "_blank")}
 						>
+							<ShieldCheck />
 							Authorize
 						</Button>
 					</div>
 					<div className="flex gap-2">
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -297,6 +300,7 @@ export const EditGiteaProvider = ({ giteaId }: Props) => {
 							form="hook-form-edit-gitea"
 							isLoading={isUpdating}
 						>
+							<Save />
 							Save
 						</Button>
 					</div>

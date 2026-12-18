@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
@@ -44,6 +45,7 @@ export const ShowTraefikConfig = ({ applicationId }: Props) => {
 							className="text-muted-foreground"
 							onClick={() => setOpen(!open)}
 						>
+							{open ? <EyeOff /> : <Eye />}
 							{open ? "Hide config" : "View config"}
 						</Button>
 						<UpdateTraefikConfig applicationId={applicationId} />

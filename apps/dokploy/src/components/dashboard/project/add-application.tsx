@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { AppWindow } from "lucide-react";
+import { AppWindow, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -258,6 +258,7 @@ export const AddApplication = ({
 					</form>
 					<DialogFooter>
 						<Button isLoading={isPending} form="hook-form" type="submit">
+							<Plus />
 							Create
 						</Button>
 					</DialogFooter>

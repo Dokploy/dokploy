@@ -14,6 +14,8 @@ import type { inferRouterOutputs } from "@trpc/server";
 import {
 	ArrowUpDown,
 	Boxes,
+	ChevronLeft,
+	ChevronRight,
 	Database,
 	HardDrive,
 	Layers,
@@ -391,6 +393,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 										onClick={() => table.previousPage()}
 										disabled={!table.getCanPreviousPage()}
 									>
+										<ChevronLeft />
 										Previous
 									</Button>
 									<Button
@@ -400,6 +403,7 @@ export const ShowDiskUsage = ({ serverId }: Props) => {
 										disabled={!table.getCanNextPage()}
 									>
 										Next
+										<ChevronRight />
 									</Button>
 								</div>
 							</div>

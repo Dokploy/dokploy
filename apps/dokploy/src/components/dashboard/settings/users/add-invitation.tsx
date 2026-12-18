@@ -3,7 +3,7 @@ import {
 	STRONG_PASSWORD_REGEX,
 } from "@dokploy/server/utils/password-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus } from "lucide-react";
+import { Plus, Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -362,10 +362,11 @@ export const AddInvitation = () => {
 
 						<DialogFooter>
 							<Button
-								variant="ghost"
+								variant="secondary"
 								type="button"
 								onClick={() => setOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button
@@ -373,6 +374,7 @@ export const AddInvitation = () => {
 								form="hook-form-add-invitation"
 								type="submit"
 							>
+								{mode === "credentials" ? <Plus /> : <Send />}
 								{mode === "credentials" ? "Create user" : "Send invite"}
 							</Button>
 						</DialogFooter>

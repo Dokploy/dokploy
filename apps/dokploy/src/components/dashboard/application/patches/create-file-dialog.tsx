@@ -1,4 +1,4 @@
-import { FilePlus } from "lucide-react";
+import { FilePlus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
@@ -90,12 +90,14 @@ export const CreateFileDialog = ({
 					</div>
 					<DialogFooter>
 						<DialogClose asChild>
-							<Button variant="outline" type="button">
+							<Button variant="secondary" type="button">
+								<X />
 								Cancel
 							</Button>
 						</DialogClose>
 						<DialogClose asChild>
 							<Button type="submit" disabled={!filename.trim()}>
+								<Plus />
 								Create
 							</Button>
 						</DialogClose>

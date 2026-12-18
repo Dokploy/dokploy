@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBox } from "lucide-react";
+import { PenBox, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -148,9 +148,10 @@ export const UpdatePostgres = ({ postgresId }: Props) => {
 								<DialogFooter>
 									<Button
 										type="button"
-										variant="ghost"
+										variant="secondary"
 										onClick={() => setIsOpen(false)}
 									>
+										<X />
 										Cancel
 									</Button>
 									<Button
@@ -158,6 +159,7 @@ export const UpdatePostgres = ({ postgresId }: Props) => {
 										form="hook-form-update-postgres"
 										type="submit"
 									>
+										<Save />
 										Save
 									</Button>
 								</DialogFooter>

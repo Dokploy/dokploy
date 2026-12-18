@@ -1,7 +1,7 @@
 "use client";
 
 import { Link } from "@tanstack/react-router";
-import { Loader2, Lock } from "lucide-react";
+import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -58,6 +58,7 @@ export function EnterpriseFeatureLocked({
 			<div className="flex items-center gap-2 pt-1">
 				<Button asChild size="sm">
 					<Link to="/settings/$section" params={{ section: "license" }}>
+						<KeyRound />
 						{ctaLabel}
 					</Link>
 				</Button>
@@ -67,6 +68,7 @@ export function EnterpriseFeatureLocked({
 						target="_blank"
 						rel="noreferrer"
 					>
+						<Mail />
 						Contact us ↗
 					</a>
 				</Button>

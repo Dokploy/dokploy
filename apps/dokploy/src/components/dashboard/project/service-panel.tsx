@@ -1,7 +1,14 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { Link2, Search, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	type ReactNode,
+	type PointerEvent as ReactPointerEvent,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
@@ -35,6 +42,9 @@ const route = getRouteApi("/_app/project/$projectId");
 
 const isDrawerStacked = () => "drawerStacked" in document.body.dataset;
 
+const WIDTH_KEY = "service-panel-width";
+const MIN_WIDTH = 480;
+
 export const ServicePanel = ({
 	service,
 	appName,
@@ -62,6 +72,13 @@ export const ServicePanel = ({
 	const setTab = (id?: string) =>
 		navigate({ search: (prev) => ({ ...prev, tab: id }), replace: true });
 	const [closing, setClosing] = useState(false);
+	const [width, setWidth] = useState<number | null>(() => {
+		const saved =
+			typeof window === "undefined"
+				? 0
+				: Number(localStorage.getItem(WIDTH_KEY));
+		return saved >= MIN_WIDTH ? saved : null;
+	});
 	const tabsRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -100,9 +117,35 @@ export const ServicePanel = ({
 		return () => document.removeEventListener("keydown", onKeyDown);
 	});
 
+	const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+		const parent = e.currentTarget.parentElement?.parentElement;
+		if (!parent) return;
+		e.preventDefault();
+		const handle = e.currentTarget;
+		handle.setPointerCapture(e.pointerId);
+		const { right, width: parentWidth } = parent.getBoundingClientRect();
+		let next = width;
+		const onMove = (ev: PointerEvent) => {
+			next = Math.round(
+				Math.min(Math.max(right - ev.clientX, MIN_WIDTH), parentWidth - 120),
+			);
+			setWidth(next);
+		};
+		const onUp = () => {
+			handle.removeEventListener("pointermove", onMove);
+			handle.removeEventListener("pointerup", onUp);
+			if (next) localStorage.setItem(WIDTH_KEY, String(next));
+		};
+		handle.addEventListener("pointermove", onMove);
+		handle.addEventListener("pointerup", onUp);
+	};
+
 	return (
 		<aside
 			aria-label="Service details"
+			style={
+				width ? ({ "--panel-w": `${width}px` } as CSSProperties) : undefined
+			}
 			onKeyDown={(e) => {
 				// Dialogs and menus are portaled, so their Escape still bubbles here through the React tree.
 				if (e.key !== "Escape" || isDrawerStacked()) return;
@@ -110,12 +153,22 @@ export const ServicePanel = ({
 				close();
 			}}
 			className={cn(
-				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[clamp(680px,66vw,1120px)] flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
+				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(50%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
 				closing
 					? "animate-out fade-out-0 slide-out-to-right-12 duration-200 ease-in fill-mode-forwards"
 					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",
 			)}
 		>
+			<div
+				aria-hidden
+				title="Drag to resize, double-click to reset"
+				onPointerDown={startResize}
+				onDoubleClick={() => {
+					setWidth(null);
+					localStorage.removeItem(WIDTH_KEY);
+				}}
+				className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-foreground/10 max-md:hidden"
+			/>
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
 				<div className="flex flex-wrap items-center gap-3">
 					<ServiceBadge service={service} className="size-9" />

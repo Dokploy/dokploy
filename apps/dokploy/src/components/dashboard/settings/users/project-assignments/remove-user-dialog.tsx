@@ -1,4 +1,4 @@
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -196,12 +196,13 @@ export const RemoveUserDialog = ({
 
 				<DialogFooter>
 					<Button
-						variant="outline"
+						variant="secondary"
 						onClick={() => {
 							setIsOpen(false);
 							onClose?.();
 						}}
 					>
+						<X />
 						Cancel
 					</Button>
 					<Button

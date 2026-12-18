@@ -1,3 +1,4 @@
+import { Eye, EyeOff, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EnvironmentVariables } from "~/components/dashboard/project/environment-variables";
 import { ProjectEnvironment } from "~/components/dashboard/projects/project-environment";
@@ -37,6 +38,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					</p>
 				</div>
 				<Button variant="outline" size="sm" onClick={() => setReveal(!reveal)}>
+					{reveal ? <EyeOff /> : <Eye />}
 					{reveal ? "Hide values" : "Reveal values"}
 				</Button>
 			</div>
@@ -49,7 +51,10 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					reveal={reveal}
 					edit={
 						<ProjectEnvironment projectId={projectId}>
-							<Button size="sm">Edit as .env</Button>
+							<Button size="sm">
+								<Pencil />
+								Edit as .env
+							</Button>
 						</ProjectEnvironment>
 					}
 				/>
@@ -63,7 +68,10 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					reveal={reveal}
 					edit={
 						<EnvironmentVariables environmentId={environmentId}>
-							<Button size="sm">Edit as .env</Button>
+							<Button size="sm">
+								<Pencil />
+								Edit as .env
+							</Button>
 						</EnvironmentVariables>
 					}
 				/>

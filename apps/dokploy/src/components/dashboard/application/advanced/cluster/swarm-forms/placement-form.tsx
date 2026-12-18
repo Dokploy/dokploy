@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, Trash2 } from "lucide-react";
+import { Eraser, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -349,9 +349,11 @@ export const PlacementForm = ({ id, type }: PlacementFormProps) => {
 							});
 						}}
 					>
+						<Eraser />
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
+						<Save />
 						Save
 					</Button>
 				</div>

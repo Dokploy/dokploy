@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -75,6 +76,7 @@ export const ProjectStep = ({ onNext }: Props) => {
 						)}
 					/>
 					<Button type="submit" isLoading={isPending} className="w-fit">
+						<Plus />
 						Create project
 					</Button>
 				</form>

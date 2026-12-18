@@ -1,6 +1,13 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, HelpCircle, X } from "lucide-react";
+import {
+	CheckIcon,
+	ChevronsUpDown,
+	HelpCircle,
+	Plus,
+	Save,
+	X,
+} from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -493,6 +500,7 @@ export const SaveBitbucketProvider = ({ applicationId }: Props) => {
 													}
 												}}
 											>
+												<Plus />
 												Add
 											</Button>
 										</div>
@@ -523,6 +531,7 @@ export const SaveBitbucketProvider = ({ applicationId }: Props) => {
 							type="submit"
 							className="w-fit"
 						>
+							<Save />
 							Save
 						</Button>
 					</div>

@@ -1,11 +1,13 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import debounce from "lodash/debounce";
 import {
+	ArchiveRestore,
 	CheckIcon,
 	ChevronsUpDown,
 	Lock,
 	RefreshCw,
 	RotateCcw,
+	X,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -672,7 +674,7 @@ export const RestoreBackup = ({
 													<FormControl>
 														<Input
 															type="password"
-															placeholder="••••••••"
+															placeholder="************"
 															{...field}
 															value={field.value ?? ""}
 														/>
@@ -712,7 +714,7 @@ export const RestoreBackup = ({
 													<FormControl>
 														<Input
 															type="password"
-															placeholder="••••••••"
+															placeholder="************"
 															{...field}
 															value={field.value ?? ""}
 														/>
@@ -734,7 +736,7 @@ export const RestoreBackup = ({
 												<FormControl>
 													<Input
 														type="password"
-														placeholder="••••••••"
+														placeholder="************"
 														{...field}
 														value={field.value ?? ""}
 													/>
@@ -749,10 +751,11 @@ export const RestoreBackup = ({
 
 						<DialogFooter>
 							<Button
-								variant="ghost"
+								variant="secondary"
 								type="button"
 								onClick={() => setIsOpen(false)}
 							>
+								<X />
 								Cancel
 							</Button>
 							<Button
@@ -761,6 +764,7 @@ export const RestoreBackup = ({
 								type="submit"
 								disabled={!form.watch("backupFile")}
 							>
+								<ArchiveRestore />
 								Restore
 							</Button>
 						</DialogFooter>

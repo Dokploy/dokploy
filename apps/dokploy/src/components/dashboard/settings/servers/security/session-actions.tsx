@@ -1,3 +1,4 @@
+import { Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -61,6 +62,7 @@ export const SessionActions = ({
 					size="sm"
 					disabled={!canEdit || disconnect.isPending}
 				>
+					<Unlink />
 					Disconnect
 				</Button>
 			</DialogAction>
@@ -75,6 +77,7 @@ export const SessionActions = ({
 					size="sm"
 					disabled={!canEdit || !canBan || disconnect.isPending}
 				>
+					<Unlink />
 					Disconnect & ban
 				</Button>
 			</DialogAction>

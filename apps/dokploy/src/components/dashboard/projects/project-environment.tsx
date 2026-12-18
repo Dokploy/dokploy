@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileIcon } from "lucide-react";
+import { FileIcon, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -181,12 +181,14 @@ PORT=3000
 									<DialogFooter>
 										<Button
 											type="button"
-											variant="ghost"
+											variant="secondary"
 											onClick={() => setIsOpen(false)}
 										>
+											<X />
 											Cancel
 										</Button>
 										<Button isLoading={isPending} type="submit">
+											<Save />
 											Save
 										</Button>
 									</DialogFooter>

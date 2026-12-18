@@ -1,3 +1,4 @@
+import { Hammer } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -73,6 +74,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 								isLoading={isPending}
 								className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
 							>
+								<Hammer />
 								Rebuild
 							</Button>
 						</AlertDialogTrigger>

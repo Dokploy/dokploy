@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Power, RefreshCw, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -100,6 +100,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 							isLoading={isLoading}
 							disabled={isLoading || serverId === undefined || isChecking}
 						>
+							<Power />
 							{gpuStatus?.swarmEnabled ? "Reconfigure GPU" : "Enable GPU"}
 						</Button>
 					</DialogAction>

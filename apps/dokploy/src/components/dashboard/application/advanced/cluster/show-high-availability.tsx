@@ -1,4 +1,11 @@
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import {
+	CheckCircle2,
+	Loader2,
+	Power,
+	PowerOff,
+	Scale,
+	XCircle,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -114,6 +121,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 							isLoading={isPending}
 							onClick={() => save(false, false)}
 						>
+							<PowerOff />
 							Disable
 						</Button>
 					) : (
@@ -123,6 +131,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 							disabled={!data.canEnable}
 							onClick={() => save(true, workersOnly)}
 						>
+							<Power />
 							Enable
 						</Button>
 					))}
@@ -205,6 +214,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 													isLoading={rebalance.isPending}
 													onClick={onRebalance}
 												>
+													<Scale />
 													Rebalance
 												</Button>
 											)}

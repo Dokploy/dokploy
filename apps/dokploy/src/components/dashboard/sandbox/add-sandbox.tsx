@@ -4,7 +4,9 @@ import {
 	ChevronRight,
 	Container,
 	LayoutTemplate,
+	Plus,
 	PlusIcon,
+	X,
 } from "lucide-react";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -345,10 +347,11 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 					{error && <p className="app-error">{error.message}</p>}
 					<DialogFooter>
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button
@@ -357,6 +360,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 							isLoading={isPending}
 							disabled={isPending}
 						>
+							<Plus />
 							Create sandbox
 						</Button>
 					</DialogFooter>

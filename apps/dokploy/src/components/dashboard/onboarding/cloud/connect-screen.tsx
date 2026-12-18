@@ -5,6 +5,7 @@ import {
 	CircleIcon,
 	CopyIcon,
 	Loader2,
+	RefreshCw,
 	XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -294,6 +295,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								{generateError?.message ?? "Couldn't generate the command."}
 							</span>
 							<Button size="sm" variant="outline" onClick={generate}>
+								<RefreshCw />
 								Try again
 							</Button>
 						</div>
@@ -406,7 +408,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 									className="mt-1 w-fit"
 									onClick={() => setPhase("installing")}
 								>
-									I fixed it, check again
+									<RefreshCw />I fixed it, check again
 								</Button>
 							) : (
 								<span className="text-xs text-muted-foreground/70">

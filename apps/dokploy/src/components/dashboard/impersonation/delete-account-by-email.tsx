@@ -1,5 +1,5 @@
 import copy from "copy-to-clipboard";
-import { Copy, Loader2, Trash2 } from "lucide-react";
+import { Copy, Loader2, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -124,6 +124,7 @@ export const DeleteAccountByEmail = () => {
 				<DialogFooter>
 					{record ? (
 						<Button variant="outline" onClick={() => setOpen(false)}>
+							<X />
 							Close
 						</Button>
 					) : (

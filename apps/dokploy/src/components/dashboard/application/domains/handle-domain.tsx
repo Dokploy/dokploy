@@ -4,7 +4,15 @@ import {
 } from "@dokploy/server/utils/hostname-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, DatabaseZap, Dices, RefreshCw, X } from "lucide-react";
+import {
+	ChevronRight,
+	DatabaseZap,
+	Dices,
+	Plus,
+	RefreshCw,
+	Save,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -872,13 +880,15 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 
 					<DialogFooter>
 						<Button
-							variant="ghost"
+							variant="secondary"
 							type="button"
 							onClick={() => setIsOpen(false)}
 						>
+							<X />
 							Cancel
 						</Button>
 						<Button isLoading={isPending} form="hook-form" type="submit">
+							{domainId ? <Save /> : <Plus />}
 							{domainId ? "Save" : "Add domain"}
 						</Button>
 					</DialogFooter>

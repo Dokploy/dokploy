@@ -330,7 +330,6 @@ export const Canvas = ({
 										<ServiceNode
 											service={service}
 											selected={service.id === selectedId}
-											dimmed={!!selectedId && service.id !== selectedId}
 											canDeploy={canDeploy}
 											onOpen={(tab) =>
 												onOpen(

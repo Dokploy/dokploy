@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Minus, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -493,6 +493,7 @@ export const ShowResources = ({ id, type }: Props) => {
 
 						<div className="flex w-full justify-end">
 							<Button isLoading={isPending} type="submit" size="sm">
+								<Save />
 								Save
 							</Button>
 						</div>

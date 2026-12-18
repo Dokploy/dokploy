@@ -1,6 +1,7 @@
 import { loadStripe } from "@stripe/stripe-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { CreditCard, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -379,6 +380,7 @@ export const PlanScreen = () => {
 						}
 						onClick={handleCloudCheckout}
 					>
+						<Plus />
 						{selectedSize
 							? `Create server · ${formatCents(selectedSize.priceCents)}/mo`
 							: "Create server"}
@@ -441,6 +443,7 @@ export const PlanScreen = () => {
 										disabled={loading !== null || !productId}
 										onClick={() => handleConnectCheckout(plan.tier)}
 									>
+										<CreditCard />
 										Subscribe
 									</Button>
 								</div>

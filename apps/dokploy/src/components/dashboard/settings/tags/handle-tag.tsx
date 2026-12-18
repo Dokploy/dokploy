@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -222,10 +222,11 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 
 				<DialogFooter>
 					<Button
-						variant="ghost"
+						variant="secondary"
 						type="button"
 						onClick={() => setIsOpen(false)}
 					>
+						<X />
 						Cancel
 					</Button>
 					<Button
@@ -233,6 +234,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 						form="hook-form-tag"
 						type="submit"
 					>
+						{tagId ? <Save /> : <Plus />}
 						{tagId ? "Save" : "Add tag"}
 					</Button>
 				</DialogFooter>

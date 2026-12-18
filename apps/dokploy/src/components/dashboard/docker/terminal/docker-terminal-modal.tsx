@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -85,10 +86,14 @@ export const DockerTerminalModal = ({
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter>
-							<Button variant="outline" onClick={handleCancel}>
+							<Button variant="secondary" onClick={handleCancel}>
+								<X />
 								Cancel
 							</Button>
-							<Button onClick={handleConfirm}>Close</Button>
+							<Button onClick={handleConfirm}>
+								<X />
+								Close
+							</Button>
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>

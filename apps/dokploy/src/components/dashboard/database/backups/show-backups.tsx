@@ -1,5 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { ClipboardList, DatabaseBackup, Play, Trash2 } from "lucide-react";
+import {
+	ClipboardList,
+	DatabaseBackup,
+	Play,
+	Plus,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -133,6 +139,7 @@ export const ShowBackups = ({
 								to="/settings/$section"
 								params={{ section: "destinations" }}
 							>
+								<Plus />
 								Add destination
 							</Link>
 						</Button>

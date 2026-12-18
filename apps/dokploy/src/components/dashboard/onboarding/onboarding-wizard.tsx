@@ -1,5 +1,6 @@
 import { defineStepper } from "@stepperize/react";
 import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -137,8 +138,12 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setSkipAllOpen(false)}>
 							Keep going
+							<ArrowRight />
 						</Button>
-						<Button onClick={handleSkipAll}>Skip</Button>
+						<Button onClick={handleSkipAll}>
+							Skip
+							<SkipForward />
+						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>

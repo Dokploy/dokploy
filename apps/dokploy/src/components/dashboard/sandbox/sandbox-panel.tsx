@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { StackedPanel } from "~/components/dashboard/application/deployments/show-deployment";
@@ -80,6 +80,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 									className="text-destructive"
 									isLoading={isKilling}
 								>
+									<X />
 									Kill
 								</Button>
 							</DialogAction>
