@@ -5,6 +5,7 @@ type HasInput = { input: any };
 const {
 	send,
 	Route53Client,
+	GetHostedZoneCommand,
 	ListHostedZonesCommand,
 	ListResourceRecordSetsCommand,
 	ChangeResourceRecordSetsCommand,
@@ -24,6 +25,7 @@ const {
 	return {
 		send,
 		Route53Client,
+		GetHostedZoneCommand: class extends FakeCommand {},
 		ListHostedZonesCommand: class extends FakeCommand {},
 		ListResourceRecordSetsCommand: class extends FakeCommand {},
 		ChangeResourceRecordSetsCommand: class extends FakeCommand {},
@@ -32,6 +34,7 @@ const {
 
 vi.mock("@aws-sdk/client-route-53", () => ({
 	Route53Client,
+	GetHostedZoneCommand,
 	ListHostedZonesCommand,
 	ListResourceRecordSetsCommand,
 	ChangeResourceRecordSetsCommand,
@@ -194,9 +197,12 @@ describe("route53Client.listRecords", () => {
 	});
 });
 
+const hostedZoneResponse = { HostedZone: { Name: "example.com." } };
+
 describe("route53Client.upsertRecord", () => {
 	it("sends a single UPSERT change when nothing exists yet", async () => {
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({ ResourceRecordSets: [] })
 			.mockResolvedValueOnce({});
 
@@ -208,7 +214,7 @@ describe("route53Client.upsertRecord", () => {
 		});
 
 		expect(result).toEqual({ id: "A:app.example.com" });
-		const command = send.mock.calls[1]?.[0] as HasInput;
+		const command = send.mock.calls[2]?.[0] as HasInput;
 		expect(command.input.HostedZoneId).toBe("Z123");
 		expect(command.input.ChangeBatch.Changes).toEqual([
 			{
@@ -223,8 +229,80 @@ describe("route53Client.upsertRecord", () => {
 		]);
 	});
 
+	it("qualifies relative record names against the hosted zone", async () => {
+		send
+			.mockResolvedValueOnce(hostedZoneResponse)
+			.mockResolvedValueOnce({ ResourceRecordSets: [] })
+			.mockResolvedValueOnce({});
+
+		const result = await route53Client.upsertRecord(config, {
+			zoneId: "Z123",
+			type: "TXT",
+			name: "test",
+			content: '"test"',
+		});
+
+		expect(result).toEqual({ id: "TXT:test.example.com" });
+		const lookup = send.mock.calls[1]?.[0] as HasInput;
+		expect(lookup.input.StartRecordName).toBe("test.example.com.");
+		const command = send.mock.calls[2]?.[0] as HasInput;
+		expect(command.input.ChangeBatch.Changes[0].ResourceRecordSet.Name).toBe(
+			"test.example.com.",
+		);
+	});
+
+	it("maps @ and empty names to the zone apex", async () => {
+		for (const inputName of ["@", "", " . "]) {
+			send.mockReset();
+			send
+				.mockResolvedValueOnce(hostedZoneResponse)
+				.mockResolvedValueOnce({ ResourceRecordSets: [] })
+				.mockResolvedValueOnce({});
+
+			const result = await route53Client.upsertRecord(config, {
+				zoneId: "Z123",
+				type: "A",
+				name: inputName,
+				content: "1.2.3.4",
+			});
+
+			expect(result).toEqual({ id: "A:example.com" });
+			const command = send.mock.calls[2]?.[0] as HasInput;
+			expect(command.input.ChangeBatch.Changes[0].ResourceRecordSet.Name).toBe(
+				"example.com.",
+			);
+		}
+	});
+
+	it("qualifies multi-label relative names and suffixes that only partially match the zone", async () => {
+		for (const [inputName, expected] of [
+			["api.v1", "api.v1.example.com"],
+			["myexample.com", "myexample.com.example.com"],
+		] as const) {
+			send.mockReset();
+			send
+				.mockResolvedValueOnce(hostedZoneResponse)
+				.mockResolvedValueOnce({ ResourceRecordSets: [] })
+				.mockResolvedValueOnce({});
+
+			const result = await route53Client.upsertRecord(config, {
+				zoneId: "Z123",
+				type: "A",
+				name: inputName,
+				content: "1.2.3.4",
+			});
+
+			expect(result).toEqual({ id: `A:${expected}` });
+			const command = send.mock.calls[2]?.[0] as HasInput;
+			expect(command.input.ChangeBatch.Changes[0].ResourceRecordSet.Name).toBe(
+				`${expected}.`,
+			);
+		}
+	});
+
 	it("keeps the values already in the record set", async () => {
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({
 				ResourceRecordSets: [
 					{
@@ -244,7 +322,7 @@ describe("route53Client.upsertRecord", () => {
 			content: "3.3.3.3",
 		});
 
-		const command = send.mock.calls[1]?.[0] as HasInput;
+		const command = send.mock.calls[2]?.[0] as HasInput;
 		expect(
 			command.input.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords,
 		).toEqual([
@@ -256,6 +334,7 @@ describe("route53Client.upsertRecord", () => {
 
 	it("does not duplicate a value that is already in the record set", async () => {
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({
 				ResourceRecordSets: [
 					{
@@ -275,7 +354,7 @@ describe("route53Client.upsertRecord", () => {
 			content: "1.1.1.1",
 		});
 
-		const command = send.mock.calls[1]?.[0] as HasInput;
+		const command = send.mock.calls[2]?.[0] as HasInput;
 		expect(
 			command.input.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords,
 		).toEqual([{ Value: "1.1.1.1" }]);
@@ -283,6 +362,7 @@ describe("route53Client.upsertRecord", () => {
 
 	it("wraps unquoted TXT values in double quotes", async () => {
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({ ResourceRecordSets: [] })
 			.mockResolvedValueOnce({});
 
@@ -293,7 +373,7 @@ describe("route53Client.upsertRecord", () => {
 			content: 'v=spf1 ~all\n"already quoted"',
 		});
 
-		const command = send.mock.calls[1]?.[0] as HasInput;
+		const command = send.mock.calls[2]?.[0] as HasInput;
 		expect(
 			command.input.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords,
 		).toEqual([{ Value: '"v=spf1 ~all"' }, { Value: '"already quoted"' }]);
@@ -302,7 +382,7 @@ describe("route53Client.upsertRecord", () => {
 
 describe("route53Client.updateRecord", () => {
 	it("only UPSERTs when the name/type identity did not change", async () => {
-		send.mockResolvedValueOnce({});
+		send.mockResolvedValueOnce(hostedZoneResponse).mockResolvedValueOnce({});
 
 		await route53Client.updateRecord(config, "Z123", "A:app.example.com", {
 			type: "A",
@@ -310,10 +390,34 @@ describe("route53Client.updateRecord", () => {
 			content: "9.9.9.9",
 		});
 
-		expect(send).toHaveBeenCalledTimes(1);
-		const command = send.mock.calls[0]?.[0] as HasInput;
+		expect(send).toHaveBeenCalledTimes(2);
+		const command = send.mock.calls[1]?.[0] as HasInput;
 		expect(command.input.ChangeBatch.Changes).toHaveLength(1);
 		expect(command.input.ChangeBatch.Changes[0].Action).toBe("UPSERT");
+	});
+
+	it("treats a relative name matching the existing FQDN as the same identity", async () => {
+		send.mockResolvedValueOnce(hostedZoneResponse).mockResolvedValueOnce({});
+
+		const result = await route53Client.updateRecord(
+			config,
+			"Z123",
+			"A:app.example.com",
+			{
+				type: "A",
+				name: "app",
+				content: "9.9.9.9",
+			},
+		);
+
+		expect(result).toEqual({ id: "A:app.example.com" });
+		expect(send).toHaveBeenCalledTimes(2);
+		const command = send.mock.calls[1]?.[0] as HasInput;
+		expect(command.input.ChangeBatch.Changes).toHaveLength(1);
+		expect(command.input.ChangeBatch.Changes[0]).toMatchObject({
+			Action: "UPSERT",
+			ResourceRecordSet: { Name: "app.example.com." },
+		});
 	});
 
 	it("deletes the old record set and creates the new one on rename", async () => {
@@ -324,16 +428,23 @@ describe("route53Client.updateRecord", () => {
 			ResourceRecords: [{ Value: "1.1.1.1" }],
 		};
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({ ResourceRecordSets: [existingSet] }) // findExactRecordSet lookup
 			.mockResolvedValueOnce({}); // ChangeResourceRecordSets
 
-		await route53Client.updateRecord(config, "Z123", "A:old.example.com", {
-			type: "A",
-			name: "new.example.com",
-			content: "1.1.1.1",
-		});
+		const result = await route53Client.updateRecord(
+			config,
+			"Z123",
+			"A:old.example.com",
+			{
+				type: "A",
+				name: "new",
+				content: "1.1.1.1",
+			},
+		);
 
-		const changeCommand = send.mock.calls[1]?.[0] as HasInput;
+		expect(result).toEqual({ id: "A:new.example.com" });
+		const changeCommand = send.mock.calls[2]?.[0] as HasInput;
 		expect(changeCommand.input.ChangeBatch.Changes).toEqual([
 			{ Action: "DELETE", ResourceRecordSet: existingSet },
 			{
@@ -349,7 +460,7 @@ describe("route53Client.updateRecord", () => {
 	});
 
 	it("keeps every line of a multi-value record set", async () => {
-		send.mockResolvedValueOnce({});
+		send.mockResolvedValueOnce(hostedZoneResponse).mockResolvedValueOnce({});
 
 		await route53Client.updateRecord(config, "Z123", "NS:example.com", {
 			type: "NS",
@@ -357,7 +468,7 @@ describe("route53Client.updateRecord", () => {
 			content: "ns1.example.com\nns2.example.com\n\n  ns3.example.com  ",
 		});
 
-		const command = send.mock.calls[0]?.[0] as HasInput;
+		const command = send.mock.calls[1]?.[0] as HasInput;
 		expect(
 			command.input.ChangeBatch.Changes[0].ResourceRecordSet.ResourceRecords,
 		).toEqual([
@@ -369,6 +480,7 @@ describe("route53Client.updateRecord", () => {
 
 	it("skips the DELETE when the old record no longer exists", async () => {
 		send
+			.mockResolvedValueOnce(hostedZoneResponse)
 			.mockResolvedValueOnce({ ResourceRecordSets: [] })
 			.mockResolvedValueOnce({});
 
@@ -378,7 +490,7 @@ describe("route53Client.updateRecord", () => {
 			content: "1.1.1.1",
 		});
 
-		const changeCommand = send.mock.calls[1]?.[0] as HasInput;
+		const changeCommand = send.mock.calls[2]?.[0] as HasInput;
 		expect(changeCommand.input.ChangeBatch.Changes).toHaveLength(1);
 		expect(changeCommand.input.ChangeBatch.Changes[0].Action).toBe("UPSERT");
 	});

@@ -23,6 +23,35 @@ const stripTrailingDot = (name: string) => name.replace(/\.$/, "");
 const ensureTrailingDot = (name: string) =>
 	name.endsWith(".") ? name : `${name}.`;
 const stripZonePrefix = (id: string) => id.replace(/^\/hostedzone\//, "");
+
+const qualifyRecordName = (name: string, zoneName: string) => {
+	const normalizedZone = stripTrailingDot(zoneName.trim());
+	const trimmed = name.trim();
+	if (trimmed === "" || trimmed === "@" || trimmed === ".") {
+		return normalizedZone;
+	}
+	const stripped = stripTrailingDot(trimmed);
+	if (stripped === "" || stripped === "@") {
+		return normalizedZone;
+	}
+	const lowerName = stripped.toLowerCase();
+	const lowerZone = normalizedZone.toLowerCase();
+	if (lowerName === lowerZone || lowerName.endsWith(`.${lowerZone}`)) {
+		return stripped;
+	}
+	return `${stripped}.${normalizedZone}`;
+};
+
+const getZoneName = async (config: Route53Config, zoneId: string) => {
+	const client = await createClient(config);
+	const { GetHostedZoneCommand } = await loadSdk();
+	const response = await client.send(new GetHostedZoneCommand({ Id: zoneId }));
+	const zoneName = response.HostedZone?.Name;
+	if (!zoneName) {
+		throw new Error(`Route53: hosted zone "${zoneId}" not found`);
+	}
+	return stripTrailingDot(zoneName);
+};
 // Route53 returns special characters in names as \ + three-digit octal code (e.g. * as \052).
 // Escaped dots (\056) and backslashes (\134) stay escaped so decoded names remain unique.
 const decodeRecordName = (name: string) =>
@@ -158,13 +187,15 @@ export const route53Client: DnsClient<Route53Config> = {
 	async upsertRecord(config, record) {
 		const client = await createClient(config);
 		const { ChangeResourceRecordSetsCommand } = await loadSdk();
+		const zoneName = await getZoneName(config, record.zoneId);
+		const qualifiedName = qualifyRecordName(record.name, zoneName);
 		const existing = await findExactRecordSet(
 			config,
 			record.zoneId,
 			record.type,
-			record.name,
+			qualifiedName,
 		);
-		const recordSet = buildRecordSet(record);
+		const recordSet = buildRecordSet({ ...record, name: qualifiedName });
 		if (existing?.ResourceRecords?.length) {
 			const values = new Set([
 				...existing.ResourceRecords.map((r) => r.Value),
@@ -180,13 +211,15 @@ export const route53Client: DnsClient<Route53Config> = {
 				},
 			}),
 		);
-		return { id: buildRecordId(record.type, record.name) };
+		return { id: buildRecordId(record.type, qualifiedName) };
 	},
 
 	async updateRecord(config, zoneId, recordIdInput, record) {
 		const { type: oldType, name: oldName } = parseRecordId(recordIdInput);
 		const client = await createClient(config);
 		const { ChangeResourceRecordSetsCommand } = await loadSdk();
+		const zoneName = await getZoneName(config, zoneId);
+		const qualifiedName = qualifyRecordName(record.name, zoneName);
 
 		const changes: {
 			Action: "DELETE" | "UPSERT";
@@ -195,7 +228,7 @@ export const route53Client: DnsClient<Route53Config> = {
 
 		const sameIdentity =
 			oldType === record.type &&
-			stripTrailingDot(oldName) === stripTrailingDot(record.name);
+			stripTrailingDot(oldName).toLowerCase() === qualifiedName.toLowerCase();
 
 		if (!sameIdentity) {
 			const existing = await findExactRecordSet(
@@ -211,7 +244,7 @@ export const route53Client: DnsClient<Route53Config> = {
 
 		changes.push({
 			Action: "UPSERT",
-			ResourceRecordSet: buildRecordSet(record),
+			ResourceRecordSet: buildRecordSet({ ...record, name: qualifiedName }),
 		});
 
 		await client.send(
@@ -221,7 +254,7 @@ export const route53Client: DnsClient<Route53Config> = {
 			}),
 		);
 
-		return { id: buildRecordId(record.type, record.name) };
+		return { id: buildRecordId(record.type, qualifiedName) };
 	},
 
 	async deleteRecord(config, zoneId, recordIdInput) {
