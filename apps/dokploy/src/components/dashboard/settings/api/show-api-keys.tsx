@@ -1,6 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { Clock, ExternalLinkIcon, KeyIcon, Tag, Trash2 } from "lucide-react";
+import {
+	Clock,
+	ExternalLinkIcon,
+	KeyIcon,
+	Tag,
+	Trash2,
+	TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Badge } from "~/components/ui/badge";
@@ -87,7 +94,23 @@ export const ShowApiKeys = () => {
 															)}{" "}
 														</Badge>
 													)}
+													{!apiKey.hasOrganization && (
+														<Badge
+															variant="destructive"
+															className="flex items-center gap-1"
+														>
+															<TriangleAlert className="size-3.5" />
+															Not usable
+														</Badge>
+													)}
 												</div>
+												{!apiKey.hasOrganization && (
+													<span className="text-sm text-muted-foreground">
+														This key is not linked to an organization, so every
+														request with it is rejected. Delete it and create a
+														new one.
+													</span>
+												)}
 											</div>
 											<DialogAction
 												title="Delete API Key"
