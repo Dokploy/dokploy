@@ -9,6 +9,7 @@ overrides:
   minimatch@>=9.0.0 <11.0.8: '>=11.0.8 <12.0.0'
   ws@>=8.0.0 <8.23.0: '>=8.23.0 <9.0.0'
   engine.io@<6.6.12: '>=6.6.12 <7.0.0'
+  semver@>=7.0.0 <7.8.6: '>=7.8.6 <8.0.0'
 
 importers:
 
@@ -763,8 +764,8 @@ packages:
   selderee@0.11.0:
     resolution: {integrity: sha512-5TF+l7p4+OsnP8BCCvSyZiSPc4x4//p5uPwK8TCnVPJYRmU2aYKMpOXvw8zM5a5JvuuCGN1jmsMwuU2W02ukfA==}
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -1198,7 +1199,7 @@ snapshots:
       dot-prop: 10.2.0
       env-paths: 3.0.0
       json-schema-typed: 8.0.2
-      semver: 7.8.5
+      semver: 7.8.6
       uint8array-extras: 1.5.0
 
   cookie@0.7.2: {}
@@ -1468,7 +1469,7 @@ snapshots:
     dependencies:
       parseley: 0.12.1
 
-  semver@7.8.5: {}
+  semver@7.8.6: {}
 
   sisteransi@1.0.5: {}
 
