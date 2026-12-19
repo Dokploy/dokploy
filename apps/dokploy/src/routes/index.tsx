@@ -375,11 +375,11 @@ function Home() {
 	);
 
 	const resetPasswordAction = IS_CLOUD ? (
-		<Link to="/send-reset-password">Reset Password</Link>
+		<Link to="/send-reset-password">Forgot password?</Link>
 	) : hasCustomPasswordReset && !isTwoFactor ? (
 		showForgotPassword ? null : (
 			<button type="button" onClick={() => setShowForgotPassword(true)}>
-				Reset Password
+				Forgot password?
 			</button>
 		)
 	) : !hasCustomPasswordReset ? (
@@ -388,7 +388,7 @@ function Home() {
 			target="_blank"
 			rel="noreferrer"
 		>
-			Reset Password
+			Forgot password?
 		</a>
 	) : null;
 
@@ -397,9 +397,7 @@ function Home() {
 			Back to sign in
 		</button>
 	) : resetPasswordAction ? (
-		<span className="ml-auto">
-			Having trouble logging in? {resetPasswordAction}
-		</span>
+		<span className="ml-auto">{resetPasswordAction}</span>
 	) : null;
 
 	return (

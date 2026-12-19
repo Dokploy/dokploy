@@ -46,11 +46,14 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
-	const { data: currentPlan } = api.stripe.getCurrentPlan.useQuery(undefined, {
-		enabled: isCloud === true,
-		refetchOnWindowFocus: false,
-	});
-	useHubSpotChat(isCloud === true && currentPlan === "startup");
+	const { data: hasChatSupport } = api.stripe.hasChatSupport.useQuery(
+		undefined,
+		{
+			enabled: isCloud === true,
+			refetchOnWindowFocus: false,
+		},
+	);
+	useHubSpotChat(isCloud === true && hasChatSupport === true);
 
 	return (
 		<div className="flex min-h-screen flex-col bg-background text-foreground">

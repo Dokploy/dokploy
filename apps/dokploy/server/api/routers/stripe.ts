@@ -5,6 +5,7 @@ import { z } from "zod";
 import {
 	getBillingStatus,
 	getCurrentPlan as getCurrentPlanForOrganization,
+	hasChatSupport,
 	isCloudServerSubscription,
 	LIVE_SUBSCRIPTION_STATUSES,
 } from "@/server/utils/billing";
@@ -31,9 +32,12 @@ import {
 } from "../trpc";
 
 export const stripeRouter = createTRPCRouter({
-	/** Returns the current billing plan for the user's organization. Used to gate features like chat (Startup only). */
 	getCurrentPlan: protectedProcedure.query(async ({ ctx }) => {
 		return getCurrentPlanForOrganization(ctx.session.activeOrganizationId);
+	}),
+
+	hasChatSupport: protectedProcedure.query(async ({ ctx }) => {
+		return hasChatSupport(ctx.session.activeOrganizationId);
 	}),
 
 	getBillingStatus: protectedProcedure.query(async ({ ctx }) => {
