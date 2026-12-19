@@ -35,6 +35,7 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 import {
@@ -473,9 +474,10 @@ export const HandleServers = ({
 						manualForm
 					) : (
 						<Tabs defaultValue="command">
-							<TabsList className="grid w-full grid-cols-2">
+							<TabsList className="relative isolate grid w-full grid-cols-2">
 								<TabsTrigger value="command">Run a command</TabsTrigger>
 								<TabsTrigger value="manual">Manual (SSH)</TabsTrigger>
+								<TabIndicator variant="tab" />
 							</TabsList>
 							<TabsContent
 								value="command"

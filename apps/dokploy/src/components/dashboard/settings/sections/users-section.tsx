@@ -24,6 +24,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { authClient } from "~/lib/auth-client";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
@@ -68,7 +69,7 @@ export function UsersSection() {
 		<div className="flex flex-col gap-4">
 			<nav
 				aria-label="Members sections"
-				className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border p-0.5"
+				className="relative isolate inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border p-0.5"
 			>
 				{visible.map((t) => (
 					<Link
@@ -77,6 +78,8 @@ export function UsersSection() {
 							t.id === "members" ? "/settings/$section" : "/settings/users/$tab"
 						}
 						params={{ section: "users", tab: t.id }}
+						// "Members" is a prefix of the other tabs' paths and would otherwise also be marked as the current page.
+						activeOptions={{ exact: true }}
 						aria-current={t.id === active ? "page" : undefined}
 						className={cn(
 							"flex h-7 flex-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
@@ -93,6 +96,7 @@ export function UsersSection() {
 						)}
 					</Link>
 				))}
+				<TabIndicator variant="segment" persistKey="members-sections" />
 			</nav>
 			<div key={active}>
 				{active === "members" && <MembersTable />}

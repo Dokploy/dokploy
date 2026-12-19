@@ -33,6 +33,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -222,7 +223,7 @@ export const AddInvitation = () => {
 								name="mode"
 								render={({ field }) => (
 									<FormItem>
-										<div className="inline-flex w-fit gap-0.5 rounded-lg border border-border p-0.5">
+										<div className="relative isolate inline-flex w-fit gap-0.5 rounded-lg border border-border p-0.5">
 											{(
 												[
 													["invitation", "Invitation link"],
@@ -232,6 +233,7 @@ export const AddInvitation = () => {
 												<button
 													key={value}
 													type="button"
+													aria-pressed={field.value === value}
 													onClick={() => field.onChange(value)}
 													className={cn(
 														"flex h-7 items-center rounded-md px-3 text-sm transition-colors",
@@ -243,6 +245,7 @@ export const AddInvitation = () => {
 													{label}
 												</button>
 											))}
+											<TabIndicator variant="segment" />
 										</div>
 									</FormItem>
 								)}

@@ -33,6 +33,7 @@ import {
 	DialogTrigger,
 } from "~/components/ui/dialog";
 import { Switch } from "~/components/ui/switch";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import {
 	Tooltip,
 	TooltipContent,
@@ -110,11 +111,12 @@ const AddGitProvider = () => {
 				<DialogHeader>
 					<DialogTitle>Add Git provider</DialogTitle>
 				</DialogHeader>
-				<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
+				<div className="relative isolate grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
 					{PROVIDERS.map((p) => (
 						<button
 							key={p.value}
 							type="button"
+							aria-pressed={selected === p.value}
 							onClick={() => setSelected(p.value)}
 							className={cn(
 								"flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-xs transition-colors",
@@ -127,6 +129,7 @@ const AddGitProvider = () => {
 							{p.label}
 						</button>
 					))}
+					<TabIndicator variant="segment" />
 				</div>
 				{isOpen && (
 					<provider.Form

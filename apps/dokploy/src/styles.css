@@ -409,6 +409,25 @@ html.light {
 	animation: app-pulse 1.6s ease-in-out infinite;
 }
 
+/* A sliding TabIndicator draws the active state, so the active item drops its own copy (kept while focused, where the same properties draw the focus ring). */
+[data-tab-indicator="line"]
+> :is([aria-selected="true"], [aria-current="page"]):not(:focus-visible) {
+	box-shadow: none;
+}
+
+[data-tab-indicator="fill"]
+	> :is(
+		[aria-selected="true"],
+		[aria-current="page"],
+		[aria-pressed="true"]
+	):not(:focus-visible) {
+	border-color: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	/* Otherwise the item's own background fades out on top of the marker and the two briefly add up to a brighter flash. */
+	transition: none;
+}
+
 @keyframes app-pulse {
 	50% {
 		opacity: 0.3;

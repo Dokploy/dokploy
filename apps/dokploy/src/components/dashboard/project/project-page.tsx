@@ -1,6 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
@@ -55,7 +56,7 @@ export const ProjectPage = () => {
 	const selected = services.find((s) => s.id === search.service);
 
 	const tabs = (
-		<div role="tablist" aria-label="Project views" className="flex">
+		<div role="tablist" aria-label="Project views" className="relative flex">
 			{views.map((v) => (
 				<button
 					key={v.id}
@@ -71,6 +72,7 @@ export const ProjectPage = () => {
 					{v.label}
 				</button>
 			))}
+			<TabIndicator />
 		</div>
 	);
 

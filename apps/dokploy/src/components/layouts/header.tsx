@@ -44,6 +44,7 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { authClient } from "~/lib/auth-client";
 import { clearPricingSelection } from "~/lib/pricing-selection";
 import { cn } from "~/lib/utils";
@@ -381,7 +382,7 @@ export const Header = () => {
 				/>
 				<nav
 					aria-label="Primary"
-					className="ml-3 flex self-stretch group-has-[#header-slot:not(:empty)]/header:hidden max-md:hidden"
+					className="relative ml-3 flex self-stretch group-has-[#header-slot:not(:empty)]/header:hidden max-md:hidden"
 				>
 					{nav.map((item) => (
 						<Link
@@ -397,6 +398,7 @@ export const Header = () => {
 							{item.label}
 						</Link>
 					))}
+					<TabIndicator />
 				</nav>
 
 				<span className="flex-1" />

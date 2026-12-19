@@ -17,6 +17,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 
@@ -106,7 +107,7 @@ export function SessionsSection() {
 						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 					/>
 				</label>
-				<div className="inline-flex gap-0.5 rounded-lg border border-border p-0.5">
+				<div className="relative isolate inline-flex gap-0.5 rounded-lg border border-border p-0.5">
 					{(["active", "expired"] as const).map((id) => (
 						<button
 							key={id}
@@ -129,6 +130,7 @@ export function SessionsSection() {
 							</span>
 						</button>
 					))}
+					<TabIndicator variant="segment" />
 				</div>
 				{isOwner && (
 					<Select

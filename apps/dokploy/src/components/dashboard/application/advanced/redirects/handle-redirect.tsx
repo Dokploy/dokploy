@@ -23,6 +23,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { api } from "~/utils/api";
 import { SwitchRow } from "../../schedules/schedule-fields";
 
@@ -179,12 +180,13 @@ export const HandleRedirect = ({
 					</DialogTitle>
 				</DialogHeader>
 
-				<div className="flex flex-wrap items-center gap-2">
+				<div className="relative isolate flex flex-wrap items-center gap-2">
 					<span className="text-xs text-muted-foreground">Presets</span>
 					{redirectPresets.map((preset) => (
 						<button
 							key={preset.id}
 							type="button"
+							aria-pressed={presetSelected === preset.id}
 							onClick={() => onPresetSelect(preset.id)}
 							className={
 								presetSelected === preset.id
@@ -195,6 +197,7 @@ export const HandleRedirect = ({
 							{preset.label}
 						</button>
 					))}
+					<TabIndicator variant="segment" />
 				</div>
 
 				<Form {...form}>

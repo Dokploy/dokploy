@@ -24,6 +24,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -179,13 +180,14 @@ export const AddVolumes = ({
 								control={form.control}
 								name="type"
 								render={({ field }) => (
-									<div className="flex w-fit gap-1 rounded-lg border border-border p-1">
+									<div className="relative isolate flex w-fit gap-1 rounded-lg border border-border p-1">
 										{kinds
 											.filter((kind) => !("hidden" in kind && kind.hidden))
 											.map((kind) => (
 												<button
 													key={kind.value}
 													type="button"
+													aria-pressed={field.value === kind.value}
 													onClick={() => field.onChange(kind.value)}
 													className={cn(
 														"flex h-8 items-center rounded-md px-3 text-sm transition-colors",
@@ -197,6 +199,7 @@ export const AddVolumes = ({
 													{kind.label}
 												</button>
 											))}
+										<TabIndicator variant="segment" />
 									</div>
 								)}
 							/>

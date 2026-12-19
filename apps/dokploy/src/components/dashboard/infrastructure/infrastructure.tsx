@@ -17,6 +17,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { Button } from "~/components/ui/button";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -144,6 +145,7 @@ const SectionTabs = ({
 					{SECTION_LABELS[section]}
 				</Link>
 			))}
+			<TabIndicator />
 		</nav>
 	);
 };

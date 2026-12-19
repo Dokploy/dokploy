@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -115,9 +116,10 @@ export const SetupServer = ({
 						</p>
 
 						<Tabs defaultValue={defaultTab} className="min-w-0">
-							<TabsList className="grid w-full grid-cols-2">
+							<TabsList className="relative isolate grid w-full grid-cols-2">
 								<TabsTrigger value="setup">1. Setup</TabsTrigger>
 								<TabsTrigger value="check">2. Check</TabsTrigger>
+								<TabIndicator variant="tab" />
 							</TabsList>
 							<TabsContent value="setup" className="outline-hidden">
 								<div className="flex flex-col gap-4 pt-2">

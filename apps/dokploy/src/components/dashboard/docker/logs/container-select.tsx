@@ -6,6 +6,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 
 type Container = {
@@ -83,11 +84,12 @@ export const ContainerSelect = ({
 			</SelectContent>
 		</Select>
 		{mode && onModeChange && (
-			<div className="flex h-10 shrink-0 items-center rounded-lg border border-border p-0.5">
+			<div className="relative isolate flex h-10 shrink-0 items-center rounded-lg border border-border p-0.5">
 				{(["native", "swarm"] as const).map((option) => (
 					<button
 						key={option}
 						type="button"
+						aria-pressed={mode === option}
 						onClick={() => onModeChange(option)}
 						className={cn(
 							"h-full rounded-md px-3 text-xs capitalize transition-colors",
@@ -99,6 +101,7 @@ export const ContainerSelect = ({
 						{option}
 					</button>
 				))}
+				<TabIndicator variant="pill" />
 			</div>
 		)}
 	</div>
