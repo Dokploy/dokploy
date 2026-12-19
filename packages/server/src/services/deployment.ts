@@ -24,9 +24,10 @@ import {
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
+import { getVolumeBackupServerId } from "@dokploy/server/utils/volume-backups/server";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -542,8 +543,7 @@ export const createDeploymentVolumeBackup = async (
 ) => {
 	const volumeBackup = await findVolumeBackupById(deployment.volumeBackupId);
 
-	const serverId =
-		volumeBackup.application?.serverId || volumeBackup.compose?.serverId;
+	const serverId = getVolumeBackupServerId(volumeBackup);
 	await removeLastTenDeployments(
 		deployment.volumeBackupId,
 		"volumeBackup",
@@ -582,6 +582,7 @@ export const createDeploymentVolumeBackup = async (
 			.insert(deployments)
 			.values({
 				volumeBackupId: deployment.volumeBackupId,
+				serverId: serverId || undefined,
 				title: deployment.title || "Deployment",
 				status: "running",
 				logPath: logFilePath,
@@ -1066,7 +1067,10 @@ export const createServerDeployment = async (
 
 export const removeLastFiveDeployments = async (serverId: string) => {
 	const deploymentList = await db.query.deployments.findMany({
-		where: eq(deployments.serverId, serverId),
+		where: and(
+			eq(deployments.serverId, serverId),
+			isNull(deployments.volumeBackupId),
+		),
 		orderBy: desc(deployments.createdAt),
 	});
 	if (deploymentList.length >= 5) {
@@ -1094,7 +1098,10 @@ export const removeDeploymentsByServerId = async (server: Server) => {
 
 export const findAllDeploymentsByServerId = async (serverId: string) => {
 	const deploymentsList = await db.query.deployments.findMany({
-		where: eq(deployments.serverId, serverId),
+		where: and(
+			eq(deployments.serverId, serverId),
+			isNull(deployments.volumeBackupId),
+		),
 		orderBy: desc(deployments.createdAt),
 	});
 	return deploymentsList;
