@@ -172,6 +172,7 @@ export * from "./utils/traefik/application";
 export * from "./utils/traefik/domain";
 export * from "./utils/traefik/file-types";
 export * from "./utils/traefik/forward-auth";
+export * from "./utils/traefik/maintenance";
 export * from "./utils/traefik/middleware";
 export * from "./utils/traefik/redirect";
 export * from "./utils/traefik/reload";
