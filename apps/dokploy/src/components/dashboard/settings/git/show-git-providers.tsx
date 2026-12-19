@@ -53,6 +53,7 @@ import { AddGithubProviderForm } from "./github/add-github-provider";
 import { EditGithubProvider } from "./github/edit-github-provider";
 import { AddGitlabProviderForm } from "./gitlab/add-gitlab-provider";
 import { EditGitlabProvider } from "./gitlab/edit-gitlab-provider";
+import { ManageRepositoryExclusions } from "./manage-repository-exclusions";
 
 const PROVIDERS = [
 	{
@@ -146,6 +147,8 @@ export const ShowGitProviders = () => {
 		api.gitProvider.toggleShare.useMutation();
 	const { data: currentMember } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: haveValidLicense } =
+		api.licenseKey.haveValidLicenseKey.useQuery();
 	const isOrgAdmin =
 		currentMember?.role === "owner" || currentMember?.role === "admin";
 	const canCreate = !!permissions?.gitProviders.create;
@@ -323,6 +326,17 @@ export const ShowGitProviders = () => {
 														azureDevopsId={
 															gitProvider.azureDevops.azureDevopsId
 														}
+													/>
+												)}
+											{haveValidLicense &&
+												canCreate &&
+												(githubReady ||
+													gitlabReady ||
+													type === "bitbucket" ||
+													(type === "gitea" &&
+														gitProvider.gitea?.isConfigured)) && (
+													<ManageRepositoryExclusions
+														gitProviderId={gitProvider.gitProviderId}
 													/>
 												)}
 											<DialogAction
