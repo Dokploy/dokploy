@@ -693,43 +693,7 @@ const createBetterAuth = () =>
 							return;
 						}
 
-						if (IS_CLOUD || !isAdminPresent) {
-							const createdOrganization = await db.transaction(async (tx) => {
-								const organization = await tx
-									.insert(schema.organization)
-									.values({
-										name: "My Organization",
-										ownerId: user.id,
-										createdAt: new Date(),
-									})
-									.returning()
-									.then((res) => res[0]);
-
-								await tx.insert(schema.member).values({
-									userId: user.id,
-									organizationId: organization?.id || "",
-									role: "owner",
-									createdAt: new Date(),
-									isDefault: true, // Mark first organization as default
-								});
-
-								return organization;
-							});
-
-							if (IS_CLOUD) {
-								void captureEvent({
-									distinctId: user.id,
-									event: "user_signed_up",
-									organizationId: createdOrganization?.id,
-									sessionId: getPostHogSessionId(context?.request?.headers),
-									properties: {
-										method: context?.path,
-										$set: { email: user.email, name: user.name },
-										$set_once: { signed_up_at: new Date().toISOString() },
-									},
-								});
-							}
-						} else if (isSSORequest) {
+						if (isSSORequest) {
 							const providerId = context?.params?.providerId;
 							if (!providerId) {
 								throw new APIError("BAD_REQUEST", {
@@ -755,6 +719,44 @@ const createBetterAuth = () =>
 								createdAt: new Date(),
 								isDefault: true,
 							});
+						}
+
+						if (IS_CLOUD || !isAdminPresent) {
+							const createdOrganization = await db.transaction(async (tx) => {
+								const organization = await tx
+									.insert(schema.organization)
+									.values({
+										name: "My Organization",
+										ownerId: user.id,
+										createdAt: new Date(),
+									})
+									.returning()
+									.then((res) => res[0]);
+
+								await tx.insert(schema.member).values({
+									userId: user.id,
+									organizationId: organization?.id || "",
+									role: "owner",
+									createdAt: new Date(),
+									isDefault: !isSSORequest,
+								});
+
+								return organization;
+							});
+
+							if (IS_CLOUD) {
+								void captureEvent({
+									distinctId: user.id,
+									event: "user_signed_up",
+									organizationId: createdOrganization?.id,
+									sessionId: getPostHogSessionId(context?.request?.headers),
+									properties: {
+										method: context?.path,
+										$set: { email: user.email, name: user.name },
+										$set_once: { signed_up_at: new Date().toISOString() },
+									},
+								});
+							}
 						}
 					},
 				},
