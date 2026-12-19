@@ -1,6 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { Check, ChevronRight, Copy, Plus } from "lucide-react";
+import { Check, ChevronRight, Copy, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -34,7 +34,7 @@ import {
 import { Switch } from "~/components/ui/switch";
 import { API_KEY_NAME_MAX_LENGTH, apiKeyNameSchema } from "~/lib/api-keys";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 
 const formSchema = z.object({
 	name: apiKeyNameSchema,
@@ -80,7 +80,11 @@ const REFILL_INTERVAL_OPTIONS = [
 
 const toNumber = (value: string) => (value ? Number.parseInt(value, 10) : null);
 
-export const AddApiKey = () => {
+type ApiKey = NonNullable<
+	RouterOutputs["user"]["get"]
+>["user"]["apiKeys"][number];
+
+export const AddApiKey = ({ apiKey }: { apiKey?: ApiKey }) => {
 	const [open, setOpen] = useState(false);
 	const [showSuccessModal, setShowSuccessModal] = useState(false);
 	const [newApiKey, setNewApiKey] = useState("");
@@ -103,6 +107,16 @@ export const AddApiKey = () => {
 		},
 	});
 
+	const update = api.user.updateApiKey.useMutation({
+		onSuccess: async () => {
+			setOpen(false);
+			toast.success("API key updated");
+			await refetch();
+		},
+		onError: (error) => {
+			toast.error(error.message);
+		},
+	});
 	const form = useForm<FormValues>({
 		resolver: zodResolver(formSchema),
 		defaultValues: {
@@ -124,13 +138,57 @@ export const AddApiKey = () => {
 	const { data: activeOrganization } = api.organization.active.useQuery();
 
 	useEffect(() => {
-		if (open && activeOrganization && !form.getValues("organizationId")) {
+		if (
+			!apiKey &&
+			open &&
+			activeOrganization &&
+			!form.getValues("organizationId")
+		) {
 			form.setValue("organizationId", activeOrganization.id);
 		}
-	}, [open, activeOrganization, form]);
+	}, [open, activeOrganization, form, apiKey]);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 
+	const { dirtyFields: dirty, isDirty } = form.formState;
 	const onSubmit = async (values: FormValues) => {
+		if (apiKey) {
+			if (dirty.refillInterval && !values.refillAmount && !dirty.refillAmount) {
+				form.setError("refillAmount", { message: "Enter a refill amount" });
+				return;
+			}
+			if (dirty.refillAmount && values.refillAmount && !values.refillInterval) {
+				form.setError("refillInterval", { message: "Select an interval" });
+				return;
+			}
+			update.mutate({
+				apiKeyId: apiKey.id,
+				...(dirty.name && { name: values.name }),
+				...(dirty.expiresIn && {
+					expiresAt: values.expiresIn
+						? new Date(Date.now() + values.expiresIn * 1000)
+						: null,
+				}),
+				...(dirty.rateLimitEnabled && {
+					rateLimitEnabled: values.rateLimitEnabled,
+				}),
+				...((dirty.rateLimitMax ||
+					(dirty.rateLimitEnabled && values.rateLimitEnabled)) && {
+					rateLimitMax: values.rateLimitMax ?? 100,
+				}),
+				...((dirty.rateLimitTimeWindow ||
+					(dirty.rateLimitEnabled && values.rateLimitEnabled)) && {
+					rateLimitTimeWindow: values.rateLimitTimeWindow ?? 60000,
+				}),
+				...(dirty.remaining && { remaining: values.remaining }),
+				...(dirty.refillAmount && {
+					refillAmount: values.refillAmount,
+					refillInterval: values.refillAmount ? values.refillInterval : null,
+				}),
+				...(dirty.refillInterval &&
+					values.refillAmount && { refillInterval: values.refillInterval }),
+			});
+			return;
+		}
 		createApiKey.mutate({
 			name: values.name,
 			expiresIn: values.expiresIn || undefined,
@@ -151,16 +209,43 @@ export const AddApiKey = () => {
 
 	return (
 		<>
-			<Dialog open={open} onOpenChange={setOpen}>
+			<Dialog
+				open={open}
+				onOpenChange={(next) => {
+					if (next && apiKey)
+						form.reset({
+							name: apiKey.name ?? "",
+							organizationId: "unchanged",
+							expiresIn: null,
+							rateLimitEnabled: apiKey.rateLimitEnabled ?? false,
+							rateLimitMax: apiKey.rateLimitMax ?? 100,
+							rateLimitTimeWindow: apiKey.rateLimitTimeWindow ?? 60000,
+							remaining: apiKey.remaining,
+							refillAmount: apiKey.refillAmount,
+							refillInterval: apiKey.refillInterval,
+						});
+					setOpen(next);
+				}}
+			>
 				<DialogTrigger asChild>
-					<Button size="xs">
-						<Plus className="size-3.5" />
-						Add API key
-					</Button>
+					{apiKey ? (
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							aria-label={`Edit ${apiKey.name}`}
+						>
+							<Pencil className="size-4" />
+						</Button>
+					) : (
+						<Button size="xs">
+							<Plus className="size-3.5" />
+							Add API key
+						</Button>
+					)}
 				</DialogTrigger>
 				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 					<DialogHeader>
-						<DialogTitle>Add API key</DialogTitle>
+						<DialogTitle>{apiKey ? "Edit API key" : "Add API key"}</DialogTitle>
 					</DialogHeader>
 					<Form {...form}>
 						<form
@@ -186,24 +271,26 @@ export const AddApiKey = () => {
 								)}
 							/>
 							<div className="grid gap-4 sm:grid-cols-2">
-								<FormField
-									control={form.control}
-									name="prefix"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>
-												Prefix{" "}
-												<span className="font-normal text-muted-foreground">
-													(optional)
-												</span>
-											</FormLabel>
-											<FormControl>
-												<Input placeholder="my_app" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
+								{!apiKey && (
+									<FormField
+										control={form.control}
+										name="prefix"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>
+													Prefix{" "}
+													<span className="font-normal text-muted-foreground">
+														(optional)
+													</span>
+												</FormLabel>
+												<FormControl>
+													<Input placeholder="my_app" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								)}
 								<FormField
 									control={form.control}
 									name="expiresIn"
@@ -211,9 +298,15 @@ export const AddApiKey = () => {
 										<FormItem>
 											<FormLabel>Expires</FormLabel>
 											<Select
-												value={field.value?.toString() || "0"}
+												value={
+													field.value?.toString() ?? (apiKey ? "keep" : "0")
+												}
 												onValueChange={(value) =>
-													field.onChange(Number.parseInt(value, 10))
+													field.onChange(
+														value === "keep"
+															? null
+															: Number.parseInt(value, 10),
+													)
 												}
 											>
 												<FormControl>
@@ -222,6 +315,16 @@ export const AddApiKey = () => {
 													</SelectTrigger>
 												</FormControl>
 												<SelectContent>
+													{apiKey && (
+														<SelectItem value="keep">
+															Keep{" "}
+															{apiKey.expiresAt
+																? new Date(
+																		apiKey.expiresAt,
+																	).toLocaleDateString()
+																: "no expiry"}
+														</SelectItem>
+													)}
 													{EXPIRATION_OPTIONS.map((option) => (
 														<SelectItem key={option.value} value={option.value}>
 															{option.label}
@@ -234,7 +337,7 @@ export const AddApiKey = () => {
 									)}
 								/>
 							</div>
-							{organizations && organizations.length > 1 && (
+							{!apiKey && organizations && organizations.length > 1 && (
 								<FormField
 									control={form.control}
 									name="organizationId"
@@ -386,7 +489,9 @@ export const AddApiKey = () => {
 												name="remaining"
 												render={({ field }) => (
 													<FormItem>
-														<FormLabel>Total</FormLabel>
+														<FormLabel>
+															{apiKey ? "Remaining" : "Total"}
+														</FormLabel>
 														<FormControl>
 															<Input
 																type="number"
@@ -470,10 +575,17 @@ export const AddApiKey = () => {
 								<Button
 									type="submit"
 									size="sm"
-									isLoading={createApiKey.isPending}
+									disabled={!!apiKey && !isDirty}
+									isLoading={createApiKey.isPending || update.isPending}
 								>
-									<Plus />
-									Create key
+									{apiKey ? (
+										"Save changes"
+									) : (
+										<>
+											<Plus />
+											Create key
+										</>
+									)}
 								</Button>
 							</div>
 						</form>

@@ -23,6 +23,7 @@ import {
 	sendEmailNotification,
 	sendResendNotification,
 	transferGitProvidersToOrganizationOwner,
+	updateApiKey,
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
@@ -60,7 +61,7 @@ import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ne } from "drizzle-orm";
 import { z } from "zod";
-import { apiKeyNameSchema } from "@/lib/api-keys";
+import { apiKeyNameSchema, apiKeyUpdateSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
 import { deleteAccount } from "@/server/utils/account-deletion";
 import {
@@ -255,6 +256,12 @@ export const userRouter = createTRPCRouter({
 								name: true,
 								prefix: true,
 								enabled: true,
+								rateLimitEnabled: true,
+								rateLimitTimeWindow: true,
+								rateLimitMax: true,
+								remaining: true,
+								refillAmount: true,
+								refillInterval: true,
 								expiresAt: true,
 								createdAt: true,
 							},
@@ -800,6 +807,34 @@ export const userRouter = createTRPCRouter({
 	generateToken: protectedProcedure.mutation(async () => {
 		return "token";
 	}),
+
+	updateApiKey: protectedProcedure
+		.use(requireSensitiveVerification)
+		.input(apiKeyUpdateSchema)
+		.mutation(async ({ input, ctx }) => {
+			const { apiKeyId, ...changes } = input;
+			if (ctx.req?.headers?.["x-api-key"])
+				throw new TRPCError({ code: "FORBIDDEN" });
+			if (
+				IS_CLOUD &&
+				(changes.rateLimitEnabled !== undefined ||
+					changes.rateLimitMax !== undefined ||
+					changes.rateLimitTimeWindow !== undefined)
+			)
+				throw new TRPCError({ code: "FORBIDDEN" });
+			const key = await updateApiKey(ctx.user.id, apiKeyId, changes);
+			if (!key)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "API key not found",
+				});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "user",
+				resourceId: key.id,
+				resourceName: key.name || undefined,
+			});
+		}),
 
 	deleteApiKey: protectedProcedure
 		.use(requireSensitiveVerification)

@@ -21,3 +21,25 @@ export const apiKeyNameSchema = z
 		API_KEY_NAME_MAX_LENGTH,
 		`Name must be at most ${API_KEY_NAME_MAX_LENGTH} characters`,
 	);
+
+const positiveLimit = z.number().int().positive().max(2147483647);
+
+export const apiKeyUpdateSchema = z
+	.object({
+		apiKeyId: z.string().min(1),
+		name: apiKeyNameSchema.optional(),
+		enabled: z.boolean().optional(),
+		expiresAt: z.date().nullable().optional(),
+		rateLimitEnabled: z.boolean().optional(),
+		rateLimitTimeWindow: positiveLimit.optional(),
+		rateLimitMax: positiveLimit.optional(),
+		remaining: z.number().int().min(0).max(2147483647).nullable().optional(),
+		refillAmount: positiveLimit.nullable().optional(),
+		refillInterval: positiveLimit.nullable().optional(),
+	})
+	.strict()
+	.refine(
+		({ apiKeyId, ...changes }) =>
+			Object.values(changes).some((value) => value !== undefined),
+		"No changes provided",
+	);

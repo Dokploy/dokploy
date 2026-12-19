@@ -417,6 +417,15 @@ function ApiKeysPanel() {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.deleteApiKey.useMutation();
+	const toggle = api.user.updateApiKey.useMutation({
+		onSuccess: async (_, input) => {
+			await utils.user.get.invalidate();
+			toast.success(input.enabled ? "API key enabled" : "API key disabled");
+		},
+		onError: (error) => {
+			toast.error(error.message);
+		},
+	});
 	const keys = data?.user.apiKeys ?? [];
 
 	return (
@@ -447,34 +456,48 @@ function ApiKeysPanel() {
 										` · expires in ${formatDistanceToNow(new Date(key.expiresAt))}`}
 								</span>
 							</div>
-							<DialogAction
-								title="Delete API key"
-								description={`Delete "${key.name}"? Anything using it will stop working.`}
-								type="destructive"
-								onClick={async () => {
-									try {
-										await mutateAsync({ apiKeyId: key.id });
-										await utils.user.get.invalidate();
-										toast.success("API key deleted");
-									} catch (error) {
-										toast.error(
-											error instanceof Error
-												? error.message
-												: "Error deleting API key",
-										);
+							<div className="flex shrink-0 items-center gap-1">
+								<span className="hidden text-xs text-muted-foreground sm:inline">
+									{key.enabled ? "Enabled" : "Disabled"}
+								</span>
+								<Switch
+									aria-label={`Enable ${key.name}`}
+									checked={!!key.enabled}
+									disabled={toggle.isPending || isPending}
+									onCheckedChange={(enabled) =>
+										toggle.mutate({ apiKeyId: key.id, enabled })
 									}
-								}}
-							>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									className="text-muted-foreground hover:text-destructive"
-									aria-label="Delete"
-									disabled={isPending}
+								/>
+								<AddApiKey apiKey={key} />
+								<DialogAction
+									title="Delete API key"
+									description={`Delete "${key.name}"? Anything using it will stop working.`}
+									type="destructive"
+									onClick={async () => {
+										try {
+											await mutateAsync({ apiKeyId: key.id });
+											await utils.user.get.invalidate();
+											toast.success("API key deleted");
+										} catch (error) {
+											toast.error(
+												error instanceof Error
+													? error.message
+													: "Error deleting API key",
+											);
+										}
+									}}
 								>
-									<Trash2 className="size-3.5" />
-								</Button>
-							</DialogAction>
+									<Button
+										variant="ghost"
+										size="icon-sm"
+										className="text-muted-foreground hover:text-destructive"
+										aria-label="Delete"
+										disabled={isPending}
+									>
+										<Trash2 className="size-3.5" />
+									</Button>
+								</DialogAction>
+							</div>
 						</li>
 					))}
 				</ul>
