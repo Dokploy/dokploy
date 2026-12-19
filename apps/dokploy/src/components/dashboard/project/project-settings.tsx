@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -215,7 +215,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => setEditing({ open: true, environment })}
 											>
-												<Pencil className="text-muted-foreground" />
 												Edit
 											</DropdownMenuItem>
 										)}
@@ -223,7 +222,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 											<DropdownMenuItem
 												onSelect={() => onDuplicate(environment)}
 											>
-												<Copy className="text-muted-foreground" />
 												Duplicate
 											</DropdownMenuItem>
 										)}
@@ -233,7 +231,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 													className="text-destructive focus:text-destructive"
 													onSelect={() => setDeleting(environment)}
 												>
-													<Trash2 />
 													Delete
 												</DropdownMenuItem>
 											)}

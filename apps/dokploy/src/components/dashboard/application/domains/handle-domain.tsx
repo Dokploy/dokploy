@@ -350,6 +350,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 					});
 				}
 
+				await utils.environment.one.invalidate();
 				if (domainId) {
 					refetch();
 				}

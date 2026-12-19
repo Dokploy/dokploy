@@ -83,7 +83,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
+					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
 					{children}

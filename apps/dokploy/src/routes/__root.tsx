@@ -125,5 +125,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 	shellComponent: RootDocument,
 	component: Outlet,
 	notFoundComponent: () => <ErrorPage statusCode={404} />,
-	errorComponent: () => <ErrorPage statusCode={500} />,
+	errorComponent: ({ error, reset }) => (
+		<ErrorPage statusCode={500} error={error} onRetry={reset} />
+	),
 });

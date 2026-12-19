@@ -69,6 +69,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 		{},
 	);
 	const { data: ip } = api.settings.getIp.useQuery();
+	const utils = api.useUtils();
 
 	const {
 		data,
@@ -118,6 +119,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 		try {
 			await deleteDomain({ domainId });
 			refetch();
+			utils.environment.one.invalidate();
 			toast.success(
 				"Domain deleted successfully",
 				type === "compose"

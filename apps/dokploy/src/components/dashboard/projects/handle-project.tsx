@@ -1,6 +1,6 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, PlusIcon, SquarePen } from "lucide-react";
+import { Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -158,10 +158,9 @@ export const HandleProject = ({ projectId }: Props) => {
 			<DialogTrigger asChild>
 				{projectId ? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<SquarePen className="size-4" />
 						<span>Update</span>
 					</DropdownMenuItem>
 				) : (

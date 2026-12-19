@@ -127,6 +127,11 @@ export const organizationRouter = createTRPCRouter({
 			with: {
 				members: {
 					where: eq(member.userId, ctx.user.id),
+					columns: {
+						accessedProjects: false,
+						accessedEnvironments: false,
+						accessedServices: false,
+					},
 				},
 			},
 		});

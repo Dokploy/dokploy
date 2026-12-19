@@ -201,7 +201,7 @@ export const FilesExplorerModal = ({
 			<DialogTrigger asChild>
 				{asDropdownItem ? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
 						{children}

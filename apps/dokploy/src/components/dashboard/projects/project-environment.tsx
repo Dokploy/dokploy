@@ -1,5 +1,4 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -115,10 +114,9 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 			<DialogTrigger asChild>
 				{children ?? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<FileIcon className="size-4" />
 						<span>Project variables</span>
 					</DropdownMenuItem>
 				)}

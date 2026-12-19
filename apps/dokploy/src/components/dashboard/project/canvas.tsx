@@ -1,5 +1,5 @@
 import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -39,6 +39,51 @@ const gridPosition = (index: number, columns: number): Point => ({
 });
 
 const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
+
+type CanvasNodeHandlers = {
+	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
+	clickCapture: (e: React.MouseEvent) => void;
+	open: (service: CanvasService, tab?: string) => void;
+	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+};
+
+const CanvasNode = memo(
+	({
+		service,
+		x,
+		y,
+		selected,
+		canDeploy,
+		handlers,
+	}: {
+		service: CanvasService;
+		x: number;
+		y: number;
+		selected: boolean;
+		canDeploy: boolean;
+		handlers: { current: CanvasNodeHandlers };
+	}) => (
+		// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
+		<div
+			data-node-id={service.id}
+			className="pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
+			style={{ left: x, top: y }}
+			onPointerDown={(e) => {
+				e.stopPropagation();
+				handlers.current.startDrag(e, service.id, { x, y });
+			}}
+			onClickCapture={(e) => handlers.current.clickCapture(e)}
+		>
+			<ServiceNode
+				service={service}
+				selected={selected}
+				canDeploy={canDeploy}
+				onOpen={(tab) => handlers.current.open(service, tab)}
+				onAction={(action) => handlers.current.action(service, action)}
+			/>
+		</div>
+	),
+);
 
 export const Canvas = ({
 	services,
@@ -270,6 +315,21 @@ export const Canvas = ({
 		]);
 	};
 
+	const handlers = useRef<CanvasNodeHandlers>(null!);
+	handlers.current = {
+		startDrag,
+		clickCapture: (e) => {
+			if (drag.current?.moved) e.stopPropagation();
+			drag.current = null;
+		},
+		open: (service, tab) =>
+			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
+		action: (service, action) =>
+			action === "start"
+				? runAction(service, action)
+				: setConfirm({ service, action }),
+	};
+
 	return (
 		<div className="relative min-w-0 flex-1 overflow-hidden bg-muted/40">
 			{loading ? (
@@ -312,40 +372,15 @@ export const Canvas = ({
 							{services.map((service, index) => {
 								const position = positionOf(service.id, index);
 								return (
-									// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
-									<div
+									<CanvasNode
 										key={service.id}
-										data-node-id={service.id}
-										className="pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
-										style={{ left: position.x, top: position.y }}
-										onPointerDown={(e) => {
-											e.stopPropagation();
-											startDrag(e, service.id, position);
-										}}
-										onClickCapture={(e) => {
-											if (drag.current?.moved) e.stopPropagation();
-											drag.current = null;
-										}}
-									>
-										<ServiceNode
-											service={service}
-											selected={service.id === selectedId}
-											canDeploy={canDeploy}
-											onOpen={(tab) =>
-												onOpen(
-													service.id === selectedId && !tab
-														? undefined
-														: service.id,
-													tab,
-												)
-											}
-											onAction={(action) =>
-												action === "start"
-													? runAction(service, action)
-													: setConfirm({ service, action })
-											}
-										/>
-									</div>
+										service={service}
+										x={position.x}
+										y={position.y}
+										selected={service.id === selectedId}
+										canDeploy={canDeploy}
+										handlers={handlers}
+									/>
 								);
 							})}
 						</div>
