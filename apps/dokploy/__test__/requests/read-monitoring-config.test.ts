@@ -28,11 +28,19 @@ const entry = (i: number, extra: Record<string, unknown> = {}) => {
 	});
 };
 
-const writeLog = (lines: string[], trailingNewline = true) =>
-	fs.writeFileSync(
-		path.join(dir, "access.log"),
-		lines.join("\n") + (trailingNewline ? "\n" : ""),
-	);
+// Traefik writes the log in a subfolder, outside the folder its file provider watches.
+const logDir = path.join(dir, "logs");
+const logPath = path.join(logDir, "access.log");
+const legacyLogPath = path.join(dir, "access.log");
+
+const writeLog = (
+	lines: string[],
+	trailingNewline = true,
+	filePath = logPath,
+) => {
+	fs.mkdirSync(path.dirname(filePath), { recursive: true });
+	fs.writeFileSync(filePath, lines.join("\n") + (trailingNewline ? "\n" : ""));
+};
 
 const read = async (dateRange?: { start?: string; end?: string }) => {
 	const raw = (await readMonitoringConfig(dateRange)) as string;
@@ -120,8 +128,23 @@ describe("readMonitoringConfig", () => {
 		expect(paths).toHaveLength(2000);
 	});
 
+	it("reads the old dynamic/access.log while the new log does not exist", async () => {
+		fs.rmSync(logPath);
+		writeLog([entry(1), entry(2)], true, legacyLogPath);
+
+		expect(await read()).toEqual(["/req-1", "/req-2"]);
+	});
+
+	it("prefers the new log once Traefik writes it", async () => {
+		writeLog([entry(1)], true, legacyLogPath);
+		writeLog([entry(3)]);
+
+		expect(await read()).toEqual(["/req-3"]);
+	});
+
 	it("returns null when the log does not exist", async () => {
-		fs.rmSync(path.join(dir, "access.log"));
+		fs.rmSync(logPath);
+		fs.rmSync(legacyLogPath);
 		expect(await readMonitoringConfig()).toBeNull();
 	});
 });
