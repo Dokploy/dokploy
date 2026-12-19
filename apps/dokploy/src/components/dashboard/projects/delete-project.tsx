@@ -1,4 +1,4 @@
-import { AlertTriangle, TrashIcon } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -37,7 +37,6 @@ export const DeleteProject = ({ projectId, hasServices }: Props) => {
 					className="cursor-pointer gap-3 text-destructive focus:text-destructive"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<TrashIcon className="size-4" />
 					Delete
 				</DropdownMenuItem>
 			</AlertDialogTrigger>

@@ -1,12 +1,9 @@
 import {
-	Ban,
 	Box,
 	Loader2,
 	MoreHorizontal,
-	Play,
 	RefreshCw,
 	ScrollText,
-	X,
 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
@@ -236,21 +233,18 @@ const ContainerRow = ({
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("restart", restartMutation)}
 								>
-									<RefreshCw className="text-muted-foreground" />
 									Restart
 								</DropdownMenuItem>
 								<DropdownMenuItem
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("start", startMutation)}
 								>
-									<Play className="text-muted-foreground" />
 									Start
 								</DropdownMenuItem>
 								<DropdownMenuItem
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("stop", stopMutation)}
 								>
-									<Ban className="text-muted-foreground" />
 									Stop
 								</DropdownMenuItem>
 								<DropdownMenuItem
@@ -258,7 +252,6 @@ const ContainerRow = ({
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("kill", killMutation)}
 								>
-									<X />
 									Kill
 								</DropdownMenuItem>
 							</DropdownMenuContent>

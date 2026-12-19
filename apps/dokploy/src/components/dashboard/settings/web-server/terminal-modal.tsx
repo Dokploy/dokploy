@@ -61,7 +61,7 @@ export const TerminalModal = ({
 				<DialogTrigger asChild>{children}</DialogTrigger>
 			) : (
 				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
+					className="w-full cursor-pointer"
 					onSelect={(e) => {
 						e.preventDefault();
 						setIsOpen(true);

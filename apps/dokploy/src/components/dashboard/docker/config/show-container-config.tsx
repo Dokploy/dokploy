@@ -1,4 +1,3 @@
-import { Eye } from "lucide-react";
 import { CodeEditor } from "~/components/shared/code-editor";
 import {
 	Dialog,
@@ -33,7 +32,6 @@ export const ShowContainerConfig = ({ containerId, serverId }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<Eye className="text-muted-foreground" />
 					View Config
 				</DropdownMenuItem>
 			</DialogTrigger>
