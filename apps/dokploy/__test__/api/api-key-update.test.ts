@@ -1,7 +1,7 @@
 import { updateApiKey } from "@dokploy/server/services/user";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
-import { apiKeyUpdateSchema } from "@/lib/api-keys";
+import { apiKeyUpdateSchema, refillSettings } from "@/lib/api-keys";
 
 const { set, where, returning } = vi.hoisted(() => ({
 	set: vi.fn(),
@@ -59,5 +59,27 @@ describe("API key updates", () => {
 				),
 			),
 		).toEqual({ enabled: false, updatedAt: expect.any(Date) });
+	});
+});
+
+describe("refill settings", () => {
+	it.each([0, null])("clears the interval when the amount is %s", (amount) => {
+		const input = {
+			apiKeyId: "id",
+			name: "Updated",
+			...refillSettings(amount, 60000),
+		};
+		expect(apiKeyUpdateSchema.parse(input)).toEqual({
+			apiKeyId: "id",
+			name: "Updated",
+			refillAmount: null,
+			refillInterval: null,
+		});
+	});
+	it("keeps positive refill settings", () => {
+		expect(refillSettings(10, 60000)).toEqual({
+			refillAmount: 10,
+			refillInterval: 60000,
+		});
 	});
 });

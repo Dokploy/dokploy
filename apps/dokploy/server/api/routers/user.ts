@@ -809,7 +809,6 @@ export const userRouter = createTRPCRouter({
 	}),
 
 	updateApiKey: protectedProcedure
-		.use(requireSensitiveVerification)
 		.input(apiKeyUpdateSchema)
 		.mutation(async ({ input, ctx }) => {
 			const { apiKeyId, ...changes } = input;
@@ -822,29 +821,49 @@ export const userRouter = createTRPCRouter({
 					changes.rateLimitTimeWindow !== undefined)
 			)
 				throw new TRPCError({ code: "FORBIDDEN" });
-			// Owners can always disable a key, even after losing organization access.
+
 			const disableOnly =
 				changes.enabled === false && Object.keys(changes).length === 1;
-			if (!disableOnly) {
-				const existing = await db.query.apikey.findFirst({
-					columns: { metadata: true },
-					where: and(
-						eq(apikey.id, apiKeyId),
-						eq(apikey.referenceId, ctx.user.id),
-					),
+
+			const existing = await db.query.apikey.findFirst({
+				columns: { metadata: true },
+				where: and(
+					eq(apikey.id, apiKeyId),
+					eq(apikey.referenceId, ctx.user.id),
+				),
+			});
+			if (!existing) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "API key not found",
 				});
-				if (!existing) {
-					throw new TRPCError({
-						code: "NOT_FOUND",
-						message: "API key not found",
-					});
-				}
-				const organizationId = JSON.parse(
-					existing.metadata || "{}",
-				)?.organizationId;
-				if (typeof organizationId !== "string" || !organizationId) {
-					throw new TRPCError({ code: "FORBIDDEN" });
-				}
+			}
+			const organizationId = JSON.parse(
+				existing.metadata || "{}",
+			)?.organizationId;
+			if (typeof organizationId !== "string" || !organizationId) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			const allowed = await isSensitiveActionAllowed({
+				sessionId: ctx.session.id,
+				isApiKeyRequest: false,
+				organizationId,
+			});
+			if (!allowed)
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: SENSITIVE_VERIFICATION_REQUIRED,
+				});
+			const membership = await db.query.member.findFirst({
+				columns: { role: true },
+				where: and(
+					eq(member.userId, ctx.user.id),
+					eq(member.organizationId, organizationId),
+				),
+			});
+			// Former members can revoke access but cannot extend or restore it.
+			if (!disableOnly) {
+				if (!membership) throw new TRPCError({ code: "FORBIDDEN" });
 				await assertSignInRequirementForOrganization(ctx, organizationId);
 				await checkPermission(
 					{ user: ctx.user, session: { activeOrganizationId: organizationId } },
@@ -857,12 +876,19 @@ export const userRouter = createTRPCRouter({
 					code: "NOT_FOUND",
 					message: "API key not found",
 				});
-			await audit(ctx, {
-				action: "update",
-				resourceType: "user",
-				resourceId: key.id,
-				resourceName: key.name || undefined,
-			});
+			await audit(
+				{
+					...ctx,
+					session: { activeOrganizationId: organizationId },
+					user: { ...ctx.user, role: membership?.role ?? "non-member" },
+				},
+				{
+					action: "update",
+					resourceType: "user",
+					resourceId: key.id,
+					resourceName: key.name || undefined,
+				},
+			);
 		}),
 
 	deleteApiKey: protectedProcedure

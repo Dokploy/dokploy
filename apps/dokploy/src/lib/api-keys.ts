@@ -43,3 +43,11 @@ export const apiKeyUpdateSchema = z
 			Object.values(changes).some((value) => value !== undefined),
 		"No changes provided",
 	);
+
+export const refillSettings = (
+	amount: number | null | undefined,
+	interval: number | null | undefined,
+) => ({
+	refillAmount: amount || null,
+	refillInterval: amount ? interval : null,
+});

@@ -32,7 +32,11 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
-import { API_KEY_NAME_MAX_LENGTH, apiKeyNameSchema } from "~/lib/api-keys";
+import {
+	API_KEY_NAME_MAX_LENGTH,
+	apiKeyNameSchema,
+	refillSettings,
+} from "~/lib/api-keys";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 
@@ -180,10 +184,8 @@ export const AddApiKey = ({ apiKey }: { apiKey?: ApiKey }) => {
 					rateLimitTimeWindow: values.rateLimitTimeWindow ?? 60000,
 				}),
 				...(dirty.remaining && { remaining: values.remaining }),
-				...(dirty.refillAmount && {
-					refillAmount: values.refillAmount,
-					refillInterval: values.refillAmount ? values.refillInterval : null,
-				}),
+				...(dirty.refillAmount &&
+					refillSettings(values.refillAmount, values.refillInterval)),
 				...(dirty.refillInterval &&
 					values.refillAmount && { refillInterval: values.refillInterval }),
 			});
