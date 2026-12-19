@@ -1,112 +1,28 @@
-import { type ComponentType, lazy } from "react";
+import type { ComponentType } from "react";
+import { ShowAuditLogs } from "~/components/proprietary/audit-logs/show-audit-logs";
+import { AiForm } from "./ai-form";
+import { ShowBilling } from "./billing/show-billing";
+import { ShowBillingInvoices } from "./billing/show-billing-invoices";
+import { ShowCloudServers } from "./billing/show-cloud-servers";
+import { ShowCertificates } from "./certificates/show-certificates";
+import { ShowRegistry } from "./cluster/registry/show-registry";
+import { ShowDestinations } from "./destination/show-destinations";
+import { ShowDnsProviders } from "./dns/show-dns-providers";
+import { ShowGitProviders } from "./git/show-git-providers";
+import { ShowNotifications } from "./notifications/show-notifications";
 import { SETTINGS_SECTION_META } from "./section-meta";
-
-// Sections load on demand: importing all of them made every settings page pull in ~80 extra modules.
-const AiForm = lazy(() =>
-	import("./ai-form").then((m) => ({ default: m.AiForm })),
-);
-const ShowBilling = lazy(() =>
-	import("./billing/show-billing").then((m) => ({ default: m.ShowBilling })),
-);
-const ShowBillingInvoices = lazy(() =>
-	import("./billing/show-billing-invoices").then((m) => ({
-		default: m.ShowBillingInvoices,
-	})),
-);
-const ShowCloudServers = lazy(() =>
-	import("./billing/show-cloud-servers").then((m) => ({
-		default: m.ShowCloudServers,
-	})),
-);
-const ShowCertificates = lazy(() =>
-	import("./certificates/show-certificates").then((m) => ({
-		default: m.ShowCertificates,
-	})),
-);
-const ShowRegistry = lazy(() =>
-	import("./cluster/registry/show-registry").then((m) => ({
-		default: m.ShowRegistry,
-	})),
-);
-const ShowDestinations = lazy(() =>
-	import("./destination/show-destinations").then((m) => ({
-		default: m.ShowDestinations,
-	})),
-);
-const ShowDnsProviders = lazy(() =>
-	import("./dns/show-dns-providers").then((m) => ({
-		default: m.ShowDnsProviders,
-	})),
-);
-const ShowGitProviders = lazy(() =>
-	import("./git/show-git-providers").then((m) => ({
-		default: m.ShowGitProviders,
-	})),
-);
-const ShowNotifications = lazy(() =>
-	import("./notifications/show-notifications").then((m) => ({
-		default: m.ShowNotifications,
-	})),
-);
-const ShowSshKeys = lazy(() =>
-	import("./ssh-keys/show-ssh-keys").then((m) => ({
-		default: m.ShowDestinations,
-	})),
-);
-const TagManager = lazy(() =>
-	import("./tags/tag-manager").then((m) => ({ default: m.TagManager })),
-);
-const ShowVaultProviders = lazy(() =>
-	import("./vault/show-vault-providers").then((m) => ({
-		default: m.ShowVaultProviders,
-	})),
-);
-const ShowAuditLogs = lazy(() =>
-	import("~/components/proprietary/audit-logs/show-audit-logs").then((m) => ({
-		default: m.ShowAuditLogs,
-	})),
-);
-const BuildsSection = lazy(() =>
-	import("./sections/builds-section").then((m) => ({
-		default: m.BuildsSection,
-	})),
-);
-const LicenseSection = lazy(() =>
-	import("./sections/license-section").then((m) => ({
-		default: m.LicenseSection,
-	})),
-);
-const LogsAndMetricsSection = lazy(() =>
-	import("./sections/logs-and-metrics-section").then((m) => ({
-		default: m.LogsAndMetricsSection,
-	})),
-);
-const ProfileSection = lazy(() =>
-	import("./sections/profile-section").then((m) => ({
-		default: m.ProfileSection,
-	})),
-);
-const SessionsSection = lazy(() =>
-	import("./sections/sessions-section").then((m) => ({
-		default: m.SessionsSection,
-	})),
-);
-const SsoSection = lazy(() =>
-	import("./sections/sso-section").then((m) => ({ default: m.SsoSection })),
-);
-const UsersSection = lazy(() =>
-	import("./sections/users-section").then((m) => ({ default: m.UsersSection })),
-);
-const WebServerSection = lazy(() =>
-	import("./sections/web-server-section").then((m) => ({
-		default: m.WebServerSection,
-	})),
-);
-const WhitelabelingSection = lazy(() =>
-	import("./sections/whitelabeling-section").then((m) => ({
-		default: m.WhitelabelingSection,
-	})),
-);
+import { BuildsSection } from "./sections/builds-section";
+import { LicenseSection } from "./sections/license-section";
+import { LogsAndMetricsSection } from "./sections/logs-and-metrics-section";
+import { ProfileSection } from "./sections/profile-section";
+import { SessionsSection } from "./sections/sessions-section";
+import { SsoSection } from "./sections/sso-section";
+import { UsersSection } from "./sections/users-section";
+import { WebServerSection } from "./sections/web-server-section";
+import { WhitelabelingSection } from "./sections/whitelabeling-section";
+import { ShowDestinations as ShowSshKeys } from "./ssh-keys/show-ssh-keys";
+import { TagManager } from "./tags/tag-manager";
+import { ShowVaultProviders } from "./vault/show-vault-providers";
 
 export { SETTINGS_GROUPS } from "./section-meta";
 
