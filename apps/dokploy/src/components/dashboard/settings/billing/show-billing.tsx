@@ -1,5 +1,5 @@
 import { loadStripe } from "@stripe/stripe-js";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import clsx from "clsx";
 import {
 	AlertTriangle,
@@ -743,6 +743,14 @@ export const ShowBilling = () => {
 					>
 						Ask us on Discord
 					</a>
+					{" · "}Don't have a server?{" "}
+					<Link
+						to="/settings/$section"
+						params={{ section: "cloud-servers" }}
+						className="text-foreground underline-offset-2 hover:underline"
+					>
+						Get one in Cloud Servers →
+					</Link>
 				</p>
 				{isPending ? (
 					<span className="text-base text-muted-foreground flex flex-row gap-3 items-center justify-center min-h-[10vh]">
