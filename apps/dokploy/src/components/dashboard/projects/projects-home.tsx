@@ -103,6 +103,15 @@ export const ProjectsHome = () => {
 						navigate({ search: { q: value || undefined }, replace: true });
 					}}
 					filter={filter}
+					counts={{
+						all: rows.length,
+						deploying: rows.filter(({ services }) =>
+							services.some((s) => s.status === "running"),
+						).length,
+						failing: rows.filter(({ services }) =>
+							services.some((s) => s.status === "error"),
+						).length,
+					}}
 					onFilterChange={(value) => {
 						setPage(0);
 						setFilter(value);

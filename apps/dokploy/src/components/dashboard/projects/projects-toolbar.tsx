@@ -2,11 +2,12 @@ import { LayoutGrid, List, Search } from "lucide-react";
 import { TagFilter } from "~/components/shared/tag-filter";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { StatusDot } from "./status-dot";
 
 const FILTERS = [
-	{ id: "all", label: "All" },
-	{ id: "deploying", label: "Deploying" },
-	{ id: "failing", label: "Failing" },
+	{ id: "all", label: "All", status: undefined },
+	{ id: "deploying", label: "Deploying", status: "running" },
+	{ id: "failing", label: "Failing", status: "error" },
 ] as const;
 
 export type Filter = (typeof FILTERS)[number]["id"];
@@ -16,23 +17,19 @@ interface Props {
 	onQueryChange: (query: string) => void;
 	filter: Filter;
 	onFilterChange: (filter: Filter) => void;
+	counts: Record<Filter, number>;
 	tagIds: string[];
 	onTagIdsChange: (tagIds: string[]) => void;
 	view: "grid" | "list";
 	onViewChange: (view: "grid" | "list") => void;
 }
 
-const CHIP =
-	"h-9 border px-3 font-sans text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
-const CHIP_OFF =
-	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
-
 export const ProjectsToolbar = ({
 	query,
 	onQueryChange,
 	filter,
 	onFilterChange,
+	counts,
 	tagIds,
 	onTagIdsChange,
 	view,
@@ -54,16 +51,32 @@ export const ProjectsToolbar = ({
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
-			<div className="flex flex-wrap gap-1.5">
+			<div className="flex h-10 divide-x divide-input overflow-hidden rounded-lg border border-input">
 				{FILTERS.map((f) => (
 					<button
 						key={f.id}
 						type="button"
 						aria-pressed={filter === f.id}
 						onClick={() => onFilterChange(f.id)}
-						className={cn(CHIP, filter === f.id ? CHIP_ON : CHIP_OFF)}
+						className={cn(
+							"inline-flex items-center gap-2 px-3.5 text-[13px] transition-colors max-sm:px-3",
+							filter === f.id
+								? "bg-foreground/10 text-foreground"
+								: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+						)}
 					>
+						{f.status && counts[f.id] > 0 && <StatusDot status={f.status} />}
 						{f.label}
+						<span
+							className={cn(
+								"text-xs tabular-nums max-sm:hidden",
+								filter === f.id
+									? "text-muted-foreground"
+									: "text-muted-foreground/60",
+							)}
+						>
+							{counts[f.id]}
+						</span>
 					</button>
 				))}
 			</div>
@@ -113,7 +126,7 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		aria-pressed={active}
 		onClick={onClick}
 		className={cn(
-			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
+			"inline-flex h-[38px] w-10 items-center justify-center transition-colors",
 			active
 				? "bg-foreground/10 text-foreground"
 				: "text-muted-foreground hover:text-foreground",
