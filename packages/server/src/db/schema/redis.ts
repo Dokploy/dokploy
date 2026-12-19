@@ -42,6 +42,7 @@ import {
 	encryptedText,
 	generateAppName,
 	optionalShmSizeSchema,
+	secretText,
 } from "./utils";
 
 export const redis = pgTable("redis", {
@@ -55,7 +56,7 @@ export const redis = pgTable("redis", {
 		.$defaultFn(() => generateAppName("redis"))
 		.unique(),
 	description: text("description"),
-	databasePassword: text("password").notNull(),
+	databasePassword: secretText("password").notNull(),
 	dockerImage: text("dockerImage").notNull(),
 	command: text("command"),
 	args: text("args").array(),

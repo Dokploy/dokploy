@@ -18,6 +18,10 @@ vi.mock("@/server/db/schema", () => ({
 	applications: {
 		refreshToken: "application.refreshToken",
 	},
+	lookupTextMatches: vi.fn((field: string, value: unknown) => ({
+		field,
+		value,
+	})),
 }));
 
 vi.mock("@dokploy/server/db", () => ({

@@ -19,6 +19,7 @@ import { backups } from "./backups";
 import { projects } from "./project";
 import { schedules } from "./schedule";
 import { ssoProvider } from "./sso";
+import { secretText } from "./utils";
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
  * database instance for multiple projects.
@@ -62,7 +63,7 @@ export const user = pgTable("user", {
 	enableEnterpriseFeatures: boolean("enableEnterpriseFeatures")
 		.notNull()
 		.default(false),
-	licenseKey: text("licenseKey"),
+	licenseKey: secretText("licenseKey"),
 	isValidEnterpriseLicense: boolean("isValidEnterpriseLicense")
 		.notNull()
 		.default(false),

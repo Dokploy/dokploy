@@ -4,6 +4,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { gitProvider } from "./git-provider";
+import { secretText } from "./utils";
 
 export const gitea = pgTable("gitea", {
 	giteaId: text("giteaId")
@@ -14,12 +15,12 @@ export const gitea = pgTable("gitea", {
 	giteaInternalUrl: text("giteaInternalUrl"),
 	redirectUri: text("redirect_uri"),
 	clientId: text("client_id"),
-	clientSecret: text("client_secret"),
+	clientSecret: secretText("client_secret"),
 	gitProviderId: text("gitProviderId")
 		.notNull()
 		.references(() => gitProvider.gitProviderId, { onDelete: "cascade" }),
-	accessToken: text("access_token"),
-	refreshToken: text("refresh_token"),
+	accessToken: secretText("access_token"),
+	refreshToken: secretText("refresh_token"),
 	expiresAt: integer("expires_at"),
 	scopes: text("scopes").default("repo,repo:status,read:user,read:org"),
 	lastAuthenticatedAt: integer("last_authenticated_at"),

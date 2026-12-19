@@ -64,6 +64,8 @@ import {
 	generateAppName,
 	isSafeBuildPath,
 	optionalShmSizeSchema,
+	secretLookupText,
+	secretText,
 } from "./utils";
 
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
@@ -141,7 +143,7 @@ export const applications = pgTable("application", {
 	command: text("command"),
 	args: text("args").array(),
 	icon: text("icon"),
-	refreshToken: text("refreshToken").$defaultFn(() => nanoid()),
+	refreshToken: secretLookupText("refreshToken").$defaultFn(() => nanoid()),
 	sourceType: sourceType("sourceType").notNull().default("github"),
 	cleanCache: boolean("cleanCache").default(false),
 	// Github
@@ -176,11 +178,11 @@ export const applications = pgTable("application", {
 	azureDevopsBuildPath: text("azureDevopsBuildPath").default("/"),
 	// Docker
 	username: text("username"),
-	password: text("password"),
+	password: secretText("password"),
 	dockerImage: text("dockerImage"),
 	registryUrl: text("registryUrl"),
 	// Git
-	customGitUrl: text("customGitUrl"),
+	customGitUrl: secretText("customGitUrl"),
 	customGitBranch: text("customGitBranch"),
 	customGitBuildPath: text("customGitBuildPath"),
 	customGitSSHKeyId: text("customGitSSHKeyId").references(

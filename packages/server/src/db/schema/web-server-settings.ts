@@ -18,6 +18,7 @@ import {
 	defaultAgentConfig,
 } from "./shared";
 import { user } from "./user";
+import { secretJson, secretText } from "./utils";
 
 export const webServerSettings = pgTable("webServerSettings", {
 	id: text("id")
@@ -30,7 +31,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 	https: boolean("https").notNull().default(false),
 	host: text("host"),
 	letsEncryptEmail: text("letsEncryptEmail"),
-	sshPrivateKey: text("sshPrivateKey"),
+	sshPrivateKey: secretText("sshPrivateKey"),
 	enableDockerCleanup: boolean("enableDockerCleanup").notNull().default(true),
 	logCleanupCron: text("logCleanupCron").default("0 0 * * *"),
 	telemetryProviderIds: text("telemetryProviderIds")
@@ -41,10 +42,11 @@ export const webServerSettings = pgTable("webServerSettings", {
 		() => organization.id,
 		{ onDelete: "set null" },
 	),
-	agentConfig: jsonb("agentConfig")
-		.$type<AgentConfig>()
+	agentConfig: secretJson<AgentConfig>()("agentConfig")
 		.notNull()
-		.default(defaultAgentConfig),
+		.default(defaultAgentConfig)
+		// $defaultFn goes through the encoder; the SQL default alone stores plaintext.
+		.$defaultFn(() => defaultAgentConfig),
 	// Whitelabeling Configuration (Enterprise / Proprietary)
 	whitelabelingConfig: jsonb("whitelabelingConfig")
 		.$type<{

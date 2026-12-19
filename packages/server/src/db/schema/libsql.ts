@@ -43,6 +43,7 @@ import {
 	DATABASE_PASSWORD_REGEX,
 	encryptedText,
 	generateAppName,
+	secretText,
 } from "./utils";
 
 export const libsql = pgTable("libsql", {
@@ -57,7 +58,7 @@ export const libsql = pgTable("libsql", {
 		.unique(),
 	description: text("description"),
 	databaseUser: text("databaseUser").notNull(),
-	databasePassword: text("databasePassword").notNull(),
+	databasePassword: secretText("databasePassword").notNull(),
 	sqldNode: sqldNode("sqldNode").notNull().default("primary"),
 	sqldPrimaryUrl: text("sqldPrimaryUrl"),
 	enableNamespaces: boolean("enableNamespaces").notNull().default(false),

@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
 import { applications } from "./application";
+import { secretText } from "./utils";
 /**
  * This is an example of how to use the multi-project schema feature of Drizzle ORM. Use the same
  * database instance for multiple projects.
@@ -21,7 +22,7 @@ export const registry = pgTable("registry", {
 	registryName: text("registryName").notNull(),
 	imagePrefix: text("imagePrefix"),
 	username: text("username").notNull(),
-	password: text("password").notNull(),
+	password: secretText("password").notNull(),
 	registryUrl: text("registryUrl").notNull().default(""),
 	createdAt: text("createdAt")
 		.notNull()
