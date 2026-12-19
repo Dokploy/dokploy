@@ -11,6 +11,7 @@ import {
 import { db } from "@dokploy/server/db";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Destination } from "@dokploy/server/services/destination";
+import { resolvePermissions } from "@dokploy/server/services/permission";
 import {
 	getS3Credentials,
 	getS3CredentialsOptions,
@@ -20,6 +21,7 @@ import { desc, eq } from "drizzle-orm";
 import { quote } from "shell-quote";
 import {
 	createTRPCRouter,
+	protectedProcedure,
 	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
@@ -48,6 +50,20 @@ const withReadableKey = (destination: Destination) =>
 	destination.encryptionKey && isEncrypted(destination.encryptionKey)
 		? { ...destination, encryptionKey: "" }
 		: destination;
+
+const BACKUP_ACTIONS_USING_DESTINATIONS = [
+	"read",
+	"create",
+	"update",
+	"restore",
+] as const;
+
+const canUseBackupDestinations = (
+	permissions: Awaited<ReturnType<typeof resolvePermissions>>,
+) =>
+	BACKUP_ACTIONS_USING_DESTINATIONS.some(
+		(action) => permissions.backup[action] || permissions.volumeBackup[action],
+	);
 
 const assertEnvAuthAllowed = (
 	accessKey: string,
@@ -198,12 +214,30 @@ export const destinationRouter = createTRPCRouter({
 			}
 			return withReadableKey(destination);
 		}),
-	all: withPermission("destination", "read").query(async ({ ctx }) => {
+	all: protectedProcedure.query(async ({ ctx }) => {
+		const permissions = await resolvePermissions(ctx);
+		const canManage = permissions.destination.read;
+		if (!canManage && !canUseBackupDestinations(permissions)) {
+			throw new TRPCError({
+				code: "UNAUTHORIZED",
+				message: "You don't have access to destinations",
+			});
+		}
 		const result = await db.query.destinations.findMany({
 			where: eq(destinations.organizationId, ctx.session.activeOrganizationId),
 			orderBy: [desc(destinations.createdAt)],
 		});
-		return result.map(withReadableKey);
+		return result.map((destination) => {
+			if (canManage) return withReadableKey(destination);
+			// Keep backup-only callers independent of new destination fields.
+			return {
+				destinationId: destination.destinationId,
+				name: destination.name,
+				createdAt: destination.createdAt,
+				encryptionEnabled: destination.encryptionEnabled,
+				encryptionKey: "",
+			};
+		});
 	}),
 	remove: withPermission("destination", "delete")
 		.use(requireSensitiveVerification)

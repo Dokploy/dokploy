@@ -13,6 +13,9 @@ vi.mock("@dokploy/server/services/sensitive-action", () => ({
 }));
 vi.mock("@dokploy/server/services/permission", () => ({
 	checkPermission: vi.fn(async () => undefined),
+	resolvePermissions: vi.fn(async () => ({
+		destination: { read: true },
+	})),
 }));
 vi.mock("@dokploy/server/lib/auth", () => ({ validateRequest: vi.fn() }));
 vi.mock("@dokploy/server/db", () => ({
