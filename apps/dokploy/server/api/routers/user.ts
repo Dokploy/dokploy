@@ -822,6 +822,35 @@ export const userRouter = createTRPCRouter({
 					changes.rateLimitTimeWindow !== undefined)
 			)
 				throw new TRPCError({ code: "FORBIDDEN" });
+			// Owners can always disable a key, even after losing organization access.
+			const disableOnly =
+				changes.enabled === false && Object.keys(changes).length === 1;
+			if (!disableOnly) {
+				const existing = await db.query.apikey.findFirst({
+					columns: { metadata: true },
+					where: and(
+						eq(apikey.id, apiKeyId),
+						eq(apikey.referenceId, ctx.user.id),
+					),
+				});
+				if (!existing) {
+					throw new TRPCError({
+						code: "NOT_FOUND",
+						message: "API key not found",
+					});
+				}
+				const organizationId = JSON.parse(
+					existing.metadata || "{}",
+				)?.organizationId;
+				if (typeof organizationId !== "string" || !organizationId) {
+					throw new TRPCError({ code: "FORBIDDEN" });
+				}
+				await assertSignInRequirementForOrganization(ctx, organizationId);
+				await checkPermission(
+					{ user: ctx.user, session: { activeOrganizationId: organizationId } },
+					{ api: ["read"] },
+				);
+			}
 			const key = await updateApiKey(ctx.user.id, apiKeyId, changes);
 			if (!key)
 				throw new TRPCError({
