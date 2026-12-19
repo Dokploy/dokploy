@@ -44,7 +44,8 @@ const PATHS: Record<string, string[]> = {
 	],
 };
 
-export const hasAiProviderIcon = (name: string) => name in PATHS;
+// An own-property check: a custom preset can be named "constructor" or "toString".
+export const hasAiProviderIcon = (name: string) => Object.hasOwn(PATHS, name);
 
 export const AiProviderIcon = ({ name, className }: Props) => (
 	<svg
