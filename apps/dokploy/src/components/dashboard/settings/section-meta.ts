@@ -32,7 +32,7 @@ export const SETTINGS_GROUPS = [
 	"Integrations",
 	"Security",
 	"Platform",
-	"Plan",
+	"Billing",
 	"Enterprise",
 ] as const;
 
@@ -200,16 +200,17 @@ export const SETTINGS_SECTION_META: {
 	},
 	{
 		key: "billing",
-		label: "Billing",
-		group: "Plan",
+		label: "Dokploy Connect",
+		group: "Billing",
 		icon: CreditCard,
-		description: "Your plan, server count and payment method.",
+		description:
+			"Your Connect plan, the servers you connect and your payment method.",
 		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
 	},
 	{
 		key: "cloud-servers",
 		label: "Cloud Servers",
-		group: "Plan",
+		group: "Billing",
 		icon: Cloud,
 		description: "Servers provisioned and billed by Dokploy Cloud.",
 		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
@@ -217,7 +218,7 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "invoices",
 		label: "Invoices",
-		group: "Plan",
+		group: "Billing",
 		icon: Receipt,
 		description: "Every invoice for this organization, ready to download.",
 		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,

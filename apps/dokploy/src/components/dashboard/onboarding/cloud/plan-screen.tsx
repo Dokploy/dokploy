@@ -117,7 +117,9 @@ export const PlanScreen = () => {
 	const isOwner = status?.isOwner === true;
 
 	const [preselected] = useState(readPricingSelection);
-	const [choice, setChoice] = useState<Choice>(preselected?.choice ?? "cloud");
+	const [choice, setChoice] = useState<Choice>(
+		preselected?.choice ?? "connect",
+	);
 	const [isAnnual, setIsAnnual] = useState(
 		preselected?.choice === "connect" && preselected.isAnnual,
 	);
@@ -277,25 +279,6 @@ export const PlanScreen = () => {
 
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
 				<Tile
-					selected={choice === "cloud"}
-					disabled={!isOwner}
-					onSelect={() => setChoice("cloud")}
-				>
-					<span className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-						Dokploy Cloud
-						<span className="rounded-md border border-green-600/30 dark:border-green-500/30 bg-green-600/10 dark:bg-green-500/10 px-1.5 py-0.5 text-[11px] font-medium text-green-600 dark:text-green-500">
-							Recommended
-						</span>
-					</span>
-					<span className="text-xs text-muted-foreground">
-						{isOwner
-							? cheapestCents !== null
-								? `Server included · from ${formatCents(cheapestCents)}/mo`
-								: "Server included"
-							: "Owner only"}
-					</span>
-				</Tile>
-				<Tile
 					selected={choice === "connect"}
 					onSelect={() => setChoice("connect")}
 				>
@@ -304,6 +287,22 @@ export const PlanScreen = () => {
 					</span>
 					<span className="text-xs text-muted-foreground">
 						Your server · from ${calculatePriceHobby(1, false).toFixed(2)}/mo
+					</span>
+				</Tile>
+				<Tile
+					selected={choice === "cloud"}
+					disabled={!isOwner}
+					onSelect={() => setChoice("cloud")}
+				>
+					<span className="text-sm font-medium text-foreground">
+						Dokploy Cloud
+					</span>
+					<span className="text-xs text-muted-foreground">
+						{isOwner
+							? cheapestCents !== null
+								? `Server included · from ${formatCents(cheapestCents)}/mo`
+								: "Server included"
+							: "Owner only"}
 					</span>
 				</Tile>
 			</div>
