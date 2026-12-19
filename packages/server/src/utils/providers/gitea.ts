@@ -180,9 +180,11 @@ export const cloneGiteaRepository = async ({
 		giteaOwner!,
 		giteaRepository!,
 	);
-	const authorization = `Authorization: Basic ${Buffer.from(`oauth2:${giteaProvider.accessToken ?? ""}`).toString("base64")}`;
+	const username = "oauth2";
+	const password = giteaProvider.accessToken ?? "";
 	const cloneConfig = getGitCloneAuthConfig({
-		authorization,
+		username,
+		password,
 		authUrls: [giteaProvider.giteaUrl, giteaProvider.giteaInternalUrl],
 		cloneBaseUrl: giteaBaseUrl,
 		enableSubmodules,

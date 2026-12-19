@@ -183,9 +183,11 @@ export const cloneGitlabRepository = async ({
 		? new URL(gitlabBaseUrl).protocol
 		: "http:";
 	const cloneUrl = `${cloneProtocol}//${repoClone}`;
-	const authorization = `Authorization: Basic ${Buffer.from(`oauth2:${gitlab?.accessToken ?? ""}`).toString("base64")}`;
+	const username = "oauth2";
+	const password = gitlab?.accessToken ?? "";
 	const cloneConfig = getGitCloneAuthConfig({
-		authorization,
+		username,
+		password,
 		authUrls: [gitlab?.gitlabUrl, gitlab?.gitlabInternalUrl],
 		cloneBaseUrl: gitlabBaseUrl,
 		enableSubmodules,

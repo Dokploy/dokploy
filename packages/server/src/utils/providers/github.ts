@@ -231,9 +231,11 @@ export const cloneGithubRepository = async ({
 	const token = await getGithubToken(octokit);
 	const cloneBase = new URL(normalizeGithubUrl(githubProvider.githubUrl));
 	const repoclone = `${cloneBase.host}/${owner}/${repository}.git`;
-	const authorization = `Authorization: Basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`;
+	const username = "oauth2";
+	const password = token;
 	const cloneConfig = getGitCloneAuthConfig({
-		authorization,
+		username,
+		password,
 		cloneBaseUrl: cloneBase.origin,
 		enableSubmodules,
 		sshHosts: [cloneBase.hostname],

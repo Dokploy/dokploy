@@ -1,6 +1,7 @@
 import { cloneBitbucketRepository } from "@dokploy/server/utils/providers/bitbucket";
 import { cloneGiteaRepository } from "@dokploy/server/utils/providers/gitea";
 import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
+import { parse } from "shell-quote";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -54,6 +55,15 @@ beforeEach(() => {
 	});
 });
 
+const expectCredentials = (command: string, origin: string, username: string, token: string) => {
+	const tokens = parse(command).filter((value): value is string => typeof value === "string");
+	const helper = tokens.find((value) => value.startsWith(`credential.${origin}.helper=!`));
+	expect(helper).toContain(username);
+	expect(helper).toContain(token);
+	expect(tokens).toContain(`credential.${origin}.helper=`);
+	expect(command).not.toContain("extraheader");
+};
+
 describe("OAuth Git provider submodule authentication", () => {
 	it("authenticates Bitbucket SSH submodules with the provider token", async () => {
 		const command = await cloneBitbucketRepository({
@@ -66,13 +76,11 @@ describe("OAuth Git provider submodule authentication", () => {
 			serverId: null,
 			outputPathOverride: "/tmp/bitbucket-app",
 		});
-		const authorization = Buffer.from(
-			"x-bitbucket-api-token-auth:bitbucket-token",
-		).toString("base64");
 
 		expect(command).toContain(
-			`http.https://bitbucket.org/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://bitbucket.org.helper=",
 		);
+		expectCredentials(command, "https://bitbucket.org", "x-bitbucket-api-token-auth", "bitbucket-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://bitbucket.org/.insteadOf=git@bitbucket.org:",
@@ -95,13 +103,11 @@ describe("OAuth Git provider submodule authentication", () => {
 			serverId: null,
 			outputPathOverride: "/tmp/bitbucket-app",
 		});
-		const authorization = Buffer.from("bitbucket-user:app-password").toString(
-			"base64",
-		);
 
 		expect(command).toContain(
-			`http.https://bitbucket.org/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://bitbucket.org.helper=",
 		);
+		expectCredentials(command, "https://bitbucket.org", "bitbucket-user", "app-password");
 		expect(command).not.toContain("app-password@");
 	});
 
@@ -118,14 +124,15 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/gitlab-app",
 		};
 		const command = await cloneGitlabRepository(input);
-		const authorization = Buffer.from("oauth2:gitlab-token").toString("base64");
 
 		expect(command).toContain(
-			`http.https://gitlab.internal/gitlab/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitlab.internal.helper=",
 		);
+		expectCredentials(command, "https://gitlab.internal", "oauth2", "gitlab-token");
 		expect(command).toContain(
-			`http.https://gitlab.example.com/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitlab.example.com.helper=",
 		);
+		expectCredentials(command, "https://gitlab.example.com", "oauth2", "gitlab-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://gitlab.internal/gitlab/.insteadOf=git@gitlab.example.com:",
@@ -153,10 +160,9 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/gitlab-app",
 		});
 		const cloneCommand = command.replace(/\\/g, "");
-		const authorization = Buffer.from("oauth2:gitlab-token").toString("base64");
 
 		expect(cloneCommand).toContain(
-			`http.https://gitlab.internal/gitlab/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitlab.internal.helper=",
 		);
 		expect(cloneCommand).toContain(
 			"clone --branch main --depth 1 https://gitlab.internal/gitlab/team/private-repository.git",
@@ -176,14 +182,15 @@ describe("OAuth Git provider submodule authentication", () => {
 			serverId: null,
 			outputPathOverride: "/tmp/gitea-app",
 		});
-		const authorization = Buffer.from("oauth2:gitea-token").toString("base64");
 
 		expect(command).toContain(
-			`http.https://gitea.internal/gitea/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitea.internal.helper=",
 		);
+		expectCredentials(command, "https://gitea.internal", "oauth2", "gitea-token");
 		expect(command).toContain(
-			`http.https://gitea.example.com/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitea.example.com.helper=",
 		);
+		expectCredentials(command, "https://gitea.example.com", "oauth2", "gitea-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://gitea.internal/gitea/.insteadOf=git@gitea.example.com:",
@@ -211,10 +218,9 @@ describe("OAuth Git provider submodule authentication", () => {
 			serverId: null,
 			outputPathOverride: "/tmp/gitea-app",
 		});
-		const authorization = Buffer.from("oauth2:gitea-token").toString("base64");
 
 		expect(command).toContain(
-			`http.https://gitea.internal/gitea/.extraheader=Authorization: Basic ${authorization}`,
+			"credential.https://gitea.internal.helper=",
 		);
 	});
 });

@@ -51,6 +51,8 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.0: '>=7.1.0 <8.0.0'
   ws@>=8.0.0 <8.23.0: '>=8.23.0 <9.0.0'
   mongodb: '>=7.8.0 <8.0.0'
+  semver@>=6.0.0 <6.3.2: '>=6.3.2 <7.0.0'
+  semver@>=7.0.0 <7.8.6: '>=7.8.6 <8.0.0'
 
 importers:
 
@@ -234,9 +236,6 @@ importers:
       nanoid:
         specifier: 3.3.18
         version: 3.3.18
-      node-os-utils:
-        specifier: 2.0.1
-        version: 2.0.1
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -271,8 +270,8 @@ importers:
         specifier: ^6.0.2
         version: 6.9.2(@react-email/render@2.1.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))
       semver:
-        specifier: 7.7.3
-        version: 7.7.3
+        specifier: 7.8.6
+        version: 7.8.6
       shell-quote:
         specifier: ^1.11.0
         version: 1.12.0
@@ -782,9 +781,6 @@ importers:
       nanoid:
         specifier: 3.3.18
         version: 3.3.18
-      node-os-utils:
-        specifier: 2.0.1
-        version: 2.0.1
       node-pty:
         specifier: 1.1.0
         version: 1.1.0
@@ -825,8 +821,8 @@ importers:
         specifier: ^6.0.2
         version: 6.9.2(@react-email/render@2.1.1(react-dom@19.2.7(react@19.2.7))(react@19.2.7))
       semver:
-        specifier: 7.7.3
-        version: 7.7.3
+        specifier: 7.8.6
+        version: 7.8.6
       shell-quote:
         specifier: ^1.11.0
         version: 1.12.0
@@ -7644,10 +7640,6 @@ packages:
   node-mock-http@1.0.4:
     resolution: {integrity: sha512-8DY+kFsDkNXy1sJglUfuODx1/opAGJGyrTuFqEoN90oRc2Vk0ZbD4K2qmKXBBEhZQzdKHIVfEJpDU8Ak2NJEvQ==}
 
-  node-os-utils@2.0.1:
-    resolution: {integrity: sha512-rH2N3qHZETLhdgTGhMMCE8zU3gsWO4we1MFtrSiAI7tYWrnJRc6dk2PseV4co3Lb0v/MbRONLQI2biHQYbpTpg==}
-    engines: {node: '>=18.0.0'}
-
   node-pty@1.1.0:
     resolution: {integrity: sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==}
 
@@ -8547,17 +8539,12 @@ packages:
   selderee@0.11.0:
     resolution: {integrity: sha512-5TF+l7p4+OsnP8BCCvSyZiSPc4x4//p5uPwK8TCnVPJYRmU2aYKMpOXvw8zM5a5JvuuCGN1jmsMwuU2W02ukfA==}
 
-  semver@6.3.1:
-    resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
+  semver@6.3.2:
+    resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
     hasBin: true
 
-  semver@7.7.3:
-    resolution: {integrity: sha512-SdsKMrI9TdgjdweUSR9MweHA4EJ8YxHn8DFaDisvhVlUOe4BF1tLD7GAj0lIqWVl+dPb/rExr0Btby5loQm20Q==}
-    engines: {node: '>=10'}
-    hasBin: true
-
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
+  semver@7.8.6:
+    resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -10042,7 +10029,7 @@ snapshots:
       debug: 4.4.3
       gensync: 1.0.0-beta.2
       json5: 2.2.3
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -10064,7 +10051,7 @@ snapshots:
       '@babel/helper-validator-option': 7.29.7
       browserslist: 4.29.5
       lru-cache: 5.1.1
-      semver: 6.3.1
+      semver: 6.3.2
 
   '@babel/helper-create-class-features-plugin@7.28.6(@babel/core@7.29.7)':
     dependencies:
@@ -10075,7 +10062,7 @@ snapshots:
       '@babel/helper-replace-supers': 7.28.6(@babel/core@7.29.7)
       '@babel/helper-skip-transparent-expression-wrappers': 7.27.1
       '@babel/traverse': 7.29.8
-      semver: 6.3.1
+      semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -14945,7 +14932,7 @@ snapshots:
       ioredis: 5.9.2
       msgpackr: 1.11.5
       node-abort-controller: 3.1.1
-      semver: 7.7.3
+      semver: 7.8.6
       tslib: 2.8.1
       uuid: 11.1.1
     transitivePeerDependencies:
@@ -15188,7 +15175,7 @@ snapshots:
       json-schema-typed: 7.0.3
       onetime: 5.1.2
       pkg-up: 3.1.0
-      semver: 7.7.3
+      semver: 7.8.6
 
   confbox@0.2.4:
     optional: true
@@ -16457,7 +16444,7 @@ snapshots:
       lodash.isstring: 4.0.1
       lodash.once: 4.1.1
       ms: 2.1.3
-      semver: 7.7.3
+      semver: 7.8.6
 
   jwa@2.0.1:
     dependencies:
@@ -17056,7 +17043,7 @@ snapshots:
 
   node-abi@3.100.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
     optional: true
 
   node-abort-controller@3.1.1: {}
@@ -17090,8 +17077,6 @@ snapshots:
   node-gyp-build@4.8.4: {}
 
   node-mock-http@1.0.4: {}
-
-  node-os-utils@2.0.1: {}
 
   node-pty@1.1.0:
     dependencies:
@@ -18150,12 +18135,9 @@ snapshots:
     dependencies:
       parseley: 0.12.1
 
-  semver@6.3.1: {}
+  semver@6.3.2: {}
 
-  semver@7.7.3: {}
-
-  semver@7.8.5:
-    optional: true
+  semver@7.8.6: {}
 
   send@1.2.1:
     dependencies:
@@ -18259,7 +18241,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.5
       '@img/sharp-darwin-x64': 0.35.5

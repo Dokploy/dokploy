@@ -59,14 +59,6 @@ const getBitbucketCloneCredentials = (
 	};
 };
 
-const getBitbucketCloneAuthorization = (
-	bitbucketProvider: BitbucketCloneProvider,
-) => {
-	const { username, password } =
-		getBitbucketCloneCredentials(bitbucketProvider);
-	return `Authorization: Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
-};
-
 export const getBitbucketHeaders = (bitbucketProvider: Bitbucket) => {
 	if (bitbucketProvider.apiToken) {
 		// According to Bitbucket official docs, for API calls with API tokens:
@@ -142,9 +134,10 @@ export const cloneBitbucketRepository = async ({
 	const repoToUse = entity.bitbucketRepositorySlug || bitbucketRepository;
 	const repoclone = `bitbucket.org/${bitbucketOwner}/${repoToUse}.git`;
 	const cloneUrl = `https://${repoclone}`;
-	const authorization = getBitbucketCloneAuthorization(bitbucket);
+	const { username, password } = getBitbucketCloneCredentials(bitbucket);
 	const cloneConfig = getGitCloneAuthConfig({
-		authorization,
+		username,
+		password,
 		cloneBaseUrl: "https://bitbucket.org",
 		enableSubmodules,
 		sshHosts: ["bitbucket.org"],
@@ -173,6 +166,7 @@ export const getBitbucketRepositories = async (bitbucketId?: string) => {
 		bitbucketProvider.bitbucketUsername;
 	let url = `https://api.bitbucket.org/2.0/repositories/${username}?pagelen=100`;
 	let repositories: {
+		uuid: string;
 		name: string;
 		url: string;
 		slug: string;
@@ -196,6 +190,7 @@ export const getBitbucketRepositories = async (bitbucketId?: string) => {
 			const data = await response.json();
 
 			const mappedData = data.values.map((repo: any) => ({
+				uuid: repo.uuid,
 				name: repo.name,
 				url: repo.links.html.href,
 				slug: repo.slug,

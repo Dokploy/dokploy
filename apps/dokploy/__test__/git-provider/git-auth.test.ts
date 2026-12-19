@@ -203,7 +203,8 @@ describe("Git submodule SSH URL rewriting", () => {
 
 		const httpBaseUrl = `http://127.0.0.1:${address.port}`;
 		const cloneConfig = getGitCloneAuthConfig({
-			authorization: `Authorization: ${authorization}`,
+			username: "dokploy",
+			password: "test-token",
 			cloneBaseUrl: httpBaseUrl,
 			enableSubmodules: true,
 			sshHosts: ["git.example.test"],
@@ -232,9 +233,9 @@ describe("Git submodule SSH URL rewriting", () => {
 			expect(
 				readFileSync(join(applicationClone, "deps/private/README.md"), "utf8"),
 			).toBe("private submodule\n");
-			expect(privateSubmoduleAuthHeaders.length).toBeGreaterThan(0);
+			expect(privateSubmoduleAuthHeaders).toContain(authorization);
 			expect(
-				privateSubmoduleAuthHeaders.every((header) => header === authorization),
+				privateSubmoduleAuthHeaders.filter(Boolean).every((header) => header === authorization),
 			).toBe(true);
 		} finally {
 			await new Promise<void>((resolveClose, rejectClose) => {

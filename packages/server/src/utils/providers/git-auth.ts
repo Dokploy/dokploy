@@ -1,5 +1,21 @@
+// A credential helper keeps the token out of the clone URL and build logs.
+// An Authorization extraHeader would also be sent by git-lfs on top of the
+// header in Gitea's LFS download actions, failing with HTTP 400 (#6228).
+export const getGitTokenAuthConfig = (cloneUrl: string, token: string, username = "oauth2") => {
+	const origin = new URL(cloneUrl).origin;
+	const escapedUsername = username.replace(/'/g, "'\\''");
+	const escapedToken = token.replace(/'/g, "'\\''");
+	const helper = username === "oauth2"
+		? `!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${escapedToken}'; }; f`
+		: `!f() { test "$1" = get && printf 'username=%s\\npassword=%s\\n' '${escapedUsername}' '${escapedToken}'; }; f`;
+	// The empty helper first clears any saved credentials for this origin,
+	// so the selected token is the one git and git-lfs use.
+	return `-c ${quoteShellArgument(`credential.${origin}.helper=`)} -c ${quoteShellArgument(`credential.${origin}.helper=${helper}`)}`;
+};
+
 type GitCloneAuthConfig = {
-	authorization: string;
+	username: string;
+	password: string;
 	authUrls?: Array<string | null | undefined>;
 	cloneBaseUrl: string;
 	enableSubmodules: boolean;
@@ -30,7 +46,8 @@ export const getGitSshHosts = (
 	);
 
 export const getGitCloneAuthConfig = ({
-	authorization,
+	username,
+	password,
 	authUrls = [],
 	cloneBaseUrl,
 	enableSubmodules,
@@ -40,12 +57,10 @@ export const getGitCloneAuthConfig = ({
 	const configAuthUrls = new Set(
 		[cloneBaseUrl, ...authUrls]
 			.filter((url): url is string => !!url)
-			.map(getConfigBaseUrl),
+			.map((url) => new URL(normalizeProviderUrl(url)).origin),
 	);
-	const config = Array.from(
-		configAuthUrls,
-		(url) =>
-			`-c ${quoteShellArgument(`http.${url}.extraheader=${authorization}`)}`,
+	const config = Array.from(configAuthUrls, (url) =>
+		getGitTokenAuthConfig(url, password, username),
 	);
 
 	if (enableSubmodules) {

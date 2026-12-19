@@ -45,13 +45,10 @@ const cloneCommand = (enableSubmodules: boolean) =>
 describe("GitHub repository clone authentication", () => {
 	it("authenticates HTTPS clones without storing the token in the remote URL", async () => {
 		const command = await cloneCommand(false);
-		const authorization = Buffer.from(
-			"x-access-token:installation-token",
-		).toString("base64");
-
-		expect(command).toContain(
-			`http.https://github.com/.extraheader=Authorization: Basic ${authorization}`,
-		);
+		expect(command).toContain("credential.https://github.com.helper=");
+		expect(command).toContain("username=oauth2");
+		expect(command).toContain("installation-token");
+		expect(command).not.toContain("extraheader");
 		expect(command).toContain(
 			"https\\://github.com/octo-org/private-repository.git",
 		);
@@ -72,6 +69,6 @@ describe("GitHub repository clone authentication", () => {
 		expect(command).toContain(
 			"url.https://github.com/.insteadOf=ssh://git@github.com:22/",
 		);
-		expect(command).toContain("http.https://github.com/.extraheader=");
+		expect(command).toContain("credential.https://github.com.helper=");
 	});
 });

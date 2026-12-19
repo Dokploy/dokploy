@@ -47,6 +47,98 @@ export const getServiceImageDigest = async () => {
 	return currentDigest;
 };
 
+export interface ImagePullProgress {
+	status: string;
+	downloadedBytes: number;
+	totalBytes: number;
+	layersDone: number;
+	layersTotal: number;
+}
+
+interface PullEvent {
+	id?: string;
+	status?: string;
+	error?: string;
+	progressDetail?: { current?: number; total?: number };
+}
+
+export const pullDokployImage = async (
+	version: string,
+	onProgress: (progress: ImagePullProgress) => void,
+) => {
+	const layers = new Map<
+		string,
+		{ current: number; total: number; done: boolean }
+	>();
+	let status = "Starting download";
+
+	const report = () => {
+		let downloadedBytes = 0;
+		let totalBytes = 0;
+		let layersDone = 0;
+		for (const layer of layers.values()) {
+			downloadedBytes += layer.current;
+			totalBytes += layer.total;
+			if (layer.done) layersDone++;
+		}
+		onProgress({
+			status,
+			downloadedBytes,
+			totalBytes,
+			layersDone,
+			layersTotal: layers.size,
+		});
+	};
+
+	const stream = await docker.pull(`dokploy/dokploy:${version}`);
+	// docker.pull resolves before the download ends and reports errors in the stream.
+	await new Promise<void>((resolve, reject) => {
+		docker.modem.followProgress(
+			stream,
+			(error: Error | null, events: PullEvent[] = []) => {
+				const failed = events.find((event) => event.error);
+				if (error || failed) {
+					reject(error ?? new Error(failed?.error));
+				} else {
+					resolve();
+				}
+			},
+			(event: PullEvent) => {
+				if (event.error) return;
+				if (!event.id || !event.status) {
+					if (event.status) status = event.status;
+					report();
+					return;
+				}
+				const layer = layers.get(event.id) ?? {
+					current: 0,
+					total: 0,
+					done: false,
+				};
+				const { current, total } = event.progressDetail ?? {};
+				if (event.status === "Downloading" && total) {
+					layer.current = current ?? 0;
+					layer.total = total;
+					status = "Downloading";
+				} else if (event.status === "Download complete") {
+					layer.current = layer.total;
+				} else if (event.status === "Extracting") {
+					layer.current = layer.total;
+					status = "Extracting";
+				} else if (
+					event.status === "Pull complete" ||
+					event.status === "Already exists"
+				) {
+					layer.current = layer.total;
+					layer.done = true;
+				}
+				layers.set(event.id, layer);
+				report();
+			},
+		);
+	});
+};
+
 /** Returns latest version number and information whether server update is available by comparing current image's digest against digest for provided image tag via Docker hub API. */
 export const getUpdateData = async (
 	currentVersion: string,
