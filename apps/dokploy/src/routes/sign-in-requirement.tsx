@@ -1,11 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import {
-	ArrowRightLeft,
-	Fingerprint,
-	KeyRound,
-	LogIn,
-	Star,
-} from "lucide-react";
+import { Fingerprint, KeyRound, LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
@@ -231,9 +225,9 @@ function SignInRequirement() {
 					)}
 				</div>
 			) : status.canChangeSignInFactors ? (
-				<div className="flex flex-col [&>button]:h-10 [&>button]:w-full [&>button]:text-sm">
-					<Enable2FA onEnabled={returnToBlockedOrganization} />
-				</div>
+				<Enable2FA onEnabled={returnToBlockedOrganization}>
+					<Button className="h-10 w-full">Set up 2FA</Button>
+				</Enable2FA>
 			) : (
 				<div className="flex flex-col gap-2">
 					<p className="text-xs text-yellow-600 dark:text-yellow-500">
@@ -263,10 +257,10 @@ function SignInRequirement() {
 									<Button
 										variant="ghost"
 										size="xs"
+										className="text-muted-foreground"
 										onClick={() => makeDefault(org.id)}
 										disabled={isBusy}
 									>
-										<Star />
 										Make default
 									</Button>
 									<Button
@@ -275,7 +269,6 @@ function SignInRequirement() {
 										onClick={() => switchOrganization(org.id)}
 										disabled={isBusy}
 									>
-										<ArrowRightLeft />
 										Switch
 									</Button>
 								</div>

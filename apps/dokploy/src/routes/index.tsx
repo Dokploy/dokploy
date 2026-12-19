@@ -6,14 +6,7 @@ import {
 	redirect,
 	useNavigate,
 } from "@tanstack/react-router";
-import {
-	ChevronLeft,
-	ChevronRight,
-	Fingerprint,
-	FlaskConical,
-	LifeBuoy,
-	LogIn,
-} from "lucide-react";
+import { ChevronRight, Fingerprint, LifeBuoy, LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -171,7 +164,6 @@ function Home() {
 			if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) {
 				setTwoFactorCode("");
 				setIsTwoFactor(true);
-				toast.info("Please enter your 2FA code");
 				return;
 			}
 
@@ -425,7 +417,7 @@ function Home() {
 					: undefined
 			}
 			footer={
-				IS_CLOUD ? (
+				isTwoFactor ? undefined : IS_CLOUD ? (
 					<>
 						<span>
 							No account? <Link to="/register">Create one</Link>
@@ -507,28 +499,23 @@ function Home() {
 								Use a backup code instead
 							</button>
 						</div>
-						<div className="grid grid-cols-2 gap-2">
-							<Button
-								variant="ghost"
-								className="w-full"
-								type="button"
-								onClick={() => {
-									setIsTwoFactor(false);
-									setTwoFactorCode("");
-								}}
-							>
-								<ChevronLeft />
-								Back
-							</Button>
-							<Button
-								className="w-full"
-								type="submit"
-								isLoading={isTwoFactorLoading}
-							>
-								<FlaskConical />
-								Verify
-							</Button>
-						</div>
+						<Button
+							className="w-full"
+							type="submit"
+							isLoading={isTwoFactorLoading}
+						>
+							Verify
+						</Button>
+						<button
+							type="button"
+							onClick={() => {
+								setIsTwoFactor(false);
+								setTwoFactorCode("");
+							}}
+							className="self-center text-[13px] text-muted-foreground hover:text-foreground"
+						>
+							Use a different account
+						</button>
 					</form>
 					<Dialog
 						open={isBackupCodeModalOpen}
@@ -569,7 +556,6 @@ function Home() {
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isBackupCodeLoading}>
-										<FlaskConical />
 										Verify
 									</Button>
 								</div>
