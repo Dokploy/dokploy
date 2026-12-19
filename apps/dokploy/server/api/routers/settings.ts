@@ -25,6 +25,7 @@ import {
 	getTraefikOverview,
 	getUpdateData,
 	getWebServerSettings,
+	type ImagePullProgress,
 	IS_CLOUD,
 	isAdminPresent,
 	isPanelPortPublished,
@@ -35,6 +36,7 @@ import {
 	paths,
 	prepareEnvironmentVariables,
 	processLogs,
+	pullDokployImage,
 	pullTraefikImage,
 	readConfig,
 	readConfigInPath,
@@ -673,6 +675,60 @@ export const settingsRouter = createTRPCRouter({
 		}
 
 		return await getUpdateData(packageInfo.version);
+	}),
+	pullUpdateImage: adminProcedure.subscription(async function* ({ signal }) {
+		if (IS_CLOUD) {
+			yield { type: "done" as const };
+			return;
+		}
+
+		const resourceType = await getDockerResourceType("dokploy");
+		if (resourceType !== "service") {
+			yield {
+				type: "error" as const,
+				message:
+					"Dokploy is not running as a Docker service, so in-panel updates are unavailable here. Update manually instead.",
+			};
+			return;
+		}
+
+		const data = await getUpdateData(packageInfo.version);
+		if (!data.updateAvailable || !data.latestVersion) {
+			yield {
+				type: "error" as const,
+				message: "No update available.",
+			};
+			return;
+		}
+
+		let latest = null as ImagePullProgress | null;
+		let finished = false;
+		let failure = null as string | null;
+
+		pullDokployImage(data.latestVersion, (progress) => {
+			latest = progress;
+		})
+			.catch((error) => {
+				failure = error instanceof Error ? error.message : String(error);
+			})
+			.finally(() => {
+				finished = true;
+			});
+
+		while (!finished) {
+			if (signal?.aborted) return;
+			if (latest) {
+				yield { type: "progress" as const, progress: latest };
+				latest = null;
+			}
+			await new Promise((r) => setTimeout(r, 300));
+		}
+
+		if (failure) {
+			yield { type: "error" as const, message: failure };
+			return;
+		}
+		yield { type: "done" as const, version: data.latestVersion };
 	}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
