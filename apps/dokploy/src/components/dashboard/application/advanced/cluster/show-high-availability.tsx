@@ -1,16 +1,17 @@
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import {
+	CheckCircle2,
+	Loader2,
+	Power,
+	PowerOff,
+	Scale,
+	XCircle,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Label } from "~/components/ui/label";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
@@ -93,53 +94,57 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 
 	const health = replicas.data?.health;
 
+	const failing = data?.checks.filter((check) => !check.ok) ?? [];
+
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between gap-4">
-				<div>
-					<CardTitle className="text-xl flex items-center gap-2">
-						High Availability
-						{data &&
-							(data.enabled ? (
-								<Badge>Enabled</Badge>
-							) : (
-								<Badge variant="secondary">Disabled</Badge>
-							))}
-					</CardTitle>
-					<CardDescription>
-						Run at least 2 replicas spread across swarm nodes, with rolling
-						updates and automatic rollback. For stateless applications only.
-					</CardDescription>
+		<Card>
+			<CardHeader className="flex flex-row items-center justify-between gap-4">
+				<div className="flex items-center gap-2">
+					<CardTitle>High availability</CardTitle>
+					{data && (
+						<span
+							className={
+								data.enabled
+									? "text-xs text-green-600 dark:text-green-500"
+									: "text-xs text-muted-foreground"
+							}
+						>
+							{data.enabled ? "On" : "Off"}
+						</span>
+					)}
 				</div>
 				{data &&
 					(data.enabled ? (
 						<Button
-							variant="secondary"
+							size="xs"
+							variant="outline"
 							isLoading={isPending}
 							onClick={() => save(false, false)}
 						>
+							<PowerOff />
 							Disable
 						</Button>
 					) : (
 						<Button
+							size="xs"
 							isLoading={isPending}
 							disabled={!data.canEnable}
 							onClick={() => save(true, workersOnly)}
 						>
+							<Power />
 							Enable
 						</Button>
 					))}
 			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
-				<div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-					<div className="flex flex-col gap-1">
-						<Label htmlFor="ha-workers-only">
-							Run replicas only on worker nodes
-						</Label>
-						<span className="text-sm text-muted-foreground">
-							All traffic enters through Traefik on the manager. Keeping
-							replicas off the manager leaves its CPU and network for routing.
-							Needs at least 2 workers.
+			<CardContent className="flex flex-col gap-3">
+				<p className="text-sm text-muted-foreground">
+					2+ replicas across nodes with rolling updates. Stateless apps only.
+				</p>
+				<div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<Label htmlFor="ha-workers-only">Workers only</Label>
+						<span className="text-xs text-muted-foreground">
+							Keep replicas off the manager. Needs 2+ workers.
 						</span>
 					</div>
 					<Switch
@@ -149,26 +154,31 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						onCheckedChange={onWorkersOnlyChange}
 					/>
 				</div>
-				{data ? (
-					<ul className="flex flex-col gap-2">
-						{data.checks.map((check) => (
-							<li key={check.id} className="flex items-start gap-2 text-sm">
-								{check.ok ? (
-									<CheckCircle2 className="size-4 mt-0.5 shrink-0 text-green-500" />
-								) : (
-									<XCircle className="size-4 mt-0.5 shrink-0 text-red-500" />
-								)}
-								<span className={check.ok ? "text-muted-foreground" : ""}>
-									{check.message}
-								</span>
-							</li>
-						))}
-					</ul>
-				) : (
+				{!data ? (
 					<Loading label="Checking requirements..." />
+				) : failing.length > 0 ? (
+					<div className="flex flex-col gap-1.5 rounded-lg border border-border px-4 py-3">
+						<span className="text-xs text-muted-foreground">
+							{data.checks.length - failing.length} of {data.checks.length}{" "}
+							requirements met
+						</span>
+						<ul className="flex flex-col gap-1.5">
+							{failing.map((check) => (
+								<li key={check.id} className="flex items-start gap-2 text-sm">
+									<XCircle className="mt-0.5 size-3.5 shrink-0 text-destructive" />
+									<span>{check.message}</span>
+								</li>
+							))}
+						</ul>
+					</div>
+				) : (
+					<span className="flex items-center gap-2 text-sm text-muted-foreground">
+						<CheckCircle2 className="size-3.5 text-green-600 dark:text-green-500" />
+						All requirements met
+					</span>
 				)}
 				{data?.enabled && (
-					<div className="flex flex-col gap-3 rounded-lg border p-3">
+					<div className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
 						{health && replicas.data ? (
 							<>
 								<div className="flex items-center justify-between gap-2">
@@ -204,6 +214,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 													isLoading={rebalance.isPending}
 													onClick={onRebalance}
 												>
+													<Scale />
 													Rebalance
 												</Button>
 											)}
@@ -215,9 +226,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 							<Loading label="Loading replicas..." />
 						)}
 						<span className="text-xs text-muted-foreground">
-							Protects against an application or worker node going down. Traefik
-							runs on the manager node, so if the manager goes down, traffic
-							stops.
+							Traefik runs on the manager, so traffic stops if it goes down.
 						</span>
 					</div>
 				)}

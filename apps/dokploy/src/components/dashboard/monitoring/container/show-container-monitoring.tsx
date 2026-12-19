@@ -1,6 +1,6 @@
-import { Cpu, HardDrive, Loader2, MemoryStick, Network } from "lucide-react";
-import { useState } from "react";
-import { Card } from "~/components/ui/card";
+import { Activity, Loader2 } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { EmptyState } from "~/components/shared/list-states";
 import {
 	Select,
 	SelectContent,
@@ -10,10 +10,7 @@ import {
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
 import { SetupAgentNotice } from "../setup-agent-notice";
-import { ContainerBlockChart } from "./container-block-chart";
-import { ContainerCPUChart } from "./container-cpu-chart";
-import { ContainerMemoryChart } from "./container-memory-chart";
-import { ContainerNetworkChart } from "./container-network-chart";
+import { MetricChart } from "./metric-chart";
 
 const RANGES = {
 	"1h": "Last hour",
@@ -36,6 +33,12 @@ const RANGE_MS: Record<Range, number> = {
 const MB = 1024 ** 2;
 
 const toFixed = (value: number) => Number(value.toFixed(2));
+
+const formatMB = (mb: number) =>
+	mb >= 1024 ? `${toFixed(mb / 1024)} GB` : `${toFixed(mb)} MB`;
+
+const formatKBs = (kb: number) =>
+	kb >= 1024 ? `${toFixed(kb / 1024)} MB/s` : `${toFixed(kb)} KB/s`;
 
 interface ContainerMetric {
 	timestamp: number;
@@ -67,12 +70,14 @@ interface Props {
 	appName: string;
 	serviceId?: string;
 	serverId?: string;
+	toolbar?: ReactNode;
 }
 
 export const ContainerMonitoring = ({
 	appName,
 	serviceId,
 	serverId,
+	toolbar,
 }: Props) => {
 	const [range, setRange] = useState<Range>("1h");
 
@@ -122,8 +127,8 @@ export const ContainerMonitoring = ({
 
 	if (isLoading) {
 		return (
-			<div className="flex h-[400px] w-full items-center justify-center">
-				<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+			<div className="flex h-64 w-full items-center justify-center">
+				<Loader2 className="size-5 animate-spin text-muted-foreground" />
 			</div>
 		);
 	}
@@ -151,13 +156,11 @@ export const ContainerMonitoring = ({
 	}
 
 	return (
-		<>
-			<div className="flex items-center justify-between flex-wrap	 gap-2">
-				<h2 className="text-2xl font-bold tracking-tight">
-					Container Monitoring
-				</h2>
+		<div className="@container flex flex-col gap-3">
+			<div className="flex flex-wrap items-center gap-2">
+				{toolbar}
 				<Select value={range} onValueChange={(value: Range) => setRange(value)}>
-					<SelectTrigger className="w-[180px]">
+					<SelectTrigger className="ml-auto h-9 w-[150px]">
 						<SelectValue placeholder="Select range" />
 					</SelectTrigger>
 					<SelectContent>
@@ -171,66 +174,77 @@ export const ContainerMonitoring = ({
 			</div>
 
 			{!metrics ? (
-				<p className="py-20 text-center text-sm text-muted-foreground">
-					No data for this range yet. Data shows up a minute after the agent
-					starts reporting; longer ranges fill in as averages are computed.
-				</p>
+				<EmptyState
+					icon={Activity}
+					title="No metrics for this range"
+					description="Data shows up about a minute after the agent starts reporting."
+				/>
 			) : (
-				<>
-					<div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<Cpu className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">CPU Usage</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">{metrics.CPU}%</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<MemoryStick className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Memory Usage</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.Memory?.percentage}%
-							</p>
-							<p className="mt-1 text-sm text-muted-foreground">
-								{metrics?.Memory?.used} {metrics?.Memory?.unit} /{" "}
-								{metrics?.Memory?.total} {metrics?.Memory?.unit}
-							</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<Network className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Network I/O</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.Network?.input} {metrics?.Network?.inputUnit} /{" "}
-								{metrics?.Network?.output} {metrics?.Network?.outputUnit}
-							</p>
-						</Card>
-
-						<Card className="p-6 bg-transparent">
-							<div className="flex items-center gap-2">
-								<HardDrive className="h-4 w-4 text-muted-foreground" />
-								<h3 className="text-sm font-medium">Block I/O</h3>
-							</div>
-							<p className="mt-2 text-2xl font-bold">
-								{metrics?.BlockIO?.read} {metrics?.BlockIO?.readUnit} /{" "}
-								{metrics?.BlockIO?.write} {metrics?.BlockIO?.writeUnit}
-							</p>
-						</Card>
-					</div>
-
-					<div className="grid gap-4 grid-cols-1 md:grid-cols-1 xl:grid-cols-2">
-						<ContainerCPUChart data={historicalData} domain={domain} />
-						<ContainerMemoryChart data={historicalData} domain={domain} />
-						<ContainerBlockChart data={historicalData} domain={domain} />
-						<ContainerNetworkChart data={historicalData} domain={domain} />
-					</div>
-				</>
+				<div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+					<MetricChart
+						title="CPU"
+						value={`${metrics.CPU}%`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							cpu: m.CPU,
+						}))}
+						series={[{ key: "cpu", label: "CPU", color: "var(--chart-1)" }]}
+						domain={domain}
+						format={(v) => `${toFixed(v)}%`}
+						max={100}
+					/>
+					<MetricChart
+						title="Memory"
+						value={formatMB(metrics.Memory.used)}
+						detail={
+							metrics.Memory.total
+								? `of ${formatMB(metrics.Memory.total)}`
+								: undefined
+						}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							memory: m.Memory.used,
+						}))}
+						series={[
+							{ key: "memory", label: "Memory", color: "var(--chart-1)" },
+						]}
+						domain={domain}
+						format={formatMB}
+					/>
+					<MetricChart
+						title="Network"
+						value={`↓ ${formatKBs(metrics.Network.input)}`}
+						detail={`↑ ${formatKBs(metrics.Network.output)}`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							rx: m.Network.input,
+							tx: m.Network.output,
+						}))}
+						series={[
+							{ key: "rx", label: "In", color: "var(--chart-1)" },
+							{ key: "tx", label: "Out", color: "var(--chart-2)" },
+						]}
+						domain={domain}
+						format={formatKBs}
+					/>
+					<MetricChart
+						title="Disk I/O"
+						value={`R ${formatKBs(metrics.BlockIO.read)}`}
+						detail={`W ${formatKBs(metrics.BlockIO.write)}`}
+						data={historicalData.map((m) => ({
+							timestamp: m.timestamp,
+							read: m.BlockIO.read,
+							write: m.BlockIO.write,
+						}))}
+						series={[
+							{ key: "read", label: "Read", color: "var(--chart-1)" },
+							{ key: "write", label: "Write", color: "var(--chart-2)" },
+						]}
+						domain={domain}
+						format={formatKBs}
+					/>
+				</div>
 			)}
-		</>
+		</div>
 	);
 };

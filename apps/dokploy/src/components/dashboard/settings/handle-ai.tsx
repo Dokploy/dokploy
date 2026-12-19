@@ -1,18 +1,11 @@
 "use client";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import {
-	Check,
-	ChevronDown,
-	Loader2,
-	PenBoxIcon,
-	Plug,
-	PlusIcon,
-} from "lucide-react";
+import { Check, ChevronDown, Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -24,7 +17,7 @@ import {
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -32,7 +25,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -51,7 +43,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -96,7 +87,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			aiId: aiId || "",
 		},
 		{
-			enabled: !!aiId,
+			enabled: !!aiId && open,
 		},
 	);
 	const { data: customProviders } = api.ai.getCustomProviders.useQuery();
@@ -151,7 +142,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			...(aiId ? { aiId } : {}),
 		},
 		{
-			enabled: !!apiUrl && (isLocalOllama || !!apiKey),
+			enabled: open && !!apiUrl && (isLocalOllama || !!apiKey),
 		},
 	);
 
@@ -184,151 +175,139 @@ export const HandleAi = ({ aiId }: Props) => {
 				}
 			}}
 		>
-			<DialogTrigger className="" asChild>
+			<DialogTrigger asChild>
 				{aiId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
-						Add AI
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add provider
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>{aiId ? "Edit AI" : "Add AI"}</DialogTitle>
-					<DialogDescription>
-						Configure your AI provider settings
-					</DialogDescription>
+					<DialogTitle>
+						{aiId ? "Edit AI provider" : "Add AI provider"}
+					</DialogTitle>
 				</DialogHeader>
 				<Form {...form}>
 					{modelsError && (
-						<AlertBlock type="error">{modelsError.message}</AlertBlock>
+						<div className="app-error">{modelsError.message}</div>
 					)}
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-2">
-						<div className="space-y-1">
-							<FormLabel>Provider</FormLabel>
-							<Select
-								onValueChange={(value) => {
-									const provider = providerOptions.find(
-										(p) => p.apiUrl === value,
-									);
-									if (provider) {
-										form.setValue("name", provider.name);
-										form.setValue("apiUrl", provider.apiUrl);
-										form.setValue("model", "");
-									}
-								}}
-							>
-								<SelectTrigger>
-									<SelectValue placeholder="Select a provider preset..." />
-								</SelectTrigger>
-								<SelectContent>
-									{providerOptions.map((provider) => (
-										<SelectItem
-											key={`${provider.name}-${provider.apiUrl}`}
-											value={provider.apiUrl}
-										>
-											{provider.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-							<p className="text-[0.8rem] text-muted-foreground">
-								{hasCustomProviders
-									? "Select one of the providers defined by your organization"
-									: "Quick-fill provider name and URL, or configure manually below"}
-							</p>
-						</div>
-
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="My OpenAI Config" {...field} />
-									</FormControl>
-									<FormDescription>
-										A name to identify this configuration
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="apiUrl"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>API URL</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="https://api.openai.com/v1"
-											disabled={hasCustomProviders}
-											{...field}
-											onChange={(e) => {
-												field.onChange(e);
-												// Reset model when user changes API URL
-												if (form.getValues("model")) {
-													form.setValue("model", "");
-												}
-											}}
-										/>
-									</FormControl>
-									<FormDescription>
-										{hasCustomProviders
-											? "The API URL is defined by your organization's providers"
-											: "The base URL for your AI provider's API"}
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						{!isLocalOllama && (
+					<form
+						id="hook-form-ai"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid w-full gap-4"
+					>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<div className="flex flex-col gap-2">
+								<FormLabel>Preset</FormLabel>
+								<Select
+									onValueChange={(value) => {
+										const provider = providerOptions.find(
+											(p) => p.apiUrl === value,
+										);
+										if (provider) {
+											form.setValue("name", provider.name);
+											form.setValue("apiUrl", provider.apiUrl);
+											form.setValue("model", "");
+										}
+									}}
+								>
+									<SelectTrigger>
+										<SelectValue placeholder="Pick a provider" />
+									</SelectTrigger>
+									<SelectContent>
+										{providerOptions.map((provider) => (
+											<SelectItem
+												key={`${provider.name}-${provider.apiUrl}`}
+												value={provider.apiUrl}
+											>
+												{provider.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
 							<FormField
 								control={form.control}
-								name="apiKey"
+								name="name"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>API Key</FormLabel>
+										<FormLabel>Name</FormLabel>
+										<FormControl>
+											<Input placeholder="OpenAI" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="apiUrl"
+								render={({ field }) => (
+									<FormItem className={cn(isLocalOllama && "sm:col-span-2")}>
+										<FormLabel>API URL</FormLabel>
 										<FormControl>
 											<Input
-												type="password"
-												placeholder="sk-..."
-												autoComplete="one-time-code"
+												placeholder="https://api.openai.com/v1"
+												disabled={hasCustomProviders}
 												{...field}
 												onChange={(e) => {
 													field.onChange(e);
-													// Reset model when user changes API Key
 													if (form.getValues("model")) {
 														form.setValue("model", "");
 													}
 												}}
 											/>
 										</FormControl>
-										<FormDescription>
-											Your API key for authentication
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
-						)}
 
-						{isLoadingServerModels && (
-							<span className="text-sm text-muted-foreground">
-								Loading models...
-							</span>
+							{!isLocalOllama && (
+								<FormField
+									control={form.control}
+									name="apiKey"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>API key</FormLabel>
+											<FormControl>
+												<Input
+													type="password"
+													placeholder="sk-..."
+													autoComplete="one-time-code"
+													{...field}
+													onChange={(e) => {
+														field.onChange(e);
+														if (form.getValues("model")) {
+															form.setValue("model", "");
+														}
+													}}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							)}
+						</div>
+						{hasCustomProviders && (
+							<p className="-mt-2 text-xs text-muted-foreground">
+								Your organization restricts providers to its presets.
+							</p>
 						)}
 
 						<FormField
@@ -352,103 +331,93 @@ export const HandleAi = ({ aiId }: Props) => {
 								return (
 									<FormItem>
 										<FormLabel>Model</FormLabel>
-										<div className="flex gap-2">
-											<div className="flex-1">
-												{hasModels ? (
-													<Popover
-														open={modelPopoverOpen}
-														onOpenChange={setModelPopoverOpen}
-													>
-														<PopoverTrigger asChild>
-															<FormControl>
-																<Button
-																	variant="outline"
-																	className={cn(
-																		"w-full justify-between",
-																		!field.value && "text-muted-foreground",
-																	)}
-																>
-																	{field.value
-																		? (selectedModel?.id ?? field.value)
-																		: "Select a model"}
-																	<ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-																</Button>
-															</FormControl>
-														</PopoverTrigger>
-														<PopoverContent
-															className="w-[calc(100vw-4rem)] sm:w-[400px] p-0"
-															align="start"
-														>
-															<Command>
-																<CommandInput
-																	placeholder="Search or type a custom model..."
-																	value={modelSearch}
-																	onValueChange={setModelSearch}
-																/>
-																<CommandList>
-																	<CommandEmpty>
-																		{modelSearch ? (
-																			<button
-																				type="button"
-																				className="w-full cursor-pointer px-2 py-1.5 text-left text-sm hover:bg-accent"
-																				onClick={() => {
-																					field.onChange(modelSearch);
-																					setModelPopoverOpen(false);
-																					setModelSearch("");
-																				}}
-																			>
-																				Use custom model: "{modelSearch}"
-																			</button>
-																		) : (
-																			"No models found."
-																		)}
-																	</CommandEmpty>
-																	{displayModels.map((model) => {
-																		const isSelected = field.value === model.id;
-																		return (
-																			<CommandItem
-																				key={model.id}
-																				value={model.id}
-																				onSelect={() => {
-																					field.onChange(model.id);
-																					setModelPopoverOpen(false);
-																					setModelSearch("");
-																				}}
-																			>
-																				<Check
-																					className={cn(
-																						"mr-2 h-4 w-4",
-																						isSelected
-																							? "opacity-100"
-																							: "opacity-0",
-																					)}
-																				/>
-																				{model.id}
-																			</CommandItem>
-																		);
-																	})}
-																</CommandList>
-															</Command>
-														</PopoverContent>
-													</Popover>
-												) : (
+										{hasModels ? (
+											<Popover
+												open={modelPopoverOpen}
+												onOpenChange={setModelPopoverOpen}
+											>
+												<PopoverTrigger asChild>
 													<FormControl>
-														<Input
-															placeholder={
-																isLoadingServerModels
-																	? "Loading models..."
-																	: "Enter model name (e.g. gpt-4o)"
-															}
-															disabled={isLoadingServerModels}
-															{...field}
-														/>
+														<Button
+															variant="outline"
+															className={cn(
+																"w-full justify-between font-normal",
+																!field.value && "text-muted-foreground",
+															)}
+														>
+															{field.value
+																? (selectedModel?.id ?? field.value)
+																: "Select a model"}
+															<ChevronDown className="size-4 shrink-0 opacity-50" />
+														</Button>
 													</FormControl>
-												)}
-											</div>
-										</div>
-										<FormDescription>
-											Select a model from the list or type a custom model name
-										</FormDescription>
+												</PopoverTrigger>
+												<PopoverContent
+													className="w-[calc(100vw-4rem)] p-0 sm:w-[400px]"
+													align="start"
+												>
+													<Command>
+														<CommandInput
+															placeholder="Search or type a custom model..."
+															value={modelSearch}
+															onValueChange={setModelSearch}
+														/>
+														<CommandList>
+															<CommandEmpty>
+																{modelSearch ? (
+																	<button
+																		type="button"
+																		className="w-full cursor-pointer px-2 py-1.5 text-left text-sm hover:bg-accent"
+																		onClick={() => {
+																			field.onChange(modelSearch);
+																			setModelPopoverOpen(false);
+																			setModelSearch("");
+																		}}
+																	>
+																		Use custom model: "{modelSearch}"
+																	</button>
+																) : (
+																	"No models found."
+																)}
+															</CommandEmpty>
+															{displayModels.map((model) => (
+																<CommandItem
+																	key={model.id}
+																	value={model.id}
+																	onSelect={() => {
+																		field.onChange(model.id);
+																		setModelPopoverOpen(false);
+																		setModelSearch("");
+																	}}
+																>
+																	<Check
+																		className={cn(
+																			"mr-2 size-4",
+																			field.value === model.id
+																				? "opacity-100"
+																				: "opacity-0",
+																		)}
+																	/>
+																	{model.id}
+																</CommandItem>
+															))}
+														</CommandList>
+													</Command>
+												</PopoverContent>
+											</Popover>
+										) : (
+											<FormControl>
+												<Input
+													placeholder={
+														isLoadingServerModels
+															? "Loading models..."
+															: "gpt-4o"
+													}
+													disabled={isLoadingServerModels}
+													{...field}
+												/>
+											</FormControl>
+										)}
 										<FormMessage />
 									</FormItem>
 								);
@@ -459,37 +428,38 @@ export const HandleAi = ({ aiId }: Props) => {
 							control={form.control}
 							name="isEnabled"
 							render={({ field }) => (
-								<FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-									<div className="space-y-0.5">
-										<FormLabel className="text-base">
-											Enable AI Features
-										</FormLabel>
-										<FormDescription>
-											Turn on/off AI functionality
-										</FormDescription>
-									</div>
-									<FormControl>
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-									</FormControl>
-								</FormItem>
+								<div className="rounded-lg border border-border">
+									<SwitchRow
+										title="Enabled"
+										description="Use this provider for AI features."
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								</div>
 							)}
 						/>
-
-						<div className="flex justify-end gap-2 pt-4">
-							<TestConnectionButton
-								apiUrl={apiUrl}
-								apiKey={apiKey}
-								model={form.watch("model")}
-								aiId={aiId}
-							/>
-							<Button type="submit" isLoading={isPending}>
-								{aiId ? "Update" : "Create"}
+					</form>
+					<DialogFooter className="sm:justify-between">
+						<TestConnectionButton
+							apiUrl={apiUrl}
+							apiKey={apiKey}
+							model={form.watch("model")}
+							aiId={aiId}
+						/>
+						<div className="flex items-center gap-2">
+							<Button
+								type="button"
+								variant="secondary"
+								onClick={() => setOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button type="submit" form="hook-form-ai" isLoading={isPending}>
+								{!aiId && <Plus />}
+								{aiId ? "Save" : "Add provider"}
 							</Button>
 						</div>
-					</form>
+					</DialogFooter>
 				</Form>
 			</DialogContent>
 		</Dialog>
@@ -524,17 +494,14 @@ function TestConnectionButton({
 		<Button
 			type="button"
 			variant="outline"
-			disabled={isDisabled || isPending}
+			isLoading={isPending}
+			disabled={isDisabled}
 			onClick={() =>
 				mutate({ apiUrl, apiKey, model, ...(aiId ? { aiId } : {}) })
 			}
 		>
-			{isPending ? (
-				<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-			) : (
-				<Plug className="mr-2 h-4 w-4" />
-			)}
-			Test Connection
+			<PlugZap />
+			Test connection
 		</Button>
 	);
 }

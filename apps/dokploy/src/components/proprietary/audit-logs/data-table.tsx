@@ -1,5 +1,3 @@
-"use client";
-
 import type { AuditLog } from "@dokploy/server/db/schema";
 import {
 	type ColumnDef,
@@ -11,9 +9,18 @@ import {
 	type VisibilityState,
 } from "@tanstack/react-table";
 import { endOfDay, format } from "date-fns";
-import { CalendarIcon, ChevronDown, X } from "lucide-react";
+import {
+	CalendarIcon,
+	ChevronLeft,
+	ChevronRight,
+	ClipboardList,
+	Columns3,
+	Search,
+	X,
+} from "lucide-react";
 import React from "react";
 import type { DateRange } from "react-day-picker";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Calendar } from "~/components/ui/calendar";
 import {
@@ -22,7 +29,6 @@ import {
 	DropdownMenuContent,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { Input } from "~/components/ui/input";
 import {
 	Popover,
 	PopoverContent,
@@ -35,14 +41,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
 import {
 	type AuditLogQueryFilters,
 	ExportAuditLogs,
@@ -66,6 +64,7 @@ const RESOURCE_OPTIONS = [
 	{ value: "environment", label: "Environments" },
 	{ value: "deployment", label: "Deployments" },
 	{ value: "user", label: "Users" },
+	{ value: "invitation", label: "Invitations" },
 	{ value: "customRole", label: "Custom Roles" },
 	{ value: "domain", label: "Domains" },
 	{ value: "certificate", label: "Certificates" },
@@ -96,6 +95,7 @@ type AuditResourceType =
 	| "environment"
 	| "deployment"
 	| "user"
+	| "invitation"
 	| "customRole"
 	| "domain"
 	| "certificate"
@@ -178,20 +178,28 @@ export function DataTable({
 		filters.dateRange;
 
 	return (
-		<div className="flex flex-col gap-4 w-full">
+		<div className="flex w-full flex-col gap-3">
 			<div className="flex items-center gap-2 flex-wrap">
-				<Input
-					placeholder="Filter by user..."
-					value={filters.userEmail}
-					onChange={(e) => onFilterChange("userEmail", e.target.value)}
-					className="max-w-xs"
-				/>
-				<Input
-					placeholder="Filter by name..."
-					value={filters.resourceName}
-					onChange={(e) => onFilterChange("resourceName", e.target.value)}
-					className="max-w-xs"
-				/>
+				<label className="app-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
+					<input
+						type="search"
+						placeholder="Search user"
+						value={filters.userEmail}
+						onChange={(e) => onFilterChange("userEmail", e.target.value)}
+						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
+				<label className="app-field flex h-8 w-[150px] items-center gap-2 border px-2.5 text-sm">
+					<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
+					<input
+						type="search"
+						placeholder="Search name"
+						value={filters.resourceName}
+						onChange={(e) => onFilterChange("resourceName", e.target.value)}
+						className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
 				<Select
 					value={filters.action || "__all__"}
 					onValueChange={(value) =>
@@ -201,7 +209,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="w-[160px]">
+					<SelectTrigger size="sm" className="w-[130px] data-[size=sm]:h-8">
 						<SelectValue placeholder="All actions" />
 					</SelectTrigger>
 					<SelectContent>
@@ -222,7 +230,7 @@ export function DataTable({
 						)
 					}
 				>
-					<SelectTrigger className="w-[200px]">
+					<SelectTrigger size="sm" className="w-[140px] data-[size=sm]:h-8">
 						<SelectValue placeholder="All resources" />
 					</SelectTrigger>
 					<SelectContent>
@@ -236,12 +244,8 @@ export function DataTable({
 				</Select>
 				<Popover>
 					<PopoverTrigger asChild>
-						<Button
-							variant="outline"
-							size="sm"
-							className="h-9 gap-1.5 text-sm font-normal"
-						>
-							<CalendarIcon className="h-4 w-4" />
+						<Button variant="outline" size="sm" className="h-8 font-normal">
+							<CalendarIcon className="size-3.5" />
 							{filters.dateRange?.from ? (
 								filters.dateRange.to ? (
 									`${format(filters.dateRange.from, "MMM d")} – ${format(filters.dateRange.to, "MMM d, yyyy")}`
@@ -263,7 +267,7 @@ export function DataTable({
 									range?.to ? { ...range, to: endOfDay(range.to) } : range,
 								)
 							}
-							numberOfMonths={2}
+							numberOfMonths={window.innerWidth < 640 ? 1 : 2}
 							autoFocus
 						/>
 					</PopoverContent>
@@ -279,9 +283,9 @@ export function DataTable({
 							onFilterChange("resourceType", "");
 							onFilterChange("dateRange", undefined);
 						}}
-						className="text-muted-foreground"
+						className="h-8 text-muted-foreground"
 					>
-						<X className="h-4 w-4 mr-1" />
+						<X className="size-3.5" />
 						Clear
 					</Button>
 				)}
@@ -293,8 +297,14 @@ export function DataTable({
 					/>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<Button variant="outline">
-								Columns <ChevronDown className="ml-2 h-4 w-4" />
+							<Button
+								variant="outline"
+								size="icon-sm"
+								className="size-8"
+								aria-label="Columns"
+								title="Columns"
+							>
+								<Columns3 className="size-3.5" />
 							</Button>
 						</DropdownMenuTrigger>
 						<DropdownMenuContent align="end">
@@ -304,11 +314,11 @@ export function DataTable({
 								.map((col) => (
 									<DropdownMenuCheckboxItem
 										key={col.id}
-										className="capitalize"
 										checked={col.getIsVisible()}
 										onCheckedChange={(value) => col.toggleVisibility(!!value)}
 									>
-										{col.id}
+										{(col.columnDef.meta as { label?: string } | undefined)
+											?.label ?? col.id}
 									</DropdownMenuCheckboxItem>
 								))}
 						</DropdownMenuContent>
@@ -316,107 +326,119 @@ export function DataTable({
 				</div>
 			</div>
 
-			<div className="rounded-md border overflow-auto">
-				<Table>
-					<TableHeader>
-						{table.getHeaderGroups().map((headerGroup) => (
-							<TableRow key={headerGroup.id}>
-								{headerGroup.headers.map((header) => (
-									<TableHead key={header.id}>
-										{header.isPlaceholder
-											? null
-											: flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)}
-									</TableHead>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
-					<TableBody>
-						{isLoading ? (
-							<TableRow>
-								<TableCell
-									colSpan={columns.length}
-									className="h-24 text-center text-muted-foreground"
-								>
-									Loading...
-								</TableCell>
-							</TableRow>
-						) : table.getRowModel().rows.length ? (
-							table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(
-												cell.column.columnDef.cell,
-												cell.getContext(),
-											)}
-										</TableCell>
+			{isLoading ? (
+				<ListLoader rows={6} />
+			) : total === 0 && !hasFilters ? (
+				<EmptyState
+					icon={ClipboardList}
+					title="No activity yet"
+					description="Actions by members of this organization will show up here."
+				/>
+			) : (
+				<div className="overflow-x-auto rounded-lg border border-border">
+					<table className="w-full text-left text-[13px]">
+						<thead>
+							{table.getHeaderGroups().map((headerGroup) => (
+								<tr key={headerGroup.id}>
+									{headerGroup.headers.map((header) => (
+										<th
+											key={header.id}
+											className="app-label whitespace-nowrap border-border border-b px-4 py-2.5 font-normal"
+										>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+										</th>
 									))}
-								</TableRow>
-							))
-						) : (
-							<TableRow>
-								<TableCell
-									colSpan={columns.length}
-									className="h-24 text-center text-muted-foreground"
-								>
-									No audit logs found.
-								</TableCell>
-							</TableRow>
-						)}
-					</TableBody>
-				</Table>
-			</div>
+								</tr>
+							))}
+						</thead>
+						<tbody>
+							{table.getRowModel().rows.length ? (
+								table.getRowModel().rows.map((row) => (
+									<tr
+										key={row.id}
+										className="transition-colors hover:bg-muted [&:last-child>td]:border-b-0"
+									>
+										{row.getVisibleCells().map((cell) => (
+											<td
+												key={cell.id}
+												className="whitespace-nowrap border-border border-b px-4 py-2 align-middle"
+											>
+												{flexRender(
+													cell.column.columnDef.cell,
+													cell.getContext(),
+												)}
+											</td>
+										))}
+									</tr>
+								))
+							) : (
+								<tr>
+									<td
+										colSpan={columns.length}
+										className="px-4 py-10 text-center text-muted-foreground"
+									>
+										No entries match these filters.
+									</td>
+								</tr>
+							)}
+						</tbody>
+					</table>
+				</div>
+			)}
 
-			<div className="flex items-center justify-between text-sm text-muted-foreground">
-				<span>
-					{total} {total === 1 ? "entry" : "entries"} total
-				</span>
-				<div className="flex items-center gap-3">
-					<div className="flex items-center gap-2">
-						<span className="text-sm whitespace-nowrap">Rows per page</span>
+			{!isLoading && total > 0 && (
+				<div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+					<span className="tabular-nums">
+						{total} {total === 1 ? "entry" : "entries"}
+					</span>
+					<div className="flex items-center gap-1">
 						<Select
 							value={String(pageSize)}
 							onValueChange={(value) => onPageSizeChange(Number(value))}
 						>
-							<SelectTrigger className="w-[80px] h-8">
+							<SelectTrigger
+								size="sm"
+								className="mr-2 w-[110px] data-[size=sm]:h-8"
+							>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
 								{PAGE_SIZE_OPTIONS.map((size) => (
 									<SelectItem key={size} value={String(size)}>
-										{size}
+										{size} / page
 									</SelectItem>
 								))}
 							</SelectContent>
 						</Select>
-					</div>
-					<span className="whitespace-nowrap">
-						Page {pageIndex + 1} of {Math.max(1, pageCount)}
-					</span>
-					<div className="flex gap-2">
 						<Button
-							variant="outline"
-							size="sm"
+							variant="ghost"
+							size="xs"
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
+							<ChevronLeft />
 							Previous
 						</Button>
+						<span className="whitespace-nowrap px-1 tabular-nums">
+							{pageIndex + 1} / {Math.max(1, pageCount)}
+						</span>
 						<Button
-							variant="outline"
-							size="sm"
+							variant="ghost"
+							size="xs"
 							onClick={() => onPageChange(pageIndex + 1)}
 							disabled={pageIndex + 1 >= pageCount}
 						>
 							Next
+							<ChevronRight />
 						</Button>
 					</div>
 				</div>
-			</div>
+			)}
 		</div>
 	);
 }

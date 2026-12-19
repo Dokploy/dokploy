@@ -16,6 +16,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { cloneAzureDevopsRepository } from "@dokploy/server/utils/providers/azure-devops";
 import { cloneBitbucketRepository } from "@dokploy/server/utils/providers/bitbucket";
 import { buildRemoteDocker } from "@dokploy/server/utils/providers/docker";
 import {
@@ -119,6 +120,7 @@ export const findApplicationById = async (applicationId: string) => {
 					refreshToken: false,
 				},
 			},
+			azureDevops: { columns: { personalAccessToken: false } },
 			server: true,
 			previewDeployments: true,
 			registry: { columns: { password: false } },
@@ -190,7 +192,7 @@ export const deployApplication = async ({
 		serverId: serverId,
 	};
 
-	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getDokployUrl()}/project/${application.environment.projectId}?environmentId=${application.environmentId}&service=${application.applicationId}&tab=deployments`;
 	const deployment = await createDeployment({
 		applicationId: applicationId,
 		title: titleLog,
@@ -205,6 +207,8 @@ export const deployApplication = async ({
 			command += await cloneGitlabRepository(applicationEntity);
 		} else if (application.sourceType === "gitea") {
 			command += await cloneGiteaRepository(applicationEntity);
+		} else if (application.sourceType === "azure-devops") {
+			command += await cloneAzureDevopsRepository(applicationEntity);
 		} else if (application.sourceType === "bitbucket") {
 			command += await cloneBitbucketRepository(applicationEntity);
 		} else if (application.sourceType === "git") {
@@ -229,6 +233,12 @@ export const deployApplication = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
 
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
@@ -264,8 +274,10 @@ export const deployApplication = async ({
 
 		throw error;
 	} finally {
-		// Only extract commit info for non-docker sources
-		if (application.sourceType !== "docker") {
+		if (
+			application.sourceType !== "docker" &&
+			application.sourceType !== "drop"
+		) {
 			const commitInfo = await getGitCommitInfo({
 				appName: application.appName,
 				type: "application",
@@ -293,7 +305,7 @@ export const rebuildApplication = async ({
 }) => {
 	const application = await findApplicationById(applicationId);
 	const serverId = application.buildServerId || application.serverId;
-	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getDokployUrl()}/project/${application.environment.projectId}?environmentId=${application.environmentId}&service=${application.applicationId}&tab=deployments`;
 
 	const deployment = await createDeployment({
 		applicationId: applicationId,
@@ -311,6 +323,12 @@ export const rebuildApplication = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
+
 		await mechanizeDockerContainer(application);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");

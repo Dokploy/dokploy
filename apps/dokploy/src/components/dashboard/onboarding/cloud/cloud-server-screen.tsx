@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, Loader2 } from "lucide-react";
+import { CheckCircle2, CircleIcon, Loader2, XCircle } from "lucide-react";
 import { useEffect } from "react";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -34,38 +34,46 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 	}, [status]);
 
 	return (
-		<section className="flex flex-col gap-10">
-			<ScreenHeading eyebrow="Dokploy Cloud" title="Setting up your server.">
-				{record
-					? `${record.hostname} · about a minute.`
-					: "Confirming your payment."}
+		<section className="flex flex-col gap-5">
+			<ScreenHeading title="Setting up your server">
+				{record ? `${record.hostname} · about a minute` : undefined}
 			</ScreenHeading>
 
 			{status === "error" ? (
-				<div className="flex flex-col gap-2 rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-sm">
-					<span className="font-medium">The server could not be set up.</span>
-					<span className="text-muted-foreground">
+				<div
+					role="alert"
+					className="flex flex-col gap-1 rounded-lg border border-border bg-destructive/[0.06] px-3.5 py-3"
+				>
+					<span className="flex items-center gap-2 text-[13px] font-medium">
+						<XCircle className="size-4 shrink-0 text-destructive" />
+						Setup failed
+					</span>
+					<span className="text-xs text-muted-foreground">
 						Open{" "}
 						<Link
-							to="/dashboard/settings/cloud-servers"
-							className="underline underline-offset-4"
+							to="/settings/$section"
+							params={{ section: "cloud-servers" }}
+							className="text-foreground underline underline-offset-4"
 						>
 							Cloud Servers
 						</Link>{" "}
-						to retry, or contact support.
+						to retry.
 					</span>
 				</div>
 			) : (
-				<div className="flex flex-col gap-4 rounded-2xl border p-5">
-					<div className="h-1.5 overflow-hidden rounded-full bg-muted">
+				<div
+					className="flex flex-col overflow-hidden rounded-lg border border-border"
+					aria-live="polite"
+				>
+					<div className="h-1 bg-border">
 						<div
-							className="h-full rounded-full bg-emerald-500 transition-all duration-700"
+							className="h-full bg-green-600 dark:bg-green-500 transition-all duration-700"
 							style={{
 								width: `${status === "ready" ? 100 : ((current + 0.5) / STEPS.length) * 100}%`,
 							}}
 						/>
 					</div>
-					<ol className="flex flex-col gap-1">
+					<ul className="flex flex-col gap-2.5 px-3.5 py-3">
 						{STEPS.map((step, index) => {
 							const done = index < current || status === "ready";
 							const active = index === current && status !== "ready";
@@ -73,31 +81,22 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 								<li
 									key={step.status}
 									className={cn(
-										"flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm",
-										active && "bg-emerald-500/10 font-medium",
-										!done && !active && "text-muted-foreground",
+										"flex items-center gap-2.5 text-[13px]",
+										!done && !active && "text-muted-foreground/70",
 									)}
 								>
-									<span
-										className={cn(
-											"flex size-6 shrink-0 items-center justify-center rounded-full border text-xs",
-											done && "border-emerald-500 bg-emerald-500 text-white",
-											active && "border-emerald-500 text-emerald-600",
-										)}
-									>
-										{done ? (
-											<CheckIcon className="size-3.5" />
-										) : active ? (
-											<Loader2 className="size-3.5 animate-spin" />
-										) : (
-											index + 1
-										)}
-									</span>
+									{done ? (
+										<CheckCircle2 className="size-4 shrink-0 text-green-600 dark:text-green-500" />
+									) : active ? (
+										<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+									) : (
+										<CircleIcon className="size-4 shrink-0 text-border" />
+									)}
 									{step.label}
 								</li>
 							);
 						})}
-					</ol>
+					</ul>
 				</div>
 			)}
 		</section>

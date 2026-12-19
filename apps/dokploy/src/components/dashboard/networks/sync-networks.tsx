@@ -1,10 +1,9 @@
 "use client";
 
-import { Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Import, Loader2, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
-import { Badge } from "~/components/ui/badge";
+import { ErrorState } from "~/components/dashboard/settings/servers/security/section-header";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -28,7 +27,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const utils = api.useUtils();
 
-	const { data, isLoading, error, refetch } =
+	const { data, isLoading, isFetching, error, refetch } =
 		api.network.networksToSync.useQuery({ serverId }, { enabled: open });
 
 	const importMutation = api.network.import.useMutation();
@@ -126,25 +125,25 @@ export const SyncNetworks = ({ serverId }: Props) => {
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="outline">
-					<RefreshCw className="size-4" />
+				<Button variant="outline" size="xs">
+					<RefreshCw className="size-3.5" />
 					Sync
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<RefreshCw className="size-5 text-muted-foreground" />
-						Sync networks
-					</DialogTitle>
+					<DialogTitle>Sync networks</DialogTitle>
 					<DialogDescription>
-						Import networks that exist in Docker but not in Dokploy, and clean
-						up records whose network no longer exists.
+						Import networks from Docker or clean up stale records.
 					</DialogDescription>
 				</DialogHeader>
 
 				{error ? (
-					<AlertBlock type="error">{error.message}</AlertBlock>
+					<ErrorState
+						message={error.message}
+						onRetry={() => refetch()}
+						isRetrying={isFetching}
+					/>
 				) : isLoading ? (
 					<div className="flex flex-row gap-2 items-center justify-center py-10 text-sm text-muted-foreground">
 						<span>Scanning Docker networks...</span>
@@ -153,41 +152,43 @@ export const SyncNetworks = ({ serverId }: Props) => {
 				) : (
 					<div className="flex flex-col gap-4">
 						<div className="flex flex-col gap-2">
-							<span className="text-sm font-medium">
-								Found in Docker ({data?.importable.length ?? 0})
+							<span className="app-label">
+								In Docker · {data?.importable.length ?? 0}
 							</span>
 							{data?.importable.length ? (
-								data.importable.map((dockerNetwork) => (
-									<label
-										key={dockerNetwork.name}
-										htmlFor={`import-network-${dockerNetwork.name}`}
-										className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3"
-									>
-										<div className="flex items-center gap-3">
-											<Checkbox
-												id={`import-network-${dockerNetwork.name}`}
-												checked={selected.has(dockerNetwork.name)}
-												onCheckedChange={() =>
-													toggleSelected(dockerNetwork.name)
-												}
-											/>
-											<div className="flex flex-col">
-												<span className="text-sm font-medium">
-													{dockerNetwork.name}
-												</span>
-												{dockerNetwork.subnets.length > 0 && (
-													<span className="text-xs text-muted-foreground">
-														{dockerNetwork.subnets.join(" · ")}
-													</span>
-												)}
+								<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+									{data.importable.map((dockerNetwork) => (
+										<label
+											key={dockerNetwork.name}
+											htmlFor={`import-network-${dockerNetwork.name}`}
+											className="flex cursor-pointer items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted"
+										>
+											<div className="flex items-center gap-3">
+												<Checkbox
+													id={`import-network-${dockerNetwork.name}`}
+													checked={selected.has(dockerNetwork.name)}
+													onCheckedChange={() =>
+														toggleSelected(dockerNetwork.name)
+													}
+												/>
+												<div className="flex flex-col">
+													<span className="text-sm">{dockerNetwork.name}</span>
+													{dockerNetwork.subnets.length > 0 && (
+														<span className="text-xs text-muted-foreground">
+															{dockerNetwork.subnets.join(" · ")}
+														</span>
+													)}
+												</div>
 											</div>
-										</div>
-										<Badge variant="outline">{dockerNetwork.driver}</Badge>
-									</label>
-								))
+											<span className="text-xs text-muted-foreground">
+												{dockerNetwork.driver}
+											</span>
+										</label>
+									))}
+								</div>
 							) : (
 								<span className="text-sm text-muted-foreground">
-									Nothing to import — everything is in sync.
+									Everything is in sync.
 								</span>
 							)}
 						</div>
@@ -211,7 +212,9 @@ export const SyncNetworks = ({ serverId }: Props) => {
 											<div className="flex items-center gap-3">
 												<span className="text-sm">{changed.name}</span>
 												{changed.driver && (
-													<Badge variant="outline">{changed.driver}</Badge>
+													<span className="text-xs text-muted-foreground">
+														{changed.driver}
+													</span>
 												)}
 											</div>
 											<Button
@@ -286,6 +289,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 						variant="outline"
 						onClick={() => setOpen(false)}
 					>
+						<X />
 						Close
 					</Button>
 					<Button
@@ -294,6 +298,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 						isLoading={importMutation.isPending}
 						onClick={onImport}
 					>
+						<Import />
 						Import selected ({selected.size})
 					</Button>
 				</DialogFooter>

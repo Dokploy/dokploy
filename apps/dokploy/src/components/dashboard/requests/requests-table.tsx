@@ -1,117 +1,81 @@
+import { format } from "date-fns";
 import {
-	type ColumnFiltersState,
-	flexRender,
-	getCoreRowModel,
-	getFilteredRowModel,
-	getSortedRowModel,
-	type PaginationState,
-	type SortingState,
-	useReactTable,
-	type VisibilityState,
-} from "@tanstack/react-table";
-import copy from "copy-to-clipboard";
-import {
-	CheckCircle2Icon,
-	ChevronDown,
-	Copy,
+	ArrowDown,
+	ArrowUp,
+	ChevronLeft,
+	ChevronRight,
 	Download,
-	Globe,
-	InfoIcon,
-	Loader2,
-	Server,
-	TrendingUpIcon,
+	Inbox,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { useState } from "react";
+import { BillingLink } from "~/components/shared/alert-block";
 import {
-	DropdownMenu,
-	DropdownMenuCheckboxItem,
-	DropdownMenuContent,
-	DropdownMenuTrigger,
-} from "~/components/ui/dropdown-menu";
+	EmptyState,
+	LIST_ROW,
+	LIST_TD,
+	LIST_TH,
+	ListLoader,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import {
 	Sheet,
 	SheetContent,
-	SheetDescription,
-	SheetFooter,
 	SheetHeader,
 	SheetTitle,
 } from "~/components/ui/sheet";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { columns, getStatusColor } from "./columns";
 import type { LogEntry } from "./show-requests";
 import { DataTableFacetedFilter } from "./status-request-filter";
 
-export const priorities = [
-	{
-		label: "100 - 199",
-		value: "info",
-		icon: InfoIcon,
-	},
-	{
-		label: "200 - 299",
-		value: "success",
-		icon: CheckCircle2Icon,
-	},
-	{
-		label: "300 - 399",
-		value: "redirect",
-		icon: TrendingUpIcon,
-	},
-	{
-		label: "400 - 499",
-		value: "client",
-		icon: Globe,
-	},
-	{
-		label: "500 - 599",
-		value: "server",
-		icon: Server,
-	},
+const STATUS_OPTIONS = [
+	{ label: "1xx", value: "info" },
+	{ label: "2xx", value: "success" },
+	{ label: "3xx", value: "redirect" },
+	{ label: "4xx", value: "client" },
+	{ label: "5xx", value: "server" },
 ];
 
-export interface RequestsTableProps {
+const PAGE_SIZE = 20;
+
+const DURATION_KEYS = ["Duration", "OriginDuration", "Overhead"];
+
+const formatDuration = (nanos: number) => {
+	const ms = nanos / 1_000_000;
+	if (ms < 1) return `${(nanos / 1000).toFixed(0)} µs`;
+	if (ms < 1000) return `${ms.toFixed(0)} ms`;
+	return `${(ms / 1000).toFixed(2)} s`;
+};
+
+const statusTextColor = (status?: number) => {
+	if (!status) return "text-muted-foreground";
+	if (status >= 500) return "text-destructive";
+	if (status >= 400) return "text-yellow-600 dark:text-yellow-500";
+	if (status >= 300) return "text-sky-500";
+	return "text-green-600 dark:text-green-500";
+};
+
+const statusOf = (log: LogEntry) => log.OriginStatus || log.DownstreamStatus;
+
+interface Props {
 	dateRange?: {
 		from: Date | undefined;
 		to: Date | undefined;
 	};
 }
 
-export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
+export const RequestsTable = ({ dateRange }: Props) => {
 	const [statusFilter, setStatusFilter] = useState<string[]>([]);
 	const [search, setSearch] = useState("");
-	const [selectedRow, setSelectedRow] = useState<LogEntry>();
-	const [sorting, setSorting] = useState<SortingState>([]);
-	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
-	const [rowSelection, setRowSelection] = useState({});
-	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [pagination, setPagination] = useState<PaginationState>({
-		pageIndex: 0,
-		pageSize: 10,
-	});
+	const [selected, setSelected] = useState<LogEntry>();
+	const [newestFirst, setNewestFirst] = useState(true);
+	const [pageIndex, setPageIndex] = useState(0);
 
-	const {
-		data: statsLogs,
-		isLoading,
-		isError,
-		error,
-	} = api.settings.readStatsLogs.useQuery(
+	const { data, isPending, error } = api.settings.readStatsLogs.useQuery(
 		{
-			sort: sorting[0],
-			page: pagination,
+			sort: { id: "time", desc: newestFirst },
+			page: { pageIndex, pageSize: PAGE_SIZE },
 			search,
 			status: statusFilter,
 			dateRange: dateRange
@@ -121,295 +85,219 @@ export const RequestsTable = ({ dateRange }: RequestsTableProps) => {
 					}
 				: undefined,
 		},
-		{
-			refetchInterval: 1333,
-		},
+		{ refetchInterval: 5000, placeholderData: (previous) => previous },
 	);
 
-	const pageCount = useMemo(() => {
-		if (statsLogs?.totalCount) {
-			return Math.ceil(statsLogs.totalCount / pagination.pageSize);
-		}
-		return -1;
-	}, [statsLogs?.totalCount, pagination.pageSize]);
+	const total = data?.totalCount ?? 0;
+	const rows = data?.data ?? [];
+	const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
 
-	const table = useReactTable({
-		data: statsLogs?.data ?? [],
-		columns,
-		onPaginationChange: setPagination,
-		onSortingChange: setSorting,
-		pageCount: pageCount,
-		onColumnFiltersChange: setColumnFilters,
-		getCoreRowModel: getCoreRowModel(),
-		getSortedRowModel: getSortedRowModel(),
-		getFilteredRowModel: getFilteredRowModel(),
-		onColumnVisibilityChange: setColumnVisibility,
-		onRowSelectionChange: setRowSelection,
-		manualPagination: true,
-		state: {
-			pagination,
-			sorting,
-			columnFilters,
-			columnVisibility,
-			rowSelection,
-		},
-	});
-
-	const formatValue = (key: string, value: any) => {
-		if (typeof value === "object" && value !== null) {
-			return JSON.stringify(value, null, 2);
-		}
-		if (key === "Duration" || key === "OriginDuration" || key === "Overhead") {
-			const nanos = Number(value);
-			const ms = nanos / 1000000;
-			if (ms < 1) {
-				return `${(nanos / 1000).toFixed(2)} µs`;
-			}
-			if (ms < 1000) {
-				return `${ms.toFixed(2)} ms`;
-			}
-			return `${(ms / 1000).toFixed(2)} s`;
-		}
-		if (key === "level") {
-			return <Badge variant="secondary">{value}</Badge>;
-		}
-		if (key === "RequestMethod") {
-			return <Badge variant="outline">{value}</Badge>;
-		}
-		if (key === "DownstreamStatus" || key === "OriginStatus") {
-			const num = Number(value);
-			if (num === 0) {
-				return <Badge variant="secondary">N/A</Badge>;
-			}
-			return <Badge variant={getStatusColor(num)}>{value}</Badge>;
-		}
-		return value;
+	const download = () => {
+		const element = document.createElement("a");
+		element.href = `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(selected, null, 2))}`;
+		element.download = "request.json";
+		element.click();
 	};
 
 	return (
-		<>
-			<div className="flex flex-col gap-6 w-full ">
-				<div className="mt-6 grid gap-4 pb-20 w-full">
-					<div className="flex flex-col gap-4  w-full overflow-auto">
-						<div className="flex items-center gap-2 max-sm:flex-wrap">
-							<Input
-								placeholder="Filter by hostname..."
-								value={search}
-								onChange={(event) => setSearch(event.target.value)}
-								className="md:max-w-sm"
-							/>
-							<DataTableFacetedFilter
-								value={statusFilter}
-								setValue={setStatusFilter}
-								title="Status"
-								options={priorities}
-							/>
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										variant="outline"
-										className="sm:ml-auto max-sm:w-full"
-									>
-										Columns <ChevronDown className="ml-2 h-4 w-4" />
-									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="end">
-									{table
-										.getAllColumns()
-										.filter((column) => column.getCanHide())
-										.map((column) => {
-											return (
-												<DropdownMenuCheckboxItem
-													key={column.id}
-													className="capitalize"
-													checked={column.getIsVisible()}
-													onCheckedChange={(value) =>
-														column.toggleVisibility(!!value)
-													}
-												>
-													{column.id}
-												</DropdownMenuCheckboxItem>
-											);
-										})}
-								</DropdownMenuContent>
-							</DropdownMenu>
-						</div>
-						<div className="rounded-md border ">
-							<Table>
-								<TableHeader>
-									{table.getHeaderGroups().map((headerGroup) => (
-										<TableRow key={headerGroup.id}>
-											{headerGroup.headers.map((header) => {
-												return (
-													<TableHead key={header.id}>
-														{header.isPlaceholder
-															? null
-															: flexRender(
-																	header.column.columnDef.header,
-																	header.getContext(),
-																)}
-													</TableHead>
-												);
-											})}
-										</TableRow>
-									))}
-								</TableHeader>
-								<TableBody>
-									{table.getRowModel().rows?.length ? (
-										table.getRowModel().rows.map((row) => (
-											<TableRow
-												key={row.id}
-												className="cursor-pointer"
-												onClick={() => {
-													setSelectedRow(row.original);
-												}}
-												data-state={row.getIsSelected() && "selected"}
-											>
-												{row.getVisibleCells().map((cell) => (
-													<TableCell key={cell.id}>
-														{flexRender(
-															cell.column.columnDef.cell,
-															cell.getContext(),
-														)}
-													</TableCell>
-												))}
-											</TableRow>
-										))
-									) : (
-										<TableRow>
-											<TableCell
-												colSpan={columns.length}
-												className="h-24 text-center"
-											>
-												{isLoading ? (
-													<div className="w-full flex gap-4 items-center justify-center h-[55vh] text-muted-foreground">
-														<Loader2 className="size-4 animate-spin" />
-														<span>Loading requests...</span>
-													</div>
-												) : isError ? (
-													<div className="w-full flex items-center justify-center h-[55vh]">
-														<AlertBlock type="error" className="w-full">
-															{error?.message}
-														</AlertBlock>
-													</div>
-												) : (
-													<div className="w-full flex-col gap-2 flex items-center justify-center h-[55vh]">
-														<span className="text-muted-foreground text-lg font-medium">
-															No results.
-														</span>
-													</div>
-												)}
-											</TableCell>
-										</TableRow>
-									)}
-								</TableBody>
-							</Table>
-						</div>
-						<div className="flex items-center justify-end space-x-2 py-4">
-							{statsLogs?.totalCount && (
-								<span className="text-muted-foreground text-sm">
-									Showing{" "}
-									{Math.min(
-										pagination.pageIndex * pagination.pageSize + 1,
-										statsLogs.totalCount,
-									)}{" "}
-									to{" "}
-									{Math.min(
-										(pagination.pageIndex + 1) * pagination.pageSize,
-										statsLogs.totalCount,
-									)}{" "}
-									of {statsLogs.totalCount} entries
-								</span>
-							)}
-							<div className="space-x-2 flex flex-wrap">
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={() => table.previousPage()}
-									disabled={!table.getCanPreviousPage()}
-								>
-									Previous
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={() => table.nextPage()}
-									disabled={!table.getCanNextPage()}
-								>
-									Next
-								</Button>
-							</div>
-						</div>
-					</div>
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center gap-2">
+				<div className="w-64 max-sm:flex-1">
+					<Input
+						placeholder="Filter by host"
+						value={search}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							setPageIndex(0);
+						}}
+						className="h-8"
+					/>
 				</div>
+				<DataTableFacetedFilter
+					value={statusFilter}
+					setValue={(value) => {
+						setStatusFilter(value);
+						setPageIndex(0);
+					}}
+					title="Status"
+					options={STATUS_OPTIONS}
+				/>
 			</div>
+			{isPending ? (
+				<ListLoader rows={5} />
+			) : error ? (
+				<p className="app-error">
+					{error.message}
+					<BillingLink message={error.message} />
+				</p>
+			) : rows.length === 0 ? (
+				<EmptyState icon={Inbox} title="No requests in this range" />
+			) : (
+				<div className="overflow-x-auto rounded-lg border border-border">
+					<table className="w-full text-left text-[13px]">
+						<thead>
+							<tr>
+								<th className={cn(LIST_TH, "w-16")}>Status</th>
+								<th className={LIST_TH}>Request</th>
+								<th className={cn(LIST_TH, "w-0 max-md:hidden")}>Client</th>
+								<th className={cn(LIST_TH, "w-0 text-right max-sm:hidden")}>
+									Duration
+								</th>
+								<th className={cn(LIST_TH, "w-0 text-right")}>
+									<button
+										type="button"
+										onClick={() => setNewestFirst((v) => !v)}
+										className="app-label inline-flex items-center gap-1 hover:text-foreground"
+									>
+										Time
+										{newestFirst ? (
+											<ArrowDown className="size-3" />
+										) : (
+											<ArrowUp className="size-3" />
+										)}
+									</button>
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map((log, i) => (
+								<tr
+									key={`${log.StartUTC}-${i}`}
+									className={cn(LIST_ROW, "cursor-pointer")}
+									onClick={() => setSelected(log)}
+								>
+									<td
+										className={cn(
+											LIST_TD,
+											"py-2 font-mono",
+											statusTextColor(statusOf(log)),
+										)}
+									>
+										{statusOf(log) || "—"}
+									</td>
+									<td className={cn(LIST_TD, "max-w-0 py-2")}>
+										<div className="flex min-w-0 items-baseline gap-2">
+											<span className="shrink-0 font-mono text-xs text-muted-foreground">
+												{log.RequestMethod}
+											</span>
+											<span className="truncate">
+												<span className="text-muted-foreground">
+													{log.RequestHost}
+												</span>
+												{log.RequestPath}
+											</span>
+										</div>
+									</td>
+									<td
+										className={cn(
+											LIST_TD,
+											"py-2 font-mono text-xs whitespace-nowrap text-muted-foreground max-md:hidden",
+										)}
+									>
+										{log.ClientHost}
+									</td>
+									<td
+										className={cn(
+											LIST_TD,
+											"py-2 text-right font-mono text-xs whitespace-nowrap text-muted-foreground max-sm:hidden",
+										)}
+									>
+										{formatDuration(log.Duration)}
+									</td>
+									<td
+										className={cn(
+											LIST_TD,
+											"py-2 text-right text-xs whitespace-nowrap text-muted-foreground",
+										)}
+									>
+										{format(new Date(log.StartUTC), "MMM d, HH:mm:ss")}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+			{total > 0 && (
+				<div className="flex items-center justify-end gap-2">
+					<span className="text-xs text-muted-foreground">
+						{pageIndex * PAGE_SIZE + 1}–
+						{Math.min((pageIndex + 1) * PAGE_SIZE, total)} of {total}
+					</span>
+					<Button
+						variant="outline"
+						size="xs"
+						onClick={() => setPageIndex((p) => p - 1)}
+						disabled={pageIndex === 0}
+					>
+						<ChevronLeft />
+						Previous
+					</Button>
+					<Button
+						variant="outline"
+						size="xs"
+						onClick={() => setPageIndex((p) => p + 1)}
+						disabled={pageIndex >= lastPage}
+					>
+						Next
+						<ChevronRight />
+					</Button>
+				</div>
+			)}
 			<Sheet
-				open={!!selectedRow}
-				onOpenChange={(_open) => setSelectedRow(undefined)}
+				open={!!selected}
+				onOpenChange={(open) => !open && setSelected(undefined)}
 			>
-				<SheetContent className="w-full sm:max-w-[740px]! flex flex-col">
-					<SheetHeader>
-						<SheetTitle>Request log</SheetTitle>
-						<SheetDescription>
-							Details of the request log entry.
-						</SheetDescription>
+				<SheetContent className="flex w-full flex-col gap-0 sm:max-w-[640px]!">
+					<SheetHeader className="gap-1 border-b border-border pr-12">
+						<SheetTitle className="flex min-w-0 items-baseline gap-2 text-base">
+							<span
+								className={cn(
+									"font-mono",
+									statusTextColor(selected && statusOf(selected)),
+								)}
+							>
+								{selected && (statusOf(selected) || "—")}
+							</span>
+							<span className="truncate">
+								{selected?.RequestMethod} {selected?.RequestHost}
+								{selected?.RequestPath}
+							</span>
+						</SheetTitle>
+						{selected && (
+							<p className="text-xs text-muted-foreground">
+								{format(new Date(selected.StartUTC), "MMM d, HH:mm:ss")} ·{" "}
+								{formatDuration(selected.Duration)}
+							</p>
+						)}
 					</SheetHeader>
-					<ScrollArea className="grow min-h-0">
-						<div className="border rounded-md mx-6">
-							<Table>
-								<TableBody>
-									{Object.entries(selectedRow || {}).map(([key, value]) => (
-										<TableRow key={key}>
-											<TableCell className="font-medium">{key}</TableCell>
-											<TableCell className="truncate wrap-break-word break-before-all whitespace-pre-wrap">
-												{key === "RequestAddr" ? (
-													<div className="flex items-center gap-2 bg-muted p-1 rounded">
-														<span>{value}</span>
-														<Copy
-															onClick={() => {
-																copy(value);
-																toast.success("Copied to clipboard");
-															}}
-															className="h-4 w-4 text-muted-foreground cursor-pointer"
-														/>
-													</div>
-												) : (
-													formatValue(key, value)
-												)}
-											</TableCell>
-										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-					</ScrollArea>
-					<SheetFooter className="border-t">
-						<Button
-							variant="outline"
-							className="w-full gap-2"
-							onClick={() => {
-								const logs = JSON.stringify(selectedRow, null, 2);
-								const element = document.createElement("a");
-								element.setAttribute(
-									"href",
-									`data:text/plain;charset=utf-8,${encodeURIComponent(logs)}`,
-								);
-								element.setAttribute("download", "logs.json");
-
-								element.style.display = "none";
-								document.body.appendChild(element);
-
-								element.click();
-
-								document.body.removeChild(element);
-							}}
-						>
-							<Download className="h-4 w-4" />
-							Download as JSON
+					<div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+						<dl className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+							{Object.entries(selected ?? {}).map(([key, value]) => (
+								<div
+									key={key}
+									className="grid grid-cols-[180px_minmax(0,1fr)] gap-3 px-4 py-2"
+								>
+									<dt className="text-xs text-muted-foreground">{key}</dt>
+									<dd className="font-mono text-xs break-all whitespace-pre-wrap">
+										{typeof value === "object" && value !== null
+											? JSON.stringify(value, null, 2)
+											: DURATION_KEYS.includes(key)
+												? formatDuration(Number(value))
+												: String(value === "" ? "—" : value)}
+									</dd>
+								</div>
+							))}
+						</dl>
+					</div>
+					<div className="flex justify-end border-t border-border px-6 py-3">
+						<Button variant="outline" size="sm" onClick={download}>
+							<Download className="size-3.5" />
+							Download JSON
 						</Button>
-					</SheetFooter>
+					</div>
 				</SheetContent>
 			</Sheet>
-		</>
+		</div>
 	);
 };

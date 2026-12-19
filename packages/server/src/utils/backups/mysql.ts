@@ -14,6 +14,7 @@ import {
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -34,12 +35,16 @@ export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MySQL Backup",
-		description: "MySQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(mysql.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -12,7 +12,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,7 +23,6 @@ import {
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { api } from "~/utils/api";
@@ -70,12 +68,8 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 	});
 
 	useEffect(() => {
-		if (data) {
-			form.reset({
-				env: data.env ?? "",
-			});
-		}
-	}, [data, form, form.reset]);
+		if (!isOpen) form.reset({ env: data?.env ?? "" });
+	}, [isOpen, data?.env, form]);
 
 	const onSubmit = async (formData: UpdateEnvironment) => {
 		await mutateAsync({
@@ -83,7 +77,8 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 			environmentId: environmentId,
 		})
 			.then(() => {
-				toast.success("Environment variables updated successfully");
+				toast.success("Environment variables updated");
+				setIsOpen(false);
 				utils.environment.one.invalidate({ environmentId });
 			})
 			.catch(() => {
@@ -131,20 +126,14 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-6xl">
 				<DialogHeader>
-					<DialogTitle>Environment Variables</DialogTitle>
-					<DialogDescription>
-						Update the environment variables that are accessible to all services
-						in this environment.
-					</DialogDescription>
+					<DialogTitle>Environment variables</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				<AlertBlock type="info">
-					Use this syntax to reference environment-level variables in your
-					service environments:{" "}
-					<code>API_URL=${"{{environment.API_URL}}"}</code>. You can also
-					reference secrets from a configured vault provider:{" "}
-					<code>DB_URL=${"{{vault.<provider>.<secret>}}"}</code>
-				</AlertBlock>
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
 						<Form {...form}>
@@ -158,7 +147,18 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 									render={({ field }) => (
 										<FormItem>
 											<div className="flex items-center justify-between">
-												<FormLabel>Environment variables</FormLabel>
+												<p className="text-xs text-muted-foreground">
+													Shared by every service in this environment. Reference
+													with{" "}
+													<code className="font-mono">
+														${"{{environment.NAME}}"}
+													</code>
+													, or a vault secret with{" "}
+													<code className="font-mono">
+														${"{{vault.<provider>.<secret>}}"}
+													</code>
+													.
+												</p>
 												<VaultImportDialog
 													projectId={data?.projectId}
 													environmentId={environmentId}
@@ -192,8 +192,15 @@ API_KEY=your-api-key-here
 								/>
 								{canWrite && (
 									<DialogFooter>
+										<Button
+											type="button"
+											variant="secondary"
+											onClick={() => setIsOpen(false)}
+										>
+											Cancel
+										</Button>
 										<Button isLoading={isPending} type="submit">
-											Update
+											Save
 										</Button>
 									</DialogFooter>
 								)}

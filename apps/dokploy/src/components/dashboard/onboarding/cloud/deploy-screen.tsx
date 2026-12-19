@@ -1,18 +1,25 @@
 import {
+	ArrowRight,
+	ArrowRightIcon,
 	ArrowUpRightIcon,
 	BoxIcon,
-	CheckCircle2,
 	GitBranchIcon,
 	Loader2,
+	MousePointerClick,
+	Rocket,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import ConfettiExplosion from "react-confetti-explosion";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { ScreenHeading } from "./screen-heading";
+import {
+	OptionRow,
+	OptionRows,
+	ScreenHeading,
+	SectionLabel,
+} from "./screen-heading";
 import { trackOnboarding } from "./track";
 
 const TEMPLATES = [
@@ -41,16 +48,28 @@ const OWN_OPTIONS = [
 	{
 		id: "git",
 		icon: GitBranchIcon,
-		title: "From a Git repository",
-		desc: "GitHub, GitLab or any Git URL.",
+		title: "Git repository",
+		desc: "GitHub, GitLab, any URL",
 	},
 	{
 		id: "image",
 		icon: BoxIcon,
-		title: "From a Docker image",
-		desc: "Any public or private image.",
+		title: "Docker image",
+		desc: "Public or private",
 	},
 ];
+
+const Radio = ({ selected }: { selected: boolean }) => (
+	<span
+		aria-hidden
+		className={cn(
+			"flex size-4 shrink-0 items-center justify-center rounded-full border",
+			selected ? "border-foreground" : "border-border",
+		)}
+	>
+		{selected && <span className="size-2 rounded-full bg-foreground" />}
+	</span>
+);
 
 export interface OnboardingProject {
 	projectId: string;
@@ -228,99 +247,62 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 		}
 	};
 
+	const locked = isStarting || isDeploying;
+
 	const ownOptions = (
-		<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
-			{OWN_OPTIONS.map((option) => (
-				<button
-					key={option.id}
-					type="button"
-					disabled={isLeaving !== null || isStarting || isDeploying}
-					onClick={() => handleOwnCode(option.id)}
-					className="group flex flex-col items-start justify-between gap-6 bg-background p-6 text-left transition-colors hover:bg-muted/40 disabled:opacity-60"
-				>
-					<div className="flex flex-col gap-3">
-						<span className="flex size-10 items-center justify-center rounded-lg border bg-muted/40">
-							<option.icon className="size-5" aria-hidden />
-						</span>
-						<div>
-							<p className="font-medium">{option.title}</p>
-							<p className="mt-1 text-sm text-muted-foreground">
-								{option.desc}
-							</p>
-						</div>
-					</div>
-					<span className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground transition-colors group-hover:text-foreground">
-						{isLeaving === option.id ? (
-							<>
-								<Loader2 className="size-3.5 animate-spin" />
-								Opening...
-							</>
-						) : (
-							"Open my project →"
-						)}
-					</span>
-				</button>
-			))}
+		<div
+			className={cn(
+				isLeaving !== null || locked ? "pointer-events-none opacity-60" : "",
+			)}
+		>
+			<OptionRows>
+				{OWN_OPTIONS.map((option) => (
+					<OptionRow
+						key={option.id}
+						icon={<option.icon className="size-4" aria-hidden />}
+						title={option.title}
+						description={option.desc}
+						trailing={
+							isLeaving === option.id ? (
+								<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+							) : (
+								<ArrowRightIcon className="size-4 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
+							)
+						}
+						onClick={() => handleOwnCode(option.id)}
+					/>
+				))}
+			</OptionRows>
 		</div>
 	);
 
 	if (deployment && deployStatus === "done") {
 		return (
-			<section className="flex flex-col gap-10">
-				<div className="fixed inset-x-0 top-0 flex justify-center pointer-events-none">
-					<ConfettiExplosion
-						duration={3000}
-						force={0.35}
-						particleCount={200}
-						width={1200}
-						zIndex={60}
-					/>
-				</div>
-				<ScreenHeading
-					eyebrow={
-						<>
-							<CheckCircle2 className="size-3.5" />
-							Live
-						</>
-					}
-					title={`${template?.name ?? "Your app"} is running.`}
-				>
-					Your first deploy worked, on your own server. Open it, or deploy your
-					own app next.
-				</ScreenHeading>
+			<section className="flex flex-col gap-5">
+				<ScreenHeading title={`${template?.name ?? "Your app"} is running`} />
 
 				{deployment.url && (
-					<div className="flex flex-col overflow-hidden rounded-2xl border">
-						<div className="flex items-center gap-2 border-b bg-muted/30 px-5 py-3">
-							<span className="size-2 shrink-0 rounded-full bg-green-500" />
-							<span className="font-mono text-xs text-muted-foreground">
-								Reachable now
-							</span>
-						</div>
-						<a
-							href={deployment.url}
-							target="_blank"
-							rel="noreferrer"
-							className="flex items-center justify-between gap-3 p-5 transition-colors hover:bg-muted/40"
-						>
-							<span className="truncate font-mono text-sm">
-								{deployment.url}
-							</span>
-							<ArrowUpRightIcon className="size-4 shrink-0" />
-						</a>
-					</div>
+					<a
+						href={deployment.url}
+						target="_blank"
+						rel="noreferrer"
+						className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 transition-colors hover:bg-foreground/[0.03]"
+					>
+						<span className="size-2 shrink-0 rounded-full bg-green-600 dark:bg-green-500" />
+						<span className="truncate font-sans text-[13px] text-foreground">
+							{deployment.url}
+						</span>
+						<ArrowUpRightIcon className="ml-auto size-4 shrink-0 text-muted-foreground" />
+					</a>
 				)}
 
-				<div className="flex flex-col gap-4">
-					<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-						Next, your own code
-					</span>
+				<div className="flex flex-col gap-2.5">
+					<SectionLabel>Next, your own code</SectionLabel>
 					{ownOptions}
 				</div>
 
 				<Button
-					size="lg"
-					className="w-fit px-8"
+					className="w-fit"
 					isLoading={isLeaving === "dashboard"}
 					onClick={async () => {
 						setIsLeaving("dashboard");
@@ -329,113 +311,69 @@ export const DeployScreen = ({ onFinish, onDeployed }: Props) => {
 					}}
 				>
 					Go to my project
+					<ArrowRight />
 				</Button>
 			</section>
 		);
 	}
 
 	return (
-		<section className="flex flex-col gap-10">
-			<ScreenHeading
-				eyebrow={
-					<>
-						<CheckCircle2 className="size-3.5" />
-						Server connected
-					</>
-				}
-				title="Ship something."
-			>
-				Your server is ready. Deploy something to it right away.
+		<section className="flex flex-col gap-5">
+			<ScreenHeading title="Deploy something">
+				Your server is connected.
 			</ScreenHeading>
 
-			<div className="flex flex-col gap-4">
-				<div className="flex flex-wrap items-baseline justify-between gap-2">
-					<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-						Start from a template
-					</span>
-					<span className="rounded-full bg-primary px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.15em] text-primary-foreground">
-						Recommended
-					</span>
-				</div>
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-px bg-border rounded-2xl overflow-hidden border">
-					{TEMPLATES.map((item) => {
-						const selected = templateId === item.id;
-						return (
-							<button
+			<div className="flex flex-col gap-2.5">
+				<SectionLabel>One-click template</SectionLabel>
+				<div className={cn(locked && "pointer-events-none opacity-60")}>
+					<OptionRows>
+						{TEMPLATES.map((item) => (
+							<OptionRow
 								key={item.id}
-								type="button"
-								aria-pressed={selected}
-								disabled={isStarting || isDeploying}
-								onClick={() => setTemplateId(item.id)}
-								className={cn(
-									"relative flex items-center gap-4 p-5 text-left transition-colors disabled:opacity-60",
-									selected ? "bg-muted" : "bg-background hover:bg-muted/40",
-								)}
-							>
-								<span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background">
+								icon={
 									<img
 										src={`https://templates.dokploy.com/blueprints/${item.id}/${item.logo}`}
 										alt=""
-										className="size-5 object-contain"
+										className="size-4 object-contain"
 									/>
-								</span>
-								<span className="flex flex-col">
-									<span className="font-medium">{item.name}</span>
-									<span className="text-sm text-muted-foreground">
-										{item.desc}
-									</span>
-								</span>
-								<span
-									aria-hidden
-									className={cn(
-										"ml-auto flex size-4 shrink-0 items-center justify-center rounded-full border",
-										selected ? "border-primary" : "border-muted-foreground/40",
-									)}
-								>
-									{selected && (
-										<span className="size-2 rounded-full bg-primary" />
-									)}
-								</span>
-							</button>
-						);
-					})}
+								}
+								title={item.name}
+								description={item.desc}
+								selected={templateId === item.id}
+								trailing={<Radio selected={templateId === item.id} />}
+								onClick={() => setTemplateId(item.id)}
+							/>
+						))}
+					</OptionRows>
 				</div>
-				<p className="text-sm text-muted-foreground">
-					One click, with no repository or build settings. See an app running on
-					your server before you connect your own code.
-				</p>
 				{deployStatus === "error" && (
 					<AlertBlock type="error">
-						The deployment failed. Try another template, or open the project to
-						read the logs.
+						Deploy failed. Try another template.
 					</AlertBlock>
 				)}
 				{isDeploying ? (
 					<div
-						className="flex items-center gap-3 rounded-2xl border p-5 text-sm text-muted-foreground"
+						className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 text-[13px]"
 						aria-live="polite"
 					>
-						<Loader2 className="size-4 shrink-0 animate-spin" />
-						Deploying {template?.name} to your server. This usually takes a
-						minute or two.
+						<Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+						<span className="text-foreground">Deploying {template?.name}…</span>
 					</div>
 				) : (
 					<Button
-						size="lg"
-						className="w-fit px-8"
+						className="mt-1.5 w-fit"
 						isLoading={isStarting}
 						disabled={!serverId || !template}
 						onClick={handleDeploy}
 					>
+						{template ? <Rocket /> : <MousePointerClick />}
 						{template ? `Deploy ${template.name}` : "Pick a template"}
 					</Button>
 				)}
 			</div>
 
-			<div className="flex flex-col gap-4 border-t pt-10">
-				<span className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-					Or deploy your own code
-				</span>
+			<div className="flex flex-col gap-2.5 border-t border-border pt-5">
+				<SectionLabel>Or your own code</SectionLabel>
 				{ownOptions}
 			</div>
 		</section>

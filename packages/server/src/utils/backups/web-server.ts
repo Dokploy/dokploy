@@ -21,6 +21,7 @@ import {
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -58,7 +59,11 @@ export const runWebServerBackup = async (backup: BackupSchedule) => {
 			destination,
 			`${getBackupFolder(backup)}${backupFileName}`,
 		);
-		const rcloneFlags = getRcloneFlags(destination, s3Path);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			s3Path,
+			await getS3CredentialsOptions(),
+		);
 
 		try {
 			await execAsync(`mkdir -p ${tempDir}/filesystem`);

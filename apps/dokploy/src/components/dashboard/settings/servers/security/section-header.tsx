@@ -1,40 +1,128 @@
-import { Loader2, RefreshCw, ServerCrash } from "lucide-react";
+import { Loader2, RefreshCw, Search, ServerCrash } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
 
 interface Props {
-	title: string;
 	description: string;
 	onRefresh: () => void;
 	isRefreshing: boolean;
 }
 
 export const SectionHeader = ({
-	title,
 	description,
 	onRefresh,
 	isRefreshing,
 }: Props) => (
-	<div className="flex items-start justify-between gap-4 py-2">
-		<div className="space-y-1">
-			<h3 className="text-lg font-semibold">{title}</h3>
-			<p className="text-sm text-muted-foreground">{description}</p>
-		</div>
+	<div className="flex items-center justify-between gap-4">
+		<p className="text-sm text-muted-foreground">{description}</p>
 		<Button
-			variant="outline"
-			size="sm"
+			variant="ghost"
+			size="icon-sm"
+			className="text-muted-foreground"
+			aria-label="Refresh"
+			title="Refresh"
 			onClick={onRefresh}
-			isLoading={isRefreshing}
+			disabled={isRefreshing}
 		>
-			<RefreshCw className="size-4" />
-			Refresh
+			<RefreshCw className={cn("size-3.5", isRefreshing && "animate-spin")} />
 		</Button>
 	</div>
 );
 
-export const LoadingState = ({ label }: { label: string }) => (
+export const Section = ({
+	title,
+	actions,
+	children,
+}: {
+	title: ReactNode;
+	actions?: ReactNode;
+	children: ReactNode;
+}) => (
+	<section className="flex flex-col gap-2">
+		<div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+			<h4 className="app-label">{title}</h4>
+			{actions && <div className="flex items-center gap-2">{actions}</div>}
+		</div>
+		{children}
+	</section>
+);
+
+export const SearchInput = ({
+	value,
+	onChange,
+	placeholder,
+	className,
+}: {
+	value: string;
+	onChange: (value: string) => void;
+	placeholder: string;
+	className?: string;
+}) => (
+	<div className={cn("relative shrink-0", className)}>
+		<Search className="pointer-events-none absolute left-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+		<Input
+			placeholder={placeholder}
+			className="h-8 pl-8 text-[13px]"
+			value={value}
+			onChange={(e) => onChange(e.target.value)}
+		/>
+	</div>
+);
+
+export const EmptyRow = ({
+	colSpan,
+	children,
+}: {
+	colSpan: number;
+	children: ReactNode;
+}) => (
+	<tr>
+		<td
+			colSpan={colSpan}
+			className="px-[18px] py-8 text-center text-[13px] text-muted-foreground"
+		>
+			{children}
+		</td>
+	</tr>
+);
+
+export const ConnectingState = ({ label }: { label: string }) => (
 	<div className="flex min-h-80 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-		<Loader2 className="size-6 animate-spin" />
+		<Loader2 className="size-5 animate-spin" />
 		{label}
+	</div>
+);
+
+export const LoadingState = () => (
+	<div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+		<div className="flex items-center justify-between">
+			<Skeleton className="h-3.5 w-72" />
+			<Skeleton className="size-7" />
+		</div>
+		<div className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-border p-4 md:grid-cols-3">
+			{[0, 1, 2].map((i) => (
+				<div key={i} className="flex flex-col gap-2">
+					<Skeleton className="h-2.5 w-20" />
+					<Skeleton className="h-5 w-14" />
+				</div>
+			))}
+		</div>
+		<div className="overflow-hidden rounded-lg border border-border">
+			{[0, 1, 2, 3].map((i) => (
+				<div
+					key={i}
+					className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0"
+					style={{ opacity: 1 - i * 0.18 }}
+				>
+					<Skeleton className="h-3 w-32" />
+					<Skeleton className="h-3 w-24" />
+					<Skeleton className="ml-auto h-3 w-16" />
+				</div>
+			))}
+		</div>
 	</div>
 );
 
@@ -54,27 +142,31 @@ export const ErrorState = ({
 }: ErrorStateProps) => {
 	const isConnectionError = CONNECTION_ERROR.test(message);
 	return (
-		<div className="flex min-h-80 flex-col items-center justify-center gap-4 px-6 text-center">
-			<div className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
-				<ServerCrash className="size-6 text-destructive" />
+		<div className="flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-12 text-center">
+			<div className="flex size-10 items-center justify-center rounded-lg border border-border bg-card">
+				<ServerCrash className="size-[18px] text-muted-foreground" />
 			</div>
-			<div className="max-w-md space-y-1">
-				<h3 className="font-semibold">
+			<div className="flex max-w-md flex-col items-center gap-1">
+				<span className="text-sm font-medium text-foreground">
 					{isConnectionError
 						? "Couldn't connect to the server"
 						: "Something went wrong"}
-				</h3>
-				<p className="text-sm text-muted-foreground">
+				</span>
+				<span className="text-[13px] leading-relaxed text-muted-foreground">
 					{isConnectionError
 						? "Dokploy could not reach this server over SSH. Check that it is online and reachable, then try again."
 						: "The server returned an error while reading this information."}
-				</p>
+				</span>
 			</div>
 			<code className="max-w-md break-all rounded-md bg-muted px-3 py-1.5 text-xs text-muted-foreground">
 				{message}
 			</code>
-			<Button variant="outline" onClick={onRetry} isLoading={isRetrying}>
-				<RefreshCw className="size-4" />
+			<Button
+				variant="outline"
+				size="sm"
+				onClick={onRetry}
+				isLoading={isRetrying}
+			>
 				Try again
 			</Button>
 		</div>

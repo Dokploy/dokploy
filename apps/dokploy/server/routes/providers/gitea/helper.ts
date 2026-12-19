@@ -17,7 +17,7 @@ export interface Gitea {
 	gitProvider: {
 		name: string;
 		gitProviderId: string;
-		providerType: "github" | "gitlab" | "bitbucket" | "gitea";
+		providerType: "github" | "gitlab" | "bitbucket" | "gitea" | "azure-devops";
 		createdAt: string;
 		organizationId: string;
 		userId: string;
@@ -38,5 +38,5 @@ export const redirectWithError = (res: ServerResponse, error: string) =>
 	redirect(
 		res,
 		307,
-		`/dashboard/settings/git-providers?error=${encodeURIComponent(error)}`,
+		`/settings/git-providers?error=${encodeURIComponent(error)}`,
 	);

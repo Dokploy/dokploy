@@ -14,6 +14,7 @@ import {
 	type PermissionCtx,
 } from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
+import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
@@ -272,7 +273,7 @@ export const getServicesByServerId = async (
 				name: row.name,
 				projectId,
 				environmentId,
-				url: `/dashboard/project/${projectId}/environment/${environmentId}/services/${type}/${row[idColumn]}`,
+				url: `/project/${projectId}?environmentId=${environmentId}&service=${row[idColumn]}`,
 			});
 		}
 	}
@@ -405,4 +406,9 @@ export const checkAgentMetricsAccess = async (
 		});
 	}
 	return { serverId };
+};
+
+export const checkServerConnection = async (serverId: string) => {
+	await execAsyncRemote(serverId, "echo ok");
+	return true;
 };

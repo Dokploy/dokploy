@@ -1,5 +1,4 @@
-import { CheckIcon } from "lucide-react";
-import { Badge } from "~/components/ui/badge";
+import { CheckIcon, ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -68,17 +67,13 @@ export function SinceLogsFilter({
 		<Popover>
 			<PopoverTrigger asChild>
 				<Button
-					variant="outline"
+					variant="ghost"
 					size="sm"
-					className="h-9 bg-input text-sm placeholder-gray-400 w-full sm:w-auto"
+					title={title}
+					className="h-8 shrink-0 gap-1 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
 				>
-					{title}
-					<Separator orientation="vertical" className="mx-2 h-4" />
-					<div className="space-x-1 flex">
-						<Badge variant="blank" className="rounded-sm px-1 font-normal">
-							{selectedLabel}
-						</Badge>
-					</div>
+					{selectedLabel}
+					<ChevronDown className="size-3 opacity-60" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent className="w-[200px] p-0" align="start">

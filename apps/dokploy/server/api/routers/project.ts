@@ -1,4 +1,5 @@
 import {
+	assertServiceRepositoryAllowed,
 	createApplication,
 	createBackup,
 	createCompose,
@@ -382,6 +383,7 @@ export const projectRouter = createTRPCRouter({
 								mariadbId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 						mongo: {
@@ -389,6 +391,7 @@ export const projectRouter = createTRPCRouter({
 								mongoId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 						mysql: {
@@ -396,6 +399,7 @@ export const projectRouter = createTRPCRouter({
 								mysqlId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 						postgres: {
@@ -403,6 +407,7 @@ export const projectRouter = createTRPCRouter({
 								postgresId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 						redis: {
@@ -410,6 +415,7 @@ export const projectRouter = createTRPCRouter({
 								redisId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 						compose: {
@@ -425,6 +431,7 @@ export const projectRouter = createTRPCRouter({
 								libsqlId: true,
 								name: true,
 								appName: true,
+								applicationStatus: true,
 							},
 						},
 					},
@@ -641,6 +648,10 @@ export const projectRouter = createTRPCRouter({
 		const billingGatePassed = IS_CLOUD ? !billingStatus.hasActiveAccess : true;
 		const isFreshAccount = projectCount === 0 && billingGatePassed;
 		const isMidOnboarding = IS_CLOUD && !!currentUser.onboardingStep;
+		const requiresPlan = !(await hasPlanAccess(
+			ctx.user.ownerId,
+			ctx.session.activeOrganizationId,
+		));
 
 		return {
 			shouldShowOnboarding:
@@ -649,10 +660,11 @@ export const projectRouter = createTRPCRouter({
 				(isFreshAccount || isMidOnboarding),
 			onboardingStep: currentUser.onboardingStep,
 			projectCount,
-			requiresPlan: !(await hasPlanAccess(
-				ctx.user.ownerId,
-				ctx.session.activeOrganizationId,
-			)),
+			requiresPlan,
+			planSkipped:
+				requiresPlan &&
+				!!(await findUserById(ctx.user.ownerId)).onboardingCompletedAt,
+			canSkipPlan: isOwner,
 			canManageBilling: isOwner || ctx.user.role === "admin",
 			isOwner,
 			...billingStatus,
@@ -896,6 +908,20 @@ export const projectRouter = createTRPCRouter({
 							code: "UNAUTHORIZED",
 							message: "You don't have access to this project",
 						});
+					}
+				}
+
+				for (const service of input.includeServices
+					? (input.selectedServices ?? [])
+					: []) {
+					if (service.type === "application") {
+						await assertServiceRepositoryAllowed(
+							await findApplicationById(service.id),
+						);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
 					}
 				}
 

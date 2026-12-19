@@ -1,39 +1,31 @@
-import { Copy, Loader2, Server } from "lucide-react";
+import { Copy, Rocket, Server, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { telemetryProviderIcons } from "~/components/icons/telemetry-provider-icons";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	EmptyState,
+	ListLoader,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Label } from "~/components/ui/label";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 type Status = "running" | "not-running" | "stopped" | "unknown";
 
-const statusBadge = (status: Status) => {
-	if (status === "running") {
-		return <Badge variant="green">Running</Badge>;
-	}
-	if (status === "not-running") {
-		return <Badge variant="yellow">Not running</Badge>;
-	}
-	if (status === "stopped") {
-		return <Badge variant="secondary">Not deployed</Badge>;
-	}
-	return <Badge variant="destructive">Unreachable</Badge>;
+const STATUS: Record<
+	Status,
+	{ label: string; tone: "success" | "warning" | "error" | "muted" }
+> = {
+	running: { label: "Running", tone: "success" },
+	"not-running": { label: "Not running", tone: "warning" },
+	stopped: { label: "Not deployed", tone: "muted" },
+	unknown: { label: "Unreachable", tone: "error" },
 };
-
-export const providerLabel = (provider: { name: string; signals: string[] }) =>
-	`${provider.name} (${provider.signals.length === 2 ? "logs and metrics" : provider.signals[0]})`;
 
 export const ShowServers = () => {
 	const utils = api.useUtils();
@@ -155,207 +147,172 @@ export const ShowServers = () => {
 			);
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Server className="size-6 text-muted-foreground self-center" />
-							Servers
-						</CardTitle>
-						<CardDescription>
-							Pick which providers each server ships to, then deploy its Vector
-							agent; a provider receives every signal it sends, and cAdvisor
-							runs next to the agent on 127.0.0.1:4510 when metrics are shipped.
-							Services deployed before Logs & Metrics need a redeploy to get the
-							labels it uses; until then their logs and container metrics are
-							not shipped from the Dokploy server.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
-						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[15vh]">
-								<span>Checking servers...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
-						) : !hasProviders && !visibleTargets?.length ? (
-							<div className="flex flex-col items-center gap-3 min-h-[15vh] justify-center">
-								<Server className="size-8 self-center text-muted-foreground" />
-								<span className="text-base text-muted-foreground text-center">
-									Add a provider first — there's nowhere to ship to yet
-								</span>
-							</div>
-						) : (
-							<div className="flex flex-col gap-4">
-								{visibleTargets?.map((target) => {
-									const key = keyOf(target.serverId);
-									const saved = target.telemetryProviderIds;
-									const ids = idsFor(target.serverId, saved);
-									const isBusy = pendingTarget === key;
-									const agentDeployed = target.status !== "stopped";
-									const hasEnabledSelected = ids.some(
-										(id) =>
-											providers?.find((p) => p.telemetryProviderId === id)
-												?.enabled,
-									);
+		<section className="flex flex-col gap-3">
+			<div className="flex flex-col gap-0.5">
+				<h3 className="m-0 font-medium text-[15px]">Servers</h3>
+				<p className="m-0 text-xs text-muted-foreground">
+					Pick the providers each server ships to and deploy its agent. Services
+					deployed earlier need a redeploy to ship their logs.
+				</p>
+			</div>
+			{isPending ? (
+				<ListLoader rows={2} />
+			) : !visibleTargets?.length ? (
+				<EmptyState
+					icon={Server}
+					title={hasProviders ? "No servers yet" : "No providers to ship to"}
+					description={
+						hasProviders
+							? "Add a remote server to ship its logs and metrics."
+							: "Add a provider above, then pick the servers that send to it."
+					}
+				/>
+			) : (
+				<RowList>
+					{visibleTargets.map((target) => {
+						const key = keyOf(target.serverId);
+						const saved = target.telemetryProviderIds;
+						const ids = idsFor(target.serverId, saved);
+						const isBusy = pendingTarget === key;
+						const agentDeployed = target.status !== "stopped";
+						const hasEnabledSelected = ids.some(
+							(id) =>
+								providers?.find((p) => p.telemetryProviderId === id)?.enabled,
+						);
+						const status = STATUS[target.status as Status] ?? STATUS.unknown;
+						const error = errors[key];
 
-									return (
-										<div
-											key={key}
-											className="flex flex-col gap-3 rounded-lg border p-4"
-										>
-											<div className="flex items-center justify-between">
-												<div className="flex flex-col">
-													<span className="text-sm font-medium">
-														{target.name}
-													</span>
-													{target.ipAddress && (
-														<span className="text-xs text-muted-foreground">
-															{target.ipAddress}
-														</span>
-													)}
-												</div>
-												<div className="flex items-center gap-2">
-													{statusBadge(target.status as Status)}
-													{agentDeployed && (
-														<DialogAction
-															title="Remove the Vector agent"
-															description="This server stops shipping logs and metrics until you deploy it again. Continue?"
-															type="destructive"
-															onClick={() => handleRemove(target.serverId)}
-														>
-															<Button
-																variant="ghost"
-																size="sm"
-																isLoading={isBusy}
-															>
-																Remove
-															</Button>
-														</DialogAction>
-													)}
-												</div>
-											</div>
-
-											<div className="flex flex-col gap-2">
-												{hasProviders && (
-													<span className="text-xs font-medium">Providers</span>
-												)}
-												<div className="flex flex-col gap-2">
-													{providers?.map((provider) => {
-														const ProviderIcon =
-															telemetryProviderIcons[
-																provider.providerType as keyof typeof telemetryProviderIcons
-															];
-														return (
-															<div
-																key={provider.telemetryProviderId}
-																className={`flex flex-row items-center gap-2 text-sm ${
-																	provider.enabled ? "" : "opacity-60"
-																}`}
-															>
-																<Checkbox
-																	id={`${key}-${provider.telemetryProviderId}`}
-																	disabled={
-																		!provider.enabled &&
-																		!ids.includes(provider.telemetryProviderId)
-																	}
-																	checked={ids.includes(
-																		provider.telemetryProviderId,
-																	)}
-																	onCheckedChange={() =>
-																		toggleProvider(
-																			target.serverId,
-																			saved,
-																			provider.telemetryProviderId,
-																		)
-																	}
-																/>
-																{ProviderIcon && (
-																	<ProviderIcon className="size-4 shrink-0" />
-																)}
-																<Label
-																	htmlFor={`${key}-${provider.telemetryProviderId}`}
-																	className={`font-normal ${
-																		provider.enabled
-																			? "cursor-pointer"
-																			: "cursor-not-allowed"
-																	}`}
-																>
-																	{providerLabel(provider)}
-																</Label>
-																{!provider.enabled && (
-																	<Badge variant="secondary">Disabled</Badge>
-																)}
-															</div>
-														);
-													})}
-												</div>
-											</div>
-
-											{errors[key] && (
-												<AlertBlock type="error" className="items-start">
-													<div className="flex w-full flex-col gap-2">
-														<span className="font-medium">
-															{errors[key].title}
-														</span>
-														<pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-background/50 p-2 font-mono text-xs">
-															{errors[key].message}
-														</pre>
-														<Button
-															variant="ghost"
-															size="sm"
-															className="w-fit"
-															onClick={() => {
-																navigator.clipboard.writeText(
-																	errors[key]?.message ?? "",
-																);
-																toast.success("Error copied");
-															}}
-														>
-															<Copy className="size-3.5" />
-															Copy
-														</Button>
-													</div>
-												</AlertBlock>
-											)}
-
-											{hasProviders && (
-												<div className="flex items-center justify-end gap-3">
-													{ids.length > 0 && !hasEnabledSelected && (
-														<span className="text-xs text-muted-foreground">
-															Every selected provider is disabled — nothing
-															would ship.
-														</span>
-													)}
-													<Button
-														size="sm"
-														isLoading={isBusy}
-														disabled={!hasEnabledSelected}
-														onClick={() => handleDeploy(target.serverId, ids)}
-													>
-														{agentDeployed || saved.length > 0
-															? "Redeploy"
-															: "Deploy"}
-													</Button>
-												</div>
-											)}
-										</div>
-									);
-								})}
-
-								{visibleTargets?.length === 0 && (
-									<div className="flex flex-col items-center gap-3 min-h-[15vh] justify-center">
-										<Server className="size-8 self-center text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											You don't have any server yet
+						return (
+							<div
+								key={key}
+								className="flex flex-col gap-3 border-b border-border px-4 py-3 last:border-b-0"
+							>
+								<div className="flex items-center gap-3">
+									<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+										<span className="truncate text-sm font-medium">
+											{target.name}
 										</span>
+										{target.ipAddress && (
+											<span className="truncate text-xs text-muted-foreground">
+												{target.ipAddress}
+											</span>
+										)}
+									</div>
+									<StatusPill tone={status.tone}>{status.label}</StatusPill>
+									<div className="flex shrink-0 items-center gap-1">
+										{agentDeployed && (
+											<DialogAction
+												title="Remove the Vector agent"
+												description="This server stops shipping logs and metrics until you deploy it again."
+												type="destructive"
+												onClick={() => handleRemove(target.serverId)}
+											>
+												<Button
+													variant="ghost"
+													size="xs"
+													className="text-muted-foreground"
+													disabled={isBusy}
+												>
+													<Trash2 />
+													Remove
+												</Button>
+											</DialogAction>
+										)}
+										{hasProviders && (
+											<Button
+												variant="outline"
+												size="xs"
+												isLoading={isBusy}
+												disabled={!hasEnabledSelected}
+												onClick={() => handleDeploy(target.serverId, ids)}
+											>
+												<Rocket />
+												{agentDeployed || saved.length > 0
+													? "Redeploy"
+													: "Deploy"}
+											</Button>
+										)}
+									</div>
+								</div>
+
+								{hasProviders && (
+									<div className="flex flex-wrap gap-x-5 gap-y-2">
+										{providers?.map((provider) => {
+											const ProviderIcon =
+												telemetryProviderIcons[
+													provider.providerType as keyof typeof telemetryProviderIcons
+												];
+											const checked = ids.includes(
+												provider.telemetryProviderId,
+											);
+											return (
+												<Label
+													key={provider.telemetryProviderId}
+													className={cn(
+														"font-normal",
+														provider.enabled
+															? "cursor-pointer"
+															: "cursor-not-allowed opacity-50",
+													)}
+												>
+													<Checkbox
+														disabled={!provider.enabled && !checked}
+														checked={checked}
+														onCheckedChange={() =>
+															toggleProvider(
+																target.serverId,
+																saved,
+																provider.telemetryProviderId,
+															)
+														}
+													/>
+													{ProviderIcon && (
+														<ProviderIcon className="size-3.5 shrink-0" />
+													)}
+													{provider.name}
+													<span className="text-xs text-muted-foreground">
+														{provider.enabled
+															? provider.signals.join(" + ")
+															: "disabled"}
+													</span>
+												</Label>
+											);
+										})}
+									</div>
+								)}
+
+								{ids.length > 0 && !hasEnabledSelected && (
+									<p className="m-0 text-xs text-yellow-600 dark:text-yellow-500">
+										Every selected provider is disabled, nothing would ship.
+									</p>
+								)}
+
+								{error && (
+									<div className="flex flex-col gap-2 app-error">
+										<div className="flex items-center justify-between gap-2">
+											<span className="font-medium">{error.title}</span>
+											<Button
+												variant="ghost"
+												size="icon-sm"
+												aria-label="Copy error"
+												onClick={() => {
+													navigator.clipboard.writeText(error.message);
+													toast.success("Error copied");
+												}}
+											>
+												<Copy className="size-3.5" />
+											</Button>
+										</div>
+										<pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-xs">
+											{error.message}
+										</pre>
 									</div>
 								)}
 							</div>
-						)}
-					</CardContent>
-				</div>
-			</Card>
-		</div>
+						);
+					})}
+				</RowList>
+			)}
+		</section>
 	);
 };

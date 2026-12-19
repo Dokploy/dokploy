@@ -1,12 +1,13 @@
 import {
 	CONNECT_TOKEN_TTL_SECONDS,
 	checkAgentMetricsAccess,
-	deployAgent,
-	findAgentSettings,
+	checkServerConnection,
 	createConnectToken,
 	createSshKey,
 	defaultCommand,
 	deleteServer,
+	deployAgent,
+	findAgentSettings,
 	findCloudServerByServerId,
 	findCloudServerIds,
 	findPlanServersByUserId,
@@ -52,11 +53,11 @@ import { audit } from "@/server/api/utils/audit";
 import {
 	apiCreateServer,
 	apiFindOneServer,
+	apiFindServerAgentConfig,
 	apiGenerateConnectCommand,
 	apiRemoveServer,
 	apiUpdateServer,
 	apiUpdateServerBuildsConcurrency,
-	apiFindServerAgentConfig,
 	apiUpdateServerMonitoring,
 	applications,
 	compose,
@@ -339,6 +340,15 @@ export const serverRouter = createTRPCRouter({
 				orderBy: desc(server.createdAt),
 				where: eq(server.organizationId, ctx.session.activeOrganizationId),
 			});
+		}),
+	checkConnection: withPermission("server", "read")
+		.input(apiFindOneServer)
+		.query(async ({ input, ctx }) => {
+			const server = await findServerById(input.serverId);
+			if (server.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({ code: "UNAUTHORIZED" });
+			}
+			return checkServerConnection(input.serverId);
 		}),
 	count: protectedProcedure.query(async ({ ctx }) => {
 		const servers = await findPlanServersByUserId(ctx.user.id);

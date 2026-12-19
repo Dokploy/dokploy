@@ -1,6 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CopyIcon, DownloadIcon, Fingerprint, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -11,6 +10,7 @@ import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -31,12 +31,6 @@ import {
 	InputOTPSeparator,
 	InputOTPSlot,
 } from "~/components/ui/input-otp";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { authClient } from "~/lib/auth-client";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { api } from "~/utils/api";
@@ -83,7 +77,13 @@ Generated on: ${DATE_PLACEHOLDER}
 ${BACKUP_CODES_PLACEHOLDER}
 `;
 
-export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
+export const Enable2FA = ({
+	onEnabled,
+	children,
+}: {
+	onEnabled?: () => void;
+	children?: React.ReactNode;
+} = {}) => {
 	const utils = api.useUtils();
 	const [data, setData] = useState<TwoFactorSetupData | null>(null);
 	const [backupCodes, setBackupCodes] = useState<string[]>([]);
@@ -262,18 +262,19 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="ghost">
-					<Fingerprint className="size-4 text-muted-foreground" />
-					Enable 2FA
-				</Button>
+				{children ?? (
+					<Button variant="outline" size="xs">
+						Enable 2FA
+					</Button>
+				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>2FA Setup</DialogTitle>
+					<DialogTitle>Enable two-factor authentication</DialogTitle>
 					<DialogDescription>
 						{step === "password"
-							? "Enter your password to begin 2FA setup"
-							: "Scan the QR code and verify with your authenticator app"}
+							? "Confirm your password to start."
+							: "You'll be asked for a code from your authenticator app every time you sign in."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -282,7 +283,7 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 						<form
 							id="password-form"
 							onSubmit={passwordForm.handleSubmit(handlePasswordSubmit)}
-							className="space-y-4"
+							className="flex flex-col gap-4"
 						>
 							<FormField
 								control={passwordForm.control}
@@ -293,13 +294,11 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 										<FormControl>
 											<Input
 												type="password"
-												placeholder="Enter your password"
+												placeholder="Your current password"
+												autoFocus
 												{...field}
 											/>
 										</FormControl>
-										<FormDescription>
-											Enter your password to enable 2FA
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								)}
@@ -309,159 +308,130 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 								name="issuer"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Issuer</FormLabel>
+										<FormLabel>
+											Issuer{" "}
+											<span className="font-normal text-muted-foreground">
+												(optional)
+											</span>
+										</FormLabel>
 										<FormControl>
-											<Input
-												type="text"
-												placeholder="Enter your issuer"
-												{...field}
-											/>
+											<Input placeholder="Dokploy" {...field} />
 										</FormControl>
 										<FormDescription>
-											Use a custom issuer to identify the service you're
-											authenticating with.
+											The name your authenticator app shows for this account.
 										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
-							<Button
-								type="submit"
-								className="w-full"
-								isLoading={isPasswordLoading}
-							>
-								Continue
-							</Button>
+							<DialogFooter>
+								<Button type="submit" isLoading={isPasswordLoading}>
+									Continue
+								</Button>
+							</DialogFooter>
 						</form>
 					</Form>
 				) : (
 					<Form {...pinForm}>
-						<form onSubmit={handleVerifySubmit} className="space-y-6">
+						<form onSubmit={handleVerifySubmit} className="flex flex-col gap-5">
 							{/* ph-no-capture keeps the TOTP secret, QR code and backup codes out of session replay. */}
-							<div className="ph-no-capture flex flex-col gap-6 justify-center items-center">
-								{data?.qrCodeUrl ? (
-									<>
-										<div className="flex flex-col items-center gap-4 p-6 border rounded-lg">
-											<QrCode className="size-5 text-muted-foreground" />
-											<span className="text-sm font-medium">
-												Scan this QR code with your authenticator app
-											</span>
-											{/** biome-ignore lint/performance/noImgElement: This is a valid use case for an img element */}
+							<ol className="ph-no-capture flex flex-col gap-5">
+								<TwoFactorStep
+									n={1}
+									title="Scan the QR code"
+									description="Use an app like 1Password, Google Authenticator or Authy."
+								>
+									{data?.qrCodeUrl ? (
+										<div className="flex items-center gap-4">
 											<img
 												src={data.qrCodeUrl}
 												alt="2FA QR Code"
-												className="rounded-lg w-48 h-48"
+												className="size-32 shrink-0 rounded-md bg-white p-1.5"
 											/>
-											<div className="flex flex-col gap-2 text-center">
-												<span className="text-sm text-muted-foreground">
-													Can't scan the QR code?
+											<div className="flex min-w-0 flex-col gap-1.5">
+												<span className="text-xs text-muted-foreground">
+													Can't scan it? Enter this key instead:
 												</span>
-												<span className="text-xs font-mono bg-muted p-2 rounded">
+												<button
+													type="button"
+													onClick={() => {
+														copy(data.secret);
+														toast.success("Key copied to clipboard");
+													}}
+													className="break-all rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-left font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+												>
 													{data.secret}
-												</span>
+												</button>
 											</div>
 										</div>
+									) : (
+										<div className="size-32 animate-pulse rounded-md bg-muted" />
+									)}
+								</TwoFactorStep>
 
-										{backupCodes && backupCodes.length > 0 && (
-											<div className="w-full space-y-3 border rounded-lg p-4">
-												<div className="flex items-center justify-between">
-													<h4 className="font-medium">Backup Codes</h4>
-													<div className="flex items-center gap-2">
-														<TooltipProvider>
-															<Tooltip delayDuration={0}>
-																<TooltipTrigger asChild>
-																	<Button
-																		type="button"
-																		variant="outline"
-																		size="icon"
-																		onClick={handleCopyBackupCodes}
-																	>
-																		<CopyIcon className="size-4" />
-																	</Button>
-																</TooltipTrigger>
-																<TooltipContent>
-																	<p>Copy</p>
-																</TooltipContent>
-															</Tooltip>
-														</TooltipProvider>
-
-														<TooltipProvider>
-															<Tooltip delayDuration={0}>
-																<TooltipTrigger asChild>
-																	<Button
-																		type="button"
-																		variant="outline"
-																		size="icon"
-																		onClick={handleDownloadBackupCodes}
-																	>
-																		<DownloadIcon className="size-4" />
-																	</Button>
-																</TooltipTrigger>
-																<TooltipContent>
-																	<p>Download</p>
-																</TooltipContent>
-															</Tooltip>
-														</TooltipProvider>
-													</div>
-												</div>
-												<div className="grid grid-cols-2 gap-2">
-													{backupCodes.map((code, index) => (
-														<code
-															key={`${code}-${index}`}
-															className="bg-muted p-2 rounded text-sm font-mono"
-														>
-															{code}
-														</code>
-													))}
-												</div>
-												<p className="text-sm text-muted-foreground">
-													Save these backup codes in a secure place. You can use
-													them to access your account if you lose access to your
-													authenticator device.
-												</p>
-											</div>
-										)}
-									</>
-								) : (
-									<div className="flex items-center justify-center w-full h-48 bg-muted rounded-lg">
-										<QrCode className="size-8 text-muted-foreground animate-pulse" />
-									</div>
+								{backupCodes.length > 0 && (
+									<TwoFactorStep
+										n={2}
+										title="Save your backup codes"
+										description="Each one signs you in once if you lose your device."
+									>
+										<div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-border bg-muted/40 px-3 py-2.5 font-mono text-xs text-muted-foreground sm:grid-cols-3">
+											{backupCodes.map((code, index) => (
+												<span key={`${code}-${index}`}>{code}</span>
+											))}
+										</div>
+										<div className="flex gap-2">
+											<Button
+												type="button"
+												variant="outline"
+												size="xs"
+												onClick={handleCopyBackupCodes}
+											>
+												Copy
+											</Button>
+											<Button
+												type="button"
+												variant="outline"
+												size="xs"
+												onClick={handleDownloadBackupCodes}
+											>
+												Download
+											</Button>
+										</div>
+									</TwoFactorStep>
 								)}
-							</div>
 
-							<div className="flex flex-col gap-2">
-								<FormLabel>Verification Code</FormLabel>
-								<InputOTP
-									maxLength={6}
-									value={otpValue}
-									onChange={setOtpValue}
-									autoFocus
+								<TwoFactorStep
+									n={backupCodes.length > 0 ? 3 : 2}
+									title="Enter the 6-digit code"
+									description="From your authenticator app, to confirm it works."
 								>
-									<InputOTPGroup>
-										<InputOTPSlot index={0} />
-										<InputOTPSlot index={1} />
-										<InputOTPSlot index={2} />
-									</InputOTPGroup>
-									<InputOTPSeparator />
-									<InputOTPGroup>
-										<InputOTPSlot index={3} />
-										<InputOTPSlot index={4} />
-										<InputOTPSlot index={5} />
-									</InputOTPGroup>
-								</InputOTP>
-								<FormDescription>
-									Enter the 6-digit code from your authenticator app
-								</FormDescription>
-							</div>
+									<InputOTP
+										maxLength={6}
+										value={otpValue}
+										onChange={setOtpValue}
+										autoFocus
+									>
+										<InputOTPGroup>
+											<InputOTPSlot index={0} />
+											<InputOTPSlot index={1} />
+											<InputOTPSlot index={2} />
+										</InputOTPGroup>
+										<InputOTPSeparator />
+										<InputOTPGroup>
+											<InputOTPSlot index={3} />
+											<InputOTPSlot index={4} />
+											<InputOTPSlot index={5} />
+										</InputOTPGroup>
+									</InputOTP>
+								</TwoFactorStep>
+							</ol>
 
-							<Button
-								type="submit"
-								className="w-full"
-								isLoading={isPasswordLoading}
-								disabled={otpValue.length !== 6}
-							>
-								Enable 2FA
-							</Button>
+							<DialogFooter>
+								<Button type="submit" disabled={otpValue.length !== 6}>
+									Enable 2FA
+								</Button>
+							</DialogFooter>
 						</form>
 					</Form>
 				)}
@@ -469,3 +439,30 @@ export const Enable2FA = ({ onEnabled }: { onEnabled?: () => void } = {}) => {
 		</Dialog>
 	);
 };
+
+function TwoFactorStep({
+	n,
+	title,
+	description,
+	children,
+}: {
+	n: number;
+	title: string;
+	description: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<li className="flex gap-3">
+			<span className="flex size-5 shrink-0 items-center justify-center rounded-full border border-border text-[11px] text-muted-foreground">
+				{n}
+			</span>
+			<div className="flex min-w-0 flex-1 flex-col gap-2.5">
+				<div className="flex flex-col gap-0.5">
+					<span className="text-sm font-medium leading-5">{title}</span>
+					<span className="text-xs text-muted-foreground">{description}</span>
+				</div>
+				{children}
+			</div>
+		</li>
+	);
+}
