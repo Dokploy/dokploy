@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -121,7 +122,12 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 							id="isolated-deployment-form"
 							className="grid w-full gap-4"
 						>
-							{isError && <div className="app-error">{error?.message}</div>}
+							{isError && (
+								<div className="app-error">
+									{error?.message}
+									<BillingLink message={error?.message} />
+								</div>
+							)}
 
 							<div className="flex flex-col lg:flex-col gap-4 w-full">
 								<div>

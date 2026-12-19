@@ -2,6 +2,7 @@ import copy from "copy-to-clipboard";
 import { CopyIcon, Loader2, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -60,7 +61,10 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 					</a>
 				</p>
 				{error ? (
-					<p className="app-error">{error.message}</p>
+					<p className="app-error">
+						{error.message}
+						<BillingLink message={error.message} />
+					</p>
 				) : isPending ? (
 					<div className="flex justify-center py-6">
 						<Loader2 className="size-5 animate-spin text-muted-foreground" />

@@ -39,7 +39,7 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
-import { canBrowseWithoutPlan, hasPlanAccess } from "@/server/utils/billing";
+import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
 
 type Resource = keyof typeof statements;
@@ -271,9 +271,7 @@ const planProcedure = signInRequirementProcedure.use(
 		if (
 			!(await hasPlanAccess(ctx.user.ownerId, ctx.session.activeOrganizationId))
 		) {
-			if (type === "query" && (await canBrowseWithoutPlan(ctx.user.ownerId))) {
-				return next();
-			}
+			if (type === "query") return next();
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "Subscribe to a plan in Settings → Billing to use Dokploy",

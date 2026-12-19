@@ -9,6 +9,7 @@ import {
 	type sshKeyType,
 	sshKeyUpdate,
 } from "@/server/db/validations";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -165,7 +166,12 @@ export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 				<DialogHeader>
 					<DialogTitle>{sshKeyId ? "Edit SSH key" : "Add SSH key"}</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="app-error">{error?.message}</div>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<Form {...form}>
 					<form

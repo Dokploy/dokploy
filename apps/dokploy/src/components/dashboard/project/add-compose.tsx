@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -291,7 +292,12 @@ export const AddCompose = ({
 								</FormItem>
 							)}
 						/>
-						{isError && <p className="app-error">{error?.message}</p>}
+						{isError && (
+							<p className="app-error">
+								{error?.message}
+								<BillingLink message={error?.message} />
+							</p>
+						)}
 					</form>
 					<DialogFooter>
 						<Button isLoading={isPending} form="hook-form" type="submit">

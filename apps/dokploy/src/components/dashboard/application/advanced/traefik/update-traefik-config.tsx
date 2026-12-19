@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { parse, stringify, YAMLParseError } from "yaml";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
@@ -137,7 +138,12 @@ export const UpdateTraefikConfig = ({ applicationId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Edit Traefik config</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="app-error">{error?.message}</div>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<Form {...form}>
 					<form

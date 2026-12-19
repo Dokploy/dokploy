@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { SourceKindTabs } from "~/components/shared/source-picker";
 import { Button } from "~/components/ui/button";
 import {
@@ -343,7 +344,12 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 							</CollapsibleContent>
 						</Collapsible>
 					</form>
-					{error && <p className="app-error">{error.message}</p>}
+					{error && (
+						<p className="app-error">
+							{error.message}
+							<BillingLink message={error.message} />
+						</p>
+					)}
 					<DialogFooter>
 						<Button
 							variant="secondary"

@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { showCertificateConflictsHint } from "~/components/dashboard/settings/servers/actions/fix-certificate-conflicts";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -179,7 +180,12 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 						{certificateId ? "Edit certificate" : "Add certificate"}
 					</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="app-error">{error?.message}</div>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<Form {...form}>
 					<form

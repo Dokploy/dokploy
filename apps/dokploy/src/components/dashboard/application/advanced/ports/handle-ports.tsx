@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -258,7 +259,12 @@ export const HandlePorts = ({
 							Ingress unless you need it.
 						</p>
 					)}
-					{isError && <p className="app-error">{error?.message}</p>}
+					{isError && (
+						<p className="app-error">
+							{error?.message}
+							<BillingLink message={error?.message} />
+						</p>
+					)}
 
 					<DialogFooter>
 						<Button

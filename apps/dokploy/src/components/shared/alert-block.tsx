@@ -43,18 +43,22 @@ export function AlertBlock({
 				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-foreground/85">
 					{children}
 				</span>
-				{/* The server's plan gate error reaches every form through here. */}
-				{typeof children === "string" &&
-					children.startsWith("Subscribe to a plan") && (
-						<Link
-							to="/settings/$section"
-							params={{ section: "billing" }}
-							className="ml-1.5 text-[13px] font-medium text-foreground underline-offset-4 hover:underline"
-						>
-							Go to Billing →
-						</Link>
-					)}
+				{typeof children === "string" && <BillingLink message={children} />}
 			</div>
 		</div>
+	);
+}
+
+// The server's plan gate error reaches every form; give it a way out.
+export function BillingLink({ message }: { message?: string }) {
+	if (!message?.startsWith("Subscribe to a plan")) return null;
+	return (
+		<Link
+			to="/settings/$section"
+			params={{ section: "billing" }}
+			className="ml-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+		>
+			Go to Billing →
+		</Link>
 	);
 }

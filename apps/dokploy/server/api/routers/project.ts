@@ -82,11 +82,7 @@ import {
 	redis,
 	serviceType,
 } from "@/server/db/schema";
-import {
-	canBrowseWithoutPlan,
-	getBillingStatus,
-	hasPlanAccess,
-} from "@/server/utils/billing";
+import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
 
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -649,8 +645,9 @@ export const projectRouter = createTRPCRouter({
 			projectCount,
 			requiresPlan,
 			planSkipped:
-				requiresPlan && (await canBrowseWithoutPlan(ctx.user.ownerId)),
-			canSkipPlan: isOwner && !billingStatus.hasStripeCustomer,
+				requiresPlan &&
+				!!(await findUserById(ctx.user.ownerId)).onboardingCompletedAt,
+			canSkipPlan: isOwner,
 			canManageBilling: isOwner || ctx.user.role === "admin",
 			isOwner,
 			...billingStatus,

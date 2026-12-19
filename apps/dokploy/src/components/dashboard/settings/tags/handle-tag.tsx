@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { TagBadge } from "~/components/shared/tag-badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -216,7 +217,12 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 								color={colorValue || "#3b82f6"}
 							/>
 						</div>
-						{isError && <p className="app-error">{error?.message}</p>}
+						{isError && (
+							<p className="app-error">
+								{error?.message}
+								<BillingLink message={error?.message} />
+							</p>
+						)}
 					</form>
 				</Form>
 

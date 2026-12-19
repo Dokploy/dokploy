@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
@@ -101,7 +102,12 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Edit application</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="app-error">{error?.message}</div>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">

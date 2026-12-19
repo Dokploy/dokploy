@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { VaultImportDialog } from "~/components/shared/vault-import-dialog";
@@ -126,7 +127,12 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 				<DialogHeader>
 					<DialogTitle>Project variables</DialogTitle>
 				</DialogHeader>
-				{isError && <div className="app-error">{error?.message}</div>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 				<div className="grid gap-4">
 					<div className="grid items-center gap-4">
 						<Form {...form}>

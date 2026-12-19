@@ -8,6 +8,7 @@ import {
 	Inbox,
 } from "lucide-react";
 import { useState } from "react";
+import { BillingLink } from "~/components/shared/alert-block";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -125,7 +126,10 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			{isPending ? (
 				<ListLoader rows={5} />
 			) : error ? (
-				<p className="app-error">{error.message}</p>
+				<p className="app-error">
+					{error.message}
+					<BillingLink message={error.message} />
+				</p>
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (

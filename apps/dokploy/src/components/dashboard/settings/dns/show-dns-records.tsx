@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BillingLink } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
@@ -335,7 +336,12 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				)}
 			</div>
 			<div>
-				{isError && <p className="app-error">{error.message}</p>}
+				{isError && (
+					<p className="app-error">
+						{error.message}
+						<BillingLink message={error.message} />
+					</p>
+				)}
 				<div
 					className={cn(
 						"flex flex-col-reverse lg:flex-row lg:items-start",

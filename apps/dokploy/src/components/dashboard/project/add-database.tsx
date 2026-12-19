@@ -13,6 +13,7 @@ import {
 	PostgresqlIcon,
 	RedisIcon,
 } from "~/components/icons/data-tools-icons";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Collapsible,
@@ -714,7 +715,10 @@ export const AddDatabase = ({
 						</Collapsible>
 
 						{activeMutation[type].isError && (
-							<p className="app-error">{activeMutation[type].error?.message}</p>
+							<p className="app-error">
+								{activeMutation[type].error?.message}
+								<BillingLink message={activeMutation[type].error?.message} />
+							</p>
 						)}
 					</form>
 

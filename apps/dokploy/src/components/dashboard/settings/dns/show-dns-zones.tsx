@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Globe, Loader2 } from "lucide-react";
+import { BillingLink } from "~/components/shared/alert-block";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -54,7 +55,10 @@ export const ShowDnsZones = ({ dnsProviderId }: Props) => {
 		<div className="flex flex-col gap-4">
 			<DnsBreadcrumb providerName={provider?.name} />
 			{isError ? (
-				<p className="app-error">{error.message}</p>
+				<p className="app-error">
+					{error.message}
+					<BillingLink message={error.message} />
+				</p>
 			) : isPending ? (
 				<ListLoader rows={4} />
 			) : data?.length === 0 ? (

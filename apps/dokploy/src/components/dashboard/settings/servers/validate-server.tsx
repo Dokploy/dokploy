@@ -1,5 +1,6 @@
 import { Loader2, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { api } from "~/utils/api";
 import { StatusRow } from "./gpu-support";
@@ -51,7 +52,10 @@ export const ValidateServer = ({ serverId }: Props) => {
 					Checking the server
 				</div>
 			) : isError ? (
-				<p className="app-error">{error.message}</p>
+				<p className="app-error">
+					{error.message}
+					<BillingLink message={error.message} />
+				</p>
 			) : (
 				<div className="grid gap-2.5 rounded-lg border border-border p-4">
 					<StatusRow
