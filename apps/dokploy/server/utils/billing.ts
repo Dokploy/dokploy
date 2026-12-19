@@ -105,6 +105,7 @@ export interface BillingStatus {
 	hasPaymentMethod: boolean;
 	isAnnual: boolean;
 	isEnterpriseCloud: boolean;
+	hasStripeCustomer: boolean;
 }
 
 export const hasPlanAccess = async (
@@ -118,6 +119,13 @@ export const hasPlanAccess = async (
 	return hasCloudServers(organizationId);
 };
 
+// An owner who skipped the plan step and never subscribed may look around; a lapsed subscription stays fully gated.
+export const canBrowseWithoutPlan = async (ownerId: string) => {
+	if (!IS_CLOUD) return false;
+	const owner = await findUserById(ownerId);
+	return !owner.stripeCustomerId && !!owner.onboardingCompletedAt;
+};
+
 export const getBillingStatus = async (
 	userId: string,
 ): Promise<BillingStatus> => {
@@ -129,6 +137,7 @@ export const getBillingStatus = async (
 			hasPaymentMethod: true,
 			isAnnual: false,
 			isEnterpriseCloud: false,
+			hasStripeCustomer: false,
 		};
 	}
 
@@ -141,6 +150,7 @@ export const getBillingStatus = async (
 			hasPaymentMethod: false,
 			isAnnual: false,
 			isEnterpriseCloud: owner?.isEnterpriseCloud ?? false,
+			hasStripeCustomer: false,
 		};
 	}
 
@@ -183,6 +193,7 @@ export const getBillingStatus = async (
 			subscriptions.data.some((sub) => sub.status === "past_due"),
 		isAnnual,
 		isEnterpriseCloud: owner.isEnterpriseCloud,
+		hasStripeCustomer: true,
 	};
 };
 

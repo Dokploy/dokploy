@@ -24,7 +24,10 @@ export const Route = createFileRoute("/_app")({
 		const onboarding = await context.trpc.project.onboardingStatus
 			.fetch()
 			.catch(() => null);
-		if (onboarding?.shouldShowOnboarding || onboarding?.requiresPlan) {
+		if (
+			onboarding?.shouldShowOnboarding ||
+			(onboarding?.requiresPlan && !onboarding.planSkipped)
+		) {
 			throw redirect({ to: "/onboarding" });
 		}
 	},

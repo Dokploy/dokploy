@@ -106,8 +106,14 @@ function Onboarding() {
 	// Email links land here with ?onboarding=connect|resume to reopen the setup.
 	useEffect(() => {
 		if (!onboarding || !data) return;
+		if (
+			isCloud === undefined ||
+			(isCloud && (!permissions || (permissions.server.create && !servers)))
+		)
+			return;
 		// Back from a cloud server checkout the server already exists while it is set up.
 		if (needsServer || onboarding === "cloud") {
+			markOnboardingActive();
 			setWizardStep(
 				isOnboardingScreen(onboarding)
 					? onboarding
@@ -118,7 +124,7 @@ function Onboarding() {
 			return;
 		}
 		navigate({ to: "/onboarding", search: {}, replace: true });
-	}, [onboarding, needsServer, data]);
+	}, [onboarding, needsServer, data, isCloud, permissions, servers]);
 
 	const closeWizard = async () => {
 		await completeOnboarding();

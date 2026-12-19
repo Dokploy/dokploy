@@ -94,6 +94,8 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 	const skip = () => {
 		if (screen === "deploy") {
 			trackOnboarding("first_deploy_option_chosen", { option: "skip" });
+		} else if (screen === "plan") {
+			trackOnboarding("onboarding_path_chosen", { path: "skip_plan" });
 		} else {
 			trackOnboarding("onboarding_path_chosen", { path: "look_around" });
 		}
@@ -104,7 +106,7 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 		<OnboardingShell
 			steps={STEPS.map((title) => ({ id: title, title }))}
 			currentIndex={STEP_INDEX[screen]}
-			onSkip={screen === "plan" || screen === "cloud" ? undefined : skip}
+			onSkip={screen === "plan" && !status?.canSkipPlan ? undefined : skip}
 			wide={screen === "plan"}
 		>
 			{screen === "path" && (

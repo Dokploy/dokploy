@@ -82,7 +82,11 @@ import {
 	redis,
 	serviceType,
 } from "@/server/db/schema";
-import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
+import {
+	canBrowseWithoutPlan,
+	getBillingStatus,
+	hasPlanAccess,
+} from "@/server/utils/billing";
 
 export const projectRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -631,6 +635,10 @@ export const projectRouter = createTRPCRouter({
 		const billingGatePassed = IS_CLOUD ? !billingStatus.hasActiveAccess : true;
 		const isFreshAccount = projectCount === 0 && billingGatePassed;
 		const isMidOnboarding = IS_CLOUD && !!currentUser.onboardingStep;
+		const requiresPlan = !(await hasPlanAccess(
+			ctx.user.ownerId,
+			ctx.session.activeOrganizationId,
+		));
 
 		return {
 			shouldShowOnboarding:
@@ -639,10 +647,10 @@ export const projectRouter = createTRPCRouter({
 				(isFreshAccount || isMidOnboarding),
 			onboardingStep: currentUser.onboardingStep,
 			projectCount,
-			requiresPlan: !(await hasPlanAccess(
-				ctx.user.ownerId,
-				ctx.session.activeOrganizationId,
-			)),
+			requiresPlan,
+			planSkipped:
+				requiresPlan && (await canBrowseWithoutPlan(ctx.user.ownerId)),
+			canSkipPlan: isOwner && !billingStatus.hasStripeCustomer,
 			canManageBilling: isOwner || ctx.user.role === "admin",
 			isOwner,
 			...billingStatus,
