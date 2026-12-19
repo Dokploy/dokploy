@@ -1,24 +1,23 @@
 import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
+	LIST_ROW,
+	LIST_TD,
+	ListTable,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { api } from "~/utils/api";
 import {
+	EmptyRow,
 	ErrorState,
 	LoadingState,
+	Section,
 	SectionHeader,
-	StatePill,
 } from "./section-header";
 
-const RISK_BADGES = {
-	critical: { variant: "red", label: "Critical" },
-	high: { variant: "orange", label: "High" },
-	medium: { variant: "yellow", label: "Review" },
-	info: { variant: "blank", label: "Expected" },
+const RISK = {
+	critical: { tone: "error", label: "Critical" },
+	high: { tone: "error", label: "High" },
+	medium: { tone: "warning", label: "Review" },
+	info: { tone: "muted", label: "Expected" },
 } as const;
 
 interface Props {
@@ -29,7 +28,7 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 	const { data, isPending, isError, error, refetch, isRefetching } =
 		api.serverSecurity.exposedPorts.useQuery({ serverId }, { retry: false });
 
-	if (isPending) return <LoadingState label="Scanning listening ports..." />;
+	if (isPending) return <LoadingState />;
 	if (isError)
 		return (
 			<ErrorState
@@ -49,31 +48,36 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 	return (
 		<div className="flex flex-col gap-4">
 			<SectionHeader
-				title="Exposed Ports"
 				description="Ports listening on a public interface of this server."
 				onRefresh={() => refetch()}
 				isRefreshing={isRefetching}
 			/>
 
-			<div className="flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm">
-				<span className="font-medium">Firewall (UFW)</span>
-				{!ufw?.installed ? (
-					<StatePill variant="blank">Not installed</StatePill>
-				) : (
-					<>
-						<StatePill variant={ufw.active ? "green" : "red"}>
+			<div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border p-4">
+				<div className="flex flex-col gap-1">
+					<span className="text-xs text-muted-foreground">Firewall (UFW)</span>
+					{!ufw?.installed ? (
+						<StatusPill>Not installed</StatusPill>
+					) : (
+						<StatusPill tone={ufw.active ? "success" : "error"}>
 							{ufw.active ? "Active" : "Inactive"}
-						</StatePill>
-						{ufw.active && ufw.defaultIncoming && (
-							<span className="text-muted-foreground">
-								Default incoming:{" "}
-								<span className="font-medium text-foreground">
-									{ufw.defaultIncoming}
-								</span>
-							</span>
-						)}
-					</>
+						</StatusPill>
+					)}
+				</div>
+				{ufw?.active && ufw.defaultIncoming && (
+					<div className="flex flex-col gap-1">
+						<span className="text-xs text-muted-foreground">
+							Default incoming
+						</span>
+						<span className="text-sm font-medium">{ufw.defaultIncoming}</span>
+					</div>
 				)}
+				<div className="flex flex-col gap-1">
+					<span className="text-xs text-muted-foreground">Public ports</span>
+					<span className="text-sm font-medium tabular-nums">
+						{ports.length}
+					</span>
+				</div>
 			</div>
 
 			{risky.length > 0 && (
@@ -85,68 +89,52 @@ export const ExposedPortsTab = ({ serverId }: Props) => {
 					Stop publishing them or restrict access with your provider's firewall.
 				</p>
 			)}
-			{hasDockerPorts && (
-				<p className="text-xs text-muted-foreground">
-					Ports published by Docker bypass UFW, so blocking them there doesn't
-					make them private.
-				</p>
-			)}
 
-			<div className="rounded-lg border border-border">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>Port</TableHead>
-							<TableHead>Service</TableHead>
-							<TableHead>Process</TableHead>
-							<TableHead>Listening on</TableHead>
-							<TableHead>Risk</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{ports.length === 0 ? (
-							<TableRow>
-								<TableCell
-									colSpan={5}
-									className="text-center text-muted-foreground"
-								>
-									No public ports found
-								</TableCell>
-							</TableRow>
-						) : (
-							ports.map((port) => {
-								const badge = RISK_BADGES[port.risk];
-								return (
-									<TableRow key={`${port.protocol}/${port.port}`}>
-										<TableCell className="font-mono">
-											{port.port}/{port.protocol}
-										</TableCell>
-										<TableCell>{port.label ?? "Unknown"}</TableCell>
-										<TableCell>
-											<div className="flex flex-col">
-												<span>{port.dockerName ?? port.process ?? "-"}</span>
-												{port.dockerName && (
-													<span className="text-xs text-muted-foreground">
-														Docker
-													</span>
-												)}
-											</div>
-										</TableCell>
-										<TableCell className="font-mono text-xs">
-											{port.addresses.join(", ")}
-										</TableCell>
-										<TableCell>
-											<StatePill variant={badge.variant}>
-												{badge.label}
-											</StatePill>
-										</TableCell>
-									</TableRow>
-								);
-							})
-						)}
-					</TableBody>
-				</Table>
-			</div>
+			<Section title="Listening ports">
+				<ListTable
+					columns={["Port", "Service", "Process", "Listening on", "Risk"]}
+				>
+					{ports.length === 0 ? (
+						<EmptyRow colSpan={5}>No public ports found</EmptyRow>
+					) : (
+						ports.map((port) => {
+							const risk = RISK[port.risk];
+							return (
+								<tr key={`${port.protocol}/${port.port}`} className={LIST_ROW}>
+									<td className={`${LIST_TD} font-mono text-xs`}>
+										{port.port}/{port.protocol}
+									</td>
+									<td className={LIST_TD}>{port.label ?? "Unknown"}</td>
+									<td className={LIST_TD}>
+										<div className="flex flex-col">
+											<span>{port.dockerName ?? port.process ?? "-"}</span>
+											{port.dockerName && (
+												<span className="text-xs text-muted-foreground">
+													Docker
+												</span>
+											)}
+										</div>
+									</td>
+									<td
+										className={`${LIST_TD} font-mono text-xs text-muted-foreground`}
+									>
+										{port.addresses.join(", ")}
+									</td>
+									<td className={LIST_TD}>
+										<StatusPill tone={risk.tone}>{risk.label}</StatusPill>
+									</td>
+								</tr>
+							);
+						})
+					)}
+				</ListTable>
+				{hasDockerPorts && (
+					<p className="text-xs text-muted-foreground">
+						Ports published by Docker bypass UFW, so blocking them there doesn't
+						make them private.
+					</p>
+				)}
+			</Section>
 		</div>
 	);
 };

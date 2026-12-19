@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
+	ConnectingState,
 	ErrorState,
-	LoadingState,
 } from "~/components/dashboard/settings/servers/security/section-header";
 import { api } from "~/utils/api";
 
@@ -23,7 +23,7 @@ export const ServerConnectionGate = ({
 		);
 
 	if (!canCheck) return children;
-	if (isPending) return <LoadingState label="Connecting to the server" />;
+	if (isPending) return <ConnectingState label="Connecting to the server" />;
 	if (error) {
 		return (
 			<div className="rounded-lg border border-border">

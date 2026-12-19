@@ -1,4 +1,3 @@
-import { Unlink } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -46,7 +45,7 @@ export const SessionActions = ({
 	const target = `${user} on ${terminal}${from ? ` (${from})` : ""}`;
 
 	return (
-		<div className="flex justify-end gap-2">
+		<div className="flex justify-end gap-1.5">
 			<DialogAction
 				title="Disconnect session"
 				description={
@@ -59,10 +58,9 @@ export const SessionActions = ({
 			>
 				<Button
 					variant="outline"
-					size="sm"
+					size="xs"
 					disabled={!canEdit || disconnect.isPending}
 				>
-					<Unlink />
 					Disconnect
 				</Button>
 			</DialogAction>
@@ -74,10 +72,9 @@ export const SessionActions = ({
 			>
 				<Button
 					variant="destructive"
-					size="sm"
+					size="xs"
 					disabled={!canEdit || !canBan || disconnect.isPending}
 				>
-					<Unlink />
 					Disconnect & ban
 				</Button>
 			</DialogAction>
