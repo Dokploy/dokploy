@@ -206,7 +206,7 @@ export const AddInvitation = () => {
 					Invite member
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={mode}>
 				<DialogHeader>
 					<DialogTitle>Invite member</DialogTitle>
 				</DialogHeader>

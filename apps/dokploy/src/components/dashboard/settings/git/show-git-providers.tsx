@@ -107,7 +107,7 @@ const AddGitProvider = () => {
 					Add provider
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={provider.value}>
 				<DialogHeader>
 					<DialogTitle>Add Git provider</DialogTitle>
 				</DialogHeader>

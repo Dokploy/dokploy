@@ -49,6 +49,7 @@ export const SetupServer = ({
 	);
 
 	const [activeLog, setActiveLog] = useState<string | null>(null);
+	const [tab, setTab] = useState(defaultTab);
 	const isBuildServer = server?.serverType === "build";
 	const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 	const [filteredLogs, setFilteredLogs] = useState<LogLine[]>([]);
@@ -90,6 +91,7 @@ export const SetupServer = ({
 			)}
 			<DialogContent
 				className="sm:max-w-2xl"
+				resizeKey={tab}
 				onCloseAutoFocus={(e) => e.preventDefault()}
 				// Radix reports the click on the logs drawer's close button after the drawer is already gone, so check where it landed.
 				onInteractOutside={(e) => {
@@ -115,7 +117,7 @@ export const SetupServer = ({
 							Connect as root, or as a user with passwordless sudo.
 						</p>
 
-						<Tabs defaultValue={defaultTab} className="min-w-0">
+						<Tabs value={tab} onValueChange={setTab} className="min-w-0">
 							<TabsList className="relative isolate grid w-full grid-cols-2">
 								<TabsTrigger value="setup">1. Setup</TabsTrigger>
 								<TabsTrigger value="check">2. Check</TabsTrigger>

@@ -111,6 +111,7 @@ export const HandleServers = ({
 	const isOpen = open ?? uncontrolledOpen;
 	const setIsOpen = onOpenChange ?? setUncontrolledOpen;
 	const [setupServerId, setSetupServerId] = useState<string | null>(null);
+	const [connectTab, setConnectTab] = useState("command");
 	const connectSession = useConnectServer();
 	const { data: canCreateMoreServers, refetch } =
 		api.stripe.canCreateMoreServers.useQuery();
@@ -446,6 +447,7 @@ export const HandleServers = ({
 				)}
 				<DialogContent
 					className="sm:max-w-xl"
+					resizeKey={connectTab}
 					onCloseAutoFocus={(e) => e.preventDefault()}
 				>
 					<DialogHeader>
@@ -473,7 +475,7 @@ export const HandleServers = ({
 					{serverId ? (
 						manualForm
 					) : (
-						<Tabs defaultValue="command">
+						<Tabs value={connectTab} onValueChange={setConnectTab}>
 							<TabsList className="relative isolate grid w-full grid-cols-2">
 								<TabsTrigger value="command">Run a command</TabsTrigger>
 								<TabsTrigger value="manual">Manual (SSH)</TabsTrigger>

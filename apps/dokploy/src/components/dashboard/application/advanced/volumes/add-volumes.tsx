@@ -165,7 +165,7 @@ export const AddVolumes = ({
 					{children}
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={type}>
 				<DialogHeader>
 					<DialogTitle>Add mount</DialogTitle>
 				</DialogHeader>

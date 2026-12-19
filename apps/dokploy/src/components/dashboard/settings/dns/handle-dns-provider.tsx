@@ -336,7 +336,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={providerType}>
 				<DialogHeader>
 					<DialogTitle>
 						{dnsProviderId
