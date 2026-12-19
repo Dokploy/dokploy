@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { ServiceBadge } from "~/components/dashboard/project/service-badge";
 import { ServiceStatus } from "~/components/dashboard/project/service-status";
 import { userName } from "~/components/shared/user-picker";
@@ -126,6 +126,9 @@ export const filterTree = (projects: TreeProject[], match: Match) =>
 			? [{ ...project, environments }]
 			: [];
 	});
+
+/** Runs its render function only while mounted, so a collapsed project builds none of its rows. */
+const Rows = ({ children }: { children: () => ReactNode }) => children();
 
 /** Long lists stay readable: only this many projects are expanded at once. */
 const MAX_EXPANDED = 2;
@@ -290,95 +293,105 @@ export const ResourceTree = ({
 						</div>
 						<Collapsible open={isExpanded}>
 							<CollapsibleContent>
-								{project.environments.map((environment) => {
-									const environmentSelectable = isSelectable(
-										environment.assignedTo,
-										project,
-									);
-									return (
-										<div key={environment.environmentId} className="border-t">
-											<div
-												className={cn(
-													"flex h-11 items-center gap-3 bg-background/40 pr-3 pl-12 hover:bg-muted",
-													!environmentSelectable && "opacity-50",
-												)}
-											>
-												<Checkbox
-													checked={selection.environments.has(
-														environment.environmentId,
-													)}
-													disabled={!environmentSelectable}
-													onCheckedChange={(checked) =>
-														onEnvironment(project, environment, !!checked)
-													}
-												/>
-												<div className="flex min-w-0 flex-1 items-center gap-2">
-													<Link
-														to="/project/$projectId"
-														params={{ projectId: project.projectId }}
-														search={{
-															environmentId: environment.environmentId,
-														}}
-														className="truncate text-sm font-medium hover:underline"
-													>
-														{environment.name}
-													</Link>
-													<span className="text-xs text-muted-foreground/70">
-														{pluralize(environment.services.length, "service")}
-													</span>
-												</div>
-												{assignee(environment.assignedTo)}
-												<span className="w-9 shrink-0" />
-											</div>
-											{environment.services.map((service) => {
-												const serviceSelectable = isSelectable(
-													service.assignedTo ?? null,
-													project,
-												);
-												return (
+								<Rows>
+									{() =>
+										project.environments.map((environment) => {
+											const environmentSelectable = isSelectable(
+												environment.assignedTo,
+												project,
+											);
+											return (
+												<div
+													key={environment.environmentId}
+													className="border-t"
+												>
 													<div
-														key={service.id}
 														className={cn(
-															"flex h-11 items-center gap-3 border-t border-border/60 pr-3 pl-[76px] hover:bg-muted",
-															!serviceSelectable && "opacity-50",
+															"flex h-11 items-center gap-3 bg-background/40 pr-3 pl-12 hover:bg-muted",
+															!environmentSelectable && "opacity-50",
 														)}
 													>
 														<Checkbox
-															checked={selection.services.has(service.id)}
-															disabled={!serviceSelectable}
+															checked={selection.environments.has(
+																environment.environmentId,
+															)}
+															disabled={!environmentSelectable}
 															onCheckedChange={(checked) =>
-																onService(service, !!checked)
+																onEnvironment(project, environment, !!checked)
 															}
 														/>
-														<ServiceBadge
-															service={{ type: service.type }}
-															className="size-6"
-														/>
-														<div className="flex min-w-0 flex-1 items-center gap-3">
+														<div className="flex min-w-0 flex-1 items-center gap-2">
 															<Link
 																to="/project/$projectId"
 																params={{ projectId: project.projectId }}
 																search={{
 																	environmentId: environment.environmentId,
-																	service: service.id,
 																}}
-																className="truncate text-sm hover:underline"
+																className="truncate text-sm font-medium hover:underline"
 															>
-																{service.name}
+																{environment.name}
 															</Link>
-															<ServiceStatus
-																status={service.status}
-																className="text-xs text-muted-foreground"
-															/>
+															<span className="text-xs text-muted-foreground/70">
+																{pluralize(
+																	environment.services.length,
+																	"service",
+																)}
+															</span>
 														</div>
-														{assignee(service.assignedTo)}
+														{assignee(environment.assignedTo)}
 														<span className="w-9 shrink-0" />
 													</div>
-												);
-											})}
-										</div>
-									);
-								})}
+													{environment.services.map((service) => {
+														const serviceSelectable = isSelectable(
+															service.assignedTo ?? null,
+															project,
+														);
+														return (
+															<div
+																key={service.id}
+																className={cn(
+																	"flex h-11 items-center gap-3 border-t border-border/60 pr-3 pl-[76px] hover:bg-muted",
+																	!serviceSelectable && "opacity-50",
+																)}
+															>
+																<Checkbox
+																	checked={selection.services.has(service.id)}
+																	disabled={!serviceSelectable}
+																	onCheckedChange={(checked) =>
+																		onService(service, !!checked)
+																	}
+																/>
+																<ServiceBadge
+																	service={{ type: service.type }}
+																	className="size-6"
+																/>
+																<div className="flex min-w-0 flex-1 items-center gap-3">
+																	<Link
+																		to="/project/$projectId"
+																		params={{ projectId: project.projectId }}
+																		search={{
+																			environmentId: environment.environmentId,
+																			service: service.id,
+																		}}
+																		className="truncate text-sm hover:underline"
+																	>
+																		{service.name}
+																	</Link>
+																	<ServiceStatus
+																		status={service.status}
+																		className="text-xs text-muted-foreground"
+																	/>
+																</div>
+																{assignee(service.assignedTo)}
+																<span className="w-9 shrink-0" />
+															</div>
+														);
+													})}
+												</div>
+											);
+										})
+									}
+								</Rows>
 							</CollapsibleContent>
 						</Collapsible>
 					</div>
