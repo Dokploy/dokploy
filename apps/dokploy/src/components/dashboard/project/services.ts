@@ -9,6 +9,7 @@ export interface CanvasService {
 	status?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
+	domain?: string;
 }
 
 export const getEnvironmentServices = (
@@ -56,6 +57,7 @@ export const getEnvironmentServices = (
 			status: s.applicationStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
+			domain: s.domains[0]?.host,
 		})),
 		...environment.compose.map((s) => ({
 			id: s.composeId,
@@ -65,6 +67,7 @@ export const getEnvironmentServices = (
 			status: s.composeStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
+			domain: s.domains[0]?.host,
 		})),
 		...databases.map((s) => ({
 			id: s.id,

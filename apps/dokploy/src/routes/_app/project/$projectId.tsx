@@ -14,18 +14,15 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 	}),
 	loaderDeps: ({ search }) => ({ environmentId: search.environmentId }),
 	loader: async ({ context, params, deps }) => {
-		const project = await context.trpc.project.one
-			.fetch({ projectId: params.projectId })
-			.catch(() => null);
-		if (!project) {
-			throw redirect({ to: "/projects" });
-		}
 		const [environments] = await Promise.all([
 			context.trpc.environment.byProjectId
 				.ensureData({ projectId: params.projectId })
 				.catch(() => []),
 			context.trpc.settings.isCloud.ensureData().catch(() => null),
 		]);
+		if (environments.length === 0) {
+			throw redirect({ to: "/projects" });
+		}
 		const environmentId =
 			environments.find((e) => e.environmentId === deps.environmentId)
 				?.environmentId ??

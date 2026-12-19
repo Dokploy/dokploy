@@ -30,16 +30,6 @@ export const ServiceNode = ({
 	onAction,
 }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const canReadDomains = !!permissions?.domain.read;
-	const { data: appDomains } = api.domain.byApplicationId.useQuery(
-		{ applicationId: service.id },
-		{ enabled: canReadDomains && service.type === "application" },
-	);
-	const { data: composeDomains } = api.domain.byComposeId.useQuery(
-		{ composeId: service.id },
-		{ enabled: canReadDomains && service.type === "compose" },
-	);
-	const domain = (appDomains ?? composeDomains)?.[0]?.host;
 	const kind = SERVICE_TYPE_OPTIONS.find(
 		(o) => o.value === service.type,
 	)?.label;
@@ -70,10 +60,10 @@ export const ServiceNode = ({
 						status={service.status}
 						className="text-xs text-foreground/85"
 					/>
-					{domain && (
+					{service.domain && (
 						<span className="flex items-center gap-1.5 truncate border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
 							<GlobeIcon className="size-3 flex-none" />
-							<span className="truncate">{domain}</span>
+							<span className="truncate">{service.domain}</span>
 						</span>
 					)}
 				</button>

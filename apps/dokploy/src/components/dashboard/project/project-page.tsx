@@ -1,5 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -31,7 +31,6 @@ export const ProjectPage = () => {
 			permissions?.projectEnvVars.read ||
 			permissions?.environmentEnvVars.read,
 	);
-	const { data: project } = api.project.one.useQuery({ projectId });
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
@@ -51,7 +50,10 @@ export const ProjectPage = () => {
 		{ environmentId },
 		{ enabled: !!environmentId, refetchInterval: 5000 },
 	);
-	const services = getEnvironmentServices(environment);
+	const services = useMemo(
+		() => getEnvironmentServices(environment),
+		[environment],
+	);
 	const selected = services.find((s) => s.id === search.service);
 
 	const tabs = (
@@ -80,7 +82,10 @@ export const ProjectPage = () => {
 				<span aria-hidden className="text-lg text-muted-foreground/30">
 					/
 				</span>
-				<ProjectSwitcher projectId={projectId} projectName={project?.name} />
+				<ProjectSwitcher
+					projectId={projectId}
+					projectName={environment?.project.name}
+				/>
 				<span
 					aria-hidden
 					className="text-lg text-muted-foreground/30 max-sm:hidden"
@@ -107,7 +112,7 @@ export const ProjectPage = () => {
 						selectedId={selected?.id}
 						environmentId={environmentId}
 						environmentName={environment?.name}
-						projectName={project?.name}
+						projectName={environment?.project.name}
 						loading={!environment}
 						onOpen={(service, tab) =>
 							navigate({ search: (prev) => ({ ...prev, service, tab }) })
