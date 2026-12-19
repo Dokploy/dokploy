@@ -176,8 +176,6 @@ export const apiUpdateServerMonitoring = createSchema
 		agentConfig: agentConfigSchema.optional(),
 	});
 
-export const apiFindServerAgentConfig = createSchema
-	.pick({
-		serverId: true,
-	})
-	.required();
+export const apiFindServerAgentConfig = z.object({
+	serverId: z.string().min(1),
+});
