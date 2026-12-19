@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
+	Cpu,
 	MoreHorizontal,
 	Pencil,
 	Settings,
@@ -10,10 +11,17 @@ import { useState } from "react";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
 import { DeleteServerModal } from "~/components/dashboard/settings/servers/delete-server-modal";
+import { GPUSupport } from "~/components/dashboard/settings/servers/gpu-support";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { SetupServer } from "~/components/dashboard/settings/servers/setup-server";
 import { TerminalModal } from "~/components/dashboard/settings/web-server/terminal-modal";
 import { Button } from "~/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+} from "~/components/ui/dialog";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -30,9 +38,9 @@ interface Props {
 export const RemoteServerActions = ({ server }: Props) => {
 	const navigate = useNavigate();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const [dialog, setDialog] = useState<"setup" | "edit" | "delete" | null>(
-		null,
-	);
+	const [dialog, setDialog] = useState<
+		"setup" | "gpu" | "edit" | "delete" | null
+	>(null);
 	const isBuildServer = server.serverType === "build";
 	const closeDialog = (open: boolean) => {
 		if (!open) setDialog(null);
@@ -72,6 +80,14 @@ export const RemoteServerActions = ({ server }: Props) => {
 							Setup server
 						</DropdownMenuItem>
 					)}
+					{server.serverStatus === "active" &&
+						server.sshKeyId &&
+						!isBuildServer && (
+							<DropdownMenuItem onSelect={() => setDialog("gpu")}>
+								<Cpu className="text-muted-foreground" />
+								GPU setup
+							</DropdownMenuItem>
+						)}
 					<DropdownMenuItem onSelect={() => setDialog("edit")}>
 						<Pencil className="text-muted-foreground" />
 						Edit server
@@ -97,6 +113,14 @@ export const RemoteServerActions = ({ server }: Props) => {
 					onOpenChange={closeDialog}
 				/>
 			)}
+			<Dialog open={dialog === "gpu"} onOpenChange={closeDialog}>
+				<DialogContent className="sm:max-w-2xl">
+					<DialogHeader>
+						<DialogTitle>GPU setup</DialogTitle>
+					</DialogHeader>
+					<GPUSupport serverId={server.serverId} />
+				</DialogContent>
+			</Dialog>
 			<HandleServers
 				serverId={server.serverId}
 				open={dialog === "edit"}

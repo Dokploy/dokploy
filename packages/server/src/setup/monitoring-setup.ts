@@ -18,9 +18,8 @@ const SERVICE_NAME = "dokploy-agent";
 
 const getAgentImage = () => {
 	if (
-		(getDokployImageTag() !== "latest" ||
-			process.env.NODE_ENV === "development") &&
-		!IS_CLOUD
+		process.env.NODE_ENV === "development" ||
+		(getDokployImageTag() !== "latest" && !IS_CLOUD)
 	) {
 		return "dokploy/agent:canary";
 	}

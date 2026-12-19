@@ -11,7 +11,6 @@ import { addDays, format, formatDistanceToNow } from "date-fns";
 import {
 	AlertCircle,
 	ArrowUpDown,
-	CheckCircle2,
 	ChevronRight,
 	CircleArrowUp,
 	Copy,
@@ -27,14 +26,11 @@ import {
 	Plus,
 	Power,
 	PowerOff,
-	RefreshCw,
 	RotateCw,
 	Server,
 	Shield,
-	SquareTerminal,
 	Trash2,
 	X,
-	XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -45,7 +41,13 @@ import {
 } from "~/components/dashboard/settings/servers/server-services-list";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { EmptyState } from "~/components/shared/list-states";
+import {
+	EmptyState,
+	ListLoader,
+	ListToolbar,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -99,47 +101,15 @@ const navigationItems = [
 
 const STATUS_MAP: Record<
 	string,
-	{
-		label: string;
-		icon: React.ReactNode;
-		variant: "default" | "secondary" | "destructive" | "outline";
-	}
+	{ label: string; tone: "muted" | "success" | "warning" | "error" }
 > = {
-	provisioning: {
-		label: "Provisioning",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	configuring: {
-		label: "Installing Dokploy",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	ready: {
-		label: "Ready",
-		icon: <CheckCircle2 className="size-3" />,
-		variant: "default",
-	},
-	upgrading: {
-		label: "Upgrading",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	error: {
-		label: "Error",
-		icon: <XCircle className="size-3" />,
-		variant: "destructive",
-	},
-	suspended: {
-		label: "Payment failed",
-		icon: <AlertCircle className="size-3" />,
-		variant: "destructive",
-	},
-	terminating: {
-		label: "Terminating",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
+	provisioning: { label: "Provisioning", tone: "warning" },
+	configuring: { label: "Installing Dokploy", tone: "warning" },
+	ready: { label: "Ready", tone: "success" },
+	upgrading: { label: "Upgrading", tone: "warning" },
+	error: { label: "Failed", tone: "error" },
+	suspended: { label: "Payment failed", tone: "error" },
+	terminating: { label: "Terminating", tone: "muted" },
 };
 
 const REGION_FLAGS: Record<string, FlagComponent> = {
@@ -446,26 +416,25 @@ function PowerControls({
 
 	if (pending || powerAction.isPending) {
 		return (
-			<Badge
-				variant="secondary"
-				className="flex items-center gap-1 text-xs h-5"
-			>
-				<Loader2 className="size-3 animate-spin" />
-				{pending ? POWER_ACTION_LABELS[pending.action] : "Sending"}...
-			</Badge>
+			<StatusPill>
+				{pending ? POWER_ACTION_LABELS[pending.action] : "Sending"}…
+			</StatusPill>
 		);
 	}
 
 	if (powerState === "off") {
 		return (
 			<>
-				<Badge variant="outline" className="text-xs h-5">
-					Stopped
-				</Badge>
+				<StatusPill>Stopped</StatusPill>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm" onClick={() => run("power_on")}>
-							<Play className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+							onClick={() => run("power_on")}
+						>
+							<Play className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Start server</TooltipContent>
@@ -485,8 +454,12 @@ function PowerControls({
 					onClick={() => run("reboot")}
 				>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<RotateCw className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<RotateCw className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogAction>
@@ -500,8 +473,12 @@ function PowerControls({
 					onClick={() => run("shutdown")}
 				>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<Power className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<Power className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogAction>
@@ -544,9 +521,9 @@ function DetailItem({
 	copyValue?: string;
 }) {
 	return (
-		<div className="flex items-center justify-between gap-4 min-w-0">
+		<div className="flex h-7 items-center justify-between gap-4 min-w-0">
 			<span className="text-muted-foreground shrink-0">{label}</span>
-			<span className="flex items-center gap-1 font-medium min-w-0">
+			<span className="flex items-center gap-1 min-w-0 text-foreground">
 				<span className="truncate">{value}</span>
 				{copyValue && (
 					<Tooltip>
@@ -713,8 +690,12 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 			>
 				<DialogTrigger asChild>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<Shield className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<Shield className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
@@ -907,8 +888,12 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 			>
 				<DialogTrigger asChild>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<CircleArrowUp className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<CircleArrowUp className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
@@ -1066,10 +1051,10 @@ function TerminateServerDialog({
 					<TooltipTrigger asChild>
 						<Button
 							variant="ghost"
-							size="sm"
-							className="text-destructive hover:text-destructive"
+							size="icon-sm"
+							className="text-muted-foreground hover:text-destructive"
 						>
-							<Trash2 className="size-4" />
+							<Trash2 className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
@@ -1179,134 +1164,138 @@ function CloudServerRow({
 		<Collapsible
 			open={open}
 			onOpenChange={setOpen}
-			className="rounded-lg border"
+			className="border-b border-border last:border-b-0"
 		>
-			<div className="flex items-center justify-between gap-3 p-4">
+			<div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted">
 				<CollapsibleTrigger asChild>
 					<button
 						type="button"
-						className="flex items-center gap-3 text-left flex-1 min-w-0"
+						className="flex min-w-0 flex-1 basis-60 items-center gap-3 text-left"
 					>
 						<ChevronRight
 							className={cn(
-								"size-4 text-muted-foreground shrink-0 transition-transform",
+								"size-3.5 shrink-0 text-muted-foreground transition-transform",
 								open && "rotate-90",
 							)}
 						/>
-						<Server className="size-5 text-muted-foreground shrink-0" />
-						<div className="space-y-0.5 min-w-0">
-							<div className="flex items-center gap-2">
-								<span className="font-medium text-sm">
-									{plan?.name ?? s.plan}
-								</span>
-								<Badge
-									variant={status?.variant}
-									className="flex items-center gap-1 text-xs h-5"
-								>
-									{status?.icon}
-									{status?.label}
-								</Badge>
-							</div>
-							<p className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
+						<div className="flex min-w-0 flex-col gap-0.5">
+							<div className="flex min-w-0 items-center gap-2 text-sm font-medium">
 								<span className="truncate">
-									{[s.hostname, s.ipAddress].filter(Boolean).join(" · ")}
+									{s.hostname ?? s.cloudServerId}
 								</span>
-								<span>·</span>
+								<span className="shrink-0 text-xs font-normal text-muted-foreground">
+									{plan?.name ?? s.plan}
+									{plan && ` · ${formatPrice(plan.priceCents)}`}
+								</span>
+							</div>
+							<div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
 								<RegionLabel countryCode={s.countryCode} name={regionName} />
-							</p>
-							{(s.status === "error" || s.status === "ready") &&
-								s.errorMessage && (
-									<p className="text-xs text-destructive break-all">
-										{s.errorMessage}
-									</p>
+								{s.ipAddress && (
+									<span className="truncate">· {s.ipAddress}</span>
 								)}
-							{s.status === "suspended" && s.suspendedAt && (
-								<p className="text-xs text-destructive">
-									Payment failed. The server and all its data will be deleted on{" "}
-									{format(
-										addDays(new Date(s.suspendedAt), UNPAID_GRACE_DAYS),
-										"MMM d, yyyy",
-									)}{" "}
-									unless the payment is completed.
-								</p>
-							)}
+								<span className="shrink-0">
+									·{" "}
+									{formatDistanceToNow(new Date(s.createdAt), {
+										addSuffix: true,
+									})}
+								</span>
+							</div>
 						</div>
 					</button>
 				</CollapsibleTrigger>
 
-				<div className="flex items-center gap-2 shrink-0">
-					{hasVm && (
-						<PowerControls
-							cloudServerId={s.cloudServerId}
-							powerState={vm?.status}
-						/>
-					)}
-					{hasVm && <FirewallDialog cloudServerId={s.cloudServerId} />}
-					{s.status === "ready" && s.stripeSubscriptionId && (
-						<UpgradeServerDialog cloudServerId={s.cloudServerId} />
-					)}
-					{s.status === "suspended" && (
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={onUpdatePayment}
-							disabled={isOpeningPortal}
-						>
-							<CreditCard className="size-3.5 mr-1.5" />
-							Update payment
-						</Button>
-					)}
-					{(s.status === "ready" || s.status === "suspended") &&
-						!s.serverId && (
+				<div className="flex shrink-0 items-center gap-3">
+					<StatusPill tone={status.tone}>{status.label}</StatusPill>
+					<div className="flex shrink-0 items-center gap-0.5">
+						{hasVm && (
+							<PowerControls
+								cloudServerId={s.cloudServerId}
+								powerState={vm?.status}
+							/>
+						)}
+						{hasVm && <FirewallDialog cloudServerId={s.cloudServerId} />}
+						{s.status === "ready" && s.stripeSubscriptionId && (
+							<UpgradeServerDialog cloudServerId={s.cloudServerId} />
+						)}
+						{s.status === "suspended" && (
+							<Button
+								variant="outline"
+								size="xs"
+								className="mr-1.5"
+								onClick={onUpdatePayment}
+								disabled={isOpeningPortal}
+							>
+								Update payment
+							</Button>
+						)}
+						{(s.status === "ready" || s.status === "suspended") &&
+							!s.serverId && (
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											variant="outline"
+											size="xs"
+											className="mr-1.5"
+											onClick={onReconnect}
+											isLoading={isReconnecting}
+										>
+											Reconnect
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>
+										Link this server to Dokploy again
+									</TooltipContent>
+								</Tooltip>
+							)}
+						{(s.status === "ready" || s.status === "suspended") && s.server && (
 							<Tooltip>
 								<TooltipTrigger asChild>
 									<Button
 										variant="outline"
-										size="sm"
-										onClick={onReconnect}
-										disabled={isReconnecting}
+										size="xs"
+										className="mr-1.5"
+										asChild
 									>
-										{isReconnecting ? (
-											<Loader2 className="size-3.5 mr-1.5 animate-spin" />
-										) : (
-											<RefreshCw className="size-3.5 mr-1.5" />
-										)}
-										Reconnect
+										<Link
+											to="/infrastructure/$serverId"
+											params={{ serverId: s.serverId ?? LOCAL_SERVER }}
+										>
+											Terminal
+										</Link>
 									</Button>
 								</TooltipTrigger>
-								<TooltipContent>
-									Link this server to Dokploy again
-								</TooltipContent>
+								<TooltipContent>Open the server terminal</TooltipContent>
 							</Tooltip>
 						)}
-					{(s.status === "ready" || s.status === "suspended") && s.server && (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button variant="outline" size="sm" asChild>
-									<Link
-										to="/infrastructure/$serverId"
-										params={{ serverId: s.serverId ?? LOCAL_SERVER }}
-									>
-										<SquareTerminal className="size-3.5 mr-1.5" />
-										Terminal
-									</Link>
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent>Open the server terminal</TooltipContent>
-						</Tooltip>
-					)}
-					{!IN_PROGRESS_STATUSES.includes(s.status) && (
-						<TerminateServerDialog
-							serverId={s.serverId}
-							serverName={s.hostname ?? s.cloudServerId}
-							onConfirm={onDelete}
-						/>
-					)}
+						{!IN_PROGRESS_STATUSES.includes(s.status) && (
+							<TerminateServerDialog
+								serverId={s.serverId}
+								serverName={s.hostname ?? s.cloudServerId}
+								onConfirm={onDelete}
+							/>
+						)}
+					</div>
 				</div>
 			</div>
 
+			{(s.status === "error" || s.status === "ready") && s.errorMessage && (
+				<div className="px-4 pb-3 pl-11">
+					<AlertBlock type="error">{s.errorMessage}</AlertBlock>
+				</div>
+			)}
+			{s.status === "suspended" && s.suspendedAt && (
+				<div className="px-4 pb-3 pl-11">
+					<AlertBlock type="error">
+						{`Payment failed. The server and all its data will be deleted on ${format(
+							addDays(new Date(s.suspendedAt), UNPAID_GRACE_DAYS),
+							"MMM d, yyyy",
+						)} unless the payment is completed.`}
+					</AlertBlock>
+				</div>
+			)}
+
 			<CollapsibleContent>
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 border-t px-4 py-3 text-sm">
+				<div className="grid grid-cols-1 gap-x-10 gap-y-0.5 border-t border-border bg-muted/30 px-4 py-3 pl-11 text-[13px] md:grid-cols-2">
 					{plan && (
 						<>
 							<DetailItem label="CPU" value={`${plan.cpus} vCPU`} />
@@ -1446,49 +1435,49 @@ export const ShowCloudServers = () => {
 		onError: (err) => toast.error(err.message),
 	});
 
-	return (
-		<div className="flex w-full flex-col gap-4">
-			<div className="flex items-center justify-between gap-3">
-				<p className="text-xs text-muted-foreground">
-					Billed separately from your plan.
-					{!!creditCents &&
-						` Credit balance $${(creditCents / 100).toFixed(2)}, applied to your next invoice.`}
-				</p>
-				<OrderServerDialog />
-			</div>
+	if (isLoading) return <ListLoader rows={2} />;
 
-			{isLoading ? (
-				<div className="flex justify-center py-8">
-					<Loader2 className="size-6 animate-spin text-muted-foreground" />
-				</div>
-			) : servers?.length === 0 ? (
-				<EmptyState
-					icon={Server}
-					title="No cloud servers yet"
-					description="Order one and we'll provision and set it up for you."
-				/>
-			) : (
-				<div className="space-y-3">
-					{servers?.map((s) => (
-						<CloudServerRow
-							key={s.cloudServerId}
-							server={s}
-							plan={plans?.find((p) => p.id === s.plan)}
-							onReconnect={() =>
-								reconnect.mutate({ cloudServerId: s.cloudServerId })
-							}
-							isReconnecting={reconnect.isPending}
-							onDelete={() =>
-								deleteServer.mutate({
-									cloudServerId: s.cloudServerId,
-								})
-							}
-							onUpdatePayment={() => customerPortal.mutate()}
-							isOpeningPortal={customerPortal.isPending}
-						/>
-					))}
-				</div>
-			)}
+	if (!servers?.length) {
+		return (
+			<EmptyState
+				icon={Server}
+				title="No cloud servers yet"
+				description="Order one and we'll provision and set it up for you. Billed separately from your plan."
+				action={<OrderServerDialog />}
+			/>
+		);
+	}
+
+	return (
+		<div className="flex w-full flex-col gap-3">
+			<ListToolbar count={servers.length} noun="cloud server">
+				<OrderServerDialog />
+			</ListToolbar>
+			<RowList>
+				{servers.map((s) => (
+					<CloudServerRow
+						key={s.cloudServerId}
+						server={s}
+						plan={plans?.find((p) => p.id === s.plan)}
+						onReconnect={() =>
+							reconnect.mutate({ cloudServerId: s.cloudServerId })
+						}
+						isReconnecting={reconnect.isPending}
+						onDelete={() =>
+							deleteServer.mutate({
+								cloudServerId: s.cloudServerId,
+							})
+						}
+						onUpdatePayment={() => customerPortal.mutate()}
+						isOpeningPortal={customerPortal.isPending}
+					/>
+				))}
+			</RowList>
+			<p className="text-xs text-muted-foreground">
+				Billed separately from your plan.
+				{!!creditCents &&
+					` Credit balance $${(creditCents / 100).toFixed(2)}, applied to your next invoice.`}
+			</p>
 		</div>
 	);
 };

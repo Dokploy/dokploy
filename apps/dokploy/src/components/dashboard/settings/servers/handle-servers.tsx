@@ -502,7 +502,7 @@ export const HandleServers = ({
 				<SetupServer
 					serverId={setupServerId}
 					open
-					defaultTab="deployments"
+					defaultTab="setup"
 					onOpenChange={(open) => {
 						if (!open) {
 							setSetupServerId(null);

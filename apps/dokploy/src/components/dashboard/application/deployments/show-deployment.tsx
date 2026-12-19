@@ -61,7 +61,7 @@ const useDeploymentLogs = (
 	return { logs, showExtraLogs, setShowExtraLogs };
 };
 
-const CopyLogsButton = ({ logs }: { logs: LogLine[] }) => {
+export const CopyLogsButton = ({ logs }: { logs: LogLine[] }) => {
 	const [copied, setCopied] = useState(false);
 	return (
 		<Button
