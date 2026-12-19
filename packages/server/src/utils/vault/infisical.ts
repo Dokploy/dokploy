@@ -68,6 +68,7 @@ const readPath = async (
 	config: InfisicalConfig,
 	accessToken: string,
 	secretPath: string,
+	recursive = false,
 ) => {
 	const params = new URLSearchParams({
 		workspaceId: config.projectId,
@@ -86,6 +87,9 @@ const readPath = async (
 		// an imported secret looked like it simply did not exist.
 		include_imports: "true",
 	});
+	if (recursive) {
+		params.set("recursive", "true");
+	}
 	const response = await vaultFetch(
 		`${baseUrl(config)}/api/v3/secrets/raw?${params.toString()}`,
 		{ headers: { Authorization: `Bearer ${accessToken}` } },
@@ -98,36 +102,85 @@ const readPath = async (
 	}
 
 	const body = (await response.json()) as {
-		secrets?: { secretKey: string; secretValue: string }[];
-		imports?: { secrets?: { secretKey: string; secretValue: string }[] }[];
+		secrets?: {
+			id?: string;
+			_id?: string;
+			secretKey: string;
+			secretValue: string;
+		}[];
+		imports?: {
+			secrets?: {
+				id?: string;
+				_id?: string;
+				secretKey: string;
+				secretValue: string;
+			}[];
+		}[];
 	};
 
-	const secrets: Record<string, string> = {};
-	// Imported first, then the folder's own: Infisical resolves a name defined
-	// in both in favour of the local one, so writing local last preserves that.
+	const secrets = new Map<string, { id?: string; value: string } | null>();
+	// A recursive response flattens imports from all folders, so their
+	// precedence relative to other folders' secrets cannot be determined.
+	// When a subfolder imports another folder in the same subtree, Infisical
+	// returns that secret in both `secrets` and `imports` with the same id;
+	// keep it unambiguous when both id and value match.
+	const addSecret = ({
+		id,
+		_id,
+		secretKey,
+		secretValue,
+	}: {
+		id?: string;
+		_id?: string;
+		secretKey: string;
+		secretValue: string;
+	}) => {
+		const secretId = id ?? _id;
+		if (!recursive || !secrets.has(secretKey)) {
+			secrets.set(secretKey, { id: secretId, value: secretValue });
+			return;
+		}
+		const existing = secrets.get(secretKey);
+		if (
+			existing &&
+			secretId !== undefined &&
+			existing.id === secretId &&
+			existing.value === secretValue
+		) {
+			return;
+		}
+		secrets.set(secretKey, null);
+	};
+	// In a single folder, local secrets override imported ones.
 	for (const imported of body.imports ?? []) {
 		for (const secret of imported.secrets ?? []) {
-			secrets[secret.secretKey] = secret.secretValue;
+			addSecret(secret);
 		}
 	}
 	for (const secret of body.secrets ?? []) {
-		secrets[secret.secretKey] = secret.secretValue;
+		addSecret(secret);
 	}
-	return secrets;
+	return new Map(
+		[...secrets.entries()].map(([key, entry]) => [
+			key,
+			entry === null ? null : entry.value,
+		]),
+	);
 };
-
-const fetchSecrets = async (
-	config: InfisicalConfig,
-	secretPath = config.secretPath,
-) => readPath(config, await login(config), secretPath);
 
 export const infisicalClient: VaultClient<InfisicalConfig> = {
 	async getSecrets(config, refs) {
-		const byPath = new Map<string, string[]>();
+		const byPath = new Map<
+			string,
+			{ ref: string; key: string; path: string | null }[]
+		>();
 		for (const ref of refs) {
-			const { path } = parseRef(ref);
+			const { path, key } = parseRef(ref);
 			const secretPath = resolveSecretPath(config, path);
-			byPath.set(secretPath, [...(byPath.get(secretPath) ?? []), ref]);
+			byPath.set(secretPath, [
+				...(byPath.get(secretPath) ?? []),
+				{ ref, key, path },
+			]);
 		}
 
 		const accessToken = await login(config);
@@ -135,9 +188,21 @@ export const infisicalClient: VaultClient<InfisicalConfig> = {
 		await Promise.all(
 			[...byPath.entries()].map(async ([secretPath, pathRefs]) => {
 				const secrets = await readPath(config, accessToken, secretPath);
-				for (const ref of pathRefs) {
-					const { path, key } = parseRef(ref);
-					if (secrets[key] === undefined) {
+				const descendants =
+					config.includeSubfolders &&
+					pathRefs.some(({ path, key }) => path === null && !secrets.has(key))
+						? await readPath(config, accessToken, secretPath, true)
+						: undefined;
+				for (const { ref, path, key } of pathRefs) {
+					const value =
+						secrets.get(key) ??
+						(path === null ? descendants?.get(key) : undefined);
+					if (value === null) {
+						throw new Error(
+							`Infisical: secret "${key}" matches multiple secrets under "${secretPath}". Use <path>:<KEY> to select a folder.`,
+						);
+					}
+					if (value === undefined) {
 						// The path is only worth naming when the ref asked for one;
 						// for a bare ref the wording stays as it was, so existing
 						// error messages don't change for anyone.
@@ -147,7 +212,7 @@ export const infisicalClient: VaultClient<InfisicalConfig> = {
 								: `Infisical: secret "${key}" not found in environment "${config.environmentSlug}"`,
 						);
 					}
-					result[ref] = secrets[key];
+					result[ref] = value;
 				}
 			}),
 		);
@@ -155,11 +220,29 @@ export const infisicalClient: VaultClient<InfisicalConfig> = {
 	},
 
 	async testConnection(config) {
-		await fetchSecrets(config);
+		await readPath(
+			config,
+			await login(config),
+			config.secretPath,
+			config.includeSubfolders,
+		);
 	},
 
 	async listSecretNames(config) {
-		const secrets = await fetchSecrets(config);
-		return Object.keys(secrets);
+		const accessToken = await login(config);
+		if (!config.includeSubfolders) {
+			const secrets = await readPath(config, accessToken, config.secretPath);
+			return [...secrets.keys()];
+		}
+		const [secrets, descendants] = await Promise.all([
+			readPath(config, accessToken, config.secretPath),
+			readPath(config, accessToken, config.secretPath, true),
+		]);
+		for (const [key, value] of descendants) {
+			if (value !== null && !secrets.has(key)) {
+				secrets.set(key, value);
+			}
+		}
+		return [...secrets.keys()];
 	},
 };

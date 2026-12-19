@@ -39,6 +39,17 @@ export const maskVaultProviderConfig = (
 	return masked as VaultProviderConfig;
 };
 
+const normalizeConfigValue = (
+	providerType: VaultProviderConfig["providerType"],
+	key: string,
+	value: unknown,
+) => {
+	if (providerType === "infisical" && key === "includeSubfolders") {
+		return value === true;
+	}
+	return value ?? null;
+};
+
 export const mergeVaultProviderConfig = (
 	incoming: VaultProviderConfig,
 	existing: VaultProviderConfig,
@@ -65,8 +76,12 @@ export const mergeVaultProviderConfig = (
 		for (const key of keys) {
 			if (sensitive.includes(key)) continue;
 			if (
-				JSON.stringify(merged[key] ?? null) !==
-				JSON.stringify(previous[key] ?? null)
+				JSON.stringify(
+					normalizeConfigValue(incoming.providerType, key, merged[key]),
+				) !==
+				JSON.stringify(
+					normalizeConfigValue(existing.providerType, key, previous[key]),
+				)
 			) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
