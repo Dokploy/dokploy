@@ -19,27 +19,48 @@ interface Props {
 	environmentId: string;
 	projectName?: string;
 	align?: "start" | "center" | "end";
+	/** Viewport point to open at, for the canvas right-click menu, instead of rendering the Create button. */
+	anchor?: { x: number; y: number };
+	onClose?: () => void;
 }
 
 export const CreateServiceMenu = ({
 	environmentId,
 	projectName,
 	align = "end",
+	anchor,
+	onClose,
 }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const [open, setOpen] = useState(false);
-	const close = () => setOpen(false);
+	const [open, setOpen] = useState(!!anchor);
+	const onOpenChange = (next: boolean) => {
+		setOpen(next);
+		if (!next) onClose?.();
+	};
+	const close = () => onOpenChange(false);
 	if (!permissions?.service.create) return null;
 
 	return (
-		<DropdownMenu open={open} onOpenChange={setOpen}>
+		<DropdownMenu open={open} onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>
-				<Button className="h-9 gap-2 px-4 font-semibold">
-					<PlusIcon className="size-4" />
-					Create
-				</Button>
+				{anchor ? (
+					<span
+						aria-hidden
+						className="pointer-events-none fixed size-0"
+						style={{ left: anchor.x, top: anchor.y }}
+					/>
+				) : (
+					<Button className="h-9 gap-2 px-4 font-semibold">
+						<PlusIcon className="size-4" />
+						Create
+					</Button>
+				)}
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align={align} className="w-60 space-y-1">
+			<DropdownMenuContent
+				align={anchor ? "start" : align}
+				sideOffset={anchor ? 0 : undefined}
+				className="w-60 space-y-1"
+			>
 				<DropdownMenuLabel className="app-label">New service</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<AddApplication

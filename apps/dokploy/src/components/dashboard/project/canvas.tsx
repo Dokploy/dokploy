@@ -53,11 +53,15 @@ export const Canvas = ({
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { runServiceAction } = useServiceActions();
 	const canDeploy = !!permissions?.deployment.create;
+	const canCreate = !!permissions?.service.create;
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
+	const [createAt, setCreateAt] = useState<Point | null>(null);
+	const dropPoint = useRef<Point | null>(null);
+	const knownIds = useRef<Set<string> | null>(null);
 	const columns = Math.min(
 		COLUMNS,
 		Math.max(1, Math.floor((window.innerWidth - INITIAL_VIEW.x) / 260)),
@@ -73,7 +77,52 @@ export const Canvas = ({
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
 		setView(INITIAL_VIEW);
+		knownIds.current = null;
+		dropPoint.current = null;
 	}, [storageKey]);
+
+	const serviceIds = services.map((s) => s.id).join(",");
+	useEffect(() => {
+		const ids = serviceIds ? serviceIds.split(",") : [];
+		const known = knownIds.current;
+		knownIds.current = new Set(ids);
+		const point = dropPoint.current;
+		if (!known || !point) return;
+		const fresh = ids.filter((id) => !known.has(id));
+		// Applications and compose open their drawer once created, which singles them out from services other people add meanwhile.
+		const added =
+			selectedId && fresh.includes(selectedId) ? [selectedId] : fresh;
+		if (added.length === 0) return;
+		dropPoint.current = null;
+		// A service created from the right-click menu lands where the menu was opened.
+		setPositions((p) => {
+			const next = { ...p };
+			added.forEach((id, i) => {
+				next[id] = { x: point.x + i * 24, y: point.y + i * 24 };
+			});
+			localStorage.setItem(storageKey, JSON.stringify(next));
+			return next;
+		});
+	}, [serviceIds, storageKey, selectedId]);
+
+	const openCreateMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+		if (e.target !== e.currentTarget || !canCreate) return;
+		e.preventDefault();
+		const rect = e.currentTarget.getBoundingClientRect();
+		dropPoint.current = {
+			x: (e.clientX - rect.left - view.x) / view.zoom,
+			y: (e.clientY - rect.top - view.y) / view.zoom,
+		};
+		setCreateAt({ x: e.clientX, y: e.clientY });
+	};
+	const closeCreateMenu = () => {
+		setCreateAt(null);
+		const point = dropPoint.current;
+		// The new service only shows up after the list refetches, so the point outlives the menu briefly.
+		setTimeout(() => {
+			if (dropPoint.current === point) dropPoint.current = null;
+		}, 15000);
+	};
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
@@ -296,6 +345,7 @@ export const Canvas = ({
 								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
+						onContextMenu={openCreateMenu}
 						onKeyDown={(e) =>
 							e.key === "Escape" &&
 							e.currentTarget.contains(e.target as Node) &&
@@ -361,6 +411,15 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
+					{createAt && (
+						<CreateServiceMenu
+							key={`${createAt.x}-${createAt.y}`}
+							environmentId={environmentId}
+							projectName={projectName}
+							anchor={createAt}
+							onClose={closeCreateMenu}
+						/>
+					)}
 					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
 						<button
 							type="button"
