@@ -56,7 +56,7 @@ import {
 import { getHubSpotUTK, submitToHubSpot } from "../utils/tracking/hubspot";
 import { captureEvent, getPostHogSessionId } from "../utils/tracking/posthog";
 import {
-	sendEmail,
+	sendResetPasswordEmail,
 	sendVerificationEmail,
 } from "../verification/send-verification-email";
 import { getPublicIpWithFallback } from "../wss/utils";
@@ -569,12 +569,9 @@ const createBetterAuth = () =>
 			},
 			sendResetPassword: async ({ user, url }) => {
 				const safeUrl = await rewriteToCanonicalOrigin(url);
-				await sendEmail({
+				await sendResetPasswordEmail({
 					email: user.email,
-					subject: "Reset your password",
-					text: `
-				<p>Click the link to reset your password: <a href="${safeUrl}">Reset Password</a></p>
-				`,
+					resetUrl: safeUrl,
 				});
 			},
 		},
