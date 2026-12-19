@@ -9,28 +9,20 @@ import type { FlagComponent } from "country-flag-icons/react/3x2";
 import { AU, CA, DE, GB, IN, NL, SG, US } from "country-flag-icons/react/3x2";
 import { addDays, format, formatDistanceToNow } from "date-fns";
 import {
-	AlertCircle,
-	ArrowUpDown,
 	ChevronRight,
 	CircleArrowUp,
 	Copy,
-	Cpu,
 	CreditCard,
 	FileText,
-	HardDrive,
-	Info,
 	Loader2,
 	Lock,
-	MemoryStick,
 	Play,
 	Plus,
 	Power,
-	PowerOff,
 	RotateCw,
 	Server,
 	Shield,
 	Trash2,
-	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -141,48 +133,6 @@ export function RegionLabel({
 	);
 }
 
-function PlanSpecs({
-	cpus,
-	memoryGb,
-	storageGb,
-	transferTb,
-}: {
-	cpus: number;
-	memoryGb: number;
-	storageGb: number;
-	transferTb: number;
-}) {
-	const specs = [
-		{ icon: Cpu, label: `${cpus} vCPU` },
-		{ icon: MemoryStick, label: `${memoryGb} GB RAM` },
-		{ icon: HardDrive, label: `${storageGb} GB NVMe` },
-	];
-	return (
-		<ul className="space-y-1 text-xs text-muted-foreground">
-			{specs.map(({ icon: Icon, label }) => (
-				<li key={label} className="flex items-center gap-1.5">
-					<Icon className="size-3.5 shrink-0" />
-					{label}
-				</li>
-			))}
-			<li className="flex items-center gap-1.5">
-				<ArrowUpDown className="size-3.5 shrink-0" />
-				{transferTb} TB transfer
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Info className="size-3.5 shrink-0" />
-					</TooltipTrigger>
-					<TooltipContent className="max-w-60">
-						{transferTb} TB of outbound transfer are included each month.
-						Transfer above that is billed at {EXTRA_BANDWIDTH_PRICE} per GB on
-						your next invoice.
-					</TooltipContent>
-				</Tooltip>
-			</li>
-		</ul>
-	);
-}
-
 const UNPAID_GRACE_DAYS = 2;
 export const EXTRA_BANDWIDTH_PRICE = "$0.03";
 
@@ -191,6 +141,55 @@ function formatPrice(priceCents: number) {
 }
 
 const CONTINENT_ORDER = ["Europe", "Americas", "Asia-Pacific"];
+
+function PlanOptions({
+	plans,
+	value,
+	onChange,
+}: {
+	plans: Plan[];
+	value: string;
+	onChange: (id: string) => void;
+}) {
+	return (
+		<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+			{plans.map((p) => (
+				<button
+					key={p.id}
+					type="button"
+					onClick={() => onChange(p.id)}
+					className={cn(
+						"flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
+						value === p.id ? "bg-foreground/[0.06]" : "hover:bg-muted",
+					)}
+				>
+					<span
+						className={cn(
+							"flex size-4 shrink-0 items-center justify-center rounded-full border",
+							value === p.id
+								? "border-foreground"
+								: "border-muted-foreground/30",
+						)}
+					>
+						{value === p.id && (
+							<span className="size-2 rounded-full bg-foreground" />
+						)}
+					</span>
+					<span className="flex min-w-0 flex-1 flex-col">
+						<span className="text-sm font-medium">{p.name}</span>
+						<span className="truncate text-xs text-muted-foreground">
+							{p.cpus} vCPU · {p.memoryGb} GB RAM · {p.storageGb} GB NVMe ·{" "}
+							{p.transferTb} TB transfer
+						</span>
+					</span>
+					<span className="shrink-0 text-sm tabular-nums">
+						{formatPrice(p.priceCents)}
+					</span>
+				</button>
+			))}
+		</div>
+	);
+}
 
 function OrderServerDialog() {
 	const [open, setOpen] = useState(false);
@@ -256,50 +255,17 @@ function OrderServerDialog() {
 							{/* Plan cards */}
 							<div className="space-y-2">
 								<Label>Plan</Label>
-								<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-									{plans?.map((p) => (
-										<button
-											key={p.id}
-											type="button"
-											onClick={() => {
-												setSelectedPlan(p.id);
-												const zone = zones?.find((z) => z.id === selectedZone);
-												if (zone && !zone.plans.includes(p.id)) {
-													setSelectedZone("");
-												}
-											}}
-											className={cn(
-												"flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
-												selectedPlan === p.id
-													? "bg-foreground/[0.06]"
-													: "hover:bg-muted",
-											)}
-										>
-											<span
-												className={cn(
-													"flex size-4 shrink-0 items-center justify-center rounded-full border",
-													selectedPlan === p.id
-														? "border-foreground"
-														: "border-muted-foreground/30",
-												)}
-											>
-												{selectedPlan === p.id && (
-													<span className="size-2 rounded-full bg-foreground" />
-												)}
-											</span>
-											<span className="flex min-w-0 flex-1 flex-col">
-												<span className="text-sm font-medium">{p.name}</span>
-												<span className="truncate text-xs text-muted-foreground">
-													{p.cpus} vCPU · {p.memoryGb} GB RAM · {p.storageGb} GB
-													NVMe · {p.transferTb} TB transfer
-												</span>
-											</span>
-											<span className="shrink-0 text-sm tabular-nums">
-												{formatPrice(p.priceCents)}
-											</span>
-										</button>
-									))}
-								</div>
+								<PlanOptions
+									plans={plans ?? []}
+									value={selectedPlan}
+									onChange={(id) => {
+										setSelectedPlan(id);
+										const zone = zones?.find((z) => z.id === selectedZone);
+										if (zone && !zone.plans.includes(id)) {
+											setSelectedZone("");
+										}
+									}}
+								/>
 								<p className="text-xs text-muted-foreground">
 									Transfer above the included amount is {EXTRA_BANDWIDTH_PRICE}
 									/GB. Need something else? <ContactLink />
@@ -449,7 +415,7 @@ function PowerControls({
 		<>
 			<Tooltip>
 				<DialogAction
-					title="Restart Server"
+					title="Restart server?"
 					description="The server will reboot. Your applications will be unavailable for a minute or two."
 					onClick={() => run("reboot")}
 				>
@@ -467,7 +433,7 @@ function PowerControls({
 			</Tooltip>
 			<Tooltip>
 				<DialogAction
-					title="Stop Server"
+					title="Stop server?"
 					description="The server will shut down and your applications will be offline until you start it again. Stopped servers are still billed."
 					type="destructive"
 					onClick={() => run("shutdown")}
@@ -585,16 +551,20 @@ function FirewallRuleRow({
 	onRemove?: () => void;
 }) {
 	return (
-		<div className="grid grid-cols-[80px_120px_1fr_40px] items-center gap-2 px-3 py-2 text-sm">
-			<span className="font-medium uppercase">{rule.protocol}</span>
-			<span>{rule.protocol === "icmp" ? "—" : rule.ports}</span>
+		<div className="grid h-10 grid-cols-[72px_120px_1fr_32px] items-center gap-2 px-3 text-[13px]">
+			<span className="text-xs font-medium uppercase text-muted-foreground">
+				{rule.protocol}
+			</span>
+			<span className="font-mono text-xs">
+				{rule.protocol === "icmp" ? "—" : rule.ports}
+			</span>
 			<span className="truncate text-muted-foreground">
 				{formatSources(rule.sources)}
 			</span>
 			{locked ? (
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Lock className="size-4 text-muted-foreground justify-self-center" />
+						<Lock className="size-3.5 justify-self-center text-muted-foreground/60" />
 					</TooltipTrigger>
 					<TooltipContent>
 						{isAnywhere(rule.sources)
@@ -605,11 +575,12 @@ function FirewallRuleRow({
 			) : (
 				<Button
 					variant="ghost"
-					size="icon"
-					className="size-8 text-destructive hover:text-destructive"
+					size="icon-sm"
+					className="justify-self-center text-muted-foreground hover:text-destructive"
+					aria-label="Remove rule"
 					onClick={onRemove}
 				>
-					<Trash2 className="size-4" />
+					<Trash2 className="size-3.5" />
 				</Button>
 			)}
 		</div>
@@ -713,18 +684,17 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 							<Loader2 className="size-5 animate-spin text-muted-foreground" />
 						</div>
 					) : error ? (
-						<p className="text-sm text-destructive">{error.message}</p>
+						<AlertBlock type="error">{error.message}</AlertBlock>
 					) : (
 						<div className="space-y-4">
 							{!data?.enabled && (
-								<p className="flex gap-2 rounded-lg bg-muted p-3 text-sm">
-									<AlertCircle className="size-4 shrink-0 mt-0.5" />
+								<AlertBlock type="warning">
 									No firewall: every port on this server is open. Enable it to
 									only allow the ports below.
-								</p>
+								</AlertBlock>
 							)}
-							<div className="rounded-lg border divide-y">
-								<div className="grid grid-cols-[80px_120px_1fr_40px] gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+							<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+								<div className="app-label grid grid-cols-[72px_120px_1fr_32px] gap-2 px-3 py-2.5">
 									<span>Protocol</span>
 									<span>Ports</span>
 									<span>Sources</span>
@@ -779,23 +749,28 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 										value={sources}
 										onChange={(e) => setSources(e.target.value)}
 									/>
-									<Button variant="outline" onClick={addRule}>
+									<Button
+										variant="outline"
+										size="icon"
+										aria-label="Add rule"
+										onClick={addRule}
+									>
 										<Plus className="size-4" />
 									</Button>
 								</div>
 								<div className="flex flex-wrap gap-1.5">
 									{FIREWALL_PRESETS.map((preset) => (
-										<Badge
+										<button
 											key={preset.label}
-											variant="outline"
-											className="cursor-pointer hover:border-primary"
+											type="button"
+											className="h-6 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 											onClick={() => {
 												setProtocol("tcp");
 												setPorts(preset.port);
 											}}
 										>
 											{preset.label} {preset.port}
-										</Badge>
+										</button>
 									))}
 								</div>
 								<p className="text-xs text-muted-foreground">
@@ -810,17 +785,16 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 						<div>
 							{data?.enabled && (
 								<DialogAction
-									title="Disable Firewall"
+									title="Disable firewall?"
 									description="The firewall will be removed and every port on this server will be open to the internet."
 									type="destructive"
 									onClick={() => disable.mutate({ cloudServerId })}
 								>
 									<Button
 										variant="ghost"
-										className="text-destructive hover:text-destructive"
-										disabled={disable.isPending}
+										className="text-muted-foreground hover:text-destructive"
+										isLoading={disable.isPending}
 									>
-										<PowerOff />
 										Disable firewall
 									</Button>
 								</DialogAction>
@@ -828,18 +802,15 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 						</div>
 						<div className="flex gap-2">
 							<Button variant="secondary" onClick={() => setOpen(false)}>
-								<X />
 								Close
 							</Button>
 							<Button
-								disabled={!canSave || update.isPending}
+								isLoading={update.isPending}
+								disabled={!canSave}
 								onClick={() => {
 									if (rules) update.mutate({ cloudServerId, rules });
 								}}
 							>
-								{update.isPending && (
-									<Loader2 className="size-4 mr-2 animate-spin" />
-								)}
 								{data?.enabled ? "Save changes" : "Enable firewall"}
 							</Button>
 						</div>
@@ -899,7 +870,7 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 				</DialogTrigger>
 				<DialogContent className="max-w-lg">
 					<DialogHeader>
-						<DialogTitle>Upgrade Server</DialogTitle>
+						<DialogTitle>Upgrade server</DialogTitle>
 						<DialogDescription>
 							Move this server to a bigger plan. Your IP address, apps and data
 							stay the same.
@@ -917,40 +888,17 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 						</p>
 					) : (
 						<div className="space-y-4">
-							<div className="grid grid-cols-2 gap-2">
-								{options.map((p) => (
-									<button
-										key={p.id}
-										type="button"
-										onClick={() => setSelectedPlan(p.id)}
-										className={cn(
-											"flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
-											selectedPlan === p.id
-												? "border-primary bg-primary/5"
-												: "border-border hover:border-muted-foreground",
-										)}
-									>
-										<div className="flex items-center justify-between">
-											<p className="font-semibold text-sm">{p.name}</p>
-											<p className="text-sm font-medium text-primary">
-												{formatPrice(p.priceCents)}
-											</p>
-										</div>
-										<PlanSpecs
-											cpus={p.cpus}
-											memoryGb={p.memoryGb}
-											storageGb={p.storageGb}
-											transferTb={p.transferTb}
-										/>
-									</button>
-								))}
-							</div>
+							<PlanOptions
+								plans={options}
+								value={selectedPlan}
+								onChange={setSelectedPlan}
+							/>
 							<p className="text-xs text-muted-foreground">
 								None of these fit your workload? <ContactLink />
 							</p>
 
 							{selectedPlan && (
-								<div className="rounded-lg bg-muted p-3 text-sm space-y-1">
+								<div className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-[13px]">
 									{isLoadingPreview || !preview ? (
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Loader2 className="size-4 animate-spin" />
@@ -982,12 +930,11 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 								</div>
 							)}
 
-							<p className="flex gap-2 text-xs text-muted-foreground">
-								<AlertCircle className="size-4 shrink-0" />
+							<AlertBlock type="warning">
 								The server will be offline for a few minutes while it is
 								resized. The disk grows with the new plan, so this can't be
 								undone.
-							</p>
+							</AlertBlock>
 						</div>
 					)}
 
@@ -996,7 +943,8 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 							Cancel
 						</Button>
 						<Button
-							disabled={!preview || isLoadingPreview || upgrade.isPending}
+							isLoading={upgrade.isPending}
+							disabled={!preview || isLoadingPreview}
 							onClick={() => {
 								if (!preview) return;
 								upgrade.mutate({
@@ -1006,9 +954,6 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 								});
 							}}
 						>
-							{upgrade.isPending && (
-								<Loader2 className="size-4 mr-2 animate-spin" />
-							)}
 							{preview && !isLoadingPreview
 								? `Upgrade and pay ${formatMoney(preview.amountDue, preview.currency)}`
 								: "Upgrade"}
@@ -1060,7 +1005,7 @@ function TerminateServerDialog({
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-lg">
 					<DialogHeader>
-						<DialogTitle>Terminate Server</DialogTitle>
+						<DialogTitle>Terminate server</DialogTitle>
 						<DialogDescription>
 							This will permanently destroy the server and all data on it. This
 							action cannot be undone. The unused time of the period you already

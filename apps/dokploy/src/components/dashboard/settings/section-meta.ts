@@ -207,19 +207,19 @@ export const SETTINGS_SECTION_META: {
 		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
 	},
 	{
-		key: "invoices",
-		label: "Invoices",
-		group: "Plan",
-		icon: Receipt,
-		description: "Every invoice for this organization, ready to download.",
-		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
-	},
-	{
 		key: "cloud-servers",
 		label: "Cloud Servers",
 		group: "Plan",
 		icon: Cloud,
 		description: "Servers provisioned and billed by Dokploy Cloud.",
+		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
+	},
+	{
+		key: "invoices",
+		label: "Invoices",
+		group: "Plan",
+		icon: Receipt,
+		description: "Every invoice for this organization, ready to download.",
 		isEnabled: ({ role, isCloud }) => role === "owner" && isCloud,
 	},
 	{
