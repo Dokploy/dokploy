@@ -8,7 +8,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { quote } from "shell-quote";
 import type { z } from "zod";
-import { getGitTokenAuthConfig } from "./git";
+import { getGitTokenAuthConfig } from "./git-auth";
 
 // 5.0 is the newest version Azure DevOps Server 2019 understands.
 const API_VERSION = "5.0";
