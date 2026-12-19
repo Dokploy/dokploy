@@ -34,6 +34,7 @@ import {
 	parseRawConfig,
 	paths,
 	prepareEnvironmentVariables,
+	prepareEnvironmentVariablesWithVault,
 	processLogs,
 	pullTraefikImage,
 	readConfig,
@@ -906,7 +907,9 @@ export const settingsRouter = createTRPCRouter({
 		.input(z.object({ env: z.string(), serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
 			await assertServerAccess(ctx.session, input?.serverId);
-			const envs = prepareEnvironmentVariables(input.env);
+			const envs = await prepareEnvironmentVariablesWithVault(input.env, {
+				organizationId: ctx.session.activeOrganizationId,
+			});
 			const ports = await readPorts("dokploy-traefik", input?.serverId);
 
 			// Run in background so the request returns immediately; client polls /api/health.
