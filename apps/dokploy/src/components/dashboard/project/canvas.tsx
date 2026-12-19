@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -61,6 +62,8 @@ export const Canvas = ({
 	const pinching = useRef(false);
 	const [createAt, setCreateAt] = useState<Point | null>(null);
 	const dropPoint = useRef<Point | null>(null);
+	const menuOpenedAt = useRef(0);
+	const queryClient = useQueryClient();
 	const knownIds = useRef<Set<string> | null>(null);
 	const columns = Math.min(
 		COLUMNS,
@@ -106,8 +109,14 @@ export const Canvas = ({
 	}, [serviceIds, storageKey, selectedId]);
 
 	const openCreateMenu = (e: React.MouseEvent<HTMLDivElement>) => {
-		if (e.target !== e.currentTarget || !canCreate) return;
+		// With services on the canvas only its background counts; the empty canvas has no background of its own, so anything but its buttons does.
+		const onBackground =
+			services.length === 0
+				? !(e.target as HTMLElement).closest("button, a")
+				: e.target === e.currentTarget;
+		if (!onBackground || !canCreate) return;
 		e.preventDefault();
+		menuOpenedAt.current = Date.now();
 		const rect = e.currentTarget.getBoundingClientRect();
 		dropPoint.current = {
 			x: (e.clientX - rect.left - view.x) / view.zoom,
@@ -117,6 +126,15 @@ export const Canvas = ({
 	};
 	const closeCreateMenu = () => {
 		setCreateAt(null);
+		// A dismissed menu must not leave its point behind for the next service created some other way.
+		const created = queryClient
+			.getMutationCache()
+			.getAll()
+			.some((m) => m.state.submittedAt >= menuOpenedAt.current);
+		if (!created) {
+			dropPoint.current = null;
+			return;
+		}
 		const point = dropPoint.current;
 		// The new service only shows up after the list refetches, so the point outlives the menu briefly.
 		setTimeout(() => {
@@ -320,7 +338,12 @@ export const Canvas = ({
 	};
 
 	return (
-		<div className="relative min-w-0 flex-1 overflow-hidden bg-muted/40">
+		<div
+			className="relative min-w-0 flex-1 overflow-hidden bg-muted/40"
+			onContextMenu={
+				!loading && services.length === 0 ? openCreateMenu : undefined
+			}
+		>
 			{loading ? (
 				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
 					<Loader2 className="size-4 animate-spin text-muted-foreground/70" />
@@ -411,15 +434,6 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					{createAt && (
-						<CreateServiceMenu
-							key={`${createAt.x}-${createAt.y}`}
-							environmentId={environmentId}
-							projectName={projectName}
-							anchor={createAt}
-							onClose={closeCreateMenu}
-						/>
-					)}
 					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
 						<button
 							type="button"
@@ -450,6 +464,15 @@ export const Canvas = ({
 						</button>
 					</div>
 				</>
+			)}
+			{createAt && (
+				<CreateServiceMenu
+					key={`${createAt.x}-${createAt.y}`}
+					environmentId={environmentId}
+					projectName={projectName}
+					anchor={createAt}
+					onClose={closeCreateMenu}
+				/>
 			)}
 			<AlertDialog
 				open={!!confirm}
