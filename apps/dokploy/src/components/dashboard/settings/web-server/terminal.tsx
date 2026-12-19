@@ -5,18 +5,19 @@ import { FitAddon } from "xterm-addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
-import { useTheme } from "next-themes";
+import { TerminalWindow } from "~/components/shared/terminal-window";
 import { fixMacOsAltKeys } from "~/lib/terminal-keyboard";
+import { terminalOptions } from "~/lib/terminal-theme";
 import { getLocalServerData } from "./local-server-config";
 
 interface Props {
 	id: string;
 	serverId: string;
+	title?: string;
 }
 
-export const Terminal: React.FC<Props> = ({ id, serverId }) => {
+export const Terminal: React.FC<Props> = ({ id, serverId, title }) => {
 	const termRef = useRef<HTMLDivElement>(null);
-	const { resolvedTheme } = useTheme();
 	useEffect(() => {
 		let cancelled = false;
 		let term: XTerm | null = null;
@@ -30,16 +31,7 @@ export const Terminal: React.FC<Props> = ({ id, serverId }) => {
 			if (container) {
 				container.innerHTML = "";
 			}
-			term = new XTerm({
-				cursorBlink: true,
-				lineHeight: 1.4,
-				convertEol: true,
-				theme: {
-					cursor: resolvedTheme === "light" ? "#000000" : "transparent",
-					background: "rgba(0, 0, 0, 0)",
-					foreground: "currentColor",
-				},
-			});
+			term = new XTerm(terminalOptions);
 
 			const addonFit = new FitAddon();
 			const clipboardAddon = new ClipboardAddon();
@@ -50,6 +42,7 @@ export const Terminal: React.FC<Props> = ({ id, serverId }) => {
 			term.open(termRef.current);
 			term.loadAddon(addonFit);
 			addonFit.fit();
+			term.focus();
 
 			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 
@@ -93,10 +86,8 @@ export const Terminal: React.FC<Props> = ({ id, serverId }) => {
 	}, [id, serverId]);
 
 	return (
-		<div className="flex flex-col gap-4 h-full w-full">
-			<div className="w-full h-full bg-transparent border rounded-lg p-2">
-				<div id={id} ref={termRef} className="rounded-xl h-full w-full" />
-			</div>
-		</div>
+		<TerminalWindow className="h-full w-full" title={title ?? "ssh"}>
+			<div id={id} ref={termRef} className="h-full w-full" />
+		</TerminalWindow>
 	);
 };

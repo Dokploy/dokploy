@@ -1,37 +1,27 @@
 "use client";
 
-import {
-	Copy,
-	Dices,
-	HelpCircle,
-	Loader2,
-	ShieldCheck,
-	ShieldOff,
-} from "lucide-react";
+import { Copy, Dices, Settings, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DnsHelperModal } from "~/components/dashboard/application/domains/dns-helper-modal";
 import { showCertificateConflictsHint } from "~/components/dashboard/settings/servers/actions/fix-certificate-conflicts";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -42,7 +32,6 @@ import {
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
-type ServerStatus = "running" | "stopped" | "unknown";
 type Target = { serverId: string | null; name: string };
 type CertType = "none" | "letsencrypt" | "custom";
 type DomainForm = {
@@ -197,204 +186,62 @@ export const ForwardAuthServers = () => {
 		}
 	};
 
-	const statusBadge = (status: ServerStatus) => {
-		if (status === "running") {
-			return (
-				<Badge
-					variant="outline"
-					className="border-emerald-500/40 text-emerald-500"
-				>
-					<ShieldCheck className="mr-1 size-3" />
-					Running
-				</Badge>
-			);
-		}
-		if (status === "stopped") {
-			return (
-				<Badge variant="secondary">
-					<ShieldOff className="mr-1 size-3" />
-					Not deployed
-				</Badge>
-			);
-		}
-		return (
-			<Badge
-				variant="outline"
-				className="border-amber-500/40 text-amber-500"
-				title="Could not reach this server in time"
-			>
-				<HelpCircle className="mr-1 size-3" />
-				Unknown
-			</Badge>
-		);
+	const target = servers?.find(
+		(srv) =>
+			deployTarget && keyOf(srv.serverId) === keyOf(deployTarget.serverId),
+	);
+	const f = deployTarget ? forms[keyOf(deployTarget.serverId)] : undefined;
+
+	const closeDialog = () => {
+		setDeployTarget(null);
+		setSelectedProviderId("");
 	};
 
 	return (
-		<Card className="bg-transparent">
-			<CardHeader>
-				<CardTitle className="flex items-center gap-2 text-xl">
-					<ShieldCheck className="size-5" />
-					Application Authentication
-				</CardTitle>
-				<CardDescription>
-					Each server has its own authentication domain and proxy. Set an auth
-					domain (e.g. auth.acme.com) per server, register its callback URL once
-					in your identity provider, then deploy the proxy. Apps on that server
-					under the same base domain are then one click to protect.
-					<span className="mt-2 block font-medium">
-						Only OIDC providers are supported — SAML is not compatible with the
-						forward-auth proxy.
-					</span>
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
-				{isPending || !enabled ? (
-					<div className="flex items-center gap-2 justify-center py-6 text-muted-foreground">
-						<Loader2 className="size-5 animate-spin" />
-						<span className="text-sm">Checking servers...</span>
-					</div>
-				) : (
-					<div className="flex flex-col gap-4">
-						{servers?.map((srv) => {
-							const key = keyOf(srv.serverId);
-							const f = forms[key];
-							return (
-								<div
-									key={key}
-									className="flex flex-col gap-3 rounded-lg border p-4"
-								>
-									<div className="flex items-center justify-between">
-										<span className="text-sm font-medium">{srv.name}</span>
-										<div className="flex items-center gap-2">
-											{statusBadge(srv.status)}
-											{srv.status === "running" && (
-												<DialogAction
-													title="Remove authentication proxy"
-													description="Domains on this server protected with SSO will stop requiring authentication until re-enabled. Continue?"
-													type="destructive"
-													onClick={() => handleRemove(srv.serverId)}
-												>
-													<Button
-														variant="ghost"
-														size="sm"
-														isLoading={isRemoving}
-													>
-														Remove
-													</Button>
-												</DialogAction>
-											)}
-										</div>
-									</div>
+		<div className="flex flex-col gap-3">
+			<div className="min-w-0">
+				<p className="text-sm font-medium">Application authentication</p>
+				<p className="text-xs text-muted-foreground">
+					Put apps behind an OIDC login. Deploy the auth proxy on each server
+					that needs it.
+				</p>
+			</div>
 
-									<div className="grid gap-3 sm:grid-cols-2">
-										<div className="flex flex-col gap-1">
-											<span className="text-xs font-medium">Auth domain</span>
-											<div className="flex gap-2">
-												<Input
-													placeholder="auth.acme.com"
-													value={f?.host ?? ""}
-													onChange={(e) =>
-														patchForm(srv.serverId, { host: e.target.value })
-													}
-													className="font-mono text-sm"
-												/>
-												{f?.host && !f.host.includes("sslip.io") && (
-													<DnsHelperModal
-														domain={{
-															host: f.host,
-															https: f.https,
-														}}
-														serverIp={
-															srv.ipAddress ?? hostIp?.toString() ?? undefined
-														}
-													/>
-												)}
-												<Button
-													type="button"
-													variant="secondary"
-													size="icon"
-													isLoading={isGenerating}
-													title="Generate sslip.io domain"
-													onClick={() => handleGenerateDomain(srv.serverId)}
-												>
-													<Dices className="size-4 text-muted-foreground" />
-												</Button>
-											</div>
-										</div>
-										<div className="flex flex-col gap-1">
-											<span className="text-xs font-medium">HTTPS</span>
-											<div className="flex h-9 items-center">
-												<Switch
-													aria-label="HTTPS"
-													checked={f?.https ?? true}
-													onCheckedChange={(checked) =>
-														patchForm(srv.serverId, {
-															https: checked,
-															certificateType: checked ? "letsencrypt" : "none",
-														})
-													}
-												/>
-											</div>
-										</div>
-									</div>
-
-									{f?.https && (
-										<div className="flex flex-col gap-1">
-											<span className="text-xs font-medium">
-												Certificate provider
-											</span>
-											<Select
-												value={f.certificateType}
-												onValueChange={(v) =>
-													patchForm(srv.serverId, {
-														certificateType: v as CertType,
-													})
-												}
-											>
-												<SelectTrigger>
-													<SelectValue placeholder="Select a certificate provider" />
-												</SelectTrigger>
-												<SelectContent>
-													<SelectItem value="none">None</SelectItem>
-													<SelectItem value="letsencrypt">
-														Let's Encrypt
-													</SelectItem>
-													<SelectItem value="custom">
-														Custom Resolver
-													</SelectItem>
-												</SelectContent>
-											</Select>
-											{f.certificateType === "none" && (
-												<span className="text-xs text-muted-foreground">
-													Use this when TLS is terminated upstream (e.g. a load
-													balancer forwarding to port 443). The upstream must
-													present a valid certificate for this domain.
-												</span>
-											)}
-										</div>
-									)}
-
-									{f?.certificateType === "custom" && f?.https && (
-										<div className="flex flex-col gap-1">
-											<span className="text-xs font-medium">
-												Custom certificate resolver
-											</span>
-											<Input
-												placeholder="Enter your custom certificate resolver"
-												value={f?.customCertResolver ?? ""}
-												onChange={(e) =>
-													patchForm(srv.serverId, {
-														customCertResolver: e.target.value,
-													})
-												}
-											/>
-										</div>
-									)}
-
-									<div className="flex justify-end">
+			{isPending || !enabled ? (
+				<ListLoader rows={2} />
+			) : (
+				<RowList>
+					{servers?.map((srv) => {
+						const key = keyOf(srv.serverId);
+						const domain = srv.authDomain;
+						return (
+							<Row
+								key={key}
+								title={<span className="truncate">{srv.name}</span>}
+								meta={
+									domain ? (
+										<span className="font-mono">
+											{srv.https ? "https://" : "http://"}
+											{domain}
+										</span>
+									) : (
+										"No auth domain"
+									)
+								}
+								status={
+									srv.status === "running" ? (
+										<StatusPill tone="success">Running</StatusPill>
+									) : srv.status === "stopped" ? (
+										<StatusPill>Not deployed</StatusPill>
+									) : (
+										<StatusPill tone="warning">Unknown</StatusPill>
+									)
+								}
+								actions={
+									<>
 										<Button
-											size="sm"
-											disabled={!f?.host?.trim()}
+											variant="ghost"
+											size="xs"
 											onClick={() =>
 												setDeployTarget({
 													serverId: srv.serverId,
@@ -402,103 +249,226 @@ export const ForwardAuthServers = () => {
 												})
 											}
 										>
-											Deploy
+											<Settings />
+											{srv.status === "running" ? "Configure" : "Set up"}
 										</Button>
-									</div>
-
-									{srv.callbackUrl && (
-										<div className="flex flex-col gap-1">
-											<span className="text-xs font-medium">
-												Callback URL (register once in your IdP)
-											</span>
-											<div className="flex gap-2">
-												<Input
-													readOnly
-													value={srv.callbackUrl}
-													className="font-mono text-xs"
-												/>
+										{srv.status === "running" && (
+											<DialogAction
+												title="Remove authentication proxy"
+												description="Domains on this server protected with SSO will stop requiring authentication until re-enabled. Continue?"
+												type="destructive"
+												onClick={() => handleRemove(srv.serverId)}
+											>
 												<Button
-													type="button"
-													variant="outline"
-													size="icon"
-													onClick={() => {
-														navigator.clipboard.writeText(
-															srv.callbackUrl as string,
-														);
-														toast.success("Callback URL copied");
-													}}
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground hover:text-destructive"
+													aria-label="Remove proxy"
+													isLoading={isRemoving}
 												>
-													<Copy className="size-4" />
+													<Trash2 className="size-3.5" />
 												</Button>
-											</div>
-										</div>
-									)}
-								</div>
-							);
-						})}
-					</div>
-				)}
-			</CardContent>
+											</DialogAction>
+										)}
+									</>
+								}
+							/>
+						);
+					})}
+				</RowList>
+			)}
 
 			<Dialog
 				open={!!deployTarget}
 				onOpenChange={(open) => {
-					if (!open) {
-						setDeployTarget(null);
-						setSelectedProviderId("");
-					}
+					if (!open) closeDialog();
 				}}
 			>
-				<DialogContent>
+				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
-						<DialogTitle>Deploy authentication proxy</DialogTitle>
-						<DialogDescription>
-							Deploy the SSO proxy on{" "}
-							<span className="font-medium">{deployTarget?.name}</span> using an
-							OIDC provider.
-						</DialogDescription>
+						<DialogTitle>Auth proxy · {deployTarget?.name}</DialogTitle>
 					</DialogHeader>
 
-					{!hasProviders && (
-						<AlertBlock type="warning">
-							No SSO providers configured. Add an OIDC provider above first.
-						</AlertBlock>
+					{deployTarget && (
+						<div className="grid gap-4">
+							<div className="grid gap-4 sm:grid-cols-2">
+								<div className="grid gap-1.5">
+									<Label>Auth domain</Label>
+									<div className="flex gap-1">
+										<Input
+											placeholder="auth.acme.com"
+											value={f?.host ?? ""}
+											onChange={(e) =>
+												patchForm(deployTarget.serverId, {
+													host: e.target.value,
+												})
+											}
+											className="font-mono text-sm"
+										/>
+										{f?.host && !f.host.includes("sslip.io") && (
+											<DnsHelperModal
+												domain={{ host: f.host, https: f.https }}
+												serverIp={
+													target?.ipAddress ?? hostIp?.toString() ?? undefined
+												}
+											/>
+										)}
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="shrink-0 text-muted-foreground"
+											isLoading={isGenerating}
+											title="Generate sslip.io domain"
+											aria-label="Generate sslip.io domain"
+											onClick={() =>
+												handleGenerateDomain(deployTarget.serverId)
+											}
+										>
+											<Dices className="size-4" />
+										</Button>
+									</div>
+								</div>
+								<div className="grid gap-1.5">
+									<Label>HTTPS</Label>
+									<div className="flex h-9 items-center">
+										<Switch
+											aria-label="HTTPS"
+											checked={f?.https ?? true}
+											onCheckedChange={(checked) =>
+												patchForm(deployTarget.serverId, {
+													https: checked,
+													certificateType: checked ? "letsencrypt" : "none",
+												})
+											}
+										/>
+									</div>
+								</div>
+								{f?.https && (
+									<div className="grid gap-1.5 sm:col-span-2">
+										<Label>Certificate</Label>
+										<Select
+											value={f.certificateType}
+											onValueChange={(v) =>
+												patchForm(deployTarget.serverId, {
+													certificateType: v as CertType,
+												})
+											}
+										>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">None</SelectItem>
+												<SelectItem value="letsencrypt">
+													Let's Encrypt
+												</SelectItem>
+												<SelectItem value="custom">Custom resolver</SelectItem>
+											</SelectContent>
+										</Select>
+										{f.certificateType === "none" && (
+											<span className="text-xs text-muted-foreground">
+												Use this when TLS is terminated upstream (e.g. a load
+												balancer forwarding to port 443). The upstream must
+												present a valid certificate for this domain.
+											</span>
+										)}
+									</div>
+								)}
+								{f?.certificateType === "custom" && f?.https && (
+									<div className="grid gap-1.5 sm:col-span-2">
+										<Label>Certificate resolver</Label>
+										<Input
+											placeholder="myresolver"
+											value={f?.customCertResolver ?? ""}
+											onChange={(e) =>
+												patchForm(deployTarget.serverId, {
+													customCertResolver: e.target.value,
+												})
+											}
+										/>
+									</div>
+								)}
+								<div className="grid gap-1.5 sm:col-span-2">
+									<Label>Identity provider</Label>
+									<Select
+										value={selectedProviderId}
+										onValueChange={setSelectedProviderId}
+										disabled={!hasProviders}
+									>
+										<SelectTrigger>
+											<SelectValue placeholder="Select an OIDC provider">
+												{selectedProviderId || ""}
+											</SelectValue>
+										</SelectTrigger>
+										<SelectContent>
+											{providers?.map((provider) => (
+												<SelectItem
+													key={provider.providerId}
+													value={provider.providerId}
+												>
+													<div className="flex flex-col">
+														<span className="font-medium">
+															{provider.providerId}
+														</span>
+														<span className="text-xs text-muted-foreground">
+															{provider.issuer}
+														</span>
+													</div>
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+									{providers && !hasProviders && (
+										<p className="text-xs text-yellow-600 dark:text-yellow-500">
+											Add an OIDC identity provider first.
+										</p>
+									)}
+								</div>
+							</div>
+
+							{target?.callbackUrl && (
+								<div className="grid gap-1.5">
+									<Label>Callback URL</Label>
+									<div className="flex gap-1">
+										<Input
+											readOnly
+											value={target.callbackUrl}
+											className="font-mono text-xs"
+										/>
+										<Button
+											type="button"
+											variant="ghost"
+											size="icon"
+											className="shrink-0 text-muted-foreground"
+											aria-label="Copy callback URL"
+											onClick={() => {
+												navigator.clipboard.writeText(
+													target.callbackUrl as string,
+												);
+												toast.success("Callback URL copied");
+											}}
+										>
+											<Copy className="size-3.5" />
+										</Button>
+									</div>
+									<p className="text-xs text-muted-foreground">
+										Register it once in your IdP.
+									</p>
+								</div>
+							)}
+						</div>
 					)}
 
-					<div className="flex flex-col gap-2 py-2">
-						<span className="text-sm font-medium">Identity provider</span>
-						<Select
-							value={selectedProviderId}
-							onValueChange={setSelectedProviderId}
-							disabled={!hasProviders}
-						>
-							<SelectTrigger>
-								<SelectValue placeholder="Select an SSO provider">
-									{selectedProviderId || ""}
-								</SelectValue>
-							</SelectTrigger>
-							<SelectContent>
-								{providers?.map((provider) => (
-									<SelectItem
-										key={provider.providerId}
-										value={provider.providerId}
-									>
-										<div className="flex flex-col">
-											<span className="font-medium">{provider.providerId}</span>
-											<span className="text-xs text-muted-foreground">
-												{provider.issuer}
-											</span>
-										</div>
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					</div>
-
 					<DialogFooter>
+						<Button variant="secondary" onClick={closeDialog}>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isSaving || isDeploying}
-							disabled={!hasProviders || !selectedProviderId}
+							disabled={
+								!hasProviders || !selectedProviderId || !f?.host?.trim()
+							}
 							onClick={handleDeploy}
 						>
 							Deploy
@@ -506,6 +476,6 @@ export const ForwardAuthServers = () => {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-		</Card>
+		</div>
 	);
 };

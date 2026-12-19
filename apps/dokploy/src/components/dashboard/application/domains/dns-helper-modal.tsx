@@ -28,9 +28,14 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 
 	return (
 		<Dialog>
-			<DialogTrigger>
-				<Button variant="ghost" size="icon" className="group">
-					<HelpCircle className="size-4" />
+			<DialogTrigger asChild>
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="DNS setup guide"
+				>
+					<HelpCircle className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl">

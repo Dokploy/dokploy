@@ -98,5 +98,5 @@ export default async function handler(
 			.returning();
 	}
 
-	redirect(res, 307, "/dashboard/settings/git-providers");
+	redirect(res, 307, "/settings/git-providers");
 }

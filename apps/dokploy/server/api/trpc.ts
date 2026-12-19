@@ -258,7 +258,7 @@ const signInRequirementProcedure = auditedProcedure.use(
 );
 
 const planProcedure = signInRequirementProcedure.use(
-	async ({ ctx, path, next }) => {
+	async ({ ctx, path, type, next }) => {
 		if (
 			!IS_CLOUD ||
 			!ctx.user?.ownerId ||
@@ -271,6 +271,7 @@ const planProcedure = signInRequirementProcedure.use(
 		if (
 			!(await hasPlanAccess(ctx.user.ownerId, ctx.session.activeOrganizationId))
 		) {
+			if (type === "query") return next();
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "Subscribe to a plan in Settings → Billing to use Dokploy",

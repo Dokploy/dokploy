@@ -1,15 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -42,7 +41,7 @@ interface Props {
 export const HandleSecurity = ({
 	applicationId,
 	securityId,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = "Add",
 }: Props) => {
 	const utils = api.useUtils();
 	const [isOpen, setIsOpen] = useState(false);
@@ -88,7 +87,7 @@ export const HandleSecurity = ({
 				await utils.application.readTraefikConfig.invalidate({
 					applicationId,
 				});
-				await refetch();
+				if (securityId) await refetch();
 				setIsOpen(false);
 			})
 			.catch(() => {
@@ -106,23 +105,25 @@ export const HandleSecurity = ({
 				{securityId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>{children}</Button>
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						{children}
+					</Button>
 				)}
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Security</DialogTitle>
-					<DialogDescription>
-						{securityId ? "Update" : "Add"} security to your application
-					</DialogDescription>
+					<DialogTitle>
+						{securityId ? "Edit basic auth user" : "Add basic auth user"}
+					</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
 				<Form {...form}>
 					<form
@@ -130,7 +131,7 @@ export const HandleSecurity = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="flex flex-col gap-4">
+						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField
 								control={form.control}
 								name="username"
@@ -138,7 +139,7 @@ export const HandleSecurity = ({
 									<FormItem>
 										<FormLabel>Username</FormLabel>
 										<FormControl>
-											<Input placeholder="test1" {...field} />
+											<Input placeholder="admin" {...field} />
 										</FormControl>
 
 										<FormMessage />
@@ -152,7 +153,11 @@ export const HandleSecurity = ({
 									<FormItem>
 										<FormLabel>Password</FormLabel>
 										<FormControl>
-											<Input placeholder="test" type="password" {...field} />
+											<Input
+												placeholder="************"
+												type="password"
+												{...field}
+											/>
 										</FormControl>
 
 										<FormMessage />
@@ -162,13 +167,28 @@ export const HandleSecurity = ({
 						</div>
 					</form>
 
+					{isError && (
+						<p className="app-error">
+							{error?.message}
+							<BillingLink message={error?.message} />
+						</p>
+					)}
+
 					<DialogFooter>
+						<Button
+							variant="secondary"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isPending}
 							form="hook-form-add-security"
 							type="submit"
 						>
-							{securityId ? "Update" : "Create"}
+							{!securityId && <Plus />}
+							{securityId ? "Save" : "Add user"}
 						</Button>
 					</DialogFooter>
 				</Form>

@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -62,9 +63,9 @@ export const DockerTerminalModal = ({
 				onEscapeKeyDown={(event) => event.preventDefault()}
 			>
 				<DialogHeader>
-					<DialogTitle>Docker Terminal</DialogTitle>
+					<DialogTitle>Terminal</DialogTitle>
 					<DialogDescription>
-						Easy way to access to docker container
+						Open a shell inside this container.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -79,18 +80,19 @@ export const DockerTerminalModal = ({
 				<Dialog open={confirmDialogOpen} onOpenChange={setConfirmDialogOpen}>
 					<DialogContent onEscapeKeyDown={(event) => event.preventDefault()}>
 						<DialogHeader>
-							<DialogTitle>
-								Are you sure you want to close the terminal?
-							</DialogTitle>
+							<DialogTitle>Close the terminal?</DialogTitle>
 							<DialogDescription>
-								By clicking the confirm button, the terminal will be closed.
+								The current shell session will end.
 							</DialogDescription>
 						</DialogHeader>
 						<DialogFooter>
-							<Button variant="outline" onClick={handleCancel}>
+							<Button variant="secondary" onClick={handleCancel}>
 								Cancel
 							</Button>
-							<Button onClick={handleConfirm}>Confirm</Button>
+							<Button onClick={handleConfirm}>
+								<X />
+								Close
+							</Button>
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>

@@ -27,7 +27,7 @@ const tabsListVariants = cva(
 	{
 		variants: {
 			variant: {
-				default: "bg-muted max-w-full overflow-x-auto",
+				default: "bg-muted max-w-full overflow-x-auto overflow-y-hidden",
 				line: "gap-1 bg-transparent",
 			},
 		},

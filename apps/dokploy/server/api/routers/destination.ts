@@ -4,6 +4,7 @@ import {
 	execAsync,
 	execAsyncRemote,
 	findDestinationById,
+	findDestinationOptionsByOrganization,
 	IS_CLOUD,
 	removeDestinationById,
 	updateDestinationById,
@@ -205,6 +206,12 @@ export const destinationRouter = createTRPCRouter({
 		});
 		return result.map(withReadableKey);
 	}),
+	backupOptions: withPermission("backup", "read").query(({ ctx }) =>
+		findDestinationOptionsByOrganization(ctx.session.activeOrganizationId),
+	),
+	volumeBackupOptions: withPermission("volumeBackup", "read").query(({ ctx }) =>
+		findDestinationOptionsByOrganization(ctx.session.activeOrganizationId),
+	),
 	remove: withPermission("destination", "delete")
 		.use(requireSensitiveVerification)
 		.input(apiRemoveDestination)

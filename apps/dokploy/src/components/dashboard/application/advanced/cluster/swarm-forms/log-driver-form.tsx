@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -7,13 +8,13 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -150,10 +151,10 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 				logDriverSwarm,
 			});
 
-			toast.success("Log driver updated successfully");
+			toast.success("Log driver updated");
 			refetch();
 		} catch (error) {
-			toast.error("Error updating log driver", {
+			toast.error("Couldn't update log driver", {
 				description: error instanceof Error ? error.message : undefined,
 			});
 		} finally {
@@ -163,21 +164,17 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 				<FormField
 					control={form.control}
 					name="Name"
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className="sm:max-w-[calc(50%-0.5rem)]">
 							<FormLabel>Driver</FormLabel>
-							<FormDescription>
-								Log driver for the service containers. Leave empty to use the
-								Docker daemon default.
-							</FormDescription>
 							<Select onValueChange={field.onChange} value={field.value}>
 								<FormControl>
 									<SelectTrigger>
-										<SelectValue placeholder="Docker daemon default" />
+										<SelectValue placeholder="Docker default" />
 									</SelectTrigger>
 								</FormControl>
 								<SelectContent>
@@ -193,64 +190,69 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 					)}
 				/>
 
-				<div>
-					<FormLabel>Options</FormLabel>
-					<FormDescription>
-						Driver options, e.g. max-size=10m and max-file=3 to rotate json-file
-						logs
-					</FormDescription>
-					<div className="space-y-2 mt-2">
-						{fields.map((field, index) => (
-							<div key={field.id} className="flex gap-2">
-								<FormField
-									control={form.control}
-									name={`Options.${index}.key`}
-									render={({ field }) => (
-										<FormItem className="flex-1">
-											<FormControl>
-												<Input {...field} placeholder="max-size" />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name={`Options.${index}.value`}
-									render={({ field }) => (
-										<FormItem className="flex-1">
-											<FormControl>
-												<Input {...field} placeholder="10m" />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={() => remove(index)}
-								>
-									Remove
-								</Button>
-							</div>
-						))}
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<div className="space-y-0.5">
+							<Label>Options</Label>
+							<p className="text-xs text-muted-foreground">
+								e.g. max-size=10m and max-file=3 to rotate logs.
+							</p>
+						</div>
 						<Button
 							type="button"
-							variant="outline"
-							size="sm"
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>
-							Add Option
+							<Plus />
+							Add option
 						</Button>
 					</div>
+					{fields.map((field, index) => (
+						<div key={field.id} className="flex items-start gap-2">
+							<FormField
+								control={form.control}
+								name={`Options.${index}.key`}
+								render={({ field }) => (
+									<FormItem className="flex-1">
+										<FormControl>
+											<Input {...field} placeholder="max-size" />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name={`Options.${index}.value`}
+								render={({ field }) => (
+									<FormItem className="flex-1">
+										<FormControl>
+											<Input {...field} placeholder="10m" />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Remove option"
+								onClick={() => remove(index)}
+							>
+								<Trash2 className="size-4" />
+							</Button>
+						</div>
+					))}
 				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({ Name: undefined, Options: [] });
 						}}
@@ -258,7 +260,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Log Driver
+						Save
 					</Button>
 				</div>
 			</form>

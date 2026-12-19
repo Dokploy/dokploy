@@ -1,3 +1,4 @@
+import { Cpu } from "lucide-react";
 import { useState } from "react";
 import {
 	Dialog,
@@ -19,14 +20,13 @@ export const GPUSupportModal = () => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Cpu className="text-muted-foreground" />
 					<span>GPU Setup</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-4xl">
+			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						Dokploy Server GPU Setup
-					</DialogTitle>
+					<DialogTitle>GPU setup</DialogTitle>
 				</DialogHeader>
 
 				<GPUSupport serverId="" />

@@ -32,8 +32,8 @@ export const runPostgresBackup = async (
 
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
-		title: "Initializing Backup",
-		description: "Initializing Backup",
+		title: "PostgreSQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	const backupFileName = getBackupFileName(
 		backup.customName,

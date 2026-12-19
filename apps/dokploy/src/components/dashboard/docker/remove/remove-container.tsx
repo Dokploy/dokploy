@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -26,9 +27,10 @@ export const RemoveContainerDialog = ({ containerId, serverId }: Props) => {
 		<AlertDialog>
 			<AlertDialogTrigger asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer text-red-500 hover:text-red-600!"
+					className="w-full cursor-pointer text-destructive hover:text-destructive!"
 					onSelect={(e) => e.preventDefault()}
 				>
+					<Trash2 />
 					Remove Container
 				</DropdownMenuItem>
 			</AlertDialogTrigger>
@@ -45,6 +47,7 @@ export const RemoveContainerDialog = ({ containerId, serverId }: Props) => {
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel</AlertDialogCancel>
 					<AlertDialogAction
+						variant="destructive"
 						disabled={isPending}
 						onClick={async () => {
 							await mutateAsync({ containerId, serverId })
@@ -57,7 +60,7 @@ export const RemoveContainerDialog = ({ containerId, serverId }: Props) => {
 								});
 						}}
 					>
-						Confirm
+						Remove
 					</AlertDialogAction>
 				</AlertDialogFooter>
 			</AlertDialogContent>

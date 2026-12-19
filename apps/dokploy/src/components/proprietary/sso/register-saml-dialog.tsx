@@ -1,21 +1,20 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-	type FieldArrayPath,
-	useFieldArray,
-	useForm,
-	useWatch,
-} from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "~/components/ui/button";
 import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
+import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -24,7 +23,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -154,17 +152,10 @@ export function RegisterSamlDialog({
 		defaultValue: "",
 	});
 
-	const { fields, append, remove } = useFieldArray({
-		control: form.control,
-		name: "domains" as FieldArrayPath<SamlProviderForm>,
-	});
-
 	const isSubmitting = form.formState.isSubmitting;
 
 	const onSubmit = async (data: SamlProviderForm) => {
 		try {
-			// maybe add the /saml/metadata endpoint to the baseURL
-			const baseURLWithMetadata = `${baseURL}/saml/metadata`;
 			const generateSpMetadata = (providerId: string) => {
 				return `<?xml version="1.0" encoding="UTF-8"?>
 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${baseURL}">
@@ -177,7 +168,7 @@ export function RegisterSamlDialog({
 			await mutateAsync({
 				providerId: data.providerId,
 				issuer: data.issuer,
-				domains: data.domains,
+				domains: data.domains.filter(Boolean),
 				samlConfig: {
 					entryPoint: data.entryPoint,
 					cert: data.cert,
@@ -199,11 +190,7 @@ export function RegisterSamlDialog({
 				},
 			});
 
-			toast.success(
-				isEdit
-					? "SAML provider updated successfully"
-					: "SAML provider registered successfully",
-			);
+			toast.success(isEdit ? "SAML provider updated" : "SAML provider added");
 			form.reset(formDefaultValues);
 			setOpen(false);
 			await utils.sso.listProviders.invalidate();
@@ -214,158 +201,95 @@ export function RegisterSamlDialog({
 		}
 	};
 
+	const domainsError = form.formState.errors.domains;
+	const domainsMessage =
+		typeof domainsError?.message === "string"
+			? domainsError.message
+			: (domainsError as { root?: { message?: string } } | undefined)?.root
+					?.message;
+
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
-			<DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{isEdit ? "Update SAML provider" : "Register SAML provider"}
+						{isEdit ? "Edit SAML provider" : "Add SAML provider"}
 					</DialogTitle>
-					<DialogDescription>
-						{isEdit
-							? "Change issuer, domains, entry point or certificate. Provider ID cannot be changed."
-							: "Add a SAML 2.0 identity provider (e.g. Okta SAML, Azure AD SAML, OneLogin). You need the IdP's SSO URL and signing certificate."}
-					</DialogDescription>
 				</DialogHeader>
 				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-						<FormField
-							control={form.control}
-							name="providerId"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Provider ID</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="e.g. okta-saml or azure-saml"
-											{...field}
-											readOnly={isEdit}
-											className={isEdit ? "bg-muted" : undefined}
-										/>
-									</FormControl>
-									{isEdit && (
-										<FormDescription>
-											Cannot be changed when editing.
-										</FormDescription>
-									)}
-									{baseURL && (
-										<div className="rounded-md bg-muted px-3 py-2 text-xs">
-											<p className="font-medium text-muted-foreground">
-												Callback URL (configure in your IdP)
-											</p>
-											<p className="mt-0.5 break-all font-mono">
-												{baseURL}/api/auth/sso/saml2/callback/
-												{watchedProviderId?.trim() || "..."}
-											</p>
-										</div>
-									)}
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="issuer"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Issuer URL</FormLabel>
-									<FormControl>
-										<Input placeholder="https://idp.example.com" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<div className="space-y-2">
-							<div className="flex items-center justify-between">
-								<FormLabel>Domains</FormLabel>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									className="h-8"
-									onClick={() => append("")}
-								>
-									<Plus className="mr-1 size-4" />
-									Add domain
-								</Button>
-							</div>
-							<FormDescription>
-								Email domains that use this provider (sign-in by email and org
-								assignment; subdomains matched automatically).
-							</FormDescription>
-							{fields.map((field, index) => (
-								<FormField
-									key={field.id}
-									control={form.control}
-									name={`domains.${index}`}
-									render={({ field: inputField }) => (
-										<FormItem>
-											<FormControl>
-												<div className="flex gap-2">
-													<Input
-														placeholder="company.com"
-														className="flex-1"
-														{...inputField}
-													/>
-													<Button
-														type="button"
-														variant="ghost"
-														size="icon"
-														className="shrink-0 text-muted-foreground hover:text-destructive"
-														onClick={() => remove(index)}
-														disabled={fields.length <= 1}
-													>
-														<Trash2 className="size-4" />
-													</Button>
-												</div>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							))}
-							{(() => {
-								const err = form.formState.errors.domains;
-								const msg =
-									typeof err?.message === "string"
-										? err.message
-										: (err as { root?: { message?: string } } | undefined)?.root
-												?.message;
-								return msg ? (
-									<p className="text-sm font-medium text-destructive">{msg}</p>
-								) : null;
-							})()}
+					<form
+						id="hook-form-saml-provider"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid gap-4"
+					>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="providerId"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Provider ID</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="okta-saml"
+												{...field}
+												readOnly={isEdit}
+												className={isEdit ? "text-muted-foreground" : undefined}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="issuer"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Issuer URL</FormLabel>
+										<FormControl>
+											<Input placeholder="https://idp.example.com" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
 						</div>
 						<FormField
 							control={form.control}
 							name="entryPoint"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>IdP SSO URL (Entry point)</FormLabel>
+									<FormLabel>IdP SSO URL</FormLabel>
 									<FormControl>
 										<Input
 											placeholder="https://idp.example.com/sso"
 											{...field}
 										/>
 									</FormControl>
-									<FormDescription>
-										Single Sign-On URL from your IdP&apos;s SAML setup.
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
 						/>
+						{baseURL && (
+							<p className="-mt-1 truncate text-xs text-muted-foreground">
+								Callback URL{" "}
+								<span className="font-mono text-foreground">
+									{baseURL}/api/auth/sso/saml2/callback/
+									{watchedProviderId?.trim() || "..."}
+								</span>
+							</p>
+						)}
 						<FormField
 							control={form.control}
 							name="cert"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>IdP signing certificate (X.509)</FormLabel>
+									<FormLabel>Signing certificate (X.509)</FormLabel>
 									<FormControl>
 										<Textarea
-											placeholder="Paste IdP signing certificate (PEM, BEGIN CERTIFICATE / END CERTIFICATE)"
+											placeholder="-----BEGIN CERTIFICATE-----"
 											rows={4}
 											className="font-mono text-xs"
 											{...field}
@@ -378,41 +302,86 @@ export function RegisterSamlDialog({
 
 						<FormField
 							control={form.control}
-							name="idpMetadataXml"
+							name="domains"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>IdP metadata XML (optional)</FormLabel>
+									<FormLabel>Email domains</FormLabel>
 									<FormControl>
-										<Textarea
-											placeholder="Paste full IdP metadata XML if you have it (EntityDescriptor). Otherwise leave empty and use Issuer, IdP SSO URL and certificate above."
-											rows={5}
-											className="font-mono text-xs"
-											{...field}
+										<Input
+											placeholder="company.com, acme.io"
+											value={field.value.join(",")}
+											onChange={(e) =>
+												field.onChange(e.target.value.split(","))
+											}
+											onBlur={field.onBlur}
 										/>
 									</FormControl>
-									<FormDescription>
-										Some IdPs require full metadata; paste the XML here to
-										override issuer/entry point/cert.
-									</FormDescription>
-									<FormMessage />
+									{domainsMessage ? (
+										<p className="text-sm text-destructive">{domainsMessage}</p>
+									) : (
+										<p className="text-xs text-muted-foreground">
+											Members with these email domains sign in with this
+											provider. Separate with commas.
+										</p>
+									)}
 								</FormItem>
 							)}
 						/>
-						<DialogFooter>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => setOpen(false)}
-								disabled={isSubmitting}
-							>
-								Cancel
-							</Button>
-							<Button type="submit" isLoading={isPending}>
-								{isEdit ? "Update provider" : "Register provider"}
-							</Button>
-						</DialogFooter>
+
+						<Collapsible className="rounded-lg border border-border">
+							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+								Advanced
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
+									IdP metadata XML
+								</span>
+							</CollapsibleTrigger>
+							<CollapsibleContent className="border-t border-border">
+								<div className="grid gap-2 px-4 py-4">
+									<FormField
+										control={form.control}
+										name="idpMetadataXml"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>IdP metadata XML</FormLabel>
+												<FormControl>
+													<Textarea
+														placeholder="<EntityDescriptor ...>"
+														rows={5}
+														className="font-mono text-xs"
+														{...field}
+													/>
+												</FormControl>
+												<p className="text-xs text-muted-foreground">
+													Overrides issuer, SSO URL and certificate when set.
+												</p>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+							</CollapsibleContent>
+						</Collapsible>
 					</form>
 				</Form>
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="secondary"
+						onClick={() => setOpen(false)}
+						disabled={isSubmitting}
+					>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						form="hook-form-saml-provider"
+						isLoading={isPending}
+					>
+						{!isEdit && <Plus />}
+						{isEdit ? "Save" : "Add provider"}
+					</Button>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

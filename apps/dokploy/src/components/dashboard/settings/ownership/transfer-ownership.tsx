@@ -1,11 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
-import { CheckIcon, ChevronsUpDown, Crown } from "lucide-react";
+import { ArrowRightLeft, CheckIcon, ChevronsUpDown, Copy } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { ViewAllDialog } from "~/components/shared/view-all-dialog";
 import {
@@ -19,13 +18,6 @@ import {
 } from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import {
 	Command,
 	CommandEmpty,
 	CommandGroup,
@@ -36,7 +28,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -131,204 +122,174 @@ export const TransferOwnership = () => {
 
 	return (
 		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Crown className="size-6 text-muted-foreground self-center" />
-							Instance Ownership
-						</CardTitle>
-						<CardDescription>
-							Transfer ownership of this Dokploy instance and every organization
-							you own to another user. You will stay in those organizations as a
-							member.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-6 py-6 border-t">
-						<p className="text-sm font-medium">
-							{organizationCount === 0
-								? "You don't own any organizations, so only instance ownership will be transferred."
-								: organizationCount === 1
-									? "The organization you own will be transferred."
-									: `All ${organizationCount} organizations you own will be transferred.`}{" "}
-							<ViewAllDialog
-								items={status.ownedOrganizations.map((org) => ({
-									id: org.id,
-									label: org.name,
-								}))}
-								title="Organizations to transfer"
-								noun={{ one: "organization", other: "organizations" }}
-							/>
-						</p>
+			<div className="flex flex-col gap-3 px-4 py-4">
+				<p className="text-xs text-muted-foreground">
+					You stay in those organizations as a member.{" "}
+					{organizationCount === 0
+						? "You don't own any organizations, so only instance ownership will be transferred."
+						: organizationCount === 1
+							? "The organization you own will be transferred."
+							: `All ${organizationCount} organizations you own will be transferred.`}{" "}
+					<ViewAllDialog
+						items={status.ownedOrganizations.map((org) => ({
+							id: org.id,
+							label: org.name,
+						}))}
+						title="Organizations to transfer"
+						noun={{ one: "organization", other: "organizations" }}
+					/>
+				</p>
 
-						{pending ? (
-							<div className="flex flex-col gap-4">
-								<AlertBlock type="info">
-									Waiting for{" "}
-									<strong className="break-words">
-										{pending.toUser.email}
-									</strong>{" "}
-									to accept. The invitation expires on{" "}
-									{new Date(pending.expiresAt).toLocaleString()}.
-								</AlertBlock>
-								<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-									<Button
-										className="w-full sm:w-auto"
-										variant="secondary"
-										onClick={() => {
-											copy(transferLink);
-											toast.success("Invitation link copied to clipboard");
-										}}
-									>
-										Copy Invitation Link
-									</Button>
-									<DialogAction
-										title="Cancel Ownership Transfer"
-										description={`The invitation for ${pending.toUser.email} will stop working.`}
-										type="destructive"
-										onClick={async () => {
-											await cancelTransfer()
-												.then(async () => {
-													toast.success("Ownership transfer canceled");
-													await utils.ownershipTransfer.status.invalidate();
-												})
-												.catch((error) => {
-													toast.error(
-														error?.message ||
-															"Error canceling ownership transfer",
-													);
-												});
-										}}
-									>
-										<Button
-											className="w-full sm:w-auto"
-											variant="destructive"
-											isLoading={isCanceling}
-										>
-											Cancel Transfer
-										</Button>
-									</DialogAction>
-								</div>
-							</div>
-						) : !hasPassword ? (
-							<AlertBlock type="warning">
-								Your account has no password, so ownership can't be transferred
-								from here. Someone with access to the server can run{" "}
-								<code>pnpm run transfer-ownership &lt;email&gt;</code> inside
-								the Dokploy container instead.
-							</AlertBlock>
-						) : (
-							<Form {...form}>
-								<form
-									onSubmit={form.handleSubmit(onSubmit)}
-									className="flex flex-col gap-4"
-								>
-									<FormField
-										control={form.control}
-										name="email"
-										render={({ field }) => {
-											const selected = recipients?.find(
-												(user) => user.email === field.value,
+				{pending ? (
+					<div className="flex flex-col gap-4">
+						<p className="text-sm">
+							Waiting for{" "}
+							<span className="break-words font-medium">
+								{pending.toUser.email}
+							</span>{" "}
+							to accept. Expires {new Date(pending.expiresAt).toLocaleString()}.
+						</p>
+						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+							<Button
+								size="xs"
+								variant="outline"
+								onClick={() => {
+									copy(transferLink);
+									toast.success("Invitation link copied to clipboard");
+								}}
+							>
+								<Copy />
+								Copy invitation link
+							</Button>
+							<DialogAction
+								title="Cancel Ownership Transfer"
+								description={`The invitation for ${pending.toUser.email} will stop working.`}
+								type="destructive"
+								onClick={async () => {
+									await cancelTransfer()
+										.then(async () => {
+											toast.success("Ownership transfer canceled");
+											await utils.ownershipTransfer.status.invalidate();
+										})
+										.catch((error) => {
+											toast.error(
+												error?.message || "Error canceling ownership transfer",
 											);
-											return (
-												<FormItem className="flex flex-col">
-													<FormLabel>New owner</FormLabel>
-													<Popover
-														open={pickerOpen}
-														onOpenChange={setPickerOpen}
-													>
-														<PopoverTrigger asChild>
-															<FormControl>
-																<Button
-																	variant="outline"
-																	className={cn(
-																		"w-full justify-between",
-																		!selected && "text-muted-foreground",
-																	)}
-																>
-																	<span className="truncate">
-																		{isLoadingRecipients
-																			? "Loading..."
-																			: selected
-																				? nameOf(selected)
-																					? `${nameOf(selected)} (${selected.email})`
-																					: selected.email
-																				: "Select a user"}
-																	</span>
-																	<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-																</Button>
-															</FormControl>
-														</PopoverTrigger>
-														<PopoverContent
-															className="w-[var(--radix-popover-trigger-width)] p-0"
-															align="start"
+										});
+								}}
+							>
+								<Button size="xs" variant="destructive" isLoading={isCanceling}>
+									Cancel transfer
+								</Button>
+							</DialogAction>
+						</div>
+					</div>
+				) : !hasPassword ? (
+					<p className="text-xs text-yellow-600 dark:text-yellow-500">
+						Your account has no password, so ownership can't be transferred from
+						here. Run <code>pnpm run transfer-ownership &lt;email&gt;</code>{" "}
+						inside the Dokploy container instead.
+					</p>
+				) : (
+					<Form {...form}>
+						<form
+							onSubmit={form.handleSubmit(onSubmit)}
+							className="flex flex-col gap-4"
+						>
+							<FormField
+								control={form.control}
+								name="email"
+								render={({ field }) => {
+									const selected = recipients?.find(
+										(user) => user.email === field.value,
+									);
+									return (
+										<FormItem className="flex flex-col">
+											<FormLabel>New owner</FormLabel>
+											<Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+												<PopoverTrigger asChild>
+													<FormControl>
+														<Button
+															variant="outline"
+															className={cn(
+																"w-full justify-between",
+																!selected && "text-muted-foreground",
+															)}
 														>
-															<Command>
-																<CommandInput
-																	placeholder="Search by name or email..."
-																	className="h-9"
-																/>
-																<CommandList className="max-h-42">
-																	<CommandEmpty>No users found.</CommandEmpty>
-																	<CommandGroup>
-																		{recipients?.map((user) => (
-																			<CommandItem
-																				key={user.id}
-																				value={`${nameOf(user)} ${user.email}`}
-																				onSelect={() => {
-																					field.onChange(user.email);
-																					setPickerOpen(false);
-																				}}
-																			>
-																				<span className="flex min-w-0 items-center gap-2">
-																					<span className="truncate">
-																						{nameOf(user) || user.email}
-																					</span>
-																					{nameOf(user) && (
-																						<span className="truncate text-xs text-muted-foreground">
-																							{user.email}
-																						</span>
-																					)}
+															<span className="truncate">
+																{isLoadingRecipients
+																	? "Loading..."
+																	: selected
+																		? nameOf(selected)
+																			? `${nameOf(selected)} (${selected.email})`
+																			: selected.email
+																		: "Select a user"}
+															</span>
+															<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+														</Button>
+													</FormControl>
+												</PopoverTrigger>
+												<PopoverContent
+													className="w-[var(--radix-popover-trigger-width)] p-0"
+													align="start"
+												>
+													<Command>
+														<CommandInput
+															placeholder="Search by name or email..."
+															className="h-9"
+														/>
+														<CommandList className="max-h-42">
+															<CommandEmpty>No users found.</CommandEmpty>
+															<CommandGroup>
+																{recipients?.map((user) => (
+																	<CommandItem
+																		key={user.id}
+																		value={`${nameOf(user)} ${user.email}`}
+																		onSelect={() => {
+																			field.onChange(user.email);
+																			setPickerOpen(false);
+																		}}
+																	>
+																		<span className="flex min-w-0 items-center gap-2">
+																			<span className="truncate">
+																				{nameOf(user) || user.email}
+																			</span>
+																			{nameOf(user) && (
+																				<span className="truncate text-xs text-muted-foreground">
+																					{user.email}
 																				</span>
-																				<CheckIcon
-																					className={cn(
-																						"ml-auto h-4 w-4",
-																						user.email === field.value
-																							? "opacity-100"
-																							: "opacity-0",
-																					)}
-																				/>
-																			</CommandItem>
-																		))}
-																	</CommandGroup>
-																</CommandList>
-															</Command>
-														</PopoverContent>
-													</Popover>
-													<FormDescription>
-														The user will get a pending invitation and you can
-														share the link with them.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											);
-										}}
-									/>
-									<div className="flex justify-end">
-										<Button
-											type="submit"
-											className="w-full sm:w-auto"
-											disabled={!form.watch("email")}
-										>
-											Transfer Ownership
-										</Button>
-									</div>
-								</form>
-							</Form>
-						)}
-					</CardContent>
-				</div>
-			</Card>
+																			)}
+																		</span>
+																		<CheckIcon
+																			className={cn(
+																				"ml-auto h-4 w-4",
+																				user.email === field.value
+																					? "opacity-100"
+																					: "opacity-0",
+																			)}
+																		/>
+																	</CommandItem>
+																))}
+															</CommandGroup>
+														</CommandList>
+													</Command>
+												</PopoverContent>
+											</Popover>
+											<FormMessage />
+										</FormItem>
+									);
+								}}
+							/>
+							<div className="flex justify-end">
+								<Button type="submit" size="xs" disabled={!form.watch("email")}>
+									<ArrowRightLeft />
+									Transfer ownership
+								</Button>
+							</div>
+						</form>
+					</Form>
+				)}
+			</div>
 
 			<AlertDialog
 				open={confirmOpen}
@@ -396,6 +357,7 @@ export const TransferOwnership = () => {
 								isLoading={isCreating}
 								disabled={!password}
 							>
+								<ArrowRightLeft />
 								Transfer Ownership
 							</Button>
 						</AlertDialogFooter>

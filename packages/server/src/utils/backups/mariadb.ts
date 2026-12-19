@@ -38,7 +38,7 @@ export const runMariadbBackup = async (
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MariaDB Backup",
-		description: "MariaDB Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);

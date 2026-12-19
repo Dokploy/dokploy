@@ -1,24 +1,13 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { GiteaIcon } from "~/components/icons/data-tools-icons";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
-import { CardContent } from "~/components/ui/card";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "~/components/ui/dialog";
+import { DialogFooter } from "~/components/ui/dialog";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -31,6 +20,7 @@ import {
 	getGiteaOAuthUrl,
 } from "~/utils/gitea-utils";
 import { useUrl } from "~/utils/hooks/use-url";
+import { AdvancedSection, FormError } from "../advanced-section";
 
 const Schema = z.object({
 	name: z.string().min(1, {
@@ -57,14 +47,11 @@ const Schema = z.object({
 
 type Schema = z.infer<typeof Schema>;
 
-export const AddGiteaProvider = () => {
-	const [isOpen, setIsOpen] = useState(false);
+export const AddGiteaProviderForm = ({ onClose }: { onClose: () => void }) => {
+	const baseUrl = useUrl();
+	const utils = api.useUtils();
 
-	const urlObj = useUrl();
-	const baseUrl =
-		typeof urlObj === "string" ? urlObj : (urlObj as any)?.url || "";
-
-	const { mutateAsync, error, isError } = api.gitea.create.useMutation();
+	const { mutateAsync, error } = api.gitea.create.useMutation();
 	const webhookUrl = `${baseUrl}/api/providers/gitea/callback`;
 
 	const form = useForm({
@@ -81,31 +68,18 @@ export const AddGiteaProvider = () => {
 
 	const giteaUrl = form.watch("giteaUrl");
 
-	useEffect(() => {
-		form.reset({
-			clientId: "",
-			clientSecret: "",
-			redirectUri: webhookUrl,
-			name: "",
-			giteaUrl: "https://gitea.com",
-			giteaInternalUrl: "",
-		});
-	}, [form, webhookUrl, isOpen]);
-
 	const onSubmit = async (data: Schema) => {
 		try {
-			// Send the form data to create the Gitea provider
 			const result = (await mutateAsync({
 				clientId: data.clientId,
 				clientSecret: data.clientSecret,
 				name: data.name,
-				redirectUri: data.redirectUri,
+				redirectUri: webhookUrl,
 				giteaUrl: data.giteaUrl,
 				giteaInternalUrl: data.giteaInternalUrl || undefined,
 				organizationName: data.organizationName,
 			})) as unknown as GiteaProviderResponse;
 
-			// Check if we have a giteaId from the response
 			if (!result || !result.giteaId) {
 				toast.error("Failed to get Gitea ID from response");
 				return;
@@ -113,8 +87,9 @@ export const AddGiteaProvider = () => {
 
 			window.open(getGiteaOAuthUrl(result.giteaId), "_blank");
 
-			toast.success("Gitea provider created successfully");
-			setIsOpen(false);
+			await utils.gitProvider.getAll.invalidate();
+			toast.success("Gitea added");
+			onClose();
 		} catch (error: unknown) {
 			if (error instanceof Error) {
 				toast.error(`Error configuring Gitea: ${error.message}`);
@@ -125,178 +100,116 @@ export const AddGiteaProvider = () => {
 	};
 
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			<DialogTrigger asChild>
-				<Button
-					variant="default"
-					className="flex items-center space-x-1 bg-green-700 text-white hover:bg-green-500"
-				>
-					<GiteaIcon />
-					<span>Gitea</span>
-				</Button>
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl">
-				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						Gitea Provider <GiteaIcon className="size-5" />
-					</DialogTitle>
-				</DialogHeader>
-
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-				<Form {...form}>
-					<form
-						id="hook-form-add-gitea"
-						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-1"
+		<Form {...form}>
+			<form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
+				<p className="text-xs leading-relaxed text-muted-foreground">
+					Create an OAuth2 application in{" "}
+					<a
+						href={`${giteaUrl}/user/settings/applications`}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="underline underline-offset-2 hover:text-foreground"
 					>
-						<CardContent className="p-0">
-							<div className="flex flex-col gap-4">
-								<p className="text-muted-foreground text-sm">
-									To integrate your Gitea account, you need to create a new
-									application in your Gitea settings. Follow these steps:
+						Gitea settings
+					</a>{" "}
+					with redirect URI{" "}
+					<code className="break-all text-foreground">{webhookUrl}</code>.
+				</p>
+				<div className="grid gap-4 sm:grid-cols-2">
+					<FormField
+						control={form.control}
+						name="name"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Name</FormLabel>
+								<FormControl>
+									<Input placeholder="my-gitea" {...field} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={form.control}
+						name="giteaUrl"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Gitea URL</FormLabel>
+								<FormControl>
+									<Input placeholder="https://gitea.com" {...field} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={form.control}
+						name="clientId"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Client ID</FormLabel>
+								<FormControl>
+									<Input placeholder="Client ID" {...field} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={form.control}
+						name="clientSecret"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Client secret</FormLabel>
+								<FormControl>
+									<Input
+										type="password"
+										placeholder="Client secret"
+										{...field}
+									/>
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</div>
+
+				<AdvancedSection hint="Internal URL">
+					<FormField
+						control={form.control}
+						name="giteaInternalUrl"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Internal URL</FormLabel>
+								<FormControl>
+									<Input
+										placeholder="http://gitea:3000"
+										{...field}
+										value={field.value ?? ""}
+									/>
+								</FormControl>
+								<p className="text-xs text-muted-foreground">
+									When Gitea runs next to Dokploy, used for the OAuth token
+									exchange
 								</p>
-								<ol className="list-decimal list-inside text-sm text-muted-foreground">
-									<li className="flex flex-row gap-2 items-center">
-										Go to your Gitea settings{" "}
-										<a
-											href={`${giteaUrl}/user/settings/applications`}
-											target="_blank"
-											rel="noopener"
-										>
-											<ExternalLink className="w-fit text-primary size-4" />
-										</a>
-									</li>
-									<li>
-										Navigate to Applications {"->"} Create new OAuth2
-										Application
-									</li>
-									<li>
-										Create a new application with the following details:
-										<ul className="list-disc list-inside ml-4">
-											<li>Name: Dokploy</li>
-											<li>
-												Redirect URI:{" "}
-												<span className="text-primary">{webhookUrl}</span>{" "}
-											</li>
-										</ul>
-									</li>
-									<li>
-										After creating, you'll receive an ID and Secret, copy them
-										and paste them below.
-									</li>
-								</ol>
-								<FormField
-									control={form.control}
-									name="name"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Name</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="Random Name eg(my-personal-account)"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</AdvancedSection>
 
-								<FormField
-									control={form.control}
-									name="giteaUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Gitea URL</FormLabel>
-											<FormControl>
-												<Input placeholder="https://gitea.com/" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
+				<FormError message={error?.message} />
 
-								<FormField
-									control={form.control}
-									name="giteaInternalUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Internal URL (Optional)</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="http://gitea:3000"
-													{...field}
-													value={field.value ?? ""}
-												/>
-											</FormControl>
-											<FormDescription>
-												Use when Gitea runs on the same instance as Dokploy.
-												Used for OAuth token exchange to reach Gitea via
-												internal network (e.g. Docker service name).
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="redirectUri"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Redirect URI</FormLabel>
-											<FormControl>
-												<Input
-													disabled
-													placeholder="Random Name eg(my-personal-account)"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="clientId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Client ID</FormLabel>
-											<FormControl>
-												<Input placeholder="Client ID" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="clientSecret"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Client Secret</FormLabel>
-											<FormControl>
-												<Input
-													type="password"
-													placeholder="Client Secret"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								<Button isLoading={form.formState.isSubmitting}>
-									Configure Gitea App
-								</Button>
-							</div>
-						</CardContent>
-					</form>
-				</Form>
-			</DialogContent>
-		</Dialog>
+				<DialogFooter>
+					<Button variant="secondary" type="button" onClick={onClose}>
+						Cancel
+					</Button>
+					<Button type="submit" isLoading={form.formState.isSubmitting}>
+						<Plus />
+						Add Gitea
+					</Button>
+				</DialogFooter>
+			</form>
+		</Form>
 	);
 };

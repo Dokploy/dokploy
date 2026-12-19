@@ -1,20 +1,17 @@
-import { Ban, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
+import {
+	LIST_ROW,
+	LIST_TD,
+	ListTable,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
 import { api } from "~/utils/api";
+import { EmptyRow, SearchInput, Section } from "./section-header";
 
 const MANUAL_JAIL = "dokploy-manual";
 const ipSchema = z.union([z.ipv4(), z.ipv6()]);
@@ -80,143 +77,123 @@ export const BannedIps = ({
 	};
 
 	return (
-		<div className="flex flex-col gap-3 rounded-lg border p-4">
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="space-y-1">
-					<h4 className="text-sm font-semibold">
-						Banned IPs{" "}
-						<span className="text-muted-foreground">({bans.length})</span>
-					</h4>
-					<p className="text-sm text-muted-foreground">
-						IPs banned manually are blocked on every port until you unban them.
-					</p>
-				</div>
-				<div className="flex flex-col gap-1">
-					<div className="flex items-center gap-2">
-						<Input
-							placeholder="IP to ban, e.g. 203.0.113.10"
-							className="w-64 font-mono text-sm"
-							value={ipToBan}
-							disabled={!canEdit || !canBanManually}
-							onChange={(e) => setIpToBan(e.target.value)}
+		<Section
+			title={`Banned IPs (${bans.length})`}
+			actions={
+				<>
+					{bans.length > 0 && (
+						<SearchInput
+							value={search}
+							onChange={setSearch}
+							placeholder="Search by IP or jail"
+							className="w-48"
 						/>
-						<DialogAction
-							title="Ban IP permanently"
-							description={`${trimmedIp} will be blocked on every port of this server until you unban it.`}
-							onClick={handleBan}
-						>
-							<Button
-								variant="destructive"
-								disabled={
-									!canEdit || !trimmedIp || !!ipError || !canBanManually
-								}
-								isLoading={banIp.isPending}
-							>
-								<Ban className="size-4" />
-								Ban IP
-							</Button>
-						</DialogAction>
-					</div>
-					{ipError && <p className="text-xs text-destructive">{ipError}</p>}
-					{!canBanManually && (
-						<p className="text-xs text-muted-foreground">
-							Click "Save configuration" above to enable manual bans.
-						</p>
 					)}
-				</div>
-			</div>
-
-			{bans.length > 0 && (
-				<div className="relative">
-					<Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
-						placeholder="Search by IP or jail"
-						className="pl-9"
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
+						placeholder="IP to ban, e.g. 203.0.113.10"
+						className="h-8 w-56 font-mono text-xs"
+						value={ipToBan}
+						disabled={!canEdit || !canBanManually}
+						onChange={(e) => setIpToBan(e.target.value)}
 					/>
-				</div>
+					<DialogAction
+						type="destructive"
+						title="Ban IP permanently"
+						description={`${trimmedIp} will be blocked on every port of this server until you unban it.`}
+						onClick={handleBan}
+					>
+						<Button
+							variant="destructive"
+							size="sm"
+							className="h-8"
+							disabled={!canEdit || !trimmedIp || !!ipError || !canBanManually}
+							isLoading={banIp.isPending}
+						>
+							Ban IP
+						</Button>
+					</DialogAction>
+				</>
+			}
+		>
+			{(ipError || !canBanManually) && (
+				<p
+					className={
+						ipError
+							? "text-right text-xs text-destructive"
+							: "text-right text-xs text-muted-foreground"
+					}
+				>
+					{ipError ?? "Save the configuration above to enable manual bans."}
+				</p>
 			)}
-
-			<div className="max-h-96 overflow-y-auto rounded-lg border">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead>IP address</TableHead>
-							<TableHead>Source</TableHead>
-							<TableHead>Banned at</TableHead>
-							<TableHead>Expires</TableHead>
-							<TableHead className="text-right">Actions</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{filtered.length === 0 ? (
-							<TableRow>
-								<TableCell
-									colSpan={5}
-									className="text-center text-muted-foreground"
+			<div className="max-h-[420px] overflow-y-auto rounded-lg">
+				<ListTable
+					columns={["IP address", "Source", "Banned at", "Expires", ""]}
+				>
+					{filtered.length === 0 ? (
+						<EmptyRow colSpan={5}>
+							{bans.length === 0 ? "No banned IPs" : "No matches"}
+						</EmptyRow>
+					) : (
+						filtered.map((ban) => (
+							<tr key={`${ban.jail}-${ban.ip}`} className={LIST_ROW}>
+								<td className={`${LIST_TD} font-mono text-xs`}>{ban.ip}</td>
+								<td className={LIST_TD}>
+									<StatusPill>
+										{ban.jail === MANUAL_JAIL ? "Manual" : ban.jail}
+									</StatusPill>
+								</td>
+								<td
+									className={`${LIST_TD} text-xs tabular-nums text-muted-foreground`}
 								>
-									{bans.length === 0 ? "No banned IPs" : "No matches"}
-								</TableCell>
-							</TableRow>
-						) : (
-							filtered.map((ban) => (
-								<TableRow key={`${ban.jail}-${ban.ip}`}>
-									<TableCell className="font-mono text-xs">{ban.ip}</TableCell>
-									<TableCell>
-										{ban.jail === MANUAL_JAIL ? (
-											<Badge variant="blue">Manual</Badge>
-										) : (
-											<Badge variant="blank">{ban.jail}</Badge>
-										)}
-									</TableCell>
-									<TableCell className="text-xs">
-										{ban.bannedAt ?? "-"}
-									</TableCell>
-									<TableCell className="text-xs">
-										{ban.permanent ? (
-											<Badge variant="red">Permanent</Badge>
-										) : (
-											(ban.expiresAt ?? "-")
-										)}
-									</TableCell>
-									<TableCell className="text-right">
-										<DialogAction
-											title="Unban IP"
-											description={`Remove ${ban.ip} from the ${ban.jail} jail?`}
-											type="default"
-											onClick={async () => {
-												try {
-													await unbanIp.mutateAsync({
-														serverId,
-														jail: ban.jail,
-														ip: ban.ip,
-													});
-													toast.success(`${ban.ip} unbanned`);
-													await onChange();
-												} catch (err) {
-													toast.error((err as Error).message);
-												}
-											}}
+									{ban.bannedAt ?? "-"}
+								</td>
+								<td
+									className={`${LIST_TD} text-xs tabular-nums text-muted-foreground`}
+								>
+									{ban.permanent ? (
+										<StatusPill tone="error">Permanent</StatusPill>
+									) : (
+										(ban.expiresAt ?? "-")
+									)}
+								</td>
+								<td className={`${LIST_TD} text-right`}>
+									<DialogAction
+										title="Unban IP"
+										description={`Remove ${ban.ip} from the ${ban.jail} jail?`}
+										type="default"
+										onClick={async () => {
+											try {
+												await unbanIp.mutateAsync({
+													serverId,
+													jail: ban.jail,
+													ip: ban.ip,
+												});
+												toast.success(`${ban.ip} unbanned`);
+												await onChange();
+											} catch (err) {
+												toast.error((err as Error).message);
+											}
+										}}
+									>
+										<Button
+											variant="outline"
+											size="xs"
+											disabled={!canEdit || unbanIp.isPending}
 										>
-											<Button
-												variant="ghost"
-												size="sm"
-												disabled={!canEdit || unbanIp.isPending}
-											>
-												Unban
-											</Button>
-										</DialogAction>
-									</TableCell>
-								</TableRow>
-							))
-						)}
-					</TableBody>
-				</Table>
+											Unban
+										</Button>
+									</DialogAction>
+								</td>
+							</tr>
+						))
+					)}
+				</ListTable>
 			</div>
 			<p className="text-xs text-muted-foreground">
-				Times are shown in the server's timezone.
+				Times are shown in the server's timezone. IPs banned manually are
+				blocked on every port until you unban them.
 			</p>
-		</div>
+		</Section>
 	);
 };

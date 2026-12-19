@@ -3,17 +3,15 @@ import {
 	STRONG_PASSWORD_REGEX,
 } from "@dokploy/server/utils/password-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -22,7 +20,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -36,6 +33,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const addInvitation = z
@@ -201,89 +199,74 @@ export const AddInvitation = () => {
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger className="" asChild>
-				<Button>
-					<PlusIcon className="h-4 w-4" /> Add Invitation
+			<DialogTrigger asChild>
+				<Button size="xs">
+					<Plus className="size-3.5" />
+					Invite member
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Add Invitation</DialogTitle>
-					<DialogDescription>
-						{mode === "credentials"
-							? "Create a user with initial credentials"
-							: "Invite a new user"}
-					</DialogDescription>
+					<DialogTitle>Invite member</DialogTitle>
 				</DialogHeader>
-				{error && <AlertBlock type="error">{error}</AlertBlock>}
 
 				<Form {...form}>
 					<form
 						id="hook-form-add-invitation"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4 "
+						className="grid w-full gap-4"
 					>
 						{!isCloud && (
 							<FormField
 								control={form.control}
 								name="mode"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<FormLabel>Invite Method</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												value={field.value}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select invite method" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													<SelectItem value="invitation">
-														Invitation Link
-													</SelectItem>
-													<SelectItem value="credentials">
-														Initial Credentials
-													</SelectItem>
-												</SelectContent>
-											</Select>
-											<FormDescription>
-												Choose between invitation link flow or direct
-												credentials provisioning
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
+								render={({ field }) => (
+									<FormItem>
+										<div className="inline-flex w-fit gap-0.5 rounded-lg border border-border p-0.5">
+											{(
+												[
+													["invitation", "Invitation link"],
+													["credentials", "Initial password"],
+												] as const
+											).map(([value, label]) => (
+												<button
+													key={value}
+													type="button"
+													onClick={() => field.onChange(value)}
+													className={cn(
+														"flex h-7 items-center rounded-md px-3 text-sm transition-colors",
+														field.value === value
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+													)}
+												>
+													{label}
+												</button>
+											))}
+										</div>
+									</FormItem>
+								)}
 							/>
 						)}
 
-						<FormField
-							control={form.control}
-							name="email"
-							render={({ field }) => {
-								return (
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="email"
+								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Email</FormLabel>
 										<FormControl>
-											<Input placeholder={"email@dokploy.com"} {...field} />
+											<Input placeholder="name@company.com" {...field} />
 										</FormControl>
-										<FormDescription>
-											This will be the email of the new user
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
-								);
-							}}
-						/>
-
-						<FormField
-							control={form.control}
-							name="role"
-							render={({ field }) => {
-								return (
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="role"
+								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Role</FormLabel>
 										<Select onValueChange={field.onChange} value={field.value}>
@@ -302,110 +285,96 @@ export const AddInvitation = () => {
 												))}
 											</SelectContent>
 										</Select>
-										<FormDescription>
-											Select the role for the new user
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
-								);
-							}}
-						/>
+								)}
+							/>
+						</div>
 
 						{!isCloud && mode === "invitation" && (
 							<FormField
 								control={form.control}
 								name="notificationId"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<FormLabel>Email Provider</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												value={field.value}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select an email provider" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{emailProviders?.map((provider) => (
-														<SelectItem
-															key={provider.notificationId}
-															value={provider.notificationId}
-														>
-															{provider.name}
-														</SelectItem>
-													))}
-													<SelectItem value="none" disabled>
-														None
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Send by email</FormLabel>
+										<Select onValueChange={field.onChange} value={field.value}>
+											<FormControl>
+												<SelectTrigger>
+													<SelectValue placeholder="Don't send, I'll share the link" />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{emailProviders?.map((provider) => (
+													<SelectItem
+														key={provider.notificationId}
+														value={provider.notificationId}
+													>
+														{provider.name}
 													</SelectItem>
-												</SelectContent>
-											</Select>
-											<FormDescription>
-												Select the email provider to send the invitation
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
+												))}
+												<SelectItem value="none" disabled>
+													None
+												</SelectItem>
+											</SelectContent>
+										</Select>
+										<FormMessage />
+									</FormItem>
+								)}
 							/>
 						)}
 
 						{!isCloud && mode === "credentials" && (
-							<>
+							<div className="grid gap-4 sm:grid-cols-2">
 								<FormField
 									control={form.control}
 									name="password"
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Password</FormLabel>
-												<FormControl>
-													<Input
-														type="password"
-														placeholder="Enter initial password"
-														{...field}
-													/>
-												</FormControl>
-												<FormDescription>
-													The user can sign in with this password immediately
-												</FormDescription>
-												<FormMessage />
-											</FormItem>
-										);
-									}}
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Password</FormLabel>
+											<FormControl>
+												<Input type="password" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
 								/>
-
 								<FormField
 									control={form.control}
 									name="confirmPassword"
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Confirm Password</FormLabel>
-												<FormControl>
-													<Input
-														type="password"
-														placeholder="Confirm initial password"
-														{...field}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										);
-									}}
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Confirm password</FormLabel>
+											<FormControl>
+												<Input type="password" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
 								/>
-							</>
+								<p className="text-xs text-muted-foreground sm:col-span-2">
+									They can sign in with this password right away.
+								</p>
+							</div>
 						)}
 
-						<DialogFooter className="flex w-full flex-row">
+						{error && <p className="app-error">{error}</p>}
+
+						<DialogFooter>
+							<Button
+								variant="secondary"
+								type="button"
+								onClick={() => setOpen(false)}
+							>
+								Cancel
+							</Button>
 							<Button
 								isLoading={isInviting || isCreating}
 								form="hook-form-add-invitation"
 								type="submit"
 							>
-								Create
+								{mode === "credentials" ? <Plus /> : <Send />}
+								{mode === "credentials" ? "Create user" : "Send invite"}
 							</Button>
 						</DialogFooter>
 					</form>

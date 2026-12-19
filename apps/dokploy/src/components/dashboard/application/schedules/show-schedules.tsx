@@ -1,29 +1,17 @@
-import {
-	ClipboardList,
-	Clock,
-	Loader2,
-	Play,
-	Terminal,
-	Trash2,
-} from "lucide-react";
+import { formatDistanceToNowStrict } from "date-fns";
+import { ClipboardList, Clock, Loader2, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
+import {
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import { ShowDeploymentsModal } from "../deployments/show-deployments-modal";
 import { HandleSchedules } from "./handle-schedules";
@@ -76,176 +64,155 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 		}
 	};
 
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const addButton = permissions?.schedule.create && (
+		<HandleSchedules id={id} scheduleType={scheduleType} />
+	);
+
 	return (
-		<Card className="bg-background h-full min-h-[50vh]">
-			<CardHeader className="flex flex-row items-center flex-wrap gap-4 justify-between">
-				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Scheduled Tasks</CardTitle>
-					<CardDescription>
-						Schedule tasks to run automatically at specified intervals.
-					</CardDescription>
-				</div>
-				{schedules && schedules.length > 0 && (
-					<HandleSchedules id={id} scheduleType={scheduleType} />
-				)}
+		<Card>
+			<CardHeader className="flex flex-row items-center justify-between gap-4">
+				<CardTitle>Scheduled tasks</CardTitle>
+				{!!schedules?.length && addButton}
 			</CardHeader>
 			<CardContent>
 				{isLoadingSchedules ? (
-					<div className="flex gap-4 w-full items-center justify-center text-center mx-auto min-h-[45vh]">
-						<Loader2 className="size-4 text-muted-foreground/70 transition-colors animate-spin self-center" />
-						<span className="text-sm text-muted-foreground/70">
-							Loading scheduled tasks...
-						</span>
-					</div>
-				) : schedules && schedules.length > 0 ? (
-					<div className="grid xl:grid-cols-2 gap-4 grid-cols-1 h-full">
+					<ListLoader rows={2} />
+				) : !schedules?.length ? (
+					<EmptyState
+						icon={Clock}
+						title="No scheduled tasks"
+						description="Run commands on a cron schedule, like cleanups or reports."
+						action={addButton}
+					/>
+				) : (
+					<RowList>
 						{schedules.map((schedule) => {
 							const serverId =
 								schedule.serverId ||
 								schedule.application?.serverId ||
 								schedule.compose?.serverId;
+							const lastRun = schedule.deployments?.[0];
+							const isRunning = runningSchedules.has(schedule.scheduleId);
 							return (
-								<div
+								<Row
 									key={schedule.scheduleId}
-									className="flex flex-col sm:flex-row sm:items-center flex-wrap sm:flex-nowrap gap-y-2 justify-between rounded-lg border p-3 transition-colors bg-muted/50 w-full"
-								>
-									<div className="flex items-start gap-3 w-full sm:w-auto">
-										<div className="flex shrink-0 h-9 w-9 items-center justify-center rounded-full bg-primary/5">
-											<Clock className="size-4 text-primary/70" />
-										</div>
-										<div className="space-y-1.5 w-full sm:w-auto">
-											<div className="flex items-center gap-2 flex-wrap">
-												<h3 className="text-sm font-medium leading-none wrap-anywhere line-clamp-3">
-													{schedule.name}
-												</h3>
-												<Badge
-													variant={schedule.enabled ? "default" : "secondary"}
-													className="text-[10px] px-1 py-0"
-												>
-													{schedule.enabled ? "Enabled" : "Disabled"}
-												</Badge>
-											</div>
-											{schedule.description && (
-												<p className="text-xs text-muted-foreground/70 wrap-anywhere line-clamp-2">
-													{schedule.description}
-												</p>
-											)}
-											<div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
-												<Badge
-													variant="outline"
-													className="font-mono text-[10px] bg-transparent"
-												>
-													Cron: {schedule.cronExpression}
-												</Badge>
-												{schedule.scheduleType !== "server" &&
-													schedule.scheduleType !== "dokploy-server" && (
-														<>
-															<span className="text-xs text-muted-foreground/50">
-																•
-															</span>
-															<Badge
-																variant="outline"
-																className="font-mono text-[10px] bg-transparent"
-															>
-																{schedule.shellType}
-															</Badge>
-														</>
-													)}
-											</div>
+									dimmed={!schedule.enabled}
+									title={<span className="truncate">{schedule.name}</span>}
+									meta={
+										<>
+											<span className="font-mono">
+												{schedule.cronExpression}
+											</span>
 											{schedule.command && (
-												<div className="flex items-start gap-2 max-w-full">
-													<Terminal className="size-3.5 text-muted-foreground/70 shrink-0 mt-0.5" />
-													<code className="font-mono text-[10px] text-muted-foreground/70 break-all max-w-[calc(100%-20px)]">
-														{schedule.command}
-													</code>
-												</div>
+												<span className="font-mono">
+													{" · "}
+													{schedule.command}
+												</span>
 											)}
-										</div>
-									</div>
-									<div className="flex items-center gap-0.5 md:gap-1.5">
-										<ShowDeploymentsModal
-											id={schedule.scheduleId}
-											type="schedule"
-											serverId={serverId || undefined}
-										>
-											<Button variant="ghost" size="icon">
-												<ClipboardList className="size-4 transition-colors" />
-											</Button>
-										</ShowDeploymentsModal>
-										<TooltipProvider delayDuration={0}>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<Button
-														type="button"
-														variant="ghost"
-														size="icon"
-														disabled={runningSchedules.has(schedule.scheduleId)}
-														onClick={() =>
-															handleRunManually(schedule.scheduleId)
-														}
-													>
-														{runningSchedules.has(schedule.scheduleId) ? (
-															<Loader2 className="size-4 animate-spin" />
-														) : (
-															<Play className="size-4 transition-colors" />
-														)}
-													</Button>
-												</TooltipTrigger>
-												<TooltipContent>Run Manual Schedule</TooltipContent>
-											</Tooltip>
-										</TooltipProvider>
-										<HandleSchedules
-											scheduleId={schedule.scheduleId}
-											id={id}
-											scheduleType={scheduleType}
-										/>
-										<DialogAction
-											title="Delete Schedule"
-											description="Are you sure you want to delete this schedule?"
-											type="destructive"
-											onClick={async () => {
-												await deleteSchedule({
-													scheduleId: schedule.scheduleId,
-												})
-													.then(() => {
-														utils.schedule.list.invalidate({
-															id,
-															scheduleType,
-														});
-														toast.success("Schedule deleted successfully");
-													})
-													.catch(() => {
-														toast.error("Error deleting schedule");
-													});
-											}}
-										>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="group hover:bg-red-500/10"
-												disabled={isDeleting}
+										</>
+									}
+									status={
+										!schedule.enabled ? (
+											<StatusPill>Paused</StatusPill>
+										) : lastRun ? (
+											<StatusPill tone={RUN_TONE[lastRun.status ?? ""]}>
+												{formatDistanceToNowStrict(
+													new Date(lastRun.createdAt),
+													{
+														addSuffix: true,
+													},
+												)}
+											</StatusPill>
+										) : (
+											<StatusPill>Never run</StatusPill>
+										)
+									}
+									actions={
+										<>
+											<ShowDeploymentsModal
+												id={schedule.scheduleId}
+												type="schedule"
+												serverId={serverId || undefined}
 											>
-												<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-											</Button>
-										</DialogAction>
-									</div>
-								</div>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Runs"
+												>
+													<ClipboardList className="size-3.5" />
+												</Button>
+											</ShowDeploymentsModal>
+											{permissions?.schedule.create && (
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Run now"
+													disabled={isRunning}
+													onClick={() => handleRunManually(schedule.scheduleId)}
+												>
+													{isRunning ? (
+														<Loader2 className="size-3.5 animate-spin" />
+													) : (
+														<Play className="size-3.5" />
+													)}
+												</Button>
+											)}
+											{permissions?.schedule.update && (
+												<HandleSchedules
+													scheduleId={schedule.scheduleId}
+													id={id}
+													scheduleType={scheduleType}
+												/>
+											)}
+											{permissions?.schedule.delete && (
+												<DialogAction
+													title="Delete schedule"
+													description={`${schedule.name} will stop running.`}
+													type="destructive"
+													onClick={async () => {
+														await deleteSchedule({
+															scheduleId: schedule.scheduleId,
+														})
+															.then(() => {
+																utils.schedule.list.invalidate({
+																	id,
+																	scheduleType,
+																});
+																toast.success("Schedule deleted");
+															})
+															.catch(() => {
+																toast.error("Error deleting schedule");
+															});
+													}}
+												>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-muted-foreground hover:text-destructive"
+														aria-label="Delete"
+														disabled={isDeleting}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											)}
+										</>
+									}
+								/>
 							);
 						})}
-					</div>
-				) : (
-					<div className="flex flex-col gap-2 items-center justify-center py-12 rounded-lg">
-						<Clock className="size-8 mb-4 text-muted-foreground" />
-						<p className="text-lg font-medium text-muted-foreground">
-							No scheduled tasks
-						</p>
-						<p className="text-sm text-muted-foreground mt-1">
-							Create your first scheduled task to automate your workflows
-						</p>
-						<HandleSchedules id={id} scheduleType={scheduleType} />
-					</div>
+					</RowList>
 				)}
 			</CardContent>
 		</Card>
 	);
+};
+
+const RUN_TONE: Record<string, "success" | "warning" | "error" | "muted"> = {
+	done: "success",
+	running: "warning",
+	error: "error",
 };

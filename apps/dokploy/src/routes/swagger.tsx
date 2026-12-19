@@ -1,9 +1,20 @@
-import { ClientOnly, createFileRoute, redirect } from "@tanstack/react-router";
+import {
+	ClientOnly,
+	createFileRoute,
+	Link,
+	redirect,
+} from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "~/utils/api";
-import "swagger-ui-react/swagger-ui.css";
 
-const SwaggerUI = lazy(() => import("swagger-ui-react"));
+// The stylesheet loads with the component: a top-level import would ship it on every page, since the route tree imports this file eagerly.
+const SwaggerUI = lazy(() =>
+	Promise.all([
+		import("swagger-ui-react"),
+		import("swagger-ui-react/swagger-ui.css"),
+	]).then(([module]) => module),
+);
 
 export const Route = createFileRoute("/swagger")({
 	beforeLoad: async ({ context }) => {
@@ -46,46 +57,59 @@ function Swagger() {
 	}, [data]);
 
 	return (
-		<div className="h-screen bg-white">
-			<ClientOnly>
-				<Suspense fallback={null}>
-					<SwaggerUI
-						spec={spec}
-						persistAuthorization={true}
-						plugins={[
-							{
-								statePlugins: {
-									auth: {
-										wrapActions: {
-											authorize: (ori: any) => (args: any) => {
-												const result = ori(args);
-												const apiKey = args?.apiKey?.value;
-												if (apiKey) {
-													localStorage.setItem("swagger_api_key", apiKey);
-												}
-												return result;
-											},
-											logout: (ori: any) => (args: any) => {
-												const result = ori(args);
-												localStorage.removeItem("swagger_api_key");
-												return result;
+		<div className="min-h-screen bg-background text-foreground">
+			<header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-5">
+				<Link
+					to="/"
+					className="flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+				>
+					<ArrowLeft className="size-3.5" />
+					Dokploy
+				</Link>
+				<span className="text-muted-foreground/40">/</span>
+				<span className="text-[13px] font-medium">API reference</span>
+			</header>
+			<div className="swagger-page mx-auto max-w-6xl px-2 pb-10">
+				<ClientOnly>
+					<Suspense fallback={null}>
+						<SwaggerUI
+							spec={spec}
+							persistAuthorization={true}
+							plugins={[
+								{
+									statePlugins: {
+										auth: {
+											wrapActions: {
+												authorize: (ori: any) => (args: any) => {
+													const result = ori(args);
+													const apiKey = args?.apiKey?.value;
+													if (apiKey) {
+														localStorage.setItem("swagger_api_key", apiKey);
+													}
+													return result;
+												},
+												logout: (ori: any) => (args: any) => {
+													const result = ori(args);
+													localStorage.removeItem("swagger_api_key");
+													return result;
+												},
 											},
 										},
 									},
 								},
-							},
-						]}
-						requestInterceptor={(request: any) => {
-							const apiKey = localStorage.getItem("swagger_api_key");
-							if (apiKey) {
-								request.headers = request.headers || {};
-								request.headers["x-api-key"] = apiKey;
-							}
-							return request;
-						}}
-					/>
-				</Suspense>
-			</ClientOnly>
+							]}
+							requestInterceptor={(request: any) => {
+								const apiKey = localStorage.getItem("swagger_api_key");
+								if (apiKey) {
+									request.headers = request.headers || {};
+									request.headers["x-api-key"] = apiKey;
+								}
+								return request;
+							}}
+						/>
+					</Suspense>
+				</ClientOnly>
+			</div>
 		</div>
 	);
 }

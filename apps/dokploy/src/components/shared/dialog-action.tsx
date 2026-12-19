@@ -44,7 +44,7 @@ export const DialogAction = ({
 					<AlertDialogAction
 						disabled={disabled}
 						onClick={onClick}
-						variant={type ?? "destructive"}
+						variant={type ?? "default"}
 					>
 						Confirm
 					</AlertDialogAction>

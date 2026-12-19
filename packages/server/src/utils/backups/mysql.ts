@@ -35,7 +35,7 @@ export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MySQL Backup",
-		description: "MySQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 
 	try {
