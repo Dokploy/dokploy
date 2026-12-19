@@ -24,6 +24,11 @@ import { postgres } from "./postgres";
 import { redis } from "./redis";
 import { sandboxes } from "./sandbox";
 import { schedules } from "./schedule";
+import {
+	type AgentConfig,
+	agentConfigSchema,
+	defaultAgentConfig,
+} from "./shared";
 import { sshKeys } from "./ssh-key";
 import { generateAppName } from "./utils";
 export const serverStatus = pgEnum("serverStatus", ["active", "inactive"]);
@@ -58,52 +63,10 @@ export const server = pgTable("server", {
 	sshKeyId: text("sshKeyId").references(() => sshKeys.sshKeyId, {
 		onDelete: "set null",
 	}),
-	metricsConfig: jsonb("metricsConfig")
-		.$type<{
-			server: {
-				type: "Dokploy" | "Remote";
-				refreshRate: number;
-				port: number;
-				token: string;
-				urlCallback: string;
-				retentionDays: number;
-				cronJob: string;
-				thresholds: {
-					cpu: number;
-					memory: number;
-				};
-			};
-			containers: {
-				refreshRate: number;
-				services: {
-					include: string[];
-					exclude: string[];
-				};
-			};
-		}>()
+	agentConfig: jsonb("agentConfig")
+		.$type<AgentConfig>()
 		.notNull()
-		.default({
-			server: {
-				type: "Remote",
-				refreshRate: 60,
-				port: 4500,
-				token: "",
-				urlCallback: "",
-				cronJob: "",
-				retentionDays: 2,
-				thresholds: {
-					cpu: 0,
-					memory: 0,
-				},
-			},
-			containers: {
-				refreshRate: 60,
-				services: {
-					include: [],
-					exclude: [],
-				},
-			},
-		}),
+		.default(defaultAgentConfig),
 });
 
 export const serverRelations = relations(server, ({ one, many }) => ({
@@ -210,27 +173,9 @@ export const apiUpdateServerMonitoring = createSchema
 	})
 	.required()
 	.extend({
-		metricsConfig: z
-			.object({
-				server: z.object({
-					refreshRate: z.number().min(2),
-					port: z.number().min(1),
-					token: z.string(),
-					urlCallback: z.string().url(),
-					retentionDays: z.number().min(1),
-					cronJob: z.string().min(1),
-					thresholds: z.object({
-						cpu: z.number().min(0),
-						memory: z.number().min(0),
-					}),
-				}),
-				containers: z.object({
-					refreshRate: z.number().min(2),
-					services: z.object({
-						include: z.array(z.string()).optional(),
-						exclude: z.array(z.string()).optional(),
-					}),
-				}),
-			})
-			.required(),
+		agentConfig: agentConfigSchema.optional(),
 	});
+
+export const apiFindServerAgentConfig = z.object({
+	serverId: z.string().min(1),
+});

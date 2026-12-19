@@ -11,6 +11,7 @@ import {
 } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import { HandleDestinations } from "./handle-destinations";
+import { ToggleS3EnvAuth } from "./toggle-s3-env-auth";
 
 export const ShowDestinations = () => {
 	const { data, isPending, refetch } = api.destination.all.useQuery();
@@ -30,6 +31,9 @@ export const ShowDestinations = () => {
 							Add your providers like AWS S3, Cloudflare R2, Wasabi,
 							DigitalOcean Spaces etc.
 						</CardDescription>
+						<div className="pt-2">
+							<ToggleS3EnvAuth />
+						</div>
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t">
 						{isPending ? (

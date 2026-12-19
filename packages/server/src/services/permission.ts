@@ -241,6 +241,19 @@ const serviceTables = [
 	[libsql, libsql.libsqlId],
 ] as const;
 
+export const findServiceSource = async (serviceId: string) => {
+	for (const [table, idColumn] of serviceTables) {
+		const [row] = await db
+			.select({ appName: table.appName, serverId: table.serverId })
+			.from(table)
+			.where(eq(idColumn, serviceId));
+		if (row) {
+			return row;
+		}
+	}
+	return undefined;
+};
+
 // Callers pass the id of any service type, so the owning table is unknown.
 const findServiceOrganizationId = async (serviceId: string) => {
 	for (const [table, idColumn] of serviceTables) {

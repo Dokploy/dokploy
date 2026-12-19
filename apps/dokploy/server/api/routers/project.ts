@@ -1,4 +1,5 @@
 import {
+	assertServiceRepositoryAllowed,
 	createApplication,
 	createBackup,
 	createCompose,
@@ -880,6 +881,20 @@ export const projectRouter = createTRPCRouter({
 							code: "UNAUTHORIZED",
 							message: "You don't have access to this project",
 						});
+					}
+				}
+
+				for (const service of input.includeServices
+					? (input.selectedServices ?? [])
+					: []) {
+					if (service.type === "application") {
+						await assertServiceRepositoryAllowed(
+							await findApplicationById(service.id),
+						);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
 					}
 				}
 

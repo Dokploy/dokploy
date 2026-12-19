@@ -3,10 +3,15 @@ import { DashboardLayout } from "~/components/layouts/dashboard-layout";
 
 export const Route = createFileRoute("/dashboard")({
 	ssr: false,
-	beforeLoad: async ({ context }) => {
+	beforeLoad: async ({ context, location }) => {
 		const session = await context.trpc.user.session.fetch().catch(() => null);
 		if (!session) {
-			throw redirect({ to: "/" });
+			// An expired verification link lands here with ?error=; the login page shows it.
+			const { error } = location.search as { error?: unknown };
+			throw redirect({
+				to: "/",
+				search: typeof error === "string" ? { error } : {},
+			});
 		}
 		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
 		if (currentUser?.signInBlock) {
