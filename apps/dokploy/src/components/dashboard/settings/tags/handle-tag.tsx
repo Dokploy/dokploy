@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { BillingLink } from "~/components/shared/alert-block";
 import { TagBadge } from "~/components/shared/tag-badge";
 import { Button } from "~/components/ui/button";
+import { ColorPicker } from "~/components/ui/color-picker";
 import {
 	Dialog,
 	DialogContent,
@@ -57,7 +58,6 @@ interface HandleTagProps {
 export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 	const utils = api.useUtils();
 	const [isOpen, setIsOpen] = useState(false);
-	const colorInputRef = useRef<HTMLInputElement>(null);
 
 	const { mutateAsync, error, isError } = tagId
 		? api.tag.update.useMutation()
@@ -176,21 +176,19 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 										<FormLabel>Color</FormLabel>
 										<FormControl>
 											<div className="relative">
-												<button
-													type="button"
-													aria-label="Pick color"
-													className="absolute top-1/2 left-2 z-10 size-5 -translate-y-1/2 rounded border border-border"
-													style={{ backgroundColor: field.value || "#3b82f6" }}
-													onClick={() => colorInputRef.current?.click()}
-												/>
-												<input
-													ref={colorInputRef}
-													type="color"
-													tabIndex={-1}
-													className="pointer-events-none absolute top-full left-0 size-0 opacity-0"
+												<ColorPicker
 													value={field.value || "#3b82f6"}
 													onChange={field.onChange}
-												/>
+												>
+													<button
+														type="button"
+														aria-label="Pick color"
+														className="absolute top-1/2 left-2 z-10 size-5 -translate-y-1/2 rounded border border-border"
+														style={{
+															backgroundColor: field.value || "#3b82f6",
+														}}
+													/>
+												</ColorPicker>
 												<Input
 													placeholder="#3b82f6"
 													className="pl-9 font-mono"

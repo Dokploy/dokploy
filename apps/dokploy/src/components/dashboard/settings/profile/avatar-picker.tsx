@@ -2,6 +2,7 @@ import { Palette, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
+import { ColorPicker } from "~/components/ui/color-picker";
 import { getAvatarType, isSolidColorAvatar } from "~/lib/avatar-utils";
 import { cn, generateSHA256Hash, getFallbackAvatarInitials } from "~/lib/utils";
 import { resizeImage } from "~/utils/image-processing";
@@ -32,8 +33,9 @@ export const AvatarPicker = ({
 	className,
 }: Props) => {
 	const [gravatarHash, setGravatarHash] = useState<string | null>(null);
-	const colorInputRef = useRef<HTMLInputElement>(null);
 	const fileInputRef = useRef<HTMLInputElement>(null);
+	// The picker fires on every drag step; the colour is only saved once it closes.
+	const [colorDraft, setColorDraft] = useState<string | null>(null);
 	const type = getAvatarType(value);
 
 	useEffect(() => {
@@ -97,33 +99,34 @@ export const AvatarPicker = ({
 					}
 				}}
 			/>
-			<div className="relative">
+			<ColorPicker
+				value={
+					colorDraft ?? (/^#[0-9a-f]{6}$/i.test(value) ? value : "#3b82f6")
+				}
+				onChange={setColorDraft}
+				onClose={() => {
+					if (colorDraft && colorDraft !== value) onChange(colorDraft);
+					setColorDraft(null);
+				}}
+			>
 				<button
 					type="button"
 					aria-label="Solid color"
-					onClick={() => colorInputRef.current?.click()}
 					className={cn(
 						option,
 						"flex items-center justify-center",
-						type === "color" && selected,
+						(type === "color" || colorDraft) && selected,
 					)}
 					style={{
-						backgroundColor: isSolidColorAvatar(value) ? value : undefined,
+						backgroundColor:
+							colorDraft ?? (isSolidColorAvatar(value) ? value : undefined),
 					}}
 				>
-					{!isSolidColorAvatar(value) && (
+					{!colorDraft && !isSolidColorAvatar(value) && (
 						<Palette className="size-5 text-muted-foreground" />
 					)}
 				</button>
-				<input
-					ref={colorInputRef}
-					type="color"
-					tabIndex={-1}
-					className="pointer-events-none absolute inset-0 size-12 opacity-0"
-					value={isSolidColorAvatar(value) ? value : "#000000"}
-					onChange={(e) => onChange(e.target.value)}
-				/>
-			</div>
+			</ColorPicker>
 			{images.map((image) => (
 				<button
 					key={image}
