@@ -1,13 +1,18 @@
 // A credential helper keeps the token out of the clone URL and build logs.
 // An Authorization extraHeader would also be sent by git-lfs on top of the
 // header in Gitea's LFS download actions, failing with HTTP 400 (#6228).
-export const getGitTokenAuthConfig = (cloneUrl: string, token: string, username = "oauth2") => {
+export const getGitTokenAuthConfig = (
+	cloneUrl: string,
+	token: string,
+	username = "oauth2",
+) => {
 	const origin = new URL(cloneUrl).origin;
 	const escapedUsername = username.replace(/'/g, "'\\''");
 	const escapedToken = token.replace(/'/g, "'\\''");
-	const helper = username === "oauth2"
-		? `!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${escapedToken}'; }; f`
-		: `!f() { test "$1" = get && printf 'username=%s\\npassword=%s\\n' '${escapedUsername}' '${escapedToken}'; }; f`;
+	const helper =
+		username === "oauth2"
+			? `!f() { test "$1" = get && printf 'username=oauth2\\npassword=%s\\n' '${escapedToken}'; }; f`
+			: `!f() { test "$1" = get && printf 'username=%s\\npassword=%s\\n' '${escapedUsername}' '${escapedToken}'; }; f`;
 	// The empty helper first clears any saved credentials for this origin,
 	// so the selected token is the one git and git-lfs use.
 	return `-c ${quoteShellArgument(`credential.${origin}.helper=`)} -c ${quoteShellArgument(`credential.${origin}.helper=${helper}`)}`;

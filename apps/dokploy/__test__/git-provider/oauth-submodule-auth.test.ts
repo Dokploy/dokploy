@@ -55,9 +55,18 @@ beforeEach(() => {
 	});
 });
 
-const expectCredentials = (command: string, origin: string, username: string, token: string) => {
-	const tokens = parse(command).filter((value): value is string => typeof value === "string");
-	const helper = tokens.find((value) => value.startsWith(`credential.${origin}.helper=!`));
+const expectCredentials = (
+	command: string,
+	origin: string,
+	username: string,
+	token: string,
+) => {
+	const tokens = parse(command).filter(
+		(value): value is string => typeof value === "string",
+	);
+	const helper = tokens.find((value) =>
+		value.startsWith(`credential.${origin}.helper=!`),
+	);
 	expect(helper).toContain(username);
 	expect(helper).toContain(token);
 	expect(tokens).toContain(`credential.${origin}.helper=`);
@@ -77,10 +86,13 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/bitbucket-app",
 		});
 
-		expect(command).toContain(
-			"credential.https://bitbucket.org.helper=",
+		expect(command).toContain("credential.https://bitbucket.org.helper=");
+		expectCredentials(
+			command,
+			"https://bitbucket.org",
+			"x-bitbucket-api-token-auth",
+			"bitbucket-token",
 		);
-		expectCredentials(command, "https://bitbucket.org", "x-bitbucket-api-token-auth", "bitbucket-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://bitbucket.org/.insteadOf=git@bitbucket.org:",
@@ -104,10 +116,13 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/bitbucket-app",
 		});
 
-		expect(command).toContain(
-			"credential.https://bitbucket.org.helper=",
+		expect(command).toContain("credential.https://bitbucket.org.helper=");
+		expectCredentials(
+			command,
+			"https://bitbucket.org",
+			"bitbucket-user",
+			"app-password",
 		);
-		expectCredentials(command, "https://bitbucket.org", "bitbucket-user", "app-password");
 		expect(command).not.toContain("app-password@");
 	});
 
@@ -125,14 +140,20 @@ describe("OAuth Git provider submodule authentication", () => {
 		};
 		const command = await cloneGitlabRepository(input);
 
-		expect(command).toContain(
-			"credential.https://gitlab.internal.helper=",
+		expect(command).toContain("credential.https://gitlab.internal.helper=");
+		expectCredentials(
+			command,
+			"https://gitlab.internal",
+			"oauth2",
+			"gitlab-token",
 		);
-		expectCredentials(command, "https://gitlab.internal", "oauth2", "gitlab-token");
-		expect(command).toContain(
-			"credential.https://gitlab.example.com.helper=",
+		expect(command).toContain("credential.https://gitlab.example.com.helper=");
+		expectCredentials(
+			command,
+			"https://gitlab.example.com",
+			"oauth2",
+			"gitlab-token",
 		);
-		expectCredentials(command, "https://gitlab.example.com", "oauth2", "gitlab-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://gitlab.internal/gitlab/.insteadOf=git@gitlab.example.com:",
@@ -183,14 +204,20 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/gitea-app",
 		});
 
-		expect(command).toContain(
-			"credential.https://gitea.internal.helper=",
+		expect(command).toContain("credential.https://gitea.internal.helper=");
+		expectCredentials(
+			command,
+			"https://gitea.internal",
+			"oauth2",
+			"gitea-token",
 		);
-		expectCredentials(command, "https://gitea.internal", "oauth2", "gitea-token");
-		expect(command).toContain(
-			"credential.https://gitea.example.com.helper=",
+		expect(command).toContain("credential.https://gitea.example.com.helper=");
+		expectCredentials(
+			command,
+			"https://gitea.example.com",
+			"oauth2",
+			"gitea-token",
 		);
-		expectCredentials(command, "https://gitea.example.com", "oauth2", "gitea-token");
 		expect(command).toContain("submodule update --init --depth 1");
 		expect(command).toContain(
 			"url.https://gitea.internal/gitea/.insteadOf=git@gitea.example.com:",
@@ -219,8 +246,6 @@ describe("OAuth Git provider submodule authentication", () => {
 			outputPathOverride: "/tmp/gitea-app",
 		});
 
-		expect(command).toContain(
-			"credential.https://gitea.internal.helper=",
-		);
+		expect(command).toContain("credential.https://gitea.internal.helper=");
 	});
 });

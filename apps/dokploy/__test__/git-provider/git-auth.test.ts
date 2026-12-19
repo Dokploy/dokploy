@@ -235,7 +235,9 @@ describe("Git submodule SSH URL rewriting", () => {
 			).toBe("private submodule\n");
 			expect(privateSubmoduleAuthHeaders).toContain(authorization);
 			expect(
-				privateSubmoduleAuthHeaders.filter(Boolean).every((header) => header === authorization),
+				privateSubmoduleAuthHeaders
+					.filter(Boolean)
+					.every((header) => header === authorization),
 			).toBe(true);
 		} finally {
 			await new Promise<void>((resolveClose, rejectClose) => {
