@@ -77,6 +77,9 @@ const router = createTRPCRouter({
 			.query(readFile),
 	}),
 	dockerVolume: createTRPCRouter({
+		listVolumeFiles: publicProcedure
+			.input(z.object({ volumeName: z.string(), path: z.string() }))
+			.query(readFile),
 		readVolumeFile: publicProcedure
 			.input(z.object({ volumeName: z.string(), path: z.string() }))
 			.query(readFile),
@@ -137,12 +140,18 @@ describe("demo mode", () => {
 		);
 	});
 
-	it("refuses to read container and volume files", async () => {
+	it("refuses to list or read container and volume files", async () => {
 		readFile.mockClear();
 		await expect(
 			caller.docker.readContainerFile({
 				containerId: "c1",
 				path: "/etc/hosts",
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			caller.dockerVolume.listVolumeFiles({
+				volumeName: "new-volume",
+				path: "/",
 			}),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		await expect(

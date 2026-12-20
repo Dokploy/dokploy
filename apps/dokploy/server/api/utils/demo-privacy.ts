@@ -13,6 +13,7 @@ const PRIVATE_KEY_BLOCK =
 const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
 const HIDDEN_PROCEDURES = new Set([
 	"docker.readContainerFile",
+	"dockerVolume.listVolumeFiles",
 	"dockerVolume.readVolumeFile",
 ]);
 const MASKED_TOKENS = new Set([
