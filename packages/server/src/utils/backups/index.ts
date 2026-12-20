@@ -16,8 +16,8 @@ import { redactRcloneCredentials } from "./redact";
 import {
 	getBackupFilesInclude,
 	getBackupFolder,
+	getBackupFolderSiblings,
 	getS3Credentials,
-	isBackupFolderShared,
 	scheduleBackup,
 } from "./utils";
 
@@ -124,7 +124,7 @@ export const keepLatestNBackups = async (
 
 		const include = getBackupFilesInclude(
 			backup,
-			await isBackupFolderShared(backup),
+			await getBackupFolderSiblings(backup),
 		);
 		const rcloneList = `rclone lsf ${rcloneFlags.join(" ")} --files-only --include ${quote([include])} --format "tp" --use-server-modtime ${quote([backupFilesPath])}`;
 		const sortAndPickUnwantedBackups = `sort -r | tail -n +$((${backup.keepLatestCount}+1)) | cut -d';' -f2- | xargs -I{}`;

@@ -674,21 +674,21 @@ export const backupRouter = createTRPCRouter({
 				);
 				const belongsToService =
 					backups.some((b) => name.startsWith(`${b.appName}-`)) ||
-					folders.some(
+					((folders.some(
 						(folder) =>
 							dir === `${folder}/` ||
 							backups.some(
 								(b) => dir === `${normalizeS3Path(b.prefix)}${folder}/`,
 							),
 					) ||
-					((!name.startsWith("backup-") ||
-						backups.some(
-							(b) => b.customName && name.startsWith(`${b.customName}-`),
-						)) &&
-						folders.some(
-							(folder) =>
-								dir.startsWith(`${folder}/`) || dir.endsWith(`/${folder}/`),
-						) &&
+						((!name.startsWith("backup-") ||
+							backups.some(
+								(b) => b.customName && name.startsWith(`${b.customName}-`),
+							)) &&
+							folders.some(
+								(folder) =>
+									dir.startsWith(`${folder}/`) || dir.endsWith(`/${folder}/`),
+							))) &&
 						!(await isOtherServiceFolder(dir, folders)));
 				if (input.backupFile.split("/").includes("..") || !belongsToService) {
 					throw new TRPCError({

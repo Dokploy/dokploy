@@ -314,6 +314,7 @@ describe("restore access by role", () => {
 	it.each([
 		["app/other-app/2024.sql.gz", "app/other-app/"],
 		["other-app/app/2024.sql.gz", "other-app/app/"],
+		["dokploy/server1/app/2024.sql.gz", "dokploy/server1/app/"],
 	])(
 		"rejects %s when another service's folder is in the path",
 		async (backupFile, dir) => {

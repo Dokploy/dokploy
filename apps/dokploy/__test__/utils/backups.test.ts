@@ -153,36 +153,47 @@ describe("getBackupShortId", () => {
 describe("getBackupFilesInclude", () => {
 	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
 	const ext = "{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}";
+	const own = "backup-a-aaaaaa-*,*-aaaaaa";
 	const backup = {
 		appName: "backup-a-aaaaaa",
 		databaseType: "postgres",
 		customName: null,
 	} as const;
 
-	test("plain names, its short id and its appName when the folder is its own", () => {
-		expect(getBackupFilesInclude(backup, false)).toBe(
-			`{backup-a-aaaaaa-*,*-aaaaaa,${date}}.${ext}`,
+	test("plain names under any custom name when the folder is its own", () => {
+		expect(getBackupFilesInclude(backup, [])).toBe(
+			`{${own},${date},*-${date}}.${ext}`,
+		);
+		expect(getBackupFilesInclude({ ...backup, customName: "daily" }, [])).toBe(
+			`{${own},${date},*-${date}}.${ext}`,
 		);
 	});
 
-	test("plain names only with its custom name", () => {
-		expect(
-			getBackupFilesInclude({ ...backup, customName: "daily" }, false),
-		).toBe(`{backup-a-aaaaaa-*,*-aaaaaa,daily-${date}}.${ext}`);
-	});
-
-	test("no plain names when the folder is shared", () => {
-		expect(getBackupFilesInclude(backup, true)).toBe(
-			`{backup-a-aaaaaa-*,*-aaaaaa}.${ext}`,
+	test("only its own plain names next to backups with other custom names", () => {
+		expect(getBackupFilesInclude(backup, [{ customName: "weekly" }])).toBe(
+			`{${own},${date}}.${ext}`,
 		);
 		expect(
-			getBackupFilesInclude({ ...backup, customName: "daily" }, true),
-		).toBe(`{backup-a-aaaaaa-*,*-aaaaaa}.${ext}`);
+			getBackupFilesInclude({ ...backup, customName: "daily" }, [
+				{ customName: null },
+			]),
+		).toBe(`{${own},daily-${date}}.${ext}`);
+	});
+
+	test("no plain names when another backup writes the same names", () => {
+		expect(getBackupFilesInclude(backup, [{ customName: null }])).toBe(
+			`{${own}}.${ext}`,
+		);
+		expect(
+			getBackupFilesInclude({ ...backup, customName: "daily" }, [
+				{ customName: "daily" },
+			]),
+		).toBe(`{${own}}.${ext}`);
 	});
 
 	test("web-server backups already have a folder of their own", () => {
 		expect(
-			getBackupFilesInclude({ ...backup, databaseType: "web-server" }, false),
+			getBackupFilesInclude({ ...backup, databaseType: "web-server" }, []),
 		).toBe("{*.zip,*.zip.bin}");
 	});
 });
@@ -190,27 +201,33 @@ describe("getBackupFilesInclude", () => {
 describe("getBackupListInclude", () => {
 	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
 	const ext = "{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}";
+	const own = "backup-a-aaaaaa-*,*-aaaaaa";
 	const backup = {
 		appName: "backup-a-aaaaaa",
 		databaseType: "postgres",
 		customName: null,
 	} as const;
 
-	test("shows plain names whether or not the folder is shared", () => {
-		expect(getBackupListInclude(backup)).toBe(
-			`{backup-a-aaaaaa-*,*-aaaaaa,${date}}.${ext}`,
+	test("shows plain names under any custom name when the folder is its own", () => {
+		expect(getBackupListInclude(backup, [])).toBe(
+			`{${own},${date},*-${date}}.${ext}`,
 		);
 	});
 
-	test("shows plain names with and without the custom name", () => {
-		expect(getBackupListInclude({ ...backup, customName: "daily" })).toBe(
-			`{backup-a-aaaaaa-*,*-aaaaaa,${date},daily-${date}}.${ext}`,
+	test("shows plain names with and without its custom name next to other backups", () => {
+		expect(getBackupListInclude(backup, [{ customName: null }])).toBe(
+			`{${own},${date}}.${ext}`,
 		);
+		expect(
+			getBackupListInclude({ ...backup, customName: "daily" }, [
+				{ customName: "daily" },
+			]),
+		).toBe(`{${own},${date},daily-${date}}.${ext}`);
 	});
 
 	test("web-server backups list their zips", () => {
 		expect(
-			getBackupListInclude({ ...backup, databaseType: "web-server" }),
+			getBackupListInclude({ ...backup, databaseType: "web-server" }, []),
 		).toBe("{*.zip,*.zip.bin}");
 	});
 });

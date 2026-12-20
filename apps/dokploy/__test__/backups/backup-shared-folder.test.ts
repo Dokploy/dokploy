@@ -27,7 +27,7 @@ vi.mock("@dokploy/server/db", () => ({
 	},
 }));
 
-const { getDatabaseBackupPath, isBackupFolderShared, isOtherServiceFolder } =
+const { getBackupFolderSiblings, getDatabaseBackupPath, isOtherServiceFolder } =
 	await import("@dokploy/server/utils/backups/utils");
 
 const backup = {
@@ -49,7 +49,7 @@ const other = (overrides: object = {}) => ({
 	...overrides,
 });
 
-const isShared = (value: object) => isBackupFolderShared(value as never);
+const siblings = (value: object) => getBackupFolderSiblings(value as never);
 
 beforeEach(() => {
 	findMany.mockReset();
@@ -57,29 +57,28 @@ beforeEach(() => {
 	queried.length = 0;
 });
 
-describe("isBackupFolderShared", () => {
-	it("is false when no other backup of the service writes there", async () => {
+describe("getBackupFolderSiblings", () => {
+	it("is empty when no other backup of the service writes there", async () => {
 		findMany.mockResolvedValue([]);
-		expect(await isShared(backup)).toBe(false);
+		expect(await siblings(backup)).toEqual([]);
 	});
 
-	it("is true for the same bucket, prefix and custom name", async () => {
-		findMany.mockResolvedValue([other()]);
-		expect(await isShared(backup)).toBe(true);
+	it("keeps backups in the same bucket and prefix, whatever their custom name", async () => {
+		findMany.mockResolvedValue([other(), other({ customName: "analytics" })]);
+		expect(await siblings(backup)).toHaveLength(2);
 	});
 
 	it.each([
-		["custom name", { customName: "analytics" }],
 		["prefix", { prefix: "weekly" }],
 		["bucket", { destination: { bucket: "other" } }],
 		["compose service", { serviceName: "db" }],
-	])("is false with a different %s", async (_, overrides) => {
+	])("leaves out a backup with a different %s", async (_, overrides) => {
 		findMany.mockResolvedValue([other(overrides)]);
-		expect(await isShared(backup)).toBe(false);
+		expect(await siblings(backup)).toEqual([]);
 	});
 
 	it("doesn't query for a backup without a service", async () => {
-		expect(await isShared({ ...backup, postgresId: null })).toBe(false);
+		expect(await siblings({ ...backup, postgresId: null })).toEqual([]);
 		expect(findMany).not.toHaveBeenCalled();
 	});
 });
@@ -99,6 +98,16 @@ describe("getDatabaseBackupPath", () => {
 		expect(await getDatabaseBackupPath(backup as never, "sql.gz")).toBe(
 			"app/2026-08-04T03-27-47-369Z.sql.gz",
 		);
+	});
+
+	it("keeps a plain name next to a backup with another custom name", async () => {
+		findMany.mockResolvedValue([other({ customName: "weekly" })]);
+		expect(
+			await getDatabaseBackupPath(
+				{ ...backup, customName: "daily" } as never,
+				"sql.gz",
+			),
+		).toBe("app/daily-2026-08-04T03-27-47-369Z.sql.gz");
 	});
 
 	it("adds the short id after the timestamp when the folder is shared", async () => {

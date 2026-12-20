@@ -61,7 +61,8 @@ vi.mock("@dokploy/server/services/destination", () => ({
 
 vi.mock("@dokploy/server/utils/backups/utils", async (importOriginal) => ({
 	...(await importOriginal<object>()),
-	isBackupFolderShared: async (backup: { shared?: boolean }) => !!backup.shared,
+	getBackupFolderSiblings: async (backup: { siblings: object[] }) =>
+		backup.siblings,
 }));
 
 // run the real retention command with real rclone, on a local folder instead of S3
@@ -77,12 +78,12 @@ const backup = (
 	appName: string,
 	customName: string | null,
 	keep: number,
-	shared = false,
+	siblings: { customName: string | null }[] = [],
 ) =>
 	({
 		appName,
 		customName,
-		shared,
+		siblings,
 		keepLatestCount: keep,
 		prefix: "/",
 		destinationId: "dest",
@@ -118,8 +119,12 @@ describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
 		put("notes.txt", 1);
 		put("weekly/2026-08-01T00-00-00-000Z.sql.gz", 1);
 
-		await keepLatestNBackups(backup("backup-a-aaaaaa", "daily", 2));
-		await keepLatestNBackups(backup("backup-b-bbbbbb", null, 1));
+		await keepLatestNBackups(
+			backup("backup-a-aaaaaa", "daily", 2, [{ customName: null }]),
+		);
+		await keepLatestNBackups(
+			backup("backup-b-bbbbbb", null, 1, [{ customName: "daily" }]),
+		);
 
 		expect(readdirSync(folder, { recursive: true }).sort()).toEqual([
 			"backup-a-aaaaaa-daily-2026-08-06T00-00-00-000Z.sql.gz",
@@ -175,9 +180,18 @@ describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
 		put("2026-11-06T00-00-00-000Z-aaaaaa.sql.gz", 6);
 		put("analytics-2026-11-07T00-00-00-000Z.sql.gz", 7);
 
-		await keepLatestNBackups(backup("backup-a-aaaaaa", null, 2, true));
-		await keepLatestNBackups(backup("backup-b-bbbbbb", null, 1, true));
-		await keepLatestNBackups(backup("backup-c-cccccc", "analytics", 1));
+		await keepLatestNBackups(
+			backup("backup-a-aaaaaa", null, 2, [{ customName: null }]),
+		);
+		await keepLatestNBackups(
+			backup("backup-b-bbbbbb", null, 1, [{ customName: null }]),
+		);
+		await keepLatestNBackups(
+			backup("backup-c-cccccc", "analytics", 1, [
+				{ customName: null },
+				{ customName: null },
+			]),
+		);
 
 		expect(readdirSync(folder).sort()).toEqual([
 			"2026-11-01T00-00-00-000Z.sql.gz",
@@ -185,6 +199,28 @@ describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
 			"2026-11-05T00-00-00-000Z-bbbbbb.sql.gz",
 			"2026-11-06T00-00-00-000Z-aaaaaa.sql.gz",
 			"analytics-2026-11-07T00-00-00-000Z.sql.gz",
+		]);
+	}, 120_000);
+
+	it("rotates files under an earlier custom name when alone in its folder", async () => {
+		const folder = path.join(state.dir, "pg-app");
+		rmSync(folder, { recursive: true, force: true });
+		mkdirSync(folder, { recursive: true });
+		const put = (name: string, day: number) => {
+			const file = path.join(folder, name);
+			writeFileSync(file, "x");
+			const time = new Date(Date.UTC(2026, 11, day));
+			utimesSync(file, time, time);
+		};
+		put("daily-2026-12-01T00-00-00-000Z.sql.gz", 1);
+		put("daily-2026-12-02T00-00-00-000Z.sql.gz", 2);
+		put("weekly-2026-12-03T00-00-00-000Z.sql.gz", 3);
+
+		await keepLatestNBackups(backup("backup-a-aaaaaa", "weekly", 2));
+
+		expect(readdirSync(folder).sort()).toEqual([
+			"daily-2026-12-02T00-00-00-000Z.sql.gz",
+			"weekly-2026-12-03T00-00-00-000Z.sql.gz",
 		]);
 	}, 120_000);
 

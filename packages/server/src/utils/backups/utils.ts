@@ -101,13 +101,25 @@ const getOwnPatterns = (backup: BackupFilesSource) => [
 	`*-${getBackupShortId(backup.appName)}`,
 ];
 
+type FolderSibling = { customName: string | null };
+
+const sharesFileNames = (
+	backup: BackupFilesSource,
+	siblings: FolderSibling[],
+) =>
+	siblings.some(
+		(other) => (other.customName || "") === (backup.customName || ""),
+	);
+
 export const getBackupFilesInclude = (
 	backup: BackupFilesSource,
-	sharedFolder: boolean,
+	siblings: FolderSibling[],
 ) => {
 	if (backup.databaseType === "web-server") return WEB_SERVER_FILES;
 	const patterns = getOwnPatterns(backup);
-	if (!sharedFolder) {
+	if (!siblings.length) {
+		patterns.push(PLAIN_DATE, `*-${PLAIN_DATE}`);
+	} else if (!sharesFileNames(backup, siblings)) {
 		patterns.push(
 			backup.customName ? `${backup.customName}-${PLAIN_DATE}` : PLAIN_DATE,
 		);
@@ -115,10 +127,17 @@ export const getBackupFilesInclude = (
 	return toInclude(patterns);
 };
 
-export const getBackupListInclude = (backup: BackupFilesSource) => {
+export const getBackupListInclude = (
+	backup: BackupFilesSource,
+	siblings: FolderSibling[],
+) => {
 	if (backup.databaseType === "web-server") return WEB_SERVER_FILES;
 	const patterns = [...getOwnPatterns(backup), PLAIN_DATE];
-	if (backup.customName) patterns.push(`${backup.customName}-${PLAIN_DATE}`);
+	if (!siblings.length) {
+		patterns.push(`*-${PLAIN_DATE}`);
+	} else if (backup.customName) {
+		patterns.push(`${backup.customName}-${PLAIN_DATE}`);
+	}
 	return toInclude(patterns);
 };
 
@@ -447,9 +466,9 @@ const SERVICE_IDS = [
 	"composeId",
 ] as const;
 
-export const isBackupFolderShared = async (backup: BackupSchedule) => {
+export const getBackupFolderSiblings = async (backup: BackupSchedule) => {
 	const serviceId = SERVICE_IDS.find((id) => backup[id]);
-	if (!serviceId) return false;
+	if (!serviceId) return [];
 	const others = await db.query.backups.findMany({
 		where: and(
 			eq(backups[serviceId], backup[serviceId] as string),
@@ -458,11 +477,10 @@ export const isBackupFolderShared = async (backup: BackupSchedule) => {
 		columns: { prefix: true, customName: true, serviceName: true },
 		with: { destination: { columns: { bucket: true } } },
 	});
-	return others.some(
+	return others.filter(
 		(other) =>
 			other.destination.bucket === backup.destination.bucket &&
 			normalizeS3Path(other.prefix) === normalizeS3Path(backup.prefix) &&
-			(other.customName || "") === (backup.customName || "") &&
 			(other.serviceName || "") === (backup.serviceName || ""),
 	);
 };
@@ -471,7 +489,8 @@ export const getDatabaseBackupPath = async (
 	backup: BackupSchedule,
 	extension: string,
 ) => {
-	const suffix = (await isBackupFolderShared(backup))
+	const siblings = await getBackupFolderSiblings(backup);
+	const suffix = sharesFileNames(backup, siblings)
 		? getBackupShortId(backup.appName)
 		: undefined;
 	return `${getBackupFolder(backup)}${getBackupFileName(backup.customName, extension, undefined, suffix)}`;
