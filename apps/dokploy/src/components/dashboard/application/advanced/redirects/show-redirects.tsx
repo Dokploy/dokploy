@@ -1,6 +1,7 @@
-import { Trash2 } from "lucide-react";
+import { Trash2, Waypoints } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
@@ -11,7 +12,7 @@ interface Props {
 }
 
 export const ShowRedirects = ({ applicationId }: Props) => {
-	const { data, refetch } = api.application.one.useQuery(
+	const { data, refetch, isPending } = api.application.one.useQuery(
 		{
 			applicationId,
 		},
@@ -23,19 +24,26 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 
 	const utils = api.useUtils();
 
+	const addButton = (
+		<HandleRedirect applicationId={applicationId}>Add redirect</HandleRedirect>
+	);
+
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Redirects</CardTitle>
-				{data && (
-					<HandleRedirect applicationId={applicationId}>
-						Add redirect
-					</HandleRedirect>
-				)}
+				{!!data?.redirects.length && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				{data?.redirects.length === 0 ? (
-					<p className="text-sm text-muted-foreground">No redirects yet.</p>
+				{isPending ? (
+					<ListLoader rows={2} />
+				) : !data?.redirects.length ? (
+					<EmptyState
+						icon={Waypoints}
+						title="No redirects"
+						description="Send requests that match a pattern to another URL."
+						action={addButton}
+					/>
 				) : (
 					<div className="overflow-hidden rounded-lg border border-border">
 						{data?.redirects.map((redirect) => (
