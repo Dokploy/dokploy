@@ -39,6 +39,7 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
+	getBackupShortId,
 	getS3Credentials,
 	getS3CredentialsOptions,
 	normalizeS3Path,
@@ -654,20 +655,39 @@ export const backupRouter = createTRPCRouter({
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
 			const assertBackupFileInService = (
-				backups: { appName: string }[],
+				backups: { appName: string; serviceName?: string | null }[],
 				...folders: string[]
 			) => {
 				const name = input.backupFile.split("/").at(-1) ?? "";
+				const dir = input.backupFile.slice(
+					0,
+					input.backupFile.length - name.length,
+				);
+				const shortId = /-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
+					name,
+				)?.[1];
 				if (
 					input.backupFile.split("/").includes("..") ||
-					// new files start with their backup's appName, older ones sit in <service>/
 					!(
-						backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+						backups.some(
+							(b) =>
+								name.startsWith(`${b.appName}-`) ||
+								(shortId === getBackupShortId(b.appName) &&
+									[
+										...folders,
+										...(b.serviceName
+											? [`${folders[0]}_${b.serviceName}`]
+											: []),
+									].some(
+										(folder) =>
+											dir === `${folder}/` || dir.endsWith(`/${folder}/`),
+									)),
+						) ||
 						folders.some(
 							(folder) =>
 								input.backupFile.startsWith(`${folder}/`) &&
 								(input.backupFile === `${folder}/${name}` ||
-									!name.startsWith("backup-")),
+									(!name.startsWith("backup-") && !shortId)),
 						)
 					)
 				) {

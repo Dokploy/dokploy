@@ -11,8 +11,8 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getBackupFileName,
 	getBackupFolder,
+	getDatabaseBackupFileName,
 	getRcloneFlags,
 	getS3CredentialsOptions,
 	getUploadRemote,
@@ -30,10 +30,9 @@ export const runComposeBackup = async (
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(
-		backup.customName,
+	const backupFileName = getDatabaseBackupFileName(
+		backup,
 		databaseType === "mongo" ? "bson.gz" : "sql.gz",
-		backup.appName,
 	);
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
