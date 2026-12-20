@@ -11,7 +11,8 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getDatabaseBackupPath,
+	getBackupFolder,
+	getDatabaseBackupFileName,
 	getRcloneFlags,
 	getS3CredentialsOptions,
 	getUploadRemote,
@@ -34,8 +35,9 @@ export const runPostgresBackup = async (
 		title: "PostgreSQL Backup",
 		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
+	const backupFileName = getDatabaseBackupFileName(backup, "sql.gz");
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
-		const bucketDestination = await getDatabaseBackupPath(backup, "sql.gz");
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
 		const rcloneFlags = getRcloneFlags(
 			destination,

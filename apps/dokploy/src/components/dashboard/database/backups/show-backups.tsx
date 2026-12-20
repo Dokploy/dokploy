@@ -117,7 +117,6 @@ export const ShowBackups = ({
 						}
 						backupType={backupType}
 						refetch={refetch}
-						backups={postgres?.backups}
 					/>
 				)}
 		</div>
@@ -227,7 +226,6 @@ export const ShowBackups = ({
 													backupId={backup.backupId}
 													databaseType={backup.databaseType}
 													refetch={refetch}
-													backups={postgres?.backups}
 												/>
 											)}
 											{permissions?.backup.delete && (

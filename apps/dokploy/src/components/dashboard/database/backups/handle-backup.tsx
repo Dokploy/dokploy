@@ -13,7 +13,6 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -193,14 +192,6 @@ const Schema = z
 		}
 	});
 
-interface ExistingBackup {
-	backupId: string;
-	destinationId: string;
-	prefix: string;
-	customName: string | null;
-	serviceName: string | null;
-}
-
 interface Props {
 	id?: string;
 	backupId?: string;
@@ -208,11 +199,7 @@ interface Props {
 	defaultDatabase?: string;
 	refetch: () => void;
 	backupType: "database" | "compose";
-	backups?: ExistingBackup[];
 }
-
-const normalizePrefix = (prefix: string) =>
-	prefix.trim().replace(/^\/+|\/+$/g, "");
 
 export const HandleBackup = ({
 	id,
@@ -221,7 +208,6 @@ export const HandleBackup = ({
 	defaultDatabase = "",
 	refetch,
 	backupType = "database",
-	backups,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 
@@ -266,22 +252,6 @@ export const HandleBackup = ({
 	const selectedDestination = data?.find(
 		(destination) => destination.destinationId === selectedDestinationId,
 	);
-	const [prefix, customName, serviceName] = form.watch([
-		"prefix",
-		"customName",
-		"serviceName",
-	]);
-	const sharesFolder =
-		databaseType !== "web-server" &&
-		!!selectedDestinationId &&
-		!!backups?.some(
-			(other) =>
-				other.backupId !== backupId &&
-				other.destinationId === selectedDestinationId &&
-				normalizePrefix(other.prefix) === normalizePrefix(prefix ?? "") &&
-				(other.customName || "") === (customName?.trim() || "") &&
-				(other.serviceName || "") === (serviceName || ""),
-		);
 
 	const {
 		data: services,
@@ -688,14 +658,6 @@ export const HandleBackup = ({
 														<Input placeholder={"my-backup"} {...field} />
 													</FormControl>
 													<FormMessage />
-													{sharesFolder && (
-														<AlertBlock type="info">
-															Another backup of this service saves to the same
-															folder with the same file name, so the file names
-															of both get a short ID at the end. Set a different
-															file name or prefix to keep plain names.
-														</AlertBlock>
-													)}
 												</FormItem>
 											);
 										}}

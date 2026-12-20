@@ -191,29 +191,9 @@ describe("listBackupFilesByBackupId", () => {
 		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
 		expect(serverId).toBe("server-1");
 		expect(command.replace(/\\/g, "")).toContain(
-			"--use-server-modtime --include {web-*,*-web,[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z,*-[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/",
+			"--use-server-modtime --include {web-*,*-web,[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/",
 		);
 		expect(mocks.execAsync).not.toHaveBeenCalled();
-	});
-
-	it("lists plain files with and without its custom name next to other backups", async () => {
-		const { listBackupFilesByBackupId } = await loadModule(false);
-		const { db } = await import("@dokploy/server/db");
-		vi.mocked(db.query.backups.findMany).mockResolvedValueOnce([
-			{ prefix: "db", customName: "weekly", destination: { bucket: "bucket" } },
-		] as never);
-		mocks.findBackupById.mockResolvedValue({
-			...baseBackup,
-			customName: "daily",
-			destination: { bucket: "bucket" },
-		});
-		mocks.execAsync.mockResolvedValue({ stdout: "[]", stderr: "" });
-		await listBackupFilesByBackupId(ctx, "backup-1");
-		const [command] = mocks.execAsync.mock.calls[0] ?? [];
-		const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
-		expect(command.replace(/\\/g, "")).toContain(
-			`--include {web-*,*-web,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin} :s3:bucket/db/pg-app/`,
-		);
 	});
 
 	it("lists plain and encrypted files raw", async () => {

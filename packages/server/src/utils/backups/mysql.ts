@@ -11,7 +11,8 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getDatabaseBackupPath,
+	getBackupFolder,
+	getDatabaseBackupFileName,
 	getRcloneFlags,
 	getS3CredentialsOptions,
 	getUploadRemote,
@@ -25,6 +26,8 @@ export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
 		backup.destinationId,
 		project.organizationId,
 	);
+	const backupFileName = getDatabaseBackupFileName(backup, "sql.gz");
+	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MySQL Backup",
@@ -32,7 +35,6 @@ export const runMySqlBackup = async (mysql: MySql, backup: BackupSchedule) => {
 	});
 
 	try {
-		const bucketDestination = await getDatabaseBackupPath(backup, "sql.gz");
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
 		const rcloneFlags = getRcloneFlags(
 			destination,

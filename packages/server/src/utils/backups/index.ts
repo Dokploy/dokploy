@@ -16,7 +16,6 @@ import { redactRcloneCredentials } from "./redact";
 import {
 	getBackupFilesInclude,
 	getBackupFolder,
-	getBackupFolderSiblings,
 	getS3Credentials,
 	getS3CredentialsOptions,
 	scheduleBackup,
@@ -115,6 +114,8 @@ export const keepLatestNBackups = async (
 	backup: BackupSchedule,
 	serverId?: string | null,
 ) => {
+	// 0 also immediately returns which is good as the empty "keep latest" field in the UI
+	// is saved as 0 in the database
 	if (!backup.keepLatestCount) return;
 	if (IS_CLOUD && !serverId) return;
 
@@ -126,12 +127,13 @@ export const keepLatestNBackups = async (
 		);
 		const backupFilesPath = `:s3:${destination.bucket}/${getBackupFolder(backup)}`;
 
-		const include = getBackupFilesInclude(
-			backup,
-			await getBackupFolderSiblings(backup),
-		);
-		const rcloneList = `rclone lsf ${rcloneFlags.join(" ")} --files-only --include ${quote([include])} --format "tp" --use-server-modtime ${quote([backupFilesPath])}`;
+		// --files-only --include: only this backup's own files are touched by rclone
+		// sort by server mtime: custom names break lexical order
+		const rcloneList = `rclone lsf ${rcloneFlags.join(" ")} --files-only --include ${quote([getBackupFilesInclude(backup)])} --format "tp" --use-server-modtime ${quote([backupFilesPath])}`;
+		// when we pipe the above command with this one, we only get the list of files we want to delete
 		const sortAndPickUnwantedBackups = `sort -r | tail -n +$((${backup.keepLatestCount}+1)) | cut -d';' -f2- | xargs -I{}`;
+		// this command deletes the files
+		// to test the deletion before actually deleting we can add --dry-run before ${backupFilesPath}{}
 		const rcloneDelete = `rclone delete ${rcloneFlags.join(" ")} ${quote([backupFilesPath])}{}`;
 
 		const rcloneCommand = `${rcloneList} | ${sortAndPickUnwantedBackups} ${rcloneDelete}`;

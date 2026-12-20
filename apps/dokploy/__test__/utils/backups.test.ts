@@ -6,8 +6,7 @@ import { keepLatestNBackups } from "@dokploy/server/utils/backups";
 import {
 	getBackupFileName,
 	getBackupFilesInclude,
-	getBackupListInclude,
-	getBackupShortId,
+	getDatabaseBackupFileName,
 	getMysqlBackupCommand,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
@@ -137,97 +136,51 @@ describe("getBackupFileName", () => {
 			"daily-2026-08-04T03-27-47-369Z-ab12cd.sql.gz",
 		);
 	});
-});
 
-describe("getBackupShortId", () => {
-	test("last part of the appName", () => {
-		expect(getBackupShortId("backup-parse-neural-bandwidth-9f8e7d")).toBe(
-			"9f8e7d",
-		);
-		expect(getBackupShortId("backup-hack-mobile-solid-state-card-1a2b3c")).toBe(
-			"1a2b3c",
-		);
+	test("database backups start with the date and end with the backup's short id", () => {
+		const backup = { appName: "backup-sunny-quiet-river-a1b2c3" };
+		expect(
+			getDatabaseBackupFileName({ ...backup, customName: null }, "sql.gz"),
+		).toBe("2026-08-04T03-27-47-369Z-a1b2c3.sql.gz");
+		expect(
+			getDatabaseBackupFileName({ ...backup, customName: "daily" }, "bson.gz"),
+		).toBe("daily-2026-08-04T03-27-47-369Z-a1b2c3.bson.gz");
 	});
 });
 
 describe("getBackupFilesInclude", () => {
 	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
-	const ext = "{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}";
-	const own = "backup-a-aaaaaa-*,*-aaaaaa";
-	const backup = {
-		appName: "backup-a-aaaaaa",
-		databaseType: "postgres",
-		customName: null,
-	} as const;
 
-	test("plain names under any custom name when the folder is its own", () => {
-		expect(getBackupFilesInclude(backup, [])).toBe(
-			`{${own},${date},*-${date}}.${ext}`,
-		);
-		expect(getBackupFilesInclude({ ...backup, customName: "daily" }, [])).toBe(
-			`{${own},${date},*-${date}}.${ext}`,
+	test("this backup's short id and appName files and its files from before them", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a-aaaaaa",
+				databaseType: "postgres",
+				customName: null,
+			} as never),
+		).toBe(
+			`{backup-a-aaaaaa-*,*-aaaaaa,${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
 		);
 	});
 
-	test("only its own plain names next to backups with other custom names", () => {
-		expect(getBackupFilesInclude(backup, [{ customName: "weekly" }])).toBe(
-			`{${own},${date}}.${ext}`,
-		);
+	test("older files carry the custom name", () => {
 		expect(
-			getBackupFilesInclude({ ...backup, customName: "daily" }, [
-				{ customName: null },
-			]),
-		).toBe(`{${own},daily-${date}}.${ext}`);
-	});
-
-	test("no plain names when another backup writes the same names", () => {
-		expect(getBackupFilesInclude(backup, [{ customName: null }])).toBe(
-			`{${own}}.${ext}`,
+			getBackupFilesInclude({
+				appName: "backup-a-aaaaaa",
+				databaseType: "mongo",
+				customName: "daily",
+			} as never),
+		).toBe(
+			`{backup-a-aaaaaa-*,*-aaaaaa,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
 		);
-		expect(
-			getBackupFilesInclude({ ...backup, customName: "daily" }, [
-				{ customName: "daily" },
-			]),
-		).toBe(`{${own}}.${ext}`);
 	});
 
 	test("web-server backups already have a folder of their own", () => {
 		expect(
-			getBackupFilesInclude({ ...backup, databaseType: "web-server" }, []),
-		).toBe("{*.zip,*.zip.bin}");
-	});
-});
-
-describe("getBackupListInclude", () => {
-	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
-	const ext = "{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}";
-	const own = "backup-a-aaaaaa-*,*-aaaaaa";
-	const backup = {
-		appName: "backup-a-aaaaaa",
-		databaseType: "postgres",
-		customName: null,
-	} as const;
-
-	test("shows plain names under any custom name when the folder is its own", () => {
-		expect(getBackupListInclude(backup, [])).toBe(
-			`{${own},${date},*-${date}}.${ext}`,
-		);
-	});
-
-	test("shows plain names with and without its custom name next to other backups", () => {
-		expect(getBackupListInclude(backup, [{ customName: null }])).toBe(
-			`{${own},${date}}.${ext}`,
-		);
-		expect(
-			getBackupListInclude({ ...backup, customName: "daily" }, [
-				{ customName: "daily" },
-			]),
-		).toBe(`{${own},${date},daily-${date}}.${ext}`);
-	});
-
-	test("web-server backups list their zips", () => {
-		expect(
-			getBackupListInclude({ ...backup, databaseType: "web-server" }, []),
+			getBackupFilesInclude({
+				appName: "backup-a",
+				databaseType: "web-server",
+			} as never),
 		).toBe("{*.zip,*.zip.bin}");
 	});
 });
