@@ -17,6 +17,8 @@ import {
 	initializeNetwork,
 	initSchedules,
 	initVolumeBackupsCronJobs,
+	listenAgentSocket,
+	migrateLocalAgentToSocket,
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
@@ -314,6 +316,14 @@ const main = async () => {
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
 
 	if (isProd && !IS_CLOUD) {
+		listenAgentSocket(async (req, res) => {
+			if (req.url !== "/api/agent/metrics") {
+				return sendJson(res, 404, { error: "Not Found" });
+			}
+			const { default: handler } = await import("./routes/agent/metrics");
+			await handler(req, res);
+		});
+		migrateLocalAgentToSocket();
 		createDefaultMiddlewares();
 		await initializeNetwork();
 		reloadTraefikDynamicConfig();
