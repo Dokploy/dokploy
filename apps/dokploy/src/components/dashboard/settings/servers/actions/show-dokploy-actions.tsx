@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { UpdateServerIp } from "~/components/dashboard/settings/web-server/update-server-ip";
+import { DialogAction } from "~/components/shared/dialog-action";
 import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
@@ -70,8 +71,10 @@ export const ShowDokployActions = () => {
 					</UpdateServerIp>
 					<TogglePanelPort />
 
-					<DropdownMenuItem
-						className="cursor-pointer"
+					<DialogAction
+						title="Clean the deployment queue?"
+						description="Removes every queued deployment. Deployments already running are not affected."
+						type="destructive"
 						onClick={async () => {
 							await cleanAllDeploymentQueue()
 								.then(() => {
@@ -82,8 +85,13 @@ export const ShowDokployActions = () => {
 								});
 						}}
 					>
-						Clean all deployment queue
-					</DropdownMenuItem>
+						<DropdownMenuItem
+							className="cursor-pointer"
+							onSelect={(e) => e.preventDefault()}
+						>
+							Clean all deployment queue
+						</DropdownMenuItem>
+					</DialogAction>
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>

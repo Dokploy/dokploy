@@ -30,6 +30,7 @@ const auditLogFiltersSchema = z.object({
 			"environment",
 			"deployment",
 			"user",
+			"invitation",
 			"customRole",
 			"domain",
 			"certificate",

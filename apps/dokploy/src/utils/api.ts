@@ -1,6 +1,7 @@
 import {
 	createWSClient,
 	httpBatchLink,
+	httpBatchStreamLink,
 	httpLink,
 	splitLink,
 	TRPCClientError,
@@ -142,7 +143,7 @@ export const links =
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),
-						false: httpBatchLink({
+						false: httpBatchStreamLink({
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),

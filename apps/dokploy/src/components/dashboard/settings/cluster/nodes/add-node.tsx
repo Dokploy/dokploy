@@ -1,76 +1,115 @@
-import { ExternalLink, PlusIcon } from "lucide-react";
-import { AlertBlock } from "~/components/shared/alert-block";
+import copy from "copy-to-clipboard";
+import { CopyIcon, Loader2, PlusIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { AddManager } from "./manager/add-manager";
-import { AddWorker } from "./workers/add-worker";
+import { api } from "~/utils/api";
 
 interface Props {
 	serverId?: string;
+	kind: "worker" | "manager";
+	disabled?: boolean;
 }
 
-export const AddNode = ({ serverId }: Props) => {
+export const AddNode = ({ serverId, kind, disabled }: Props) => {
+	const [open, setOpen] = useState(false);
+	const worker = api.cluster.addWorker.useQuery(
+		{ serverId },
+		{ enabled: open && kind === "worker" },
+	);
+	const manager = api.cluster.addManager.useQuery(
+		{ serverId },
+		{ enabled: open && kind === "manager" },
+	);
+	const { data, isPending, error } = kind === "worker" ? worker : manager;
+	const installCommand = `curl https://get.docker.com | sh -s -- --version ${data?.version}`;
+
 	return (
-		<Dialog>
+		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button className="w-full cursor-pointer space-x-3">
-					<PlusIcon className="h-4 w-4" />
-					Add Node
+				<Button size="xs" variant="outline" disabled={disabled}>
+					<PlusIcon className="size-3.5" />
+					{kind === "worker" ? "Add worker" : "Add manager"}
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-4xl">
+			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>Add Node</DialogTitle>
-					<DialogDescription className="flex flex-col gap-2">
-						Follow the steps to add a new node to your cluster, before you start
-						using this feature, you need to understand how docker swarm works.{" "}
-						<a
-							href="https://docs.docker.com/engine/swarm/"
-							target="_blank"
-							className="text-primary flex flex-row gap-2 items-center"
-							rel="noopener"
-						>
-							Docker Swarm
-							<ExternalLink className="h-4 w-4" />
-						</a>
-						<a
-							href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
-							target="_blank"
-							className="text-primary flex flex-row gap-2 items-center"
-							rel="noopener"
-						>
-							Architecture
-							<ExternalLink className="h-4 w-4" />
-						</a>
-						<AlertBlock type="warning">
-							Make sure you use the same architecture as the node you are
-							adding.
-						</AlertBlock>
-					</DialogDescription>
+					<DialogTitle>
+						{kind === "worker" ? "Add worker" : "Add manager"}
+					</DialogTitle>
 				</DialogHeader>
-				<div className="flex flex-col gap-2">
-					<Tabs defaultValue="worker">
-						<TabsList>
-							<TabsTrigger value="worker">Worker</TabsTrigger>
-							<TabsTrigger value="manager">Manager</TabsTrigger>
-						</TabsList>
-						<TabsContent value="worker" className="pt-4 overflow-hidden">
-							<AddWorker serverId={serverId} />
-						</TabsContent>
-						<TabsContent value="manager" className="pt-4 overflow-hidden">
-							<AddManager serverId={serverId} />
-						</TabsContent>
-					</Tabs>
-				</div>
+				<p className="text-xs text-muted-foreground">
+					{kind === "worker"
+						? "Workers run your services. "
+						: "Managers keep the cluster state and can also run services. "}
+					Use the same CPU architecture as this server.{" "}
+					<a
+						href="https://docs.docker.com/engine/swarm/how-swarm-mode-works/nodes/"
+						target="_blank"
+						rel="noopener noreferrer"
+						className="text-foreground underline-offset-2 hover:underline"
+					>
+						How swarm nodes work
+					</a>
+				</p>
+				{error ? (
+					<p className="app-error">
+						{error.message}
+						<BillingLink message={error.message} />
+					</p>
+				) : isPending ? (
+					<div className="flex justify-center py-6">
+						<Loader2 className="size-5 animate-spin text-muted-foreground" />
+					</div>
+				) : (
+					<div className="flex flex-col gap-4">
+						<CommandStep
+							label="1. Install Docker on the new server"
+							command={installCommand}
+						/>
+						<CommandStep
+							label={`2. Join it to the cluster as a ${kind}`}
+							command={data?.command ?? ""}
+						/>
+					</div>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
 };
+
+const CommandStep = ({
+	label,
+	command,
+}: {
+	label: string;
+	command: string;
+}) => (
+	<div className="flex flex-col gap-1.5">
+		<span className="text-sm">{label}</span>
+		<div className="flex items-start gap-2 rounded-lg border border-border bg-background px-3 py-2">
+			<code className="min-w-0 flex-1 break-all font-sans text-xs">
+				{command}
+			</code>
+			<button
+				type="button"
+				aria-label="Copy command"
+				className="text-muted-foreground transition-colors hover:text-foreground"
+				onClick={() => {
+					copy(command);
+					toast.success("Copied to clipboard");
+				}}
+			>
+				<CopyIcon className="size-3.5" />
+			</button>
+		</div>
+	</div>
+);

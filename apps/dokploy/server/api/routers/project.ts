@@ -1,4 +1,5 @@
 import {
+	assertServiceRepositoryAllowed,
 	createApplication,
 	createBackup,
 	createCompose,
@@ -372,30 +373,35 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								mariadbId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						mongo: {
 							columns: {
 								mongoId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						mysql: {
 							columns: {
 								mysqlId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						postgres: {
 							columns: {
 								postgresId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						redis: {
 							columns: {
 								redisId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						compose: {
@@ -409,6 +415,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								libsqlId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 					},
@@ -625,6 +632,10 @@ export const projectRouter = createTRPCRouter({
 		const billingGatePassed = IS_CLOUD ? !billingStatus.hasActiveAccess : true;
 		const isFreshAccount = projectCount === 0 && billingGatePassed;
 		const isMidOnboarding = IS_CLOUD && !!currentUser.onboardingStep;
+		const requiresPlan = !(await hasPlanAccess(
+			ctx.user.ownerId,
+			ctx.session.activeOrganizationId,
+		));
 
 		return {
 			shouldShowOnboarding:
@@ -633,10 +644,11 @@ export const projectRouter = createTRPCRouter({
 				(isFreshAccount || isMidOnboarding),
 			onboardingStep: currentUser.onboardingStep,
 			projectCount,
-			requiresPlan: !(await hasPlanAccess(
-				ctx.user.ownerId,
-				ctx.session.activeOrganizationId,
-			)),
+			requiresPlan,
+			planSkipped:
+				requiresPlan &&
+				!!(await findUserById(ctx.user.ownerId)).onboardingCompletedAt,
+			canSkipPlan: isOwner,
 			canManageBilling: isOwner || ctx.user.role === "admin",
 			isOwner,
 			...billingStatus,
@@ -880,6 +892,20 @@ export const projectRouter = createTRPCRouter({
 							code: "UNAUTHORIZED",
 							message: "You don't have access to this project",
 						});
+					}
+				}
+
+				for (const service of input.includeServices
+					? (input.selectedServices ?? [])
+					: []) {
+					if (service.type === "application") {
+						await assertServiceRepositoryAllowed(
+							await findApplicationById(service.id),
+						);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
 					}
 				}
 

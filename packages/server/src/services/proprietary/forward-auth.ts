@@ -287,7 +287,7 @@ export const getForwardAuthServerStatus = async (organizationId: string) => {
 				status: await proxyStatus(t.serverId),
 				authDomain: settings?.authDomain ?? null,
 				https: settings?.https ?? true,
-				certificateType: settings?.certificateType ?? "none",
+				certificateType: settings?.certificateType ?? "letsencrypt",
 				customCertResolver: settings?.customCertResolver ?? null,
 				callbackUrl: settings
 					? forwardAuthCallbackUrl(settings.authDomain, settings.https)

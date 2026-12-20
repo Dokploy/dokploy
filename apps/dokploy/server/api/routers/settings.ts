@@ -25,6 +25,7 @@ import {
 	getTraefikOverview,
 	getUpdateData,
 	getWebServerSettings,
+	type ImagePullProgress,
 	IS_CLOUD,
 	IS_DEMO,
 	isAdminPresent,
@@ -36,6 +37,7 @@ import {
 	paths,
 	prepareEnvironmentVariables,
 	processLogs,
+	pullDokployImage,
 	pullTraefikImage,
 	readConfig,
 	readConfigInPath,
@@ -92,6 +94,7 @@ import {
 	adminProcedure,
 	createTRPCRouter,
 	enterpriseProcedure,
+	instanceOwnerProcedure,
 	protectedProcedure,
 	publicProcedure,
 	requireSensitiveVerification,
@@ -531,6 +534,30 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
+	updateS3EnvAuth: instanceOwnerProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ enabled: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (input.enabled && ctx.user.role !== "owner") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You must be the owner of the active organization",
+				});
+			}
+			await updateWebServerSettings({
+				s3EnvAuthOrganizationId: input.enabled
+					? ctx.session.activeOrganizationId
+					: null,
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "s3-env-auth",
+			});
+			return true;
+		}),
+
 	updateBuildsConcurrency: adminProcedure
 		.input(apiUpdateWebServerBuildsConcurrency)
 		.mutation(async ({ input, ctx }) => {
@@ -650,6 +677,69 @@ export const settingsRouter = createTRPCRouter({
 
 		return await getUpdateData(packageInfo.version);
 	}),
+	pullUpdateImage: adminProcedure
+		.meta({
+			openapi: {
+				path: "/settings/pull-update-image",
+				method: "POST",
+				override: true,
+				enabled: false,
+			},
+		})
+		.subscription(async function* ({ signal }) {
+			if (IS_CLOUD) {
+				yield { type: "done" as const };
+				return;
+			}
+
+			const resourceType = await getDockerResourceType("dokploy");
+			if (resourceType !== "service") {
+				yield {
+					type: "error" as const,
+					message:
+						"Dokploy is not running as a Docker service, so in-panel updates are unavailable here. Update manually instead.",
+				};
+				return;
+			}
+
+			const data = await getUpdateData(packageInfo.version);
+			if (!data.updateAvailable || !data.latestVersion) {
+				yield {
+					type: "error" as const,
+					message: "No update available.",
+				};
+				return;
+			}
+
+			let latest = null as ImagePullProgress | null;
+			let finished = false;
+			let failure = null as string | null;
+
+			pullDokployImage(data.latestVersion, (progress) => {
+				latest = progress;
+			})
+				.catch((error) => {
+					failure = error instanceof Error ? error.message : String(error);
+				})
+				.finally(() => {
+					finished = true;
+				});
+
+			while (!finished) {
+				if (signal?.aborted) return;
+				if (latest) {
+					yield { type: "progress" as const, progress: latest };
+					latest = null;
+				}
+				await new Promise((r) => setTimeout(r, 300));
+			}
+
+			if (failure) {
+				yield { type: "error" as const, message: failure };
+				return;
+			}
+			yield { type: "done" as const, version: data.latestVersion };
+		}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;

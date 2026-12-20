@@ -141,7 +141,17 @@ export const userRouter = createTRPCRouter({
 		return await db.query.member.findMany({
 			where: eq(member.organizationId, ctx.session.activeOrganizationId),
 			with: {
-				user: true,
+				user: {
+					columns: {
+						id: true,
+						firstName: true,
+						lastName: true,
+						email: true,
+						image: true,
+						banned: true,
+						twoFactorEnabled: true,
+					},
+				},
 			},
 			orderBy: [asc(member.createdAt)],
 		});
@@ -159,7 +169,15 @@ export const userRouter = createTRPCRouter({
 					eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
 				),
 				with: {
-					user: true,
+					user: {
+						columns: {
+							id: true,
+							firstName: true,
+							lastName: true,
+							email: true,
+							image: true,
+						},
+					},
 				},
 			});
 
@@ -210,6 +228,11 @@ export const userRouter = createTRPCRouter({
 				eq(member.userId, ctx.user.id),
 				eq(member.organizationId, ctx.session?.activeOrganizationId || ""),
 			),
+			columns: {
+				accessedProjects: false,
+				accessedEnvironments: false,
+				accessedServices: false,
+			},
 			with: {
 				user: {
 					columns: {

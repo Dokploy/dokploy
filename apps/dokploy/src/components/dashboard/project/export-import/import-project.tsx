@@ -1,4 +1,4 @@
-import { Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Import, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -181,6 +181,7 @@ export const ImportProject = () => {
 							onClick={handlePreview}
 						>
 							Continue
+							<ChevronRight />
 						</Button>
 					) : (
 						<>
@@ -189,6 +190,7 @@ export const ImportProject = () => {
 								disabled={importMutation.isPending}
 								onClick={() => setPreview(null)}
 							>
+								<ChevronLeft />
 								Back
 							</Button>
 							<Button
@@ -196,6 +198,7 @@ export const ImportProject = () => {
 								disabled={!serverId}
 								onClick={handleImport}
 							>
+								<Import />
 								Import
 							</Button>
 						</>

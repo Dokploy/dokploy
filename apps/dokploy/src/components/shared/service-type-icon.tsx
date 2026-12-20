@@ -1,5 +1,5 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
-import { CircuitBoard, GlobeIcon } from "lucide-react";
+import { Boxes, GlobeIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import {
 	LibsqlIcon,
@@ -23,8 +23,8 @@ export const SERVICE_TYPE_OPTIONS: {
 	{ value: "mongo", label: "MongoDB", icon: MongodbIcon },
 	{ value: "mysql", label: "MySQL", icon: MysqlIcon },
 	{ value: "redis", label: "Redis", icon: RedisIcon },
-	{ value: "compose", label: "Compose", icon: CircuitBoard },
-	{ value: "libsql", label: "Libsql", icon: LibsqlIcon },
+	{ value: "compose", label: "Compose", icon: Boxes },
+	{ value: "libsql", label: "libSQL", icon: LibsqlIcon },
 ];
 
 interface Props {

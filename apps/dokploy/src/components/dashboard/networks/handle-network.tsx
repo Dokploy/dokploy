@@ -1,16 +1,20 @@
 "use client";
 
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Network, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "~/components/ui/button";
 import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
+import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -19,7 +23,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -102,23 +105,22 @@ const toggleOptions = [
 	{
 		name: "internal",
 		label: "Internal",
-		description: "Containers on this network cannot reach external networks.",
+		description: "No outbound access.",
 	},
 	{
 		name: "attachable",
 		label: "Attachable",
-		description:
-			"Allow standalone containers to attach (overlay networks only).",
+		description: "Containers can join (overlay).",
 	},
 	{
 		name: "enableIPv4",
-		label: "Enable IPv4",
-		description: "Enable IPv4 addressing on the network.",
+		label: "IPv4",
+		description: "",
 	},
 	{
 		name: "enableIPv6",
-		label: "Enable IPv6",
-		description: "Enable IPv6 addressing on the network.",
+		label: "IPv6",
+		description: "",
 	},
 ] as const;
 
@@ -175,8 +177,8 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 	};
 
 	const trigger = children ?? (
-		<Button>
-			<Plus className=" size-4" />
+		<Button size="xs">
+			<Plus className="size-3.5" />
 			Add network
 		</Button>
 	);
@@ -184,21 +186,17 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>{trigger}</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<Network className="size-5 text-muted-foreground" />
-						Add network
-					</DialogTitle>
-					<DialogDescription>
-						Create a new Docker network for your organization. Networks are
-						immutable: to change one, delete it and create it again.
-					</DialogDescription>
+					<DialogTitle>Add network</DialogTitle>
 				</DialogHeader>
+				<p className="-mt-2 text-xs text-muted-foreground">
+					Networks can't be edited after creation.
+				</p>
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="flex w-full flex-col gap-6"
+						className="flex w-full flex-col gap-5"
 					>
 						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<FormField
@@ -234,49 +232,26 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 												))}
 											</SelectContent>
 										</Select>
-										<FormDescription className="text-muted-foreground">
-											bridge for single-server containers; overlay for Swarm
-											services.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="mtu"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>MTU (optional)</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="1500"
-												inputMode="numeric"
-												{...field}
-											/>
-										</FormControl>
-										<FormDescription className="text-muted-foreground">
-											Maximum transmission unit. Leave empty to use Docker's
-											default.
-										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
 						</div>
-						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div className="grid grid-cols-1 divide-border rounded-lg border border-border sm:grid-cols-2 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:sm:border-l">
 							{toggleOptions.map((option) => (
 								<FormField
 									key={option.name}
 									control={form.control}
 									name={option.name}
 									render={({ field }) => (
-										<FormItem className="flex flex-row items-start justify-between gap-3 space-y-0 rounded-lg border p-4">
-											<div className="space-y-1 pr-1">
+										<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0 border-border px-4 py-3">
+											<div className="min-w-0">
 												<FormLabel>{option.label}</FormLabel>
-												<FormDescription className="text-muted-foreground">
-													{option.description}
-												</FormDescription>
+												{option.description && (
+													<p className="text-xs text-muted-foreground">
+														{option.description}
+													</p>
+												)}
 											</div>
 											<FormControl>
 												<Switch
@@ -289,111 +264,127 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								/>
 							))}
 						</div>
-						<div className="space-y-4 rounded-lg border p-4">
-							<div className="space-y-1">
-								<FormLabel>IPAM</FormLabel>
-								<p className="text-sm text-muted-foreground">
-									IP address management settings for this network.
-								</p>
-							</div>
-							<FormField
-								control={form.control}
-								name="ipamDriver"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel className="text-muted-foreground">
-											Driver (optional)
-										</FormLabel>
-										<FormControl>
-											<Input {...field} placeholder="default" />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<div className="space-y-2">
-								<FormLabel className="text-muted-foreground">
-									Config (subnet / gateway / IP range)
-								</FormLabel>
-								{ipamConfigFieldArray.fields.map((field, index) => (
-									<div key={field.id} className="flex flex-wrap gap-2">
-										<FormField
-											control={form.control}
-											name={`ipamConfig.${index}.subnet`}
-											render={({ field: f }) => (
-												<FormItem className="min-w-[140px] flex-1">
-													<FormControl>
-														<Input
-															{...f}
-															placeholder="Subnet (e.g. 172.20.0.0/16)"
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name={`ipamConfig.${index}.ipRange`}
-											render={({ field: f }) => (
-												<FormItem className="min-w-[120px] flex-1">
-													<FormControl>
-														<Input {...f} placeholder="IP range" />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name={`ipamConfig.${index}.gateway`}
-											render={({ field: f }) => (
-												<FormItem className="min-w-[120px] flex-1">
-													<FormControl>
-														<Input {...f} placeholder="Gateway" />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<Button
-											type="button"
-											variant="outline"
-											size="icon"
-											aria-label="Remove IPAM config"
-											onClick={() => ipamConfigFieldArray.remove(index)}
-										>
-											<Trash2 className="size-4" />
-										</Button>
-									</div>
-								))}
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									onClick={() =>
-										ipamConfigFieldArray.append({
-											subnet: "",
-											ipRange: "",
-											gateway: "",
-										})
-									}
-								>
-									<Plus className="size-4" />
-									Add IPAM config
-								</Button>
-							</div>
-						</div>
+						<Collapsible className="rounded-lg border border-border">
+							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+								Advanced
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
+									MTU, IPAM, subnets
+								</span>
+							</CollapsibleTrigger>
+							<CollapsibleContent className="space-y-4 border-t border-border px-4 py-4">
+								<div className="grid gap-4 sm:grid-cols-2">
+									<FormField
+										control={form.control}
+										name="mtu"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>MTU</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="Docker default"
+														inputMode="numeric"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="ipamDriver"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>IPAM driver</FormLabel>
+												<FormControl>
+													<Input {...field} placeholder="default" />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<div className="space-y-2">
+									<FormLabel>Subnets</FormLabel>
+									{ipamConfigFieldArray.fields.map((field, index) => (
+										<div key={field.id} className="flex flex-wrap gap-2">
+											<FormField
+												control={form.control}
+												name={`ipamConfig.${index}.subnet`}
+												render={({ field: f }) => (
+													<FormItem className="min-w-[140px] flex-1">
+														<FormControl>
+															<Input {...f} placeholder="172.20.0.0/16" />
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<FormField
+												control={form.control}
+												name={`ipamConfig.${index}.ipRange`}
+												render={({ field: f }) => (
+													<FormItem className="min-w-[120px] flex-1">
+														<FormControl>
+															<Input {...f} placeholder="IP range" />
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<FormField
+												control={form.control}
+												name={`ipamConfig.${index}.gateway`}
+												render={({ field: f }) => (
+													<FormItem className="min-w-[120px] flex-1">
+														<FormControl>
+															<Input {...f} placeholder="Gateway" />
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<Button
+												type="button"
+												variant="outline"
+												size="icon"
+												aria-label="Remove IPAM config"
+												onClick={() => ipamConfigFieldArray.remove(index)}
+											>
+												<Trash2 className="size-4" />
+											</Button>
+										</div>
+									))}
+									<Button
+										type="button"
+										variant="ghost"
+										size="xs"
+										onClick={() =>
+											ipamConfigFieldArray.append({
+												subnet: "",
+												ipRange: "",
+												gateway: "",
+											})
+										}
+									>
+										<Plus className="size-3.5" />
+										Add subnet
+									</Button>
+								</div>
+							</CollapsibleContent>
+						</Collapsible>
 						<DialogFooter>
 							<Button
 								type="button"
-								variant="outline"
+								variant="secondary"
 								onClick={() => setIsOpen(false)}
 							>
 								Cancel
 							</Button>
 							<Button type="submit" isLoading={isPending}>
-								Create network
+								<Plus />
+								Create
 							</Button>
 						</DialogFooter>
 					</form>

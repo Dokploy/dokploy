@@ -102,11 +102,7 @@ export default async function handler(
 				: {}),
 		});
 
-		return redirect(
-			res,
-			307,
-			"/dashboard/settings/git-providers?connected=true",
-		);
+		return redirect(res, 307, "/settings/git-providers?connected=true");
 	} catch (updateError) {
 		console.error("Failed to update Gitea provider:", updateError);
 		return redirectWithError(res, "Failed to store access token");

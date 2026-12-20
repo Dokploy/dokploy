@@ -11,13 +11,22 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowUpDown, Eye, Layers, Loader2, Trash2 } from "lucide-react";
+import {
+	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
+	Eye,
+	Layers,
+	Loader2,
+	Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { AppRouter } from "@/server/api/root";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -28,15 +37,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -72,6 +73,15 @@ const SIZE_UNITS: Record<string, number> = {
 	tb: 1e12,
 };
 
+const formatTotalSize = (images: { Size: string }[]) => {
+	const bytes = images.reduce(
+		(sum, image) => sum + Math.max(0, parseSize(image.Size)),
+		0,
+	);
+	if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+	return `${(bytes / 1e6).toFixed(0)} MB`;
+};
+
 const parseSize = (size?: string) => {
 	if (!size) return -1;
 	const match = /^([\d.]+)\s*([a-zA-Z]+)$/.exec(size.trim());
@@ -99,11 +109,12 @@ const SortableHeader = ({
 }) => (
 	<Button
 		variant="ghost"
-		className="-ml-3 h-8"
+		size="sm"
+		className="-ml-2 h-7 px-2 text-xs font-normal text-muted-foreground"
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
-		<ArrowUpDown className="ml-2 size-4" />
+		<ArrowUpDown className="size-3" />
 	</Button>
 );
 
@@ -123,8 +134,13 @@ const ShowImageConfig = ({
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon-sm" aria-label="View image config">
-					<Eye className="size-4" />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="View image config"
+				>
+					<Eye className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="w-full md:w-[70vw] min-w-[70vw]">
@@ -231,21 +247,17 @@ export const ShowImages = ({ serverId }: Props) => {
 			{
 				accessorKey: "Repository",
 				header: ({ column }) => (
-					<SortableHeader column={column} title="Repository" />
+					<SortableHeader column={column} title="Image" />
 				),
 				cell: ({ row }) => (
 					<div
-						className="max-w-[280px] truncate font-medium"
-						title={row.original.Repository}
+						className="max-w-[360px] truncate"
+						title={`${row.original.Repository}:${row.original.Tag}`}
 					>
 						{row.original.Repository}
+						<span className="text-muted-foreground">:{row.original.Tag}</span>
 					</div>
 				),
-			},
-			{
-				accessorKey: "Tag",
-				header: ({ column }) => <SortableHeader column={column} title="Tag" />,
-				cell: ({ row }) => <Badge variant="outline">{row.original.Tag}</Badge>,
 			},
 			{
 				accessorKey: "ID",
@@ -263,7 +275,9 @@ export const ShowImages = ({ serverId }: Props) => {
 				accessorFn: (image) => parseSize(image.Size),
 				header: ({ column }) => <SortableHeader column={column} title="Size" />,
 				cell: ({ row }) => (
-					<span className="text-muted-foreground">{row.original.Size}</span>
+					<span className="text-xs text-muted-foreground">
+						{row.original.Size}
+					</span>
 				),
 			},
 			{
@@ -273,7 +287,7 @@ export const ShowImages = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Created" />
 				),
 				cell: ({ row }) => (
-					<span className="text-muted-foreground whitespace-nowrap">
+					<span className="text-xs whitespace-nowrap text-muted-foreground">
 						{row.original.CreatedSince}
 					</span>
 				),
@@ -281,17 +295,23 @@ export const ShowImages = ({ serverId }: Props) => {
 			{
 				id: "actions",
 				enableSorting: false,
-				header: () => <div className="text-right">Actions</div>,
+				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-3">
+					<div className="flex items-center justify-end gap-0.5">
 						<ShowImageConfig imageRef={row.original.ID} serverId={serverId} />
 						<DialogAction
+							type="destructive"
 							title="Delete image"
 							description={`The image "${getReference(row.original)}" will be removed from Docker. This action cannot be undone.`}
 							onClick={() => handleDelete(row.original)}
 						>
-							<Button variant="ghost" size="icon-sm" aria-label="Delete image">
-								<Trash2 className="size-4 text-destructive" />
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Delete image"
+							>
+								<Trash2 className="size-3.5" />
 							</Button>
 						</DialogAction>
 					</div>
@@ -317,124 +337,104 @@ export const ShowImages = ({ serverId }: Props) => {
 	});
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Layers className="size-6 text-muted-foreground self-center" />
-							Images
-						</CardTitle>
-						<CardDescription>
-							Manage the Docker images of the selected server.
-						</CardDescription>
-					</CardHeader>
-
-					<CardContent className="space-y-4 py-8 border-t px-3 sm:px-6">
-						{isLoading ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[45vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
-						) : !images?.length ? (
-							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
-								<div className="rounded-full bg-muted p-4">
-									<Layers className="size-10 text-muted-foreground" />
-								</div>
-								<div className="space-y-1 text-center">
-									<p className="text-sm font-medium">No images found</p>
-									<p className="max-w-sm text-sm text-muted-foreground">
-										Docker images pulled or built on this server will appear
-										here.
-									</p>
-								</div>
-							</div>
-						) : (
-							<>
-								<div className="flex flex-wrap items-center gap-2">
-									<Input
-										placeholder="Search by repository, tag or id..."
-										value={globalFilter}
-										onChange={(e) => setGlobalFilter(e.target.value)}
-										className="max-w-xs"
-									/>
-								</div>
-								<div className="rounded-md border overflow-x-auto">
-									<Table>
-										<TableHeader>
-											{table.getHeaderGroups().map((headerGroup) => (
-												<TableRow key={headerGroup.id}>
-													{headerGroup.headers.map((header) => (
-														<TableHead key={header.id}>
-															{header.isPlaceholder
-																? null
-																: flexRender(
-																		header.column.columnDef.header,
-																		header.getContext(),
-																	)}
-														</TableHead>
-													))}
-												</TableRow>
+		<div className="flex w-full flex-col gap-3">
+			{isLoading ? (
+				<ListLoader />
+			) : !images?.length ? (
+				<EmptyState
+					icon={Layers}
+					title="No images"
+					description="Images pulled or built on this server show up here."
+				/>
+			) : (
+				<>
+					<div className="flex flex-wrap items-center gap-3">
+						<div className="w-full max-w-xs">
+							<Input
+								placeholder="Search by name, tag or id"
+								value={globalFilter}
+								onChange={(e) => setGlobalFilter(e.target.value)}
+							/>
+						</div>
+						<span className="ml-auto text-xs text-muted-foreground">
+							{images.length} images · {formatTotalSize(images)}
+						</span>
+					</div>
+					<div className="rounded-md border overflow-x-auto">
+						<Table>
+							<TableHeader>
+								{table.getHeaderGroups().map((headerGroup) => (
+									<TableRow key={headerGroup.id}>
+										{headerGroup.headers.map((header) => (
+											<TableHead key={header.id}>
+												{header.isPlaceholder
+													? null
+													: flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+											</TableHead>
+										))}
+									</TableRow>
+								))}
+							</TableHeader>
+							<TableBody>
+								{table.getRowModel().rows?.length ? (
+									table.getRowModel().rows.map((row) => (
+										<TableRow key={row.id}>
+											{row.getVisibleCells().map((cell) => (
+												<TableCell key={cell.id}>
+													{flexRender(
+														cell.column.columnDef.cell,
+														cell.getContext(),
+													)}
+												</TableCell>
 											))}
-										</TableHeader>
-										<TableBody>
-											{table.getRowModel().rows?.length ? (
-												table.getRowModel().rows.map((row) => (
-													<TableRow key={row.id}>
-														{row.getVisibleCells().map((cell) => (
-															<TableCell key={cell.id}>
-																{flexRender(
-																	cell.column.columnDef.cell,
-																	cell.getContext(),
-																)}
-															</TableCell>
-														))}
-													</TableRow>
-												))
-											) : (
-												<TableRow>
-													<TableCell
-														colSpan={columns.length}
-														className="h-24 text-center text-muted-foreground"
-													>
-														No images match your filters.
-													</TableCell>
-												</TableRow>
-											)}
-										</TableBody>
-									</Table>
-								</div>
-								{table.getPageCount() > 1 && (
-									<div className="flex items-center justify-end gap-4">
-										<span className="text-sm text-muted-foreground">
-											Page {table.getState().pagination.pageIndex + 1} of{" "}
-											{table.getPageCount()}
-										</span>
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => table.previousPage()}
-												disabled={!table.getCanPreviousPage()}
-											>
-												Previous
-											</Button>
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => table.nextPage()}
-												disabled={!table.getCanNextPage()}
-											>
-												Next
-											</Button>
-										</div>
-									</div>
+										</TableRow>
+									))
+								) : (
+									<TableRow>
+										<TableCell
+											colSpan={columns.length}
+											className="h-24 text-center text-muted-foreground"
+										>
+											No images match your filters.
+										</TableCell>
+									</TableRow>
 								)}
-							</>
-						)}
-					</CardContent>
-				</div>
-			</Card>
+							</TableBody>
+						</Table>
+					</div>
+					{table.getPageCount() > 1 && (
+						<div className="flex items-center justify-end gap-4">
+							<span className="text-xs text-muted-foreground">
+								Page {table.getState().pagination.pageIndex + 1} of{" "}
+								{table.getPageCount()}
+							</span>
+							<div className="flex gap-2">
+								<Button
+									variant="outline"
+									size="xs"
+									onClick={() => table.previousPage()}
+									disabled={!table.getCanPreviousPage()}
+								>
+									<ChevronLeft />
+									Previous
+								</Button>
+								<Button
+									variant="outline"
+									size="xs"
+									onClick={() => table.nextPage()}
+									disabled={!table.getCanNextPage()}
+								>
+									Next
+									<ChevronRight />
+								</Button>
+							</div>
+						</div>
+					)}
+				</>
+			)}
 			<AlertDialog
 				open={!!forcePrompt}
 				onOpenChange={(open) => !open && setForcePrompt(null)}

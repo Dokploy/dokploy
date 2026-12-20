@@ -60,7 +60,10 @@ export const useEnvCompletionSource = ({
 	projectId,
 	environmentId,
 }: Options = {}) => {
-	const { data: allProviders } = api.vaultProvider.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: allProviders } = api.vaultProvider.all.useQuery(undefined, {
+		enabled: !!permissions?.vaultProvider.read,
+	});
 	const utils = api.useUtils();
 	const providers = projectId
 		? allProviders?.filter((provider) =>

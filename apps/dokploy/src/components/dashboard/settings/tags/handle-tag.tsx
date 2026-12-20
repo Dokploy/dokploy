@@ -1,16 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Palette, PenBoxIcon, PlusIcon } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { TagBadge } from "~/components/shared/tag-badge";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -19,7 +18,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -53,10 +51,6 @@ type Tag = z.infer<typeof TagSchema>;
 
 interface HandleTagProps {
 	tagId?: string;
-	/**
-	 * Called with the new tag's id after it is created, so callers embedding
-	 * this dialog (e.g. the tag selector) can select the tag right away.
-	 */
 	onCreated?: (tagId: string) => void;
 }
 
@@ -111,7 +105,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 				if (!tagId && result?.tagId) {
 					onCreated?.(result.tagId);
 				}
-				toast.success(tagId ? "Tag Updated" : "Tag Created");
+				toast.success(tagId ? "Tag updated" : "Tag created");
 				setIsOpen(false);
 				form.reset();
 			})
@@ -126,26 +120,25 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				{tagId ? (
-					<Button variant="ghost" size="icon" className="h-8 w-8">
-						<PenBoxIcon className="h-4 w-4" />
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
+					>
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>
-						<PlusIcon className="h-4 w-4" />
-						Create Tag
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add tag
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>{tagId ? "Update" : "Create"} Tag</DialogTitle>
-					<DialogDescription>
-						{tagId
-							? "Update the tag name and color"
-							: "Create a new tag to organize your projects"}
-					</DialogDescription>
+					<DialogTitle>{tagId ? "Edit tag" : "Add tag"}</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 				<Form {...form}>
 					{/*
 					 * This dialog can be rendered inside another form (e.g. the tag
@@ -161,54 +154,46 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 						}}
 						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="e.g., Production, Client, Internal"
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="color"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Color (Optional)</FormLabel>
-									<FormControl>
-										<div className="flex items-center gap-3">
-											<FormLabel
-												className="relative flex items-center justify-center w-12 h-12 rounded-md border-2 cursor-pointer hover:opacity-80 transition-opacity"
-												style={{
-													backgroundColor: field.value || "#3b82f6",
-												}}
-												onClick={() => colorInputRef.current?.click()}
-											>
-												<div className="flex items-center justify-center">
-													{!field.value && (
-														<Palette className="h-5 w-5 text-white" />
-													)}
-												</div>
+						<div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Name</FormLabel>
+										<FormControl>
+											<Input placeholder="Production" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="color"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Color</FormLabel>
+										<FormControl>
+											<div className="relative">
+												<button
+													type="button"
+													aria-label="Pick color"
+													className="absolute top-1/2 left-2 z-10 size-5 -translate-y-1/2 rounded border border-border"
+													style={{ backgroundColor: field.value || "#3b82f6" }}
+													onClick={() => colorInputRef.current?.click()}
+												/>
 												<input
 													ref={colorInputRef}
 													type="color"
-													className="absolute opacity-0 pointer-events-none w-12 h-12 top-0 left-0"
+													tabIndex={-1}
+													className="pointer-events-none absolute top-full left-0 size-0 opacity-0"
 													value={field.value || "#3b82f6"}
 													onChange={field.onChange}
 												/>
-											</FormLabel>
-											<div className="flex-1">
 												<Input
 													placeholder="#3b82f6"
+													className="pl-9 font-mono"
 													{...field}
 													value={field.value || ""}
 													onChange={(e) => {
@@ -218,36 +203,44 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 														}
 													}}
 												/>
-												<FormDescription className="mt-1">
-													Choose a color to easily identify this tag
-												</FormDescription>
 											</div>
-										</div>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						{colorValue && (
-							<div className="flex items-center gap-2">
-								<span className="text-sm text-muted-foreground">Preview:</span>
-								<TagBadge
-									name={form.watch("name") || "Tag Name"}
-									color={colorValue}
-								/>
-							</div>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+						<div className="flex items-center gap-2 text-xs text-muted-foreground">
+							Preview
+							<TagBadge
+								name={form.watch("name") || "Tag name"}
+								color={colorValue || "#3b82f6"}
+							/>
+						</div>
+						{isError && (
+							<p className="app-error">
+								{error?.message}
+								<BillingLink message={error?.message} />
+							</p>
 						)}
 					</form>
 				</Form>
 
 				<DialogFooter>
 					<Button
+						variant="secondary"
+						type="button"
+						onClick={() => setIsOpen(false)}
+					>
+						Cancel
+					</Button>
+					<Button
 						isLoading={form.formState.isSubmitting}
 						form="hook-form-tag"
 						type="submit"
 					>
-						{tagId ? "Update" : "Create"}
+						{!tagId && <Plus />}
+						{tagId ? "Save" : "Add tag"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

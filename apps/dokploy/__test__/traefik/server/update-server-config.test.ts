@@ -30,6 +30,7 @@ const baseSettings: WebServerSettings = {
 	enableDockerCleanup: false,
 	telemetryProviderIds: [],
 	vectorAgentOrganizationId: null,
+	s3EnvAuthOrganizationId: null,
 	instanceOwnerId: null,
 	pendingOwnerId: null,
 	pendingOwnerExpiresAt: null,

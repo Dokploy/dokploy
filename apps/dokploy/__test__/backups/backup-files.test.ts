@@ -2,6 +2,7 @@ import { ExecError } from "@dokploy/server/utils/process/execAsync";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+	getWebServerSettings: vi.fn(),
 	findBackupById: vi.fn(),
 	findDestinationById: vi.fn(),
 	findServerById: vi.fn(),
@@ -11,6 +12,9 @@ const mocks = vi.hoisted(() => ({
 	execAsyncRemote: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/web-server-settings", () => ({
+	getWebServerSettings: mocks.getWebServerSettings,
+}));
 vi.mock("@dokploy/server/services/backup", () => ({
 	findBackupById: mocks.findBackupById,
 }));
@@ -68,6 +72,9 @@ const loadModule = async (isCloud: boolean) => {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+	mocks.getWebServerSettings.mockResolvedValue({
+		s3EnvAuthOrganizationId: null,
+	});
 	mocks.findBackupById.mockResolvedValue(baseBackup);
 	mocks.findDestinationById.mockResolvedValue(destination);
 	mocks.findServerById.mockResolvedValue({
@@ -225,6 +232,66 @@ describe("listBackupFilesByBackupId", () => {
 			[],
 		);
 	});
+
+	it("rejects keyless destinations when backup has no serverId", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(false);
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			listBackupFilesByBackupId(ctx, "backup-1"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message: expect.stringContaining("must be enabled by the instance owner"),
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
+
+	it("allows keyless destinations on remote servers on self-hosted", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(false);
+		mocks.findBackupById.mockResolvedValue({
+			...baseBackup,
+			postgres: { appName: "pg-app", serverId: "server-1" },
+		});
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		mocks.execAsyncRemote.mockResolvedValue({ stdout: "[]", stderr: "" });
+		await expect(listBackupFilesByBackupId(ctx, "backup-1")).resolves.toEqual(
+			[],
+		);
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		const [serverId, command] = mocks.execAsyncRemote.mock.calls[0] ?? [];
+		expect(serverId).toBe("server-1");
+		expect(command).toContain("--s3-env-auth=true");
+	});
+
+	it("rejects keyless destinations on Cloud even with a serverId", async () => {
+		const { listBackupFilesByBackupId } = await loadModule(true);
+		mocks.findBackupById.mockResolvedValue({
+			...baseBackup,
+			postgres: { appName: "pg-app", serverId: "server-1" },
+		});
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			listBackupFilesByBackupId(ctx, "backup-1"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message:
+				"IAM role / environment authentication is not supported on Dokploy Cloud",
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
+	});
 });
 
 describe("getBackupDownloadUrl", () => {
@@ -309,5 +376,22 @@ describe("getBackupDownloadUrl", () => {
 			"SUPERSECRET",
 		);
 		consoleError.mockRestore();
+	});
+
+	it("rejects keyless destinations when backup has no serverId", async () => {
+		const { getBackupDownloadUrl } = await loadModule(false);
+		mocks.findDestinationById.mockResolvedValue({
+			...destination,
+			accessKey: "",
+			secretAccessKey: "",
+		});
+		await expect(
+			getBackupDownloadUrl(ctx, "backup-1", "x.sql.gz"),
+		).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+			message: expect.stringContaining("must be enabled by the instance owner"),
+		});
+		expect(mocks.execAsync).not.toHaveBeenCalled();
+		expect(mocks.execAsyncRemote).not.toHaveBeenCalled();
 	});
 });

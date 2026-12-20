@@ -9,48 +9,39 @@ import type { FlagComponent } from "country-flag-icons/react/3x2";
 import { AU, CA, DE, GB, IN, NL, SG, US } from "country-flag-icons/react/3x2";
 import { addDays, format, formatDistanceToNow } from "date-fns";
 import {
-	AlertCircle,
-	ArrowUpDown,
-	CheckCircle2,
 	ChevronRight,
 	CircleArrowUp,
 	Copy,
-	Cpu,
 	CreditCard,
 	FileText,
-	HardDrive,
-	Info,
 	Loader2,
 	Lock,
-	MemoryStick,
 	Play,
 	Plus,
 	Power,
-	RefreshCw,
 	RotateCw,
 	Server,
 	Shield,
-	SquareTerminal,
 	Trash2,
-	XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { LOCAL_SERVER } from "~/components/dashboard/infrastructure/sections";
 import {
 	ServerServicesList,
 	useServerServices,
 } from "~/components/dashboard/settings/servers/server-services-list";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
+import {
+	EmptyState,
+	ListLoader,
+	ListToolbar,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -102,47 +93,15 @@ const navigationItems = [
 
 const STATUS_MAP: Record<
 	string,
-	{
-		label: string;
-		icon: React.ReactNode;
-		variant: "default" | "secondary" | "destructive" | "outline";
-	}
+	{ label: string; tone: "muted" | "success" | "warning" | "error" }
 > = {
-	provisioning: {
-		label: "Provisioning",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	configuring: {
-		label: "Installing Dokploy",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	ready: {
-		label: "Ready",
-		icon: <CheckCircle2 className="size-3" />,
-		variant: "default",
-	},
-	upgrading: {
-		label: "Upgrading",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
-	error: {
-		label: "Error",
-		icon: <XCircle className="size-3" />,
-		variant: "destructive",
-	},
-	suspended: {
-		label: "Payment failed",
-		icon: <AlertCircle className="size-3" />,
-		variant: "destructive",
-	},
-	terminating: {
-		label: "Terminating",
-		icon: <Loader2 className="size-3 animate-spin" />,
-		variant: "secondary",
-	},
+	provisioning: { label: "Provisioning", tone: "warning" },
+	configuring: { label: "Installing Dokploy", tone: "warning" },
+	ready: { label: "Ready", tone: "success" },
+	upgrading: { label: "Upgrading", tone: "warning" },
+	error: { label: "Failed", tone: "error" },
+	suspended: { label: "Payment failed", tone: "error" },
+	terminating: { label: "Terminating", tone: "muted" },
 };
 
 const REGION_FLAGS: Record<string, FlagComponent> = {
@@ -174,48 +133,6 @@ export function RegionLabel({
 	);
 }
 
-function PlanSpecs({
-	cpus,
-	memoryGb,
-	storageGb,
-	transferTb,
-}: {
-	cpus: number;
-	memoryGb: number;
-	storageGb: number;
-	transferTb: number;
-}) {
-	const specs = [
-		{ icon: Cpu, label: `${cpus} vCPU` },
-		{ icon: MemoryStick, label: `${memoryGb} GB RAM` },
-		{ icon: HardDrive, label: `${storageGb} GB NVMe` },
-	];
-	return (
-		<ul className="space-y-1 text-xs text-muted-foreground">
-			{specs.map(({ icon: Icon, label }) => (
-				<li key={label} className="flex items-center gap-1.5">
-					<Icon className="size-3.5 shrink-0" />
-					{label}
-				</li>
-			))}
-			<li className="flex items-center gap-1.5">
-				<ArrowUpDown className="size-3.5 shrink-0" />
-				{transferTb} TB transfer
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Info className="size-3.5 shrink-0" />
-					</TooltipTrigger>
-					<TooltipContent className="max-w-60">
-						{transferTb} TB of outbound transfer are included each month.
-						Transfer above that is billed at {EXTRA_BANDWIDTH_PRICE} per GB on
-						your next invoice.
-					</TooltipContent>
-				</Tooltip>
-			</li>
-		</ul>
-	);
-}
-
 const UNPAID_GRACE_DAYS = 2;
 export const EXTRA_BANDWIDTH_PRICE = "$0.03";
 
@@ -224,6 +141,55 @@ function formatPrice(priceCents: number) {
 }
 
 const CONTINENT_ORDER = ["Europe", "Americas", "Asia-Pacific"];
+
+function PlanOptions({
+	plans,
+	value,
+	onChange,
+}: {
+	plans: Plan[];
+	value: string;
+	onChange: (id: string) => void;
+}) {
+	return (
+		<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+			{plans.map((p) => (
+				<button
+					key={p.id}
+					type="button"
+					onClick={() => onChange(p.id)}
+					className={cn(
+						"flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
+						value === p.id ? "bg-foreground/[0.06]" : "hover:bg-muted",
+					)}
+				>
+					<span
+						className={cn(
+							"flex size-4 shrink-0 items-center justify-center rounded-full border",
+							value === p.id
+								? "border-foreground"
+								: "border-muted-foreground/30",
+						)}
+					>
+						{value === p.id && (
+							<span className="size-2 rounded-full bg-foreground" />
+						)}
+					</span>
+					<span className="flex min-w-0 flex-1 flex-col">
+						<span className="text-sm font-medium">{p.name}</span>
+						<span className="truncate text-xs text-muted-foreground">
+							{p.cpus} vCPU · {p.memoryGb} GB RAM · {p.storageGb} GB NVMe ·{" "}
+							{p.transferTb} TB transfer
+						</span>
+					</span>
+					<span className="shrink-0 text-sm tabular-nums">
+						{formatPrice(p.priceCents)}
+					</span>
+				</button>
+			))}
+		</div>
+	);
+}
 
 function OrderServerDialog() {
 	const [open, setOpen] = useState(false);
@@ -265,17 +231,16 @@ function OrderServerDialog() {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="sm">
-					<Plus className="size-4 mr-2" />
-					New Cloud Server
+				<Button size="xs">
+					<Plus className="size-3.5" />
+					New cloud server
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
 				<DialogHeader>
-					<DialogTitle>New Cloud Server</DialogTitle>
+					<DialogTitle>New cloud server</DialogTitle>
 					<DialogDescription>
-						We'll provision and configure a server for you automatically. Ready
-						in ~5 minutes.
+						We set it up for you. Ready in about 5 minutes.
 					</DialogDescription>
 				</DialogHeader>
 
@@ -290,42 +255,20 @@ function OrderServerDialog() {
 							{/* Plan cards */}
 							<div className="space-y-2">
 								<Label>Plan</Label>
-								<div className="grid grid-cols-2 gap-2">
-									{plans?.map((p) => (
-										<button
-											key={p.id}
-											type="button"
-											onClick={() => {
-												setSelectedPlan(p.id);
-												const zone = zones?.find((z) => z.id === selectedZone);
-												if (zone && !zone.plans.includes(p.id)) {
-													setSelectedZone("");
-												}
-											}}
-											className={cn(
-												"flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
-												selectedPlan === p.id
-													? "border-primary bg-primary/5"
-													: "border-border hover:border-muted-foreground",
-											)}
-										>
-											<div className="flex items-center justify-between">
-												<p className="font-semibold text-sm">{p.name}</p>
-												<p className="text-sm font-medium text-primary">
-													{formatPrice(p.priceCents)}
-												</p>
-											</div>
-											<PlanSpecs
-												cpus={p.cpus}
-												memoryGb={p.memoryGb}
-												storageGb={p.storageGb}
-												transferTb={p.transferTb}
-											/>
-										</button>
-									))}
-								</div>
+								<PlanOptions
+									plans={plans ?? []}
+									value={selectedPlan}
+									onChange={(id) => {
+										setSelectedPlan(id);
+										const zone = zones?.find((z) => z.id === selectedZone);
+										if (zone && !zone.plans.includes(id)) {
+											setSelectedZone("");
+										}
+									}}
+								/>
 								<p className="text-xs text-muted-foreground">
-									None of these fit your workload? <ContactLink />
+									Transfer above the included amount is {EXTRA_BANDWIDTH_PRICE}
+									/GB. Need something else? <ContactLink />
 								</p>
 							</div>
 
@@ -363,44 +306,6 @@ function OrderServerDialog() {
 								</Select>
 							</div>
 
-							{plan && selectedZone && (
-								<div className="rounded-lg bg-muted p-3 text-sm space-y-1">
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Plan</span>
-										<span className="font-medium">{plan.name}</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">CPU</span>
-										<span className="font-medium">{plan.cpus} vCPU</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">RAM</span>
-										<span className="font-medium">{plan.memoryGb} GB</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Storage</span>
-										<span className="font-medium">
-											{plan.storageGb} GB NVMe
-										</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Price</span>
-										<span className="font-medium">
-											{formatPrice(plan.priceCents)}
-										</span>
-									</div>
-									<div className="flex justify-between">
-										<span className="text-muted-foreground">Zone</span>
-										<span className="font-medium">
-											<RegionLabel
-												countryCode={selectedZoneInfo?.countryCode}
-												name={selectedZoneInfo?.description ?? selectedZone}
-											/>
-										</span>
-									</div>
-								</div>
-							)}
-
 							<Button
 								className="w-full"
 								disabled={!selectedPlan || !selectedZone || purchase.isPending}
@@ -418,7 +323,7 @@ function OrderServerDialog() {
 										Redirecting to checkout...
 									</>
 								) : (
-									"Continue to payment"
+									`Continue to payment${plan ? ` · ${formatPrice(plan.priceCents)}` : ""}`
 								)}
 							</Button>
 						</div>
@@ -477,26 +382,25 @@ function PowerControls({
 
 	if (pending || powerAction.isPending) {
 		return (
-			<Badge
-				variant="secondary"
-				className="flex items-center gap-1 text-xs h-5"
-			>
-				<Loader2 className="size-3 animate-spin" />
-				{pending ? POWER_ACTION_LABELS[pending.action] : "Sending"}...
-			</Badge>
+			<StatusPill>
+				{pending ? POWER_ACTION_LABELS[pending.action] : "Sending"}…
+			</StatusPill>
 		);
 	}
 
 	if (powerState === "off") {
 		return (
 			<>
-				<Badge variant="outline" className="text-xs h-5">
-					Stopped
-				</Badge>
+				<StatusPill>Stopped</StatusPill>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm" onClick={() => run("power_on")}>
-							<Play className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+							onClick={() => run("power_on")}
+						>
+							<Play className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Start server</TooltipContent>
@@ -511,13 +415,17 @@ function PowerControls({
 		<>
 			<Tooltip>
 				<DialogAction
-					title="Restart Server"
+					title="Restart server?"
 					description="The server will reboot. Your applications will be unavailable for a minute or two."
 					onClick={() => run("reboot")}
 				>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<RotateCw className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<RotateCw className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogAction>
@@ -525,14 +433,18 @@ function PowerControls({
 			</Tooltip>
 			<Tooltip>
 				<DialogAction
-					title="Stop Server"
+					title="Stop server?"
 					description="The server will shut down and your applications will be offline until you start it again. Stopped servers are still billed."
 					type="destructive"
 					onClick={() => run("shutdown")}
 				>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<Power className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<Power className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogAction>
@@ -575,9 +487,9 @@ function DetailItem({
 	copyValue?: string;
 }) {
 	return (
-		<div className="flex items-center justify-between gap-4 min-w-0">
+		<div className="flex h-7 items-center justify-between gap-4 min-w-0">
 			<span className="text-muted-foreground shrink-0">{label}</span>
-			<span className="flex items-center gap-1 font-medium min-w-0">
+			<span className="flex items-center gap-1 min-w-0 text-foreground">
 				<span className="truncate">{value}</span>
 				{copyValue && (
 					<Tooltip>
@@ -639,16 +551,20 @@ function FirewallRuleRow({
 	onRemove?: () => void;
 }) {
 	return (
-		<div className="grid grid-cols-[80px_120px_1fr_40px] items-center gap-2 px-3 py-2 text-sm">
-			<span className="font-medium uppercase">{rule.protocol}</span>
-			<span>{rule.protocol === "icmp" ? "—" : rule.ports}</span>
+		<div className="grid h-10 grid-cols-[72px_120px_1fr_32px] items-center gap-2 px-3 text-[13px]">
+			<span className="text-xs font-medium uppercase text-muted-foreground">
+				{rule.protocol}
+			</span>
+			<span className="font-mono text-xs">
+				{rule.protocol === "icmp" ? "—" : rule.ports}
+			</span>
 			<span className="truncate text-muted-foreground">
 				{formatSources(rule.sources)}
 			</span>
 			{locked ? (
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Lock className="size-4 text-muted-foreground justify-self-center" />
+						<Lock className="size-3.5 justify-self-center text-muted-foreground/60" />
 					</TooltipTrigger>
 					<TooltipContent>
 						{isAnywhere(rule.sources)
@@ -659,11 +575,12 @@ function FirewallRuleRow({
 			) : (
 				<Button
 					variant="ghost"
-					size="icon"
-					className="size-8 text-destructive hover:text-destructive"
+					size="icon-sm"
+					className="justify-self-center text-muted-foreground hover:text-destructive"
+					aria-label="Remove rule"
 					onClick={onRemove}
 				>
-					<Trash2 className="size-4" />
+					<Trash2 className="size-3.5" />
 				</Button>
 			)}
 		</div>
@@ -744,8 +661,12 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 			>
 				<DialogTrigger asChild>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<Shield className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<Shield className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
@@ -763,18 +684,17 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 							<Loader2 className="size-5 animate-spin text-muted-foreground" />
 						</div>
 					) : error ? (
-						<p className="text-sm text-destructive">{error.message}</p>
+						<AlertBlock type="error">{error.message}</AlertBlock>
 					) : (
 						<div className="space-y-4">
 							{!data?.enabled && (
-								<p className="flex gap-2 rounded-lg bg-muted p-3 text-sm">
-									<AlertCircle className="size-4 shrink-0 mt-0.5" />
+								<AlertBlock type="warning">
 									No firewall: every port on this server is open. Enable it to
 									only allow the ports below.
-								</p>
+								</AlertBlock>
 							)}
-							<div className="rounded-lg border divide-y">
-								<div className="grid grid-cols-[80px_120px_1fr_40px] gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+							<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+								<div className="app-label grid grid-cols-[72px_120px_1fr_32px] gap-2 px-3 py-2.5">
 									<span>Protocol</span>
 									<span>Ports</span>
 									<span>Sources</span>
@@ -829,23 +749,28 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 										value={sources}
 										onChange={(e) => setSources(e.target.value)}
 									/>
-									<Button variant="outline" onClick={addRule}>
+									<Button
+										variant="outline"
+										size="icon"
+										aria-label="Add rule"
+										onClick={addRule}
+									>
 										<Plus className="size-4" />
 									</Button>
 								</div>
 								<div className="flex flex-wrap gap-1.5">
 									{FIREWALL_PRESETS.map((preset) => (
-										<Badge
+										<button
 											key={preset.label}
-											variant="outline"
-											className="cursor-pointer hover:border-primary"
+											type="button"
+											className="h-6 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 											onClick={() => {
 												setProtocol("tcp");
 												setPorts(preset.port);
 											}}
 										>
 											{preset.label} {preset.port}
-										</Badge>
+										</button>
 									))}
 								</div>
 								<p className="text-xs text-muted-foreground">
@@ -860,15 +785,15 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 						<div>
 							{data?.enabled && (
 								<DialogAction
-									title="Disable Firewall"
+									title="Disable firewall?"
 									description="The firewall will be removed and every port on this server will be open to the internet."
 									type="destructive"
 									onClick={() => disable.mutate({ cloudServerId })}
 								>
 									<Button
 										variant="ghost"
-										className="text-destructive hover:text-destructive"
-										disabled={disable.isPending}
+										className="text-muted-foreground hover:text-destructive"
+										isLoading={disable.isPending}
 									>
 										Disable firewall
 									</Button>
@@ -880,14 +805,12 @@ function FirewallDialog({ cloudServerId }: { cloudServerId: string }) {
 								Close
 							</Button>
 							<Button
-								disabled={!canSave || update.isPending}
+								isLoading={update.isPending}
+								disabled={!canSave}
 								onClick={() => {
 									if (rules) update.mutate({ cloudServerId, rules });
 								}}
 							>
-								{update.isPending && (
-									<Loader2 className="size-4 mr-2 animate-spin" />
-								)}
 								{data?.enabled ? "Save changes" : "Enable firewall"}
 							</Button>
 						</div>
@@ -936,14 +859,18 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 			>
 				<DialogTrigger asChild>
 					<TooltipTrigger asChild>
-						<Button variant="ghost" size="sm">
-							<CircleArrowUp className="size-4" />
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+						>
+							<CircleArrowUp className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
 				<DialogContent className="max-w-lg">
 					<DialogHeader>
-						<DialogTitle>Upgrade Server</DialogTitle>
+						<DialogTitle>Upgrade server</DialogTitle>
 						<DialogDescription>
 							Move this server to a bigger plan. Your IP address, apps and data
 							stay the same.
@@ -961,40 +888,17 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 						</p>
 					) : (
 						<div className="space-y-4">
-							<div className="grid grid-cols-2 gap-2">
-								{options.map((p) => (
-									<button
-										key={p.id}
-										type="button"
-										onClick={() => setSelectedPlan(p.id)}
-										className={cn(
-											"flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors",
-											selectedPlan === p.id
-												? "border-primary bg-primary/5"
-												: "border-border hover:border-muted-foreground",
-										)}
-									>
-										<div className="flex items-center justify-between">
-											<p className="font-semibold text-sm">{p.name}</p>
-											<p className="text-sm font-medium text-primary">
-												{formatPrice(p.priceCents)}
-											</p>
-										</div>
-										<PlanSpecs
-											cpus={p.cpus}
-											memoryGb={p.memoryGb}
-											storageGb={p.storageGb}
-											transferTb={p.transferTb}
-										/>
-									</button>
-								))}
-							</div>
+							<PlanOptions
+								plans={options}
+								value={selectedPlan}
+								onChange={setSelectedPlan}
+							/>
 							<p className="text-xs text-muted-foreground">
 								None of these fit your workload? <ContactLink />
 							</p>
 
 							{selectedPlan && (
-								<div className="rounded-lg bg-muted p-3 text-sm space-y-1">
+								<div className="space-y-1 rounded-lg border border-border px-3 py-2.5 text-[13px]">
 									{isLoadingPreview || !preview ? (
 										<div className="flex items-center gap-2 text-muted-foreground">
 											<Loader2 className="size-4 animate-spin" />
@@ -1026,12 +930,11 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 								</div>
 							)}
 
-							<p className="flex gap-2 text-xs text-muted-foreground">
-								<AlertCircle className="size-4 shrink-0" />
+							<AlertBlock type="warning">
 								The server will be offline for a few minutes while it is
 								resized. The disk grows with the new plan, so this can't be
 								undone.
-							</p>
+							</AlertBlock>
 						</div>
 					)}
 
@@ -1040,7 +943,8 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 							Cancel
 						</Button>
 						<Button
-							disabled={!preview || isLoadingPreview || upgrade.isPending}
+							isLoading={upgrade.isPending}
+							disabled={!preview || isLoadingPreview}
 							onClick={() => {
 								if (!preview) return;
 								upgrade.mutate({
@@ -1050,9 +954,6 @@ function UpgradeServerDialog({ cloudServerId }: { cloudServerId: string }) {
 								});
 							}}
 						>
-							{upgrade.isPending && (
-								<Loader2 className="size-4 mr-2 animate-spin" />
-							)}
 							{preview && !isLoadingPreview
 								? `Upgrade and pay ${formatMoney(preview.amountDue, preview.currency)}`
 								: "Upgrade"}
@@ -1095,16 +996,16 @@ function TerminateServerDialog({
 					<TooltipTrigger asChild>
 						<Button
 							variant="ghost"
-							size="sm"
-							className="text-destructive hover:text-destructive"
+							size="icon-sm"
+							className="text-muted-foreground hover:text-destructive"
 						>
-							<Trash2 className="size-4" />
+							<Trash2 className="size-3.5" />
 						</Button>
 					</TooltipTrigger>
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-lg">
 					<DialogHeader>
-						<DialogTitle>Terminate Server</DialogTitle>
+						<DialogTitle>Terminate server</DialogTitle>
 						<DialogDescription>
 							This will permanently destroy the server and all data on it. This
 							action cannot be undone. The unused time of the period you already
@@ -1208,134 +1109,138 @@ function CloudServerRow({
 		<Collapsible
 			open={open}
 			onOpenChange={setOpen}
-			className="rounded-lg border"
+			className="border-b border-border last:border-b-0"
 		>
-			<div className="flex items-center justify-between gap-3 p-4">
+			<div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-muted">
 				<CollapsibleTrigger asChild>
 					<button
 						type="button"
-						className="flex items-center gap-3 text-left flex-1 min-w-0"
+						className="flex min-w-0 flex-1 basis-60 items-center gap-3 text-left"
 					>
 						<ChevronRight
 							className={cn(
-								"size-4 text-muted-foreground shrink-0 transition-transform",
+								"size-3.5 shrink-0 text-muted-foreground transition-transform",
 								open && "rotate-90",
 							)}
 						/>
-						<Server className="size-5 text-muted-foreground shrink-0" />
-						<div className="space-y-0.5 min-w-0">
-							<div className="flex items-center gap-2">
-								<span className="font-medium text-sm">
-									{plan?.name ?? s.plan}
-								</span>
-								<Badge
-									variant={status?.variant}
-									className="flex items-center gap-1 text-xs h-5"
-								>
-									{status?.icon}
-									{status?.label}
-								</Badge>
-							</div>
-							<p className="flex items-center gap-1 text-xs text-muted-foreground min-w-0">
+						<div className="flex min-w-0 flex-col gap-0.5">
+							<div className="flex min-w-0 items-center gap-2 text-sm font-medium">
 								<span className="truncate">
-									{[s.hostname, s.ipAddress].filter(Boolean).join(" · ")}
+									{s.hostname ?? s.cloudServerId}
 								</span>
-								<span>·</span>
+								<span className="shrink-0 text-xs font-normal text-muted-foreground">
+									{plan?.name ?? s.plan}
+									{plan && ` · ${formatPrice(plan.priceCents)}`}
+								</span>
+							</div>
+							<div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
 								<RegionLabel countryCode={s.countryCode} name={regionName} />
-							</p>
-							{(s.status === "error" || s.status === "ready") &&
-								s.errorMessage && (
-									<p className="text-xs text-destructive break-all">
-										{s.errorMessage}
-									</p>
+								{s.ipAddress && (
+									<span className="truncate">· {s.ipAddress}</span>
 								)}
-							{s.status === "suspended" && s.suspendedAt && (
-								<p className="text-xs text-destructive">
-									Payment failed. The server and all its data will be deleted on{" "}
-									{format(
-										addDays(new Date(s.suspendedAt), UNPAID_GRACE_DAYS),
-										"MMM d, yyyy",
-									)}{" "}
-									unless the payment is completed.
-								</p>
-							)}
+								<span className="shrink-0">
+									·{" "}
+									{formatDistanceToNow(new Date(s.createdAt), {
+										addSuffix: true,
+									})}
+								</span>
+							</div>
 						</div>
 					</button>
 				</CollapsibleTrigger>
 
-				<div className="flex items-center gap-2 shrink-0">
-					{hasVm && (
-						<PowerControls
-							cloudServerId={s.cloudServerId}
-							powerState={vm?.status}
-						/>
-					)}
-					{hasVm && <FirewallDialog cloudServerId={s.cloudServerId} />}
-					{s.status === "ready" && s.stripeSubscriptionId && (
-						<UpgradeServerDialog cloudServerId={s.cloudServerId} />
-					)}
-					{s.status === "suspended" && (
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={onUpdatePayment}
-							disabled={isOpeningPortal}
-						>
-							<CreditCard className="size-3.5 mr-1.5" />
-							Update payment
-						</Button>
-					)}
-					{(s.status === "ready" || s.status === "suspended") &&
-						!s.serverId && (
+				<div className="flex shrink-0 items-center gap-3">
+					<StatusPill tone={status.tone}>{status.label}</StatusPill>
+					<div className="flex shrink-0 items-center gap-0.5">
+						{hasVm && (
+							<PowerControls
+								cloudServerId={s.cloudServerId}
+								powerState={vm?.status}
+							/>
+						)}
+						{hasVm && <FirewallDialog cloudServerId={s.cloudServerId} />}
+						{s.status === "ready" && s.stripeSubscriptionId && (
+							<UpgradeServerDialog cloudServerId={s.cloudServerId} />
+						)}
+						{s.status === "suspended" && (
+							<Button
+								variant="outline"
+								size="xs"
+								className="mr-1.5"
+								onClick={onUpdatePayment}
+								disabled={isOpeningPortal}
+							>
+								Update payment
+							</Button>
+						)}
+						{(s.status === "ready" || s.status === "suspended") &&
+							!s.serverId && (
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button
+											variant="outline"
+											size="xs"
+											className="mr-1.5"
+											onClick={onReconnect}
+											isLoading={isReconnecting}
+										>
+											Reconnect
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent>
+										Link this server to Dokploy again
+									</TooltipContent>
+								</Tooltip>
+							)}
+						{(s.status === "ready" || s.status === "suspended") && s.server && (
 							<Tooltip>
 								<TooltipTrigger asChild>
 									<Button
 										variant="outline"
-										size="sm"
-										onClick={onReconnect}
-										disabled={isReconnecting}
+										size="xs"
+										className="mr-1.5"
+										asChild
 									>
-										{isReconnecting ? (
-											<Loader2 className="size-3.5 mr-1.5 animate-spin" />
-										) : (
-											<RefreshCw className="size-3.5 mr-1.5" />
-										)}
-										Reconnect
+										<Link
+											to="/infrastructure/$serverId"
+											params={{ serverId: s.serverId ?? LOCAL_SERVER }}
+										>
+											Terminal
+										</Link>
 									</Button>
 								</TooltipTrigger>
-								<TooltipContent>
-									Link this server to Dokploy again
-								</TooltipContent>
+								<TooltipContent>Open the server terminal</TooltipContent>
 							</Tooltip>
 						)}
-					{(s.status === "ready" || s.status === "suspended") && s.server && (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<Button variant="outline" size="sm" asChild>
-									<Link
-										to="/dashboard/settings/servers"
-										search={{ terminal: s.serverId ?? undefined }}
-									>
-										<SquareTerminal className="size-3.5 mr-1.5" />
-										Terminal
-									</Link>
-								</Button>
-							</TooltipTrigger>
-							<TooltipContent>Open the server terminal</TooltipContent>
-						</Tooltip>
-					)}
-					{!IN_PROGRESS_STATUSES.includes(s.status) && (
-						<TerminateServerDialog
-							serverId={s.serverId}
-							serverName={s.hostname ?? s.cloudServerId}
-							onConfirm={onDelete}
-						/>
-					)}
+						{!IN_PROGRESS_STATUSES.includes(s.status) && (
+							<TerminateServerDialog
+								serverId={s.serverId}
+								serverName={s.hostname ?? s.cloudServerId}
+								onConfirm={onDelete}
+							/>
+						)}
+					</div>
 				</div>
 			</div>
 
+			{(s.status === "error" || s.status === "ready") && s.errorMessage && (
+				<div className="px-4 pb-3 pl-11">
+					<AlertBlock type="error">{s.errorMessage}</AlertBlock>
+				</div>
+			)}
+			{s.status === "suspended" && s.suspendedAt && (
+				<div className="px-4 pb-3 pl-11">
+					<AlertBlock type="error">
+						{`Payment failed. The server and all its data will be deleted on ${format(
+							addDays(new Date(s.suspendedAt), UNPAID_GRACE_DAYS),
+							"MMM d, yyyy",
+						)} unless the payment is completed.`}
+					</AlertBlock>
+				</div>
+			)}
+
 			<CollapsibleContent>
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-2 border-t px-4 py-3 text-sm">
+				<div className="grid grid-cols-1 gap-x-10 gap-y-0.5 border-t border-border bg-muted/30 px-4 py-3 pl-11 text-[13px] md:grid-cols-2">
 					{plan && (
 						<>
 							<DetailItem label="CPU" value={`${plan.cpus} vCPU`} />
@@ -1393,7 +1298,8 @@ function CloudServerRow({
 							label="Dokploy server"
 							value={
 								<Link
-									to="/dashboard/settings/servers"
+									to="/infrastructure/$serverId"
+									params={{ serverId: s.serverId ?? LOCAL_SERVER }}
 									className="hover:underline"
 								>
 									{s.server.name}
@@ -1443,8 +1349,9 @@ export const ShowCloudServers = () => {
 			toast.info("Checkout cancelled. No charge was made.");
 		}
 		navigate({
-			to: "/dashboard/settings/cloud-servers",
-			search: (prev) => ({ ...prev, checkout: undefined }),
+			to: "/settings/$section",
+			params: { section: "cloud-servers" },
+			search: {},
 			replace: true,
 		});
 	}, [checkout, navigate]);
@@ -1473,99 +1380,49 @@ export const ShowCloudServers = () => {
 		onError: (err) => toast.error(err.message),
 	});
 
+	if (isLoading) return <ListLoader rows={2} />;
+
+	if (!servers?.length) {
+		return (
+			<EmptyState
+				icon={Server}
+				title="No cloud servers yet"
+				description="Order one and we'll provision and set it up for you. Billed separately from your plan."
+				action={<OrderServerDialog />}
+			/>
+		);
+	}
+
 	return (
-		<div className="w-full">
-			<Card className="bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Server className="size-6 text-muted-foreground self-center" />
-							Billing
-						</CardTitle>
-						<CardDescription>
-							Manage your subscription and servers
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-4 py-4 border-t">
-						<nav className="flex space-x-2 border-b">
-							{navigationItems.map((item) => {
-								const Icon = item.icon;
-								const isActive = pathname === item.href;
-								return (
-									<Link
-										key={item.name}
-										to={item.href}
-										className={cn(
-											"flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors",
-											isActive
-												? "border-primary text-primary"
-												: "border-transparent text-muted-foreground hover:text-primary hover:border-muted",
-										)}
-									>
-										<Icon className="h-4 w-4" />
-										{item.name}
-									</Link>
-								);
-							})}
-						</nav>
-
-						<div className="mt-6 space-y-4">
-							<div className="flex items-center justify-between">
-								<div>
-									<h3 className="font-semibold text-base">Cloud Servers</h3>
-									<p className="text-sm text-muted-foreground">
-										Servers provided by Dokploy Cloud, billed separately from
-										your plan
-									</p>
-									{!!creditCents && (
-										<p className="text-sm text-muted-foreground">
-											Credit balance: ${(creditCents / 100).toFixed(2)}, applied
-											to your next invoice
-										</p>
-									)}
-								</div>
-								<OrderServerDialog />
-							</div>
-
-							{isLoading ? (
-								<div className="flex justify-center py-8">
-									<Loader2 className="size-6 animate-spin text-muted-foreground" />
-								</div>
-							) : servers?.length === 0 ? (
-								<div className="text-center py-12 border rounded-lg border-dashed">
-									<Server className="size-10 mx-auto text-muted-foreground mb-3" />
-									<p className="text-sm font-medium">No cloud servers yet</p>
-									<p className="text-xs text-muted-foreground mt-1">
-										Order a server and we'll provision and configure it for you
-										automatically.
-									</p>
-								</div>
-							) : (
-								<div className="space-y-3">
-									{servers?.map((s) => (
-										<CloudServerRow
-											key={s.cloudServerId}
-											server={s}
-											plan={plans?.find((p) => p.id === s.plan)}
-											onReconnect={() =>
-												reconnect.mutate({ cloudServerId: s.cloudServerId })
-											}
-											isReconnecting={reconnect.isPending}
-											onDelete={() =>
-												deleteServer.mutate({
-													cloudServerId: s.cloudServerId,
-												})
-											}
-											onUpdatePayment={() => customerPortal.mutate()}
-											isOpeningPortal={customerPortal.isPending}
-										/>
-									))}
-								</div>
-							)}
-						</div>
-					</CardContent>
-				</div>
-			</Card>
+		<div className="flex w-full flex-col gap-3">
+			<ListToolbar count={servers.length} noun="cloud server">
+				<OrderServerDialog />
+			</ListToolbar>
+			<RowList>
+				{servers.map((s) => (
+					<CloudServerRow
+						key={s.cloudServerId}
+						server={s}
+						plan={plans?.find((p) => p.id === s.plan)}
+						onReconnect={() =>
+							reconnect.mutate({ cloudServerId: s.cloudServerId })
+						}
+						isReconnecting={reconnect.isPending}
+						onDelete={() =>
+							deleteServer.mutate({
+								cloudServerId: s.cloudServerId,
+							})
+						}
+						onUpdatePayment={() => customerPortal.mutate()}
+						isOpeningPortal={customerPortal.isPending}
+					/>
+				))}
+			</RowList>
+			<p className="text-xs text-muted-foreground">
+				Billed separately from your plan.
+				{!!creditCents &&
+					` Credit balance $${(creditCents / 100).toFixed(2)}, applied to your next invoice.`}
+			</p>
 		</div>
 	);
 };

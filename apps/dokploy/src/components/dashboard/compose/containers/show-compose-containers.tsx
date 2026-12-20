@@ -1,43 +1,34 @@
-import { Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import {
+	Box,
+	Loader2,
+	MoreHorizontal,
+	RefreshCw,
+	ScrollText,
+} from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
+import { StackedPanel } from "~/components/dashboard/application/deployments/show-deployment";
 import { ShowContainerConfig } from "~/components/dashboard/docker/config/show-container-config";
 import { ShowContainerMounts } from "~/components/dashboard/docker/mounts/show-container-mounts";
 import { ShowContainerNetworks } from "~/components/dashboard/docker/networks/show-container-networks";
 import { DockerTerminalModal } from "~/components/dashboard/docker/terminal/docker-terminal-modal";
-import { Badge } from "~/components/ui/badge";
+import {
+	EmptyState,
+	ListLoader,
+	ListToolbar,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-} from "~/components/ui/dialog";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const DockerLogsId = lazy(() =>
@@ -59,7 +50,7 @@ export const ShowComposeContainers = ({
 	serverId,
 	serviceId,
 }: Props) => {
-	const { data, isPending, refetch } =
+	const { data, isPending, isFetching, refetch } =
 		api.docker.getContainersByAppNameMatch.useQuery(
 			{
 				appName,
@@ -72,66 +63,52 @@ export const ShowComposeContainers = ({
 		);
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row items-center justify-between">
-				<div>
-					<CardTitle className="text-xl">Containers</CardTitle>
-					<CardDescription>
-						Inspect each container in this compose and run basic lifecycle
-						actions.
-					</CardDescription>
-				</div>
+		<div className="flex flex-col gap-3">
+			<ListToolbar count={data?.length ?? 0} noun="container">
 				<Button
-					variant="outline"
-					size="icon"
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="Refresh"
 					onClick={() => refetch()}
-					disabled={isPending}
+					disabled={isFetching}
 				>
-					<RefreshCw className={`h-4 w-4 ${isPending ? "animate-spin" : ""}`} />
+					<RefreshCw className={cn("size-3.5", isFetching && "animate-spin")} />
 				</Button>
-			</CardHeader>
-			<CardContent>
-				{isPending ? (
-					<div className="flex items-center justify-center h-[20vh]">
-						<Loader2 className="animate-spin h-6 w-6 text-muted-foreground" />
-					</div>
-				) : !data || data.length === 0 ? (
-					<div className="flex items-center justify-center h-[20vh]">
-						<span className="text-muted-foreground">
-							No containers found. Deploy the compose to see containers here.
-						</span>
-					</div>
-				) : (
-					<div className="rounded-md border">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Name</TableHead>
-									<TableHead>State</TableHead>
-									<TableHead>Status</TableHead>
-									{appType === "stack" && <TableHead>Node</TableHead>}
-									<TableHead>Container ID</TableHead>
-									<TableHead className="text-right" />
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{data.map((container) => (
-									<ContainerRow
-										key={container.name}
-										container={container}
-										appType={appType}
-										serverId={serverId}
-										serviceId={serviceId}
-										onActionComplete={() => refetch()}
-									/>
-								))}
-							</TableBody>
-						</Table>
-					</div>
-				)}
-			</CardContent>
-		</Card>
+			</ListToolbar>
+			{isPending ? (
+				<ListLoader rows={2} />
+			) : !data || data.length === 0 ? (
+				<EmptyState
+					icon={Box}
+					title="No containers"
+					description="Deploy the compose to see its containers here."
+				/>
+			) : (
+				<RowList>
+					{data.map((container) => (
+						<ContainerRow
+							key={container.name}
+							container={container}
+							serverId={serverId}
+							serviceId={serviceId}
+							onActionComplete={() => refetch()}
+						/>
+					))}
+				</RowList>
+			)}
+		</div>
 	);
+};
+
+const STATE_TONE: Record<string, "success" | "warning" | "error" | "muted"> = {
+	running: "success",
+	starting: "warning",
+	preparing: "warning",
+	pending: "warning",
+	restarting: "warning",
+	exited: "muted",
+	ready: "muted",
 };
 
 interface ContainerRowProps {
@@ -142,7 +119,6 @@ interface ContainerRowProps {
 		status: string;
 		node?: string;
 	};
-	appType: "stack" | "docker-compose";
 	serverId?: string;
 	serviceId?: string;
 	onActionComplete: () => void;
@@ -150,7 +126,6 @@ interface ContainerRowProps {
 
 const ContainerRow = ({
 	container,
-	appType,
 	serverId,
 	serviceId,
 	onActionComplete,
@@ -184,56 +159,63 @@ const ContainerRow = ({
 		}
 	};
 
+	const shortName = container.name;
+
 	return (
-		<TableRow>
-			<TableCell className="font-medium">{container.name}</TableCell>
-			<TableCell>
-				<Badge
-					variant={
-						container.state === "running"
-							? "default"
-							: [
-										"exited",
-										"pending",
-										"preparing",
-										"starting",
-										"ready",
-									].includes(container.state)
-								? "secondary"
-								: "destructive"
-					}
-				>
+		<Row
+			title={
+				<span className="truncate" title={container.name}>
+					{shortName}
+				</span>
+			}
+			meta={[
+				container.status,
+				container.node,
+				container.containerId?.slice(0, 12),
+			]
+				.filter(Boolean)
+				.join(" · ")}
+			status={
+				<StatusPill tone={STATE_TONE[container.state] ?? "error"}>
 					{container.state}
-				</Badge>
-			</TableCell>
-			<TableCell>{container.status}</TableCell>
-			{appType === "stack" && <TableCell>{container.node || "-"}</TableCell>}
-			<TableCell className="font-mono text-sm text-muted-foreground">
-				{container.containerId || "-"}
-			</TableCell>
-			<TableCell className="text-right">
-				{!container.containerId ? null : (
-					<Dialog open={logsOpen} onOpenChange={setLogsOpen}>
+				</StatusPill>
+			}
+			actions={
+				container.containerId ? (
+					<>
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="text-muted-foreground"
+							aria-label="View logs"
+							title="Logs"
+							onClick={() => setLogsOpen(true)}
+						>
+							<ScrollText className="size-3.5" />
+						</Button>
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
-								<Button variant="ghost" className="h-8 w-8 p-0">
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									className="text-muted-foreground"
+									aria-label="Container actions"
+								>
 									{actionLoading ? (
-										<Loader2 className="h-4 w-4 animate-spin" />
+										<Loader2 className="size-3.5 animate-spin" />
 									) : (
-										<MoreHorizontal className="h-4 w-4" />
+										<MoreHorizontal className="size-3.5" />
 									)}
 								</Button>
 							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
-								<DropdownMenuLabel>Actions</DropdownMenuLabel>
-								<DialogTrigger asChild>
-									<DropdownMenuItem
-										className="cursor-pointer"
-										onSelect={(e) => e.preventDefault()}
-									>
-										View Logs
-									</DropdownMenuItem>
-								</DialogTrigger>
+							<DropdownMenuContent align="end" className="w-44">
+								<DockerTerminalModal
+									containerId={container.containerId}
+									serverId={serverId || ""}
+									serviceId={serviceId}
+								>
+									Terminal
+								</DockerTerminalModal>
 								<ShowContainerConfig
 									containerId={container.containerId}
 									serverId={serverId || ""}
@@ -246,37 +228,27 @@ const ContainerRow = ({
 									containerId={container.containerId}
 									serverId={serverId || ""}
 								/>
-								<DockerTerminalModal
-									containerId={container.containerId}
-									serverId={serverId || ""}
-									serviceId={serviceId}
-								>
-									Terminal
-								</DockerTerminalModal>
 								<DropdownMenuSeparator />
 								<DropdownMenuItem
-									className="cursor-pointer"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("restart", restartMutation)}
 								>
 									Restart
 								</DropdownMenuItem>
 								<DropdownMenuItem
-									className="cursor-pointer"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("start", startMutation)}
 								>
 									Start
 								</DropdownMenuItem>
 								<DropdownMenuItem
-									className="cursor-pointer"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("stop", stopMutation)}
 								>
 									Stop
 								</DropdownMenuItem>
 								<DropdownMenuItem
-									className="cursor-pointer text-red-500 focus:text-red-600"
+									className="text-destructive focus:text-destructive"
 									disabled={actionLoading !== null}
 									onClick={() => handleAction("kill", killMutation)}
 								>
@@ -284,25 +256,31 @@ const ContainerRow = ({
 								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
-						<DialogContent className="sm:max-w-7xl">
-							<DialogHeader>
-								<DialogTitle>View Logs</DialogTitle>
-								<DialogDescription>Logs for {container.name}</DialogDescription>
-							</DialogHeader>
-							<div className="flex flex-col gap-4 pt-2.5">
+						{logsOpen && (
+							<StackedPanel
+								title={shortName}
+								status={
+									<StatusPill tone={STATE_TONE[container.state] ?? "error"}>
+										{container.state}
+									</StatusPill>
+								}
+								meta={container.status}
+								onClose={() => setLogsOpen(false)}
+							>
 								<Suspense>
 									<DockerLogsId
 										containerId={container.containerId}
 										serverId={serverId}
 										runType="native"
 										serviceId={serviceId}
+										fill
 									/>
 								</Suspense>
-							</div>
-						</DialogContent>
-					</Dialog>
-				)}
-			</TableCell>
-		</TableRow>
+							</StackedPanel>
+						)}
+					</>
+				) : null
+			}
+		/>
 	);
 };

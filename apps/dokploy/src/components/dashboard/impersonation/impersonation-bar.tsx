@@ -171,7 +171,7 @@ export const ImpersonationBar = () => {
 							<Settings2
 								className={cn(
 									"h-4 w-4",
-									isImpersonating && !showBar && "text-red-500",
+									isImpersonating && !showBar && "text-destructive",
 								)}
 							/>
 						</Button>

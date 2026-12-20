@@ -1,8 +1,6 @@
-import { Eraser, Loader2, Play, Terminal } from "lucide-react";
+import { Eraser, Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 
 type Line = {
@@ -24,10 +22,10 @@ interface Props {
 }
 
 const lineClass: Record<Line["kind"], string> = {
-	cmd: "text-primary font-semibold",
+	cmd: "text-foreground font-semibold",
 	stdout: "text-foreground",
 	stderr: "text-orange-500",
-	exit: "text-muted-foreground italic",
+	exit: "text-muted-foreground/70 italic",
 	error: "text-destructive",
 	info: "text-muted-foreground",
 };
@@ -39,6 +37,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 	const [connected, setConnected] = useState(false);
 	const wsRef = useRef<WebSocket | null>(null);
 	const outputRef = useRef<HTMLDivElement | null>(null);
+	const inputRef = useRef<HTMLInputElement | null>(null);
 
 	const append = useCallback((line: Line) => {
 		setLines((prev) => {
@@ -62,7 +61,10 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 			`${protocol}//${window.location.host}/sandbox-exec?sandboxId=${sandboxId}`,
 		);
 		wsRef.current = ws;
-		ws.onopen = () => setConnected(true);
+		ws.onopen = () => {
+			setConnected(true);
+			inputRef.current?.focus();
+		};
 		ws.onclose = (event) => {
 			setConnected(false);
 			setRunning(false);
@@ -115,71 +117,82 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row items-center justify-between">
-				<CardTitle className="text-xl flex items-center gap-2">
-					<Terminal className="size-5 text-muted-foreground" />
-					Console
-					<span className="text-xs font-normal text-muted-foreground">
-						{enabled
-							? connected
-								? "connected"
-								: "connecting..."
-							: "sandbox is not running"}
-					</span>
-				</CardTitle>
+		<div className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-background">
+			<div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+				<span className="text-xs font-medium">Console</span>
+				<span
+					className={cn(
+						"size-1.5 rounded-full",
+						connected
+							? "bg-green-600 dark:bg-green-500"
+							: "bg-muted-foreground/70",
+					)}
+				/>
+				<span className="text-xs text-muted-foreground">
+					{enabled
+						? connected
+							? "connected"
+							: "connecting…"
+						: "sandbox is not running"}
+				</span>
 				<Button
 					variant="ghost"
-					size="sm"
+					size="icon-sm"
+					className="ml-auto text-muted-foreground"
+					aria-label="Clear"
 					onClick={() => setLines([])}
 					disabled={lines.length === 0}
 				>
-					<Eraser className="size-4" />
-					Clear
+					<Eraser className="size-3.5" />
 				</Button>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-3">
-				<div
-					ref={outputRef}
-					className="h-[360px] overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs whitespace-pre-wrap break-words"
+			</div>
+			<div
+				ref={outputRef}
+				className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs"
+			>
+				{lines.length === 0 ? (
+					<span className="text-muted-foreground/70">
+						Commands run with sh -c in {workdir}
+					</span>
+				) : (
+					lines.map((line, index) => (
+						<div key={index} className={lineClass[line.kind]}>
+							{line.text}
+						</div>
+					))
+				)}
+			</div>
+			<form
+				className="flex items-center gap-2 border-t border-border px-3 py-2"
+				onSubmit={(event) => {
+					event.preventDefault();
+					run();
+				}}
+			>
+				<span className="font-mono text-xs text-muted-foreground/70">$</span>
+				<input
+					ref={inputRef}
+					value={command}
+					onChange={(event) => setCommand(event.target.value)}
+					placeholder="echo hello"
+					className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground/70 disabled:opacity-50"
+					disabled={!enabled || !connected}
+					autoComplete="off"
+				/>
+				<Button
+					type="submit"
+					size="xs"
+					variant="outline"
+					disabled={!enabled || !connected || running || !command.trim()}
 				>
-					{lines.length === 0 ? (
-						<span className="text-muted-foreground">
-							Commands run with `sh -c` inside {workdir}. Output streams here.
-						</span>
+					{running ? (
+						<Loader2 className="size-3.5 animate-spin" />
 					) : (
-						lines.map((line, index) => (
-							<div key={index} className={cn(lineClass[line.kind])}>
-								{line.text}
-							</div>
-						))
+						<Play className="size-3.5" />
 					)}
-				</div>
-				<form
-					className="flex gap-2"
-					onSubmit={(event) => {
-						event.preventDefault();
-						run();
-					}}
-				>
-					<Input
-						value={command}
-						onChange={(event) => setCommand(event.target.value)}
-						placeholder="echo hello"
-						className="font-mono"
-						disabled={!enabled || !connected}
-						autoComplete="off"
-					/>
-					<Button type="submit" disabled={!enabled || !connected || running}>
-						{running ? (
-							<Loader2 className="size-4 animate-spin" />
-						) : (
-							<Play className="size-4" />
-						)}
-						Run
-					</Button>
-				</form>
-			</CardContent>
-		</Card>
+					Run
+				</Button>
+			</form>
+		</div>
 	);
 };
