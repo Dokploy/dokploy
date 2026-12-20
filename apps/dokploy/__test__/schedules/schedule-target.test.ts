@@ -184,3 +184,65 @@ describe("stored rows with mismatched ids", () => {
 		expect(state.checkedServices).toEqual(["victim-compose"]);
 	});
 });
+
+describe("schedule cron expression and timezone", () => {
+	const job = {
+		...base,
+		scheduleType: "application" as const,
+		applicationId: "own-app",
+	};
+	const update = { ...job, scheduleId: "schedule-1" };
+
+	it.each([
+		["every night at 2", undefined],
+		["   ", undefined],
+		["99 99 * * *", undefined],
+		["0 0 31 2 *", undefined],
+		["*/5 * * * *", "Mars/Phobos"],
+	])("rejects %s in %s before saving", async (cronExpression, timezone) => {
+		await expect(
+			caller.create({ ...job, cronExpression, timezone }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(state.created).toHaveLength(0);
+	});
+
+	it.each([
+		["*/5 * * * *", undefined],
+		["*/10 * * * * *", undefined],
+		["0 2 * * *", "Asia/Kolkata"],
+	])("accepts %s in %s", async (cronExpression, timezone) => {
+		await caller.create({ ...job, cronExpression, timezone });
+		expect(state.created).toHaveLength(1);
+	});
+
+	it("rejects an invalid change even when disabled", async () => {
+		await expect(
+			caller.update({
+				...update,
+				cronExpression: "99 99 * * *",
+				enabled: false,
+			}),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(state.updated).toHaveLength(0);
+	});
+
+	it("uses the stored timezone unless it is explicitly cleared", async () => {
+		state.schedule.timezone = "Mars/Phobos";
+		await expect(caller.update(update)).rejects.toMatchObject({
+			code: "BAD_REQUEST",
+		});
+		expect(state.updated).toHaveLength(0);
+		await caller.update({ ...update, timezone: null });
+		expect(state.updated[0]).toMatchObject({ timezone: null });
+	});
+
+	it("lets an old invalid schedule be disabled but not re-enabled", async () => {
+		const cronExpression = "every night at 2";
+		state.schedule.cronExpression = cronExpression;
+		await caller.update({ ...update, cronExpression, enabled: false });
+		await expect(
+			caller.update({ ...update, cronExpression, enabled: true }),
+		).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		expect(state.updated).toHaveLength(1);
+	});
+});

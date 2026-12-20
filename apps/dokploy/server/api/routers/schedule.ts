@@ -15,6 +15,7 @@ import {
 import {
 	assertHostScheduleAccess,
 	assertScheduleTarget,
+	assertValidCronSchedule,
 	createSchedule,
 	deleteSchedule,
 	findScheduleById,
@@ -63,6 +64,7 @@ export const scheduleRouter = createTRPCRouter({
 					);
 				}
 			}
+			assertValidCronSchedule(input.cronExpression, input.timezone);
 			const newSchedule = await createSchedule({
 				...input,
 				...(input.scheduleType === "dokploy-server" && {
@@ -125,6 +127,15 @@ export const scheduleRouter = createTRPCRouter({
 					code: "BAD_REQUEST",
 					message: "The target of a schedule cannot be changed",
 				});
+			}
+			const { timezone = existingSchedule.timezone } = input;
+			// Allow disabling an invalid schedule saved before validation.
+			if (
+				input.enabled !== false ||
+				input.cronExpression !== existingSchedule.cronExpression ||
+				timezone !== existingSchedule.timezone
+			) {
+				assertValidCronSchedule(input.cronExpression, timezone);
 			}
 			const updatedSchedule = await updateSchedule({ ...input, ...target });
 

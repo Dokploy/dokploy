@@ -1,5 +1,6 @@
 import path from "node:path";
 import { TRPCError } from "@trpc/server";
+import cronParser from "cron-parser";
 import { eq } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
@@ -83,6 +84,29 @@ export const assertScheduleTarget = (input: ScheduleTarget) => {
 				scheduleType === "dokploy-server"
 					? "A dokploy-server schedule cannot target a service or server"
 					: `This ${scheduleType} schedule must target exactly one ${scheduleType}`,
+		});
+	}
+};
+
+// node-schedule can silently return null after the row has already been saved.
+export const assertValidCronSchedule = (
+	cronExpression: string,
+	timezone?: string | null,
+) => {
+	if (!cronExpression.trim()) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Cron expression is required",
+		});
+	}
+	try {
+		cronParser
+			.parseExpression(cronExpression, { tz: timezone || "UTC" })
+			.next();
+	} catch {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "Invalid schedule. Check the cron expression and timezone.",
 		});
 	}
 };
