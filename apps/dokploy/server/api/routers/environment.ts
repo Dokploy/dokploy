@@ -16,6 +16,7 @@ import {
 	checkEnvironmentDeletionPermission,
 	checkPermission,
 	findMemberByUserId,
+	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
@@ -84,6 +85,14 @@ export const environmentRouter = createTRPCRouter({
 		.input(apiFindOneEnvironment)
 		.query(async ({ input, ctx }) => {
 			const environment = await findEnvironmentById(input.environmentId);
+			if (!(await hasPermission(ctx, { domain: ["read"] }))) {
+				for (const service of [
+					...environment.applications,
+					...environment.compose,
+				]) {
+					service.domains = [];
+				}
+			}
 			if (
 				environment.project.organizationId !== ctx.session.activeOrganizationId
 			) {

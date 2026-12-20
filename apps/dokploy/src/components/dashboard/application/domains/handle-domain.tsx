@@ -4,14 +4,26 @@ import {
 } from "@dokploy/server/utils/hostname-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { DatabaseZap, Dices, RefreshCw, X } from "lucide-react";
+import {
+	ChevronRight,
+	DatabaseZap,
+	Dices,
+	Plus,
+	RefreshCw,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
@@ -24,7 +36,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -38,7 +49,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import {
 	Tooltip,
 	TooltipContent,
@@ -47,7 +57,8 @@ import {
 } from "~/components/ui/tooltip";
 import { api } from "~/utils/api";
 import { showCertificateConflictsHint } from "../../settings/servers/actions/fix-certificate-conflicts";
-import { COMPOSE_REDEPLOY_TOAST, ComposeRedeployAlert } from "./redeploy-hint";
+import { SwitchRow } from "../schedules/schedule-fields";
+import { COMPOSE_REDEPLOY_TOAST } from "./redeploy-hint";
 
 export type CacheType = "fetch" | "cache";
 
@@ -303,10 +314,6 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 	const dictionary = {
 		success: domainId ? "Domain Updated" : "Domain Created",
 		error: domainId ? "Error updating the domain" : "Error creating the domain",
-		submit: domainId ? "Update" : "Create",
-		dialogDescription: domainId
-			? "In this section you can edit a domain"
-			: "In this section you can add domains",
 	};
 
 	const onSubmit = async (data: Domain) => {
@@ -343,6 +350,7 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 					});
 				}
 
+				await utils.environment.one.invalidate();
 				if (domainId) {
 					refetch();
 				}
@@ -355,612 +363,538 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 	};
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			<DialogTrigger className="" asChild>
-				{children}
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogTrigger asChild>{children}</DialogTrigger>
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Domain</DialogTitle>
-					<DialogDescription>{dictionary.dialogDescription}</DialogDescription>
+					<DialogTitle>{domainId ? "Edit domain" : "Add domain"}</DialogTitle>
+					{type === "compose" && (
+						<DialogDescription>
+							Redeploy the compose to apply changes.
+						</DialogDescription>
+					)}
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-
-				{type === "compose" && <ComposeRedeployAlert className="mb-4" />}
 
 				<Form {...form}>
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="flex flex-col gap-4"
 					>
-						<div className="flex flex-col gap-4">
+						{domainType === "compose" && (
 							<div className="flex flex-col gap-2">
-								<div className="flex flex-row items-end w-full gap-4">
-									{domainType === "compose" && (
-										<div className="flex flex-col gap-2 w-full">
-											{errorServices && (
-												<AlertBlock type="warning" className="wrap-anywhere">
-													{errorServices?.message}
-												</AlertBlock>
-											)}
-											<FormField
-												control={form.control}
-												name="serviceName"
-												render={({ field }) => (
-													<FormItem className="w-full">
-														<FormLabel>Service Name</FormLabel>
-														<div className="flex gap-2">
-															{isManualInput ? (
-																<FormControl>
-																	<Input
-																		placeholder="Enter service name manually"
-																		{...field}
-																		className="w-full"
-																	/>
-																</FormControl>
-															) : (
-																<Select
-																	onValueChange={field.onChange}
-																	defaultValue={field.value || ""}
-																>
-																	<FormControl>
-																		<SelectTrigger>
-																			<SelectValue placeholder="Select a service name" />
-																		</SelectTrigger>
-																	</FormControl>
-
-																	<SelectContent>
-																		{services?.map((service, index) => (
-																			<SelectItem
-																				value={service}
-																				key={`${service}-${index}`}
-																			>
-																				{service}
-																			</SelectItem>
-																		))}
-																		<SelectItem value="none" disabled>
-																			Empty
-																		</SelectItem>
-																	</SelectContent>
-																</Select>
-															)}
-															{!isManualInput && (
-																<>
-																	<TooltipProvider delayDuration={0}>
-																		<Tooltip>
-																			<TooltipTrigger asChild>
-																				<Button
-																					variant="secondary"
-																					type="button"
-																					isLoading={isLoadingServices}
-																					onClick={() => {
-																						if (cacheType === "fetch") {
-																							refetchServices();
-																						} else {
-																							setCacheType("fetch");
-																						}
-																					}}
-																				>
-																					<RefreshCw className="size-4 text-muted-foreground" />
-																				</Button>
-																			</TooltipTrigger>
-																			<TooltipContent
-																				side="left"
-																				sideOffset={5}
-																				className="max-w-40"
-																			>
-																				<p>
-																					Fetch: Will clone the repository and
-																					load the services
-																				</p>
-																			</TooltipContent>
-																		</Tooltip>
-																	</TooltipProvider>
-																	<TooltipProvider delayDuration={0}>
-																		<Tooltip>
-																			<TooltipTrigger asChild>
-																				<Button
-																					variant="secondary"
-																					type="button"
-																					isLoading={isLoadingServices}
-																					onClick={() => {
-																						if (cacheType === "cache") {
-																							refetchServices();
-																						} else {
-																							setCacheType("cache");
-																						}
-																					}}
-																				>
-																					<DatabaseZap className="size-4 text-muted-foreground" />
-																				</Button>
-																			</TooltipTrigger>
-																			<TooltipContent
-																				side="left"
-																				sideOffset={5}
-																				className="max-w-40"
-																			>
-																				<p>
-																					Cache: If you previously deployed this
-																					compose, it will read the services
-																					from the last deployment/fetch from
-																					the repository
-																				</p>
-																			</TooltipContent>
-																		</Tooltip>
-																	</TooltipProvider>
-																</>
-															)}
-															<TooltipProvider delayDuration={0}>
-																<Tooltip>
-																	<TooltipTrigger asChild>
-																		<Button
-																			variant="secondary"
-																			type="button"
-																			onClick={() => {
-																				setIsManualInput(!isManualInput);
-																				if (!isManualInput) {
-																					field.onChange("");
-																				}
-																			}}
-																		>
-																			{isManualInput ? (
-																				<RefreshCw className="size-4 text-muted-foreground" />
-																			) : (
-																				<span className="text-xs text-muted-foreground">
-																					Manual
-																				</span>
-																			)}
-																		</Button>
-																	</TooltipTrigger>
-																	<TooltipContent
-																		side="left"
-																		sideOffset={5}
-																		className="max-w-40"
-																	>
-																		<p>
-																			{isManualInput
-																				? "Switch to service selection"
-																				: "Enter service name manually"}
-																		</p>
-																	</TooltipContent>
-																</Tooltip>
-															</TooltipProvider>
-														</div>
-
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-										</div>
-									)}
-								</div>
+								{errorServices && (
+									<p className="text-xs text-yellow-600 dark:text-yellow-500 wrap-anywhere">
+										{errorServices?.message}
+									</p>
+								)}
 								<FormField
 									control={form.control}
-									name="host"
+									name="serviceName"
 									render={({ field }) => (
-										<FormItem>
-											{!canGenerateTraefikMeDomains &&
-												field.value.includes("sslip.io") && (
-													<AlertBlock type="warning">
-														You need to set an IP address in your{" "}
-														<Link
-															to="/dashboard/settings/server"
-															className="text-primary"
-														>
-															{application?.serverId
-																? "Remote Servers -> Server -> Edit Server -> Update IP Address"
-																: "Web Server -> Server -> Update Server IP"}
-														</Link>{" "}
-														to make your sslip.io domain work.
-													</AlertBlock>
-												)}
-											{isTraefikMeDomain && (
-												<AlertBlock type="info">
-													<strong>Note:</strong> sslip.io is a public HTTP
-													service and does not support SSL/HTTPS. HTTPS and
-													certificate options will not have any effect.
-												</AlertBlock>
-											)}
-											<FormLabel>Host</FormLabel>
+										<FormItem className="w-full">
+											<FormLabel>Service</FormLabel>
 											<div className="flex gap-2">
-												<FormControl>
-													<Input placeholder="api.dokploy.com" {...field} />
-												</FormControl>
-												{!restrictionPending && !domainRestriction && (
-													<TooltipProvider delayDuration={0}>
-														<Tooltip>
-															<TooltipTrigger asChild>
-																<Button
-																	variant="secondary"
-																	type="button"
-																	isLoading={isLoadingGenerate}
-																	onClick={() => {
-																		generateDomain({
-																			appName: application?.appName || "",
-																			serverId: application?.serverId || "",
-																		})
-																			.then((domain) => {
-																				field.onChange(domain);
-																			})
-																			.catch((err) => {
-																				toast.error(err.message);
-																			});
-																	}}
+												{isManualInput ? (
+													<FormControl>
+														<Input
+															placeholder="Enter service name manually"
+															{...field}
+															className="w-full"
+														/>
+													</FormControl>
+												) : (
+													<Select
+														onValueChange={field.onChange}
+														value={field.value || ""}
+													>
+														<FormControl>
+															<SelectTrigger className="min-w-0">
+																<SelectValue placeholder="Select a service name" />
+															</SelectTrigger>
+														</FormControl>
+
+														<SelectContent>
+															{services?.map((service, index) => (
+																<SelectItem
+																	value={service}
+																	key={`${service}-${index}`}
 																>
-																	<Dices className="size-4 text-muted-foreground" />
-																</Button>
-															</TooltipTrigger>
-															<TooltipContent
-																side="left"
-																sideOffset={5}
-																className="max-w-40"
-															>
-																<p>Generate sslip.io domain</p>
-															</TooltipContent>
-														</Tooltip>
-													</TooltipProvider>
+																	{service}
+																</SelectItem>
+															))}
+															{!services?.length && (
+																<SelectItem value="none" disabled>
+																	Empty
+																</SelectItem>
+															)}
+														</SelectContent>
+													</Select>
 												)}
+												{!isManualInput && (
+													<>
+														<TooltipProvider delayDuration={0}>
+															<Tooltip>
+																<TooltipTrigger asChild>
+																	<Button
+																		variant="secondary"
+																		type="button"
+																		isLoading={isLoadingServices}
+																		onClick={() => {
+																			if (cacheType === "fetch") {
+																				refetchServices();
+																			} else {
+																				setCacheType("fetch");
+																			}
+																		}}
+																	>
+																		<RefreshCw className="size-4 text-muted-foreground" />
+																	</Button>
+																</TooltipTrigger>
+																<TooltipContent
+																	side="left"
+																	sideOffset={5}
+																	className="max-w-40"
+																>
+																	<p>
+																		Fetch: Will clone the repository and load
+																		the services
+																	</p>
+																</TooltipContent>
+															</Tooltip>
+														</TooltipProvider>
+														<TooltipProvider delayDuration={0}>
+															<Tooltip>
+																<TooltipTrigger asChild>
+																	<Button
+																		variant="secondary"
+																		type="button"
+																		isLoading={isLoadingServices}
+																		onClick={() => {
+																			if (cacheType === "cache") {
+																				refetchServices();
+																			} else {
+																				setCacheType("cache");
+																			}
+																		}}
+																	>
+																		<DatabaseZap className="size-4 text-muted-foreground" />
+																	</Button>
+																</TooltipTrigger>
+																<TooltipContent
+																	side="left"
+																	sideOffset={5}
+																	className="max-w-40"
+																>
+																	<p>
+																		Cache: If you previously deployed this
+																		compose, it will read the services from the
+																		last deployment/fetch from the repository
+																	</p>
+																</TooltipContent>
+															</Tooltip>
+														</TooltipProvider>
+													</>
+												)}
+												<TooltipProvider delayDuration={0}>
+													<Tooltip>
+														<TooltipTrigger asChild>
+															<Button
+																variant="secondary"
+																type="button"
+																onClick={() => {
+																	setIsManualInput(!isManualInput);
+																	if (!isManualInput) {
+																		field.onChange("");
+																	}
+																}}
+															>
+																{isManualInput ? (
+																	<RefreshCw className="size-4 text-muted-foreground" />
+																) : (
+																	<span className="text-xs text-muted-foreground">
+																		Manual
+																	</span>
+																)}
+															</Button>
+														</TooltipTrigger>
+														<TooltipContent
+															side="left"
+															sideOffset={5}
+															className="max-w-40"
+														>
+															<p>
+																{isManualInput
+																	? "Switch to service selection"
+																	: "Enter service name manually"}
+															</p>
+														</TooltipContent>
+													</Tooltip>
+												</TooltipProvider>
 											</div>
-											{domainRestriction && (
-												<FormDescription>
-													Allowed: {domainRestriction.patterns.join(", ")}
-													{domainRestriction.requireHttps &&
-														" (HTTPS required)"}
-												</FormDescription>
-											)}
 
 											<FormMessage />
 										</FormItem>
 									)}
 								/>
-
-								<FormField
-									control={form.control}
-									name="path"
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Path</FormLabel>
-												<FormControl>
-													<Input placeholder={"/"} {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										);
-									}}
-								/>
-
-								<FormField
-									control={form.control}
-									name="internalPath"
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Internal Path</FormLabel>
-												<FormDescription>
-													The path where your application expects to receive
-													requests internally (defaults to "/")
-												</FormDescription>
-												<FormControl>
-													<Input placeholder={"/"} {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										);
-									}}
-								/>
-
-								<FormField
-									control={form.control}
-									name="stripPath"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between p-3 border rounded-lg shadow-xs">
-											<div className="space-y-0.5">
-												<FormLabel>Strip Path</FormLabel>
-												<FormDescription>
-													Remove the external path from the request before
-													forwarding to the application
-												</FormDescription>
-												<FormMessage />
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
+							</div>
+						)}
+						<FormField
+							control={form.control}
+							name="host"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Host</FormLabel>
+									<div className="flex gap-2">
+										<FormControl>
+											<Input placeholder="api.dokploy.com" {...field} />
+										</FormControl>
+										{!restrictionPending && !domainRestriction && (
+											<TooltipProvider delayDuration={0}>
+												<Tooltip>
+													<TooltipTrigger asChild>
+														<Button
+															variant="outline"
+															size="icon"
+															type="button"
+															className="shrink-0"
+															isLoading={isLoadingGenerate}
+															onClick={() => {
+																generateDomain({
+																	appName: application?.appName || "",
+																	serverId: application?.serverId || "",
+																})
+																	.then((domain) => field.onChange(domain))
+																	.catch((err) => toast.error(err.message));
+															}}
+														>
+															<Dices className="size-4 text-muted-foreground" />
+														</Button>
+													</TooltipTrigger>
+													<TooltipContent side="left">
+														Generate sslip.io domain
+													</TooltipContent>
+												</Tooltip>
+											</TooltipProvider>
+										)}
+									</div>
+									{!canGenerateTraefikMeDomains &&
+										field.value.includes("sslip.io") && (
+											<p className="text-xs text-yellow-600 dark:text-yellow-500">
+												sslip.io needs the server IP set in{" "}
+												{application?.serverId
+													? "the remote server settings"
+													: "Web Server settings"}
+												.
+											</p>
+										)}
+									{isTraefikMeDomain && (
+										<p className="text-xs text-muted-foreground">
+											sslip.io domains are HTTP only.
+										</p>
 									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="port"
-									render={({ field }) => {
-										return (
-											<FormItem>
-												<FormLabel>Container Port</FormLabel>
-												<FormDescription>
-													The port where your application is running inside the
-													container (e.g., 3000 for Node.js, 80 for Nginx, 8080
-													for Java)
-												</FormDescription>
-												<FormControl>
-													<NumberInput placeholder={"3000"} {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										);
-									}}
-								/>
-
-								<FormField
-									control={form.control}
-									name="useCustomEntrypoint"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
-											<div className="space-y-0.5">
-												<FormLabel>Custom Entrypoint</FormLabel>
-												<FormDescription>
-													Use custom entrypoint for domain
-													<br />
-													"web" and/or "websecure" is used by default.
-												</FormDescription>
-												<FormMessage />
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={(checked) => {
-														field.onChange(checked);
-														if (!checked) {
-															form.setValue("customEntrypoint", undefined);
-														}
-													}}
-												/>
-											</FormControl>
-										</FormItem>
+									{domainRestriction && (
+										<p className="text-xs text-muted-foreground">
+											Allowed: {domainRestriction.patterns.join(", ")}
+											{domainRestriction.requireHttps && " (HTTPS required)"}
+										</p>
 									)}
-								/>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 
-								{useCustomEntrypoint && (
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="path"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Path</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="/"
+												{...field}
+												value={field.value ?? ""}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="port"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Container port</FormLabel>
+										<FormControl>
+											<NumberInput
+												placeholder="3000"
+												{...field}
+												value={field.value ?? ""}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+
+						<div className="rounded-lg border border-border">
+							<FormField
+								control={form.control}
+								name="https"
+								render={({ field }) => (
+									<SwitchRow
+										title="HTTPS"
+										description="Serve this domain over TLS"
+										checked={!!field.value}
+										onCheckedChange={field.onChange}
+									/>
+								)}
+							/>
+							{https && (
+								<div className="grid gap-4 border-t border-border px-4 py-3 sm:grid-cols-2">
 									<FormField
 										control={form.control}
-										name="customEntrypoint"
+										name="certificateType"
 										render={({ field }) => (
-											<FormItem className="w-full">
-												<FormLabel>Entrypoint Name</FormLabel>
+											<FormItem
+												className={
+													certificateType === "custom" ? "" : "sm:col-span-2"
+												}
+											>
+												<FormLabel>Certificate</FormLabel>
+												<Select
+													onValueChange={(value) => {
+														field.onChange(value);
+														if (value !== "custom") {
+															form.setValue("customCertResolver", undefined);
+														}
+													}}
+													value={field.value}
+												>
+													<FormControl>
+														<SelectTrigger>
+															<SelectValue placeholder="Select a provider" />
+														</SelectTrigger>
+													</FormControl>
+													<SelectContent>
+														<SelectItem value="letsencrypt">
+															Let's Encrypt
+														</SelectItem>
+														<SelectItem value="none">
+															Uploaded certificate
+														</SelectItem>
+														<SelectItem value="custom">
+															Custom resolver
+														</SelectItem>
+													</SelectContent>
+												</Select>
+												{field.value === "none" && (
+													<p className="text-xs text-muted-foreground">
+														Uses a matching certificate from{" "}
+														<Link
+															to="/settings/$section"
+															params={{ section: "certificates" }}
+															className="text-foreground underline-offset-2 hover:underline"
+														>
+															Certificates
+														</Link>
+														.
+													</p>
+												)}
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									{certificateType === "custom" && (
+										<FormField
+											control={form.control}
+											name="customCertResolver"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Resolver</FormLabel>
+													<FormControl>
+														<Input
+															placeholder="myresolver"
+															{...field}
+															value={field.value || ""}
+															onChange={(e) => {
+																field.onChange(e);
+																form.trigger("customCertResolver");
+															}}
+														/>
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									)}
+								</div>
+							)}
+						</div>
+
+						<Collapsible className="rounded-lg border border-border">
+							<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+								Advanced
+								<span className="ml-auto text-xs font-normal text-muted-foreground">
+									Internal path, entrypoint, middlewares
+								</span>
+							</CollapsibleTrigger>
+							<CollapsibleContent className="border-t border-border">
+								<div className="grid gap-4 px-4 py-4">
+									<FormField
+										control={form.control}
+										name="internalPath"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Internal path</FormLabel>
 												<FormControl>
 													<Input
-														placeholder="Enter entrypoint name manually"
+														placeholder="/"
 														{...field}
-														className="w-full"
+														value={field.value ?? ""}
 													/>
 												</FormControl>
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
-								)}
-
-								<FormField
-									control={form.control}
-									name="https"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between p-3 mt-4 border rounded-lg shadow-xs">
-											<div className="space-y-0.5">
-												<FormLabel>HTTPS</FormLabel>
-												<FormDescription>
-													Automatically provision SSL Certificate.
-												</FormDescription>
-												<FormMessage />
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								{https && (
-									<>
-										<FormField
-											control={form.control}
-											name="certificateType"
-											render={({ field }) => {
-												return (
-													<FormItem>
-														<FormLabel>Certificate Provider</FormLabel>
-														<Select
-															onValueChange={(value) => {
-																field.onChange(value);
-																if (value !== "custom") {
-																	form.setValue(
-																		"customCertResolver",
-																		undefined,
-																	);
-																}
-															}}
-															value={field.value}
-														>
-															<FormControl>
-																<SelectTrigger>
-																	<SelectValue placeholder="Select a certificate provider" />
-																</SelectTrigger>
-															</FormControl>
-															<SelectContent>
-																<SelectItem value={"none"}>None</SelectItem>
-																<SelectItem value={"letsencrypt"}>
-																	Let's Encrypt
-																</SelectItem>
-																<SelectItem value={"custom"}>
-																	Custom Resolver
-																</SelectItem>
-															</SelectContent>
-														</Select>
-														<FormDescription>
-															{field.value === "none" && (
-																<>
-																	<strong>None</strong> serves TLS using any
-																	certificate you created in the{" "}
-																	<Link
-																		to="/dashboard/settings/certificates"
-																		className="text-primary"
-																	>
-																		Certificates
-																	</Link>{" "}
-																	section whose CN/SAN matches this host —
-																	Traefik selects it automatically via SNI.
-																</>
-															)}
-															{field.value === "letsencrypt" && (
-																<>
-																	<strong>Let's Encrypt</strong> auto-provisions
-																	a certificate automatically for this host.
-																</>
-															)}
-															{field.value === "custom" && (
-																<>
-																	<strong>Custom Resolver</strong> gets a
-																	certificate from a cert resolver you added to
-																	Traefik's static configuration (
-																	<code>traefik.yml</code>). For a certificate
-																	you uploaded, use <strong>None</strong>.
-																</>
-															)}
-															{!field.value &&
-																"Select a certificate provider to see how TLS will be served for this host."}
-														</FormDescription>
-														<FormMessage />
-													</FormItem>
-												);
-											}}
-										/>
-
-										{certificateType === "custom" && (
-											<FormField
-												control={form.control}
-												name="customCertResolver"
-												render={({ field }) => {
-													return (
-														<FormItem>
-															<FormLabel>Resolver Name</FormLabel>
-															<FormDescription>
-																The resolver's name in your Traefik static
-																configuration, e.g. <code>myresolver</code>.
-															</FormDescription>
-															<FormControl>
-																<Input
-																	className="w-full"
-																	placeholder="e.g. myresolver"
-																	{...field}
-																	value={field.value || ""}
-																	onChange={(e) => {
-																		field.onChange(e);
-																		form.trigger("customCertResolver");
-																	}}
-																/>
-															</FormControl>
-															<FormMessage />
-														</FormItem>
-													);
+								</div>
+								<div className="divide-y divide-border border-y border-border">
+									<FormField
+										control={form.control}
+										name="stripPath"
+										render={({ field }) => (
+											<SwitchRow
+												title="Strip path"
+												description="Remove the path before forwarding"
+												checked={!!field.value}
+												onCheckedChange={field.onChange}
+											/>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="useCustomEntrypoint"
+										render={({ field }) => (
+											<SwitchRow
+												title="Custom entrypoint"
+												description="Defaults to web / websecure"
+												checked={field.value}
+												onCheckedChange={(checked) => {
+													field.onChange(checked);
+													if (!checked) {
+														form.setValue("customEntrypoint", undefined);
+													}
 												}}
 											/>
 										)}
-									</>
-								)}
+									/>
+									{useCustomEntrypoint && (
+										<FormField
+											control={form.control}
+											name="customEntrypoint"
+											render={({ field }) => (
+												<FormItem className="px-4 py-3">
+													<FormControl>
+														<Input
+															placeholder="Entrypoint name"
+															{...field}
+															value={field.value ?? ""}
+														/>
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									)}
+								</div>
 								<FormField
 									control={form.control}
 									name="middlewares"
-									render={({ field }) => (
-										<FormItem>
-											<div className="flex items-center gap-2">
+									render={({ field }) => {
+										const addMiddleware = (input: HTMLInputElement) => {
+											const value = input.value.trim();
+											if (value && !field.value?.includes(value)) {
+												form.setValue("middlewares", [
+													...(field.value || []),
+													value,
+												]);
+											}
+											input.value = "";
+										};
+										return (
+											<FormItem className="px-4 py-4">
 												<FormLabel>Middlewares</FormLabel>
-												<TooltipProvider>
-													<Tooltip>
-														<TooltipTrigger type="button">
-															<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
-																?
-															</div>
-														</TooltipTrigger>
-														<TooltipContent className="max-w-[300px]">
-															<p>
-																Add Traefik middleware references. Middlewares
-																must be defined in your Traefik configuration.
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-											<div className="flex flex-wrap gap-2 mb-2">
-												{field.value?.map((name, index) => (
-													<Badge key={index} variant="secondary">
-														{name}
-														<X
-															className="ml-1 size-3 cursor-pointer"
-															onClick={() => {
-																const newMiddlewares = [...(field.value || [])];
-																newMiddlewares.splice(index, 1);
-																form.setValue("middlewares", newMiddlewares);
-															}}
-														/>
-													</Badge>
-												))}
-											</div>
-											<FormControl>
-												<div className="flex gap-2">
+												<FormControl>
 													<Input
-														placeholder="e.g., rate-limit@file, auth@file"
+														placeholder="rate-limit@file — press Enter to add"
 														onKeyDown={(e) => {
 															if (e.key === "Enter") {
 																e.preventDefault();
-																const input = e.currentTarget;
-																const value = input.value.trim();
-																if (value && !field.value?.includes(value)) {
-																	form.setValue("middlewares", [
-																		...(field.value || []),
-																		value,
-																	]);
-																	input.value = "";
-																}
+																addMiddleware(e.currentTarget);
 															}
 														}}
+														onBlur={(e) => addMiddleware(e.currentTarget)}
 													/>
-													<Button
-														type="button"
-														variant="secondary"
-														onClick={() => {
-															const input = document.querySelector(
-																'input[placeholder="e.g., rate-limit@file, auth@file"]',
-															) as HTMLInputElement;
-															const value = input.value.trim();
-															if (value && !field.value?.includes(value)) {
-																form.setValue("middlewares", [
-																	...(field.value || []),
-																	value,
-																]);
-																input.value = "";
-															}
-														}}
-													>
-														Add
-													</Button>
-												</div>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
+												</FormControl>
+												{!!field.value?.length && (
+													<div className="flex flex-wrap gap-1.5">
+														{field.value.map((name) => (
+															<Badge
+																key={name}
+																variant="secondary"
+																className="gap-1"
+															>
+																{name}
+																<button
+																	type="button"
+																	aria-label={`Remove ${name}`}
+																	onClick={() =>
+																		form.setValue(
+																			"middlewares",
+																			(field.value || []).filter(
+																				(m) => m !== name,
+																			),
+																		)
+																	}
+																>
+																	<X className="size-3" />
+																</button>
+															</Badge>
+														))}
+													</div>
+												)}
+												<FormMessage />
+											</FormItem>
+										);
+									}}
 								/>
-							</div>
-						</div>
+							</CollapsibleContent>
+						</Collapsible>
+
+						{isError && (
+							<p className="app-error">
+								{error?.message}
+								<BillingLink message={error?.message} />
+							</p>
+						)}
 					</form>
 
 					<DialogFooter>
+						<Button
+							variant="secondary"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button isLoading={isPending} form="hook-form" type="submit">
-							{dictionary.submit}
+							{!domainId && <Plus />}
+							{domainId ? "Save" : "Add domain"}
 						</Button>
 					</DialogFooter>
 				</Form>

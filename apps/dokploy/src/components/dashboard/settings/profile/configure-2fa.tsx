@@ -1,11 +1,15 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import copy from "copy-to-clipboard";
 import {
+	Check,
+	ChevronLeft,
+	ChevronRight,
 	CopyIcon,
 	DownloadIcon,
-	KeyRound,
 	RefreshCw,
+	Settings,
 	ShieldOff,
+	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -232,17 +236,17 @@ export const Configure2FA = () => {
 		<>
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
-					<Button variant="secondary">
-						<KeyRound className="size-4 text-muted-foreground" />
+					<Button variant="outline" size="xs">
+						<Settings />
 						Manage 2FA
 					</Button>
 				</DialogTrigger>
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>
-							{step === "password" && "Verify Your Identity"}
-							{step === "actions" && "2FA Configuration"}
-							{step === "backup-codes" && "New Backup Codes"}
+							{step === "password" && "Verify your identity"}
+							{step === "actions" && "Two-factor authentication"}
+							{step === "backup-codes" && "New backup codes"}
 						</DialogTitle>
 						<DialogDescription>
 							{step === "password" &&
@@ -283,13 +287,14 @@ export const Configure2FA = () => {
 								<div className="flex justify-end gap-4">
 									<Button
 										type="button"
-										variant="outline"
+										variant="secondary"
 										onClick={() => setIsDialogOpen(false)}
 									>
 										Cancel
 									</Button>
 									<Button type="submit" isLoading={isRegenerating}>
 										Continue
+										<ChevronRight />
 									</Button>
 								</div>
 							</form>
@@ -352,6 +357,7 @@ export const Configure2FA = () => {
 									variant="outline"
 									onClick={() => setIsDialogOpen(false)}
 								>
+									<X />
 									Close
 								</Button>
 							</div>
@@ -399,9 +405,13 @@ export const Configure2FA = () => {
 
 							<div className="flex justify-end gap-4">
 								<Button variant="outline" onClick={handleCloseDialog}>
+									<ChevronLeft />
 									Back to Actions
 								</Button>
-								<Button onClick={() => setIsDialogOpen(false)}>Done</Button>
+								<Button onClick={() => setIsDialogOpen(false)}>
+									<Check />
+									Done
+								</Button>
 							</div>
 						</div>
 					)}

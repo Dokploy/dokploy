@@ -2,10 +2,12 @@ import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
 	createBitbucket,
+	filterExcludedRepositories,
 	findBitbucketById,
 	getAccessibleGitProviderIds,
 	getBitbucketBranches,
 	getBitbucketRepositories,
+	omitRepositoryExclusions,
 	testBitbucketConnection,
 	updateBitbucket,
 } from "@dokploy/server";
@@ -64,6 +66,7 @@ export const bitbucketRouter = createTRPCRouter({
 			) {
 				return {
 					...bitbucket,
+					gitProvider: omitRepositoryExclusions(bitbucket.gitProvider),
 					appPassword: null,
 					apiToken: null,
 				};
@@ -76,7 +79,7 @@ export const bitbucketRouter = createTRPCRouter({
 
 		let result = await db.query.bitbucket.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 			columns: {
 				bitbucketId: true,
@@ -98,7 +101,11 @@ export const bitbucketRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const bitbucket = await findBitbucketById(input.bitbucketId);
 			await assertGitProviderAccess(ctx.session, bitbucket.gitProvider);
-			return await getBitbucketRepositories(input.bitbucketId);
+			return await filterExcludedRepositories(
+				bitbucket.gitProvider,
+				await getBitbucketRepositories(input.bitbucketId),
+				(repo) => repo.uuid,
+			);
 		}),
 	getBitbucketBranches: protectedProcedure
 		.input(apiFindBitbucketBranches)

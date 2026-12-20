@@ -69,10 +69,11 @@ export const AssignNetworks = ({ id, type }: Props) => {
 	);
 	const hasDomains = (applicationDomains?.length ?? 0) > 0;
 
+	const networkKey = (networkIds ?? []).join(",");
 	useEffect(() => {
-		setSelected(networkIds ?? []);
+		setSelected(networkKey ? networkKey.split(",") : []);
 		setDetached(detachDokployNetwork ?? false);
-	}, [networkIds, detachDokployNetwork]);
+	}, [networkKey, detachDokployNetwork]);
 
 	const availableNetworks = (networks ?? []).filter(
 		(n) => n.driver === "overlay",
@@ -112,7 +113,7 @@ export const AssignNetworks = ({ id, type }: Props) => {
 		<Card className="bg-background">
 			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
 				<div className="flex flex-col gap-1">
-					<CardTitle className="text-xl">Networks</CardTitle>
+					<CardTitle>Networks</CardTitle>
 					<CardDescription>
 						Attach additional Docker networks to this service so it can reach
 						services on those networks. Takes effect on the next deploy.
@@ -120,18 +121,14 @@ export const AssignNetworks = ({ id, type }: Props) => {
 				</div>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<div className="flex flex-row items-start justify-between gap-3 rounded-lg border p-4">
-					<div className="space-y-1 pr-1">
-						<div className="flex items-center gap-2">
-							<span className="text-sm font-medium">
-								Detach from dokploy-network
-							</span>
-							<Badge variant="secondary">dokploy-network</Badge>
-						</div>
-						<p className="text-sm text-muted-foreground">
-							By default the service joins the shared dokploy-network. Detach it
-							to keep it reachable only through the networks you attach below.
-						</p>
+				<div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<span className="text-sm font-medium">
+							Detach from dokploy-network
+						</span>
+						<span className="text-xs text-muted-foreground">
+							Only reachable through the networks below.
+						</span>
 					</div>
 					<Switch checked={detached} onCheckedChange={setDetached} />
 				</div>

@@ -12,7 +12,7 @@ import {
 	useReactTable,
 	type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import React from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -177,6 +177,7 @@ export function DataTable<TData, TValue>({
 								onClick={() => table.previousPage()}
 								disabled={!table.getCanPreviousPage()}
 							>
+								<ChevronLeft />
 								Previous
 							</Button>
 							<Button
@@ -186,6 +187,7 @@ export function DataTable<TData, TValue>({
 								disabled={!table.getCanNextPage()}
 							>
 								Next
+								<ChevronRight />
 							</Button>
 						</div>
 					</div>

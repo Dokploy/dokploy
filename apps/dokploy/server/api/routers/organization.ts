@@ -127,6 +127,11 @@ export const organizationRouter = createTRPCRouter({
 			with: {
 				members: {
 					where: eq(member.userId, ctx.user.id),
+					columns: {
+						accessedProjects: false,
+						accessedEnvironments: false,
+						accessedServices: false,
+					},
 				},
 			},
 		});
@@ -470,15 +475,14 @@ export const organizationRouter = createTRPCRouter({
 				});
 			}
 
-			const ownerOrgs = await db.query.organization.findMany({
-				where: eq(organization.ownerId, ctx.user.id),
+			const memberships = await db.query.member.findMany({
+				where: eq(member.userId, ctx.user.id),
 			});
 
-			if (ownerOrgs.length <= 1) {
+			if (memberships.length <= 1) {
 				throw new TRPCError({
 					code: "FORBIDDEN",
-					message:
-						"You must maintain at least one organization where you are the owner",
+					message: "You can't delete your only organization",
 				});
 			}
 
@@ -622,7 +626,7 @@ export const organizationRouter = createTRPCRouter({
 			// No resourceId: the invitation id is the sign-up token.
 			await audit(ctx, {
 				action: "create",
-				resourceType: "organization",
+				resourceType: "invitation",
 				resourceName: email,
 				metadata: { type: "inviteMember", role: input.role },
 			});
@@ -664,7 +668,7 @@ export const organizationRouter = createTRPCRouter({
 				.where(eq(invitation.id, input.invitationId));
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "organization",
+				resourceType: "invitation",
 				resourceName: invitationResult.email,
 				metadata: { type: "removeInvitation" },
 			});

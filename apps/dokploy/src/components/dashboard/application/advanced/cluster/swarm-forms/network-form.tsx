@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -7,13 +8,13 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { api } from "~/utils/api";
 
 const driverOptEntrySchema = z.object({
@@ -131,7 +132,6 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 						};
 					}) || [];
 
-			// If no networks, send null to clear the database
 			const networksToSend = networksArray.length > 0 ? networksArray : null;
 
 			await mutateAsync({
@@ -145,10 +145,10 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 				networkSwarm: networksToSend,
 			});
 
-			toast.success("Network configuration updated successfully");
+			toast.success("Network updated");
 			refetch();
 		} catch {
-			toast.error("Error updating network configuration");
+			toast.error("Couldn't update network");
 		} finally {
 			setIsLoading(false);
 		}
@@ -156,68 +156,107 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<div>
-					<FormLabel>Networks</FormLabel>
-					<FormDescription>
-						Configure network attachments for your service
-					</FormDescription>
-					<div className="space-y-2 mt-2">
-						{fields.map((field, index) => (
-							<div key={field.id} className="space-y-2 p-3 border rounded">
-								<FormField
-									control={form.control}
-									name={`networks.${index}.Target`}
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Network Name</FormLabel>
-											<FormControl>
-												<Input {...field} placeholder="my-network" />
-											</FormControl>
-											<FormDescription>
-												The name of the network to attach to
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name={`networks.${index}.Aliases`}
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Aliases (optional)</FormLabel>
-											<FormControl>
-												<Input
-													{...field}
-													placeholder="alias1, alias2, alias3"
-												/>
-											</FormControl>
-											<FormDescription>
-												Comma-separated list of network aliases
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="space-y-2">
-									<FormLabel>Driver options (optional)</FormLabel>
-									<FormDescription>
-										e.g. com.docker.network.driver.mtu,
-										com.docker.network.driver.host_binding
-									</FormDescription>
-									{(
-										form.watch(`networks.${index}.DriverOptsEntries`) ?? []
-									).map((_, optIndex) => (
-										<div
-											key={optIndex}
-											className="flex gap-2 items-end flex-wrap"
-										>
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<Label>Networks</Label>
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
+							onClick={() =>
+								append({
+									Target: "",
+									Aliases: "",
+									DriverOptsEntries: [],
+								})
+							}
+						>
+							<Plus />
+							Add network
+						</Button>
+					</div>
+					{fields.length === 0 && (
+						<p className="text-xs text-muted-foreground">No extra networks.</p>
+					)}
+					{fields.map((field, index) => (
+						<div
+							key={field.id}
+							className="space-y-3 rounded-lg border border-border bg-card p-3"
+						>
+							<div className="flex items-start gap-2">
+								<div className="grid flex-1 gap-3 sm:grid-cols-2">
+									<FormField
+										control={form.control}
+										name={`networks.${index}.Target`}
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Network</FormLabel>
+												<FormControl>
+													<Input {...field} placeholder="my-network" />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name={`networks.${index}.Aliases`}
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Aliases</FormLabel>
+												<FormControl>
+													<Input {...field} placeholder="api, api-internal" />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									className="mt-7 text-muted-foreground hover:text-destructive"
+									aria-label="Remove network"
+									onClick={() => remove(index)}
+								>
+									<Trash2 className="size-4" />
+								</Button>
+							</div>
+							<div className="space-y-2">
+								<div className="flex items-center justify-between gap-2">
+									<Label className="text-xs text-muted-foreground">
+										Driver options
+									</Label>
+									<Button
+										type="button"
+										variant="ghost"
+										size="xs"
+										className="text-muted-foreground"
+										onClick={() => {
+											const entries =
+												form.getValues(`networks.${index}.DriverOptsEntries`) ??
+												[];
+											form.setValue(`networks.${index}.DriverOptsEntries`, [
+												...entries,
+												{ key: "", value: "" },
+											]);
+										}}
+									>
+										<Plus />
+										Add option
+									</Button>
+								</div>
+								{(form.watch(`networks.${index}.DriverOptsEntries`) ?? []).map(
+									(_, optIndex) => (
+										<div key={optIndex} className="flex items-start gap-2">
 											<FormField
 												control={form.control}
 												name={`networks.${index}.DriverOptsEntries.${optIndex}.key`}
 												render={({ field }) => (
-													<FormItem className="flex-1 min-w-[140px]">
+													<FormItem className="flex-1">
 														<FormControl>
 															<Input
 																{...field}
@@ -232,7 +271,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 												control={form.control}
 												name={`networks.${index}.DriverOptsEntries.${optIndex}.value`}
 												render={({ field }) => (
-													<FormItem className="flex-1 min-w-[100px]">
+													<FormItem className="flex-1">
 														<FormControl>
 															<Input {...field} placeholder="1500" />
 														</FormControl>
@@ -243,7 +282,9 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 											<Button
 												type="button"
 												variant="ghost"
-												size="sm"
+												size="icon-sm"
+												className="text-muted-foreground hover:text-destructive"
+												aria-label="Remove option"
 												onClick={() => {
 													const entries =
 														form.getValues(
@@ -255,58 +296,20 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 													);
 												}}
 											>
-												Remove
+												<Trash2 className="size-4" />
 											</Button>
 										</div>
-									))}
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onClick={() => {
-											const entries =
-												form.getValues(`networks.${index}.DriverOptsEntries`) ??
-												[];
-											form.setValue(`networks.${index}.DriverOptsEntries`, [
-												...entries,
-												{ key: "", value: "" },
-											]);
-										}}
-									>
-										Add driver option
-									</Button>
-								</div>
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={() => remove(index)}
-								>
-									Remove Network
-								</Button>
+									),
+								)}
 							</div>
-						))}
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={() =>
-								append({
-									Target: "",
-									Aliases: "",
-									DriverOptsEntries: [],
-								})
-							}
-						>
-							Add Network
-						</Button>
-					</div>
+						</div>
+					))}
 				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({ networks: [] });
 						}}
@@ -314,7 +317,7 @@ export const NetworkForm = ({ id, type }: NetworkFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Networks
+						Save
 					</Button>
 				</div>
 			</form>

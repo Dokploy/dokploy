@@ -1,44 +1,24 @@
-import {
-	Boxes,
-	HelpCircle,
-	Loader2,
-	LockIcon,
-	MoreHorizontal,
-} from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { MoreHorizontal, Network } from "lucide-react";
 import { toast } from "sonner";
-import { DateTooltip } from "~/components/shared/date-tooltip";
+import { ShowNodeApplications } from "~/components/dashboard/swarm/applications/show-applications";
+import { ShowNodeConfig } from "~/components/dashboard/swarm/details/show-node-config";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+	StatusPill,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import {
-	Table,
-	TableBody,
-	TableCaption,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { Skeleton } from "~/components/ui/skeleton";
 import { api } from "~/utils/api";
 import { AddNode } from "./add-node";
 import { ShowNodeData } from "./show-node-data";
@@ -57,163 +37,154 @@ export const ShowNodes = ({ serverId }: Props) => {
 	const { mutateAsync: deleteNode } = api.cluster.removeWorker.useMutation();
 
 	const haveAtLeastOneRegistry = !!(registry && registry?.length > 0);
+	const canAdd = !!permissions?.server.create;
+	const readyCount =
+		data?.filter((node) => node.Status.State === "ready").length ?? 0;
+	const managerCount =
+		data?.filter((node) => node.Spec.Role === "manager").length ?? 0;
+
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl mx-auto w-full">
-				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="flex flex-row gap-2 justify-between w-full items-center flex-wrap">
-						<div className="flex flex-col gap-2">
-							<CardTitle className="text-xl flex flex-row gap-2">
-								<Boxes className="size-6 text-muted-foreground self-center" />
-								Cluster
-							</CardTitle>
-							<CardDescription>Add nodes to your cluster</CardDescription>
-						</div>
-						{haveAtLeastOneRegistry && permissions?.server.create && (
-							<div className="flex flex-row gap-2">
-								<AddNode serverId={serverId} />
-							</div>
-						)}
-					</CardHeader>
-					<CardContent className="px-3 sm:px-6 space-y-2 py-8 border-t min-h-[35vh]">
-						{isPending ? (
-							<div className="flex items-center justify-center w-full h-[40vh]">
-								<Loader2 className="size-8 animate-spin text-muted-foreground" />
-							</div>
-						) : haveAtLeastOneRegistry ? (
-							<div className="grid md:grid-cols-1 gap-4">
-								<Table>
-									<TableCaption>
-										A list of your managers / workers.
-									</TableCaption>
-									<TableHeader>
-										<TableRow>
-											<TableHead className="text-left">Hostname</TableHead>
-											<TableHead className="text-right">Status</TableHead>
-											<TableHead className="text-right">Role</TableHead>
-											<TableHead className="text-right">Availability</TableHead>
-											<TableHead className="text-right">
-												Engine Version
-											</TableHead>
-											<TableHead className="text-right">Created</TableHead>
-
-											<TableHead className="text-right">Actions</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{data?.map((node) => {
-											const isManager = node.Spec.Role === "manager";
-											return (
-												<TableRow key={node.ID}>
-													<TableCell className="text-left">
-														{node.Description.Hostname}
-													</TableCell>
-													<TableCell className="text-right">
-														{node.Status.State}
-													</TableCell>
-													<TableCell className="text-right">
-														<Badge
-															variant={isManager ? "default" : "secondary"}
-														>
-															{node?.Spec?.Role}
-														</Badge>
-													</TableCell>
-													<TableCell className="text-right">
-														{node.Spec.Availability}
-													</TableCell>
-
-													<TableCell className="text-right">
-														{node?.Description.Engine.EngineVersion}
-													</TableCell>
-
-													<TableCell className="text-right">
-														<DateTooltip
-															date={node.CreatedAt}
-															className="text-sm"
-														>
-															Created{" "}
-														</DateTooltip>
-													</TableCell>
-													<TableCell className="text-right flex justify-end">
-														<DropdownMenu>
-															<DropdownMenuTrigger asChild>
-																<Button variant="ghost" className="h-8 w-8 p-0">
-																	<span className="sr-only">Open menu</span>
-																	<MoreHorizontal className="h-4 w-4" />
-																</Button>
-															</DropdownMenuTrigger>
-															<DropdownMenuContent align="end">
-																<DropdownMenuLabel>Actions</DropdownMenuLabel>
-																<ShowNodeData data={node} />
-																{!node?.ManagerStatus?.Leader &&
-																	permissions?.server.delete && (
-																		<DialogAction
-																			title="Delete Node"
-																			description="Are you sure you want to delete this node from the cluster?"
-																			type="destructive"
-																			onClick={async () => {
-																				await deleteNode({
-																					nodeId: node.ID,
-																					serverId,
-																				})
-																					.then(() => {
-																						refetch();
-																						toast.success(
-																							"Node deleted successfully",
-																						);
-																					})
-																					.catch(() => {
-																						toast.error("Error deleting node");
-																					});
-																			}}
-																		>
-																			<DropdownMenuItem
-																				onSelect={(e) => e.preventDefault()}
-																			>
-																				Delete
-																			</DropdownMenuItem>
-																		</DialogAction>
-																	)}
-															</DropdownMenuContent>
-														</DropdownMenu>
-													</TableCell>
-												</TableRow>
-											);
-										})}
-									</TableBody>
-								</Table>
-							</div>
-						) : (
-							<div className="flex flex-col items-center gap-3">
-								<LockIcon className="size-8 text-muted-foreground" />
-								<div className="flex flex-row gap-2">
-									<span className="text-base text-muted-foreground ">
-										To add nodes to your cluster, you need to configure at least
-										one registry.
-									</span>
-									<TooltipProvider delayDuration={0}>
-										<Tooltip>
-											<TooltipTrigger className="self-center">
-												<HelpCircle className="size-5 text-muted-foreground " />
-											</TooltipTrigger>
-											<TooltipContent>
-												Nodes need a registry to pull images from.
-											</TooltipContent>
-										</Tooltip>
-									</TooltipProvider>
-								</div>
-
-								<ul className="list-disc list-inside text-sm text-muted-foreground border p-4 rounded-lg flex flex-col gap-1.5 mt-2.5">
-									<li>
-										<strong>Docker Registry:</strong> Use custom registries like
-										Docker Hub, DigitalOcean Registry, etc.
-									</li>
-								</ul>
-							</div>
-						)}
-					</CardContent>
+		<div className="flex w-full flex-col gap-3">
+			<div className="flex flex-wrap items-center gap-2">
+				<div className="mr-auto flex flex-wrap items-baseline gap-x-5 gap-y-1">
+					{[
+						[data?.length ?? 0, data?.length === 1 ? "node" : "nodes"],
+						[`${readyCount}/${data?.length ?? 0}`, "ready"],
+						[`${managerCount}/${data?.length ?? 0}`, "managers"],
+					].map(([value, label]) => (
+						<span key={label} className="flex items-baseline gap-1.5">
+							{isPending ? (
+								<Skeleton className="h-5 w-6 self-center" />
+							) : (
+								<span className="text-lg font-medium tabular-nums">
+									{value}
+								</span>
+							)}
+							<span className="text-xs text-muted-foreground">{label}</span>
+						</span>
+					))}
 				</div>
-			</Card>
+				{canAdd && (
+					<>
+						<AddNode
+							serverId={serverId}
+							kind="worker"
+							disabled={!haveAtLeastOneRegistry}
+						/>
+						<AddNode
+							serverId={serverId}
+							kind="manager"
+							disabled={!haveAtLeastOneRegistry}
+						/>
+					</>
+				)}
+			</div>
+			{registry && !haveAtLeastOneRegistry && (
+				<p className="rounded-md border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-600/5 dark:bg-yellow-500/5 px-3 py-2 text-xs text-muted-foreground">
+					New nodes pull images from a registry.{" "}
+					<Link
+						to="/settings/$section"
+						params={{ section: "registry" }}
+						className="font-medium text-foreground underline-offset-2 hover:underline"
+					>
+						Add a registry
+					</Link>{" "}
+					to add workers or managers.
+				</p>
+			)}
+			{isPending ? (
+				<ListLoader rows={2} />
+			) : !data?.length ? (
+				<EmptyState
+					icon={Network}
+					title="No swarm nodes"
+					description="Swarm isn't initialized on this server yet."
+				/>
+			) : (
+				<RowList>
+					{data.map((node) => {
+						const isManager = node.Spec.Role === "manager";
+						const ready = node.Status.State === "ready";
+						return (
+							<Row
+								key={node.ID}
+								title={
+									<>
+										<span className="truncate">
+											{node.Description.Hostname}
+										</span>
+										<span className="shrink-0 text-xs font-normal text-muted-foreground">
+											{node.ManagerStatus?.Leader
+												? "Leader"
+												: isManager
+													? "Manager"
+													: "Worker"}
+										</span>
+									</>
+								}
+								meta={[
+									`Engine ${node.Description.Engine.EngineVersion}`,
+									node.Spec.Availability,
+									node.Status.Addr,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+								status={
+									<StatusPill tone={ready ? "success" : "error"}>
+										{node.Status.State}
+									</StatusPill>
+								}
+								actions={
+									<>
+										<ShowNodeConfig nodeId={node.ID} serverId={serverId} />
+										<ShowNodeApplications serverId={serverId} />
+										<DropdownMenu>
+											<DropdownMenuTrigger asChild>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Node actions"
+												>
+													<MoreHorizontal className="size-3.5" />
+												</Button>
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end">
+												<ShowNodeData data={node} />
+												{!node?.ManagerStatus?.Leader &&
+													permissions?.server.delete && (
+														<DialogAction
+															title="Remove node"
+															description="The node leaves the cluster and its services move to other nodes."
+															type="destructive"
+															onClick={async () => {
+																await deleteNode({ nodeId: node.ID, serverId })
+																	.then(() => {
+																		refetch();
+																		toast.success("Node removed");
+																	})
+																	.catch(() => {
+																		toast.error("Error removing node");
+																	});
+															}}
+														>
+															<DropdownMenuItem
+																className="text-destructive focus:text-destructive"
+																onSelect={(e) => e.preventDefault()}
+															>
+																Remove
+															</DropdownMenuItem>
+														</DialogAction>
+													)}
+											</DropdownMenuContent>
+										</DropdownMenu>
+									</>
+								}
+							/>
+						);
+					})}
+				</RowList>
+			)}
 		</div>
 	);
 };

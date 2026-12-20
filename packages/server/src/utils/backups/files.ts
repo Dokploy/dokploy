@@ -19,6 +19,7 @@ import {
 	getBackupFolderSiblings,
 	getBackupListInclude,
 	getS3Credentials,
+	getS3CredentialsOptions,
 } from "./utils";
 
 export interface RcloneFile {
@@ -114,6 +115,24 @@ const getErrorDetail = (error: unknown) =>
 
 const modTime = (file: RcloneFile) => Date.parse(file.ModTime ?? "") || 0;
 
+const getRcloneCredentials = async (
+	destination: Parameters<typeof getS3Credentials>[0],
+	serverId: string | null,
+) => {
+	const options = await getS3CredentialsOptions(serverId);
+	try {
+		return getS3Credentials(destination, options);
+	} catch (error) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				error instanceof Error
+					? error.message
+					: "Invalid destination credentials",
+		});
+	}
+};
+
 export const listBackupFilesByBackupId = async (
 	ctx: PermissionCtx,
 	backupId: string,
@@ -126,7 +145,7 @@ export const listBackupFilesByBackupId = async (
 		backup,
 		await getBackupFolderSiblings(backup),
 	);
-	const command = `rclone lsjson ${getS3Credentials(destination).join(" ")} --files-only --no-mimetype --use-server-modtime --include ${quote([include])} ${quote([path])}`;
+	const command = `rclone lsjson ${(await getRcloneCredentials(destination, serverId)).join(" ")} --files-only --no-mimetype --use-server-modtime --include ${quote([include])} ${quote([path])}`;
 
 	try {
 		const { stdout } = await runRclone(command, serverId);
@@ -160,7 +179,7 @@ export const getBackupDownloadUrl = async (
 		ctx,
 		backupId,
 	);
-	const command = `rclone link --expire 15m ${getS3Credentials(destination).join(" ")} ${quote([`${path}${fileName}`])}`;
+	const command = `rclone link --expire 15m ${(await getRcloneCredentials(destination, serverId)).join(" ")} ${quote([`${path}${fileName}`])}`;
 
 	try {
 		const { stdout } = await runRclone(command, serverId);

@@ -13,15 +13,19 @@ export const ToggleAutoCheckUpdates = ({ disabled }: { disabled: boolean }) => {
 	};
 
 	return (
-		<div className="flex items-center gap-4">
+		<div className="flex items-center gap-2.5">
 			<Switch
+				size="sm"
 				checked={enabled}
 				onCheckedChange={handleToggle}
 				id="autoCheckUpdatesToggle"
 				disabled={disabled}
 			/>
-			<Label className="text-primary" htmlFor="autoCheckUpdatesToggle">
-				Automatically check for new updates
+			<Label
+				className="whitespace-nowrap text-[13px] font-normal text-muted-foreground"
+				htmlFor="autoCheckUpdatesToggle"
+			>
+				Auto-check for updates
 			</Label>
 		</div>
 	);

@@ -13,6 +13,7 @@ import {
 	getBackupCommand,
 	getDatabaseBackupPath,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -30,13 +31,17 @@ export const runLibsqlBackup = async (
 
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
-		title: "Initializing Backup",
-		description: "Initializing Backup",
+		title: "libSQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	try {
 		const bucketDestination = await getDatabaseBackupPath(backup, "sql.gz");
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(libsql.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -83,7 +83,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
+					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
 					{children}
@@ -132,7 +132,9 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 									<FormLabel>File</FormLabel>
 									<FormControl>
 										<Dropzone
-											{...field}
+											ref={field.ref}
+											name={field.name}
+											onBlur={field.onBlur}
 											dropMessage="Drop file here or click to browse"
 											onChange={(files) => {
 												if (files && files.length > 0) {
@@ -155,6 +157,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 												size="sm"
 												onClick={() => field.onChange(null)}
 											>
+												<Trash2 />
 												Remove
 											</Button>
 										</div>
@@ -166,7 +169,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 						<DialogFooter>
 							<Button
 								type="button"
-								variant="outline"
+								variant="secondary"
 								onClick={() => setOpen(false)}
 							>
 								Cancel
@@ -176,6 +179,7 @@ export const UploadFileModal = ({ children, containerId, serverId }: Props) => {
 								isLoading={isLoading}
 								disabled={!file || isLoading}
 							>
+								<Upload />
 								Upload File
 							</Button>
 						</DialogFooter>

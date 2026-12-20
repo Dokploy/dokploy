@@ -1,11 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon } from "lucide-react";
+import { Plus } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import {
@@ -25,8 +24,6 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -83,7 +80,7 @@ export const AddVolumes = ({
 	serviceId,
 	serviceType,
 	refetch,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = "Add volume",
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const { mutateAsync } = api.mounts.create.useMutation();
@@ -153,242 +150,166 @@ export const AddVolumes = ({
 		refetch();
 	};
 
+	const kinds = [
+		{ value: "bind", label: "Bind mount", hidden: serviceType === "compose" },
+		{ value: "volume", label: "Volume", hidden: serviceType === "compose" },
+		{ value: "file", label: "File" },
+	] as const;
+
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			<DialogTrigger className="" asChild>
-				<Button>{children}</Button>
+			<DialogTrigger asChild>
+				<Button size="xs">
+					<Plus className="size-3.5" />
+					{children}
+				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-3xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Volumes / Mounts</DialogTitle>
+					<DialogTitle>Add mount</DialogTitle>
 				</DialogHeader>
-				{/* {isError && (
-        <div className="flex items-center flex-row gap-4 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-          <AlertTriangle className="text-red-600 dark:text-red-400" />
-          <span className="text-sm text-red-600 dark:text-red-400">
-            {error?.message}
-          </span>
-        </div>
-      )} */}
-
 				<Form {...form}>
 					<form
 						id="hook-form-volume"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full gap-4"
 					>
-						{type === "bind" && (
-							<AlertBlock>
-								<div className="space-y-2">
-									<p>
-										Make sure the host path is a valid path and exists in the
-										host machine.
-									</p>
-									<p className="text-sm text-muted-foreground">
-										<strong>Cluster Warning:</strong> If you're using cluster
-										features, bind mounts may cause deployment failures since
-										the path must exist on all worker/manager nodes. Consider
-										using external tools to distribute the folder across nodes
-										or use named volumes instead.
-									</p>
-								</div>
-							</AlertBlock>
+						{serviceType !== "compose" && (
+							<FormField
+								control={form.control}
+								name="type"
+								render={({ field }) => (
+									<div className="flex w-fit gap-1 rounded-lg border border-border p-1">
+										{kinds
+											.filter((kind) => !("hidden" in kind && kind.hidden))
+											.map((kind) => (
+												<button
+													key={kind.value}
+													type="button"
+													onClick={() => field.onChange(kind.value)}
+													className={cn(
+														"flex h-8 items-center rounded-md px-3 text-sm transition-colors",
+														field.value === kind.value
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5",
+													)}
+												>
+													{kind.label}
+												</button>
+											))}
+									</div>
+								)}
+							/>
 						)}
-						<FormField
-							control={form.control}
-							defaultValue={form.control._defaultValues.type}
-							name="type"
-							render={({ field }) => (
-								<FormItem className="space-y-3">
-									<FormLabel className="text-muted-foreground">
-										Select the Mount Type
-									</FormLabel>
-									<FormControl>
-										<RadioGroup
-											onValueChange={field.onChange}
-											defaultValue={field.value}
-											className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"
-										>
-											{serviceType !== "compose" && (
-												<FormItem className="flex items-center space-x-3 space-y-0">
-													<FormControl className="w-full">
-														<div>
-															<RadioGroupItem
-																value="bind"
-																id="bind"
-																className="peer sr-only"
-															/>
-															<Label
-																htmlFor="bind"
-																className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary has-data-[state=checked]:border-primary cursor-pointer"
-															>
-																Bind Mount
-															</Label>
-														</div>
-													</FormControl>
-												</FormItem>
-											)}
-
-											{serviceType !== "compose" && (
-												<FormItem className="flex items-center space-x-3 space-y-0">
-													<FormControl className="w-full">
-														<div>
-															<RadioGroupItem
-																value="volume"
-																id="volume"
-																className="peer sr-only"
-															/>
-															<Label
-																htmlFor="volume"
-																className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary has-data-[state=checked]:border-primary cursor-pointer"
-															>
-																Volume Mount
-															</Label>
-														</div>
-													</FormControl>
-												</FormItem>
-											)}
-
-											<FormItem
-												className={cn(
-													serviceType === "compose" && "col-span-3",
-													"flex items-center space-x-3 space-y-0",
-												)}
-											>
-												<FormControl className="w-full">
-													<div>
-														<RadioGroupItem
-															value="file"
-															id="file"
-															className="peer sr-only"
-														/>
-														<Label
-															htmlFor="file"
-															className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary has-data-[state=checked]:border-primary cursor-pointer"
-														>
-															File Mount
-														</Label>
-													</div>
-												</FormControl>
-											</FormItem>
-										</RadioGroup>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<div className="flex flex-col gap-4">
-							<FormLabel className="text-lg font-semibold leading-none tracking-tight">
-								Fill the next fields.
-							</FormLabel>
-							<div className="flex flex-col gap-2">
-								{type === "bind" && (
-									<FormField
-										control={form.control}
-										name="hostPath"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Host Path</FormLabel>
-												<FormControl>
-													<Input placeholder="Host Path" {...field} />
-												</FormControl>
-
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
+						{type === "bind" && (
+							<FormField
+								control={form.control}
+								name="hostPath"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Host path</FormLabel>
+										<FormControl>
+											<Input placeholder="/opt/data" {...field} />
+										</FormControl>
+										<p className="text-xs text-yellow-600 dark:text-yellow-500">
+											Must exist on the host, and on every node when using a
+											cluster.
+										</p>
+										<FormMessage />
+									</FormItem>
 								)}
-								{type === "volume" && (
-									<FormField
-										control={form.control}
-										name="volumeName"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Volume Name</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="Volume Name"
-														{...field}
-														value={field.value || ""}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
+							/>
+						)}
+						{type === "volume" && (
+							<FormField
+								control={form.control}
+								name="volumeName"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Volume name</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="my-data"
+												{...field}
+												value={field.value || ""}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
 								)}
-
-								{type === "file" && (
-									<>
-										<FormField
-											control={form.control}
-											name="content"
-											render={({ field }) => (
-												<FormItem className="max-w-full max-w-180">
-													<FormLabel>Content</FormLabel>
-													<FormControl>
-														<FormControl>
-															<CodeEditor
-																language="properties"
-																placeholder={`NODE_ENV=production
-PORT=3000
-`}
-																className="h-96 font-mono "
-																{...field}
-															/>
-														</FormControl>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="filePath"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>File Path</FormLabel>
-													<FormControl>
-														<FormControl>
-															<Input
-																placeholder="Name of the file"
-																{...field}
-															/>
-														</FormControl>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
+							/>
+						)}
+						{type === "file" && (
+							<>
+								<FormField
+									control={form.control}
+									name="filePath"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>File name</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="config.env"
+													{...field}
+													value={field.value || ""}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="content"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Content</FormLabel>
+											<FormControl>
+												<CodeEditor
+													language="properties"
+													placeholder={"NODE_ENV=production\nPORT=3000"}
+													wrapperClassName="h-64 font-mono"
+													{...field}
+												/>
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							</>
+						)}
+						{serviceType !== "compose" && (
+							<FormField
+								control={form.control}
+								name="mountPath"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Mount path</FormLabel>
+										<FormControl>
+											<Input placeholder="/app/data" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
 								)}
-								{serviceType !== "compose" && (
-									<FormField
-										control={form.control}
-										name="mountPath"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Mount Path (In the container)</FormLabel>
-												<FormControl>
-													<Input placeholder="Mount Path" {...field} />
-												</FormControl>
-
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								)}
-							</div>
-						</div>
+							/>
+						)}
 					</form>
 
 					<DialogFooter>
+						<Button
+							type="button"
+							variant="secondary"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={form.formState.isSubmitting}
 							form="hook-form-volume"
 							type="submit"
 						>
-							Create
+							<Plus />
+							Add mount
 						</Button>
 					</DialogFooter>
 				</Form>

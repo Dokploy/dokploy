@@ -12,7 +12,8 @@ export const Logo = ({
 	logoUrl,
 	logoLightUrl,
 }: Props) => {
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme: theme, forcedTheme } = useTheme();
+	const resolvedTheme = forcedTheme ?? theme;
 	const effectiveUrl =
 		resolvedTheme === "light" && logoLightUrl ? logoLightUrl : logoUrl;
 

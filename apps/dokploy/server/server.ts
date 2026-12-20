@@ -10,6 +10,7 @@ import {
 	createDefaultTraefikConfig,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
+	initAgentMetricsJob,
 	initCancelDeployments,
 	initCronJobs,
 	initEnterpriseBackupCronJobs,
@@ -26,7 +27,6 @@ import { initInactiveAccountsJob } from "@/server/utils/inactive-accounts";
 import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
 import { setupDockerContainerLogsWebSocketServer } from "@/server/wss/docker-container-logs";
 import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
-import { setupDockerStatsMonitoringSocketServer } from "@/server/wss/docker-stats";
 import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
 import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
@@ -73,6 +73,7 @@ type ApiRoute = () => Promise<{
 
 const staticApiRoutes: Record<string, ApiRoute> = {
 	"/api/health": () => import("./routes/health"),
+	"/api/agent/metrics": () => import("./routes/agent/metrics"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
 	"/api/stripe/webhook": () => import("./routes/stripe/webhook"),
 	"/api/providers/github/setup": () =>
@@ -294,9 +295,6 @@ const main = async () => {
 	setupDockerContainerTerminalWebSocketServer(server);
 	setupTerminalWebSocketServer(server);
 	setupSandboxExecWebSocketServer(server);
-	if (!IS_CLOUD) {
-		setupDockerStatsMonitoringSocketServer(server);
-	}
 	handleUi = isHeadless
 		? (_req: http.IncomingMessage, res: http.ServerResponse) =>
 				sendJson(res, 404, {
@@ -309,6 +307,9 @@ const main = async () => {
 		console.error("Dokploy server error", error);
 		process.exit(1);
 	});
+	if (isProd && !IS_CLOUD) {
+		await initCancelDeployments();
+	}
 	server.listen(PORT, HOST);
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
 
@@ -318,11 +319,11 @@ const main = async () => {
 		reloadTraefikDynamicConfig();
 		await initCronJobs();
 		await initSchedules();
-		await initCancelDeployments();
 		await initVolumeBackupsCronJobs();
 		await sendDokployRestartNotifications();
 	}
 	await initEnterpriseBackupCronJobs();
+	initAgentMetricsJob();
 	if (IS_CLOUD) {
 		initOnboardingEmailJobs();
 		initInactiveAccountsJob();
@@ -339,6 +340,14 @@ const main = async () => {
 		await startDeploymentWorker();
 	}
 };
+
+process.on("unhandledRejection", (reason) => {
+	console.error("Unhandled rejection", reason);
+});
+
+process.on("uncaughtException", (error) => {
+	console.error("Uncaught exception", error);
+});
 
 main().catch((error) => {
 	console.error("Failed to start the Dokploy server", error);

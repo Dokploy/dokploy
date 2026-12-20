@@ -3,19 +3,11 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -92,14 +84,9 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
-					<CardTitle className="text-xl">Run Command</CardTitle>
-					<CardDescription>
-						Override a custom command to the compose file
-					</CardDescription>
-				</div>
+		<Card>
+			<CardHeader>
+				<CardTitle>Deploy command</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
@@ -107,26 +94,18 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<AlertBlock type="warning">
-							Modifying the default command may affect deployment stability,
-							impacting logs and monitoring. Proceed carefully and test
-							thoroughly. By default, the command starts with{" "}
-							<strong>docker</strong>.
-						</AlertBlock>
 						<div className="flex flex-col gap-4">
 							{data?.composeType === "docker-compose" && (
 								<FormField
 									control={form.control}
 									name="pullImages"
 									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs">
-											<div className="space-y-0.5">
+										<FormItem className="flex flex-row items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
+											<div className="flex min-w-0 flex-col gap-0.5">
 												<FormLabel>Pull latest images on deploy</FormLabel>
-												<FormDescription>
-													Adds <strong>--pull always</strong> to the default
-													command so every deploy fetches the newest image for
-													each tag. Has no effect when a custom command is set.
-												</FormDescription>
+												<span className="text-xs text-muted-foreground">
+													Adds --pull always to the default command.
+												</span>
 											</div>
 											<FormControl>
 												<Switch
@@ -145,19 +124,23 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 									<FormItem>
 										<FormLabel>Command</FormLabel>
 										<FormControl>
-											<Input placeholder="Custom command" {...field} />
+											<Input
+												placeholder={defaultCommand || "Custom command"}
+												className="font-mono"
+												{...field}
+											/>
 										</FormControl>
-
-										<FormDescription>
-											Default Command ({defaultCommand})
-										</FormDescription>
+										<span className="text-xs text-muted-foreground">
+											Leave empty to use the default. Custom commands can break
+											logs and monitoring.
+										</span>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
 						</div>
 						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" className="w-fit">
+							<Button isLoading={isPending} type="submit" size="sm">
 								Save
 							</Button>
 						</div>

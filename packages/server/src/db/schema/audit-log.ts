@@ -91,6 +91,7 @@ export type AuditResourceType =
 	| "swarm"
 	| "previewDeployment"
 	| "organization"
+	| "invitation"
 	| "cluster"
 	| "mount"
 	| "application"

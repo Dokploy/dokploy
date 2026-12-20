@@ -18,10 +18,10 @@ RUN pnpm --filter=./apps/dokploy run build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter=./apps/dokploy --prod deploy --legacy /prod/app
 
-# Optional peers pnpm auto-installs for better-auth/drizzle adapters Dokploy never loads (Next, Prisma, SQLite, PGlite...).
-RUN cd /prod/app/node_modules/.pnpm && rm -rf \
-    next@* @next+* prisma@* @prisma+* effect@* typescript@* @typescript+* \
-    @electric-sql+pglite@* better-sqlite3@* sharp@* @img+* rolldown@* @rolldown+* drizzle-kit@*
+# Drops node-pty's Windows/macOS binaries (it is compiled for Linux above), type declarations, docs and sourcemaps.
+RUN rm -rf /prod/app/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds \
+    && find /prod/app/node_modules/.pnpm -type f \( -name "*.d.ts" -o -name "*.d.mts" -o -name "*.d.cts" -o -name "*.map" -o -name "*.md" \) -delete \
+    && find apps/dokploy/dist-server -name "*.map" -delete
 
 FROM base AS dokploy
 WORKDIR /app
@@ -42,8 +42,7 @@ ARG NIXPACKS_VERSION=1.41.0
 RUN curl -sSL https://nixpacks.com/install.sh -o install.sh \
     && chmod +x install.sh \
     && ./install.sh \
-    && rm install.sh \
-    && pnpm install -g tsx
+    && rm install.sh
 
 ARG RAILPACK_VERSION=0.15.4
 RUN curl -sSL https://railpack.com/install.sh | bash
@@ -65,4 +64,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
 # tini reaps HEALTHCHECK child processes that Node (as PID 1) leaves defunct.
 ENTRYPOINT ["/usr/bin/tini", "--"]
 
-CMD ["sh", "-c", "node -r dotenv/config dist-server/wait-for-postgres.mjs && node -r dotenv/config dist-server/migration.mjs && exec node dist-server/server.mjs"]
+CMD ["sh", "-c", "node -r dotenv/config dist-server/wait-for-postgres.mjs && node -r dotenv/config dist-server/migration.mjs && exec node -r dotenv/config dist-server/server.mjs"]

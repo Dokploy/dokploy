@@ -3,7 +3,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -33,8 +32,8 @@ export const ShowNodeApplications = ({ serverId }: Props) => {
 		return (
 			<Dialog>
 				<DialogTrigger asChild>
-					<Button variant="outline" size="sm">
-						<Loader2 className="h-4 w-4 mr-2 animate-spin" />
+					<Button variant="outline" size="xs">
+						<Loader2 className="size-3.5 animate-spin" />
 					</Button>
 				</DialogTrigger>
 			</Dialog>
@@ -82,17 +81,14 @@ export const ShowNodeApplications = ({ serverId }: Props) => {
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="sm">
-					<Layers className="h-4 w-4 mr-2" />
+				<Button variant="outline" size="xs">
+					<Layers className="size-3.5" />
 					Services
 				</Button>
 			</DialogTrigger>
 			<DialogContent className={"sm:max-w-10xl"}>
 				<DialogHeader>
-					<DialogTitle>Node Applications</DialogTitle>
-					<DialogDescription>
-						See in detail the applications running on this node
-					</DialogDescription>
+					<DialogTitle>Services</DialogTitle>
 				</DialogHeader>
 				<div className="max-h-[80vh]">
 					<DataTable columns={columns} data={combinedData ?? []} />

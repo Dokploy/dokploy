@@ -87,14 +87,14 @@ export function AnalyzeLogs({ logs, context }: Props) {
 		>
 			<PopoverTrigger asChild>
 				<Button
-					variant="outline"
-					size="sm"
-					className="h-9"
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
 					disabled={logs.length === 0}
 					title="Analyze logs with AI"
+					aria-label="Analyze logs with AI"
 				>
-					<Bot className="mr-2 size-4" />
-					AI
+					<Bot className="size-3.5" />
 				</Button>
 			</PopoverTrigger>
 			<PopoverContent
@@ -124,7 +124,7 @@ export function AnalyzeLogs({ logs, context }: Props) {
 									analyzing logs.
 								</p>
 								<Button size="sm" variant="outline" asChild>
-									<Link to="/dashboard/settings/ai">
+									<Link to="/settings/$section" params={{ section: "ai" }}>
 										<Settings className="mr-2 h-3.5 w-3.5" />
 										Configure AI Provider
 									</Link>

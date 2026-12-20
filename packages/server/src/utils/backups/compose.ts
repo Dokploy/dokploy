@@ -13,6 +13,7 @@ import {
 	getBackupCommand,
 	getDatabaseBackupPath,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -31,7 +32,7 @@ export const runComposeBackup = async (
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "Compose Backup",
-		description: "Compose Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 
 	try {
@@ -40,7 +41,11 @@ export const runComposeBackup = async (
 			databaseType === "mongo" ? "bson.gz" : "sql.gz",
 		);
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(compose.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

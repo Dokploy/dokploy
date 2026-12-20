@@ -30,32 +30,19 @@ const baseSettings: WebServerSettings = {
 	enableDockerCleanup: false,
 	telemetryProviderIds: [],
 	vectorAgentOrganizationId: null,
+	s3EnvAuthOrganizationId: null,
 	instanceOwnerId: null,
 	pendingOwnerId: null,
 	pendingOwnerExpiresAt: null,
 	buildsConcurrency: 1,
 	logCleanupCron: null,
-	metricsConfig: {
-		containers: {
-			refreshRate: 20,
-			services: {
-				include: [],
-				exclude: [],
-			},
-		},
-		server: {
-			type: "Dokploy",
-			cronJob: "",
-			port: 4500,
-			refreshRate: 20,
-			retentionDays: 2,
-			token: "",
-			thresholds: {
-				cpu: 0,
-				memory: 0,
-			},
-			urlCallback: "",
-		},
+	agentConfig: {
+		url: "",
+		token: "",
+		interval: 60,
+		headers: "",
+		retentionDays: 30,
+		thresholds: { cpu: 0, memory: 0 },
 	},
 	whitelabelingConfig: {
 		appName: null,

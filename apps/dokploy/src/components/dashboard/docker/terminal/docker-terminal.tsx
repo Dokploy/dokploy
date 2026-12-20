@@ -1,12 +1,17 @@
 import { Terminal } from "@xterm/xterm";
+import { SquareTerminal } from "lucide-react";
 import React, { useEffect, useRef } from "react";
 import { FitAddon } from "xterm-addon-fit";
+import { EmptyState } from "~/components/shared/list-states";
 import "@xterm/xterm/css/xterm.css";
 import { AttachAddon } from "@xterm/addon-attach";
 import { ClipboardAddon } from "@xterm/addon-clipboard";
-import { useTheme } from "next-themes";
-import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import {
+	TerminalShellSwitch,
+	TerminalWindow,
+} from "~/components/shared/terminal-window";
 import { fixMacOsAltKeys } from "~/lib/terminal-keyboard";
+import { terminalOptions } from "~/lib/terminal-theme";
 
 interface Props {
 	id: string;
@@ -26,8 +31,7 @@ export const DockerTerminal: React.FC<Props> = ({
 	serviceId,
 }) => {
 	const termRef = useRef(null);
-	const [activeWay, setActiveWay] = React.useState<string | undefined>("bash");
-	const { resolvedTheme } = useTheme();
+	const [activeWay, setActiveWay] = React.useState<"bash" | "sh">("bash");
 	useEffect(() => {
 		if (!containerId || containerId === PLACEHOLDER_CONTAINER_ID) {
 			return;
@@ -50,16 +54,7 @@ export const DockerTerminal: React.FC<Props> = ({
 			if (container) {
 				container.innerHTML = "";
 			}
-			term = new Terminal({
-				cursorBlink: true,
-				lineHeight: 1.4,
-				convertEol: true,
-				theme: {
-					cursor: resolvedTheme === "light" ? "#000000" : "transparent",
-					background: "rgba(0, 0, 0, 0)",
-					foreground: "currentColor",
-				},
-			});
+			term = new Terminal(terminalOptions);
 			const addonFit = new FitAddon();
 			const clipboardAddon = new ClipboardAddon();
 			term.loadAddon(clipboardAddon);
@@ -68,6 +63,7 @@ export const DockerTerminal: React.FC<Props> = ({
 			term.open(termRef.current);
 			term.loadAddon(addonFit);
 			addonFit.fit();
+			term.focus();
 
 			const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 			const wsUrl = `${protocol}//${window.location.host}/docker-container-terminal?containerId=${containerId}&activeWay=${activeWay}&cols=${term.cols}&rows=${term.rows}${serverId ? `&serverId=${serverId}` : ""}${serviceId ? `&serviceId=${serviceId}` : ""}`;
@@ -101,31 +97,35 @@ export const DockerTerminal: React.FC<Props> = ({
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
 
-	return (
-		<div className="flex flex-col gap-4">
-			{hasContainer && (
-				<div className="flex flex-col gap-2  mt-4">
-					<span>
-						Select way to connect to <b>{containerId}</b>
-					</span>
-					<Tabs value={activeWay} onValueChange={setActiveWay}>
-						<TabsList>
-							<TabsTrigger value="bash">Bash</TabsTrigger>
-							<TabsTrigger value="sh">/bin/sh</TabsTrigger>
-						</TabsList>
-					</Tabs>
-				</div>
-			)}
-			{hasContainer ? (
-				<div className="w-full h-[420px] rounded-lg p-2 bg-transparent border">
-					<div id={id} ref={termRef} className="h-full" />
-				</div>
-			) : (
-				<div className="flex h-[420px] w-full items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-					Select a container above to open a terminal. If none are listed, make
-					sure the service is deployed and running.
-				</div>
-			)}
-		</div>
+	return hasContainer ? (
+		<TerminalWindow
+			className="mt-4 h-[460px]"
+			title={
+				<>
+					<span className="text-zinc-200">{containerId.slice(0, 12)}</span>
+					<span className="text-zinc-600"> — </span>
+					{activeWay === "bash" ? "bash" : "/bin/sh"}
+				</>
+			}
+			actions={
+				<TerminalShellSwitch
+					value={activeWay}
+					onChange={setActiveWay}
+					options={[
+						{ value: "bash", label: "bash" },
+						{ value: "sh", label: "sh" },
+					]}
+				/>
+			}
+		>
+			<div id={id} ref={termRef} className="h-full" />
+		</TerminalWindow>
+	) : (
+		<EmptyState
+			icon={SquareTerminal}
+			title="Pick a container"
+			description="Choose one above to open a shell. If none are listed, deploy the service first."
+			className="h-[420px] justify-center"
+		/>
 	);
 };

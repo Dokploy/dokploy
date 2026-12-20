@@ -8,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -51,23 +50,19 @@ export const ExtendSandboxTimeout = ({
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline">
-					<Clock className="size-4" />
-					Extend timeout
+				<Button variant="outline" size="xs">
+					<Clock className="size-3.5" />
+					Timeout
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-md">
+			<DialogContent className="sm:max-w-sm">
 				<DialogHeader>
-					<DialogTitle>Extend timeout</DialogTitle>
-					<DialogDescription>
-						The sandbox will be killed this many minutes after its last
-						activity.
-					</DialogDescription>
+					<DialogTitle>Edit timeout</DialogTitle>
 				</DialogHeader>
 				<Form {...form}>
 					<form
 						id="extend-sandbox-form"
-						className="grid gap-4"
+						className="grid gap-2"
 						onSubmit={form.handleSubmit(async (values) => {
 							await mutateAsync({
 								sandboxId,
@@ -76,6 +71,7 @@ export const ExtendSandboxTimeout = ({
 								.then(async () => {
 									toast.success("Timeout updated");
 									await utils.sandbox.one.invalidate({ sandboxId });
+									await utils.sandbox.list.invalidate();
 									setOpen(false);
 								})
 								.catch(() => toast.error("Error updating the timeout"));
@@ -86,7 +82,7 @@ export const ExtendSandboxTimeout = ({
 							name="minutes"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Timeout (minutes)</FormLabel>
+									<FormLabel>Idle timeout (minutes)</FormLabel>
 									<FormControl>
 										<Input
 											type="number"
@@ -102,9 +98,19 @@ export const ExtendSandboxTimeout = ({
 								</FormItem>
 							)}
 						/>
+						<p className="text-xs text-muted-foreground">
+							Counted from the last activity.
+						</p>
 					</form>
 				</Form>
 				<DialogFooter>
+					<Button
+						variant="secondary"
+						type="button"
+						onClick={() => setOpen(false)}
+					>
+						Cancel
+					</Button>
 					<Button
 						type="submit"
 						form="extend-sandbox-form"
