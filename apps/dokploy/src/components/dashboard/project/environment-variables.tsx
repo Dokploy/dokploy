@@ -122,7 +122,19 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl">
+			<DialogContent
+				className="sm:max-w-6xl"
+				onEscapeKeyDown={(e) => {
+					if (form.formState.isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+				onInteractOutside={(e) => {
+					if (form.formState.isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+			>
 				<DialogHeader>
 					<DialogTitle>Environment variables</DialogTitle>
 				</DialogHeader>
