@@ -229,6 +229,45 @@ describe("loginOrganizationRegistries (#5565)", () => {
 		]);
 	});
 
+	it.each(["index.docker.io", "registry-1.docker.io"])(
+		"matches a full %s prefix across Docker Hub image names",
+		async (alias) => {
+			findMany.mockResolvedValue([
+				{ ...older, registryUrl: "docker.io", imagePrefix: `${alias}/user-a` },
+				{ ...newer, registryUrl: "" },
+			] as never);
+			localExec.mockResolvedValueOnce({
+				stdout: `${alias}/user-a/app:latest\ndocker.io/user-a/api\nuser-a/web`,
+				stderr: "",
+			});
+
+			await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+			expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
+				{ input: "old" },
+			]);
+		},
+	);
+
+	it("keeps the existing login when Docker Hub aliases give two accounts the same prefix", async () => {
+		findMany.mockResolvedValue([
+			{
+				...older,
+				registryUrl: "docker.io",
+				imagePrefix: "index.docker.io/user-a",
+			},
+			{ ...newer, registryUrl: "", imagePrefix: "user-a" },
+		] as never);
+		localExec.mockResolvedValueOnce({ stdout: "user-a/app", stderr: "" });
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile).not.toHaveBeenCalled();
+		expect(localExec).toHaveBeenLastCalledWith(
+			expect.stringContaining("Keeping the existing login"),
+		);
+	});
+
 	it("keeps the server login for identical prefixes", async () => {
 		findMany.mockResolvedValue([
 			older,

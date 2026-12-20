@@ -90,9 +90,11 @@ function matchRegistry(candidates: Registry[], host: string, path: string) {
 		const prefix = (candidate.imagePrefix?.trim() || candidate.username)
 			.toLowerCase()
 			.replace(/^\/+|\/+$/g, "");
-		const relative = prefix.startsWith(`${host}/`)
-			? prefix.slice(host.length + 1)
-			: prefix;
+		const slash = prefix.indexOf("/");
+		const relative =
+			slash !== -1 && registryHost(prefix.slice(0, slash)) === host
+				? prefix.slice(slash + 1)
+				: prefix;
 		if (!relative || (path !== relative && !path.startsWith(`${relative}/`)))
 			continue;
 		if (relative.length > length) {
@@ -138,7 +140,7 @@ export const loginOrganizationRegistries = async (
 					.catch(() => undefined)
 			: undefined;
 	for (const [host, group] of byHost) {
-		let [registry] = group;
+		let registry: Registry | undefined = group[0];
 		if (group.length > 1) {
 			// Docker stores only one login per host. Never guess based on creation order.
 			const paths = images?.filter((image) => image.host === host);
