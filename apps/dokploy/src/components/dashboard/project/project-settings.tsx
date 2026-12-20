@@ -1,3 +1,4 @@
+import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { getRouteApi } from "@tanstack/react-router";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -44,6 +45,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	const removeEnvironment = api.environment.remove.useMutation();
 	const duplicateEnvironment = api.environment.duplicate.useMutation();
 	const [name, setName] = useState("");
+	const [nameError, setNameError] = useState<string>();
 	const [editing, setEditing] = useState<{
 		open: boolean;
 		environment?: Environment;
@@ -53,6 +55,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 
 	useEffect(() => {
 		setName(project?.name ?? "");
+		setNameError(undefined);
 		setDescription(project?.description ?? "");
 	}, [project?.name, project?.description]);
 
@@ -117,8 +120,17 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				className="flex flex-col gap-4 border border-input bg-card p-6 max-sm:p-4 rounded-lg"
 				onSubmit={async (e) => {
 					e.preventDefault();
+					const parsedName =
+						name === project?.name
+							? undefined
+							: projectNameSchema.safeParse(name);
+					if (parsedName && !parsedName.success) {
+						setNameError(parsedName.error.issues[0]?.message);
+						return;
+					}
+					setNameError(undefined);
 					await update
-						.mutateAsync({ projectId, name, description })
+						.mutateAsync({ projectId, name: parsedName?.data, description })
 						.then(() => {
 							toast.success("Project updated");
 							utils.project.one.invalidate({ projectId });
@@ -136,8 +148,22 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 					<Input
 						id="project-name"
 						value={name}
-						onChange={(e) => setName(e.target.value)}
+						aria-invalid={!!nameError}
+						aria-describedby={nameError ? "project-name-error" : undefined}
+						onChange={(e) => {
+							setName(e.target.value);
+							setNameError(undefined);
+						}}
 					/>
+					{nameError && (
+						<p
+							id="project-name-error"
+							role="alert"
+							className="text-sm font-medium text-destructive"
+						>
+							{nameError}
+						</p>
+					)}
 				</div>
 				<div className="flex flex-col gap-2">
 					<Label
