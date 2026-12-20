@@ -351,80 +351,43 @@ export const deleteFileMount = async (mountId: string) => {
 	} catch {}
 };
 
+type MountNested = Awaited<ReturnType<typeof findMountById>>;
+
+// The loaded relation is the service the row actually belongs to; serviceType
+// can go stale (the column defaults to "application"), and trusting it sent
+// files to a path relative to the Dokploy process instead of the service dir.
+const getMountService = (mount: MountNested) =>
+	mount.application ??
+	mount.postgres ??
+	mount.mariadb ??
+	mount.mongo ??
+	mount.mysql ??
+	mount.redis ??
+	mount.compose ??
+	mount.libsql ??
+	null;
+
 export const getBaseFilesPath = async (mountId: string) => {
 	const mount = await findMountById(mountId);
 
-	let absoluteBasePath = "";
-	let appName = "";
-	let directoryPath = "";
-
-	if (mount.serviceType === "application" && mount.application) {
-		const { APPLICATIONS_PATH } = paths(!!mount.application.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.application.appName;
-	} else if (mount.serviceType === "postgres" && mount.postgres) {
-		const { APPLICATIONS_PATH } = paths(!!mount.postgres.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.postgres.appName;
-	} else if (mount.serviceType === "mariadb" && mount.mariadb) {
-		const { APPLICATIONS_PATH } = paths(!!mount.mariadb.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.mariadb.appName;
-	} else if (mount.serviceType === "mongo" && mount.mongo) {
-		const { APPLICATIONS_PATH } = paths(!!mount.mongo.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.mongo.appName;
-	} else if (mount.serviceType === "mysql" && mount.mysql) {
-		const { APPLICATIONS_PATH } = paths(!!mount.mysql.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.mysql.appName;
-	} else if (mount.serviceType === "redis" && mount.redis) {
-		const { APPLICATIONS_PATH } = paths(!!mount.redis.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.redis.appName;
-	} else if (mount.serviceType === "compose" && mount.compose) {
-		const { COMPOSE_PATH } = paths(!!mount.compose.serverId);
-		appName = mount.compose.appName;
-		absoluteBasePath = path.resolve(COMPOSE_PATH);
-	} else if (mount.serviceType === "libsql" && mount.libsql) {
-		const { APPLICATIONS_PATH } = paths(!!mount.libsql.serverId);
-		absoluteBasePath = path.resolve(APPLICATIONS_PATH);
-		appName = mount.libsql.appName;
+	const service = getMountService(mount);
+	if (!service?.appName) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: `Mount ${mountId} is not attached to a service`,
+		});
 	}
-	directoryPath = path.join(absoluteBasePath, appName, "files");
 
-	return directoryPath;
+	const { APPLICATIONS_PATH, COMPOSE_PATH } = paths(!!service.serverId);
+	const absoluteBasePath = path.resolve(
+		mount.compose ? COMPOSE_PATH : APPLICATIONS_PATH,
+	);
+
+	return path.join(absoluteBasePath, service.appName, "files");
 };
 
-type MountNested = Awaited<ReturnType<typeof findMountById>>;
-export const getServerId = async (mount: MountNested) => {
-	if (mount.serviceType === "application" && mount?.application?.serverId) {
-		return mount.application.serverId;
-	}
-	if (mount.serviceType === "postgres" && mount?.postgres?.serverId) {
-		return mount.postgres.serverId;
-	}
-	if (mount.serviceType === "mariadb" && mount?.mariadb?.serverId) {
-		return mount.mariadb.serverId;
-	}
-	if (mount.serviceType === "mongo" && mount?.mongo?.serverId) {
-		return mount.mongo.serverId;
-	}
-	if (mount.serviceType === "mysql" && mount?.mysql?.serverId) {
-		return mount.mysql.serverId;
-	}
-	if (mount.serviceType === "redis" && mount?.redis?.serverId) {
-		return mount.redis.serverId;
-	}
-	if (mount.serviceType === "compose" && mount?.compose?.serverId) {
-		return mount.compose.serverId;
-	}
-	if (mount.serviceType === "libsql" && mount?.libsql?.serverId) {
-		return mount.libsql.serverId;
-	}
-
-	return null;
-};
+export const getServerId = async (mount: MountNested) =>
+	getMountService(mount)?.serverId ?? null;
 
 const BLOCKED_HOST_PATHS = [
 	"/etc",
