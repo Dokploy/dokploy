@@ -10,11 +10,13 @@ export const DEMO_KEY_MASK = "********";
 const REFRESH_MS = 60_000;
 const PRIVATE_KEY_BLOCK =
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
+const SWARM_JOIN_TOKEN = /SWMTKN-1-[0-9a-z]+-[0-9a-z]+/gi;
 const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
 const HIDDEN_PROCEDURES = new Set([
 	"docker.readContainerFile",
 	"dockerVolume.listVolumeFiles",
 	"dockerVolume.readVolumeFile",
+	"sandbox.readFile",
 ]);
 const MASKED_TOKENS = new Set([
 	"admin.getAgentSettings",
@@ -78,7 +80,9 @@ const refreshServerIps = async () => {
 export const hideInText = (text: string) =>
 	ipRules.reduce(
 		(result, [rule, mask]) => result.replace(rule, mask),
-		text.replace(PRIVATE_KEY_BLOCK, DEMO_KEY_MASK),
+		text
+			.replace(PRIVATE_KEY_BLOCK, DEMO_KEY_MASK)
+			.replace(SWARM_JOIN_TOKEN, DEMO_KEY_MASK),
 	);
 
 const hideInValue = (value: unknown): unknown => {

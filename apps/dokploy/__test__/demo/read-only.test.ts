@@ -71,6 +71,17 @@ const router = createTRPCRouter({
 			interval: 60,
 		})),
 	}),
+	cluster: createTRPCRouter({
+		addManager: publicProcedure.query(() => ({
+			command:
+				"docker swarm join --token SWMTKN-1-3pu6hszjas19xyp7ghgosyx9k8atbfcr8p2is99znpy26u2lkl-1awxwuwd3z9j1z3puu7rcgdbx 203.0.113.7:2377",
+		})),
+	}),
+	sandbox: createTRPCRouter({
+		readFile: publicProcedure
+			.input(z.object({ sandboxId: z.string(), path: z.string() }))
+			.query(readFile),
+	}),
 	docker: createTRPCRouter({
 		readContainerFile: publicProcedure
 			.input(z.object({ containerId: z.string(), path: z.string() }))
@@ -123,6 +134,12 @@ describe("demo mode", () => {
 		);
 	});
 
+	it("hides swarm join tokens", async () => {
+		await expect(caller.cluster.addManager()).resolves.toEqual({
+			command: "docker swarm join --token ******** ***.***.***.***:2377",
+		});
+	});
+
 	it("refuses to read acme.json", async () => {
 		for (const path of [
 			"/etc/dokploy/traefik/dynamic/acme.json",
@@ -140,7 +157,7 @@ describe("demo mode", () => {
 		);
 	});
 
-	it("refuses to list or read container and volume files", async () => {
+	it("refuses to list or read container, volume and sandbox files", async () => {
 		readFile.mockClear();
 		await expect(
 			caller.docker.readContainerFile({
@@ -156,6 +173,9 @@ describe("demo mode", () => {
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		await expect(
 			caller.dockerVolume.readVolumeFile({ volumeName: "v1", path: "/data" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(
+			caller.sandbox.readFile({ sandboxId: "s1", path: "/app/key.pem" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(readFile).not.toHaveBeenCalled();
 	});
