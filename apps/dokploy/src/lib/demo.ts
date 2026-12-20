@@ -1,4 +1,3 @@
-export const DEMO_EDITING_MESSAGE = "Editing is disabled in demo mode";
 export const DEMO_READ_ONLY_MESSAGE = "This is a read-only demo instance.";
 export const DEMO_HIDDEN_MESSAGE = "This is hidden in demo mode.";
 export const DEMO_TERMINAL_MESSAGE = "Terminal is not accessible in demo mode.";
