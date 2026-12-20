@@ -88,20 +88,25 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 	}, [data, isDirty, form]);
 
 	const onSubmit = async (formData: EnvironmentSchema) => {
+		// Only send fields edited in this tab, so a stale form cannot
+		// revert values saved from another tab or user (see #6392).
+		const dirtyFields = form.formState.dirtyFields;
+		const changedFields = Object.fromEntries(
+			Object.entries(dirtyFields)
+				.filter(([, isDirty]) => isDirty)
+				.map(([key]) => [key, formData[key as keyof EnvironmentSchema]]),
+		);
 		mutateAsync({
-			env: formData.env,
-			buildArgs: formData.buildArgs,
-			buildSecrets: formData.buildSecrets,
-			createEnvFile: formData.createEnvFile,
+			...changedFields,
 			applicationId,
 		})
 			.then(async () => {
 				toast.success("Variables saved");
 				// Otherwise the reset effect re-applies the pre-save cached value
 				utils.application.one.setData({ applicationId }, (prev) =>
-					prev ? { ...prev, ...formData } : prev,
+					prev ? { ...prev, ...changedFields } : prev,
 				);
-				form.reset(formData);
+				form.reset({ ...formData, ...changedFields });
 				await refetch();
 			})
 			.catch(() => {
