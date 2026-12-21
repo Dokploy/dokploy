@@ -14,7 +14,7 @@ const DatabasePanel = lazy(() =>
 );
 
 const PanelFallback = () => (
-	<div className="flex flex-1 items-center justify-center py-16 text-muted-foreground">
+	<div className="absolute inset-y-0 right-0 z-20 flex w-[max(60%,480px)] max-w-full items-center justify-center border-l border-border bg-background text-muted-foreground max-md:w-full">
 		<Loader2 className="size-4 animate-spin" />
 	</div>
 );
