@@ -1,6 +1,6 @@
 import { IS_CLOUD } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
-import { organization } from "@dokploy/server/db/schema";
+import { member, organization } from "@dokploy/server/db/schema";
 import { findServersByOrganizationForVectorAgent } from "@dokploy/server/services/server";
 import {
 	getWebServerSettings,
@@ -11,7 +11,7 @@ import {
 	withVectorTargetLock,
 } from "@dokploy/server/setup/vector-setup";
 import { DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT } from "@dokploy/server/utils/organization-membership-limit";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 
 export const getOrganizationMembershipLimit = async (
 	organizationId: string,
@@ -21,6 +21,29 @@ export const getOrganizationMembershipLimit = async (
 		columns: { membershipLimit: true },
 	});
 	return row?.membershipLimit ?? DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT;
+};
+
+export const ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE =
+	"This organization has reached its member limit";
+
+// For joins that skip Better Auth's organization plugin (credentials, SSO, SCIM).
+// Inside a transaction the row lock makes concurrent joins wait, so they can't
+// both take the last seat. The count includes the owner.
+export const hasRoomForNewMember = async (
+	organizationId: string,
+	executor: Pick<typeof db, "select"> = db,
+) => {
+	const [row] = await executor
+		.select({ membershipLimit: organization.membershipLimit })
+		.from(organization)
+		.where(eq(organization.id, organizationId))
+		.for("update");
+	const [members] = await executor
+		.select({ total: count() })
+		.from(member)
+		.where(eq(member.organizationId, organizationId));
+	const limit = row?.membershipLimit ?? DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT;
+	return (members?.total ?? 0) < limit;
 };
 
 export const removeVectorAgents = async (organizationId: string) => {

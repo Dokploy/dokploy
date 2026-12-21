@@ -43,7 +43,11 @@ import {
 	MCP_SCOPES,
 	resolveOAuthAccessToken,
 } from "../services/mcp-oauth";
-import { getOrganizationMembershipLimit } from "../services/organization";
+import {
+	getOrganizationMembershipLimit,
+	hasRoomForNewMember,
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
+} from "../services/organization";
 import {
 	type AuditAction,
 	type AuditResourceType,
@@ -494,6 +498,20 @@ const auditRejections =
 		}
 	};
 
+const assertOrganizationHasRoom = async (
+	organizationId: string | null | undefined,
+	executor?: Parameters<typeof hasRoomForNewMember>[1],
+) => {
+	if (
+		organizationId &&
+		!(await hasRoomForNewMember(organizationId, executor))
+	) {
+		throw new APIError("FORBIDDEN", {
+			message: ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
+		});
+	}
+};
+
 const createBetterAuth = () =>
 	betterAuth({
 		database: drizzleAdapter(db, {
@@ -750,7 +768,25 @@ const createBetterAuth = () =>
 				create: {
 					before: async (_user, context) => {
 						if (context?.path.includes("/scim")) {
+							const scimContext = context.context as {
+								scimProvider?: { organizationId?: string | null };
+							};
+							await assertOrganizationHasRoom(
+								scimContext.scimProvider?.organizationId,
+							);
 							return { data: { emailVerified: true } };
+						}
+						// Checked before the user row exists, so a full organization
+						// doesn't leave an SSO user behind with no membership.
+						if (context?.path.includes("/sso")) {
+							const providerId = context.params?.providerId;
+							if (providerId) {
+								const provider = await db.query.ssoProvider.findFirst({
+									where: eq(schema.ssoProvider.providerId, providerId),
+									columns: { organizationId: true },
+								});
+								await assertOrganizationHasRoom(provider?.organizationId);
+							}
 						}
 						if (IS_CLOUD && (await isDisposableEmail(_user.email))) {
 							throw new APIError("BAD_REQUEST", {
@@ -879,12 +915,15 @@ const createBetterAuth = () =>
 							const defaultRole = provider.organizationId
 								? await resolveOrganizationDefaultRole(provider.organizationId)
 								: "member";
-							await db.insert(schema.member).values({
-								userId: user.id,
-								organizationId: provider?.organizationId || "",
-								role: defaultRole,
-								createdAt: new Date(),
-								isDefault: true,
+							await db.transaction(async (tx) => {
+								await assertOrganizationHasRoom(provider.organizationId, tx);
+								await tx.insert(schema.member).values({
+									userId: user.id,
+									organizationId: provider?.organizationId || "",
+									role: defaultRole,
+									createdAt: new Date(),
+									isDefault: true,
+								});
 							});
 						}
 
