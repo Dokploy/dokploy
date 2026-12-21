@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
+import { buildAiPrompt } from "../utils/ai/system-prompt";
 import { findServerById } from "./server";
 import { getWebServerSettings } from "./web-server-settings";
 
@@ -277,7 +278,8 @@ export const suggestVariants = async ({
 		const result = await generateText({
 			model,
 			output: Output.object({ schema: fullSchema }),
-			prompt: `
+			...buildAiPrompt(
+				`
 		    Act as advanced DevOps engineer. Analyze the user's request and generate up to 3 deployment suggestions, each with a complete docker compose configuration.
 
 		    CRITICAL - Read the user's request carefully and follow the appropriate strategy:
@@ -366,8 +368,11 @@ export const suggestVariants = async ({
 		       - serviceName: the name of the service in the docker-compose
 		    2. Make sure the service is properly configured to work with the specified port
 
-		    User's request: ${input}
+		    User's request: `,
+				`${input}
 		  `,
+				aiSettings.systemPrompt,
+			),
 		});
 
 		const output = result.output as

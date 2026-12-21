@@ -1,4 +1,7 @@
-"use client";
+import { Textarea } from "~/components/ui/textarea";
+
+("use client");
+
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Check, ChevronDown, Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -25,6 +28,7 @@ import {
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -68,6 +72,7 @@ const Schema = z.object({
 	apiUrl: z.string().url({ message: "Please enter a valid URL" }),
 	apiKey: z.string(),
 	model: z.string().min(1, { message: "Model is required" }),
+	systemPrompt: z.string().max(4000),
 	isEnabled: z.boolean(),
 });
 
@@ -106,6 +111,7 @@ export const HandleAi = ({ aiId }: Props) => {
 			apiUrl: "",
 			apiKey: "",
 			model: "",
+			systemPrompt: "",
 			isEnabled: true,
 		},
 	});
@@ -117,6 +123,7 @@ export const HandleAi = ({ aiId }: Props) => {
 				apiUrl: data?.apiUrl ?? "https://api.openai.com/v1",
 				apiKey: data?.apiKey ?? "",
 				model: data?.model ?? "",
+				systemPrompt: data?.systemPrompt ?? "",
 				isEnabled: data?.isEnabled ?? true,
 			});
 		}
@@ -192,7 +199,7 @@ export const HandleAi = ({ aiId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
 						{aiId ? "Edit AI provider" : "Add AI provider"}
@@ -424,6 +431,33 @@ export const HandleAi = ({ aiId }: Props) => {
 							}}
 						/>
 
+						<FormField
+							control={form.control}
+							name="systemPrompt"
+							render={({ field }) => (
+								<FormItem>
+									<div className="flex items-center justify-between">
+										<FormLabel>System Prompt (optional)</FormLabel>
+										<span className="text-xs text-muted-foreground">
+											{field.value.length}/4000
+										</span>
+									</div>
+									<FormControl>
+										<Textarea
+											{...field}
+											rows={4}
+											maxLength={4000}
+											placeholder="e.g. Explain errors in Turkish and keep commands in English."
+										/>
+									</FormControl>
+									<FormDescription>
+										Sent to this provider for log analysis and deployment
+										suggestions. Do not include secrets.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 						<FormField
 							control={form.control}
 							name="isEnabled"

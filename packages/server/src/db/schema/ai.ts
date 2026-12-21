@@ -12,6 +12,7 @@ export const ai = pgTable("ai", {
 	name: text("name").notNull(),
 	apiUrl: text("apiUrl").notNull(),
 	apiKey: text("apiKey").notNull(),
+	systemPrompt: text("systemPrompt"),
 	model: text("model").notNull(),
 	isEnabled: boolean("isEnabled").notNull().default(true),
 	organizationId: text("organizationId")
@@ -29,6 +30,14 @@ export const aiRelations = relations(ai, ({ one }) => ({
 	}),
 }));
 
+const systemPrompt = z
+	.string()
+	.max(4000)
+	.nullish()
+	.transform((value) =>
+		value === undefined ? undefined : value?.trim() || null,
+	);
+
 const createSchema = createInsertSchema(ai, {
 	name: z.string().min(1, { message: "Name is required" }),
 	apiUrl: z.string().url({ message: "Please enter a valid URL" }),
@@ -45,10 +54,12 @@ export const apiCreateAi = createSchema
 		model: true,
 		isEnabled: true,
 	})
-	.required();
+	.required()
+	.extend({ systemPrompt });
 
 export const apiUpdateAi = createSchema
 	.partial()
+	.extend({ systemPrompt })
 	.extend({
 		aiId: z.string().min(1),
 	})

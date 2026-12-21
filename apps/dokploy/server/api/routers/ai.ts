@@ -40,6 +40,7 @@ import {
 	type Model,
 	selectAIProvider,
 } from "@dokploy/server/utils/ai/select-ai-provider";
+import { buildAiPrompt } from "@dokploy/server/utils/ai/system-prompt";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { slugify } from "@/lib/slug";
@@ -72,7 +73,12 @@ export const aiRouter = createTRPCRouter({
 				input.aiId,
 				ctx.session.activeOrganizationId,
 			);
-			return maskAiApiKey(setting);
+			return maskAiApiKey({
+				...setting,
+				systemPrompt: (await hasPermission(ctx, { ai: ["update"] }))
+					? setting.systemPrompt
+					: null,
+			});
 		}),
 
 	getModels: withAnyPermission("ai", ["read", "create", "update"])
@@ -256,7 +262,7 @@ export const aiRouter = createTRPCRouter({
 			const settings = await getAiSettingsByOrganizationId(
 				ctx.session.activeOrganizationId,
 			);
-			return settings.map(({ apiKey, ...rest }) => rest);
+			return settings.map(({ apiKey, systemPrompt, ...rest }) => rest);
 		},
 	),
 
@@ -333,7 +339,8 @@ export const aiRouter = createTRPCRouter({
 
 				const result = await generateText({
 					model,
-					prompt: `You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
+					...buildAiPrompt(
+						`You are a DevOps engineer analyzing ${contextLabel} logs. Analyze the following logs and provide:
 
 1. **Summary**: A brief summary of what's happening
 2. **Issues Found**: Any errors, warnings, or problems detected
@@ -343,7 +350,10 @@ export const aiRouter = createTRPCRouter({
 Be concise and practical. Focus on the most important issues. If the logs look healthy, say so briefly.
 
 Logs:
-${input.logs}`,
+`,
+						input.logs,
+						aiSettings.systemPrompt,
+					),
 				});
 
 				return { analysis: result.text };
