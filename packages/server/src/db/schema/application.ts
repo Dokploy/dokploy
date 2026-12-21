@@ -133,6 +133,9 @@ export const applications = pgTable("application", {
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
 	title: text("title"),
@@ -615,6 +618,7 @@ export const apiUpdateApplication = createSchema
 		serverId: true,
 		environmentId: true,
 		assignedTo: true,
+		resourceLimitsOverride: true,
 		previewForwardAuthEnabled: true,
 		ssoAllowedEmails: true,
 		ssoAllowedGroups: true,

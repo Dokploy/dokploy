@@ -1,6 +1,7 @@
 import {
 	assertPreviewMatchesAuthSettings,
 	assertRepositorySourceAllowed,
+	assertResourceLimitsWrite,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	createApplication,
@@ -844,6 +845,12 @@ export const applicationRouter = createTRPCRouter({
 			);
 			await assertNoTraefikLabels(ctx, input.labelsSwarm, () =>
 				findApplicationById(input.applicationId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"application",
+				await findApplicationById(input.applicationId),
+				input,
 			);
 
 			if (

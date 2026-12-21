@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMount,
 	createPostgres,
@@ -409,6 +410,12 @@ export const postgresRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findPostgresById(postgresId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"postgres",
+				await findPostgresById(postgresId),
+				rest,
 			);
 
 			const service = await updatePostgresById(postgresId, {

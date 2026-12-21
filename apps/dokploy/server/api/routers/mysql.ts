@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMount,
 	createMysql,
@@ -400,6 +401,12 @@ export const mysqlRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findMySqlById(mysqlId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"mysql",
+				await findMySqlById(mysqlId),
+				rest,
 			);
 			const service = await updateMySqlById(mysqlId, {
 				...rest,

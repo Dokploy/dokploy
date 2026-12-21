@@ -1,9 +1,9 @@
+import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { resolveServiceNetworks } from "../../services/network";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import {
-	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
@@ -26,10 +26,6 @@ export const buildMongo = async (rawMongo: MongoNested) => {
 		env,
 		externalPort,
 		dockerImage,
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
 		databaseUser,
 		databasePassword,
 		command,
@@ -102,12 +98,7 @@ ${command?.trim() || "wait $MONGOD_PID"}`;
 		LogDriver,
 	} = generateConfigContainer(mongo);
 
-	const resources = calculateResources({
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
-	});
+	const resources = await calculateServiceResources(mongo, "mongo");
 
 	const envVariables = prepareEnvironmentVariables(
 		defaultMongoEnv,

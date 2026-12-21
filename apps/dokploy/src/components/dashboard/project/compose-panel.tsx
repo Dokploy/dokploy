@@ -17,6 +17,7 @@ import { UpdateCompose } from "~/components/dashboard/compose/update-compose";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { AssignComposeNetworks } from "~/components/dashboard/networks/assign-compose-networks";
 import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { ComposeResourceLimits } from "~/components/proprietary/resource-limits/compose-resource-limits";
 import { api } from "~/utils/api";
 import { ServiceMonitoring } from "./service-monitoring";
 import { ServicePanel } from "./service-panel";
@@ -150,6 +151,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 						<>
 							<AddCommandCompose composeId={composeId} />
 							<IsolatedDeploymentTab composeId={composeId} />
+							<ComposeResourceLimits composeId={composeId} />
 							<ShowImport composeId={composeId} />
 						</>
 					),

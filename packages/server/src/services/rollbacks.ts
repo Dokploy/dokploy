@@ -9,7 +9,6 @@ import {
 } from "../db/schema";
 import { getRegistryTag } from "../utils/cluster/upload";
 import {
-	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateVolumeMounts,
@@ -30,6 +29,7 @@ import {
 	findRegistryByIdWithCredentials,
 	type Registry,
 } from "./registry";
+import { calculateServiceResources } from "./resource-limit-profile";
 
 export const createRollback = async (
 	input: z.infer<typeof createRollbackSchema>,
@@ -179,6 +179,7 @@ export const rollback = async (rollbackId: string) => {
 		application.appName,
 		result.image || "",
 		application.serverId,
+		application.resourceLimitsOverride,
 		result.fullContext,
 	);
 };
@@ -186,7 +187,8 @@ export const rollback = async (rollbackId: string) => {
 const rollbackApplication = async (
 	appName: string,
 	image: string,
-	serverId?: string | null,
+	serverId: string | null | undefined,
+	resourceLimitsOverride: boolean,
 	fullContext?: Application & {
 		environment: Environment & {
 			project: Project;
@@ -219,23 +221,13 @@ const rollbackApplication = async (
 
 	const docker = await getRemoteDocker(serverId);
 
-	const {
-		env,
-		mounts,
-		cpuLimit,
-		memoryLimit,
-		memoryReservation,
-		cpuReservation,
-		command,
-		ports,
-	} = resolvedContext;
+	const { env, mounts, command, ports } = resolvedContext;
 
-	const resources = calculateResources({
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
-	});
+	// The snapshot may predate the override flag; the live application decides it.
+	const resources = await calculateServiceResources(
+		{ ...resolvedContext, serverId: serverId ?? null, resourceLimitsOverride },
+		"application",
+	);
 
 	const volumesMount = generateVolumeMounts(mounts);
 

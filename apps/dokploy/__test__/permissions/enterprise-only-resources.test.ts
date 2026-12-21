@@ -44,6 +44,7 @@ const ENTERPRISE_RESOURCES = [
 	"vaultProvider",
 	"dnsProvider",
 	"ai",
+	"resourceLimits",
 ];
 
 describe("enterpriseOnlyResources set", () => {

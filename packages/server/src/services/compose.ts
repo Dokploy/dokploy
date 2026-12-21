@@ -42,6 +42,7 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDokployUrl } from "./admin";
 import {
+	appendDeploymentLog,
 	createDeploymentCompose,
 	updateDeployment,
 	updateDeploymentStatus,
@@ -50,6 +51,10 @@ import {
 import { generateApplyPatchesCommand } from "./patch";
 import { validUniqueServerAppName } from "./project";
 import { loginOrganizationRegistries } from "./registry";
+import {
+	assertComposeCommandAllowed,
+	enforceComposeResourceLimits,
+} from "./resource-limit-profile";
 
 export type Compose = typeof compose.$inferSelect;
 
@@ -311,6 +316,7 @@ export const deployCompose = async ({
 			compose.serverId,
 			deployment.logPath,
 		);
+		await assertComposeCommandAllowed(compose);
 		command = "set -e;";
 		command += await getBuildComposeCommand(entity);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
@@ -319,6 +325,11 @@ export const deployCompose = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+		await appendDeploymentLog(
+			deployment,
+			compose.serverId,
+			await enforceComposeResourceLimits(compose),
+		);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
@@ -432,6 +443,7 @@ export const rebuildCompose = async ({
 			compose.serverId,
 			deployment.logPath,
 		);
+		await assertComposeCommandAllowed(compose);
 		command = "set -e;";
 		command += await getBuildComposeCommand(compose);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
@@ -440,6 +452,11 @@ export const rebuildCompose = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+		await appendDeploymentLog(
+			deployment,
+			compose.serverId,
+			await enforceComposeResourceLimits(compose),
+		);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
@@ -508,9 +525,11 @@ export const startCompose = async (composeId: string) => {
 			const { stdout } = await run(
 				getDeployedComposeConfigCommand(compose.appName),
 			);
-			await run(
-				getStartComposeCommand(compose, parseDeployedComposeConfig(stdout)),
-			);
+			const deployed = parseDeployedComposeConfig(stdout);
+			// Only a first start runs the custom command; later starts reuse the deployed project.
+			if (!deployed) await assertComposeCommandAllowed(compose);
+			await run(getStartComposeCommand(compose, deployed));
+			await enforceComposeResourceLimits(compose);
 		}
 
 		await updateCompose(composeId, {

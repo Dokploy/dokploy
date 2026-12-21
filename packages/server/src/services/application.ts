@@ -32,6 +32,7 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDokployUrl } from "./admin";
 import {
+	appendDeploymentLog,
 	createDeployment,
 	createDeploymentPreview,
 	updateDeployment,
@@ -51,6 +52,7 @@ import {
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { validUniqueServerAppName } from "./project";
+import { resolveServiceResources } from "./resource-limit-profile";
 export type Application = typeof applications.$inferSelect;
 
 export const createApplication = async (
@@ -241,6 +243,11 @@ export const deployApplication = async ({
 		if (!stillExists) return;
 
 		await mechanizeDockerContainer(application);
+		await appendDeploymentLog(
+			deployment,
+			serverId,
+			(await resolveServiceResources(application, "application")).adjustments,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -330,6 +337,11 @@ export const rebuildApplication = async ({
 		if (!stillExists) return;
 
 		await mechanizeDockerContainer(application);
+		await appendDeploymentLog(
+			deployment,
+			serverId,
+			(await resolveServiceResources(application, "application")).adjustments,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 

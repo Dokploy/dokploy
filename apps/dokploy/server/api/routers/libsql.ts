@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createLibsql,
 	createMount,
@@ -411,6 +412,12 @@ export const libsqlRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findLibsqlById(libsqlId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"libsql",
+				await findLibsqlById(libsqlId),
+				rest,
 			);
 			const libsql = await updateLibsqlById(libsqlId, {
 				...rest,
