@@ -45,6 +45,7 @@ import {
 	encryptedText,
 	generateAppName,
 	optionalShmSizeSchema,
+	secretText,
 } from "./utils";
 
 export const mongo = pgTable("mongo", {
@@ -59,7 +60,7 @@ export const mongo = pgTable("mongo", {
 		.unique(),
 	description: text("description"),
 	databaseUser: text("databaseUser").notNull(),
-	databasePassword: text("databasePassword").notNull(),
+	databasePassword: secretText("databasePassword").notNull(),
 	dockerImage: text("dockerImage").notNull().default("mongo:8"),
 	command: text("command"),
 	args: text("args").array(),

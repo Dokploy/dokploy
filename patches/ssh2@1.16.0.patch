@@ -1,0 +1,721 @@
+diff --git a/lib/protocol/constants.js b/lib/protocol/constants.js
+index ad7759257d6bdbcafa353dec8946258d64c14eb0..41d8344ef818aefd07a9fe44fabeacbf4b7b8765 100644
+--- a/lib/protocol/constants.js
++++ b/lib/protocol/constants.js
+@@ -28,6 +28,8 @@ const eddsaSupported = (() => {
+   return false;
+ })();
+ 
++const { mlkem768Supported } = require('./crypto/pq-kem.js');
++
+ const curve25519Supported = (typeof crypto.diffieHellman === 'function'
+                              && typeof crypto.generateKeyPairSync === 'function'
+                              && typeof crypto.createPublicKey === 'function');
+@@ -51,6 +53,11 @@ const DEFAULT_KEX = [
+ if (curve25519Supported) {
+   DEFAULT_KEX.unshift('curve25519-sha256');
+   DEFAULT_KEX.unshift('curve25519-sha256@libssh.org');
++  // Hybrid post-quantum key exchanges, preferred over every classical one.
++  DEFAULT_KEX.unshift('sntrup761x25519-sha512@openssh.com');
++  DEFAULT_KEX.unshift('sntrup761x25519-sha512');
++  if (mlkem768Supported)
++    DEFAULT_KEX.unshift('mlkem768x25519-sha256');
+ }
+ const SUPPORTED_KEX = DEFAULT_KEX.concat([
+   // https://tools.ietf.org/html/rfc4419#section-4
+diff --git a/lib/protocol/crypto/pq-kem.js b/lib/protocol/crypto/pq-kem.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..6bcef11d854a6089e727b3023c0831e9fdcd6c4b
+--- /dev/null
++++ b/lib/protocol/crypto/pq-kem.js
+@@ -0,0 +1,53 @@
++// KEMs for the hybrid post-quantum key exchanges. ML-KEM-768 comes from
++// Node's OpenSSL (3.5+); sntrup761 is a JS port because no runtime ships it.
++'use strict';
++
++const crypto = require('crypto');
++const sntrup761 = require('./sntrup761.js');
++
++const SNTRUP761 = {
++  publicKeyBytes: sntrup761.PUBLICKEY_BYTES,
++  ciphertextBytes: sntrup761.CIPHERTEXT_BYTES,
++  keypair: () => sntrup761.keypair(),
++  encapsulate: (publicKey) => sntrup761.encapsulate(publicKey),
++  decapsulate: (ciphertext, secretKey) =>
++    sntrup761.decapsulate(ciphertext, secretKey),
++};
++
++const MLKEM768 = {
++  publicKeyBytes: 1184,
++  ciphertextBytes: 1088,
++  keypair() {
++    const { publicKey, privateKey } = crypto.generateKeyPairSync('ml-kem-768');
++    return {
++      publicKey: publicKey.export({ format: 'raw-public' }),
++      secretKey: privateKey,
++    };
++  },
++  encapsulate(publicKey) {
++    const { sharedKey, ciphertext } = crypto.encapsulate(
++      crypto.createPublicKey({
++        key: publicKey,
++        format: 'raw-public',
++        asymmetricKeyType: 'ml-kem-768',
++      })
++    );
++    return { ciphertext, sharedKey };
++  },
++  decapsulate: (ciphertext, secretKey) =>
++    crypto.decapsulate(secretKey, ciphertext),
++};
++
++// Older Node or OpenSSL builds lack ML-KEM or raw key import/export; those
++// fall back to sntrup761, which every OpenSSH >= 8.5 also offers.
++const mlkem768Supported = (() => {
++  try {
++    const { publicKey, secretKey } = MLKEM768.keypair();
++    const { ciphertext, sharedKey } = MLKEM768.encapsulate(publicKey);
++    return MLKEM768.decapsulate(ciphertext, secretKey).equals(sharedKey);
++  } catch {
++    return false;
++  }
++})();
++
++module.exports = { MLKEM768, SNTRUP761, mlkem768Supported };
+diff --git a/lib/protocol/crypto/sntrup761.js b/lib/protocol/crypto/sntrup761.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..332aa6e9e5251166c1dd4b25c4bc110bf6f455c7
+--- /dev/null
++++ b/lib/protocol/crypto/sntrup761.js
+@@ -0,0 +1,530 @@
++// Streamlined NTRU Prime sntrup761, ported line by line from OpenSSH's
++// sntrup761.c (SUPERCOP crypto_kem/sntrup761/compact, public domain:
++// D. J. Bernstein, C. Chuengsatiansup, T. Lange, C. van Vredendaal).
++// Function names match the C source so the two can be read side by side.
++'use strict';
++
++const { createHash, randomFillSync } = require('crypto');
++
++const p = 761;
++const q = 4591;
++const w = 286;
++const q12 = (q - 1) / 2;
++const SMALL_BYTES = (p + 3) >> 2;
++const SECRETKEYS_BYTES = 2 * SMALL_BYTES;
++const HASH_BYTES = 32;
++const PUBLICKEY_BYTES = 1158;
++const SECRETKEY_BYTES = 1763;
++const CIPHERTEXT_BYTES = 1039;
++const BYTES = 32;
++
++// Masks follow the C helpers: -1 when the condition holds, else 0.
++const int16NegativeMask = (x) => (x << 16) >> 31;
++const int16NonzeroMask = (x) => {
++  const y = x & 0xffff;
++  return (y | -y) >> 31;
++};
++
++const F3_freeze = (x) => x - 3 * ((10923 * x + 16384) >> 15);
++
++const Fq_freeze = (x) => {
++  const q16 = Math.floor((0x10000 + (q >> 1)) / q);
++  const q20 = Math.floor((0x100000 + (q >> 1)) / q);
++  const q28 = Math.floor((0x10000000 + (q >> 1)) / q);
++  x -= q * ((q16 * x) >> 16);
++  x -= q * ((q20 * x) >> 20);
++  return x - q * ((q28 * x + 0x8000000) >> 28);
++};
++
++function Weightw_mask(r) {
++  let weight = 0;
++  for (let i = 0; i < p; ++i) weight += r[i] & 1;
++  return int16NonzeroMask(weight - w);
++}
++
++// Only ever applied to public data (public keys and ciphertexts).
++function uint32_divmod_uint14(x, m) {
++  const v = BigInt(Math.floor(0x80000000 / m));
++  let qpart = Number((BigInt(x) * v) >> 31n);
++  x = (x - qpart * m) >>> 0;
++  let Q = qpart;
++  qpart = Number((BigInt(x) * v) >> 31n);
++  x = (x - qpart * m) >>> 0;
++  Q += qpart;
++  x = (x - m) >>> 0;
++  Q += 1;
++  const mask = x >> 31;
++  x = (x + (mask & m)) >>> 0;
++  Q = (Q + mask) >>> 0;
++  return [Q, x & 0xffff];
++}
++
++const uint32_mod_uint14 = (x, m) => uint32_divmod_uint14(x, m)[1];
++
++function Encode(out, pos, R, M) {
++  const len = R.length;
++  if (len === 1) {
++    let r = R[0];
++    let m = M[0];
++    while (m > 1) {
++      out[pos++] = r & 0xff;
++      r >>>= 8;
++      m = (m + 255) >>> 8;
++    }
++    return pos;
++  }
++  const half = (len + 1) >> 1;
++  const R2 = new Uint16Array(half);
++  const M2 = new Uint16Array(half);
++  let i;
++  for (i = 0; i < len - 1; i += 2) {
++    const m0 = M[i];
++    let r = R[i] + R[i + 1] * m0;
++    let m = M[i + 1] * m0;
++    while (m >= 16384) {
++      out[pos++] = r & 0xff;
++      r >>>= 8;
++      m = (m + 255) >>> 8;
++    }
++    R2[i >> 1] = r;
++    M2[i >> 1] = m;
++  }
++  if (i < len) {
++    R2[i >> 1] = R[i];
++    M2[i >> 1] = M[i];
++  }
++  return Encode(out, pos, R2, M2);
++}
++
++function Decode(S, pos, M) {
++  const len = M.length;
++  const out = new Uint16Array(len);
++  if (len === 1) {
++    if (M[0] === 1)
++      out[0] = 0;
++    else if (M[0] <= 256)
++      out[0] = uint32_mod_uint14(S[pos], M[0]);
++    else
++      out[0] = uint32_mod_uint14(S[pos] + (S[pos + 1] << 8), M[0]);
++    return out;
++  }
++  const half = (len + 1) >> 1;
++  const M2 = new Uint16Array(half);
++  const bottomr = new Uint16Array(len >> 1);
++  const bottomt = new Uint32Array(len >> 1);
++  let i;
++  for (i = 0; i < len - 1; i += 2) {
++    const m = M[i] * M[i + 1];
++    if (m > 256 * 16383) {
++      bottomt[i >> 1] = 256 * 256;
++      bottomr[i >> 1] = S[pos] + 256 * S[pos + 1];
++      pos += 2;
++      M2[i >> 1] = (((m + 255) >>> 8) + 255) >>> 8;
++    } else if (m >= 16384) {
++      bottomt[i >> 1] = 256;
++      bottomr[i >> 1] = S[pos];
++      pos += 1;
++      M2[i >> 1] = (m + 255) >>> 8;
++    } else {
++      bottomt[i >> 1] = 1;
++      bottomr[i >> 1] = 0;
++      M2[i >> 1] = m;
++    }
++  }
++  if (i < len) M2[i >> 1] = M[i];
++  const R2 = Decode(S, pos, M2);
++  let o = 0;
++  for (i = 0; i < len - 1; i += 2) {
++    const r = (bottomr[i >> 1] + bottomt[i >> 1] * R2[i >> 1]) >>> 0;
++    const [r1, r0] = uint32_divmod_uint14(r, M[i]);
++    out[o++] = r0;
++    out[o++] = uint32_mod_uint14(r1, M[i + 1]);
++  }
++  if (i < len) out[o++] = R2[i >> 1];
++  return out;
++}
++
++function R3_fromRq(r) {
++  const out = new Int8Array(p);
++  for (let i = 0; i < p; ++i) out[i] = F3_freeze(r[i]);
++  return out;
++}
++
++function R3_mult(f, g) {
++  const fg = new Int32Array(p + p - 1);
++  for (let i = 0; i < p; ++i)
++    for (let j = 0; j < p; ++j) fg[i + j] += f[i] * g[j];
++  for (let i = p; i < p + p - 1; ++i) fg[i - p] += fg[i];
++  for (let i = p; i < p + p - 1; ++i) fg[i - p + 1] += fg[i];
++  const h = new Int8Array(p);
++  for (let i = 0; i < p; ++i) h[i] = F3_freeze(fg[i]);
++  return h;
++}
++
++// Returns [reciprocal, mask]; mask is 0 when the input was invertible.
++// The C code's shift, swap, eliminate and divide-by-x passes are fused into a
++// single pass per iteration; the outputs are identical to the unfused code.
++function R3_recip(input) {
++  const f = new Int8Array(p + 1);
++  const g = new Int8Array(p + 1);
++  const v = new Int8Array(p + 1);
++  const r = new Int8Array(p + 1);
++  let delta = 1;
++  r[0] = 1;
++  f[0] = 1;
++  f[p - 1] = f[p] = -1;
++  for (let i = 0; i < p; ++i) g[p - 1 - i] = input[i];
++  g[p] = 0;
++  for (let loop = 0; loop < 2 * p - 1; ++loop) {
++    const sign = -g[0] * f[0];
++    const swap = int16NegativeMask(-delta) & int16NonzeroMask(g[0]);
++    delta ^= swap & (delta ^ -delta);
++    delta += 1;
++    let vPrev = 0;
++    for (let i = 0; i < p + 1; ++i) {
++      const vi = vPrev;
++      vPrev = v[i];
++      const tf = swap & (f[i] ^ g[i]);
++      const fi = f[i] ^ tf;
++      const gi = g[i] ^ tf;
++      const tv = swap & (vi ^ r[i]);
++      const nv = vi ^ tv;
++      const ri = r[i] ^ tv;
++      f[i] = fi;
++      v[i] = nv;
++      if (i > 0) g[i - 1] = F3_freeze(gi + sign * fi);
++      r[i] = F3_freeze(ri + sign * nv);
++    }
++    g[p] = 0;
++  }
++  const sign = f[0];
++  const out = new Int8Array(p);
++  for (let i = 0; i < p; ++i) out[i] = sign * v[p - 1 - i];
++  return [out, int16NonzeroMask(delta)];
++}
++
++function Rq_mult_small(f, g) {
++  const fg = new Int32Array(p + p - 1);
++  for (let i = 0; i < p; ++i)
++    for (let j = 0; j < p; ++j) fg[i + j] += f[i] * g[j];
++  for (let i = p; i < p + p - 1; ++i) fg[i - p] += fg[i];
++  for (let i = p; i < p + p - 1; ++i) fg[i - p + 1] += fg[i];
++  const h = new Int16Array(p);
++  for (let i = 0; i < p; ++i) h[i] = Fq_freeze(fg[i]);
++  return h;
++}
++
++function Rq_mult3(f) {
++  const h = new Int16Array(p);
++  for (let i = 0; i < p; ++i) h[i] = Fq_freeze(3 * f[i]);
++  return h;
++}
++
++function Fq_recip(a1) {
++  let i = 1;
++  let ai = a1;
++  while (i < q - 2) {
++    ai = Fq_freeze(a1 * ai);
++    i += 1;
++  }
++  return ai;
++}
++
++// Fused like R3_recip.
++const RECIP3 = Fq_recip(3);
++
++function Rq_recip3(input) {
++  const f = new Int16Array(p + 1);
++  const g = new Int16Array(p + 1);
++  const v = new Int16Array(p + 1);
++  const r = new Int16Array(p + 1);
++  let delta = 1;
++  r[0] = RECIP3;
++  f[0] = 1;
++  f[p - 1] = f[p] = -1;
++  for (let i = 0; i < p; ++i) g[p - 1 - i] = input[i];
++  g[p] = 0;
++  for (let loop = 0; loop < 2 * p - 1; ++loop) {
++    const swap = int16NegativeMask(-delta) & int16NonzeroMask(g[0]);
++    delta ^= swap & (delta ^ -delta);
++    delta += 1;
++    const t0 = swap & (f[0] ^ g[0]);
++    const f0 = f[0] ^ t0;
++    const g0 = g[0] ^ t0;
++    let vPrev = 0;
++    for (let i = 0; i < p + 1; ++i) {
++      const vi = vPrev;
++      vPrev = v[i];
++      const tf = swap & (f[i] ^ g[i]);
++      const fi = f[i] ^ tf;
++      const gi = g[i] ^ tf;
++      const tv = swap & (vi ^ r[i]);
++      const nv = vi ^ tv;
++      const ri = r[i] ^ tv;
++      f[i] = fi;
++      v[i] = nv;
++      if (i > 0) g[i - 1] = Fq_freeze(f0 * gi - g0 * fi);
++      r[i] = Fq_freeze(f0 * ri - g0 * nv);
++    }
++    g[p] = 0;
++  }
++  const scale = Fq_recip(f[0]);
++  const out = new Int16Array(p);
++  for (let i = 0; i < p; ++i) out[i] = Fq_freeze(scale * v[p - 1 - i]);
++  return out;
++}
++
++function Round(a) {
++  const out = new Int16Array(p);
++  for (let i = 0; i < p; ++i) out[i] = a[i] - F3_freeze(a[i]);
++  return out;
++}
++
++// crypto_sort_uint32: the same branch-free sorting network as the C code.
++function crypto_sort_uint32(x) {
++  const n = x.length;
++  for (let j = 0; j < n; ++j) x[j] ^= 0x80000000;
++  const a = new Int32Array(x.buffer, x.byteOffset, n);
++  const minmax = (i, j) => {
++    const lo = a[i];
++    const hi = a[j];
++    const swap = -(hi < lo);
++    const t = swap & (lo ^ hi);
++    a[i] = lo ^ t;
++    a[j] = hi ^ t;
++  };
++  let top = 1;
++  while (top < n - top) top += top;
++  for (let pp = top; pp >= 1; pp >>= 1) {
++    let i = 0;
++    while (i + 2 * pp <= n) {
++      for (let j = i; j < i + pp; ++j) minmax(j, j + pp);
++      i += 2 * pp;
++    }
++    for (let j = i; j < n - pp; ++j) minmax(j, j + pp);
++    i = 0;
++    let j = 0;
++    for (let qq = top; qq > pp; qq >>= 1) {
++      let done = false;
++      if (j !== i) {
++        for (;;) {
++          if (j === n - qq) {
++            done = true;
++            break;
++          }
++          for (let r = qq; r > pp; r >>= 1) minmax(j + pp, j + r);
++          ++j;
++          if (j === i + pp) {
++            i += 2 * pp;
++            break;
++          }
++        }
++      }
++      if (done) continue;
++      while (i + pp <= n - qq) {
++        for (j = i; j < i + pp; ++j)
++          for (let r = qq; r > pp; r >>= 1) minmax(j + pp, j + r);
++        i += 2 * pp;
++      }
++      j = i;
++      while (j < n - qq) {
++        for (let r = qq; r > pp; r >>= 1) minmax(j + pp, j + r);
++        ++j;
++      }
++    }
++  }
++  for (let j = 0; j < n; ++j) x[j] ^= 0x80000000;
++}
++
++function Short_fromlist(input) {
++  const L = new Uint32Array(p);
++  for (let i = 0; i < w; ++i) L[i] = input[i] & 0xfffffffe;
++  for (let i = w; i < p; ++i) L[i] = (input[i] & 0xfffffffd) | 1;
++  crypto_sort_uint32(L);
++  const out = new Int8Array(p);
++  for (let i = 0; i < p; ++i) out[i] = (L[i] & 3) - 1;
++  return out;
++}
++
++function Hash_prefix(b, input) {
++  return createHash('sha512')
++    .update(Buffer.from([b]))
++    .update(input)
++    .digest()
++    .subarray(0, HASH_BYTES);
++}
++
++const randomUint32s = (random) => {
++  const bytes = random(4 * p);
++  return new Uint32Array(bytes.buffer, bytes.byteOffset, p);
++};
++
++const Short_random = (random) => Short_fromlist(randomUint32s(random));
++
++function Small_random(random) {
++  const L = randomUint32s(random);
++  const out = new Int8Array(p);
++  for (let i = 0; i < p; ++i)
++    out[i] = (((L[i] & 0x3fffffff) * 3) >>> 30) - 1;
++  return out;
++}
++
++function KeyGen(random) {
++  let g;
++  let ginv;
++  for (;;) {
++    g = Small_random(random);
++    const [recip, result] = R3_recip(g);
++    ginv = recip;
++    if (result === 0) break;
++  }
++  const f = Short_random(random);
++  const finv = Rq_recip3(f);
++  return { h: Rq_mult_small(finv, g), f, ginv };
++}
++
++const Encrypt = (r, h) => Round(Rq_mult_small(h, r));
++
++function Decrypt(c, f, ginv) {
++  const cf = Rq_mult_small(c, f);
++  const e = R3_fromRq(Rq_mult3(cf));
++  const ev = R3_mult(e, ginv);
++  const mask = Weightw_mask(ev);
++  const r = new Int8Array(p);
++  for (let i = 0; i < w; ++i) r[i] = ((ev[i] ^ 1) & ~mask) ^ 1;
++  for (let i = w; i < p; ++i) r[i] = ev[i] & ~mask;
++  return r;
++}
++
++function Small_encode(f) {
++  const s = Buffer.alloc(SMALL_BYTES);
++  let k = 0;
++  for (let i = 0; i < p >> 2; ++i) {
++    let x = 0;
++    for (let j = 0; j < 4; ++j) x += (f[k++] + 1) << (2 * j);
++    s[i] = x;
++  }
++  s[p >> 2] = f[k] + 1;
++  return s;
++}
++
++function Small_decode(s) {
++  const f = new Int8Array(p);
++  let k = 0;
++  for (let i = 0; i < p >> 2; ++i) {
++    const x = s[i];
++    for (let j = 0; j < 4; ++j) f[k++] = ((x >> (2 * j)) & 3) - 1;
++  }
++  f[k] = (s[p >> 2] & 3) - 1;
++  return f;
++}
++
++const fill = (value) => new Uint16Array(p).fill(value);
++
++function Rq_encode(r) {
++  const R = new Uint16Array(p);
++  for (let i = 0; i < p; ++i) R[i] = r[i] + q12;
++  const s = Buffer.alloc(PUBLICKEY_BYTES);
++  Encode(s, 0, R, fill(q));
++  return s;
++}
++
++function Rq_decode(s) {
++  const R = Decode(s, 0, fill(q));
++  const r = new Int16Array(p);
++  for (let i = 0; i < p; ++i) r[i] = R[i] - q12;
++  return r;
++}
++
++const ROUNDED_BYTES = CIPHERTEXT_BYTES - HASH_BYTES;
++
++function Rounded_encode(r) {
++  const R = new Uint16Array(p);
++  for (let i = 0; i < p; ++i) R[i] = ((r[i] + q12) * 10923) >>> 15;
++  const s = Buffer.alloc(ROUNDED_BYTES);
++  Encode(s, 0, R, fill((q + 2) / 3));
++  return s;
++}
++
++function Rounded_decode(s) {
++  const R = Decode(s, 0, fill((q + 2) / 3));
++  const r = new Int16Array(p);
++  for (let i = 0; i < p; ++i) r[i] = R[i] * 3 - q12;
++  return r;
++}
++
++function ZKeyGen(random) {
++  const { h, f, ginv } = KeyGen(random);
++  return {
++    pk: Rq_encode(h),
++    sk: Buffer.concat([Small_encode(f), Small_encode(ginv)]),
++  };
++}
++
++const ZEncrypt = (r, pk) => Rounded_encode(Encrypt(r, Rq_decode(pk)));
++
++const ZDecrypt = (C, sk) =>
++  Decrypt(
++    Rounded_decode(C),
++    Small_decode(sk.subarray(0, SMALL_BYTES)),
++    Small_decode(sk.subarray(SMALL_BYTES, SECRETKEYS_BYTES))
++  );
++
++const HashConfirm = (r_enc, cache) =>
++  Hash_prefix(2, Buffer.concat([Hash_prefix(3, r_enc), cache]));
++
++const HashSession = (b, y, z) =>
++  Hash_prefix(b, Buffer.concat([Hash_prefix(3, y), z]));
++
++function Hide(r, pk, cache) {
++  const r_enc = Small_encode(r);
++  const c = Buffer.concat([ZEncrypt(r, pk), HashConfirm(r_enc, cache)]);
++  return { c, r_enc };
++}
++
++const defaultRandom = (n) => randomFillSync(Buffer.alloc(n));
++
++function keypair(random = defaultRandom) {
++  const { pk, sk } = ZKeyGen(random);
++  const rho = random(SMALL_BYTES);
++  return {
++    publicKey: pk,
++    secretKey: Buffer.concat([sk, pk, rho, Hash_prefix(4, pk)]),
++  };
++}
++
++function encapsulate(pk, random = defaultRandom) {
++  if (pk.length !== PUBLICKEY_BYTES)
++    throw new Error('Invalid sntrup761 public key length');
++  const cache = Hash_prefix(4, pk);
++  const r = Short_random(random);
++  const { c, r_enc } = Hide(r, pk, cache);
++  return { ciphertext: c, sharedKey: HashSession(1, r_enc, c) };
++}
++
++function decapsulate(c, sk) {
++  if (c.length !== CIPHERTEXT_BYTES)
++    throw new Error('Invalid sntrup761 ciphertext length');
++  const pk = sk.subarray(SECRETKEYS_BYTES, SECRETKEYS_BYTES + PUBLICKEY_BYTES);
++  const rho = sk.subarray(SECRETKEYS_BYTES + PUBLICKEY_BYTES,
++                          SECRETKEYS_BYTES + PUBLICKEY_BYTES + SMALL_BYTES);
++  const cache = sk.subarray(SECRETKEYS_BYTES + PUBLICKEY_BYTES + SMALL_BYTES);
++  const r = ZDecrypt(c, sk);
++  const { c: cnew, r_enc } = Hide(r, pk, cache);
++  let differentbits = 0;
++  for (let i = 0; i < CIPHERTEXT_BYTES; ++i) differentbits |= c[i] ^ cnew[i];
++  const mask = (((differentbits - 1) >> 8) & 1) - 1;
++  for (let i = 0; i < SMALL_BYTES; ++i)
++    r_enc[i] ^= mask & (r_enc[i] ^ rho[i]);
++  return HashSession(1 + mask, r_enc, c);
++}
++
++module.exports = {
++  PUBLICKEY_BYTES,
++  SECRETKEY_BYTES,
++  CIPHERTEXT_BYTES,
++  BYTES,
++  keypair,
++  encapsulate,
++  decapsulate,
++};
+diff --git a/lib/protocol/kex.js b/lib/protocol/kex.js
+index 811e631b8ab78d32776e540919d25aae56d628f7..bfd284e75f6feef32fc100e28b7e1479b5c87afd 100644
+--- a/lib/protocol/kex.js
++++ b/lib/protocol/kex.js
+@@ -31,6 +31,11 @@ const {
+   MAC_INFO,
+ } = require('./crypto.js');
+ const { parseDERKey } = require('./keyParser.js');
++const {
++  MLKEM768,
++  mlkem768Supported,
++  SNTRUP761,
++} = require('./crypto/pq-kem.js');
+ const {
+   bufferFill,
+   bufferParser,
+@@ -1351,6 +1356,68 @@ const createKeyExchange = (() => {
+     }
+   }
+ 
++  // Hybrid KEM + X25519 exchanges (draft-ietf-sshm-mlkem-hybrid-kex and
++  // draft-josefsson-ntruprime-ssh). The client sends its KEM public key
++  // followed by an X25519 key, the server answers with a KEM ciphertext
++  // followed by its X25519 key, and K = HASH(kem_secret || x25519_secret),
++  // encoded as a string rather than an mpint.
++  class HybridKEMExchange extends Curve25519Exchange {
++    constructor(kem, hashName, ...args) {
++      super(hashName, ...args);
++
++      this.type = 'hybrid';
++      this._kem = kem;
++      this._kemKeys = null;
++      this._reply = null;
++    }
++    getPublicKey() {
++      if (this._protocol._server)
++        return this._reply;
++      if (!this._kemKeys)
++        this._kemKeys = this._kem.keypair();
++      return Buffer.concat([this._kemKeys.publicKey, super.getPublicKey()]);
++    }
++    convertPublicKey(key) {
++      return key;
++    }
++    computeSecret(otherPublicKey) {
++      try {
++        const kem = this._kem;
++        const isServer = this._protocol._server;
++        const kemLen = (isServer ? kem.publicKeyBytes : kem.ciphertextBytes);
++        if (otherPublicKey.length !== kemLen + 32)
++          throw new Error('Invalid hybrid key exchange value length');
++        const kemPart = otherPublicKey.subarray(0, kemLen);
++        let kemSecret;
++        if (isServer) {
++          const { ciphertext, sharedKey } = kem.encapsulate(kemPart);
++          kemSecret = sharedKey;
++          this._reply = Buffer.concat([ciphertext, super.getPublicKey()]);
++        } else {
++          kemSecret = kem.decapsulate(kemPart, this._kemKeys.secretKey);
++        }
++        this.generateKeys();
++        const x25519Secret = diffieHellman({
++          privateKey: this._keys.privateKey,
++          publicKey: createPublicKey({
++            key: {
++              kty: 'OKP',
++              crv: 'X25519',
++              x: otherPublicKey.subarray(kemLen).toString('base64url'),
++            },
++            format: 'jwk',
++          }),
++        });
++        return createHash(this.hashName)
++          .update(kemSecret)
++          .update(x25519Secret)
++          .digest();
++      } catch (ex) {
++        return ex;
++      }
++    }
++  }
++
+   class ECDHExchange extends KeyExchange {
+     constructor(curveName, hashName, ...args) {
+       super(...args);
+@@ -1592,6 +1659,15 @@ const createKeyExchange = (() => {
+           if (!curve25519Supported)
+             break;
+           return new Curve25519Exchange('sha256', ...args);
++        case 'mlkem768x25519-sha256':
++          if (!curve25519Supported || !mlkem768Supported)
++            break;
++          return new HybridKEMExchange(MLKEM768, 'sha256', ...args);
++        case 'sntrup761x25519-sha512':
++        case 'sntrup761x25519-sha512@openssh.com':
++          if (!curve25519Supported)
++            break;
++          return new HybridKEMExchange(SNTRUP761, 'sha512', ...args);
+ 
+         case 'ecdh-sha2-nistp256':
+           return new ECDHExchange('prime256v1', 'sha256', ...args);

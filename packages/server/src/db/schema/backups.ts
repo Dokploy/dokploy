@@ -3,7 +3,6 @@ import {
 	type AnyPgColumn,
 	boolean,
 	integer,
-	jsonb,
 	pgEnum,
 	pgTable,
 	text,
@@ -21,6 +20,7 @@ import { mongo } from "./mongo";
 import { mysql } from "./mysql";
 import { postgres } from "./postgres";
 import { user } from "./user";
+import { secretJson } from "./utils";
 export const databaseType = pgEnum("databaseType", [
 	"postgres",
 	"mariadb",
@@ -83,7 +83,7 @@ export const backups = pgTable("backup", {
 	}),
 	userId: text("userId").references(() => user.id, { onDelete: "set null" }),
 	// Only for compose backups
-	metadata: jsonb("metadata").$type<
+	metadata: secretJson<
 		| {
 				postgres?: {
 					databaseUser: string;
@@ -101,7 +101,7 @@ export const backups = pgTable("backup", {
 				};
 		  }
 		| undefined
-	>(),
+	>()("metadata"),
 });
 
 export const backupsRelations = relations(backups, ({ one, many }) => ({

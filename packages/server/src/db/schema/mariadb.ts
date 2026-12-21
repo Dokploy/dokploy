@@ -45,6 +45,7 @@ import {
 	encryptedText,
 	generateAppName,
 	optionalShmSizeSchema,
+	secretText,
 } from "./utils";
 
 export const mariadb = pgTable("mariadb", {
@@ -60,8 +61,8 @@ export const mariadb = pgTable("mariadb", {
 	description: text("description"),
 	databaseName: text("databaseName").notNull(),
 	databaseUser: text("databaseUser").notNull(),
-	databasePassword: text("databasePassword").notNull(),
-	databaseRootPassword: text("rootPassword").notNull(),
+	databasePassword: secretText("databasePassword").notNull(),
+	databaseRootPassword: secretText("rootPassword").notNull(),
 	dockerImage: text("dockerImage").notNull(),
 	command: text("command"),
 	args: text("args").array(),

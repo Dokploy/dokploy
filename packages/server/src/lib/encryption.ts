@@ -12,7 +12,6 @@ import { encryptionSecret } from "./encryption-secret";
 
 export const ENCRYPTION_KEY_BACKUP_FILE = "encryption.key";
 
-const ENCRYPTION_PREFIX = "enc:v1:";
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
@@ -40,6 +39,11 @@ export const exportEncryptionKeys = () =>
 	decryptionKeys.map((key) => key.toString("hex")).join("\n");
 
 let restoredKeys: Buffer[] | undefined;
+
+// A restore swaps the key file in place; forget the keys read from the previous one.
+export const resetRestoredKeys = () => {
+	restoredKeys = undefined;
+};
 
 // A backup created with "include encryption key" places the original
 // server's keys at BASE_PATH when restored; use them as a last-resort
@@ -71,48 +75,109 @@ const loadRestoredKeys = (): Buffer[] => {
 	return restoredKeys ?? [];
 };
 
-export const isEncrypted = (value: string) =>
-	value.startsWith(ENCRYPTION_PREFIX);
+interface EncryptionScheme {
+	encrypt(value: string, deterministic: boolean): string;
+	decrypt(payload: string): string;
+	usesPrimaryKey(payload: string): boolean;
+}
 
-export const encryptValue = (value: string): string => {
-	if (!value || isEncrypted(value)) {
-		return value;
+// Equal inputs give equal ciphertexts so eq() works; only for random tokens.
+const deterministicIvKey = createHmac("sha256", primaryKey)
+	.update("dokploy:db-encryption:v1:deterministic-iv")
+	.digest();
+
+const aes256GcmDecrypt = (encoded: string, key: Buffer): string | null => {
+	const payload = Buffer.from(encoded, "base64");
+	try {
+		const decipher = createDecipheriv(
+			"aes-256-gcm",
+			key,
+			payload.subarray(0, IV_LENGTH),
+		);
+		decipher.setAuthTag(
+			payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH),
+		);
+		return Buffer.concat([
+			decipher.update(payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH)),
+			decipher.final(),
+		]).toString("utf8");
+	} catch {
+		return null;
 	}
-	const iv = randomBytes(IV_LENGTH);
-	const cipher = createCipheriv("aes-256-gcm", primaryKey, iv);
-	const encrypted = Buffer.concat([
-		cipher.update(value, "utf8"),
-		cipher.final(),
-	]);
-	return `${ENCRYPTION_PREFIX}${Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64")}`;
 };
 
+const aes256GcmV1: EncryptionScheme = {
+	encrypt(value, deterministic) {
+		const iv = deterministic
+			? createHmac("sha256", deterministicIvKey)
+					.update(value)
+					.digest()
+					.subarray(0, IV_LENGTH)
+			: randomBytes(IV_LENGTH);
+		const cipher = createCipheriv("aes-256-gcm", primaryKey, iv);
+		const encrypted = Buffer.concat([
+			cipher.update(value, "utf8"),
+			cipher.final(),
+		]);
+		return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString(
+			"base64",
+		);
+	},
+	decrypt(encoded) {
+		const keys = [
+			...decryptionKeys,
+			...legacyFallbackKeys,
+			...loadRestoredKeys(),
+		];
+		for (const key of keys) {
+			const plain = aes256GcmDecrypt(encoded, key);
+			if (plain !== null) return plain;
+		}
+		throw new Error(
+			"Failed to decrypt a stored secret. This usually means ENCRYPTION_KEY or BETTER_AUTH_SECRET changed after the value was encrypted.",
+		);
+	},
+	usesPrimaryKey: (encoded) => aes256GcmDecrypt(encoded, primaryKey) !== null,
+};
+
+// To switch algorithms, add a scheme and point CURRENT_SCHEME at it.
+const SCHEMES: Record<string, EncryptionScheme> = { v1: aes256GcmV1 };
+const CURRENT_SCHEME = "v1";
+
+export const CURRENT_ENCRYPTION_PREFIX = `enc:${CURRENT_SCHEME}:`;
+const ENCRYPTED_PATTERN = /^enc:(v\d+):/;
+
+export const isEncrypted = (value: string) => ENCRYPTED_PATTERN.test(value);
+
+// Values under a fallback key need re-encrypting before that key goes away.
+export const isCurrentlyEncrypted = (value: string) =>
+	value.startsWith(CURRENT_ENCRYPTION_PREFIX) &&
+	(SCHEMES[CURRENT_SCHEME] as EncryptionScheme).usesPrimaryKey(
+		value.slice(CURRENT_ENCRYPTION_PREFIX.length),
+	);
+
+const encryptWithCurrentScheme = (value: string, deterministic: boolean) => {
+	const scheme = SCHEMES[CURRENT_SCHEME] as EncryptionScheme;
+	return `${CURRENT_ENCRYPTION_PREFIX}${scheme.encrypt(value, deterministic)}`;
+};
+
+export const encryptValue = (value: string): string =>
+	!value || isEncrypted(value) ? value : encryptWithCurrentScheme(value, false);
+
+// Never passes "enc:..." through, or a leaked ciphertext would match as the token.
+export const encryptDeterministic = (value: string): string =>
+	value ? encryptWithCurrentScheme(value, true) : value;
+
 export const decryptValue = (value: string): string => {
-	if (!value || !isEncrypted(value)) {
+	const match = value ? ENCRYPTED_PATTERN.exec(value) : null;
+	if (!match) {
 		return value;
 	}
-	const payload = Buffer.from(value.slice(ENCRYPTION_PREFIX.length), "base64");
-	const iv = payload.subarray(0, IV_LENGTH);
-	const authTag = payload.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);
-	const encrypted = payload.subarray(IV_LENGTH + AUTH_TAG_LENGTH);
-	const keys = [
-		...decryptionKeys,
-		...legacyFallbackKeys,
-		...loadRestoredKeys(),
-	];
-	for (const key of keys) {
-		try {
-			const decipher = createDecipheriv("aes-256-gcm", key, iv);
-			decipher.setAuthTag(authTag);
-			return Buffer.concat([
-				decipher.update(encrypted),
-				decipher.final(),
-			]).toString("utf8");
-		} catch {
-			// GCM auth failed for this key; try the next one.
-		}
+	const scheme = SCHEMES[match[1] as string];
+	if (!scheme) {
+		throw new Error(
+			`Stored secret uses unknown encryption scheme "${match[1]}"; it was written by a newer Dokploy version.`,
+		);
 	}
-	throw new Error(
-		"Failed to decrypt a stored secret. This usually means ENCRYPTION_KEY or BETTER_AUTH_SECRET changed after the value was encrypted.",
-	);
+	return scheme.decrypt(value.slice(match[0].length));
 };

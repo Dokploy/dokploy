@@ -6,8 +6,7 @@ import {
 	shouldDeploy,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
-import { eq } from "drizzle-orm";
-import { applications } from "@/server/db/schema";
+import { applications, lookupTextMatches } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { deploy } from "@/server/utils/deploy";
@@ -49,7 +48,7 @@ export default async function handler(
 			return;
 		}
 		const application = await db.query.applications.findFirst({
-			where: eq(applications.refreshToken, refreshToken),
+			where: lookupTextMatches(applications.refreshToken, refreshToken),
 			with: {
 				environment: {
 					with: {

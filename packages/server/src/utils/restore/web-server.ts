@@ -2,6 +2,9 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IS_CLOUD, paths } from "@dokploy/server/constants";
+import { db } from "@dokploy/server/db";
+import { encryptStoredSecrets } from "@dokploy/server/db/encrypt-secrets";
+import { resetRestoredKeys } from "@dokploy/server/lib/encryption";
 import type { Destination } from "@dokploy/server/services/destination";
 import { reloginAllRegistries } from "@dokploy/server/services/registry";
 import { quote } from "shell-quote";
@@ -149,6 +152,18 @@ export const restoreWebServerBackup = async (
 			await execAsync(
 				`docker exec ${postgresContainerId} rm /tmp/database.sql`,
 			);
+
+			// Lookup columns match by ciphertext, so the backup's rows must be re-encoded.
+			emit("Encrypting stored secrets...");
+			resetRestoredKeys();
+			const failedColumns = (await encryptStoredSecrets(db))
+				.filter((result) => result.failed !== 0)
+				.map((result) => `${result.table}.${result.column}`);
+			if (failedColumns.length > 0) {
+				emit(
+					`Warning: some stored secrets could not be decrypted or re-encrypted (${failedColumns.join(", ")}). If the backup comes from another server, it needs that server's encryption key; otherwise re-enter these credentials.`,
+				);
+			}
 
 			// Docker credentials are not part of the backup, restore them from the DB
 			emit("Re-authenticating registries...");

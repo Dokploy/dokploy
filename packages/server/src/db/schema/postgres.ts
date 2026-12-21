@@ -45,6 +45,7 @@ import {
 	encryptedText,
 	generateAppName,
 	optionalShmSizeSchema,
+	secretText,
 } from "./utils";
 
 export const postgres = pgTable("postgres", {
@@ -59,7 +60,7 @@ export const postgres = pgTable("postgres", {
 		.unique(),
 	databaseName: text("databaseName").notNull(),
 	databaseUser: text("databaseUser").notNull(),
-	databasePassword: text("databasePassword").notNull(),
+	databasePassword: secretText("databasePassword").notNull(),
 	description: text("description"),
 	dockerImage: text("dockerImage").notNull(),
 	command: text("command"),

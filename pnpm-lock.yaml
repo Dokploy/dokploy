@@ -56,6 +56,11 @@ overrides:
 
 pnpmfileChecksum: sha256-E/NfT8YV+NcZyUhshl4CRjs0YRQchioupG17j6SCY8M=
 
+patchedDependencies:
+  ssh2@1.16.0:
+    hash: 1f20f6dee15dbc42bba5298b703ff6f61d95e33899f70aa6211fad5dc0e74e6d
+    path: patches/ssh2@1.16.0.patch
+
 importers:
 
   .:
@@ -282,7 +287,7 @@ importers:
         version: 1.6.6
       ssh2:
         specifier: ~1.16.0
-        version: 1.16.0
+        version: 1.16.0(patch_hash=1f20f6dee15dbc42bba5298b703ff6f61d95e33899f70aa6211fad5dc0e74e6d)
       stripe:
         specifier: 17.2.0
         version: 17.2.0
@@ -815,7 +820,7 @@ importers:
         version: 1.6.6
       ssh2:
         specifier: ~1.16.0
-        version: 1.16.0
+        version: 1.16.0(patch_hash=1f20f6dee15dbc42bba5298b703ff6f61d95e33899f70aa6211fad5dc0e74e6d)
       tar-stream:
         specifier: 3.2.1
         version: 3.2.1(bare-buffer@3.7.1)
@@ -14744,7 +14749,7 @@ snapshots:
       debug: 4.4.3
       readable-stream: 3.6.2
       split-ca: 1.0.1
-      ssh2: 1.16.0
+      ssh2: 1.16.0(patch_hash=1f20f6dee15dbc42bba5298b703ff6f61d95e33899f70aa6211fad5dc0e74e6d)
     transitivePeerDependencies:
       - supports-color
 
@@ -17477,7 +17482,7 @@ snapshots:
 
   srvx@1.0.8: {}
 
-  ssh2@1.16.0:
+  ssh2@1.16.0(patch_hash=1f20f6dee15dbc42bba5298b703ff6f61d95e33899f70aa6211fad5dc0e74e6d):
     dependencies:
       asn1: 0.2.6
       bcrypt-pbkdf: 1.0.2
