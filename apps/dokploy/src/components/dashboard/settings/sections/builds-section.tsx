@@ -4,6 +4,7 @@ import { api } from "~/utils/api";
 
 export function BuildsSection() {
 	const { data: servers, isPending } = api.server.all.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -15,7 +16,7 @@ export function BuildsSection() {
 				<ListLoader rows={2} />
 			) : (
 				<RowList>
-					<BuildsConcurrency />
+					{!isCloud && <BuildsConcurrency />}
 					{servers?.map((server) => (
 						<BuildsConcurrency
 							key={server.serverId}

@@ -283,9 +283,7 @@ export default async function handler(
 			};
 
 			if (IS_CLOUD && application.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 			} else {
 				await myQueue.add(
 					"deployments",

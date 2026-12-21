@@ -2,6 +2,7 @@ import {
 	deployApplication,
 	deployCompose,
 	deployPreviewApplication,
+	failStuckDeployments,
 	rebuildApplication,
 	rebuildCompose,
 	rebuildPreviewApplication,
@@ -73,20 +74,36 @@ export const deploy = async (job: DeployJob) => {
 			}
 		}
 	} catch (e) {
-		if (job.applicationType === "application") {
-			await updateApplicationStatus(job.applicationId, "error");
-		} else if (job.applicationType === "compose") {
-			await updateCompose(job.composeId, {
-				composeStatus: "error",
-			});
-		} else if (job.applicationType === "application-preview") {
-			await updatePreviewDeployment(job.previewDeploymentId, {
-				previewStatus: "error",
-			});
-		}
-
+		await setServiceError(job);
 		throw e;
 	}
 
 	return true;
+};
+
+const setServiceError = async (job: DeployJob) => {
+	if (job.applicationType === "application") {
+		await updateApplicationStatus(job.applicationId, "error");
+	} else if (job.applicationType === "compose") {
+		await updateCompose(job.composeId, { composeStatus: "error" });
+	} else {
+		await updatePreviewDeployment(job.previewDeploymentId, {
+			previewStatus: "error",
+		});
+	}
+};
+
+// A job lands here when its worker died mid-deploy, so nothing recorded the
+// end of its deployment.
+export const failStuckDeploy = async (job: DeployJob, failedAt: Date) => {
+	await setServiceError(job);
+	await failStuckDeployments(
+		job.applicationType === "compose"
+			? { composeId: job.composeId }
+			: job.applicationType === "application-preview"
+				? { previewDeploymentId: job.previewDeploymentId }
+				: { applicationId: job.applicationId },
+		failedAt,
+		"The deployment worker stopped before the deployment finished. Deploy again.",
+	);
 };

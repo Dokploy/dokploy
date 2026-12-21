@@ -2,84 +2,59 @@ import { timingSafeEqual } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import "dotenv/config";
+import { dbUrl, findServerById } from "@dokploy/server";
 import { zValidator } from "@hono/zod-validator";
-import { Inngest } from "inngest";
-import { serve as serveInngest } from "inngest/hono";
+import { PgBoss } from "pg-boss";
 import { logger } from "./logger.js";
 import {
 	cancelDeploymentSchema,
 	type DeployJob,
 	deployJobSchema,
 } from "./schema.js";
-import { fetchDeploymentJobs } from "./service.js";
-import { deploy } from "./utils.js";
+import { deploy, failStuckDeploy } from "./utils.js";
 
 const app = new Hono();
 
-// Initialize Inngest client
-export const inngest = new Inngest({
-	id: "dokploy-deployments",
-	name: "Dokploy Deployment Service",
-});
+const QUEUE = "deployments";
+const STUCK_QUEUE = "deployments-stuck";
 
-export const deploymentFunction = inngest.createFunction(
+const serviceKey = (job: { applicationId?: string; composeId?: string }) =>
+	job.composeId
+		? `compose:${job.composeId}`
+		: `application:${job.applicationId}`;
+
+const boss = new PgBoss(dbUrl);
+boss.on("error", (error) => logger.error("Queue error", error));
+await boss.start();
+await boss.createQueue(QUEUE, { policy: "singleton" }).catch(() => {});
+await boss.createQueue(STUCK_QUEUE).catch(() => {});
+
+// pg-boss fixes group limits when the worker starts, so each server's
+// buildsConcurrency travels with its jobs as a tier.
+const tiers = Object.fromEntries(
+	Array.from({ length: 100 }, (_, i) => [`c${i + 1}`, i + 1]),
+);
+
+const deployWorker = await boss.work<DeployJob>(
+	QUEUE,
 	{
-		id: "deploy-application",
-		name: "Deploy Application",
-		concurrency: [
-			{
-				key: "event.data.serverId",
-				limit: 1,
-			},
-		],
-		retries: 0,
-		cancelOn: [
-			{
-				event: "deployment/cancelled",
-				if: "async.data.applicationId == event.data.applicationId || async.data.composeId == event.data.composeId",
-				timeout: "1h", // Allow cancellation for up to 1 hour
-			},
-		],
+		localConcurrency: Number(process.env.WORKER_CONCURRENCY || 20),
+		pollingIntervalSeconds: 1,
+		groupConcurrency: { default: 1, tiers },
 	},
-	{ event: "deployment/requested" },
+	async ([job]) => {
+		logger.info("Deployment started", job.data);
+		await deploy(job.data).catch((error) =>
+			logger.error("Deployment failed", { data: job.data, error }),
+		);
+	},
+);
 
-	async ({ event, step }) => {
-		const jobData = event.data as DeployJob;
-
-		return await step.run("execute-deployment", async () => {
-			logger.info("Deploying started");
-
-			try {
-				const result = await deploy(jobData);
-				logger.info("Deployment finished", result);
-
-				// Send success event
-				await inngest.send({
-					name: "deployment/completed",
-					data: {
-						...jobData,
-						result,
-						status: "success",
-					},
-				});
-
-				return result;
-			} catch (error) {
-				logger.error("Deployment failed", { jobData, error });
-
-				// Send failure event
-				await inngest.send({
-					name: "deployment/failed",
-					data: {
-						...jobData,
-						error: error instanceof Error ? error.message : String(error),
-						status: "failed",
-					},
-				});
-
-				throw error;
-			}
-		});
+await boss.work<DeployJob, void, { includeMetadata: true }>(
+	STUCK_QUEUE,
+	{ includeMetadata: true },
+	async ([job]) => {
+		await failStuckDeploy(job.data, job.createdOn);
 	},
 );
 
@@ -105,7 +80,7 @@ const isValidApiKey = (header: string | undefined): boolean => {
 };
 
 app.use(async (c, next) => {
-	if (c.req.path === "/health" || c.req.path === "/api/inngest") {
+	if (c.req.path === "/health") {
 		return next();
 	}
 
@@ -120,36 +95,17 @@ app.use(async (c, next) => {
 
 app.post("/deploy", zValidator("json", deployJobSchema), async (c) => {
 	const data = c.req.valid("json");
-	logger.info("Received deployment request", data);
-
-	try {
-		// Send event to Inngest instead of adding to Redis queue
-		await inngest.send({
-			name: "deployment/requested",
-			data,
-		});
-
-		logger.info("Deployment event sent to Inngest", {
-			serverId: data.serverId,
-		});
-
-		return c.json(
-			{
-				message: "Deployment Added to Inngest Queue",
-				serverId: data.serverId,
-			},
-			200,
-		);
-	} catch (error) {
-		logger.error("Failed to send deployment event", error);
-		return c.json(
-			{
-				message: "Failed to queue deployment",
-				error: error instanceof Error ? error.message : String(error),
-			},
-			500,
-		);
-	}
+	const server = await findServerById(data.serverId);
+	await boss.send(QUEUE, data, {
+		singletonKey: serviceKey(data),
+		group: { id: data.serverId, tier: `c${server.buildsConcurrency}` },
+		retryLimit: 0,
+		deadLetter: STUCK_QUEUE,
+		expireInSeconds: 3 * 60 * 60,
+		heartbeatSeconds: 60,
+	});
+	boss.notifyWorker(deployWorker);
+	return c.json({ message: "Deployment queued" });
 });
 
 app.post(
@@ -157,40 +113,16 @@ app.post(
 	zValidator("json", cancelDeploymentSchema),
 	async (c) => {
 		const data = c.req.valid("json");
-		logger.info("Received cancel deployment request", data);
-
-		try {
-			// Send cancellation event to Inngest
-
-			await inngest.send({
-				name: "deployment/cancelled",
-				data,
-			});
-
-			const identifier =
-				data.applicationType === "application"
-					? `applicationId: ${data.applicationId}`
-					: `composeId: ${data.composeId}`;
-
-			logger.info("Deployment cancellation event sent", {
-				...data,
-				identifier,
-			});
-
-			return c.json({
-				message: "Deployment cancellation requested",
-				applicationType: data.applicationType,
-			});
-		} catch (error) {
-			logger.error("Failed to send deployment cancellation event", error);
-			return c.json(
-				{
-					message: "Failed to cancel deployment",
-					error: error instanceof Error ? error.message : String(error),
-				},
-				500,
+		const queued = await boss.findJobs(QUEUE, {
+			where: { singletonKey: serviceKey(data), state: "created" },
+		});
+		if (queued.length > 0) {
+			await boss.cancel(
+				QUEUE,
+				queued.map((job) => job.id),
 			);
 		}
+		return c.json({ message: "Deployment cancellation requested" });
 	},
 );
 
@@ -198,39 +130,36 @@ app.get("/health", async (c) => {
 	return c.json({ status: "ok" });
 });
 
-// List deployment jobs (Inngest runs) for a server - same shape as BullMQ queue for the UI
 app.get("/jobs", async (c) => {
 	const serverId = c.req.query("serverId");
 	if (!serverId) {
 		return c.json({ message: "serverId is required" }, 400);
 	}
-
-	try {
-		const rows = await fetchDeploymentJobs(serverId);
-		return c.json(rows);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		if (message.includes("INNGEST_BASE_URL")) {
-			return c.json(
-				{ message: "INNGEST_BASE_URL is required to list deployment jobs" },
-				503,
-			);
-		}
-		logger.error("Failed to fetch jobs from Inngest", { serverId, error });
-		return c.json([], 200);
-	}
+	const jobs = await Promise.all(
+		(["created", "active"] as const).map((state) =>
+			boss.findJobs<DeployJob>(QUEUE, { where: { data: { serverId }, state } }),
+		),
+	);
+	return c.json(
+		jobs.flat().map((job) => ({
+			id: job.id,
+			name: QUEUE,
+			data: job.data,
+			timestamp: job.createdOn.getTime(),
+			processedOn: job.startedOn?.getTime(),
+			state: job.state === "active" ? "active" : "waiting",
+		})),
+	);
 });
 
-// Serve Inngest functions endpoint
-app.on(
-	["GET", "POST", "PUT"],
-	"/api/inngest",
-	serveInngest({
-		client: inngest,
-		functions: [deploymentFunction],
-	}),
-);
+// On redeploys, finish running builds before exiting. The container's stop
+// grace period must be at least as long for this to help.
+process.on("SIGTERM", async () => {
+	logger.info("Stopping: waiting for running deployments");
+	await boss.stop({ graceful: true, timeout: 30 * 60 * 1000 });
+	process.exit(0);
+});
 
 const port = Number.parseInt(process.env.PORT || "3000");
-logger.info("Starting Deployments Server with Inngest ✅", port);
+logger.info("Starting Deployments Server", port);
 serve({ fetch: app.fetch, port });

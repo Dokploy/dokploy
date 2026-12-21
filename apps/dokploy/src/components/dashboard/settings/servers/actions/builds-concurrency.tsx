@@ -13,8 +13,6 @@ interface Props {
 }
 
 export const BuildsConcurrency = ({ serverId, label }: Props) => {
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-
 	const serverQuery = api.server.one.useQuery(
 		{ serverId: serverId ?? "" },
 		{ enabled: !!serverId },
@@ -41,8 +39,6 @@ export const BuildsConcurrency = ({ serverId, label }: Props) => {
 			setValue(String(current));
 		}
 	}, [current]);
-
-	if (isCloud) return null;
 
 	const clamp = (n: number) => Math.min(MAX_CONCURRENCY, Math.max(1, n));
 
