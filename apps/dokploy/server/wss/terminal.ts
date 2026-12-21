@@ -5,7 +5,11 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
-import { Client, type ConnectConfig } from "ssh2";
+import {
+	openSshChannel,
+	retireSshConnections,
+} from "@dokploy/server/utils/process/sshPool";
+import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
@@ -57,7 +61,7 @@ export const getPublicIpWithFallback = async () => {
 
 export const getLocalServerIp = async () => {
 	try {
-		const command = `ip addr show | grep -E "inet (192\.168\.|10\.|172\.1[6-9]\.|172\.2[0-9]\.|172\.3[0-1]\.)" | head -n1 | awk '{print $2}' | cut -d/ -f1`;
+		const command = `ip addr show | grep -E "inet (192.168.|10.|172.1[6-9].|172.2[0-9].|172.3[0-1].)" | head -n1 | awk '{print $2}' | cut -d/ -f1`;
 		const { stdout } = await execAsync(command);
 		const ip = stdout.trim();
 		return (
@@ -117,7 +121,7 @@ export const setupTerminalWebSocketServer = (
 			return;
 		}
 
-		let connectionDetails: ConnectConfig = {};
+		let target: Parameters<typeof openSshChannel>[0];
 
 		const isLocalServer = serverId === "local";
 
@@ -148,11 +152,12 @@ export const setupTerminalWebSocketServer = (
 
 				ws.send(`Found Docker host: ${dockerHost}\n`);
 
-				connectionDetails = {
-					host: dockerHost,
+				target = {
+					serverId,
+					ipAddress: dockerHost,
 					port,
 					username,
-					privateKey,
+					sshKey: { privateKey },
 				};
 			} catch (error) {
 				console.error(`Error setting up private SSH key: ${error}`);
@@ -183,97 +188,73 @@ export const setupTerminalWebSocketServer = (
 				return;
 			}
 
-			const { ipAddress: host, port, username, sshKey, sshKeyId } = server;
-
-			if (!sshKeyId) {
+			if (!server.sshKeyId) {
 				throw new Error("No SSH key available for this server");
 			}
 
-			connectionDetails = {
-				host,
-				port,
-				username,
-				privateKey: sshKey?.privateKey,
-			};
+			target = server;
 		}
 
 		if (ws.readyState !== ws.OPEN) return;
 
-		const conn = new Client();
-		ws.once("close", () => conn.destroy());
-		let _stdout = "";
-		let _stderr = "";
-
 		ws.send("Connecting...\n");
 
-		conn
-			.once("ready", () => {
-				// Clear terminal content once connected
-				ws.send("\x1bc");
+		const { channel } = await openSshChannel<ClientChannel>(
+			target,
+			(client, done) => client.shell({ cols, rows }, done),
+		).catch((err) => {
+			if (err.level !== "client-authentication") {
+				ws.send(`SSH connection error: ${err.message} ❌ `);
+			} else if (isLocalServer) {
+				ws.send(
+					`Authentication failed: Please run the command below on your server to allow access. Make sure to run it as the same user as the one configured in connection settings:${COMMAND_TO_ALLOW_LOCAL_ACCESS}\nAfter running the command, reopen this window to reconnect. This procedure is required only once.`,
+				);
+			} else {
+				ws.send(
+					`Authentication failed: Unauthorized private SSH key or username.\n❌  Error: ${err.message} ${err.level}`,
+				);
+			}
+			return { channel: null };
+		});
+		if (!channel) return;
+		if (ws.readyState !== ws.OPEN) {
+			channel.close();
+			return;
+		}
+		ws.once("close", () => {
+			channel.close();
+			// Group changes made in the shell only apply to new connections.
+			retireSshConnections(serverId);
+		});
 
-				conn.shell({ cols, rows }, (err, stream) => {
-					if (err) {
-						ws.send(`SSH shell error: ${err.message}`);
-						ws.close();
-						conn.end();
-						return;
-					}
+		// Clear terminal content once connected
+		ws.send("\x1bc");
 
-					stream
-						.on("close", (code: number, _signal: string) => {
-							ws.send(`\nContainer closed with code: ${code}\n`);
-							conn.end();
-							ws.close();
-						})
-						.on("data", (data: string) => {
-							_stdout += data.toString();
-							ws.send(data.toString());
-						})
-						.stderr.on("data", (data) => {
-							_stderr += data.toString();
-							ws.send(data.toString());
-							console.error("Error: ", data.toString());
-						});
-
-					ws.on("message", (message) => {
-						try {
-							let command: string | Buffer[] | Buffer | ArrayBuffer;
-							if (Buffer.isBuffer(message)) {
-								command = message.toString("utf8");
-							} else {
-								command = message;
-							}
-							const text = command.toString();
-							const resize = parseResizeMessage(text);
-							if (resize) {
-								stream.setWindow(resize.rows, resize.cols, 0, 0);
-								return;
-							}
-							stream.write(text);
-						} catch (error) {
-							// @ts-ignore
-							const errorMessage = error?.message as unknown as string;
-							ws.send(errorMessage);
-						}
-					});
-				});
+		channel
+			.on("close", (code: number) => {
+				ws.send(`\nContainer closed with code: ${code}\n`);
+				ws.close();
 			})
-			.on("error", (err) => {
-				if (err.level === "client-authentication") {
-					if (isLocalServer) {
-						ws.send(
-							`Authentication failed: Please run the command below on your server to allow access. Make sure to run it as the same user as the one configured in connection settings:${COMMAND_TO_ALLOW_LOCAL_ACCESS}\nAfter running the command, reopen this window to reconnect. This procedure is required only once.`,
-						);
-					} else {
-						ws.send(
-							`Authentication failed: Unauthorized private SSH key or username.\n❌  Error: ${err.message} ${err.level}`,
-						);
-					}
-				} else {
-					ws.send(`SSH connection error: ${err.message} ❌ `);
+			.on("data", (data: Buffer) => ws.send(data.toString()));
+		channel.stderr.on("data", (data: Buffer) => {
+			ws.send(data.toString());
+			console.error("Error: ", data.toString());
+		});
+
+		ws.on("message", (message) => {
+			try {
+				const text = message.toString();
+				const resize = parseResizeMessage(text);
+				if (resize) {
+					channel.setWindow(resize.rows, resize.cols, 0, 0);
+					return;
 				}
-				conn.end();
-			})
-			.connect(connectionDetails);
+				channel.write(text);
+			} catch (error) {
+				// @ts-expect-error
+				const errorMessage = error?.message as unknown as string;
+				ws.send(errorMessage);
+			}
+		});
 	});
 };

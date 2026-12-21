@@ -1,5 +1,4 @@
 import type { EventEmitter } from "node:events";
-import type { findServerById } from "@dokploy/server/services/server";
 import { Client } from "ssh2";
 
 // ~2 min without replies before a silent host is treated as dead.
@@ -9,7 +8,13 @@ const IDLE_MS = 60_000;
 // OpenSSH allows 10 sessions per connection by default (MaxSessions).
 const MAX_CHANNELS = 8;
 
-type Server = Awaited<ReturnType<typeof findServerById>>;
+interface Server {
+	serverId: string;
+	ipAddress: string;
+	port: number;
+	username: string;
+	sshKey: { privateKey: string } | null;
+}
 
 interface Connection {
 	serverId: string;
@@ -20,7 +25,10 @@ interface Connection {
 	idleTimer?: NodeJS.Timeout;
 }
 
-const pool = new Set<Connection>();
+// esbuild and Next.js each bundle their own copy of this module.
+const globalForSsh = globalThis as unknown as { sshPool?: Set<Connection> };
+globalForSsh.sshPool ??= new Set();
+const pool = globalForSsh.sshPool;
 
 const getConfig = (server: Server) => ({
 	host: server.ipAddress,
