@@ -147,6 +147,13 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 			},
 		);
 
+	const isUp =
+		!!latest?.timestamp && Date.now() - latest.timestamp < 3 * 60 * 1000;
+	const { data: sendError } = api.server.getAgentSendError.useQuery(
+		{ serverId },
+		{ enabled: !!data?.enabled && !isLoadingLatest && !isUp },
+	);
+
 	if (isLoading || isLoadingLatest) {
 		return <MonitoringSkeleton className={className} />;
 	}
@@ -181,7 +188,6 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 		Math.max(now - RANGE_MS[range], points[0]?.timestamp ?? 0),
 		last?.timestamp ?? now,
 	];
-	const isUp = !!latest?.timestamp && now - latest.timestamp < 3 * 60 * 1000;
 
 	const dockerTop = (rows: Record<string, number>[]) => {
 		const totals = new Map<string, number>();
@@ -233,10 +239,15 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 					<ServerCrash className="size-6 text-destructive" />
 				</div>
 				<div className="max-w-md space-y-1">
-					<p className="font-semibold">The agent hasn't reported yet</p>
+					<p className="font-semibold">
+						{sendError
+							? "The agent can't reach the panel"
+							: "The agent hasn't reported yet"}
+					</p>
 					<p className="text-sm text-muted-foreground">
-						The server may be offline, or the monitoring agent isn't running on
-						it. Redeploy the agent once the server is reachable.
+						{sendError
+							? `The agent is running but its reports fail: ${sendError}. Check the Dokploy URL in the agent settings.`
+							: "The server may be offline, or the monitoring agent isn't running on it. Redeploy the agent once the server is reachable."}
 					</p>
 				</div>
 				<RedeployAgentButton serverId={serverId} />
@@ -253,11 +264,17 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 					<div className="flex items-start gap-3">
 						<AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
 						<div className="space-y-1">
-							<p className="font-semibold text-destructive">Server is down</p>
+							<p className="font-semibold text-destructive">
+								{sendError
+									? "The agent can't reach the panel"
+									: "Server is down"}
+							</p>
 							<p className="text-sm text-muted-foreground">
-								{latest?.timestamp
-									? `No metrics received since ${formatDistanceToNow(latest.timestamp, { addSuffix: true })}. The server may be offline or the agent was removed.`
-									: "The agent has not reported yet. The server may be offline or the agent was removed."}
+								{sendError
+									? `The agent is running but its reports fail: ${sendError}. Check the Dokploy URL in the agent settings.`
+									: latest?.timestamp
+										? `No metrics received since ${formatDistanceToNow(latest.timestamp, { addSuffix: true })}. The server may be offline or the agent was removed.`
+										: "The agent has not reported yet. The server may be offline or the agent was removed."}
 							</p>
 						</div>
 					</div>

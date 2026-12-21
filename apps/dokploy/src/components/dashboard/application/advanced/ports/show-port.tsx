@@ -1,6 +1,7 @@
-import { Trash2 } from "lucide-react";
+import { Network, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
@@ -11,7 +12,7 @@ interface Props {
 }
 
 export const ShowPorts = ({ applicationId }: Props) => {
-	const { data, refetch } = api.application.one.useQuery(
+	const { data, refetch, isPending } = api.application.one.useQuery(
 		{
 			applicationId,
 		},
@@ -21,17 +22,26 @@ export const ShowPorts = ({ applicationId }: Props) => {
 	const { mutateAsync: deletePort, isPending: isRemoving } =
 		api.port.delete.useMutation();
 
+	const addButton = (
+		<HandlePorts applicationId={applicationId}>Add port</HandlePorts>
+	);
+
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Ports</CardTitle>
-				{data && (
-					<HandlePorts applicationId={applicationId}>Add port</HandlePorts>
-				)}
+				{!!data?.ports.length && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				{data?.ports.length === 0 ? (
-					<p className="text-sm text-muted-foreground">No ports yet.</p>
+				{isPending ? (
+					<ListLoader rows={2} />
+				) : !data?.ports.length ? (
+					<EmptyState
+						icon={Network}
+						title="No ports"
+						description="Expose a container port directly on the server, outside of Traefik."
+						action={addButton}
+					/>
 				) : (
 					<div className="overflow-hidden rounded-lg border border-border">
 						{data?.ports.map((port) => (

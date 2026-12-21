@@ -115,22 +115,24 @@ export const AgentSettings = ({ serverId }: Props) => {
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="url"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Dokploy URL</FormLabel>
-									<FormControl>
-										<Input {...field} />
-									</FormControl>
-									<FormDescription>
-										Where the agent sends its metrics.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+						{serverId && (
+							<FormField
+								control={form.control}
+								name="url"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Dokploy URL</FormLabel>
+										<FormControl>
+											<Input {...field} />
+										</FormControl>
+										<FormDescription>
+											Where the agent sends its metrics.
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
 						<FormField
 							control={form.control}
 							name="token"
@@ -153,27 +155,29 @@ export const AgentSettings = ({ serverId }: Props) => {
 								</FormItem>
 							)}
 						/>
-						<FormField
-							control={form.control}
-							name="headers"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Extra headers</FormLabel>
-									<FormControl>
-										<Textarea
-											rows={3}
-											placeholder="CF-Access-Client-Id: xxx, CF-Access-Client-Secret: yyy"
-											{...field}
-										/>
-									</FormControl>
-									<FormDescription>
-										Sent with every report, e.g. Cloudflare Access service
-										tokens. Format: Name: value, Name2: value2
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+						{serverId && (
+							<FormField
+								control={form.control}
+								name="headers"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Extra headers</FormLabel>
+										<FormControl>
+											<Textarea
+												rows={3}
+												placeholder="CF-Access-Client-Id: xxx, CF-Access-Client-Secret: yyy"
+												{...field}
+											/>
+										</FormControl>
+										<FormDescription>
+											Sent with every report, e.g. Cloudflare Access service
+											tokens. Format: Name: value, Name2: value2
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
 					</form>
 				</Form>
 				<DialogFooter>

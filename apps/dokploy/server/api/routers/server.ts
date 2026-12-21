@@ -18,6 +18,7 @@ import {
 	getAgentContainerMetrics,
 	getAgentHostMetrics,
 	getAgentLatestContainers,
+	getAgentSendError,
 	getPostHogSessionId,
 	getPublicIpWithFallback,
 	getServicesByServerId,
@@ -757,6 +758,12 @@ export const serverRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const { serverId } = await checkAgentMetricsAccess(ctx, input);
 			return getAgentLatestContainers(serverId);
+		}),
+	getAgentSendError: withPermission("monitoring", "read")
+		.input(z.object({ serverId: z.string().optional() }))
+		.query(async ({ input, ctx }) => {
+			const { serverId } = await checkAgentMetricsAccess(ctx, input);
+			return getAgentSendError(serverId);
 		}),
 	getAgentContainerMetrics: withPermission("monitoring", "read")
 		.input(

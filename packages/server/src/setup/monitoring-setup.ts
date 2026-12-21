@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync } from "node:fs";
+import { createServer, type RequestListener } from "node:http";
 import type { AgentConfig } from "@dokploy/server/db/schema";
 import { getDokployUrl } from "@dokploy/server/services/admin";
 import {
@@ -9,17 +11,22 @@ import {
 	updateWebServerSettings,
 } from "@dokploy/server/services/web-server-settings";
 import type { CreateServiceOptions } from "dockerode";
-import { IS_CLOUD } from "../constants";
+import { docker, IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
 import { pullImage, pullRemoteImage } from "../utils/docker/utils";
+import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 
 const SERVICE_NAME = "dokploy-agent";
 
+const AGENT_SOCKET_DIR = "/etc/dokploy/agent";
+const AGENT_SOCKET = `${AGENT_SOCKET_DIR}/panel.sock`;
+
 const getAgentImage = () => {
+	const tag = getDokployImageTag();
 	if (
 		process.env.NODE_ENV === "development" ||
-		(getDokployImageTag() !== "latest" && !IS_CLOUD)
+		(!IS_CLOUD && (tag === "canary" || tag === "feature"))
 	) {
 		return "dokploy/agent:canary";
 	}
@@ -55,6 +62,15 @@ const getAgentServiceSpec = (config: AgentConfig): CreateServiceOptions => ({
 					Target: "/etc/os-release",
 					ReadOnly: true,
 				},
+				...(config.url.startsWith("unix://")
+					? [
+							{
+								Type: "bind" as const,
+								Source: AGENT_SOCKET_DIR,
+								Target: AGENT_SOCKET_DIR,
+							},
+						]
+					: []),
 			],
 		},
 		Networks: [{ Target: "host" }],
@@ -161,11 +177,35 @@ export const setupWebMonitoring = async () => {
 	}
 	const docker = await getRemoteDocker();
 
+	// The local agent talks to the panel over a Unix socket so reports never
+	// leave the host (proxies like Cloudflare blocked them, issue #6385). In
+	// development the panel runs outside Docker Desktop's VM, out of reach.
+	const url =
+		process.env.NODE_ENV === "development"
+			? `http://host.docker.internal:${process.env.PORT ?? 3000}/api/agent/metrics`
+			: `unix://${AGENT_SOCKET}`;
+
 	await pullAgentImage(docker, () => pullImage(getAgentImage()));
 	await deployAgentService(
 		docker,
-		getAgentServiceSpec(withDevUrl(settings.agentConfig)),
+		getAgentServiceSpec({ ...settings.agentConfig, url, headers: "" }),
 	);
+};
+
+export const listenAgentSocket = (handler: RequestListener) => {
+	mkdirSync(AGENT_SOCKET_DIR, { recursive: true });
+	rmSync(AGENT_SOCKET, { force: true });
+	createServer(handler).listen(AGENT_SOCKET);
+};
+
+export const migrateLocalAgentToSocket = async () => {
+	try {
+		const inspect = await docker.getService(SERVICE_NAME).inspect();
+		const env: string[] = inspect.Spec.TaskTemplate.ContainerSpec.Env ?? [];
+		if (!env.includes(`DOKPLOY_URL=unix://${AGENT_SOCKET}`)) {
+			await setupWebMonitoring();
+		}
+	} catch {}
 };
 
 const generateToken = () => {
@@ -199,7 +239,10 @@ export const deployAgent = async (
 	if (serverId) {
 		const server = await findServerById(serverId);
 		await updateServerById(serverId, {
-			agentConfig: await withDefaults({ ...server.agentConfig, ...settings }),
+			agentConfig: await withDefaults({
+				...server.agentConfig,
+				...settings,
+			}),
 		});
 		await setupMonitoring(serverId);
 		return;
@@ -215,4 +258,20 @@ export const deployAgent = async (
 		}),
 	});
 	await setupWebMonitoring();
+};
+
+export const getAgentSendError = async (serverId: string | null) => {
+	const command = `docker service logs --raw --tail 1 ${SERVICE_NAME} 2>&1`;
+	try {
+		const { stdout } = serverId
+			? await execAsyncRemote(serverId, command)
+			: await execAsync(command);
+		// One line per task (old tasks included) in no particular order; every
+		// agent line starts with a sortable "YYYY/MM/DD HH:MM:SS" timestamp.
+		const last = stdout.trim().split("\n").sort().at(-1) ?? "";
+		const match = last.match(/send: (.+?)(?: \(\d+ pending\))?$/);
+		return match?.[1] ?? null;
+	} catch {
+		return null;
+	}
 };
