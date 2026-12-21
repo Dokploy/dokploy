@@ -42,6 +42,7 @@ const getAgentImage = () => {
 const getAgentServiceSpec = (
 	config: AgentConfig,
 	url: string,
+	nodeId: string,
 ): CreateServiceOptions => ({
 	Name: SERVICE_NAME,
 	TaskTemplate: {
@@ -83,7 +84,8 @@ const getAgentServiceSpec = (
 		},
 		Networks: [{ Target: "host" }],
 		Placement: {
-			Constraints: ["node.role==manager"],
+			// The socket only exists on the node the panel or its SSH session is on.
+			Constraints: [`node.id==${nodeId}`],
 		},
 	},
 	Mode: {
@@ -169,6 +171,7 @@ export const setupMonitoring = async (serverId: string) => {
 			IS_CLOUD
 				? `${await getDokployUrl()}/api/agent/metrics`
 				: `unix://${AGENT_SOCKET}`,
+			(await docker.info()).Swarm.NodeID,
 		),
 	);
 };
@@ -191,7 +194,11 @@ export const setupWebMonitoring = async () => {
 	await pullAgentImage(docker, () => pullImage(getAgentImage()));
 	await deployAgentService(
 		docker,
-		getAgentServiceSpec(settings.agentConfig, url),
+		getAgentServiceSpec(
+			settings.agentConfig,
+			url,
+			(await docker.info()).Swarm.NodeID,
+		),
 	);
 };
 

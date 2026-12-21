@@ -151,7 +151,10 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 		!!latest?.timestamp && Date.now() - latest.timestamp < 3 * 60 * 1000;
 	const { data: sendError } = api.server.getAgentSendError.useQuery(
 		{ serverId },
-		{ enabled: !!data?.enabled && !isLoadingLatest && !isUp },
+		{
+			enabled: !!data?.enabled && !isLoadingLatest && !isUp,
+			refetchInterval: 10_000,
+		},
 	);
 
 	if (isLoading || isLoadingLatest) {
@@ -246,7 +249,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 					</p>
 					<p className="text-sm text-muted-foreground">
 						{sendError
-							? `The agent is running but its reports fail: ${sendError}. Check the Dokploy URL in the agent settings.`
+							? `The agent is running but its reports fail: ${sendError}. ${serverId ? "Check that the panel can reach this server over SSH, then redeploy the agent." : "Redeploy the agent from the monitoring settings."}`
 							: "The server may be offline, or the monitoring agent isn't running on it. Redeploy the agent once the server is reachable."}
 					</p>
 				</div>
@@ -271,7 +274,7 @@ export const ShowServerMonitoring = ({ serverId, className }: Props) => {
 							</p>
 							<p className="text-sm text-muted-foreground">
 								{sendError
-									? `The agent is running but its reports fail: ${sendError}. Check the Dokploy URL in the agent settings.`
+									? `The agent is running but its reports fail: ${sendError}. ${serverId ? "Check that the panel can reach this server over SSH, then redeploy the agent." : "Redeploy the agent from the monitoring settings."}`
 									: latest?.timestamp
 										? `No metrics received since ${formatDistanceToNow(latest.timestamp, { addSuffix: true })}. The server may be offline or the agent was removed.`
 										: "The agent has not reported yet. The server may be offline or the agent was removed."}
