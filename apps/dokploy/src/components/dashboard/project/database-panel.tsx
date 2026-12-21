@@ -23,7 +23,6 @@ export const DatabasePanel = ({ service, type }: Props) => {
 	const database = DATABASES[type];
 	const { data } = database.useOne(service.id);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const serverId = data?.serverId ?? "";
 
 	return (
@@ -69,8 +68,7 @@ export const DatabasePanel = ({ service, type }: Props) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					hidden:
-						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
+					hidden: !permissions?.monitoring.read,
 					content: (
 						<ServiceMonitoring
 							appName={data?.appName || ""}
