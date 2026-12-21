@@ -35,6 +35,7 @@ export * from "./project";
 export * from "./redirects";
 export * from "./redis";
 export * from "./registry";
+export * from "./resource-limit-profile";
 export * from "./rollbacks";
 export * from "./sandbox";
 export * from "./schedule";

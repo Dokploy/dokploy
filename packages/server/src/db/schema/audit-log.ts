@@ -101,4 +101,5 @@ export type AuditResourceType =
 	| "dnsProvider"
 	| "sandbox"
 	| "telemetryProvider"
-	| "ai";
+	| "ai"
+	| "resourceLimitProfile";

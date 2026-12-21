@@ -191,6 +191,11 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 		description:
 			"Manage the providers (Grafana Loki, Prometheus, Datadog, New Relic, etc.) that container logs and metrics are shipped to",
 	},
+	resourceLimits: {
+		label: "Resource Limits",
+		description:
+			"Raise a service's CPU and memory limits above the resource profile of its server",
+	},
 	ai: {
 		label: "AI Settings",
 		description:
@@ -471,6 +476,13 @@ const ACTION_META: Record<
 				"Edit provider credentials and project/environment assignments",
 		},
 		delete: { label: "Delete", description: "Remove secret providers" },
+	},
+	resourceLimits: {
+		override: {
+			label: "Override",
+			description:
+				"Override the server's resource profile for a service and set its limits",
+		},
 	},
 	dnsProvider: {
 		read: {

@@ -1534,6 +1534,13 @@
       "when": 1797516137327,
       "tag": "0218_git_provider_repository_exclusions",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797609406461,
+      "tag": "0219_resource_limit_profiles",
+      "breakpoints": true
     }
   ]
 }

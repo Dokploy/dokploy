@@ -1019,6 +1019,20 @@ export const writeDeploymentErrorLog = async (
 	}
 };
 
+export const appendDeploymentLog = async (
+	deployment: Pick<Deployment, "logPath">,
+	serverId: string | null | undefined,
+	lines: string[],
+) => {
+	if (lines.length === 0) return;
+	const command = `echo "${encodeBase64(`${lines.join("\n")}\n`)}" | base64 -d >> "${deployment.logPath}";`;
+	if (serverId) {
+		await execAsyncRemote(serverId, command);
+	} else {
+		await execAsync(command);
+	}
+};
+
 export const createServerDeployment = async (
 	deployment: Omit<
 		z.infer<typeof apiCreateDeploymentServer>,

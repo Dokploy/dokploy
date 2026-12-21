@@ -5,6 +5,7 @@ import {
 	buildAppName,
 	postgres,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
 import { getPostgresDataPath } from "@dokploy/server/utils/databases/mount-path";
 import { buildPostgres } from "@dokploy/server/utils/databases/postgres";
@@ -160,6 +161,10 @@ export const deployPostgres = async (
 		}
 
 		await buildPostgres(postgres);
+		for (const line of (await resolveServiceResources(postgres, "postgres"))
+			.adjustments) {
+			onData?.(line);
+		}
 
 		await waitForSwarmServiceConvergence(postgres.appName, postgres.serverId);
 

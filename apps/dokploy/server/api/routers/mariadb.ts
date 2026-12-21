@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMariadb,
 	createMount,
@@ -382,6 +383,12 @@ export const mariadbRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findMariadbById(mariadbId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"mariadb",
+				await findMariadbById(mariadbId),
+				rest,
 			);
 			const service = await updateMariadbById(mariadbId, {
 				...rest,

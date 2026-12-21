@@ -62,6 +62,7 @@ export * from "./services/redirect";
 export * from "./services/redis";
 export * from "./services/registry";
 export * from "./services/repository-exclusions";
+export * from "./services/resource-limit-profile";
 export * from "./services/rollbacks";
 export * from "./services/sandbox";
 export * from "./services/schedule";
