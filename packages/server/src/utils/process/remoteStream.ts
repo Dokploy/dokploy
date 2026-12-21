@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { findServerById } from "@dokploy/server/services/server";
 import { Client } from "ssh2";
-import { sshKeepalive } from "./execAsync";
+import { sshKeepalive } from "./sshPool";
 
 export interface ProcessStream {
 	stdin: NodeJS.WritableStream;
