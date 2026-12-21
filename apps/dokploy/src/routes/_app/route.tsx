@@ -7,8 +7,18 @@ import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/_app")({
 	ssr: false,
-	beforeLoad: async ({ context, location }) => {
-		const session = await context.trpc.user.session.fetch().catch(() => null);
+	beforeLoad: async ({ context: { trpc }, location }) => {
+		// One batched request instead of a round trip per check: the screen stays
+		// blank until these resolve.
+		const [session, currentUser, onboarding] = await Promise.all([
+			trpc.user.session.fetch().catch(() => null),
+			trpc.user.get.fetch().catch(() => null),
+			trpc.project.onboardingStatus.fetch().catch(() => null),
+			trpc.user.getPermissions.prefetch(),
+			trpc.settings.isCloud.prefetch(),
+			trpc.organization.active.prefetch(),
+			trpc.organization.all.prefetch(),
+		]);
 		if (!session) {
 			// An expired verification link lands here with ?error=; the login page shows it.
 			const { error } = location.search as { error?: unknown };
@@ -17,28 +27,15 @@ export const Route = createFileRoute("/_app")({
 				search: typeof error === "string" ? { error } : {},
 			});
 		}
-		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
 		if (currentUser?.signInBlock) {
 			throw redirect({ to: "/sign-in-requirement" });
 		}
-		const onboarding = await context.trpc.project.onboardingStatus
-			.fetch()
-			.catch(() => null);
 		if (
 			onboarding?.shouldShowOnboarding ||
 			(onboarding?.requiresPlan && !onboarding.planSkipped)
 		) {
 			throw redirect({ to: "/onboarding" });
 		}
-	},
-	loader: async ({ context: { trpc } }) => {
-		await Promise.allSettled([
-			trpc.user.get.ensureData(),
-			trpc.user.getPermissions.ensureData(),
-			trpc.settings.isCloud.ensureData(),
-			trpc.organization.active.ensureData(),
-			trpc.organization.all.ensureData(),
-		]);
 	},
 	component: AppLayout,
 });
