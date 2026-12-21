@@ -39,17 +39,19 @@ const getAgentImage = () => {
 	return "dokploy/agent:latest";
 };
 
-const getAgentServiceSpec = (config: AgentConfig): CreateServiceOptions => ({
+const getAgentServiceSpec = (
+	config: AgentConfig,
+	url: string,
+): CreateServiceOptions => ({
 	Name: SERVICE_NAME,
 	TaskTemplate: {
 		ContainerSpec: {
 			Image: getAgentImage(),
 			Hostname: "{{.Node.Hostname}}",
 			Env: [
-				`DOKPLOY_URL=${config.url}`,
+				`DOKPLOY_URL=${url}`,
 				`TOKEN=${config.token}`,
 				`INTERVAL=${config.interval}`,
-				`HEADERS=${config.headers}`,
 				"HOST_PROC=/host/proc",
 				"HOST_SYS=/host/sys",
 			],
@@ -68,7 +70,7 @@ const getAgentServiceSpec = (config: AgentConfig): CreateServiceOptions => ({
 					Target: "/etc/os-release",
 					ReadOnly: true,
 				},
-				...(config.url.startsWith("unix://")
+				...(url.startsWith("unix://")
 					? [
 							{
 								Type: "bind" as const,
@@ -152,17 +154,6 @@ const pullAgentImage = async (
 	}
 };
 
-// In development the panel runs on the host machine, which agents on Docker
-// Desktop (local or a test server container) can't reach through the public IP.
-// An explicitly configured URL is kept so real remote servers still report.
-const withDevUrl = (config: AgentConfig): AgentConfig =>
-	process.env.NODE_ENV === "development" && !config.url
-		? {
-				...config,
-				url: `http://host.docker.internal:${process.env.PORT ?? 3000}/api/agent/metrics`,
-			}
-		: config;
-
 export const setupMonitoring = async (serverId: string) => {
 	const server = await findServerById(serverId);
 	const docker = await getRemoteDocker(serverId);
@@ -173,7 +164,12 @@ export const setupMonitoring = async (serverId: string) => {
 	await execAsyncRemote(serverId, `mkdir -p ${AGENT_SOCKET_DIR}`);
 	await deployAgentService(
 		docker,
-		getAgentServiceSpec(withDevUrl(server.agentConfig)),
+		getAgentServiceSpec(
+			server.agentConfig,
+			IS_CLOUD
+				? `${await getDokployUrl()}/api/agent/metrics`
+				: `unix://${AGENT_SOCKET}`,
+		),
 	);
 };
 
@@ -195,7 +191,7 @@ export const setupWebMonitoring = async () => {
 	await pullAgentImage(docker, () => pullImage(getAgentImage()));
 	await deployAgentService(
 		docker,
-		getAgentServiceSpec({ ...settings.agentConfig, url, headers: "" }),
+		getAgentServiceSpec(settings.agentConfig, url),
 	);
 };
 
@@ -254,7 +250,7 @@ export const startAgentTunnels = (handler: RequestListener) => {
 				(server) =>
 					server.sshKeyId &&
 					server.serverStatus === "active" &&
-					server.agentConfig.url.startsWith("unix://"),
+					server.agentConfig.token,
 			)
 			.map((server) => server.serverId);
 		for (const serverId of wanted) {
@@ -280,13 +276,8 @@ const generateToken = () => {
 	);
 };
 
-const withDefaults = async (config: AgentConfig): Promise<AgentConfig> => ({
+const withDefaults = (config: AgentConfig): AgentConfig => ({
 	...config,
-	url:
-		config.url ||
-		(IS_CLOUD
-			? `${await getDokployUrl()}/api/agent/metrics`
-			: `unix://${AGENT_SOCKET}`),
 	token: config.token || generateToken(),
 });
 
