@@ -100,7 +100,11 @@ export const domain = z
 			});
 		}
 
-		if (input.certificateType === "custom" && !input.customCertResolver) {
+		if (
+			input.https &&
+			input.certificateType === "custom" &&
+			!input.customCertResolver
+		) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
 				path: ["customCertResolver"],
@@ -191,6 +195,11 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 					},
 				);
 
+	const { data: domainDefaults } = api.settings.getDomainDefaults.useQuery(
+		undefined,
+		{ enabled: isOpen && !domainId },
+	);
+
 	const { mutateAsync, isError, error, isPending } = domainId
 		? api.domain.update.useMutation()
 		: api.domain.create.useMutation();
@@ -255,6 +264,13 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 	const host = form.watch("host");
 	const isTraefikMeDomain = host?.includes("sslip.io") || false;
 
+	const httpsDefaults = {
+		https: domainDefaults?.https ?? false,
+		certificateType: domainDefaults?.https
+			? domainDefaults.certificateType
+			: undefined,
+	};
+
 	useEffect(() => {
 		if (data) {
 			form.reset({
@@ -283,14 +299,28 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 				port: undefined,
 				useCustomEntrypoint: false,
 				customEntrypoint: undefined,
-				https: false,
-				certificateType: undefined,
+				...httpsDefaults,
 				customCertResolver: undefined,
 				domainType: type,
 				middlewares: [],
 			});
 		}
 	}, [form, data, isOpen, domainId]);
+
+	// Defaults can arrive after the user started filling the form, so only
+	// the HTTPS fields are set, and only while the user hasn't touched them.
+	// A domain restriction that requires HTTPS takes precedence.
+	useEffect(() => {
+		if (domainId || !domainDefaults || domainRestriction?.requireHttps) return;
+		if (
+			form.getFieldState("https").isDirty ||
+			form.getFieldState("certificateType").isDirty
+		) {
+			return;
+		}
+		form.setValue("https", httpsDefaults.https);
+		form.setValue("certificateType", httpsDefaults.certificateType);
+	}, [form, domainId, domainDefaults, domainRestriction]);
 
 	useEffect(() => {
 		if (
@@ -563,7 +593,15 @@ export const AddDomain = ({ id, type, domainId = "", children }: Props) => {
 																	appName: application?.appName || "",
 																	serverId: application?.serverId || "",
 																})
-																	.then((domain) => field.onChange(domain))
+																	.then((domain) => {
+																		field.onChange(domain);
+																		form.setValue("https", false);
+																		form.setValue("certificateType", undefined);
+																		form.setValue(
+																			"customCertResolver",
+																			undefined,
+																		);
+																	})
 																	.catch((err) => toast.error(err.message));
 															}}
 														>
