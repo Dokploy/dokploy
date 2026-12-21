@@ -29,7 +29,6 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 		{ refetchInterval: 5000 },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const serverId = data?.serverId ?? "";
 	const appName = data?.appName ?? "";
 	const composeType = data?.composeType ?? "docker-compose";
@@ -104,8 +103,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					hidden:
-						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
+					hidden: !permissions?.monitoring.read,
 					content: (
 						<ServiceMonitoring
 							appName={appName}

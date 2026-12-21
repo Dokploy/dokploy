@@ -37,10 +37,8 @@ const baseSettings: WebServerSettings = {
 	buildsConcurrency: 1,
 	logCleanupCron: null,
 	agentConfig: {
-		url: "",
 		token: "",
 		interval: 60,
-		headers: "",
 		retentionDays: 30,
 		thresholds: { cpu: 0, memory: 0 },
 	},

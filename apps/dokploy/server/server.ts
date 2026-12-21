@@ -18,10 +18,10 @@ import {
 	initSchedules,
 	initVolumeBackupsCronJobs,
 	listenAgentSocket,
-	migrateLocalAgentToSocket,
 	reloadTraefikDynamicConfig,
 	sendDokployRestartNotifications,
 	setupDirectories,
+	startAgentTunnels,
 } from "@dokploy/server";
 import type { ViteDevServer } from "vite";
 import { auditHttpRequest } from "@/server/utils/http-audit";
@@ -315,15 +315,27 @@ const main = async () => {
 	server.listen(PORT, HOST);
 	console.log(`Server Started on: http://${HOST}:${PORT}`);
 
-	if (isProd && !IS_CLOUD) {
-		listenAgentSocket(async (req, res) => {
+	if (!IS_CLOUD) {
+		const handleAgent: http.RequestListener = async (req, res) => {
 			if (req.url !== "/api/agent/metrics") {
 				return sendJson(res, 404, { error: "Not Found" });
 			}
-			const { default: handler } = await import("./routes/agent/metrics");
-			await handler(req, res);
-		});
-		migrateLocalAgentToSocket();
+			try {
+				const { default: handler } = await import("./routes/agent/metrics");
+				await handler(req, res);
+			} catch (error) {
+				console.error("Agent report error", error);
+				if (!res.headersSent) {
+					res.writeHead(500, { "content-type": "text/plain" });
+				}
+				res.end("Internal Server Error");
+			}
+		};
+		startAgentTunnels(handleAgent);
+		if (isProd) listenAgentSocket(handleAgent);
+	}
+
+	if (isProd && !IS_CLOUD) {
 		createDefaultMiddlewares();
 		await initializeNetwork();
 		reloadTraefikDynamicConfig();
