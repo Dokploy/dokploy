@@ -11,7 +11,7 @@ import {
 	withVectorTargetLock,
 } from "@dokploy/server/setup/vector-setup";
 import { DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT } from "@dokploy/server/utils/organization-membership-limit";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 
 export const getOrganizationMembershipLimit = async (
 	organizationId: string,
@@ -45,6 +45,41 @@ export const hasRoomForNewMember = async (
 	const limit = row?.membershipLimit ?? DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT;
 	return (members?.total ?? 0) < limit;
 };
+
+// Adds the user unless they are already a member, holding the organization row
+// lock from the count to the insert. An existing member is never refused, so
+// lowering the limit doesn't lock anyone out.
+export const joinOrganizationWithinLimit = async ({
+	userId,
+	organizationId,
+	role,
+	isDefault,
+}: {
+	userId: string;
+	organizationId: string;
+	role: string;
+	isDefault: boolean;
+}): Promise<"joined" | "already-member" | "full"> =>
+	db.transaction(async (tx) => {
+		const hasRoom = await hasRoomForNewMember(organizationId, tx);
+		const existing = await tx.query.member.findFirst({
+			where: and(
+				eq(member.userId, userId),
+				eq(member.organizationId, organizationId),
+			),
+			columns: { id: true },
+		});
+		if (existing) return "already-member";
+		if (!hasRoom) return "full";
+		await tx.insert(member).values({
+			userId,
+			organizationId,
+			role,
+			isDefault,
+			createdAt: new Date(),
+		});
+		return "joined";
+	});
 
 export const removeVectorAgents = async (organizationId: string) => {
 	// Even with an empty selection: Remove saves it before stopping the agent, so a failed Remove can leave one running.

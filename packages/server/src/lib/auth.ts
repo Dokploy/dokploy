@@ -46,6 +46,7 @@ import {
 import {
 	getOrganizationMembershipLimit,
 	hasRoomForNewMember,
+	joinOrganizationWithinLimit,
 	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
 } from "../services/organization";
 import {
@@ -498,18 +499,29 @@ const auditRejections =
 		}
 	};
 
+const organizationFullError = () =>
+	new APIError("FORBIDDEN", {
+		message: ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
+		code: "ORGANIZATION_MEMBER_LIMIT_REACHED",
+	});
+
 const assertOrganizationHasRoom = async (
 	organizationId: string | null | undefined,
-	executor?: Parameters<typeof hasRoomForNewMember>[1],
 ) => {
-	if (
-		organizationId &&
-		!(await hasRoomForNewMember(organizationId, executor))
-	) {
-		throw new APIError("FORBIDDEN", {
-			message: ORGANIZATION_MEMBERSHIP_LIMIT_REACHED_MESSAGE,
-		});
+	if (organizationId && !(await hasRoomForNewMember(organizationId))) {
+		throw organizationFullError();
 	}
+};
+
+const findSsoProviderOrganizationId = async (
+	providerId: string | undefined,
+) => {
+	if (!providerId) return undefined;
+	const provider = await db.query.ssoProvider.findFirst({
+		where: eq(schema.ssoProvider.providerId, providerId),
+		columns: { organizationId: true },
+	});
+	return provider?.organizationId ?? undefined;
 };
 
 const createBetterAuth = () =>
@@ -779,14 +791,9 @@ const createBetterAuth = () =>
 						// Checked before the user row exists, so a full organization
 						// doesn't leave an SSO user behind with no membership.
 						if (context?.path.includes("/sso")) {
-							const providerId = context.params?.providerId;
-							if (providerId) {
-								const provider = await db.query.ssoProvider.findFirst({
-									where: eq(schema.ssoProvider.providerId, providerId),
-									columns: { organizationId: true },
-								});
-								await assertOrganizationHasRoom(provider?.organizationId);
-							}
+							await assertOrganizationHasRoom(
+								await findSsoProviderOrganizationId(context.params?.providerId),
+							);
 						}
 						if (IS_CLOUD && (await isDisposableEmail(_user.email))) {
 							throw new APIError("BAD_REQUEST", {
@@ -912,19 +919,17 @@ const createBetterAuth = () =>
 									message: "Provider not found",
 								});
 							}
-							const defaultRole = provider.organizationId
-								? await resolveOrganizationDefaultRole(provider.organizationId)
-								: "member";
-							await db.transaction(async (tx) => {
-								await assertOrganizationHasRoom(provider.organizationId, tx);
-								await tx.insert(schema.member).values({
+							if (provider.organizationId) {
+								const joined = await joinOrganizationWithinLimit({
 									userId: user.id,
-									organizationId: provider?.organizationId || "",
-									role: defaultRole,
-									createdAt: new Date(),
+									organizationId: provider.organizationId,
+									role: await resolveOrganizationDefaultRole(
+										provider.organizationId,
+									),
 									isDefault: true,
 								});
-							});
+								if (joined === "full") throw organizationFullError();
+							}
 						}
 
 						if (IS_CLOUD || !isAdminPresent) {
@@ -982,6 +987,24 @@ const createBetterAuth = () =>
 								});
 							}
 							await recordSessionActivity(session);
+						}
+						// Better Auth's own SSO organization provisioning is off, because it
+						// adds existing users with no member limit check. Join them here,
+						// before the session exists, so a full organization refuses the
+						// sign-in instead of leaving a session outside the organization.
+						if (context?.path.includes("/sso")) {
+							const organizationId = await findSsoProviderOrganizationId(
+								context.params?.providerId,
+							);
+							if (organizationId) {
+								const joined = await joinOrganizationWithinLimit({
+									userId: session.userId,
+									organizationId,
+									role: await resolveOrganizationDefaultRole(organizationId),
+									isDefault: false,
+								});
+								if (joined === "full") throw organizationFullError();
+							}
 						}
 						// Find the default organization for this user
 						// Priority: 1) isDefault=true, 2) most recently created
@@ -1167,7 +1190,13 @@ const createBetterAuth = () =>
 						assertCanAuthorizeMcpClient(user, session),
 				},
 			}),
-			sso({ trustEmailVerified: true }),
+			sso({
+				trustEmailVerified: true,
+				// Dokploy adds SSO members itself, within the member limit: on
+				// sign-up in user.create.after and on every SSO sign-in in
+				// session.create.before.
+				organizationProvisioning: { disabled: true },
+			}),
 			scim({
 				beforeSCIMTokenGenerated: async ({ user }) => {
 					const dbUser = await db.query.user.findFirst({

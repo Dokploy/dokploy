@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
 	memberTotal: 0,
 	lockedOrganization: vi.fn(),
 	inserted: [] as string[],
+	insertedValues: [] as Record<string, unknown>[],
+	existingMember: undefined as { id: string } | undefined,
 }));
 
 // select().from(organization).where().for("update") reads the limit;
@@ -23,6 +25,7 @@ const select = () => ({
 
 const insert = () => ({
 	values: (values: Record<string, unknown>) => {
+		state.insertedValues.push(values);
 		state.inserted.push(
 			"organizationId" in values
 				? "member"
@@ -39,7 +42,10 @@ const insert = () => ({
 const tx = {
 	select,
 	insert,
-	query: { user: { findFirst: vi.fn(async () => undefined) } },
+	query: {
+		user: { findFirst: vi.fn(async () => undefined) },
+		member: { findFirst: vi.fn(async () => state.existingMember) },
+	},
 	update: () => ({ set: () => ({ where: async () => undefined }) }),
 };
 
@@ -56,7 +62,7 @@ vi.mock("@dokploy/server/lib/auth", () => ({
 	validateRequest: vi.fn(),
 }));
 
-const { hasRoomForNewMember } = await import(
+const { hasRoomForNewMember, joinOrganizationWithinLimit } = await import(
 	"@dokploy/server/services/organization"
 );
 const { createOrganizationUserWithCredentials } = await import(
@@ -76,6 +82,8 @@ beforeEach(() => {
 	state.memberTotal = 0;
 	state.lockedOrganization.mockReset();
 	state.inserted = [];
+	state.insertedValues = [];
+	state.existingMember = undefined;
 });
 
 describe("hasRoomForNewMember", () => {
@@ -123,6 +131,45 @@ describe("createOrganizationUserWithCredentials", () => {
 			code: "FORBIDDEN",
 			message: "This organization has reached its member limit",
 		});
+		expect(state.inserted).toEqual([]);
+	});
+});
+
+describe("joinOrganizationWithinLimit", () => {
+	const join = () =>
+		joinOrganizationWithinLimit({
+			userId: "user-1",
+			organizationId: "org-1",
+			role: "member",
+			isDefault: false,
+		});
+
+	it("adds a non-member while there is room, under the row lock", async () => {
+		state.memberTotal = 1;
+		await expect(join()).resolves.toBe("joined");
+		expect(state.lockedOrganization).toHaveBeenCalledWith("update");
+		expect(state.insertedValues).toEqual([
+			expect.objectContaining({
+				userId: "user-1",
+				organizationId: "org-1",
+				role: "member",
+				isDefault: false,
+			}),
+		]);
+	});
+
+	it("refuses a non-member when the organization is full", async () => {
+		state.limitRows = [{ membershipLimit: 2 }];
+		state.memberTotal = 2;
+		await expect(join()).resolves.toBe("full");
+		expect(state.inserted).toEqual([]);
+	});
+
+	it("lets an existing member through even above a lowered limit", async () => {
+		state.limitRows = [{ membershipLimit: 1 }];
+		state.memberTotal = 5;
+		state.existingMember = { id: "member-1" };
+		await expect(join()).resolves.toBe("already-member");
 		expect(state.inserted).toEqual([]);
 	});
 });
