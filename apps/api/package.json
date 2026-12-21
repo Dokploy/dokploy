@@ -13,6 +13,7 @@
 		"@hono/node-server": "^2.1.6",
 		"@hono/zod-validator": "0.7.6",
 		"dotenv": "^16.4.5",
+		"drizzle-orm": "0.45.2",
 		"hono": "^4.13.16",
 		"pg-boss": "12.43.0",
 		"pino": "9.4.0",

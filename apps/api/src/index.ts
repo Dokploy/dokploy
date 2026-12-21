@@ -2,10 +2,16 @@ import { timingSafeEqual } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import "dotenv/config";
-import { dbUrl, findServerById } from "@dokploy/server";
+import { dbUrl } from "@dokploy/server";
 import { zValidator } from "@hono/zod-validator";
 import { PgBoss } from "pg-boss";
 import { logger } from "./logger.js";
+import {
+	createDeploymentQueue,
+	QUEUE,
+	STUCK_QUEUE,
+	serviceKey,
+} from "./queue.js";
 import {
 	cancelDeploymentSchema,
 	type DeployJob,
@@ -15,40 +21,20 @@ import { deploy, failStuckDeploy } from "./utils.js";
 
 const app = new Hono();
 
-const QUEUE = "deployments";
-const STUCK_QUEUE = "deployments-stuck";
-
-const serviceKey = (job: { applicationId?: string; composeId?: string }) =>
-	job.composeId
-		? `compose:${job.composeId}`
-		: `application:${job.applicationId}`;
-
 const boss = new PgBoss(dbUrl);
 boss.on("error", (error) => logger.error("Queue error", error));
 await boss.start();
 await boss.createQueue(QUEUE, { policy: "singleton" }).catch(() => {});
 await boss.createQueue(STUCK_QUEUE).catch(() => {});
 
-// pg-boss fixes group limits when the worker starts, so each server's
-// buildsConcurrency travels with its jobs as a tier.
-const tiers = Object.fromEntries(
-	Array.from({ length: 100 }, (_, i) => [`c${i + 1}`, i + 1]),
-);
-
-const deployWorker = await boss.work<DeployJob>(
-	QUEUE,
-	{
-		localConcurrency: Number(process.env.WORKER_CONCURRENCY || 20),
-		pollingIntervalSeconds: 1,
-		groupConcurrency: { default: 1, tiers },
+const queue = createDeploymentQueue({
+	boss,
+	maxActive: Number(process.env.WORKER_CONCURRENCY || 20),
+	process: async (job) => {
+		logger.info("Deployment started", job);
+		await deploy(job);
 	},
-	async ([job]) => {
-		logger.info("Deployment started", job.data);
-		await deploy(job.data).catch((error) =>
-			logger.error("Deployment failed", { data: job.data, error }),
-		);
-	},
-);
+});
 
 await boss.work<DeployJob, void, { includeMetadata: true }>(
 	STUCK_QUEUE,
@@ -95,16 +81,7 @@ app.use(async (c, next) => {
 
 app.post("/deploy", zValidator("json", deployJobSchema), async (c) => {
 	const data = c.req.valid("json");
-	const server = await findServerById(data.serverId);
-	await boss.send(QUEUE, data, {
-		singletonKey: serviceKey(data),
-		group: { id: data.serverId, tier: `c${server.buildsConcurrency}` },
-		retryLimit: 0,
-		deadLetter: STUCK_QUEUE,
-		expireInSeconds: 3 * 60 * 60,
-		heartbeatSeconds: 60,
-	});
-	boss.notifyWorker(deployWorker);
+	await queue.add(data);
 	return c.json({ message: "Deployment queued" });
 });
 
@@ -156,7 +133,8 @@ app.get("/jobs", async (c) => {
 // grace period must be at least as long for this to help.
 process.on("SIGTERM", async () => {
 	logger.info("Stopping: waiting for running deployments");
-	await boss.stop({ graceful: true, timeout: 30 * 60 * 1000 });
+	await queue.stop(30 * 60 * 1000);
+	await boss.stop({ graceful: true });
 	process.exit(0);
 });
 

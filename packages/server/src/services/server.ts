@@ -16,7 +16,7 @@ import {
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
 
 export type Server = typeof server.$inferSelect;
@@ -411,4 +411,14 @@ export const checkAgentMetricsAccess = async (
 export const checkServerConnection = async (serverId: string) => {
 	await execAsyncRemote(serverId, "echo ok");
 	return true;
+};
+
+/** Builds concurrency by server id, without the servers that use the default of 1. */
+export const findBuildsConcurrencyLimits = async () => {
+	const servers = await db
+		.select({ id: server.serverId, limit: server.buildsConcurrency })
+		.from(server)
+		.where(gt(server.buildsConcurrency, 1));
+
+	return Object.fromEntries(servers.map(({ id, limit }) => [id, limit]));
 };

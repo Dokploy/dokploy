@@ -93,6 +93,9 @@ importers:
       dotenv:
         specifier: ^16.4.5
         version: 16.4.5
+      drizzle-orm:
+        specifier: 0.45.2
+        version: 0.45.2(@opentelemetry/api@1.9.0)(kysely@0.29.3)(postgres@3.4.10)
       hono:
         specifier: '>=4.13.16 <5.0.0'
         version: 4.13.18

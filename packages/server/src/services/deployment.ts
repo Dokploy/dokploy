@@ -995,6 +995,19 @@ export const updateDeploymentStatus = async (
 	return application;
 };
 
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Runs `callback` in a transaction that no other instance runs at the same time. */
+export const withDeploymentQueueLock = <T>(
+	callback: (tx: Transaction) => Promise<T>,
+) =>
+	db.transaction(async (tx) => {
+		await tx.execute(
+			sql`select pg_advisory_xact_lock(hashtext('dokploy:deployments'))`,
+		);
+		return callback(tx);
+	});
+
 export const failStuckDeployments = async (
 	service:
 		| { applicationId: string }
