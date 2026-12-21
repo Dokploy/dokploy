@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync } from "node:fs";
-import { createServer, type RequestListener } from "node:http";
+import { createServer, type RequestListener, type Server } from "node:http";
+import { db } from "@dokploy/server/db";
 import type { AgentConfig } from "@dokploy/server/db/schema";
 import { getDokployUrl } from "@dokploy/server/services/admin";
 import {
@@ -11,10 +12,15 @@ import {
 	updateWebServerSettings,
 } from "@dokploy/server/services/web-server-settings";
 import type { CreateServiceOptions } from "dockerode";
-import { docker, IS_CLOUD } from "../constants";
+import { Client } from "ssh2";
+import { IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
 import { pullImage, pullRemoteImage } from "../utils/docker/utils";
-import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
+import {
+	execAsync,
+	execAsyncRemote,
+	sshKeepalive,
+} from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 
 const SERVICE_NAME = "dokploy-agent";
@@ -164,6 +170,7 @@ export const setupMonitoring = async (serverId: string) => {
 	await pullAgentImage(docker, () =>
 		pullRemoteImage(getAgentImage(), serverId),
 	);
+	await execAsyncRemote(serverId, `mkdir -p ${AGENT_SOCKET_DIR}`);
 	await deployAgentService(
 		docker,
 		getAgentServiceSpec(withDevUrl(server.agentConfig)),
@@ -198,14 +205,71 @@ export const listenAgentSocket = (handler: RequestListener) => {
 	createServer(handler).listen(AGENT_SOCKET);
 };
 
-export const migrateLocalAgentToSocket = async () => {
-	try {
-		const inspect = await docker.getService(SERVICE_NAME).inspect();
-		const env: string[] = inspect.Spec.TaskTemplate.ContainerSpec.Env ?? [];
-		if (!env.includes(`DOKPLOY_URL=unix://${AGENT_SOCKET}`)) {
-			await setupWebMonitoring();
+const tunnels = new Map<string, Client>();
+
+// The panel's SSH connection asks the server's sshd to create the agent socket
+// and forward it back (like `ssh -R`), so remote agents report without
+// reaching the panel's public URL.
+const openAgentTunnel = async (serverId: string, agentServer: Server) => {
+	const conn = new Client();
+	tunnels.set(serverId, conn);
+	const server = await findServerById(serverId);
+	conn
+		.on("ready", () => {
+			// sshd refuses to bind over the socket a dropped connection left behind.
+			conn.exec(`rm -f ${AGENT_SOCKET}`, (error, stream) => {
+				if (error) return conn.end();
+				stream.resume().on("close", () => {
+					conn.openssh_forwardInStreamLocal(AGENT_SOCKET, (error) => {
+						if (error) {
+							console.error(`Agent tunnel ${server.name}: ${error.message}`);
+							conn.end();
+						}
+					});
+				});
+			});
+		})
+		.on("unix connection", (_info, accept) => {
+			agentServer.emit("connection", accept());
+		})
+		.on("error", (error) => {
+			console.error(`Agent tunnel ${server.name}: ${error.message}`);
+		})
+		.on("close", () => tunnels.delete(serverId))
+		.connect({
+			host: server.ipAddress,
+			port: server.port,
+			username: server.username,
+			privateKey: server.sshKey?.privateKey,
+			...sshKeepalive,
+		});
+};
+
+export const startAgentTunnels = (handler: RequestListener) => {
+	const agentServer = createServer(handler);
+	const sync = async () => {
+		const servers = await db.query.server.findMany();
+		const wanted = servers
+			.filter(
+				(server) =>
+					server.sshKeyId &&
+					server.serverStatus === "active" &&
+					server.agentConfig.url.startsWith("unix://"),
+			)
+			.map((server) => server.serverId);
+		for (const serverId of wanted) {
+			if (!tunnels.has(serverId)) {
+				openAgentTunnel(serverId, agentServer).catch(() =>
+					tunnels.delete(serverId),
+				);
+			}
 		}
-	} catch {}
+		for (const [serverId, conn] of tunnels) {
+			if (!wanted.includes(serverId)) conn.end();
+		}
+	};
+	sync().catch(() => {});
+	setInterval(() => sync().catch(() => {}), 15_000);
 };
 
 const generateToken = () => {
@@ -218,7 +282,11 @@ const generateToken = () => {
 
 const withDefaults = async (config: AgentConfig): Promise<AgentConfig> => ({
 	...config,
-	url: config.url || `${await getDokployUrl()}/api/agent/metrics`,
+	url:
+		config.url ||
+		(IS_CLOUD
+			? `${await getDokployUrl()}/api/agent/metrics`
+			: `unix://${AGENT_SOCKET}`),
 	token: config.token || generateToken(),
 });
 
