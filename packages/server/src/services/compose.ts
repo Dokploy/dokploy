@@ -238,6 +238,20 @@ export const updateCompose = async (
 	return composeResult[0];
 };
 
+const runWithComposeLimits = async (
+	compose: Parameters<typeof enforceComposeResourceLimits>[0],
+	run: () => Promise<unknown>,
+) => {
+	try {
+		await run();
+	} catch (error) {
+		// A failed `up` can leave some containers running; cap them before failing.
+		await enforceComposeResourceLimits(compose).catch(() => undefined);
+		throw error;
+	}
+	return enforceComposeResourceLimits(compose);
+};
+
 export const deployCompose = async ({
 	composeId,
 	titleLog = "Manual deployment",
@@ -320,16 +334,12 @@ export const deployCompose = async ({
 		command = "set -e;";
 		command += await getBuildComposeCommand(entity);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
-		if (compose.serverId) {
-			await execAsyncRemote(compose.serverId, commandWithLog);
-		} else {
-			await execAsync(commandWithLog);
-		}
-		await appendDeploymentLog(
-			deployment,
-			compose.serverId,
-			await enforceComposeResourceLimits(compose),
+		const applied = await runWithComposeLimits(compose, () =>
+			compose.serverId
+				? execAsyncRemote(compose.serverId, commandWithLog)
+				: execAsync(commandWithLog),
 		);
+		await appendDeploymentLog(deployment, compose.serverId, applied);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
@@ -447,16 +457,12 @@ export const rebuildCompose = async ({
 		command = "set -e;";
 		command += await getBuildComposeCommand(compose);
 		commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
-		if (compose.serverId) {
-			await execAsyncRemote(compose.serverId, commandWithLog);
-		} else {
-			await execAsync(commandWithLog);
-		}
-		await appendDeploymentLog(
-			deployment,
-			compose.serverId,
-			await enforceComposeResourceLimits(compose),
+		const applied = await runWithComposeLimits(compose, () =>
+			compose.serverId
+				? execAsyncRemote(compose.serverId, commandWithLog)
+				: execAsync(commandWithLog),
 		);
+		await appendDeploymentLog(deployment, compose.serverId, applied);
 
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
@@ -528,8 +534,9 @@ export const startCompose = async (composeId: string) => {
 			const deployed = parseDeployedComposeConfig(stdout);
 			// Only a first start runs the custom command; later starts reuse the deployed project.
 			if (!deployed) await assertComposeCommandAllowed(compose);
-			await run(getStartComposeCommand(compose, deployed));
-			await enforceComposeResourceLimits(compose);
+			await runWithComposeLimits(compose, () =>
+				run(getStartComposeCommand(compose, deployed)),
+			);
 		}
 
 		await updateCompose(composeId, {
