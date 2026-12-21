@@ -1,101 +1,121 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-	findProjectById: vi.fn(),
-	deleteProject: vi.fn(),
-	checkProjectAccess: vi.fn(async () => undefined),
+const state = vi.hoisted(() => ({
+	calls: [] as string[],
+	environmentIds: [] as string[],
+	tablesWithServices: new Set<unknown>(),
 }));
 
-vi.mock("@dokploy/server/services/sensitive-action", () => ({
-	isSensitiveActionAllowed: vi.fn(async () => true),
-	SENSITIVE_VERIFICATION_REQUIRED: "SENSITIVE_VERIFICATION_REQUIRED",
-}));
+vi.mock("@dokploy/server/db", async () => {
+	const schema = await vi.importActual<
+		typeof import("@dokploy/server/db/schema")
+	>("@dokploy/server/db/schema");
 
-vi.mock("@dokploy/server", async () => {
-	const environment = await vi.importActual<
-		typeof import("@dokploy/server/services/environment")
-	>("@dokploy/server/services/environment");
+	const select = () => ({
+		from: (table: unknown) => ({
+			where: () => {
+				if (table === schema.projects) {
+					return {
+						for: (strength: string) => {
+							state.calls.push(`lock project ${strength}`);
+							return Promise.resolve([{ projectId: "p1" }]);
+						},
+					};
+				}
+				if (table === schema.environments) {
+					return {
+						for: (strength: string) => {
+							state.calls.push(`lock environments ${strength}`);
+							return Promise.resolve(
+								state.environmentIds.map((environmentId) => ({
+									environmentId,
+								})),
+							);
+						},
+					};
+				}
+				return {
+					limit: () => {
+						state.calls.push("check services");
+						return Promise.resolve(
+							state.tablesWithServices.has(table)
+								? [{ environmentId: state.environmentIds[0] }]
+								: [],
+						);
+					},
+				};
+			},
+		}),
+	});
+
+	const tx = {
+		select,
+		delete: () => ({
+			where: () => ({
+				returning: () => {
+					state.calls.push("delete project");
+					return Promise.resolve([{ projectId: "p1" }]);
+				},
+			}),
+		}),
+	};
+
 	return {
-		IS_CLOUD: false,
-		environmentHasServices: environment.environmentHasServices,
-		findProjectById: mocks.findProjectById,
-		deleteProject: mocks.deleteProject,
+		db: {
+			transaction: vi.fn((run: (t: typeof tx) => unknown) => {
+				state.calls.push("begin");
+				return run(tx);
+			}),
+		},
 	};
 });
 
-vi.mock("@dokploy/server/services/permission", () => ({
-	checkPermission: vi.fn(async () => undefined),
-	checkProjectAccess: mocks.checkProjectAccess,
-}));
+const schema = await import("@dokploy/server/db/schema");
+const { deleteProject } = await import("@dokploy/server/services/project");
 
-vi.mock("@/server/api/utils/audit", () => ({
-	audit: vi.fn(async () => undefined),
-}));
-
-const { projectRouter } = await import("@/server/api/routers/project");
-
-const caller = projectRouter.createCaller({
-	user: { id: "u1", role: "owner" },
-	session: { id: "s1", activeOrganizationId: "org-a" },
-} as Parameters<typeof projectRouter.createCaller>[0]);
-
-const emptyEnvironment = {
-	environmentId: "env-1",
-	applications: [],
-	compose: [],
-	libsql: [],
-	mariadb: [],
-	mongo: [],
-	mysql: [],
-	postgres: [],
-	redis: [],
+const serviceTables = {
+	applications: schema.applications,
+	compose: schema.compose,
+	libsql: schema.libsql,
+	mariadb: schema.mariadb,
+	mongo: schema.mongo,
+	mysql: schema.mysql,
+	postgres: schema.postgres,
+	redis: schema.redis,
 };
 
-const projectWith = (environments: object[]) => ({
-	projectId: "p1",
-	name: "demo",
-	organizationId: "org-a",
-	environments,
-});
-
 beforeEach(() => {
-	vi.clearAllMocks();
-	mocks.deleteProject.mockResolvedValue({ projectId: "p1" });
+	state.calls = [];
+	state.environmentIds = ["env-1", "env-2"];
+	state.tablesWithServices = new Set();
 });
 
-describe("project.remove", () => {
-	it("deletes a project whose environments have no services", async () => {
-		mocks.findProjectById.mockResolvedValue(
-			projectWith([
-				emptyEnvironment,
-				{ ...emptyEnvironment, environmentId: "env-2" },
-			]),
-		);
-		await caller.remove({ projectId: "p1" });
-		expect(mocks.deleteProject).toHaveBeenCalledWith("p1");
+describe("deleteProject", () => {
+	it("locks the project and its environments before checking for services, then deletes", async () => {
+		await expect(deleteProject("p1")).resolves.toEqual({ projectId: "p1" });
+		expect(state.calls).toEqual([
+			"begin",
+			"lock project update",
+			"lock environments update",
+			...Object.keys(serviceTables).map(() => "check services"),
+			"delete project",
+		]);
 	});
 
-	for (const key of [
-		"applications",
-		"compose",
-		"libsql",
-		"mariadb",
-		"mongo",
-		"mysql",
-		"postgres",
-		"redis",
-	]) {
-		it(`refuses when an environment still has ${key}`, async () => {
-			mocks.findProjectById.mockResolvedValue(
-				projectWith([
-					emptyEnvironment,
-					{ ...emptyEnvironment, environmentId: "env-2", [key]: [{}] },
-				]),
-			);
-			await expect(caller.remove({ projectId: "p1" })).rejects.toMatchObject({
+	it("deletes a project with no environments without querying services", async () => {
+		state.environmentIds = [];
+		await expect(deleteProject("p1")).resolves.toEqual({ projectId: "p1" });
+		expect(state.calls).not.toContain("check services");
+		expect(state.calls).toContain("delete project");
+	});
+
+	for (const [name, table] of Object.entries(serviceTables)) {
+		it(`refuses inside the transaction when an environment still has ${name}`, async () => {
+			state.tablesWithServices.add(table);
+			await expect(deleteProject("p1")).rejects.toMatchObject({
 				code: "BAD_REQUEST",
 			});
-			expect(mocks.deleteProject).not.toHaveBeenCalled();
+			expect(state.calls).not.toContain("delete project");
 		});
 	}
 });

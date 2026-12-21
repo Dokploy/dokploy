@@ -2,6 +2,8 @@ import { db } from "@dokploy/server/db";
 import {
 	type apiCreateProject,
 	applications,
+	compose,
+	environments,
 	libsql,
 	mariadb,
 	mongo,
@@ -11,7 +13,7 @@ import {
 	redis,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { createProductionEnvironment } from "./environment";
 
@@ -208,14 +210,61 @@ export const findProjectById = async (projectId: string) => {
 	return project;
 };
 
-export const deleteProject = async (projectId: string) => {
-	const project = await db
-		.delete(projects)
-		.where(eq(projects.projectId, projectId))
-		.returning()
-		.then((value) => value[0]);
+const serviceTables = [
+	applications,
+	compose,
+	libsql,
+	mariadb,
+	mongo,
+	mysql,
+	postgres,
+	redis,
+];
 
-	return project;
+export const deleteProject = async (projectId: string) => {
+	return db.transaction(async (tx) => {
+		// Foreign key checks take a key-share lock on the parent row, so these
+		// row locks make a concurrent environment insert, or a service insert or
+		// move into one of these environments, wait until this transaction ends.
+		// The service checks below run after the locks, so they see every such
+		// write that already committed.
+		await tx
+			.select({ projectId: projects.projectId })
+			.from(projects)
+			.where(eq(projects.projectId, projectId))
+			.for("update");
+		const projectEnvironments = await tx
+			.select({ environmentId: environments.environmentId })
+			.from(environments)
+			.where(eq(environments.projectId, projectId))
+			.for("update");
+		const environmentIds = projectEnvironments.map(
+			(environment) => environment.environmentId,
+		);
+
+		if (environmentIds.length > 0) {
+			for (const table of serviceTables) {
+				const [service] = await tx
+					.select({ environmentId: table.environmentId })
+					.from(table)
+					.where(inArray(table.environmentId, environmentIds))
+					.limit(1);
+				if (service) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message:
+							"Cannot delete project: it has active services. Delete all services first.",
+					});
+				}
+			}
+		}
+
+		return tx
+			.delete(projects)
+			.where(eq(projects.projectId, projectId))
+			.returning()
+			.then((value) => value[0]);
+	});
 };
 
 export const updateProjectById = async (
