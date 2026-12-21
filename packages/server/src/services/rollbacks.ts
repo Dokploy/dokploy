@@ -179,7 +179,7 @@ export const rollback = async (rollbackId: string) => {
 		application.appName,
 		result.image || "",
 		application.serverId,
-		application.resourceLimitsOverride,
+		application,
 		result.fullContext,
 	);
 };
@@ -188,7 +188,14 @@ const rollbackApplication = async (
 	appName: string,
 	image: string,
 	serverId: string | null | undefined,
-	resourceLimitsOverride: boolean,
+	live: Pick<
+		Application,
+		| "resourceLimitsOverride"
+		| "memoryLimit"
+		| "memoryReservation"
+		| "cpuLimit"
+		| "cpuReservation"
+	>,
 	fullContext?: Application & {
 		environment: Environment & {
 			project: Project;
@@ -223,9 +230,19 @@ const rollbackApplication = async (
 
 	const { env, mounts, command, ports } = resolvedContext;
 
-	// The snapshot may predate the override flag; the live application decides it.
+	// A locked service keeps its live limits, not the ones in the snapshot.
 	const resources = await calculateServiceResources(
-		{ ...resolvedContext, serverId: serverId ?? null, resourceLimitsOverride },
+		{
+			...resolvedContext,
+			...(live.resourceLimitsOverride && {
+				memoryLimit: live.memoryLimit,
+				memoryReservation: live.memoryReservation,
+				cpuLimit: live.cpuLimit,
+				cpuReservation: live.cpuReservation,
+			}),
+			serverId: serverId ?? null,
+			resourceLimitsOverride: live.resourceLimitsOverride,
+		},
 		"application",
 	);
 
