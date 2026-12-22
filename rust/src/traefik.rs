@@ -10,6 +10,7 @@ use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
 use crate::util::{is_host, quote};
+use crate::web_files::{self, Setup};
 use crate::{App, jobs, servers, ui};
 
 pub const VERSION: &str = "3.7.16";
@@ -173,7 +174,7 @@ pub fn config(r: &Routes) -> Result<Option<Value>, String> {
     Ok(Some(json!({"http": http})))
 }
 
-const MARK: &str = "# Written by Dokploy from its database. Changes made here are lost.\n";
+pub const MARK: &str = "# Written by Dokploy from its database. Changes made here are lost.\n";
 
 /// Makes the server's Traefik follow the application's saved domains.
 pub async fn apply(target: &Target, routes: &Routes) -> AppResult<()> {
@@ -237,22 +238,29 @@ fn is_email(email: &str) -> bool {
         && host.contains('.')
 }
 
-fn install_script(email: &str) -> String {
-    let config = quote(&format!("{:#}\n", main_config(email)));
-    let email = quote(email);
+/// Creates the Traefik container anew. The variables of `setup` are expected on stdin.
+pub fn install_script(email: Option<&str>, setup: &Setup) -> String {
+    let config = quote(&format!(
+        "{:#}\n",
+        main_config(email.unwrap_or(PLACEHOLDER_EMAIL))
+    ));
+    let (update, email) = (email.is_some(), quote(email.unwrap_or("")));
+    let ports = setup.port_flags();
     format!(
         r#"set -e
+envs=$(mktemp); trap 'rm -f "$envs"' EXIT; cat > "$envs"
 docker network inspect dokploy-network >/dev/null 2>&1 || {{ echo 'This server is not ready. Use Prepare server on its Overview tab first.' >&2; exit 1; }}
 if docker service inspect dokploy-traefik >/dev/null 2>&1; then echo 'Traefik runs as a Swarm service here, which this version does not manage.' >&2; exit 1; fi
 main=/etc/dokploy/traefik/traefik.yml
 mkdir -p {DYNAMIC}
 [ ! -f {DYNAMIC}/acme.json ] || chmod 600 {DYNAMIC}/acme.json
-if [ -f "$main" ]; then
+if [ ! -f "$main" ]; then printf %s {config} > "$main"
+elif {update}; then
   cp -p "$main" "$main.previous"
   EMAIL={email} awk '/^[[:space:]"]*email"?:/ {{ i=index($0,":"); c=($0 ~ /,[[:space:]]*$/) ? "," : ""; print substr($0,1,i) " \"" ENVIRON["EMAIL"] "\"" c; next }} {{ print }}' "$main.previous" > "$main.new"
   cat "$main.new" > "$main"; rm "$main.new"
   echo 'Kept the existing Traefik settings and updated the e-mail address.'
-else printf %s {config} > "$main"; fi
+fi
 image=traefik:v{VERSION}
 docker image inspect $image >/dev/null 2>&1 || docker pull -q $image
 old=
@@ -267,7 +275,7 @@ fi
 start() {{
   docker create --name dokploy-traefik --restart always --add-host host.docker.internal:host-gateway \
     -v "$main":/etc/traefik/traefik.yml -v {DYNAMIC}:{DYNAMIC} -v /var/run/docker.sock:/var/run/docker.sock \
-    -p 80:80 -p 443:443 -p 443:443/udp $image >/dev/null &&
+    -p 80:80 -p 443:443 -p 443:443/udp{ports} --env-file "$envs" $image >/dev/null &&
   docker network connect dokploy-network dokploy-traefik &&
   for n in $networks; do case $n in bridge|dokploy-network) ;; *) docker network connect "$n" dokploy-traefik || true ;; esac; done &&
   docker start dokploy-traefik >/dev/null && sleep 4 &&
@@ -277,7 +285,7 @@ if ! start; then
   echo 'Traefik did not start. Its last messages:' >&2
   docker logs --tail 15 dokploy-traefik >&2 2>&1 || true
   docker rm -f dokploy-traefik >/dev/null 2>&1 || true
-  if [ -f "$main.previous" ]; then cat "$main.previous" > "$main"; fi
+  if {update} && [ -f "$main.previous" ]; then cat "$main.previous" > "$main"; fi
   if [ -n "$old" ]; then docker rename $old dokploy-traefik; docker start dokploy-traefik >/dev/null; echo 'The previous Traefik is running again.' >&2; fi
   exit 1
 fi
@@ -330,6 +338,10 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     let base = format!("/servers/{id}/web");
     let email = Some(s.email.as_str()).filter(|e| *e != PLACEHOLDER_EMAIL);
     let host = panel_host(&app.pool).await?;
+    let more = match missing {
+        true => None,
+        false => Some(web_files::section(&target, &base).await?),
+    };
     Ok(ui::server_page(
         &actor,
         &view,
@@ -363,6 +375,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 }
                 p.muted { "Templates and previews of pull requests build their free domains from it." }
             }
+            @if let Some(more) = more { (more) }
         },
     ))
 }
@@ -383,13 +396,14 @@ pub async fn install(
         return bad("Enter a real e-mail address.");
     }
     let (view, target) = servers::open(&app, &actor, &id).await?;
+    let setup = Setup::read(&target).await?;
     let url = jobs::root_script(
         &app,
         &actor,
         target,
         format!("Set up Traefik on {}", view.name),
-        install_script(email),
-        None,
+        install_script(Some(email), &setup),
+        Some(setup.env_file()),
     )
     .await?;
     Ok(Redirect::to(&url))
@@ -663,7 +677,11 @@ mod tests {
     #[test]
     fn install_script_is_valid_shell() {
         let ok = std::process::Command::new("sh")
-            .args(["-n", "-c", &install_script("a@b.co")])
+            .args([
+                "-n",
+                "-c",
+                &install_script(Some("a@b.co"), &Setup::default()),
+            ])
             .status()
             .unwrap();
         assert!(ok.success());

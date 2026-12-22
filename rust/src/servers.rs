@@ -164,7 +164,11 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .fetch_all(&app.pool)
     .await?;
     let keys = key_options(&app, &actor).await?;
-    let tab = if actor.is_admin() { "" } else { "/docker" };
+    let tab = match actor.is_admin() {
+        true => "",
+        false if actor.may("docker") => "/docker",
+        false => "/web/files",
+    };
     Ok(ui::page(
         &actor,
         "Servers",

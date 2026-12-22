@@ -86,7 +86,8 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |
 | Let's Encrypt certificates | Written; no certificate has been issued in a test yet |
-| Editing Traefik files by hand, extra Traefik ports, single sign-on in front of a domain | Not started |
+| Traefik: editing its files, more ports, variables, dashboard behind a password | Done |
+| Single sign-on in front of a domain | Not part of this port: it belongs to the enterprise edition. Domains that use it are refused, so that they do not become public |
 | Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
 | Templates | Done; tried with a local template source, not with templates.dokploy.com |
 | Compose: isolated deployments, suffix on all names, extra networks, own command | Done; Docker's own YAML tags such as `!reset` are refused in combination with these |

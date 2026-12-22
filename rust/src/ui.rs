@@ -42,7 +42,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
             header.top {
                 strong { "Dokploy" }
                 nav {
-                    @if actor.may("docker") { a href="/servers" { "Servers" } }
+                    @if actor.may("docker") || actor.may("traefik_files") { a href="/servers" { "Servers" } }
                     a href="/projects" { "Projects" }
                     a href="/applications" { "Applications" }
                     a href="/compose" { "Compose" }
@@ -83,8 +83,11 @@ pub fn server_page(actor: &Actor, server: &ServerView, tab: &str, body: Html) ->
                 @for (path, label) in [
                     ("", "Overview"), ("/monitoring", "Monitoring"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
                     ("/services", "Services"), ("/docker", "Docker"), ("/networks", "Networks"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
-                ].into_iter().filter(|(_, label)| actor.is_admin() || *label == "Docker") {
+                ].into_iter().filter(|(_, label)| actor.is_admin() || (*label == "Docker" && actor.may("docker"))) {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
+                }
+                @if !actor.is_admin() && actor.may("traefik_files") {
+                    a href=(format!("{base}/web/files")) aria-current=[(tab == "Web server").then_some("page")] { "Web server" }
                 }
                 @if server.id != "local" && actor.is_admin() {
                     a href=(format!("{base}/settings")) aria-current=[(tab == "Settings").then_some("page")] { "Settings" }

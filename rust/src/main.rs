@@ -47,6 +47,7 @@ mod ui;
 mod uploads;
 mod util;
 mod volumes;
+mod web_files;
 mod webhook;
 
 use std::net::SocketAddr;
@@ -458,6 +459,16 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/web", get(traefik::show))
         .route("/servers/{id}/web/install", post(traefik::install))
         .route("/servers/{id}/web/restart", post(traefik::restart))
+        .route(
+            "/servers/{id}/web/files",
+            get(web_files::files).post(web_files::save),
+        )
+        .route("/servers/{id}/web/files/delete", post(web_files::delete))
+        .route("/servers/{id}/web/setup", post(web_files::save_setup))
+        .route(
+            "/servers/{id}/web/dashboard",
+            post(web_files::save_dashboard),
+        )
         .route("/servers/{id}/web/logs", get(traefik::logs))
         .route("/panel-address", post(traefik::set_panel_address))
         .route("/panel-domain", post(traefik::set_panel_domain))
