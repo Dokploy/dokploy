@@ -183,6 +183,6 @@ describe.each(Object.entries(terminals))("%s terminal over SSH", (_, t) => {
 		await vi.waitFor(() =>
 			expect(messages.join()).toContain("channel open failure"),
 		);
-		ws.close();
+		await vi.waitFor(() => expect(ws.readyState).toBe(WebSocket.CLOSED));
 	});
 });

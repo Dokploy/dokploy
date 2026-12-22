@@ -214,6 +214,7 @@ export const setupTerminalWebSocketServer = (
 					`Authentication failed: Unauthorized private SSH key or username.\n❌  Error: ${err.message} ${err.level}`,
 				);
 			}
+			ws.close();
 			return { channel: null };
 		});
 		if (!channel) return;
