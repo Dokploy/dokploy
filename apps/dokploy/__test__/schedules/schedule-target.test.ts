@@ -30,17 +30,19 @@ vi.mock("@dokploy/server/services/schedule", async (importOriginal) => ({
 	}),
 }));
 
-vi.mock("@dokploy/server", async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
-	removeScheduleJob: vi.fn(),
-	scheduleJob: vi.fn(),
-}));
-vi.mock("@dokploy/server/index", async (importOriginal) => ({
-	...(await importOriginal<Record<string, unknown>>()),
-	runCommand: vi.fn(() =>
-		Promise.resolve({ status: "done", deploymentId: "d", logPath: "/tmp/x" }),
-	),
-}));
+// Both specifiers resolve to the same module, so they must get the same mock.
+const serverMock = vi.hoisted(
+	() => async (importOriginal: () => Promise<Record<string, unknown>>) => ({
+		...(await importOriginal()),
+		removeScheduleJob: vi.fn(),
+		scheduleJob: vi.fn(),
+		runCommand: vi.fn(() =>
+			Promise.resolve({ status: "done", deploymentId: "d", logPath: "/tmp/x" }),
+		),
+	}),
+);
+vi.mock("@dokploy/server", serverMock);
+vi.mock("@dokploy/server/index", serverMock);
 vi.mock("@/server/api/utils/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/server/api/utils/plan-limits", () => ({
 	assertScheduledJobLimit: vi.fn(),

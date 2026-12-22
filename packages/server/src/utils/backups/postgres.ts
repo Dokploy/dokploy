@@ -14,6 +14,7 @@ import {
 	getBackupFileName,
 	getBackupFolder,
 	getRcloneFlags,
+	getS3CredentialsOptions,
 	getUploadRemote,
 } from "./utils";
 
@@ -31,8 +32,8 @@ export const runPostgresBackup = async (
 
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
-		title: "Initializing Backup",
-		description: "Initializing Backup",
+		title: "PostgreSQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	const backupFileName = getBackupFileName(
 		backup.customName,
@@ -42,7 +43,11 @@ export const runPostgresBackup = async (
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
-		const rcloneFlags = getRcloneFlags(destination, rcloneDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(postgres.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,

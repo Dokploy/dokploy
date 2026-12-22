@@ -1,7 +1,9 @@
 export * from "./account";
+export * from "./agent-metric";
 export * from "./ai";
 export * from "./application";
 export * from "./audit-log";
+export * from "./azure-devops";
 export * from "./backups";
 export * from "./bitbucket";
 export * from "./certificate";
@@ -33,6 +35,7 @@ export * from "./project";
 export * from "./redirects";
 export * from "./redis";
 export * from "./registry";
+export * from "./resource-limit-profile";
 export * from "./rollbacks";
 export * from "./sandbox";
 export * from "./schedule";

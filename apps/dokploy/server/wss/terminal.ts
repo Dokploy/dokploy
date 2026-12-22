@@ -5,12 +5,11 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
-import { publicIpv4, publicIpv6 } from "public-ip";
 import { Client, type ConnectConfig } from "ssh2";
 import { WebSocketServer } from "ws";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
-import { hasPlanOverWss } from "./plan";
+import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import {
 	auditWssConnection,
 	parseResizeMessage,
@@ -38,7 +37,7 @@ export const getPublicIpWithFallback = async () => {
 	// @ts-ignore
 	let ip = null;
 	try {
-		ip = await publicIpv4();
+		ip = await (await import("public-ip")).publicIpv4();
 	} catch (error) {
 		console.log(
 			"Error to obtain public IPv4 address, falling back to IPv6",
@@ -46,7 +45,7 @@ export const getPublicIpWithFallback = async () => {
 			error.message,
 		);
 		try {
-			ip = await publicIpv6();
+			ip = await (await import("public-ip")).publicIpv6();
 		} catch (error) {
 			// @ts-ignore
 			console.error("Error to obtain public IPv6 address", error.message);
@@ -102,6 +101,10 @@ export const setupTerminalWebSocketServer = (
 		auditWssConnection(ws, req, { user, session });
 		if (!(await hasPlanOverWss(user, session))) {
 			ws.close(4003, "Subscribe to a plan to use Dokploy");
+			return;
+		}
+		if (isSignInBlockedOverWss(session)) {
+			ws.close(4003, "This organization requires a stronger sign-in method");
 			return;
 		}
 		if (!user || !session || !serverId) {

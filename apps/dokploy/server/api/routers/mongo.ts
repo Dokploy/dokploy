@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMongo,
 	createMount,
@@ -404,6 +405,12 @@ export const mongoRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findMongoById(mongoId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"mongo",
+				await findMongoById(mongoId),
+				rest,
 			);
 			const service = await updateMongoById(mongoId, {
 				...rest,

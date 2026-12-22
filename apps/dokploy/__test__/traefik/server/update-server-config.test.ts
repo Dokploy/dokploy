@@ -30,32 +30,17 @@ const baseSettings: WebServerSettings = {
 	enableDockerCleanup: false,
 	telemetryProviderIds: [],
 	vectorAgentOrganizationId: null,
+	s3EnvAuthOrganizationId: null,
 	instanceOwnerId: null,
 	pendingOwnerId: null,
 	pendingOwnerExpiresAt: null,
 	buildsConcurrency: 1,
 	logCleanupCron: null,
-	metricsConfig: {
-		containers: {
-			refreshRate: 20,
-			services: {
-				include: [],
-				exclude: [],
-			},
-		},
-		server: {
-			type: "Dokploy",
-			cronJob: "",
-			port: 4500,
-			refreshRate: 20,
-			retentionDays: 2,
-			token: "",
-			thresholds: {
-				cpu: 0,
-				memory: 0,
-			},
-			urlCallback: "",
-		},
+	agentConfig: {
+		token: "",
+		interval: 60,
+		retentionDays: 30,
+		thresholds: { cpu: 0, memory: 0 },
 	},
 	whitelabelingConfig: {
 		appName: null,
@@ -190,7 +175,8 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		createDefaultServerTraefikConfig();
 
 		const config: FileConfig = loadOrCreateConfig("dokploy");
-		expect(config.http?.routers).toEqual({});
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
 	});
 
@@ -212,9 +198,49 @@ describe("default dokploy.docker.localhost router (#5036)", () => {
 		createDefaultServerTraefikConfig();
 
 		const config: FileConfig = loadOrCreateConfig("dokploy");
-		expect(config.http?.routers?.["dokploy-router-app"]).toBeUndefined();
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
 		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
 	});
+
+	test("Repairs an existing empty routers map", () => {
+		writeExisting({});
+		createDefaultServerTraefikConfig();
+
+		const config: FileConfig = loadOrCreateConfig("dokploy");
+		expect(config.http?.routers).toBeUndefined();
+		expect(vol.readFileSync(configPath(), "utf8")).not.toContain("routers");
+		expect(config.http?.services?.["dokploy-service-app"]).toEqual(service);
+	});
+
+	test("Keeps other routers when removing the default one", () => {
+		const other = { ...defaultRouter, rule: "Host(`other.example.com`)" };
+		writeExisting({ "dokploy-router-app": defaultRouter, other });
+		createDefaultServerTraefikConfig();
+
+		const config: FileConfig = loadOrCreateConfig("dokploy");
+		expect(config.http?.routers).toEqual({ other });
+	});
+
+	test.each([
+		{ removed: "an empty routers map", routers: {} },
+		{
+			removed: "the default router",
+			routers: { "dokploy-router-app": defaultRouter },
+		},
+	])(
+		"Drops an http section left empty after removing $removed",
+		({ routers }) => {
+			vol.reset();
+			vol.mkdirSync(dynamicPath(), { recursive: true });
+			vol.writeFileSync(configPath(), stringify({ http: { routers } }));
+
+			createDefaultServerTraefikConfig();
+
+			expect(vol.readFileSync(configPath(), "utf8")).not.toContain("http");
+			expect(loadOrCreateConfig("dokploy")).toEqual({});
+		},
+	);
 
 	test("Keeps a router with a panel domain", () => {
 		const domainRouter = { ...defaultRouter, rule: "Host(`example.com`)" };

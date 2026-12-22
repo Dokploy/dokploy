@@ -1,9 +1,7 @@
 import { findOrganizationById } from "@dokploy/server";
-import CloudServerNoticeEmail from "@dokploy/server/emails/emails/cloud-server-notice";
 import type { CloudServer } from "@dokploy/server/services/cloud-server";
 import { EXTRA_BANDWIDTH_CENTS_PER_GB } from "@dokploy/server/utils/digitalocean";
 import { sendEmail } from "@dokploy/server/verification/send-verification-email";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
 import { WEBSITE_URL } from "@/server/utils/stripe";
 
@@ -20,6 +18,10 @@ const sendNotice = async (
 	const organization = await findOrganizationById(record.organizationId);
 	if (!organization) return;
 
+	const { render } = await import("@react-email/components");
+	const { default: CloudServerNoticeEmail } = await import(
+		"@dokploy/server/emails/emails/cloud-server-notice"
+	);
 	const html = await render(
 		CloudServerNoticeEmail({
 			userName: organization.owner.firstName || "User",
@@ -31,8 +33,8 @@ const sendNotice = async (
 				: "View Cloud Servers",
 			// A Stripe portal link carries a secret that logs anyone in, so it never travels by email.
 			actionUrl: content.payment
-				? `${WEBSITE_URL}/dashboard/settings/billing`
-				: `${WEBSITE_URL}/dashboard/settings/cloud-servers`,
+				? `${WEBSITE_URL}/settings/billing`
+				: `${WEBSITE_URL}/settings/cloud-servers`,
 		}),
 	);
 	await sendEmail({

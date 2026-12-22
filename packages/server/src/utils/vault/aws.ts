@@ -1,8 +1,3 @@
-import {
-	GetSecretValueCommand,
-	ListSecretsCommand,
-	SecretsManagerClient,
-} from "@aws-sdk/client-secrets-manager";
 import type { awsVaultConfigSchema } from "@dokploy/server/db/schema";
 import type { z } from "zod";
 import type { VaultClient } from "./types";
@@ -25,8 +20,10 @@ const parseRef = (ref: string) => {
 	};
 };
 
-const createClient = (config: AwsConfig) =>
-	new SecretsManagerClient({
+const loadSdk = () => import("@aws-sdk/client-secrets-manager");
+
+const createClient = async (config: AwsConfig) =>
+	new (await loadSdk()).SecretsManagerClient({
 		region: config.region,
 		credentials: {
 			accessKeyId: config.accessKeyId,
@@ -37,7 +34,8 @@ const createClient = (config: AwsConfig) =>
 
 export const awsClient: VaultClient<AwsConfig> = {
 	async getSecrets(config, refs) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { GetSecretValueCommand } = await loadSdk();
 		const secretIds = [...new Set(refs.map((ref) => parseRef(ref).secretId))];
 
 		const secretStrings = new Map<string, string>();
@@ -83,12 +81,14 @@ export const awsClient: VaultClient<AwsConfig> = {
 	},
 
 	async testConnection(config) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { ListSecretsCommand } = await loadSdk();
 		await client.send(new ListSecretsCommand({ MaxResults: 1 }));
 	},
 
 	async listSecretNames(config) {
-		const client = createClient(config);
+		const client = await createClient(config);
+		const { ListSecretsCommand } = await loadSdk();
 		const names: string[] = [];
 		let nextToken: string | undefined;
 		do {

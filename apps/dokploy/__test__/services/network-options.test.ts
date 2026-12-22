@@ -130,6 +130,27 @@ describe("apiCreateNetwork validation", () => {
 });
 
 describe("computeNetworksToSync", () => {
+	it("clears stale encryption without a Docker ID change and ignores bridge encryption options", () => {
+		const result = computeNetworksToSync(
+			[{ networkId: "net", name: "secure", dockerId: "same", encrypted: true }],
+			[
+				{ Id: "same", Name: "secure", Driver: "overlay", Options: {} },
+				{
+					Id: "other",
+					Name: "local-net",
+					Driver: "bridge",
+					Options: { encrypted: "true" },
+				},
+			],
+		);
+		expect(result.changed).toMatchObject([
+			{ name: "secure", encrypted: false },
+		]);
+		expect(result.importable).toMatchObject([
+			{ name: "local-net", encrypted: false },
+		]);
+	});
+
 	it("detects a saved network with encrypted: false as changed when live Docker network has encrypted: 'true'", () => {
 		const existing = [
 			{

@@ -91,6 +91,7 @@ export type AuditResourceType =
 	| "swarm"
 	| "previewDeployment"
 	| "organization"
+	| "invitation"
 	| "cluster"
 	| "mount"
 	| "application"
@@ -100,4 +101,5 @@ export type AuditResourceType =
 	| "dnsProvider"
 	| "sandbox"
 	| "telemetryProvider"
-	| "ai";
+	| "ai"
+	| "resourceLimitProfile";

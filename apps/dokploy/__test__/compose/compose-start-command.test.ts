@@ -39,6 +39,11 @@ vi.mock("@dokploy/server/db", () => {
 	};
 });
 
+vi.mock("@dokploy/server/services/resource-limit-profile", () => ({
+	assertComposeCommandAllowed: vi.fn(),
+	enforceComposeResourceLimits: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock("@dokploy/server/utils/process/execAsync", () => ({
 	execAsync: vi.fn(),
 	execAsyncRemote: vi.fn(),

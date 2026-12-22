@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMount,
 	createMysql,
@@ -401,6 +402,12 @@ export const mysqlRouter = createTRPCRouter({
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findMySqlById(mysqlId),
 			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"mysql",
+				await findMySqlById(mysqlId),
+				rest,
+			);
 			const service = await updateMySqlById(mysqlId, {
 				...rest,
 			});
@@ -455,7 +462,7 @@ export const mysqlRouter = createTRPCRouter({
 				"root",
 				`-p${databaseRootPassword}`,
 				"-e",
-				`ALTER USER '${targetUser}'@'%' IDENTIFIED BY '${password}'; FLUSH PRIVILEGES;`,
+				`ALTER USER '${targetUser}'@'%' IDENTIFIED BY '${password}';${type === "root" ? ` ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED BY '${password}';` : ""} FLUSH PRIVILEGES;`,
 			])}`;
 
 			await db.transaction(async (tx) => {

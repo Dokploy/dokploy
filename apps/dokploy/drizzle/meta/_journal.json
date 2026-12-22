@@ -1496,8 +1496,57 @@
     {
       "idx": 213,
       "version": "7",
-      "when": 1796394719339,
-      "tag": "0213_warm_colonel_america",
+      "when": 1796399572168,
+      "tag": "0213_org_sign_in_requirement",
+      "breakpoints": true
+    },
+    {
+      "idx": 214,
+      "version": "7",
+      "when": 1797238868152,
+      "tag": "0214_easy_fat_cobra",
+      "breakpoints": true
+    },
+    {
+      "idx": 215,
+      "version": "7",
+      "when": 1797239516090,
+      "tag": "0215_agent_monitoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1797240366065,
+      "tag": "0216_azure_devops",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797363596101,
+      "tag": "0217_s3_env_auth_organization",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797516137327,
+      "tag": "0218_git_provider_repository_exclusions",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797609406461,
+      "tag": "0219_resource_limit_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797918111425,
+      "tag": "0220_network_encryption",
       "breakpoints": true
     }
   ]

@@ -7,8 +7,14 @@ import {
 	server,
 } from "@dokploy/server/db/schema";
 import { isNotCloudServer } from "@dokploy/server/services/cloud-server";
+import {
+	checkPermission,
+	checkServiceAccess,
+	findServiceSource,
+	type PermissionCtx,
+} from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
-import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
+import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
@@ -267,7 +273,7 @@ export const getServicesByServerId = async (
 				name: row.name,
 				projectId,
 				environmentId,
-				url: `/dashboard/project/${projectId}/environment/${environmentId}/services/${type}/${row[idColumn]}`,
+				url: `/project/${projectId}?environmentId=${environmentId}&service=${row[idColumn]}`,
 			});
 		}
 	}
@@ -360,42 +366,49 @@ export const assertServerAccess = async (
 	}
 };
 
-const toOrigin = (ip?: string | null, port?: number) => {
-	try {
-		return new URL(`http://${ip}:${port}`).origin;
-	} catch {
-		return null;
+export const checkAgentMetricsAccess = async (
+	ctx: PermissionCtx,
+	input: { serverId?: string; serviceId?: string },
+): Promise<{ serverId: string | null; serviceAppName?: string }> => {
+	if (input.serviceId) {
+		await checkServiceAccess(ctx, input.serviceId, "read");
+		const service = await findServiceSource(input.serviceId);
+		if (!service) {
+			throw new TRPCError({ code: "NOT_FOUND", message: "Service not found" });
+		}
+		return { serverId: service.serverId, serviceAppName: service.appName };
 	}
-};
-
-export const getMetricsOrigin = async (
-	session: { userId: string; activeOrganizationId: string },
-	url: string,
-) => {
-	const accessible = await getAccessibleServerIds(session);
-	const servers = await db.query.server.findMany({
-		where: eq(server.organizationId, session.activeOrganizationId),
+	await checkPermission(ctx, { docker: ["read"] });
+	const { serverId } = input;
+	if (!serverId) {
+		if (IS_CLOUD) {
+			throw new TRPCError({
+				code: "UNAUTHORIZED",
+				message: "Server is required",
+			});
+		}
+		return { serverId: null };
+	}
+	const target = await db.query.server.findFirst({
+		where: and(
+			eq(server.serverId, serverId),
+			eq(server.organizationId, ctx.session.activeOrganizationId),
+		),
 	});
-	const allowed = servers
-		.filter((s) => accessible.has(s.serverId))
-		.map((s) => toOrigin(s.ipAddress, s.metricsConfig?.server?.port));
-
-	if (!IS_CLOUD) {
-		const settings = await getWebServerSettings();
-		allowed.push(
-			toOrigin(settings?.serverIp, settings?.metricsConfig?.server?.port),
-		);
-	}
-	if (process.env.NODE_ENV !== "production") {
-		allowed.push("http://localhost:3001");
-	}
-
-	const origin = URL.canParse(url) ? new URL(url).origin : null;
-	if (!origin || !allowed.includes(origin)) {
+	const accessible = await getAccessibleServerIds({
+		userId: ctx.user.id,
+		activeOrganizationId: ctx.session.activeOrganizationId,
+	});
+	if (!target || !accessible.has(serverId)) {
 		throw new TRPCError({
 			code: "UNAUTHORIZED",
-			message: "This URL is not a monitoring endpoint of your servers",
+			message: "You are not authorized to view this server",
 		});
 	}
-	return origin;
+	return { serverId };
+};
+
+export const checkServerConnection = async (serverId: string) => {
+	await execAsyncRemote(serverId, "echo ok");
+	return true;
 };

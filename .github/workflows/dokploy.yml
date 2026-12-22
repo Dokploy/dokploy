@@ -42,11 +42,6 @@ jobs:
           fi
           echo "tags=${IMAGE_NAME}:${TAG}-amd64" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare env file
-        run: |
-          cp apps/dokploy/.env.production.example .env.production
-          cp apps/dokploy/.env.production.example apps/dokploy/.env.production
-
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
@@ -84,11 +79,6 @@ jobs:
             TAG="feature"
           fi
           echo "tags=${IMAGE_NAME}:${TAG}-arm64" >> "$GITHUB_OUTPUT"
-
-      - name: Prepare env file
-        run: |
-          cp apps/dokploy/.env.production.example .env.production
-          cp apps/dokploy/.env.production.example apps/dokploy/.env.production
 
       - name: Build and push
         uses: docker/build-push-action@v7

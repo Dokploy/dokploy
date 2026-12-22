@@ -1,4 +1,5 @@
 import {
+	assertServiceRepositoryAllowed,
 	createApplication,
 	createBackup,
 	createCompose,
@@ -45,6 +46,7 @@ import {
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
+	hasPermission,
 	isDomainAllowed,
 	previewViolation,
 	stripTraefikLabels,
@@ -372,30 +374,35 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								mariadbId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						mongo: {
 							columns: {
 								mongoId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						mysql: {
 							columns: {
 								mysqlId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						postgres: {
 							columns: {
 								postgresId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						redis: {
 							columns: {
 								redisId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 						compose: {
@@ -409,6 +416,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								libsqlId: true,
 								name: true,
+								applicationStatus: true,
 							},
 						},
 					},
@@ -625,6 +633,10 @@ export const projectRouter = createTRPCRouter({
 		const billingGatePassed = IS_CLOUD ? !billingStatus.hasActiveAccess : true;
 		const isFreshAccount = projectCount === 0 && billingGatePassed;
 		const isMidOnboarding = IS_CLOUD && !!currentUser.onboardingStep;
+		const requiresPlan = !(await hasPlanAccess(
+			ctx.user.ownerId,
+			ctx.session.activeOrganizationId,
+		));
 
 		return {
 			shouldShowOnboarding:
@@ -633,10 +645,11 @@ export const projectRouter = createTRPCRouter({
 				(isFreshAccount || isMidOnboarding),
 			onboardingStep: currentUser.onboardingStep,
 			projectCount,
-			requiresPlan: !(await hasPlanAccess(
-				ctx.user.ownerId,
-				ctx.session.activeOrganizationId,
-			)),
+			requiresPlan,
+			planSkipped:
+				requiresPlan &&
+				!!(await findUserById(ctx.user.ownerId)).onboardingCompletedAt,
+			canSkipPlan: isOwner,
 			canManageBilling: isOwner || ctx.user.role === "admin",
 			isOwner,
 			...billingStatus,
@@ -883,6 +896,20 @@ export const projectRouter = createTRPCRouter({
 					}
 				}
 
+				for (const service of input.includeServices
+					? (input.selectedServices ?? [])
+					: []) {
+					if (service.type === "application") {
+						await assertServiceRepositoryAllowed(
+							await findApplicationById(service.id),
+						);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
+					}
+				}
+
 				const targetProject = input.duplicateInSameProject
 					? sourceEnvironment
 					: await createProject(
@@ -900,6 +927,19 @@ export const projectRouter = createTRPCRouter({
 					const restriction = await getDomainRestriction(ctx);
 					const copyLabels = (labels: Record<string, string> | null) =>
 						restriction ? stripTraefikLabels(labels) : labels;
+					const limitsOverrideReset = (await hasPermission(ctx, {
+						resourceLimits: ["override"],
+					}))
+						? {}
+						: { resourceLimitsOverride: false };
+					const composeLimitsOverrideReset =
+						"resourceLimitsOverride" in limitsOverrideReset
+							? {
+									...limitsOverrideReset,
+									overrideMemoryLimit: null,
+									overrideCpuLimit: null,
+								}
+							: {};
 
 					const duplicateService = async (id: string, type: string) => {
 						switch (type) {
@@ -937,6 +977,7 @@ export const projectRouter = createTRPCRouter({
 								}
 								const newApplication = await createApplication({
 									...application,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${application.name} (copy)`
@@ -1017,6 +1058,7 @@ export const projectRouter = createTRPCRouter({
 
 								const newCompose = await createCompose({
 									...compose,
+									...composeLimitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${compose.name} (copy)`
@@ -1057,6 +1099,7 @@ export const projectRouter = createTRPCRouter({
 								libsql.labelsSwarm = copyLabels(libsql.labelsSwarm);
 								const newLibsql = await createLibsql({
 									...libsql,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${libsql.name} (copy)`
@@ -1087,6 +1130,7 @@ export const projectRouter = createTRPCRouter({
 								mariadb.labelsSwarm = copyLabels(mariadb.labelsSwarm);
 								const newMariadb = await createMariadb({
 									...mariadb,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${mariadb.name} (copy)`
@@ -1124,6 +1168,7 @@ export const projectRouter = createTRPCRouter({
 								mongo.labelsSwarm = copyLabels(mongo.labelsSwarm);
 								const newMongo = await createMongo({
 									...mongo,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${mongo.name} (copy)`
@@ -1161,6 +1206,7 @@ export const projectRouter = createTRPCRouter({
 								mysql.labelsSwarm = copyLabels(mysql.labelsSwarm);
 								const newMysql = await createMysql({
 									...mysql,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${mysql.name} (copy)`
@@ -1198,6 +1244,7 @@ export const projectRouter = createTRPCRouter({
 								postgres.labelsSwarm = copyLabels(postgres.labelsSwarm);
 								const newPostgres = await createPostgres({
 									...postgres,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${postgres.name} (copy)`
@@ -1235,6 +1282,7 @@ export const projectRouter = createTRPCRouter({
 								redis.labelsSwarm = copyLabels(redis.labelsSwarm);
 								const newRedis = await createRedis({
 									...redis,
+									...limitsOverrideReset,
 									appName: newAppName,
 									name: input.duplicateInSameProject
 										? `${redis.name} (copy)`

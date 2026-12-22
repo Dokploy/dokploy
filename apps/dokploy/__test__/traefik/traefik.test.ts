@@ -20,6 +20,11 @@ const baseApp: ApplicationNested = {
 	buildRegistryId: "",
 	buildRegistry: null,
 	giteaBuildPath: "",
+	azureDevopsProject: null,
+	azureDevopsRepository: null,
+	azureDevopsBranch: null,
+	azureDevopsBuildPath: "/",
+	azureDevopsId: null,
 	giteaId: "",
 	args: [],
 	rollbackRegistryId: "",
@@ -138,6 +143,7 @@ const baseApp: ApplicationNested = {
 	stopGracePeriodSwarm: null,
 	shmSize: null,
 	ulimitsSwarm: null,
+	resourceLimitsOverride: false,
 };
 
 const baseDomain: Domain = {

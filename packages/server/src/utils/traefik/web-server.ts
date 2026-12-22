@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { paths } from "@dokploy/server/constants";
 import type { webServerSettings } from "@dokploy/server/db/schema/web-server-settings";
@@ -102,9 +102,8 @@ export const updateLetsEncryptEmail = (newEmail: string | null) => {
 export const readMainConfig = () => {
 	const { MAIN_TRAEFIK_PATH } = paths();
 	const configPath = join(MAIN_TRAEFIK_PATH, "traefik.yml");
-	if (existsSync(configPath)) {
-		const yamlStr = readFileSync(configPath, "utf8");
-		return yamlStr;
+	if (existsSync(configPath) && statSync(configPath).isFile()) {
+		return readFileSync(configPath, "utf8");
 	}
 	return null;
 };

@@ -25,7 +25,9 @@ import {
 	getTraefikOverview,
 	getUpdateData,
 	getWebServerSettings,
+	type ImagePullProgress,
 	IS_CLOUD,
+	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
 	PANEL_PORT_RECOVERY_COMMAND,
@@ -34,6 +36,7 @@ import {
 	paths,
 	prepareEnvironmentVariables,
 	processLogs,
+	pullDokployImage,
 	pullTraefikImage,
 	readConfig,
 	readConfigInPath,
@@ -43,7 +46,6 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
-	recreateDirectory,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
 	sendDockerCleanupNotifications,
@@ -63,7 +65,6 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { checkPermission } from "@dokploy/server/services/permission";
-import { generateOpenApiDocument } from "@dokploy/trpc-openapi";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { scheduledJobs, scheduleJob } from "node-schedule";
@@ -92,6 +93,7 @@ import {
 	adminProcedure,
 	createTRPCRouter,
 	enterpriseProcedure,
+	instanceOwnerProcedure,
 	protectedProcedure,
 	publicProcedure,
 	requireSensitiveVerification,
@@ -128,7 +130,7 @@ const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
 export const settingsRouter = createTRPCRouter({
-	getWebServerSettings: protectedProcedure.query(async ({ ctx }) => {
+	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
 			return null;
 		}
@@ -136,18 +138,8 @@ export const settingsRouter = createTRPCRouter({
 		if (!current) {
 			return current;
 		}
-		const { sshPrivateKey: _, ...settings } = current;
-		if (ctx.user.role === "owner" || ctx.user.role === "admin") {
-			return settings;
-		}
-		const { metricsConfig } = settings;
-		return {
-			...settings,
-			metricsConfig: {
-				...metricsConfig,
-				server: { ...metricsConfig.server, token: "" },
-			},
-		};
+		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
+		return settings;
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
@@ -347,19 +339,6 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
-			return true;
-		}
-		const { MONITORING_PATH } = paths();
-		await recreateDirectory(MONITORING_PATH);
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "clean-monitoring",
-		});
-		return true;
-	}),
 	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
 		if (IS_CLOUD) {
 			return [];
@@ -554,6 +533,30 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
+	updateS3EnvAuth: instanceOwnerProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ enabled: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (input.enabled && ctx.user.role !== "owner") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You must be the owner of the active organization",
+				});
+			}
+			await updateWebServerSettings({
+				s3EnvAuthOrganizationId: input.enabled
+					? ctx.session.activeOrganizationId
+					: null,
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "s3-env-auth",
+			});
+			return true;
+		}),
+
 	updateBuildsConcurrency: adminProcedure
 		.input(apiUpdateWebServerBuildsConcurrency)
 		.mutation(async ({ input, ctx }) => {
@@ -673,6 +676,69 @@ export const settingsRouter = createTRPCRouter({
 
 		return await getUpdateData(packageInfo.version);
 	}),
+	pullUpdateImage: adminProcedure
+		.meta({
+			openapi: {
+				path: "/settings/pull-update-image",
+				method: "POST",
+				override: true,
+				enabled: false,
+			},
+		})
+		.subscription(async function* ({ signal }) {
+			if (IS_CLOUD) {
+				yield { type: "done" as const };
+				return;
+			}
+
+			const resourceType = await getDockerResourceType("dokploy");
+			if (resourceType !== "service") {
+				yield {
+					type: "error" as const,
+					message:
+						"Dokploy is not running as a Docker service, so in-panel updates are unavailable here. Update manually instead.",
+				};
+				return;
+			}
+
+			const data = await getUpdateData(packageInfo.version);
+			if (!data.updateAvailable || !data.latestVersion) {
+				yield {
+					type: "error" as const,
+					message: "No update available.",
+				};
+				return;
+			}
+
+			let latest = null as ImagePullProgress | null;
+			let finished = false;
+			let failure = null as string | null;
+
+			pullDokployImage(data.latestVersion, (progress) => {
+				latest = progress;
+			})
+				.catch((error) => {
+					failure = error instanceof Error ? error.message : String(error);
+				})
+				.finally(() => {
+					finished = true;
+				});
+
+			while (!finished) {
+				if (signal?.aborted) return;
+				if (latest) {
+					yield { type: "progress" as const, progress: latest };
+					latest = null;
+				}
+				await new Promise((r) => setTimeout(r, 300));
+			}
+
+			if (failure) {
+				yield { type: "error" as const, message: failure };
+				return;
+			}
+			yield { type: "done" as const, version: data.latestVersion };
+		}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
@@ -807,6 +873,7 @@ export const settingsRouter = createTRPCRouter({
 		async ({ ctx }): Promise<unknown> => {
 			const protocol = ctx.req.headers["x-forwarded-proto"];
 			const url = `${protocol}://${ctx.req.headers.host}/api`;
+			const { generateOpenApiDocument } = await import("@dokploy/trpc-openapi");
 			const openApiDocument = generateOpenApiDocument(appRouter, {
 				title: "tRPC OpenAPI",
 				version: packageInfo.version,
@@ -844,6 +911,7 @@ export const settingsRouter = createTRPCRouter({
 					"github",
 					"gitlab",
 					"gitea",
+					"azureDevops",
 					"tag",
 					"patch",
 					"server",
@@ -1090,6 +1158,9 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	isAdminPresent: publicProcedure.query(async () => {
+		return await isAdminPresent();
 	}),
 	getPostHogConfig: publicProcedure.query(() => {
 		const key = getPostHogKey();

@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMount,
 	createRedis,
@@ -391,6 +392,12 @@ export const redisRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findRedisById(redisId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"redis",
+				await findRedisById(redisId),
+				rest,
 			);
 			const redis = await updateRedisById(redisId, {
 				...rest,

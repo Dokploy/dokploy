@@ -3,7 +3,7 @@ import {
 	type PreviewCandidateApp,
 	partitionPreviewApps,
 	pullRequestMatchesPreviewLabels,
-} from "../../utils/preview-deployment";
+} from "../../src/utils/preview-deployment";
 
 describe("pullRequestMatchesPreviewLabels", () => {
 	it("matches every PR when the app configures no labels", () => {

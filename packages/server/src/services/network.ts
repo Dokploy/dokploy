@@ -53,6 +53,9 @@ export const isNetworkEncrypted = (options?: Record<string, string> | null) => {
 	return val === "true" || val === "";
 };
 
+const isEncryptedOverlay = (network?: DockerNetworkInfo) =>
+	network?.Driver === "overlay" && isNetworkEncrypted(network.Options);
+
 const isImportableDockerNetwork = (dockerNetwork: DockerNetworkInfo) =>
 	!RESERVED_NETWORKS.includes(dockerNetwork.Name) &&
 	!dockerNetwork.Ingress &&
@@ -68,7 +71,7 @@ const mapDockerNetworkToRow = (
 	driver: dockerNetwork.Driver as "bridge" | "overlay",
 	internal: dockerNetwork.Internal ?? false,
 	attachable: dockerNetwork.Attachable ?? false,
-	encrypted: isNetworkEncrypted(dockerNetwork.Options),
+	encrypted: isEncryptedOverlay(dockerNetwork),
 	// Older daemons don't report EnableIPv4; IPv4 is always on there
 	enableIPv4: dockerNetwork.EnableIPv4 ?? true,
 	enableIPv6: dockerNetwork.EnableIPv6 ?? false,
@@ -120,7 +123,7 @@ export const computeNetworksToSync = (
 			driver: dockerNetwork.Driver,
 			internal: dockerNetwork.Internal ?? false,
 			attachable: dockerNetwork.Attachable ?? false,
-			encrypted: isNetworkEncrypted(dockerNetwork.Options),
+			encrypted: isEncryptedOverlay(dockerNetwork),
 			subnets: (dockerNetwork.IPAM?.Config ?? [])
 				.map((c) => c.Subnet)
 				.filter((s): s is string => !!s),
@@ -139,7 +142,7 @@ export const computeNetworksToSync = (
 				!!dockerNetwork.Id &&
 				dockerNetwork.Id !== row.dockerId;
 			const encryptedMismatch =
-				row.encrypted !== isNetworkEncrypted(dockerNetwork.Options);
+				row.encrypted !== isEncryptedOverlay(dockerNetwork);
 			return idMismatch || encryptedMismatch;
 		})
 		.map((row) => {
@@ -150,7 +153,7 @@ export const computeNetworksToSync = (
 				driver: dockerNetwork?.Driver,
 				internal: dockerNetwork?.Internal ?? false,
 				attachable: dockerNetwork?.Attachable ?? false,
-				encrypted: isNetworkEncrypted(dockerNetwork?.Options),
+				encrypted: isEncryptedOverlay(dockerNetwork),
 			};
 		});
 

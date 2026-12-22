@@ -44,6 +44,11 @@ const baseApp: ApplicationNested = {
 	buildRegistry: null,
 	args: [],
 	giteaBuildPath: "",
+	azureDevopsProject: null,
+	azureDevopsRepository: null,
+	azureDevopsBranch: null,
+	azureDevopsBuildPath: "/",
+	azureDevopsId: null,
 	previewRequireCollaboratorPermissions: false,
 	giteaId: "",
 	giteaOwner: "",
@@ -164,6 +169,7 @@ const baseApp: ApplicationNested = {
 	stopGracePeriodSwarm: null,
 	shmSize: null,
 	ulimitsSwarm: null,
+	resourceLimitsOverride: false,
 };
 
 /**

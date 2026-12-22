@@ -59,7 +59,11 @@ vi.mock("@dokploy/server/services/admin", () => ({
 	getDokployUrl: vi.fn(),
 }));
 
+vi.mock("@dokploy/server/services/resource-limit-profile", () => ({
+	resolveServiceResources: vi.fn().mockResolvedValue({ adjustments: [] }),
+}));
 vi.mock("@dokploy/server/services/deployment", () => ({
+	appendDeploymentLog: vi.fn(),
 	createDeployment: vi.fn(),
 	updateDeploymentStatus: vi.fn(),
 	updateDeployment: vi.fn(),
