@@ -148,6 +148,7 @@ export * from "./utils/notifications/utils";
 export * from "./utils/process/execAsync";
 export * from "./utils/process/remoteStream";
 export * from "./utils/process/spawnAsync";
+export * from "./utils/process/sshPool";
 export * from "./utils/providers/azure-devops";
 export * from "./utils/providers/bitbucket";
 export * from "./utils/providers/docker";

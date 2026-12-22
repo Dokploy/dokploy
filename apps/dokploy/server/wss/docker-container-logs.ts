@@ -1,7 +1,8 @@
 import type http from "node:http";
 import { findServerById, IS_CLOUD, validateRequest } from "@dokploy/server";
+import { openSshChannel } from "@dokploy/server/utils/process/sshPool";
 import { spawn } from "node-pty";
-import { Client } from "ssh2";
+import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
@@ -133,57 +134,38 @@ export const setupDockerContainerLogsWebSocketServer = (
 				}
 
 				if (!server.sshKeyId) return;
-				const client = new Client();
-				client
-					.once("ready", () => {
-						const baseCommand = `docker ${runType === "swarm" ? "service" : "container"} logs --timestamps ${
-							runType === "swarm" ? "--raw" : ""
-						} --tail ${tail} ${
-							since === "all" ? "" : `--since ${since}`
-						} --follow ${containerId}`;
-						const escapedSearch = search ? search.replace(/'/g, "'\\''") : "";
-						const command = search
-							? `${baseCommand} 2>&1 | grep --line-buffered -iF "${escapedSearch}"`
-							: baseCommand;
-						// Use pty: true to ensure the remote process receives SIGHUP when SSH connection closes
-						// This is crucial for terminating docker logs processes when the connection is closed
-						client.exec(command, { pty: true }, (err, stream) => {
-							if (err) {
-								console.error("Execution error:", err);
-								ws.close();
-								client.end();
-								return;
-							}
-							stream
-								.on("close", () => {
-									client.end();
-									ws.close();
-								})
-								.on("data", (data: string) => {
-									ws.send(data.toString());
-								})
-								.stderr.on("data", (data) => {
-									ws.send(data.toString());
-								});
-						});
-					})
-					.on("error", (err) => {
-						console.error("SSH connection error:", err);
-						ws.send(`SSH error: ${err.message}`);
-						clearInterval(pingInterval);
-						ws.close(); // Cierra el WebSocket si hay un error con SSH
-						client.end();
-					})
-					.connect({
-						host: server.ipAddress,
-						port: server.port,
-						username: server.username,
-						privateKey: server.sshKey?.privateKey,
-					});
+				const baseCommand = `docker ${runType === "swarm" ? "service" : "container"} logs --timestamps ${
+					runType === "swarm" ? "--raw" : ""
+				} --tail ${tail} ${
+					since === "all" ? "" : `--since ${since}`
+				} --follow ${containerId}`;
+				const escapedSearch = search ? search.replace(/'/g, "'\\''") : "";
+				const command = search
+					? `${baseCommand} 2>&1 | grep --line-buffered -iF "${escapedSearch}"`
+					: baseCommand;
+				// Use pty: true to ensure the remote process receives SIGHUP when the channel closes
+				// This is crucial for terminating docker logs processes
+				const { channel } = await openSshChannel<ClientChannel>(
+					server,
+					(client, done) => client.exec(command, { pty: true }, done),
+				).catch((err) => {
+					ws.send(`SSH error: ${err.message}`);
+					ws.close();
+					return { channel: null };
+				});
+				if (!channel) return;
+				if (closed) {
+					channel.close();
+					return;
+				}
 				stopLogs = () => {
 					clearInterval(pingInterval);
-					client.end();
+					channel.close();
 				};
+				channel
+					.on("close", () => ws.close())
+					.on("data", (data: Buffer) => ws.send(data.toString()));
+				channel.stderr.on("data", (data: Buffer) => ws.send(data.toString()));
 			} else {
 				if (IS_CLOUD) {
 					ws.send("This feature is not available in the cloud version.");
