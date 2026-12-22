@@ -1,5 +1,6 @@
 mod access;
 mod account;
+mod ai;
 mod api;
 mod api_keys;
 mod apps;
@@ -442,6 +443,18 @@ fn router(app: App) -> Router {
             "/registries",
             get(registries::list).post(registries::create),
         )
+        .route("/ai", get(ai::list).post(ai::create))
+        .route("/ai/allowed", post(ai::save_allowed))
+        .route("/ai/explain", post(ai::explain))
+        .route("/ai/suggest", get(ai::suggest_form).post(ai::suggest))
+        .route(
+            "/ai/suggestions/{id}",
+            get(ai::suggestions).post(ai::use_suggestion),
+        )
+        .route("/ai/{id}", post(ai::update))
+        .route("/ai/{id}/delete", post(ai::delete))
+        .route("/ai/{id}/models", get(ai::models).post(ai::save_model))
+        .route("/ai/{id}/test", post(ai::test))
         .route("/dns", get(dns::list_providers).post(dns::create))
         .route("/dns/{id}", get(dns::zones).post(dns::update))
         .route("/dns/{id}/delete", post(dns::delete))

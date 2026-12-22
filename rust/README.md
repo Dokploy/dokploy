@@ -103,7 +103,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Moving a service with its data to another server | Done for applications, databases, Compose and stacks. It refuses to overwrite volumes and folders on the new server; previews must be deleted first |
 | Overview of all services, backups and domains; tags for projects | Done |
 | DNS records at Cloudflare, Route 53, Porkbun, Infomaniak and OVH | Done; tried with local stand-ins that follow the documentation, not with the real services. Aliases and routing rules of Route 53 are counted but not editable |
-| AI assistant: suggested templates, log analysis | Not started |
+| AI assistant: suggested templates, log analysis | Done for services that speak the OpenAI, Anthropic or Ollama format; tried with local stand-ins, not with the real services or a real model |
 | Sending server metrics and logs to a telemetry provider | Not started |
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |

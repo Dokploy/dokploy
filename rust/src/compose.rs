@@ -44,7 +44,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
         &actor,
         "Compose",
         html! {
-            @if actor.may("create_services") { p { a href="/templates" { "Start from a template" } } }
+            @if actor.may("create_services") { p { a href="/templates" { "Start from a template" } @if actor.is_admin() { " or " a href="/ai/suggest" { "ask an AI assistant" } } } }
             @if rows.is_empty() { p.muted { "No Compose services yet." } } @else {
                 (ui::table(&["Name", "Status", "Server", "Project"], html! {
                     @for r in &rows {

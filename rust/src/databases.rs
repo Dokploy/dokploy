@@ -18,7 +18,7 @@ use crate::jobs::Job;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, copies, crypto, jobs, networks, servers, ui};
+use crate::{App, ai, copies, crypto, jobs, networks, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -816,11 +816,13 @@ pub async fn logs(
         ))
         .await?
         .ok()?;
+    let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::page(
         &actor,
         &format!("{} logs", db.name()),
         html! {
             p { a href=(format!("/databases/{}/{id}", kind.slug())) { "Back to the database" } }
+            (explain)
             pre.log { (text) }
         },
     ))

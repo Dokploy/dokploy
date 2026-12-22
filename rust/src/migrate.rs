@@ -86,6 +86,16 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              finished_at timestamptz
            );
            create index if not exists job_org_idx on dokploy_rs.job (organization_id, created_at desc);
+           create table if not exists dokploy_rs.suggestion (
+             id text primary key,
+             organization_id text not null references public.organization(id) on delete cascade,
+             environment_id text not null,
+             server_id text not null,
+             request text not null,
+             job_id text,
+             result jsonb,
+             created_at timestamptz not null default now()
+           );
            create table if not exists dokploy_rs.monitor (
              server_id text primary key,
              cpu smallint not null,

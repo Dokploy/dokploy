@@ -9,7 +9,7 @@ use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::notify::{self, Event, Message};
 use crate::util::{is_docker_name, is_image_ref, quote, random};
-use crate::{App, jobs, servers, ui};
+use crate::{App, ai, jobs, servers, ui};
 
 fn rows(section: &str) -> Vec<Value> {
     section
@@ -199,12 +199,14 @@ pub async fn logs(
         .root(&format!("docker logs --tail 500 {} 2>&1", quote(&q.id)))
         .await?
         .ok()?;
+    let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::server_page(
         &actor,
         &view,
         "Docker",
         html! {
             h2 { "Last 500 log lines of " (q.id) }
+            (explain)
             pre.log { (text) }
         },
     ))

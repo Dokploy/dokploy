@@ -21,8 +21,8 @@ use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
 use crate::{
-    App, copies, crypto, databases, git, jobs, networks, patches, previews, servers, ui, uploads,
-    webhook,
+    App, ai, copies, crypto, databases, git, jobs, networks, patches, previews, servers, ui,
+    uploads, webhook,
 };
 
 const KEPT_IMAGES: i64 = 5;
@@ -1235,11 +1235,13 @@ pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         ))
         .await?
         .ok()?;
+    let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::page(
         &actor,
         &format!("{} logs", s.name()),
         html! {
             p { a href=(format!("/applications/{id}")) { "Back to the application" } }
+            (explain)
             pre.log { (text) }
         },
     ))

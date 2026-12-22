@@ -11,7 +11,7 @@ use crate::access::Actor;
 use crate::error::{AppError, AppResult};
 use crate::exec::Target;
 use crate::util::random;
-use crate::{App, ui};
+use crate::{App, ai, ui};
 
 const MAX_OUTPUT: usize = 2 * 1024 * 1024;
 
@@ -243,15 +243,24 @@ pub async fn log(
     })))
 }
 
+/// The log of a job, which grows on the page while the job runs.
+pub fn live_log(id: &str, job: &Snapshot) -> Html {
+    html! {
+        p { "Status: " span #job-status { (ui::badge(&job.status)) } }
+        pre.log #job-log data-job=(id) data-next=(job.output.len()) data-status=(job.status) { (job.output) }
+    }
+}
+
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let job = load(&app, &actor, &id).await?;
+    let explain = ai::explain_form(&app, &actor, ai::Log::Job(&id)).await?;
     Ok(ui::page(
         &actor,
         &job.title,
         html! {
             p { a href="/jobs" { "All activity" } }
-            p { "Status: " span #job-status { (ui::badge(&job.status)) } }
-            pre.log #job-log data-job=(id) data-next=(job.output.len()) data-status=(job.status) { (job.output) }
+            (live_log(&id, &job))
+            @if job.status != "running" { (explain) }
         },
     ))
 }

@@ -241,11 +241,11 @@ fn plain(value: &toml::Value) -> String {
     }
 }
 
-struct Filled {
-    env: String,
-    files: Vec<(String, String)>,
+pub struct Filled {
+    pub env: String,
+    pub files: Vec<(String, String)>,
     /// Host, path, service name, port.
-    domains: Vec<(String, String, String, i32)>,
+    pub domains: Vec<(String, String, String, i32)>,
 }
 
 fn fill(template: &toml::Table, app: &str, c: &Place) -> Result<Filled, String> {
@@ -357,6 +357,32 @@ pub async fn create(
         ip: ip.unwrap_or_else(|| "127.0.0.1".into()),
     };
     let filled = fill(&template, &name, &context).map_err(AppError::Remote)?;
+    let new = NewService {
+        name: &id,
+        app_name: &name,
+        environment: &i.environment,
+        server,
+        file: &file,
+    };
+    add_service(&app, &actor, new, &filled).await
+}
+
+pub struct NewService<'a> {
+    pub name: &'a str,
+    pub app_name: &'a str,
+    pub environment: &'a str,
+    /// The database value, empty for this server.
+    pub server: Option<&'a str>,
+    pub file: &'a str,
+}
+
+/// Creates a Compose service with its variables, files and domains.
+pub async fn add_service(
+    app: &App,
+    actor: &Actor,
+    new: NewService<'_>,
+    filled: &Filled,
+) -> AppResult<Redirect> {
     let compose = random(21);
     let mut tx = app.pool.begin().await?;
     sqlx::query(
@@ -365,13 +391,13 @@ pub async fn create(
            values ($1, $2, $3, $4, $5, $6, 'raw', 'docker-compose', $7, true, $8, $9)"#,
     )
     .bind(&compose)
-    .bind(&id)
-    .bind(&name)
+    .bind(new.name)
+    .bind(new.app_name)
     .bind(now_iso())
-    .bind(&i.environment)
-    .bind(server)
+    .bind(new.environment)
+    .bind(new.server)
     .bind(random(21))
-    .bind(&file)
+    .bind(new.file)
     .bind(crypto::encrypt(&filled.env))
     .execute(&mut *tx)
     .await?;
@@ -379,7 +405,7 @@ pub async fn create(
         insert_file(&mut *tx, &compose, file, content).await?;
     }
     for (host, path, service, port) in &filled.domains {
-        if traefik::in_use(&app.pool, server, host, path, "new").await? {
+        if traefik::in_use(&app.pool, new.server, host, path, "new").await? {
             return bad(format!(
                 "The domain {host} is already in use on this server."
             ));
@@ -399,7 +425,7 @@ pub async fn create(
         .await?;
     }
     tx.commit().await?;
-    actor.created(&app, Created::Service, &compose).await?;
+    actor.created(app, Created::Service, &compose).await?;
     Ok(Redirect::to(&format!("/compose/{compose}")))
 }
 

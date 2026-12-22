@@ -50,7 +50,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
                     a href="/databases" { "Databases" }
                     a href="/backups" { "Backups" }
                     a href="/schedules" { "Schedules" }
-                    @if actor.is_admin() { a href="/certificates" { "Certificates" } a href="/registries" { "Registries" } a href="/vaults" { "Vaults" } a href="/dns" { "DNS" } }
+                    @if actor.is_admin() { a href="/certificates" { "Certificates" } a href="/registries" { "Registries" } a href="/vaults" { "Vaults" } a href="/dns" { "DNS" } a href="/ai" { "AI" } }
                     @if actor.may("git") { a href="/git-accounts" { "Git accounts" } }
                     @if actor.may("ssh_keys") { a href="/ssh-keys" { "SSH keys" } }
                     @if actor.is_admin() { a href="/members" { "Members" } a href="/notifications" { "Notifications" } }
