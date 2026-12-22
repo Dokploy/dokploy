@@ -569,7 +569,7 @@ pub async fn save_env(
     Form(i): Form<EnvInput>,
 ) -> AppResult<Redirect> {
     let env = i.env.replace('\r', "");
-    load(&app, &actor, &id).await?.resolve(&env)?;
+    load(&app, &actor, &id).await?.check(&env)?;
     sqlx::query(r#"update compose set env = $1 where "composeId" = $2"#)
         .bind(crypto::encrypt(&env))
         .bind(&id)
@@ -1196,7 +1196,8 @@ pub async fn start_deploy(
     id: &str,
     title: Option<&str>,
 ) -> AppResult<String> {
-    let s = load(app, actor, id).await?;
+    let mut s = load(app, actor, id).await?;
+    s.unlock(app).await?;
     let title = title.unwrap_or("Manual deployment").to_string();
     let domains = domains(&app.pool, id).await?;
     let source = match s.text("sourceType") {

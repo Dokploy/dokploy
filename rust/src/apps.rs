@@ -571,8 +571,8 @@ pub async fn save_build(
         i.build_args.replace('\r', ""),
         i.build_secrets.replace('\r', ""),
     );
-    s.resolve(&args)?;
-    s.resolve(&secrets)?;
+    s.check(&args)?;
+    s.check(&secrets)?;
     save(&app, &actor, &id, json!({
         "buildType": i.build_type, "dockerfile": optional(&i.dockerfile), "dockerContextPath": optional(&i.context),
         "dockerBuildStage": optional(&i.stage), "publishDirectory": optional(&i.publish),
@@ -595,7 +595,7 @@ pub async fn save_env(
     Form(i): Form<EnvInput>,
 ) -> AppResult<Redirect> {
     let env = i.env.replace('\r', "");
-    load(&app, &actor, &id).await?.resolve(&env)?;
+    load(&app, &actor, &id).await?.check(&env)?;
     save(&app, &actor, &id, json!({"env": crypto::encrypt(&env)})).await
 }
 
@@ -1020,7 +1020,8 @@ pub async fn start_deploy(
     id: &str,
     title: Option<&str>,
 ) -> AppResult<String> {
-    let s = load(app, actor, id).await?;
+    let mut s = load(app, actor, id).await?;
+    s.unlock(app).await?;
     let plan = if s.text("sourceType") == "docker" {
         let (username, password) = (s.text("username"), s.text("password"));
         let auth = (!username.is_empty() && !password.is_empty()).then(|| RegistryAuth {
@@ -1051,10 +1052,11 @@ pub async fn start_deploy(
 pub async fn start_preview(
     app: &App,
     actor: &Actor,
-    s: Service,
+    mut s: Service,
     preview: Preview,
     title: &str,
 ) -> AppResult<String> {
+    s.unlock(app).await?;
     let plan = built(app, actor, s, title, Some(preview)).await?;
     start(app, actor, plan).await
 }
@@ -1128,7 +1130,8 @@ pub async fn rollback(
     Path(id): Path<String>,
     Form(i): Form<RollbackInput>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &actor, &id).await?;
+    let mut s = load(&app, &actor, &id).await?;
+    s.unlock(&app).await?;
     let title: String = sqlx::query_scalar(
         r#"select title from deployment where "deploymentId" = $1 and "applicationId" = $2 and status = 'done' and "logPath" like 'job:%'"#,
     )

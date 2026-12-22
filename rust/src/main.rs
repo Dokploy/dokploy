@@ -47,6 +47,7 @@ mod two_factor;
 mod ui;
 mod uploads;
 mod util;
+mod vaults;
 mod volumes;
 mod web_files;
 mod webhook;
@@ -423,6 +424,11 @@ fn router(app: App) -> Router {
             "/registries",
             get(registries::list).post(registries::create),
         )
+        .route("/vaults", get(vaults::list).post(vaults::create))
+        .route("/vaults/{id}", post(vaults::update))
+        .route("/vaults/{id}/test", post(vaults::test))
+        .route("/vaults/{id}/names", get(vaults::names))
+        .route("/vaults/{id}/delete", post(vaults::delete))
         .route("/registries/{id}", post(registries::update))
         .route("/registries/{id}/delete", post(registries::delete))
         .route("/registries/{id}/login", post(registries::login))

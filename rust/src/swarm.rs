@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -13,7 +13,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
 use crate::jobs::Job;
 use crate::util::{is_docker_name, quote};
-use crate::{App, crypto, envs};
+use crate::{App, crypto, envs, vaults};
 
 pub const APPS_DIR: &str = "/etc/dokploy/applications";
 pub const COMPOSE_DIR: &str = "/etc/dokploy/compose";
@@ -31,6 +31,8 @@ pub struct Service {
     pub mounts: Vec<Value>,
     pub ports: Vec<Value>,
     networks: Vec<String>,
+    /// What the variables take from vaults, once `unlock` has fetched it.
+    secrets: HashMap<String, String>,
 }
 
 pub struct Scope {
@@ -111,6 +113,7 @@ pub async fn load(app: &App, actor: &Actor, table: &'static str, id: &str) -> Ap
             .iter()
             .filter_map(|v| v.as_str().map(str::to_string))
             .collect(),
+        secrets: HashMap::new(),
         ports: array(ports),
     })
 }
@@ -169,8 +172,44 @@ impl Service {
         self.row["serverId"].as_str().unwrap_or("local")
     }
 
+    /// The variables as they are used. Needs `unlock` first if one of them comes from a vault.
     pub fn resolve(&self, text: &str) -> AppResult<Vec<(String, String)>> {
-        envs::resolve(text, &self.project.env, &self.environment.env).map_err(AppError::BadRequest)
+        self.shared(text)
+            .and_then(|vars| envs::fill_secrets(vars, &self.secrets))
+            .map_err(AppError::BadRequest)
+    }
+
+    /// Finds mistakes in variables that are about to be saved.
+    pub fn check(&self, text: &str) -> AppResult<()> {
+        let vars = self.shared(text);
+        let refs = vars.and_then(|vars| envs::vault_refs(&vars));
+        refs.map(drop).map_err(AppError::BadRequest)
+    }
+
+    fn shared(&self, text: &str) -> Result<Vec<(String, String)>, String> {
+        envs::resolve(text, &self.project.env, &self.environment.env)
+    }
+
+    /// Fetches the secrets that this service's variables take from vaults.
+    pub async fn unlock(&mut self, app: &App) -> AppResult<()> {
+        let mut refs = HashSet::new();
+        for text in [
+            &self.env,
+            &decrypt(self.row["buildArgs"].as_str())?,
+            &decrypt(self.row["buildSecrets"].as_str())?,
+        ] {
+            let found = self.shared(text).and_then(|vars| envs::vault_refs(&vars));
+            refs.extend(found.map_err(AppError::BadRequest)?);
+        }
+        self.secrets = vaults::fetch(
+            app,
+            &self.organization_id,
+            &self.project.id,
+            &self.environment.id,
+            refs,
+        )
+        .await?;
+        Ok(())
     }
 
     /// Shell lines that write this service's file mounts to the server.
@@ -670,6 +709,7 @@ pub mod tests {
             mounts: vec![],
             ports: vec![],
             networks: vec![],
+            secrets: HashMap::new(),
         }
     }
 

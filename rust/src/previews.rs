@@ -623,7 +623,7 @@ pub async fn save(
         names(s.app_name()?, &wildcard, &ip.unwrap_or_default()).map_err(AppError::BadRequest)?;
     }
     for text in [&i.env, &i.build_args, &i.build_secrets] {
-        s.resolve(text)?;
+        s.check(text)?;
     }
     let labels: Vec<&str> = i
         .labels

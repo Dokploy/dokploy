@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
@@ -15,6 +16,7 @@ static PROJECT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$\{\{project\.(.*?)\}\}").unwrap());
 static ENVIRONMENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$\{\{environment\.(.*?)\}\}").unwrap());
+static VAULT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{\{vault\.(.*?)\}\}").unwrap());
 static SERVICE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{\{(.*?)\}\}").unwrap());
 
 pub fn parse(text: &str) -> Vars {
@@ -43,6 +45,7 @@ fn fill(text: &str, pattern: &Regex, vars: &Vars, scope: &str) -> Result<String,
     let filled = pattern.replace_all(text, |c: &Captures| {
         match vars.iter().find(|(k, _)| *k == c[1]) {
             Some((_, value)) => value.clone(),
+            None if c[1].starts_with("vault.") => c[0].to_string(),
             None => {
                 missing.get_or_insert(format!("{scope}{}", &c[1]));
                 String::new()
@@ -55,14 +58,8 @@ fn fill(text: &str, pattern: &Regex, vars: &Vars, scope: &str) -> Result<String,
     }
 }
 
-/// Parses a service's variables and fills in its references to shared ones.
+/// Parses a service's variables and fills in its references to shared ones. Those to vaults stay.
 pub fn resolve(service: &str, project: &str, environment: &str) -> Result<Vars, String> {
-    if [service, project, environment]
-        .iter()
-        .any(|t| t.contains("${{vault."))
-    {
-        return Err("Variables from a vault are not supported by this version yet.".into());
-    }
     let (project, environment, own) = (parse(project), parse(environment), parse(service));
     own.iter()
         .map(|(key, value)| {
@@ -70,6 +67,30 @@ pub fn resolve(service: &str, project: &str, environment: &str) -> Result<Vars, 
             let value = fill(&value, &ENVIRONMENT, &environment, "environment.")?;
             Ok((key.clone(), fill(&value, &SERVICE, &own, "")?))
         })
+        .collect()
+}
+
+/// The secrets that these variables take from vaults, as `NAME.SECRET`.
+pub fn vault_refs(vars: &Vars) -> Result<HashSet<String>, String> {
+    let all = vars.iter().flat_map(|(_, v)| VAULT.captures_iter(v));
+    all.map(|c| match c[1].split_once('.') {
+        Some((vault, secret)) if !vault.is_empty() && !secret.is_empty() => Ok(c[1].to_string()),
+        _ => Err(format!(
+            "Write {} with the name of a vault and of a secret, such as ${{{{vault.main.PASSWORD}}}}.",
+            &c[0]
+        )),
+    })
+    .collect()
+}
+
+/// Comes last, so nothing inside a secret is taken for a reference.
+pub fn fill_secrets(vars: Vars, secrets: &HashMap<String, String>) -> Result<Vars, String> {
+    let secrets = secrets
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    vars.into_iter()
+        .map(|(key, value)| Ok((key, fill(&value, &VAULT, &secrets, "vault.")?)))
         .collect()
 }
 
@@ -114,6 +135,26 @@ mod tests {
                 .unwrap_err()
                 .contains("project.NOPE")
         );
-        assert!(resolve("A=${{vault.x}}", "", "").is_err());
+    }
+
+    #[test]
+    fn secrets_are_filled_in_last() {
+        let vars = resolve(
+            "P=${{vault.main.a/b:c}}\nU=x:${{P}}\nS=${{project.K}}",
+            "K=${{vault.other.k}}\nUNUSED=${{vault.other.z}}",
+            "",
+        )
+        .unwrap();
+        let refs = vault_refs(&vars).unwrap();
+        assert_eq!(refs.len(), 2);
+        assert!(refs.contains("main.a/b:c") && refs.contains("other.k"));
+        let mut secrets = HashMap::from([("main.a/b:c".to_string(), "${{P}}$1".to_string())]);
+        assert!(fill_secrets(vars.clone(), &secrets).is_err());
+        secrets.insert("other.k".into(), "k".into());
+        assert_eq!(
+            fill_secrets(vars, &secrets).unwrap(),
+            pairs(&[("P", "${{P}}$1"), ("U", "x:${{P}}$1"), ("S", "k")])
+        );
+        assert!(vault_refs(&resolve("A=${{vault.x}}", "", "").unwrap()).is_err());
     }
 }

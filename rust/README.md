@@ -92,10 +92,19 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Templates | Done; tried with a local template source, not with templates.dokploy.com |
 | Compose: isolated deployments, suffix on all names, extra networks, own command | Done; Docker's own YAML tags such as `!reset` are refused in combination with these |
 | Docker networks: create, import, delete; join applications, databases and Compose services to them | Done |
-| Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
+| Forms for Swarm settings: health checks, restarts, updates, placement, networks, labels, limits | Done; jobs that were saved before are kept, but cannot be created |
+| MongoDB replica sets | Done, with one member. They need a password here, while the TypeScript build runs them without one |
+| libSQL, with replicas, namespaces and backups | Done; tested with the released server program in an own image, not with the official image. Replicas of the TypeScript build really ran as primaries: data written directly to one of them may be lost when it is deployed here |
+| Variables from vaults: HashiCorp, Infisical, AWS Secrets Manager and Parameter Store, Doppler, Azure, Scaleway, Phase | Done; tried with a real HashiCorp Vault, an AWS simulator and local stand-ins for the others. As in all variables, Docker reads `{{ }}` inside a value as a template |
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |
-| Backup and restore of Dokploy itself, libSQL backups | Not started; saved ones do not run |
+| Backup and restore of Dokploy itself | Not started; saved ones do not run |
+| Nodes of a Swarm: list, join, remove | Not started |
+| Moving a service with its data to another server | Not started |
+| Overview pages, tags for projects, Docker disk usage | Not started |
+| DNS records at a provider | Not started |
+| AI assistant: suggested templates, log analysis | Not started |
+| Sending server metrics and logs to a telemetry provider | Not started |
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
 | Members: invitation links, admin and member roles, access per project, environment and service | Done; links are shown for copying, not emailed |

@@ -578,7 +578,8 @@ async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppRes
     Ok(())
 }
 
-async fn start_deploy(app: &App, actor: &Actor, kind: Kind, db: Service) -> AppResult<String> {
+async fn start_deploy(app: &App, actor: &Actor, kind: Kind, mut db: Service) -> AppResult<String> {
+    db.unlock(app).await?;
     let spec = build_spec(kind, &db)?;
     let script = format!(
         "set -e\n{}docker pull {}",
@@ -764,7 +765,7 @@ pub async fn set_env(
 ) -> AppResult<Redirect> {
     let (kind, mut db) = load(&app, &actor, &kind, &id).await?;
     db.env = input.env.replace('\r', "");
-    variables(kind, &db)?;
+    db.check(&db.env)?;
     let table = kind.slug();
     sqlx::query(AssertSqlSafe(format!(
         r#"update "{table}" set env = $1 where "{table}Id" = $2"#

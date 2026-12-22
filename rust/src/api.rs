@@ -1100,7 +1100,7 @@ fn common_columns(s: &Service, i: &Input) -> AppResult<Value> {
     }
     if i.has("env") {
         let env = i.text("env").replace('\r', "");
-        s.resolve(&env)?;
+        s.check(&env)?;
         columns["env"] = crypto::encrypt(&env).into();
     }
     Ok(columns)
@@ -1184,7 +1184,7 @@ async fn application(
             for field in ["buildArgs", "buildSecrets"] {
                 if i.has(field) {
                     let text = i.text(field).replace('\r', "");
-                    s.resolve(&text)?;
+                    s.check(&text)?;
                     columns[field] = crypto::encrypt(&text).into();
                 }
             }
