@@ -155,13 +155,12 @@ const SENSITIVE_AUTH_PATHS = [
 	"/two-factor/get-totp-uri",
 	"/two-factor/generate-backup-codes",
 	"/change-password",
+	"/admin/impersonate-user",
 ];
 
-// Read-only, or only lowers privilege (an impersonated session can never pass the check).
-const UNGUARDED_ADMIN_PATHS = [
-	"/admin/list-users",
-	"/admin/stop-impersonating",
-];
+const ALLOWED_ADMIN_PATHS = IS_CLOUD
+	? ["/admin/impersonate-user", "/admin/stop-impersonating"]
+	: [];
 
 const SENSITIVE_AUTH_GET_PATHS = [
 	"/callback/",
@@ -378,11 +377,6 @@ const createBetterAuth = () =>
 			"/scim/list-provider-connections",
 			"/scim/get-provider-connection",
 			"/scim/delete-provider-connection",
-			// Let Cloud root admins take over an account without the user's consent.
-			"/admin/set-user-password",
-			"/admin/update-user",
-			"/admin/create-user",
-			"/admin/list-user-sessions",
 			...(!IS_CLOUD
 				? [
 						"/verify-email",
@@ -444,6 +438,13 @@ const createBetterAuth = () =>
 		hooks: {
 			before: createAuthMiddleware(
 				auditRejections(async (ctx) => {
+					if (
+						ctx.path.startsWith("/admin/") &&
+						!ALLOWED_ADMIN_PATHS.includes(ctx.path)
+					) {
+						throw new APIError("FORBIDDEN");
+					}
+
 					ctx.context.trustedOrigins = [
 						...(ctx.context.baseURL
 							? [new URL(ctx.context.baseURL).origin]
@@ -453,11 +454,7 @@ const createBetterAuth = () =>
 
 					await enforceSignInRequirementOnAuthPath(ctx);
 
-					if (
-						SENSITIVE_AUTH_PATHS.includes(ctx.path) ||
-						(ctx.path.startsWith("/admin/") &&
-							!UNGUARDED_ADMIN_PATHS.includes(ctx.path))
-					) {
+					if (SENSITIVE_AUTH_PATHS.includes(ctx.path)) {
 						const current = await getSessionFromCtx(ctx);
 						// Calls without a cookie come from server-side auth.api.* usage, already guarded by tRPC.
 						if (
@@ -472,12 +469,6 @@ const createBetterAuth = () =>
 								message: SENSITIVE_VERIFICATION_REQUIRED,
 							});
 						}
-					}
-
-					if (ctx.path === "/admin/remove-user") {
-						throw new APIError("FORBIDDEN", {
-							message: "Use the account deletion flow to remove users",
-						});
 					}
 
 					if (ctx.path === "/admin/impersonate-user") {
