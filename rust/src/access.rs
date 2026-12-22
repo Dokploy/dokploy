@@ -366,6 +366,8 @@ mod tests {
             "/templates/{id}",
             "/servers",
             "/servers/{id}/docker/prune",
+            "/servers/{id}/nodes",
+            "/servers/{id}/nodes/join",
             "/servers/{id}/networks",
             "/servers/{id}/command",
             "/something-new",

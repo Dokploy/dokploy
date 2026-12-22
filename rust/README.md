@@ -99,9 +99,9 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |
 | Backup and restore of Dokploy itself | Done; the files fit both builds. A restore checks everything first, keeps the state from before, and then starts Dokploy again. Tried on one machine, not yet with a move to a new server |
-| Nodes of a Swarm: list, join, remove | Not started |
+| Machines of a Swarm: list with their containers, commands for joining, labels, drain, promote, remove | Done |
 | Moving a service with its data to another server | Not started |
-| Overview pages, tags for projects, Docker disk usage | Not started |
+| Overview pages, tags for projects | Not started |
 | DNS records at a provider | Not started |
 | AI assistant: suggested templates, log analysis | Not started |
 | Sending server metrics and logs to a telemetry provider | Not started |

@@ -27,6 +27,7 @@ mod members;
 mod migrate;
 mod monitor;
 mod networks;
+mod nodes;
 mod notify;
 mod orgs;
 mod packages;
@@ -531,6 +532,8 @@ fn router(app: App) -> Router {
         .route("/dokploy-backup/{id}", post(self_backup::update))
         .route("/dokploy-backup/{id}/run", post(self_backup::run_now))
         .route("/dokploy-backup/{id}/delete", post(self_backup::delete))
+        .route("/servers/{id}/nodes", get(nodes::show).post(nodes::act))
+        .route("/servers/{id}/nodes/join", get(nodes::join))
         .route("/backups", get(backups::list).post(backups::create))
         .route("/backups/{id}", get(backups::show).post(backups::update))
         .route("/backups/{id}/run", post(backups::run_now))
