@@ -97,7 +97,9 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Notifications: Telegram, Pushover, Resend | Written; only the content of the requests is tested |
 | Monitoring: CPU, memory, disk and network per server, CPU and memory per service, limits, messages when a server is overloaded or cannot be reached | Done; measured over SSH, so the monitoring container is not needed |
 | Automatic Docker clean-up every night | Done; off on new installs |
-| Webhooks, API keys and the public API | Not started |
+| Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
+| API keys | Done; keys of the TypeScript build keep working |
+| Public API | Part of it: projects, environments, applications, Compose, databases, domains, deployments, backups, schedules and servers. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as

@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
@@ -19,7 +20,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
-use crate::{App, crypto, databases, jobs, servers, traefik, ui};
+use crate::{App, crypto, databases, jobs, servers, traefik, ui, webhook};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 
@@ -187,7 +188,12 @@ async fn domains(pool: &PgPool, id: &str) -> AppResult<Vec<Value>> {
     .await?)
 }
 
-pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn show(
+    State(app): State<App>,
+    actor: Actor,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Html> {
     let s = load(&app, &actor, &id).await?;
     let base = format!("/compose/{id}");
     let source = s.text("sourceType");
@@ -253,6 +259,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 },
                 other => p.error { "This service uses " (other) " as its source, which this version cannot deploy yet." }
             }
+
+            (webhook::section(&s, "compose", &headers))
 
             h2 { "Environment variables" }
             form method="post" action=(format!("{base}/env")) {
@@ -935,30 +943,41 @@ pub async fn deploy(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &actor, &id).await?;
-    check_supported(&app, &s).await?;
-    let domains = domains(&app.pool, &id).await?;
+    Ok(Redirect::to(&start_deploy(&app, &actor, &id, None).await?))
+}
+
+pub async fn start_deploy(
+    app: &App,
+    actor: &Actor,
+    id: &str,
+    title: Option<&str>,
+) -> AppResult<String> {
+    let s = load(app, actor, id).await?;
+    check_supported(app, &s).await?;
+    let title = title.unwrap_or("Manual deployment").to_string();
+    let domains = domains(&app.pool, id).await?;
     let key = match s.text("customGitSSHKeyId") {
         "" => None,
-        key => Some(git_key(&app.pool, &actor, key).await?),
+        key => Some(git_key(&app.pool, actor, key).await?),
     };
     let script = deploy_script(&s, &domains, key.as_deref())?;
-    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
-    let lock = swarm::lock(&app, &s.id)?;
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
+    let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();
     let (notifier, org) = (app.clone(), actor.org_id.clone());
-    let url = jobs::spawn(&app, &actor, format!("Deploy {}", s.name()), |job: Arc<Job>| async move {
+    jobs::spawn(app, actor, format!("Deploy {}", s.name()), |job: Arc<Job>| async move {
         let _lock = lock;
         let deployment = random(21);
         sqlx::query(
             r#"insert into deployment ("deploymentId", title, "logPath", "composeId", "serverId", "createdAt", "startedAt")
-               values ($1, 'Manual deployment', $2, $3, $4, $5, $5)"#,
+               values ($1, $6, $2, $3, $4, $5, $5)"#,
         )
         .bind(&deployment)
         .bind(format!("job:{}", job.id))
         .bind(&s.id)
         .bind(s.row["serverId"].as_str())
         .bind(now_iso())
+        .bind(title)
         .execute(&pool)
         .await?;
         set_status(&pool, &s.id, "running").await?;
@@ -982,8 +1001,7 @@ pub async fn deploy(
         notify::finished(&notifier, &org, event, &s.id, title, format!("/jobs/{}", job.id), failure).await;
         result
     })
-    .await?;
-    Ok(Redirect::to(&url))
+    .await
 }
 
 async fn run(

@@ -36,6 +36,8 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
             }
             p.muted { "Changing it signs you out everywhere else." }
             (two_factor::section(&app, &actor).await?)
+            h2 { "API keys" }
+            p { "Keys let scripts and other programs use Dokploy in your name. " a href="/account/api-keys" { "Manage API keys" } }
         },
     ))
 }

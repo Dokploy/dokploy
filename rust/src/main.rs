@@ -1,5 +1,7 @@
 mod access;
 mod account;
+mod api;
+mod api_keys;
 mod apps;
 mod auth;
 mod backups;
@@ -37,6 +39,7 @@ mod two_factor;
 mod ui;
 mod util;
 mod volumes;
+mod webhook;
 
 use std::net::SocketAddr;
 
@@ -57,6 +60,7 @@ pub struct App {
     pub logins: auth::LoginLimiter,
     pub two_factor: two_factor::Pending,
     pub busy: swarm::Busy,
+    pub waiting: webhook::Waiting,
 }
 
 #[tokio::main]
@@ -86,6 +90,7 @@ async fn main() -> Result<()> {
         logins: Default::default(),
         two_factor: Default::default(),
         busy: Default::default(),
+        waiting: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
     tokio::spawn(runs::scheduler(app.clone()));
@@ -162,6 +167,12 @@ fn router(app: App) -> Router {
         .route("/account/two-factor/confirm", post(two_factor::confirm))
         .route("/account/two-factor/codes", post(two_factor::new_codes))
         .route("/account/two-factor/disable", post(two_factor::disable))
+        .route(
+            "/account/api-keys",
+            get(api_keys::list).post(api_keys::create),
+        )
+        .route("/account/api-keys/delete", post(api_keys::delete))
+        .route("/api/{operation}", get(api::read).post(api::write))
         .route("/organizations", get(orgs::list).post(orgs::create))
         .route("/organizations/switch", post(orgs::switch))
         .route("/organizations/{id}/rename", post(orgs::rename))
@@ -263,6 +274,24 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/mounts", post(apps::add_mount))
         .route("/applications/{id}/mounts/delete", post(apps::delete_mount))
         .route("/applications/{id}/deploy", post(apps::deploy))
+        .route("/applications/{id}/auto", post(webhook::save_application))
+        .route(
+            "/applications/{id}/auto/new-address",
+            post(webhook::renew_application),
+        )
+        .route("/compose/{id}/auto", post(webhook::save_compose))
+        .route(
+            "/compose/{id}/auto/new-address",
+            post(webhook::renew_compose),
+        )
+        .route(
+            "/api/deploy/{token}",
+            post(webhook::application).layer(DefaultBodyLimit::max(webhook::BODY_LIMIT)),
+        )
+        .route(
+            "/api/deploy/compose/{token}",
+            post(webhook::compose_service).layer(DefaultBodyLimit::max(webhook::BODY_LIMIT)),
+        )
         .route("/applications/{id}/rollback", post(apps::rollback))
         .route("/applications/{id}/start", post(apps::start_service))
         .route("/applications/{id}/stop", post(apps::stop_service))

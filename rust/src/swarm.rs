@@ -115,6 +115,26 @@ pub async fn load(app: &App, actor: &Actor, table: &'static str, id: &str) -> Ap
     })
 }
 
+/// Changes columns of a service. The table and the column names must be constants; the values go in
+/// as one JSON parameter.
+pub async fn update(app: &App, table: &'static str, id: &str, columns: &Value) -> AppResult<()> {
+    let object = columns.as_object().expect("callers pass an object");
+    if object.is_empty() {
+        return Ok(());
+    }
+    let list: Vec<String> = object.keys().map(|c| format!("\"{c}\"")).collect();
+    let list = list.join(", ");
+    sqlx::query(AssertSqlSafe(format!(
+        r#"update "{table}" set ({list}) = (select {list} from jsonb_populate_record(null::"{table}", $1))
+           where "{table}Id" = $2"#
+    )))
+    .bind(columns)
+    .bind(id)
+    .execute(&app.pool)
+    .await?;
+    Ok(())
+}
+
 impl Service {
     pub fn text(&self, column: &str) -> &str {
         self.row[column].as_str().unwrap_or("")
@@ -572,6 +592,10 @@ impl Drop for Lock {
     fn drop(&mut self) {
         self.busy.lock().unwrap().remove(&self.id);
     }
+}
+
+pub fn is_busy(app: &App, id: &str) -> bool {
+    app.busy.lock().unwrap().contains(id)
 }
 
 pub fn lock(app: &App, id: &str) -> AppResult<Lock> {

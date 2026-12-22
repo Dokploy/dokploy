@@ -35,20 +35,30 @@ impl From<sqlx::Error> for AppError {
     }
 }
 
+impl AppError {
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::LoginRequired => StatusCode::UNAUTHORIZED,
+            Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::NotFound => StatusCode::NOT_FOUND,
+            Self::BadRequest(_) => StatusCode::BAD_REQUEST,
+            Self::Remote(_) => StatusCode::BAD_GATEWAY,
+            Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+}
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, message) = match self {
+        let status = self.status();
+        let message = match self {
             Self::LoginRequired => return Redirect::to("/login").into_response(),
-            Self::Forbidden(m) => (StatusCode::FORBIDDEN, m.to_string()),
-            Self::NotFound => (StatusCode::NOT_FOUND, "Not found.".into()),
-            Self::BadRequest(m) => (StatusCode::BAD_REQUEST, m),
-            Self::Remote(m) => (StatusCode::BAD_GATEWAY, m),
+            Self::Forbidden(m) => m.to_string(),
+            Self::NotFound => "Not found.".into(),
+            Self::BadRequest(m) | Self::Remote(m) => m,
             Self::Internal(e) => {
                 tracing::error!("{e:#}");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Something went wrong. The details are in the server log.".into(),
-                )
+                "Something went wrong. The details are in the server log.".into()
             }
         };
         (status, ui::error_page(status, &message)).into_response()

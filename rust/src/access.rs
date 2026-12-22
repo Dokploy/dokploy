@@ -14,7 +14,7 @@ use crate::App;
 use crate::auth::User;
 use crate::error::{AppError, AppResult};
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Limits {
     pub projects: Vec<String>,
     pub environments: Vec<String>,
@@ -131,6 +131,7 @@ pub async fn limits(
 }
 
 /// A signed-in person who may open the requested page.
+#[derive(Clone)]
 pub struct Actor {
     pub user: User,
     pub limits: Option<Limits>,
@@ -257,6 +258,19 @@ struct ContainerQuery {
     container: String,
 }
 
+impl Actor {
+    /// For API operations, which name the page that does the same.
+    pub fn check(&self, reads: bool, route: &str, id: &str) -> AppResult<()> {
+        match &self.limits {
+            Some(l) if !permits(l, reads, route, id, false) => Err(AppError::Forbidden(NO_ACCESS)),
+            _ => Ok(()),
+        }
+    }
+}
+
+const NO_ACCESS: &str =
+    "You do not have access to this. An owner or admin of the organization can give it to you.";
+
 impl FromRequestParts<App> for Actor {
     type Rejection = AppError;
 
@@ -275,9 +289,7 @@ impl FromRequestParts<App> for Actor {
                 .is_ok_and(|q| !q.container.is_empty());
             let reads = parts.method == Method::GET || parts.method == Method::HEAD;
             if !permits(l, reads, route, &id, in_container) {
-                return Err(AppError::Forbidden(
-                    "You do not have access to this. An owner or admin of the organization can give it to you.",
-                ));
+                return Err(AppError::Forbidden(NO_ACCESS));
             }
         }
         Ok(Actor { user, limits })

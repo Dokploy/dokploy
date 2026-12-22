@@ -61,7 +61,7 @@ pub struct Session {
     pub token: String,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct User {
     pub id: String,
     pub email: String,
@@ -115,15 +115,23 @@ impl FromRequestParts<App> for User {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> AppResult<Self> {
         let session = Session::from_request_parts(parts, app).await?;
+        User::load(app, session, None).await
+    }
+}
+
+impl User {
+    /// Loads the active organization, or the one in `only` for an API key, which is bound to it.
+    pub async fn load(app: &App, session: Session, only: Option<&str>) -> AppResult<Self> {
         let memberships = sqlx::query(
             r#"select o.id, o.name, m.role from member m
                join organization o on o.id = m.organization_id
-               where m.user_id = $1
+               where m.user_id = $1 and ($3::text is null or o.id = $3)
                order by o.id = (select active_organization_id from session where token = $2) desc nulls last,
                  m.is_default desc, m.created_at desc"#,
         )
         .bind(&session.id)
         .bind(&session.token)
+        .bind(only)
         .fetch_all(&app.pool)
         .await?;
         let current = memberships.first().ok_or(AppError::Forbidden(
@@ -158,10 +166,12 @@ pub fn same_origin(headers: &HeaderMap) -> bool {
     origin.is_some() && origin == text(header::HOST)
 }
 
-/// Rejects cross-site form posts and adds security headers.
+/// Rejects cross-site form posts and adds security headers. Addresses under `/api/` never look at
+/// cookies, so another site cannot use them in the name of someone who is signed in.
 pub async fn guard(request: Request, next: Next) -> Response {
     if request.method() != Method::GET
         && request.method() != Method::HEAD
+        && !request.uri().path().starts_with("/api/")
         && !same_origin(request.headers())
     {
         return (StatusCode::FORBIDDEN, "Cross-site request rejected").into_response();

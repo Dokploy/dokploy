@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
-use crate::access::{ASK, Actor, Created};
+use crate::access::{self, ASK, Actor, Created};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
@@ -210,6 +210,11 @@ pub struct CreateInput {
     image: String,
     db_name: String,
     user: String,
+    /// Only the API sets these. Empty ones are generated.
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    root_password: String,
 }
 
 pub async fn create(
@@ -217,6 +222,11 @@ pub async fn create(
     actor: Actor,
     Form(input): Form<CreateInput>,
 ) -> AppResult<Redirect> {
+    Ok(Redirect::to(&insert(&app, &actor, input).await?.1))
+}
+
+/// Creates a database and starts it. Returns its ID and the page of the job.
+pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(String, String)> {
     let kind = Kind::parse(&input.kind)?;
     let name = clean_name(&input.name)?;
     let image = match input.image.trim() {
@@ -232,14 +242,14 @@ pub async fn create(
     if matches!(kind, Kind::Mysql | Kind::Mariadb) && input.user == "root" {
         return bad("Choose a user other than root. The root account is always created too.");
     }
-    if !environments(&app, &actor)
+    if !environments(app, actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.environment)
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(&app, &actor)
+    if !servers::options(app, actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.server)
@@ -250,19 +260,33 @@ pub async fn create(
     let (id, service) = (random(21), app_name(name));
     let table = kind.slug();
 
+    let secret = |given: &str| match given {
+        "" => Ok(random(32)),
+        // Anything else would need escaping in the connection address.
+        g if (8..=128).contains(&g.len())
+            && g.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c)) =>
+        {
+            Ok(g.to_string())
+        }
+        _ => {
+            bad("Use 8 to 128 letters, digits, dashes, dots, underscores or tildes for a password.")
+        }
+    };
+    let password = secret(&input.password)?;
     let mut columns: Vec<(&str, String)> = vec![];
     match kind {
-        Kind::Redis => columns.push(("password", random(32))),
+        Kind::Redis => columns.push(("password", password)),
         Kind::Mongo => {
             columns.push(("databaseUser", input.user.clone()));
-            columns.push(("databasePassword", random(32)));
+            columns.push(("databasePassword", password));
         }
         _ => {
             columns.push(("databaseName", input.db_name.clone()));
             columns.push(("databaseUser", input.user.clone()));
-            columns.push(("databasePassword", random(32)));
+            columns.push(("databasePassword", password));
             if kind != Kind::Postgres {
-                columns.push(("rootPassword", random(32)));
+                columns.push(("rootPassword", secret(&input.root_password)?));
             }
         }
     }
@@ -298,10 +322,16 @@ pub async fn create(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    actor.created(&app, Created::Service, &id).await?;
+    actor.created(app, Created::Service, &id).await?;
 
-    let (kind, db) = load(&app, &actor, table, &id).await?;
-    Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
+    let created = access::limits(app, &actor.id, &actor.org_id, &actor.role).await?;
+    let actor = Actor {
+        user: actor.user.clone(),
+        limits: created,
+    };
+    let (kind, db) = load(app, &actor, table, &id).await?;
+    let url = start_deploy(app, &actor, kind, db).await?;
+    Ok((id, url))
 }
 
 fn variables(kind: Kind, db: &Service) -> AppResult<Vec<(String, String)>> {

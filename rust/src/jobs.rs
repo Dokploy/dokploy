@@ -167,10 +167,10 @@ pub async fn mark_interrupted(app: &App) -> anyhow::Result<()> {
     Ok(())
 }
 
-struct Snapshot {
-    title: String,
-    status: String,
-    output: String,
+pub struct Snapshot {
+    pub title: String,
+    pub status: String,
+    pub output: String,
 }
 
 /// A member sees what they started themselves and the runs of services they may use.
@@ -184,7 +184,7 @@ const VISIBLE: &str = r#"($2::text[] is null or j.user_email = $3 or exists (
       v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId",
       s."applicationId", s."composeId") = any($2)))"#;
 
-async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Snapshot> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Snapshot> {
     if !actor.is_admin() {
         let visible: bool = sqlx::query_scalar(AssertSqlSafe(format!(
             "select {VISIBLE} from dokploy_rs.job j where j.id = $1"

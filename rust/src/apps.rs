@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::{Path, State};
+use axum::http::HeaderMap;
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
@@ -17,7 +18,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
-use crate::{App, crypto, databases, jobs, servers, ui};
+use crate::{App, crypto, databases, jobs, servers, ui, webhook};
 
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
@@ -126,7 +127,7 @@ pub async fn create(
     Ok(Redirect::to(&format!("/applications/{id}")))
 }
 
-async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Service> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Service> {
     swarm::load(app, actor, "application", id).await
 }
 
@@ -139,7 +140,12 @@ pub fn code(name: &'static str, value: &str, text: &str) -> Html {
     html! { label { (text) textarea name=(name) spellcheck="false" autocomplete="off" { "\n" (value) } } }
 }
 
-pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn show(
+    State(app): State<App>,
+    actor: Actor,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> AppResult<Html> {
     let s = load(&app, &actor, &id).await?;
     let base = format!("/applications/{id}");
     let status = s.text("applicationStatus");
@@ -248,6 +254,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 }
             }
 
+            (webhook::section(&s, "application", &headers))
+
             h2 { "Environment variables" }
             form method="post" action=(format!("{base}/env")) {
                 (code("env", &s.env, "One NAME=value per line. Use ${{project.NAME}} or ${{environment.NAME}} for shared variables."))
@@ -328,18 +336,7 @@ async fn save(
     columns: serde_json::Value,
 ) -> AppResult<Redirect> {
     load(app, actor, id).await?;
-    let object = columns.as_object().expect("callers pass an object");
-    let list: Vec<String> = object.keys().map(|c| format!("\"{c}\"")).collect();
-    let list = list.join(", ");
-    // The column names are constants from this file; the values go in as one JSON parameter.
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        r#"update application set ({list}) = (select {list} from jsonb_populate_record(null::application, $1))
-           where "applicationId" = $2"#
-    )))
-    .bind(&columns)
-    .bind(id)
-    .execute(&app.pool)
-    .await?;
+    swarm::update(app, "application", id, &columns).await?;
     Ok(back(id))
 }
 
@@ -719,7 +716,7 @@ struct Plan {
     from_git: bool,
 }
 
-async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
+async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
     let s = plan.service;
     let spec = build_spec(&s, &plan.image)?;
     let script = format!("{}\n{}", plan.script, s.write_files()?);
@@ -728,7 +725,7 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
     let pool = app.pool.clone();
     let (notifier, org) = (app.clone(), actor.org_id.clone());
     let title = format!("Deploy {}", s.name());
-    let url = jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
+    jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         sqlx::query(
             r#"insert into deployment ("deploymentId", title, "logPath", "applicationId", "serverId", "createdAt", "startedAt")
@@ -772,8 +769,7 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
         }
         Ok(())
     })
-    .await?;
-    Ok(Redirect::to(&url))
+    .await
 }
 
 pub async fn describe_commit(
@@ -845,8 +841,17 @@ pub async fn deploy(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &actor, &id).await?;
-    check_supported(&app, &s).await?;
+    Ok(Redirect::to(&start_deploy(&app, &actor, &id, None).await?))
+}
+
+pub async fn start_deploy(
+    app: &App,
+    actor: &Actor,
+    id: &str,
+    title: Option<&str>,
+) -> AppResult<String> {
+    let s = load(app, actor, id).await?;
+    check_supported(app, &s).await?;
     let deployment = random(21);
     let plan = if s.text("sourceType") == "docker" {
         let (username, password) = (s.text("username"), s.text("password"));
@@ -858,7 +863,7 @@ pub async fn deploy(
         Plan {
             script: build::pull_script(&s)?,
             image: s.text("dockerImage").into(),
-            title: s.text("dockerImage").into(),
+            title: title.unwrap_or(s.text("dockerImage")).into(),
             from_git: false,
             deployment,
             auth,
@@ -867,7 +872,7 @@ pub async fn deploy(
     } else {
         let key = match s.text("customGitSSHKeyId") {
             "" => None,
-            key => Some(git_key(&app.pool, &actor, key).await?),
+            key => Some(git_key(&app.pool, actor, key).await?),
         };
         let image = image_tag(s.app_name()?, &deployment);
         let script = Build {
@@ -881,14 +886,14 @@ pub async fn deploy(
         Plan {
             script,
             image,
-            title: "Manual deployment".into(),
+            title: title.unwrap_or("Manual deployment").into(),
             from_git: true,
             deployment,
             auth: None,
             service: s,
         }
     };
-    start(&app, &actor, plan).await
+    start(app, actor, plan).await
 }
 
 #[derive(Deserialize)]
@@ -921,7 +926,7 @@ docker tag {old} {}",
         old = quote(&old)
     );
     let title = format!("Back to: {}", title.trim_start_matches("Back to: "));
-    start(
+    let url = start(
         &app,
         &actor,
         Plan {
@@ -934,7 +939,8 @@ docker tag {old} {}",
             from_git: false,
         },
     )
-    .await
+    .await?;
+    Ok(Redirect::to(&url))
 }
 
 async fn scale(app: App, actor: Actor, id: String, on: bool) -> AppResult<Redirect> {
