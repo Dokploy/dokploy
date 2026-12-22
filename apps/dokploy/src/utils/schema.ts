@@ -1,15 +1,6 @@
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 
-if (typeof window === "undefined") {
-	void (async () => {
-		const undici = await import("undici");
-		globalThis.File = undici.File as any;
-		// @ts-expect-error
-		globalThis.FileList = undici.FileList as any;
-	})();
-}
-
 export const APP_NAME_REGEX = /^[a-z](?!.*--)([a-z0-9-]*[a-z0-9])?$/;
 export const APP_NAME_MESSAGE =
 	"App name supports lowercase letters, numbers, '-' and must start with a letter, end with a letter or number, and cannot contain consecutive '-'";

@@ -22,12 +22,6 @@ vi.mock("@dokploy/server/constants", async (importOriginal) => {
 	};
 });
 
-if (typeof window === "undefined") {
-	const undici = require("undici");
-	globalThis.File = undici.File as any;
-	globalThis.FileList = undici.FileList as any;
-}
-
 const baseApp: ApplicationNested = {
 	railpackVersion: "0.15.4",
 	applicationId: "",

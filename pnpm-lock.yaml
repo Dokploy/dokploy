@@ -52,6 +52,7 @@ overrides:
   cross-spawn@>=7.0.0 <7.1.0: '>=7.1.0 <8.0.0'
   ws@>=8.0.0 <8.23.0: '>=8.23.0 <9.0.0'
   mongodb: '>=7.8.0 <8.0.0'
+  nan: '>=2.30.0 <3.0.0'
   semver@>=6.0.0 <6.3.2: '>=6.3.2 <7.0.0'
   semver@>=7.0.0 <7.8.6: '>=7.8.6 <8.0.0'
 
@@ -305,8 +306,8 @@ importers:
         specifier: 5.0.1
         version: 5.0.1
       undici:
-        specifier: '>=6.29.1 <7.0.0'
-        version: 6.29.1
+        specifier: ^8.14.1
+        version: 8.14.1
       ws:
         specifier: 8.23.1
         version: 8.23.1
@@ -832,8 +833,8 @@ importers:
         specifier: 5.0.1
         version: 5.0.1
       undici:
-        specifier: '>=6.29.1 <7.0.0'
-        version: 6.29.1
+        specifier: ^8.14.1
+        version: 8.14.1
       ws:
         specifier: 8.23.1
         version: 8.23.1
@@ -7253,8 +7254,8 @@ packages:
   mz@2.7.0:
     resolution: {integrity: sha512-z81GNO7nnYMEhrGh9LeymoE4+Yr0Wn5McHIZMK5cfQCl+NDX08sCZgUc9/6MHni9IWuFLm1Z3HTCXu2z9fN62Q==}
 
-  nan@2.25.0:
-    resolution: {integrity: sha512-0M90Ag7Xn5KMLLZ7zliPWP3rT90P6PN+IzVFS0VqmnPktBk3700xUVv8Ikm9EUaUE5SDWdp/BIxdENzVznpm1g==}
+  nan@2.30.0:
+    resolution: {integrity: sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==}
 
   nanoid@3.3.18:
     resolution: {integrity: sha512-DTg4MJbGMWkfi6VZFdNt2/caMbQy4Ou+Op/hJQvGEWcnVfoA1QA+xzRKAzw9jD6+GVOOeYr/mIcuDSdug6F6+w==}
@@ -8739,6 +8740,10 @@ packages:
   undici@7.30.1:
     resolution: {integrity: sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==}
     engines: {node: '>=20.18.1'}
+
+  undici@8.14.1:
+    resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
+    engines: {node: '>=22.19.0'}
 
   unicorn-magic@0.3.0:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
@@ -14581,7 +14586,7 @@ snapshots:
   cpu-features@0.0.10:
     dependencies:
       buildcheck: 0.0.7
-      nan: 2.25.0
+      nan: 2.30.0
     optional: true
 
   crelt@1.0.7: {}
@@ -16243,7 +16248,7 @@ snapshots:
       object-assign: 4.1.1
       thenify-all: 1.6.0
 
-  nan@2.25.0:
+  nan@2.30.0:
     optional: true
 
   nanoid@3.3.18: {}
@@ -17491,7 +17496,7 @@ snapshots:
       bcrypt-pbkdf: 1.0.2
     optionalDependencies:
       cpu-features: 0.0.10
-      nan: 2.25.0
+      nan: 2.30.0
 
   stackback@0.0.2: {}
 
@@ -17983,6 +17988,8 @@ snapshots:
   undici@6.29.1: {}
 
   undici@7.30.1: {}
+
+  undici@8.14.1: {}
 
   unicorn-magic@0.3.0: {}
 
