@@ -28,6 +28,7 @@ mod notify;
 mod orgs;
 mod packages;
 mod patches;
+mod previews;
 mod projects;
 mod registries;
 mod runs;
@@ -392,6 +393,18 @@ fn router(app: App) -> Router {
         .route("/registries/{id}", post(registries::update))
         .route("/registries/{id}/delete", post(registries::delete))
         .route("/registries/{id}/login", post(registries::login))
+        .route(
+            "/applications/{id}/previews",
+            get(previews::show).post(previews::save),
+        )
+        .route(
+            "/applications/{id}/previews/{preview}/deploy",
+            post(previews::deploy),
+        )
+        .route(
+            "/applications/{id}/previews/{preview}/delete",
+            post(previews::delete),
+        )
         .route("/applications/{id}/images", post(apps::save_images))
         .route(
             "/applications/{id}/patches",
@@ -423,6 +436,7 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/web/install", post(traefik::install))
         .route("/servers/{id}/web/restart", post(traefik::restart))
         .route("/servers/{id}/web/logs", get(traefik::logs))
+        .route("/panel-address", post(traefik::set_panel_address))
         .route("/panel-domain", post(traefik::set_panel_domain))
         .route("/compose", get(compose::list).post(compose::create))
         .route("/compose/{id}", get(compose::show))

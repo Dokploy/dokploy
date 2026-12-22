@@ -671,7 +671,19 @@ pub async fn source(app: &App, actor: &Actor, s: &Service) -> AppResult<Source> 
             access,
         });
     }
-    let Some(kind) = kind(chosen) else {
+    let (account, kind) = service_account(app, s).await?;
+    let client = Client::new(app, &account).await?;
+    Ok(Source {
+        url: format!("{}/{}.git", account.base(), service_path(s, kind)?),
+        branch: s.text(kind.branch).into(),
+        folder: s.text(kind.folder).into(),
+        submodules,
+        access: client.access(),
+    })
+}
+
+async fn service_account(app: &App, s: &Service) -> AppResult<(Account, &'static Kind)> {
+    let Some(kind) = kind(s.text("sourceType")) else {
         return bad("This source type is not supported by this version yet.");
     };
     let row = sqlx::query(AssertSqlSafe(format!(
@@ -687,14 +699,72 @@ pub async fn source(app: &App, actor: &Actor, s: &Service) -> AppResult<Source> 
             kind.name
         ));
     };
-    let client = Client::new(app, &account).await?;
-    Ok(Source {
-        url: format!("{}/{}.git", account.base(), service_path(s, kind)?),
-        branch: s.text(kind.branch).into(),
-        folder: s.text(kind.folder).into(),
-        submodules,
-        access: client.access(),
-    })
+    Ok((account, kind))
+}
+
+/// The pull requests of a service's repository at GitHub.
+pub struct PullRequests {
+    account: Account,
+    token: String,
+    path: String,
+}
+
+impl PullRequests {
+    pub async fn of(app: &App, s: &Service) -> AppResult<Self> {
+        let (account, kind) = service_account(app, s).await?;
+        if kind.id != "github" {
+            return bad("Previews need a repository at GitHub as the source.");
+        }
+        Ok(Self {
+            token: token(app, &account).await?,
+            path: format!("/repos/{}", service_path(s, kind)?),
+            account,
+        })
+    }
+
+    fn client(&self) -> Client<'_> {
+        Client {
+            account: &self.account,
+            token: self.token.clone(),
+        }
+    }
+
+    pub async fn may_write(&self, login: &str) -> AppResult<bool> {
+        let url = format!(
+            "{}{}/collaborators/{}/permission",
+            self.account.api()?,
+            self.path,
+            encode(login)
+        );
+        let answer = self.client().get(&url).await?;
+        Ok(matches!(
+            answer["permission"].as_str(),
+            Some("write" | "maintain" | "admin")
+        ))
+    }
+
+    pub async fn comments(&self, number: &str) -> AppResult<Vec<Value>> {
+        let path = format!("{}/issues/{number}/comments", self.path);
+        self.client().all(&path, "").await
+    }
+
+    /// Changes the comment `id`, or writes a new one if there is none. Returns its ID.
+    pub async fn comment(&self, number: &str, id: &str, text: &str) -> AppResult<String> {
+        let api = format!("{}{}/issues", self.account.api()?, self.path);
+        let write = async |method, url: String| {
+            let request = github_request(method, &url).json(&json!({"body": text}));
+            send(sign(&self.account, request, &self.token), "GitHub").await
+        };
+        if !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()) {
+            match write(Method::PATCH, format!("{api}/comments/{id}")).await {
+                Ok(_) => return Ok(id.into()),
+                Err(AppError::Remote(reason)) if reason.contains("(404") => {}
+                Err(e) => return Err(e),
+            }
+        }
+        let answer = write(Method::POST, format!("{api}/{number}/comments")).await?;
+        Ok(answer["id"].to_string())
+    }
 }
 
 fn service_path(s: &Service, kind: &Kind) -> AppResult<String> {

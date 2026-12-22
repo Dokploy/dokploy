@@ -16,10 +16,13 @@ use crate::exec::Target;
 use crate::jobs::Job;
 use crate::notify::{self, Event};
 use crate::orgs::clean_name;
+use crate::previews::Preview;
 use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
-use crate::{App, copies, crypto, databases, git, jobs, patches, servers, ui, uploads, webhook};
+use crate::{
+    App, copies, crypto, databases, git, jobs, patches, previews, servers, ui, uploads, webhook,
+};
 
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
@@ -264,6 +267,7 @@ pub async fn show(
             }
 
             (patches::link(&s, &base))
+            (previews::link(&s, &base))
             (place_of_images)
             (webhook::section(&s, "application", &headers))
 
@@ -814,6 +818,15 @@ fn build_spec(s: &Service, image: &str) -> AppResult<serde_json::Value> {
     )
 }
 
+async fn set_preview_status(pool: &PgPool, id: &str, status: &str) -> AppResult<()> {
+    sqlx::query(r#"update preview_deployments set "previewStatus" = $1::"applicationStatus" where "previewDeploymentId" = $2"#)
+        .bind(status)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 async fn set_status(pool: &PgPool, id: &str, status: &str) -> AppResult<()> {
     sqlx::query(r#"update application set "applicationStatus" = $1::"applicationStatus" where "applicationId" = $2"#)
         .bind(status)
@@ -837,6 +850,7 @@ struct Plan {
     auth: Option<RegistryAuth>,
     built: bool,
     from_git: bool,
+    preview: Option<Preview>,
 }
 
 async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
@@ -844,27 +858,36 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
     let spec = build_spec(&s, &plan.image)?;
     let files = s.write_files()?;
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
-    let lock = swarm::lock(app, &s.id)?;
+    let owner = plan.preview.as_ref().map_or(&s.id, |p| &p.id).clone();
+    let lock = swarm::lock(app, &owner)?;
     let pool = app.pool.clone();
-    let (notifier, org) = (app.clone(), actor.org_id.clone());
+    let (app_, actor_) = (app.clone(), actor.clone());
     let title = format!("Deploy {}", s.name());
     jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         sqlx::query(
-            r#"insert into deployment ("deploymentId", title, "logPath", "applicationId", "serverId", "createdAt", "startedAt", "buildServerId")
-               values ($1, $2, $3, $4, $5, $6, $6, $7)"#,
+            r#"insert into deployment ("deploymentId", title, "logPath", "applicationId", "serverId", "createdAt", "startedAt", "buildServerId", "previewDeploymentId", "isPreviewDeployment")
+               values ($1, $2, $3, $4, $5, $6, $6, $7, $8, $8 is not null)"#,
         )
         .bind(&plan.deployment)
         .bind(&plan.title)
         .bind(format!("job:{}", job.id))
-        .bind(&s.id)
+        .bind(plan.preview.is_none().then_some(&s.id))
         .bind(s.row["serverId"].as_str())
         .bind(now_iso())
         .bind(plan.builder.is_some().then(|| s.text("buildServerId")))
+        .bind(plan.preview.as_ref().map(|p| &p.id))
         .execute(&pool)
         .await?;
-        set_status(&pool, &s.id, "running").await?;
+        let set_status = async |status| match &plan.preview {
+            Some(p) => set_preview_status(&pool, &p.id, status).await,
+            None => set_status(&pool, &s.id, status).await,
+        };
+        set_status("running").await?;
         let result = async {
+            if let Some(p) = &plan.preview {
+                previews::begin(&app_, &actor_, &s, p, &job).await?;
+            }
             let mut script = plan.script;
             if let Some((builder, fetch)) = &plan.builder {
                 builder.root_secret_job(&script, &job).await?;
@@ -886,19 +909,24 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
             .bind(&plan.deployment)
             .execute(&pool)
             .await?;
-        set_status(&pool, &s.id, status).await?;
+        set_status(status).await?;
+        if let Some(p) = &plan.preview {
+            previews::finish(&app_, &s, p, result.is_ok(), &job).await;
+        }
         let (event, title) = match &result {
             Ok(()) => (Event::Deploy, format!("Deployed {}", s.name())),
             Err(_) => (Event::BuildError, format!("Deployment of {} failed", s.name())),
         };
         let failure = result.as_ref().err().map(|e| format!("{}\n{}", job.tail(), jobs::reason(e)).trim().to_string());
-        notify::finished(&notifier, &org, event, &s.id, title, format!("/jobs/{}", job.id), failure).await;
+        if plan.preview.is_none() {
+            notify::finished(&app_, &actor_.org_id, event, &s.id, title, format!("/jobs/{}", job.id), failure).await;
+        }
         result?;
         job.line("The application is running.");
         if plan.built {
             let builder = plan.builder.as_ref().map(|(builder, _)| builder);
             for server in [&target].into_iter().chain(builder) {
-                remove_old_images(&pool, server, &s, &plan.repositories, &job).await?;
+                remove_old_images(&pool, server, &owner, &plan.repositories, &job).await?;
             }
         }
         Ok(())
@@ -951,14 +979,15 @@ fn repositories(s: &Service, registries: &Registries) -> AppResult<Vec<String>> 
 async fn remove_old_images(
     pool: &PgPool,
     target: &Target,
-    s: &Service,
+    owner: &str,
     repositories: &[String],
     job: &Job,
 ) -> AppResult<()> {
     let kept: Vec<String> = sqlx::query_scalar(
-        r#"select "deploymentId" from deployment where "applicationId" = $1 and status = 'done' order by "createdAt" desc limit $2"#,
+        r#"select "deploymentId" from deployment where ("applicationId" = $1 or "previewDeploymentId" = $1) and status = 'done'
+           order by "createdAt" desc limit $2"#,
     )
-    .bind(&s.id)
+    .bind(owner)
     .bind(KEPT_IMAGES)
     .fetch_all(pool)
     .await?;
@@ -988,7 +1017,6 @@ pub async fn start_deploy(
     title: Option<&str>,
 ) -> AppResult<String> {
     let s = load(app, actor, id).await?;
-    let deployment = random(21);
     let plan = if s.text("sourceType") == "docker" {
         let (username, password) = (s.text("username"), s.text("password"));
         let auth = (!username.is_empty() && !password.is_empty()).then(|| RegistryAuth {
@@ -1004,55 +1032,85 @@ pub async fn start_deploy(
             from_git: false,
             builder: None,
             repositories: Vec::new(),
-            deployment,
+            deployment: random(21),
             auth,
+            preview: None,
             service: s,
         }
     } else {
-        let source = match s.text("sourceType") {
-            "drop" => None,
-            _ => Some(git::source(app, actor, &s).await?),
-        };
-        let registries = Registries::load(app, actor, &s).await?;
-        let image = image_tag(s.app_name()?, &deployment);
-        let builder = match build_server(&s) {
-            server if server == s.server_id() => None,
-            server => {
-                let Some(registry) = &registries.main else {
-                    return bad(
-                        "This application is built on another server. Choose the registry that passes the image on.",
-                    );
-                };
-                let (_, target) = servers::open(app, actor, server).await?;
-                Some((target, registry.pull(&image)))
-            }
-        };
-        let build = Build {
-            app: &s,
-            image: &image,
-            source: source.as_ref(),
-            folder: source
-                .as_ref()
-                .map_or(s.text("dropBuildPath"), |s| &s.folder),
-            build_args: swarm::decrypt(s.row["buildArgs"].as_str())?,
-            build_secrets: swarm::decrypt(s.row["buildSecrets"].as_str())?,
-            patches: patches::apply_script(app, "application", &s).await?,
-        };
-        let script = format!("{}\n{}", build.script()?, registries.push(&image));
-        Plan {
-            script,
-            image: registries.name(&image),
-            repositories: repositories(&s, &registries)?,
-            builder,
-            title: title.unwrap_or("Manual deployment").into(),
-            built: true,
-            from_git: source.is_some(),
-            deployment,
-            auth: registries.main.map(|r| r.auth),
-            service: s,
-        }
+        built(app, actor, s, title.unwrap_or("Manual deployment"), None).await?
     };
     start(app, actor, plan).await
+}
+
+/// Deploys `s`, which is the application as the preview needs it.
+pub async fn start_preview(
+    app: &App,
+    actor: &Actor,
+    s: Service,
+    preview: Preview,
+    title: &str,
+) -> AppResult<String> {
+    let plan = built(app, actor, s, title, Some(preview)).await?;
+    start(app, actor, plan).await
+}
+
+async fn built(
+    app: &App,
+    actor: &Actor,
+    s: Service,
+    title: &str,
+    preview: Option<Preview>,
+) -> AppResult<Plan> {
+    let deployment = random(21);
+    let source = match s.text("sourceType") {
+        "drop" => None,
+        _ => Some(git::source(app, actor, &s).await?),
+    };
+    let registries = Registries::load(app, actor, &s).await?;
+    let image = image_tag(s.app_name()?, &deployment);
+    let builder = match build_server(&s) {
+        server if server == s.server_id() => None,
+        server => {
+            let Some(registry) = &registries.main else {
+                return bad(
+                    "This application is built on another server. Choose the registry that passes the image on.",
+                );
+            };
+            let (_, target) = servers::open(app, actor, server).await?;
+            Some((target, registry.pull(&image)))
+        }
+    };
+    let build = Build {
+        app: &s,
+        image: &image,
+        source: source.as_ref(),
+        folder: source
+            .as_ref()
+            .map_or(s.text("dropBuildPath"), |s| &s.folder),
+        build_args: swarm::decrypt(s.row["buildArgs"].as_str())?,
+        build_secrets: swarm::decrypt(s.row["buildSecrets"].as_str())?,
+        patches: if preview.is_some() {
+            // They were written for the branch of the application and need not fit other code.
+            String::new()
+        } else {
+            patches::apply_script(app, "application", &s).await?
+        },
+    };
+    let script = format!("{}\n{}", build.script()?, registries.push(&image));
+    Ok(Plan {
+        script,
+        image: registries.name(&image),
+        repositories: repositories(&s, &registries)?,
+        builder,
+        title: title.into(),
+        built: true,
+        from_git: source.is_some(),
+        deployment,
+        auth: registries.main.map(|r| r.auth),
+        service: s,
+        preview,
+    })
 }
 
 #[derive(Deserialize)]
@@ -1116,6 +1174,7 @@ docker tag {old} {}
             auth: registries.main.map(|r| r.auth),
             built: false,
             from_git: false,
+            preview: None,
         },
     )
     .await?;
@@ -1187,6 +1246,55 @@ pub struct DeleteInput {
     volumes: Option<String>,
 }
 
+/// Takes the service `name` and everything that was made for it off the servers.
+pub struct Removal {
+    target: Target,
+    script: String,
+    builder: Option<Target>,
+    clean: String,
+}
+
+impl Removal {
+    /// `more` are shell lines that run when the service has stopped.
+    pub async fn new(
+        app: &App,
+        actor: &Actor,
+        s: &Service,
+        name: &str,
+        more: &str,
+    ) -> AppResult<Self> {
+        let (_, target) = servers::open(app, actor, s.server_id()).await?;
+        let builder = match build_server(s) {
+            server if server == s.server_id() => None,
+            server => Some(servers::open(app, actor, server).await?.1),
+        };
+        let clean = format!(
+            "images=$(docker images -q {} | sort -u); [ -z \"$images\" ] || docker rmi -f $images >/dev/null\nrm -rf {}\n",
+            quote(name),
+            quote(&format!("{APPS_DIR}/{name}")),
+        );
+        let script = format!(
+            "set -e\n{}{more}{clean}rm -f {}\n",
+            swarm::remove_script(name),
+            quote(&format!("/etc/dokploy/traefik/dynamic/{name}.yml"))
+        );
+        Ok(Self {
+            target,
+            script,
+            builder,
+            clean,
+        })
+    }
+
+    pub async fn run(&self, job: &Job) -> AppResult<()> {
+        self.target.root_job(&self.script, None, job).await?;
+        if let Some(builder) = &self.builder {
+            builder.root_job(&self.clean, None, job).await?;
+        }
+        Ok(())
+    }
+}
+
 pub async fn delete(
     State(app): State<App>,
     actor: Actor,
@@ -1194,33 +1302,23 @@ pub async fn delete(
     Form(i): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
     let s = load(&app, &actor, &id).await?;
-    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
-    let name = s.app_name()?;
-    let mut script = format!("set -e\n{}", swarm::remove_script(name));
-    if i.volumes.is_some() {
-        script += &swarm::remove_volumes_script(&s);
-    }
-    let clean = format!(
-        "images=$(docker images -q {} | sort -u); [ -z \"$images\" ] || docker rmi -f $images >/dev/null\nrm -rf {}\n",
-        quote(name),
-        quote(&format!("{APPS_DIR}/{name}")),
-    );
-    let builder = match build_server(&s) {
-        server if server == s.server_id() => None,
-        server => Some(servers::open(&app, &actor, server).await?.1),
+    let volumes = match i.volumes {
+        Some(_) => swarm::remove_volumes_script(&s),
+        None => String::new(),
     };
-    script += &format!(
-        "{clean}rm -f {}\n",
-        quote(&format!("/etc/dokploy/traefik/dynamic/{name}.yml"))
-    );
+    let mut removals = vec![Removal::new(&app, &actor, &s, s.app_name()?, &volumes).await?];
+    let mut locks = Vec::new();
+    for p in previews::of_application(&app.pool, &s.id).await? {
+        locks.push(swarm::lock(&app, &p.id)?);
+        removals.push(Removal::new(&app, &actor, &s, &p.app_name, "").await?);
+    }
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
     let title = format!("Delete {}", s.name());
     let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
-        let _lock = lock;
-        target.root_job(&script, None, &job).await?;
-        if let Some(builder) = builder {
-            builder.root_job(&clean, None, &job).await?;
+        let _locks = (lock, locks);
+        for removal in removals {
+            removal.run(&job).await?;
         }
         sqlx::query(r#"delete from application where "applicationId" = $1"#)
             .bind(&s.id)

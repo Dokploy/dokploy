@@ -82,7 +82,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Applications: Heroku and Railpack builds | Written; both start, but no build has been run to the end yet, because the test network blocks what they download |
 | Registries, build servers, and going back to versions kept in a registry | Done; tested with a private registry and a build server that has its own Docker. Docker Hub, GHCR and ECR are untested. Registries do not mirror applications that run a ready-made image, and nothing deletes old images from a registry |
 | Applications and Compose: patches (changed files of a repository) | Done; files can be opened after the first deployment |
-| Applications: preview deployments | Not started |
+| Applications: a preview for every pull request at GitHub | Done; tried with a local stand-in for GitHub. Previews get no volumes, server folders or published ports of the application, and labels start a preview but do not rebuild it |
 | Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |
 | Let's Encrypt certificates | Written; no certificate has been issued in a test yet |

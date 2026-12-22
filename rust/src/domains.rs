@@ -5,14 +5,15 @@ use maud::{Html, html};
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
-use sqlx::{Postgres, Transaction};
+use sqlx::{PgConnection, Postgres, Transaction};
 
 use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
+use crate::previews::Preview;
 use crate::swarm::{self, Service};
 use crate::traefik::{self, Routes};
 use crate::util::{is_docker_name, now_iso, random};
-use crate::{App, servers, ui};
+use crate::{App, previews, servers, ui};
 
 async fn rows(
     db: impl sqlx::PgExecutor<'_>,
@@ -36,8 +37,40 @@ async fn publish(
     s: &Service,
     mut tx: Transaction<'static, Postgres>,
 ) -> AppResult<()> {
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
+    let mut routes = Routes {
+        app_name: s.app_name()?.into(),
+        domains: rows(&mut *tx, "domain", &s.id).await?,
+        redirects: rows(&mut *tx, "redirect", &s.id).await?,
+        users: users(&mut tx, &s.id).await?,
+    };
+    traefik::apply(&target, &routes).await?;
+    // Previews are behind the same password.
+    for p in previews::of_application(&mut *tx, &s.id).await? {
+        routes.app_name = p.app_name;
+        routes.domains = vec![p.domain];
+        traefik::apply(&target, &routes).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+pub async fn publish_preview(app: &App, actor: &Actor, s: &Service, p: &Preview) -> AppResult<()> {
+    let mut db = app.pool.acquire().await?;
+    let routes = Routes {
+        app_name: p.app_name.clone(),
+        domains: vec![p.domain.clone()],
+        redirects: rows(&mut *db, "redirect", &s.id).await?,
+        users: users(&mut db, &s.id).await?,
+    };
+    drop(db);
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
+    traefik::apply(&target, &routes).await
+}
+
+async fn users(db: &mut PgConnection, id: &str) -> AppResult<Vec<String>> {
     let mut users = Vec::new();
-    for u in rows(&mut *tx, "security", &s.id).await? {
+    for u in rows(&mut *db, "security", id).await? {
         let password = u["password"].as_str().unwrap_or("").to_string();
         let hash = tokio::task::spawn_blocking(move || bcrypt::hash(password, 10))
             .await
@@ -45,16 +78,7 @@ async fn publish(
             .map_err(anyhow::Error::from)?;
         users.push(format!("{}:{hash}", u["username"].as_str().unwrap_or("")));
     }
-    let routes = Routes {
-        app_name: s.app_name()?.into(),
-        domains: rows(&mut *tx, "domain", &s.id).await?,
-        redirects: rows(&mut *tx, "redirect", &s.id).await?,
-        users,
-    };
-    let (_, target) = servers::open(app, actor, s.server_id()).await?;
-    traefik::apply(&target, &routes).await?;
-    tx.commit().await?;
-    Ok(())
+    Ok(users)
 }
 
 async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(Service, swarm::Lock)> {

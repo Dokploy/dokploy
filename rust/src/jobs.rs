@@ -158,7 +158,8 @@ pub async fn mark_interrupted(app: &App) -> anyhow::Result<()> {
     sqlx::raw_sql(
         r#"with stopped as (
              update deployment set status = 'error', "errorMessage" = 'Dokploy was restarted during this deployment.'
-             where status = 'running' and "logPath" like 'job:%' returning "applicationId", "composeId"),
+             where status = 'running' and "logPath" like 'job:%' returning "applicationId", "composeId", "previewDeploymentId"),
+           previews as (update preview_deployments set "previewStatus" = 'error' where "previewDeploymentId" in (select "previewDeploymentId" from stopped)),
            composes as (update compose set "composeStatus" = 'error' where "composeId" in (select "composeId" from stopped))
            update application set "applicationStatus" = 'error' where "applicationId" in (select "applicationId" from stopped)"#,
     )
@@ -179,7 +180,8 @@ const VISIBLE: &str = r#"($2::text[] is null or j.user_email = $3 or exists (
       left join backup b on b."backupId" = d."backupId"
       left join volume_backup v on v."volumeBackupId" = d."volumeBackupId"
       left join schedule s on s."scheduleId" = d."scheduleId"
-    where d."logPath" = 'job:' || j.id and coalesce(d."applicationId", d."composeId",
+      left join preview_deployments p on p."previewDeploymentId" = d."previewDeploymentId"
+    where d."logPath" = 'job:' || j.id and coalesce(d."applicationId", d."composeId", p."applicationId",
       b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId",
       v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId",
       s."applicationId", s."composeId") = any($2)))"#;

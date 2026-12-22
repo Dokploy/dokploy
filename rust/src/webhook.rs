@@ -25,10 +25,10 @@ use crate::error::{AppResult, bad};
 use crate::notify::{self, Event};
 use crate::swarm::{self, Service};
 use crate::util::random;
-use crate::{App, apps, compose, jobs, runs};
+use crate::{App, apps, compose, jobs, previews, runs};
 
 pub const BODY_LIMIT: usize = 25 * 1024 * 1024;
-const MAX_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
+pub const MAX_WAIT: Duration = Duration::from_secs(2 * 60 * 60);
 
 pub type Waiting = Arc<Mutex<HashSet<String>>>;
 
@@ -41,6 +41,7 @@ async fn start(
 ) -> AppResult<String> {
     match table {
         "application" => apps::start_deploy(app, actor, id, title).await,
+        "preview" => previews::start_deploy(app, actor, id, title).await,
         _ => compose::start_deploy(app, actor, id, title).await,
     }
 }
@@ -85,6 +86,11 @@ pub async fn deploy(
                 Err(e) => break e,
             }
         };
+        if table == "preview" {
+            // Most likely the pull request was closed in the meantime.
+            tracing::warn!("a preview could not start: {}", jobs::describe(failure));
+            return;
+        }
         let area = if table == "application" {
             "applications"
         } else {
@@ -397,6 +403,14 @@ async fn github_event(app: App, headers: HeaderMap, body: Bytes) -> AppResult<Re
             "The signature does not belong to a connected GitHub app.",
         );
     };
+    if headers
+        .get("x-github-event")
+        .is_some_and(|e| e == "pull_request")
+    {
+        let id: String = account.get(0);
+        let text = previews::event(&app, &system(account.get(2)), &id, &event).await?;
+        return refuse(StatusCode::OK, &text);
+    }
     if headers.get("x-github-event").is_none_or(|e| e != "push") {
         return refuse(StatusCode::OK, "Nothing to do for this event.");
     }

@@ -352,6 +352,14 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 }
                 p.muted { "Point the domain's DNS record to this server first. The certificate is requested when the domain is first opened." }
             }
+            @if id == "local" {
+                h2 { "Public IP address" }
+                form method="post" action="/panel-address" {
+                    label { "IP address of this server" input name="ip" value=[servers::address(&app, None).await?] placeholder="203.0.113.5" autocapitalize="off"; }
+                    button { "Save address" }
+                }
+                p.muted { "Templates and previews of pull requests build their free domains from it." }
+            }
         },
     ))
 }
@@ -495,6 +503,38 @@ pub async fn set_panel_domain(
     Ok(Redirect::to("/servers/local/web"))
 }
 
+#[derive(Deserialize)]
+pub struct AddressInput {
+    ip: String,
+}
+
+pub async fn set_panel_address(
+    State(app): State<App>,
+    actor: Actor,
+    Form(i): Form<AddressInput>,
+) -> AppResult<Redirect> {
+    servers::open(&app, &actor, "local").await?;
+    let ip = match i.ip.trim() {
+        "" => None,
+        ip => match ip.parse::<std::net::IpAddr>() {
+            Ok(ip) => Some(ip.to_string()),
+            Err(_) => return bad("Enter an IP address such as 203.0.113.5."),
+        },
+    };
+    let saved = sqlx::query(r#"update "webServerSettings" set "serverIp" = $1"#)
+        .bind(&ip)
+        .execute(&app.pool)
+        .await?;
+    if saved.rows_affected() == 0 {
+        sqlx::query(r#"insert into "webServerSettings" (id, "serverIp") values ($1, $2)"#)
+            .bind(crate::util::random(21))
+            .bind(&ip)
+            .execute(&app.pool)
+            .await?;
+    }
+    Ok(Redirect::to("/servers/local/web"))
+}
+
 /// Whether another service on the same server already answers for this host and path.
 pub async fn in_use(
     pool: &PgPool,
@@ -507,8 +547,10 @@ pub async fn in_use(
         r#"select exists(select 1 from domain d
              left join application a on a."applicationId" = d."applicationId"
              left join compose c on c."composeId" = d."composeId"
-             where coalesce(a."applicationId", c."composeId") is not null
-               and coalesce(a."serverId", c."serverId") is not distinct from $1
+             left join preview_deployments p on p."previewDeploymentId" = d."previewDeploymentId"
+             left join application v on v."applicationId" = p."applicationId"
+             where coalesce(a."applicationId", c."composeId", v."applicationId") is not null
+               and coalesce(a."serverId", c."serverId", v."serverId") is not distinct from $1
                and lower(d.host) = $2 and coalesce(nullif(d.path, ''), '/') = $3 and d."domainId" <> $4)"#,
     )
     .bind(server)

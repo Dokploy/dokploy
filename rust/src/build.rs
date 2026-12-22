@@ -173,14 +173,29 @@ export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes
         ""
     };
     let dir = quote(&format!("{}/code", app.dir()?));
+    let (reference, address) = (quote(branch), quote(url));
+    // `git clone` takes only names of branches and tags.
+    let fetch = if branch.starts_with("refs/") {
+        let submodules = if source.submodules {
+            format!("git {config}-C {dir} submodule update --init --recursive --depth 1\n")
+        } else {
+            String::new()
+        };
+        format!(
+            "git init -q {dir}
+git -C {dir} remote add origin {address}
+git {config}-C {dir} fetch -q --depth 1 origin {reference}
+git -C {dir} checkout -q FETCH_HEAD
+{submodules}"
+        )
+    } else {
+        format!("git {config}clone --depth 1 --branch {reference} {submodules}-- {address} {dir}\n")
+    };
     script += &format!(
         "rm -rf {dir}; mkdir -p \"$(dirname {dir})\"
 echo 'Cloning the repository.'
-git {config}clone --depth 1 --branch {} {submodules}-- {} {dir}
-git -C {dir} log -1 --format='Commit %h: %s'
-",
-        quote(branch),
-        quote(url)
+{fetch}git -C {dir} log -1 --format='Commit %h: %s'
+"
     );
     Ok(script)
 }

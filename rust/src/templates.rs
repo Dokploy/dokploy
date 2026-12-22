@@ -350,20 +350,7 @@ pub async fn create(
         .await?
         .parse()
         .map_err(|e| AppError::Remote(format!("The template is not valid: {e}")))?;
-    let ip: Option<String> = match server {
-        Some(server) => {
-            sqlx::query_scalar(r#"select "ipAddress" from server where "serverId" = $1"#)
-                .bind(server)
-                .fetch_optional(&app.pool)
-                .await?
-        }
-        None => sqlx::query_scalar::<_, Option<String>>(
-            r#"select "serverIp" from "webServerSettings" limit 1"#,
-        )
-        .fetch_optional(&app.pool)
-        .await?
-        .flatten(),
-    };
+    let ip = servers::address(&app, server).await?;
     let name = app_name(&id);
     let context = Place {
         slug: id.to_lowercase().replace(['_', '.'], "-"),

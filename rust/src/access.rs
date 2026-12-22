@@ -345,6 +345,7 @@ mod tests {
             "/storage",
             "/certificates",
             "/panel-domain",
+            "/panel-address",
             "/ssh-keys",
             "/templates/{id}",
             "/servers",
