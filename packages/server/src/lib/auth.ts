@@ -45,6 +45,7 @@ import {
 	getWebServerSettings,
 	updateWebServerSettings,
 } from "../services/web-server-settings";
+import { isBlockedAdminAuthPath } from "../utils/admin-auth-paths";
 import {
 	DISPOSABLE_EMAIL_MESSAGE,
 	isDisposableEmail,
@@ -157,11 +158,8 @@ const SENSITIVE_AUTH_PATHS = [
 	"/change-password",
 ];
 
-// Read-only, or only lowers privilege (an impersonated session can never pass the check).
-const UNGUARDED_ADMIN_PATHS = [
-	"/admin/list-users",
-	"/admin/stop-impersonating",
-];
+// Only lowers privilege (an impersonated session can never pass the check).
+const UNGUARDED_ADMIN_PATHS = ["/admin/stop-impersonating"];
 
 const SENSITIVE_AUTH_GET_PATHS = [
 	"/callback/",
@@ -378,11 +376,6 @@ const createBetterAuth = () =>
 			"/scim/list-provider-connections",
 			"/scim/get-provider-connection",
 			"/scim/delete-provider-connection",
-			// Let Cloud root admins take over an account without the user's consent.
-			"/admin/set-user-password",
-			"/admin/update-user",
-			"/admin/create-user",
-			"/admin/list-user-sessions",
 			...(!IS_CLOUD
 				? [
 						"/verify-email",
@@ -444,6 +437,12 @@ const createBetterAuth = () =>
 		hooks: {
 			before: createAuthMiddleware(
 				auditRejections(async (ctx) => {
+					if (isBlockedAdminAuthPath(ctx.path, IS_CLOUD)) {
+						throw new APIError("FORBIDDEN", {
+							message: "This endpoint is disabled",
+						});
+					}
+
 					ctx.context.trustedOrigins = [
 						...(ctx.context.baseURL
 							? [new URL(ctx.context.baseURL).origin]
@@ -472,12 +471,6 @@ const createBetterAuth = () =>
 								message: SENSITIVE_VERIFICATION_REQUIRED,
 							});
 						}
-					}
-
-					if (ctx.path === "/admin/remove-user") {
-						throw new APIError("FORBIDDEN", {
-							message: "Use the account deletion flow to remove users",
-						});
 					}
 
 					if (ctx.path === "/admin/impersonate-user") {

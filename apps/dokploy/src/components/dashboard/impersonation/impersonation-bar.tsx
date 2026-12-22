@@ -37,56 +37,35 @@ import {
 import { authClient } from "~/lib/auth-client";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 import { DeleteAccountByEmail } from "./delete-account-by-email";
 
-type User = typeof authClient.$Infer.Session.user;
+type User = RouterOutputs["user"]["listImpersonatableUsers"][number];
 
 export const ImpersonationBar = () => {
 	const { config: whitelabeling } = useWhitelabeling();
-	const [users, setUsers] = useState<User[]>([]);
 	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 	const [isImpersonating, setIsImpersonating] = useState(false);
 	const [open, setOpen] = useState(false);
-	const [isLoading, setIsLoading] = useState(false);
+	const [search, setSearch] = useState("");
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [showBar, setShowBar] = useState(false);
 	const { data } = api.user.get.useQuery();
 
-	const fetchUsers = async (search?: string) => {
-		try {
-			const session = await authClient.getSession();
-			if (session?.data?.session?.impersonatedBy) {
-				return;
-			}
-			setIsLoading(true);
-			const response = await authClient.admin.listUsers({
-				query: {
-					limit: 30,
-					...(search && {
-						searchField: "email",
-						searchOperator: "contains",
-						searchValue: search,
-					}),
-				},
-			});
+	const {
+		data: users = [],
+		isLoading,
+		error,
+	} = api.user.listImpersonatableUsers.useQuery(
+		{ search: debouncedSearch },
+		{ enabled: open && !isImpersonating },
+	);
 
-			const filteredUsers = response.data?.users.filter(
-				// @ts-expect-error
-				(user) => user.allowImpersonation && data?.user?.email !== user.email,
-			);
-
-			if (!response.error) {
-				// @ts-expect-error
-				setUsers(filteredUsers || []);
-			}
-		} catch (error) {
-			console.error("Error fetching users:", error);
-			toast.error("Error loading users");
-		} finally {
-			setIsLoading(false);
-		}
-	};
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(search), 250);
+		return () => clearTimeout(timer);
+	}, [search]);
 
 	const handleImpersonate = async () => {
 		if (!selectedUser) return;
@@ -103,7 +82,7 @@ export const ImpersonationBar = () => {
 			setOpen(false);
 
 			toast.success("Successfully impersonating user", {
-				description: `You are now viewing as ${`${selectedUser.name} ${selectedUser.lastName}`.trim() || selectedUser.email}`,
+				description: `You are now viewing as ${`${selectedUser.firstName} ${selectedUser.lastName}`.trim() || selectedUser.email}`,
 			});
 			window.location.assign("/projects");
 		} catch (error) {
@@ -141,7 +120,6 @@ export const ImpersonationBar = () => {
 		};
 
 		checkImpersonation();
-		fetchUsers();
 	}, []);
 
 	const fullName = (first?: string | null, last?: string | null) =>
@@ -190,7 +168,7 @@ export const ImpersonationBar = () => {
 												<Initials
 													name={
 														fullName(
-															selectedUser.name,
+															selectedUser.firstName,
 															selectedUser.lastName,
 														) || selectedUser.email
 													}
@@ -198,7 +176,7 @@ export const ImpersonationBar = () => {
 												<span className="flex min-w-0 flex-1 flex-col items-start">
 													<span className="truncate text-sm font-medium">
 														{fullName(
-															selectedUser.name,
+															selectedUser.firstName,
 															selectedUser.lastName,
 														) || selectedUser.email}
 													</span>
@@ -226,7 +204,8 @@ export const ImpersonationBar = () => {
 									<Command shouldFilter={false}>
 										<CommandInput
 											placeholder="Search by email…"
-											onValueChange={(search) => fetchUsers(search)}
+											value={search}
+											onValueChange={setSearch}
 										/>
 										<CommandList>
 											{isLoading ? (
@@ -235,12 +214,14 @@ export const ImpersonationBar = () => {
 												</div>
 											) : (
 												<>
-													<CommandEmpty>No users found.</CommandEmpty>
+													<CommandEmpty>
+														{error ? error.message : "No users found."}
+													</CommandEmpty>
 													{users.length > 0 && (
 														<CommandGroup heading="Users">
 															{users.map((user) => {
 																const name =
-																	fullName(user.name, user.lastName) ||
+																	fullName(user.firstName, user.lastName) ||
 																	user.email;
 																return (
 																	<CommandItem
@@ -258,7 +239,7 @@ export const ImpersonationBar = () => {
 																				{name}
 																			</span>
 																			<span className="truncate text-xs text-muted-foreground">
-																				{user.email} · {user.role}
+																				{user.email}
 																			</span>
 																		</span>
 																		{selectedUser?.id === user.id && (
