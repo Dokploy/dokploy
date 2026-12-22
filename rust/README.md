@@ -73,7 +73,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Docker containers, images, builds, volumes, clean-up | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
 | Encrypted environment variables, shared by project and environment | Done |
-| Projects and their environments: create, delete, variables | Done; renaming and copying are not started |
+| Projects and their environments: create, rename, copy, delete, variables; services can be renamed, copied and moved | Done; copies leave out stored data, domains, published ports and backup timetables, so that they cannot disturb the original |
 | Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
 | Applications: Nixpacks builds | Written; the build itself has not been run to the end yet |
 | Git accounts at GitHub, GitLab, Gitea and Bitbucket: choosing private repositories, deploying on a push or tag through the GitHub app | Done; tried with local stand-ins for the four services, not with the real ones. Giving one account to single members is part of the enterprise edition |

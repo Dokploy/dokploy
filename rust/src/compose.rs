@@ -20,7 +20,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
-use crate::{App, crypto, databases, git, jobs, servers, traefik, ui, webhook};
+use crate::{App, copies, crypto, databases, git, jobs, servers, traefik, ui, webhook};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 
@@ -211,6 +211,7 @@ pub async fn show(
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
+    let place = copies::section(&app, &actor, &s, &base).await?;
     Ok(ui::page(
         &actor,
         s.name(),
@@ -324,6 +325,7 @@ pub async fn show(
             }
             p.muted { "Changes take effect with the next deployment." }
 
+            (place)
             @if actor.may("delete_services") {
                 h2 { "Delete" }
                 form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete {} and its containers?", s.name())) {

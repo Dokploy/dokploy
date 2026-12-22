@@ -18,7 +18,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
-use crate::{App, crypto, databases, git, jobs, servers, ui, uploads, webhook};
+use crate::{App, copies, crypto, databases, git, jobs, servers, ui, uploads, webhook};
 
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
@@ -170,6 +170,7 @@ pub async fn show(
         swarm::decrypt(s.row["buildArgs"].as_str())?,
         swarm::decrypt(s.row["buildSecrets"].as_str())?,
     );
+    let place = copies::section(&app, &actor, &s, &base).await?;
     Ok(ui::page(
         &actor,
         s.name(),
@@ -324,6 +325,7 @@ pub async fn show(
             }
             p.muted { "Changes to settings take effect with the next deployment." }
 
+            (place)
             @if actor.may("delete_services") {
                 h2 { "Delete" }
                 form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the application {}?", s.name())) {

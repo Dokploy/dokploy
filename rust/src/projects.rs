@@ -10,7 +10,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::runs::SERVICES;
 use crate::util::{now_iso, random};
-use crate::{App, crypto, envs, swarm, ui};
+use crate::{App, copies, crypto, envs, swarm, ui};
 
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
@@ -127,7 +127,7 @@ pub async fn delete(
 
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let project = sqlx::query(
-        r#"select name, env from project where "projectId" = $1 and "organizationId" = $2"#,
+        r#"select name, env, coalesce(description, '') from project where "projectId" = $1 and "organizationId" = $2"#,
     )
     .bind(&id)
     .bind(&actor.org_id)
@@ -184,6 +184,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     }
                 }
             }
+            @for e in &environments { @if !e.get::<bool, _>(3) || actor.may("create_environments") { (copies::environment_forms(&actor, &id, e.get(0), e.get(1), e.get(3))) } }
             @if actor.may("create_environments") {
                 details {
                     summary { "New environment" }
@@ -203,6 +204,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     button { "Save variables" }
                 }
             }
+            (copies::project_forms(&actor, &id, project.get(0), project.get(2)))
         },
     ))
 }

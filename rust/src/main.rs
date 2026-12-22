@@ -8,6 +8,7 @@ mod backups;
 mod build;
 mod certs;
 mod compose;
+mod copies;
 mod crypto;
 mod databases;
 mod docker;
@@ -328,6 +329,28 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/delete", post(apps::delete))
         .route("/applications/{id}/logs", get(apps::logs))
         .route("/projects/{id}", get(projects::show))
+        .route(
+            "/applications/{id}/rename",
+            post(copies::rename_application),
+        )
+        .route("/applications/{id}/copy", post(copies::copy_application))
+        .route("/compose/{id}/rename", post(copies::rename_compose))
+        .route("/compose/{id}/copy", post(copies::copy_compose))
+        .route(
+            "/databases/{kind}/{id}/rename",
+            post(copies::rename_database),
+        )
+        .route("/databases/{kind}/{id}/copy", post(copies::copy_database))
+        .route("/projects/{id}/rename", post(copies::rename_project))
+        .route("/projects/{id}/copy", post(copies::copy_project))
+        .route(
+            "/projects/{id}/environments/rename",
+            post(copies::rename_environment),
+        )
+        .route(
+            "/projects/{id}/environments/copy",
+            post(copies::copy_environment),
+        )
         .route("/projects/{id}/env", post(projects::save_env))
         .route(
             "/projects/{id}/environments",

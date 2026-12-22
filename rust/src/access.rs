@@ -232,7 +232,9 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "jobs" => reads,
         "projects" => match rest {
             "" => reads || l.create_projects,
-            "{id}" | "{id}/env" => project,
+            "{id}" | "{id}/env" | "{id}/rename" | "{id}/environments/rename" => project,
+            "{id}/copy" => project && l.create_projects,
+            "{id}/environments/copy" => project && l.create_environments,
             "{id}/delete" => project && l.delete_projects,
             "{id}/environments" => project && l.create_environments,
             "{id}/environments/delete" => project && l.delete_environments,
@@ -241,6 +243,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "applications" | "compose" | "databases" => match rest {
             "" => reads || l.create_services,
             "{id}/delete" | "{kind}/{id}/delete" => service && l.delete_services,
+            "{id}/copy" | "{kind}/{id}/copy" => service && l.create_services,
             _ => service,
         },
         "templates" => l.create_services,
