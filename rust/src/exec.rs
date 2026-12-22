@@ -14,7 +14,7 @@ use crate::jobs::Job;
 use crate::util::quote;
 
 pub const QUICK: Duration = Duration::from_secs(40);
-pub const LONG: Duration = Duration::from_secs(60 * 60);
+pub const LONG: Duration = Duration::from_secs(6 * 60 * 60);
 
 pub struct Remote {
     pub server_id: String,
@@ -124,6 +124,12 @@ pub fn as_root(script: &str) -> String {
     )
 }
 
+/// The function makes sh read the whole script before running it, so commands inside cannot
+/// consume the rest of it from stdin.
+fn stdin_script(script: &str) -> String {
+    format!("main() {{\n{script}\n}}\nmain </dev/null\n")
+}
+
 impl Target {
     pub fn is_local(&self) -> bool {
         matches!(self, Self::Local)
@@ -148,10 +154,15 @@ impl Target {
 
     /// Runs a script as root without putting it on any command line, for scripts that hold secrets.
     pub async fn root_secret_job(&self, script: &str, job: &Job) -> AppResult<()> {
-        // The function makes sh read the whole script before running it, so commands inside
-        // cannot consume the rest of it from stdin.
-        let body = format!("main() {{\n{script}\n}}\nmain </dev/null\n");
-        self.root_job("exec sh -s", Some(body.as_bytes()), job)
+        self.root_job("exec sh -s", Some(stdin_script(script).as_bytes()), job)
+            .await
+    }
+
+    /// Like `root_secret_job`, but short and with its output returned.
+    pub async fn root_secret(&self, script: &str) -> AppResult<Output> {
+        let body = stdin_script(script);
+        let command = as_root("exec sh -s");
+        self.run(&command, Input::Data(body.as_bytes()), None, QUICK)
             .await
     }
 

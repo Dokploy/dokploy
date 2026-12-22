@@ -39,31 +39,33 @@ pub fn page(admin: &Admin, title: &str, body: Html) -> Html {
     shell(
         title,
         html! {
-                   header.top {
-                       strong { "Dokploy" }
-                       nav {
-                           a href="/servers" { "Servers" }
-                           a href="/projects" { "Projects" }
-                           a href="/applications" { "Applications" }
-                           a href="/compose" { "Compose" }
-        a href="/databases" { "Databases" }
-                           a href="/certificates" { "Certificates" }
-                           a href="/ssh-keys" { "SSH keys" }
-                           a href="/organizations" { "Organizations" }
-                           a href="/jobs" { "Activity" }
-                       }
-                       form.inline method="post" action="/organizations/switch" {
-                           select name="id" aria-label="Active organization" data-autosubmit {
-                               @for (id, name) in &admin.orgs {
-                                   option value=(id) selected[*id == admin.org_id] { (name) }
-                               }
-                           }
-                           noscript { button { "Switch" } }
-                       }
-                       form.inline method="post" action="/logout" { button.quiet { "Sign out" } }
-                   }
-                   main { h1 { (title) } (body) }
-               },
+            header.top {
+                strong { "Dokploy" }
+                nav {
+                    a href="/servers" { "Servers" }
+                    a href="/projects" { "Projects" }
+                    a href="/applications" { "Applications" }
+                    a href="/compose" { "Compose" }
+                    a href="/databases" { "Databases" }
+                    a href="/backups" { "Backups" }
+                    a href="/schedules" { "Schedules" }
+                    a href="/certificates" { "Certificates" }
+                    a href="/ssh-keys" { "SSH keys" }
+                    a href="/organizations" { "Organizations" }
+                    a href="/jobs" { "Activity" }
+                }
+                form.inline method="post" action="/organizations/switch" {
+                    select name="id" aria-label="Active organization" data-autosubmit {
+                        @for (id, name) in &admin.orgs {
+                            option value=(id) selected[*id == admin.org_id] { (name) }
+                        }
+                    }
+                    noscript { button { "Switch" } }
+                }
+                form.inline method="post" action="/logout" { button.quiet { "Sign out" } }
+            }
+            main { h1 { (title) } (body) }
+        },
     )
 }
 

@@ -13,6 +13,8 @@ axum = { version = "0.8", features = ["macros"] }
 base64 = "0.22"
 bcrypt = "0.19"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono-tz = "0.10.4"
+croner = "3"
 hex = "0.4"
 hmac = "0.12"
 idna = "1.1.0"

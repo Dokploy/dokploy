@@ -19,6 +19,10 @@ DATABASE_URL=postgres://user:password@127.0.0.1:5432/dokploy ./target/release/do
 `HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Open the address and create the
 owner account. Do this straight away: whoever opens a new install first becomes its owner.
 
+Do not run this and the TypeScript build against the same database at the same time: both would run
+every backup and schedule. Backups need Docker on the server they run on, because they use the
+`rclone/rclone` image.
+
 Set `TEMPLATES_URL` to use your own template source instead of `https://templates.dokploy.com`.
 
 Set `BETTER_AUTH_SECRET` to a long random value and keep it safe: it encrypts the saved variables. For an
@@ -58,7 +62,9 @@ Back up the database before pointing this build at an existing install.
 | Templates | Done; tried with a local template source, not with templates.dokploy.com |
 | Compose: isolated deployments, random names, extra networks, own command, patches | Not started; such services are refused, not deployed wrongly |
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
-| Backups and schedules | Not started |
+| Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
+| Scheduled commands on a server or inside a service | Done |
+| Backup and restore of Dokploy itself, libSQL backups, automatic Docker clean-up | Not started; saved ones do not run |
 | Interactive terminal, file manager | Not started |
 | Member invitations and permissions, two-factor sign-in, API keys | Not started |
 | Notifications, monitoring | Not started |

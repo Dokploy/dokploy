@@ -1,5 +1,6 @@
 mod apps;
 mod auth;
+mod backups;
 mod build;
 mod certs;
 mod compose;
@@ -17,13 +18,17 @@ mod migrate;
 mod orgs;
 mod packages;
 mod projects;
+mod runs;
+mod schedules;
 mod servers;
 mod services;
+mod storage;
 mod swarm;
 mod templates;
 mod traefik;
 mod ui;
 mod util;
+mod volumes;
 
 use std::net::SocketAddr;
 
@@ -68,6 +73,7 @@ async fn main() -> Result<()> {
         busy: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
+    tokio::spawn(runs::scheduler(app.clone()));
 
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
@@ -239,6 +245,36 @@ fn router(app: App) -> Router {
             "/templates/{id}",
             get(templates::show).post(templates::create),
         )
+        .route("/backups", get(backups::list).post(backups::create))
+        .route("/backups/{id}", get(backups::show).post(backups::update))
+        .route("/backups/{id}/run", post(backups::run_now))
+        .route("/backups/{id}/delete", post(backups::delete))
+        .route(
+            "/backups/{id}/restore",
+            get(backups::files).post(backups::restore),
+        )
+        .route("/volume-backups", post(volumes::create))
+        .route(
+            "/volume-backups/{id}",
+            get(volumes::show).post(volumes::update),
+        )
+        .route("/volume-backups/{id}/run", post(volumes::run_now))
+        .route("/volume-backups/{id}/delete", post(volumes::delete))
+        .route(
+            "/volume-backups/{id}/restore",
+            get(volumes::files).post(volumes::restore),
+        )
+        .route("/storage", get(storage::list).post(storage::create))
+        .route("/storage/{id}", post(storage::update))
+        .route("/storage/{id}/test", post(storage::test))
+        .route("/storage/{id}/delete", post(storage::delete))
+        .route("/schedules", get(schedules::list).post(schedules::create))
+        .route(
+            "/schedules/{id}",
+            get(schedules::show).post(schedules::update),
+        )
+        .route("/schedules/{id}/run", post(schedules::run_now))
+        .route("/schedules/{id}/delete", post(schedules::delete))
         .route("/databases", get(databases::list).post(databases::create))
         .route("/databases/{kind}/{id}", get(databases::show))
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))
