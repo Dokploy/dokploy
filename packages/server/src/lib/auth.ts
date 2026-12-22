@@ -45,7 +45,6 @@ import {
 	getWebServerSettings,
 	updateWebServerSettings,
 } from "../services/web-server-settings";
-import { isBlockedAdminAuthPath } from "../utils/admin-auth-paths";
 import {
 	DISPOSABLE_EMAIL_MESSAGE,
 	isDisposableEmail,
@@ -156,10 +155,12 @@ const SENSITIVE_AUTH_PATHS = [
 	"/two-factor/get-totp-uri",
 	"/two-factor/generate-backup-codes",
 	"/change-password",
+	"/admin/impersonate-user",
 ];
 
-// Only lowers privilege (an impersonated session can never pass the check).
-const UNGUARDED_ADMIN_PATHS = ["/admin/stop-impersonating"];
+const ALLOWED_ADMIN_PATHS = IS_CLOUD
+	? ["/admin/impersonate-user", "/admin/stop-impersonating"]
+	: [];
 
 const SENSITIVE_AUTH_GET_PATHS = [
 	"/callback/",
@@ -437,10 +438,11 @@ const createBetterAuth = () =>
 		hooks: {
 			before: createAuthMiddleware(
 				auditRejections(async (ctx) => {
-					if (isBlockedAdminAuthPath(ctx.path, IS_CLOUD)) {
-						throw new APIError("FORBIDDEN", {
-							message: "This endpoint is disabled",
-						});
+					if (
+						ctx.path.startsWith("/admin/") &&
+						!ALLOWED_ADMIN_PATHS.includes(ctx.path)
+					) {
+						throw new APIError("FORBIDDEN");
 					}
 
 					ctx.context.trustedOrigins = [
@@ -452,11 +454,7 @@ const createBetterAuth = () =>
 
 					await enforceSignInRequirementOnAuthPath(ctx);
 
-					if (
-						SENSITIVE_AUTH_PATHS.includes(ctx.path) ||
-						(ctx.path.startsWith("/admin/") &&
-							!UNGUARDED_ADMIN_PATHS.includes(ctx.path))
-					) {
+					if (SENSITIVE_AUTH_PATHS.includes(ctx.path)) {
 						const current = await getSessionFromCtx(ctx);
 						// Calls without a cookie come from server-side auth.api.* usage, already guarded by tRPC.
 						if (
