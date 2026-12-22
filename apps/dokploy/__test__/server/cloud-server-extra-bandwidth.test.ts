@@ -140,4 +140,71 @@ describe("cloud server extra bandwidth", () => {
 		expect(handled).toBe(false);
 		expect(mocks.createInvoiceItem).not.toHaveBeenCalled();
 	});
+
+	const invoiceCreatedOnBasil = () =>
+		({
+			type: "invoice.created",
+			data: {
+				object: {
+					id: "in_1",
+					customer: "cus_1",
+					currency: "usd",
+					billing_reason: "subscription_cycle",
+					parent: {
+						subscription_details: {
+							metadata: { type: "cloud_server", cloudServerId: "cs-1" },
+							subscription: "sub_1",
+						},
+					},
+				},
+			},
+		}) as unknown as Stripe.Event;
+
+	it("reads the subscription from invoice.parent on a Basil endpoint", async () => {
+		const handled = await handleCloudServerEvent(
+			stripe,
+			invoiceCreatedOnBasil(),
+		);
+
+		expect(handled).toBe(true);
+		expect(mocks.createInvoiceItem).toHaveBeenCalledWith(
+			expect.objectContaining({ amount: 360 }),
+			{ idempotencyKey: "cloud-server-bandwidth-in_1" },
+		);
+	});
+
+	it("ignores other subscriptions on a Basil endpoint", async () => {
+		const handled = await handleCloudServerEvent(stripe, {
+			...invoiceCreatedOnBasil(),
+			data: {
+				object: {
+					id: "in_1",
+					customer: "cus_1",
+					currency: "usd",
+					billing_reason: "subscription_cycle",
+					parent: { subscription_details: { metadata: {} } },
+				},
+			},
+		} as unknown as Stripe.Event);
+
+		expect(handled).toBe(false);
+		expect(mocks.createInvoiceItem).not.toHaveBeenCalled();
+	});
+
+	it("recognises an invoice.payment_succeeded of a cloud server on a Basil endpoint", async () => {
+		const handled = await handleCloudServerEvent(stripe, {
+			type: "invoice.payment_succeeded",
+			data: {
+				object: {
+					parent: {
+						subscription_details: {
+							metadata: { type: "cloud_server", cloudServerId: "cs-1" },
+						},
+					},
+				},
+			},
+		} as unknown as Stripe.Event);
+
+		expect(handled).toBe(true);
+	});
 });

@@ -11,7 +11,10 @@ import { db } from "@dokploy/server/db";
 import { and, asc, eq } from "drizzle-orm";
 import Stripe from "stripe";
 import { organization, server, user } from "@/server/db/schema";
-import { handleCloudServerEvent } from "@/server/utils/cloud-server-billing";
+import {
+	getInvoiceSubscriptionId,
+	handleCloudServerEvent,
+} from "@/server/utils/cloud-server-billing";
 import {
 	sendInvoiceEmail,
 	sendPaymentFailedEmail,
@@ -410,12 +413,6 @@ const isReplacedSubscription = (
 	subscriptionId: string,
 ) =>
 	!!admin.stripeSubscriptionId && admin.stripeSubscriptionId !== subscriptionId;
-
-const getInvoiceSubscriptionId = (invoice: Stripe.Invoice): string | null => {
-	const subscription = invoice.subscription;
-	if (typeof subscription === "string") return subscription;
-	return subscription?.id ?? null;
-};
 
 const activateServer = async (serverId: string) => {
 	await db
