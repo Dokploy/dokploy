@@ -1,5 +1,5 @@
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
@@ -10,28 +10,49 @@ use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::runs::SERVICES;
 use crate::util::{now_iso, random};
-use crate::{App, copies, crypto, envs, swarm, ui};
+use crate::{App, copies, crypto, envs, swarm, tags, ui};
 
-pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+#[derive(Deserialize)]
+pub struct Filter {
+    #[serde(default)]
+    tag: String,
+}
+
+pub async fn list(
+    State(app): State<App>,
+    actor: Actor,
+    Query(filter): Query<Filter>,
+) -> AppResult<Html> {
+    let tags = tags::all(&app, &actor.org_id).await?;
     let rows = sqlx::query(
         r#"select p."projectId", p.name, coalesce(p.description, ''),
-             (select string_agg(e.name, ', ' order by e."createdAt") from environment e where e."projectId" = p."projectId")
-           from project p where p."organizationId" = $1 and ($2::text[] is null or p."projectId" = any($2)) order by p."createdAt" desc"#,
+             (select string_agg(e.name, ', ' order by e."createdAt") from environment e where e."projectId" = p."projectId"),
+             array(select t."tagId" from project_tag t where t."projectId" = p."projectId")
+           from project p where p."organizationId" = $1 and ($2::text[] is null or p."projectId" = any($2))
+             and ($3 = '' or exists (select 1 from project_tag t where t."projectId" = p."projectId" and t."tagId" = $3)) order by p."createdAt" desc"#,
     )
     .bind(&actor.org_id)
     .bind(actor.projects())
+    .bind(&filter.tag)
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
         &actor,
         "Projects",
         html! {
+            @if !tags.is_empty() {
+                nav.tabs {
+                    a href="/projects" aria-current=[filter.tag.is_empty().then_some("page")] { "All" }
+                    @for t in &tags { a href=(format!("/projects?tag={}", t.id)) aria-current=[(t.id == filter.tag).then_some("page")] { (t.label()) } }
+                }
+            }
             @if rows.is_empty() { p.muted { "No projects yet." } } @else {
-                (ui::table(&["Name", "Description", "Environments", ""], html! {
+                (ui::table(&["Name", "Tags", "Description", "Environments", ""], html! {
                     @for r in &rows {
                         @let name: String = r.get(1);
                         tr {
                             td { a href=(format!("/projects/{}", r.get::<String, _>(0))) { (name) } }
+                            td { @let own: Vec<String> = r.get(4); @for t in tags.iter().filter(|t| own.contains(&t.id)) { (t.label()) } }
                             td { (r.get::<String, _>(2)) }
                             td { (r.get::<Option<String>, _>(3).unwrap_or_default()) }
                             td { @if actor.may("delete_projects") { (ui::action(&format!("/projects/{}/delete", r.get::<String, _>(0)), "Delete",
@@ -40,6 +61,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     }
                 }))
             }
+            @if actor.is_admin() { p { a href="/tags" { "Manage tags" } } }
             @if actor.may("create_projects") {
                 h2 { "New project" }
                 form method="post" action="/projects" {
@@ -144,12 +166,14 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     let services = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES}) select svc.kind, svc.id, svc.name, svc."environmentId" from svc
            join environment e on e."environmentId" = svc."environmentId"
-           where e."projectId" = $1 and svc.kind <> 'libsql' and ($2::text[] is null or svc.id = any($2)) order by svc.name"#
+           where e."projectId" = $1 and ($2::text[] is null or svc.id = any($2)) order by svc.name"#
     )))
     .bind(&id)
     .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
+    let tags = tags::all(&app, &actor.org_id).await?;
+    let own_tags = tags::of_project(&app, &id).await?;
     let mut scopes = vec![(
         String::new(),
         "Shared by the whole project".to_string(),
@@ -192,6 +216,13 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                         label { "Name" input name="name" required maxlength="100" placeholder="staging"; }
                         button { "Create environment" }
                     }
+                }
+            }
+            @if !tags.is_empty() {
+                h2 { "Tags" }
+                form method="post" action=(format!("/projects/{id}/tags")) {
+                    @for t in &tags { label.check { input type="checkbox" name="tag" value=(t.id) checked[own_tags.contains(&t.id)]; (t.label()) } }
+                    button { "Save tags" }
                 }
             }
             h2 { "Variables" }

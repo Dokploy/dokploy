@@ -30,6 +30,7 @@ mod networks;
 mod nodes;
 mod notify;
 mod orgs;
+mod overview;
 mod packages;
 mod patches;
 mod previews;
@@ -43,6 +44,7 @@ mod services;
 mod storage;
 mod swarm;
 mod swarm_settings;
+mod tags;
 mod templates;
 mod terminal;
 mod traefik;
@@ -381,6 +383,11 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/move", post(transfer::move_application))
         .route("/compose/{id}/move", post(transfer::move_compose))
         .route("/databases/{kind}/{id}/move", post(transfer::move_database))
+        .route("/overview", get(overview::show))
+        .route("/tags", get(tags::list).post(tags::create))
+        .route("/tags/{id}", post(tags::update))
+        .route("/tags/{id}/delete", post(tags::delete))
+        .route("/projects/{id}/tags", post(tags::choose))
         .route("/compose/{id}/rename", post(copies::rename_compose))
         .route("/compose/{id}/copy", post(copies::copy_compose))
         .route(

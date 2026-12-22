@@ -372,3 +372,8 @@ textarea.short {
 	max-height: 24rem;
 	overflow-y: auto;
 }
+
+form + .scroll,
+details + .scroll {
+  margin-top: 1rem;
+}

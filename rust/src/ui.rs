@@ -43,6 +43,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
                 strong { "Dokploy" }
                 nav {
                     @if actor.may("docker") || actor.may("traefik_files") { a href="/servers" { "Servers" } }
+                    a href="/overview" { "Overview" }
                     a href="/projects" { "Projects" }
                     a href="/applications" { "Applications" }
                     a href="/compose" { "Compose" }
