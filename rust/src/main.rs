@@ -46,6 +46,7 @@ mod swarm_settings;
 mod templates;
 mod terminal;
 mod traefik;
+mod transfer;
 mod two_factor;
 mod ui;
 mod uploads;
@@ -377,6 +378,9 @@ fn router(app: App) -> Router {
             post(copies::rename_application),
         )
         .route("/applications/{id}/copy", post(copies::copy_application))
+        .route("/applications/{id}/move", post(transfer::move_application))
+        .route("/compose/{id}/move", post(transfer::move_compose))
+        .route("/databases/{kind}/{id}/move", post(transfer::move_database))
         .route("/compose/{id}/rename", post(copies::rename_compose))
         .route("/compose/{id}/copy", post(copies::copy_compose))
         .route(

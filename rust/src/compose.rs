@@ -161,7 +161,7 @@ fn back(id: &str) -> Redirect {
     Redirect::to(&format!("/compose/{id}"))
 }
 
-fn is_stack(s: &Service) -> bool {
+pub fn is_stack(s: &Service) -> bool {
     s.text("composeType") == "stack"
 }
 
@@ -1337,7 +1337,7 @@ docker stack services {app}
 }
 
 /// `docker stack rm` returns before the containers are gone.
-fn remove_stack(name: &str) -> String {
+pub fn remove_stack(name: &str) -> String {
     let filter = quote(&format!("label=com.docker.stack.namespace={name}"));
     format!(
         "docker stack rm {}\ni=0\nwhile [ -n \"$(docker ps -q --filter {filter})\" ]; do i=$((i+1)); [ $i -gt 60 ] && {{ echo 'The containers did not stop in time.' >&2; exit 1; }}; sleep 1; done\n",
@@ -1359,6 +1359,35 @@ pub async fn stop(
     run(app, actor, s, "Stop", script, "idle").await
 }
 
+/// Shell lines that remove the containers, and the volumes if wanted.
+pub fn remove_script(s: &Service, volumes: bool) -> AppResult<String> {
+    let name = s.app_name()?;
+    let (remove, label) = if is_stack(s) {
+        (remove_stack(name), "com.docker.stack.namespace")
+    } else {
+        (
+            format!("docker compose -p {} down --remove-orphans\n", quote(name)),
+            "com.docker.compose.project",
+        )
+    };
+    let mut script = format!("set -e\n{remove}");
+    let filter = quote(&format!("label={label}={name}"));
+    if is_stack(s) {
+        script += &format!(
+            "old=$(docker ps -aq --filter {filter}); [ -z \"$old\" ] || docker rm -f $old >/dev/null\n"
+        );
+    }
+    if volumes {
+        script += &format!(
+            "volumes=$(docker volume ls -q --filter {filter}); [ -z \"$volumes\" ] || docker volume rm $volumes\n"
+        );
+    }
+    if let Some(network) = own_network(s)? {
+        script += &remove_network(&network);
+    }
+    Ok(script)
+}
+
 #[derive(Deserialize)]
 pub struct DeleteInput {
     volumes: Option<String>,
@@ -1371,30 +1400,7 @@ pub async fn delete(
     Form(i): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
     let s = load(&app, &actor, &id).await?;
-    let name = s.app_name()?;
-    let (remove, label) = if is_stack(&s) {
-        (remove_stack(name), "com.docker.stack.namespace")
-    } else {
-        (
-            format!("docker compose -p {} down --remove-orphans\n", quote(name)),
-            "com.docker.compose.project",
-        )
-    };
-    let mut script = format!("set -e\n{remove}");
-    let filter = quote(&format!("label={label}={name}"));
-    if is_stack(&s) {
-        script += &format!(
-            "old=$(docker ps -aq --filter {filter}); [ -z \"$old\" ] || docker rm -f $old >/dev/null\n"
-        );
-    }
-    if i.volumes.is_some() {
-        script += &format!(
-            "volumes=$(docker volume ls -q --filter {filter}); [ -z \"$volumes\" ] || docker volume rm $volumes\n"
-        );
-    }
-    if let Some(network) = own_network(&s)? {
-        script += &remove_network(&network);
-    }
+    let mut script = remove_script(&s, i.volumes.is_some())?;
     script += &format!("rm -rf {}\n", quote(&s.dir()?));
     run(app, actor, s, "Delete", script, "deleted").await
 }

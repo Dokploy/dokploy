@@ -100,7 +100,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Scheduled commands on a server or inside a service | Done |
 | Backup and restore of Dokploy itself | Done; the files fit both builds. A restore checks everything first, keeps the state from before, and then starts Dokploy again. Tried on one machine, not yet with a move to a new server |
 | Machines of a Swarm: list with their containers, commands for joining, labels, drain, promote, remove | Done |
-| Moving a service with its data to another server | Not started |
+| Moving a service with its data to another server | Done for applications, databases, Compose and stacks. It refuses to overwrite volumes and folders on the new server; previews must be deleted first |
 | Overview pages, tags for projects | Not started |
 | DNS records at a provider | Not started |
 | AI assistant: suggested templates, log analysis | Not started |

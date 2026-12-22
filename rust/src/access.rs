@@ -252,7 +252,9 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
             "" => reads || l.create_services,
             "{id}/delete" | "{kind}/{id}/delete" => service && l.delete_services,
             "{id}/images" => false,
-            "{id}/copy" | "{kind}/{id}/copy" => service && l.create_services,
+            "{id}/copy" | "{kind}/{id}/copy" | "{id}/move" | "{kind}/{id}/move" => {
+                service && l.create_services
+            }
             _ => service,
         },
         "templates" => l.create_services,

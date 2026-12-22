@@ -15,12 +15,12 @@ use crate::projects::service_url;
 use crate::runs::SERVICES;
 use crate::swarm::{self, Service, decrypt};
 use crate::util::{app_name, now_iso, random};
-use crate::{App, crypto, databases};
+use crate::{App, crypto, databases, transfer};
 
 type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
 
 /// The table of a service, from the first part of its address and the kind of a database.
-fn table(kind: &str) -> AppResult<&'static str> {
+pub fn table(kind: &str) -> AppResult<&'static str> {
     Ok(match kind {
         "application" => "application",
         "compose" => "compose",
@@ -43,6 +43,7 @@ pub async fn section(app: &App, actor: &Actor, s: &Service, base: &str) -> AppRe
             } }
         }
     };
+    let transfer = transfer::section(app, actor, s, base).await?;
     Ok(html! {
         h2 { "Name and place" }
         form method="post" action=(format!("{base}/rename")) {
@@ -62,6 +63,7 @@ pub async fn section(app: &App, actor: &Actor, s: &Service, base: &str) -> AppRe
                 }
             }
         }
+        (transfer)
     })
 }
 

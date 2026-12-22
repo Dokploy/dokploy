@@ -31,7 +31,7 @@ async fn rows(
 
 /// Writes the routing as the open transaction sees it, then commits. If the server cannot be
 /// reached, nothing changes in the database either.
-async fn publish(
+pub async fn publish(
     app: &App,
     actor: &Actor,
     s: &Service,

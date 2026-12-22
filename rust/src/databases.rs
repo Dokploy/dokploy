@@ -607,6 +607,11 @@ async fn start_deploy(app: &App, actor: &Actor, kind: Kind, mut db: Service) -> 
     .await
 }
 
+pub async fn redeploy(app: &App, actor: &Actor, kind: &str, id: &str) -> AppResult<String> {
+    let (kind, db) = load(app, actor, kind, id).await?;
+    start_deploy(app, actor, kind, db).await
+}
+
 fn connection_url(kind: Kind, db: &Service, host: &str, port: i64) -> String {
     let (user, name) = (db.text("databaseUser"), db.text("databaseName"));
     let pass = db.text(if kind == Kind::Redis {

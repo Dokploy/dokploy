@@ -634,8 +634,14 @@ pg pg_restore --no-password --no-owner --no-acl --exit-on-error -d {} <{BASE}/{s
             }
             return Err(e);
         }
-        // Traefik still has the replaced files open.
-        let traefik = "docker restart dokploy-traefik >/dev/null 2>&1 || true";
+        // Traefik still has the replaced files open. If its settings are missing in the backup, Docker
+        // would put a folder in their place, and Traefik could not start any more.
+        let traefik = &format!(
+            "cd {BASE}
+old={BEFORE}/traefik/traefik.yml
+[ -e traefik/traefik.yml ] || [ ! -f $old ] || {{ mkdir -p traefik/dynamic; cp -p $old traefik/; }}
+docker restart dokploy-traefik >/dev/null 2>&1 || true"
+        );
         for script in [&*clean, traefik] {
             let _ = target.root(script).await;
         }
