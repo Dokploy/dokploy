@@ -38,6 +38,7 @@ pub enum Event {
     Deploy,
     BuildError,
     DatabaseBackup,
+    DokployBackup,
     VolumeBackup,
     Threshold,
     Cleanup,
@@ -45,13 +46,18 @@ pub enum Event {
 }
 
 /// Each event with its database column and the text shown for it.
-const EVENTS: [(Event, &str, &str); 7] = [
+const EVENTS: [(Event, &str, &str); 8] = [
     (Event::Deploy, "appDeploy", "A deployment succeeded"),
     (Event::BuildError, "appBuildError", "A deployment failed"),
     (
         Event::DatabaseBackup,
         "databaseBackup",
         "A database backup finished or failed",
+    ),
+    (
+        Event::DokployBackup,
+        "dokployBackup",
+        "A backup of Dokploy itself finished or failed",
     ),
     (
         Event::VolumeBackup,
@@ -674,6 +680,7 @@ pub async fn finished(
         detail: failure.unwrap_or_default(),
         kind: match event {
             Event::DatabaseBackup => "backup",
+            Event::DokployBackup => "dokploy-backup",
             Event::VolumeBackup => "volume-backup",
             _ => "build",
         },
@@ -881,7 +888,6 @@ pub async fn create(
     let key = format!("{name}Id");
     settings[&key] = settings_id.as_str().into();
     let mut row = flags(&input);
-    row["dokployBackup"] = false.into();
     row["notificationId"] = id.as_str().into();
     row["name"] = clean_name(input.get("name").map_or("", String::as_str))?.into();
     row["notificationType"] = name.as_str().into();

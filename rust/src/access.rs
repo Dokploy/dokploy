@@ -357,6 +357,8 @@ mod tests {
             "/members",
             "/members/{id}",
             "/storage",
+            "/dokploy-backup",
+            "/dokploy-backup/restore",
             "/certificates",
             "/panel-domain",
             "/panel-address",

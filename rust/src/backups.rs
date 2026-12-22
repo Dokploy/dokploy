@@ -324,11 +324,6 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
-    let own: i64 = sqlx::query_scalar(
-        r#"select count(*) from backup where "databaseType" = 'web-server' and enabled"#,
-    )
-    .fetch_one(&app.pool)
-    .await?;
     let storages = storage::options(&app, &actor).await?;
     let databases = runs::services(
         &app,
@@ -357,9 +352,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
         "Backups",
         html! {
             @if actor.is_admin() { p { a href="/storage" { "Backup storage" } } }
-            @if own > 0 && actor.local && actor.is_admin() {
-                p.error { "This version does not run the saved backup of Dokploy itself yet. Back up its PostgreSQL database another way." }
-            }
+            @if actor.local && actor.is_admin() { p { a href="/dokploy-backup" { "Backup of Dokploy itself" } } }
             @if rows.is_empty() { p.muted { "No backups yet." } } @else {
                 (ui::table(&["Service", "What", "Next run", "Last run", "Storage"], html! {
                     @for r in &rows {

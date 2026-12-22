@@ -98,7 +98,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Variables from vaults: HashiCorp, Infisical, AWS Secrets Manager and Parameter Store, Doppler, Azure, Scaleway, Phase | Done; tried with a real HashiCorp Vault, an AWS simulator and local stand-ins for the others. As in all variables, Docker reads `{{ }}` inside a value as a template |
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |
-| Backup and restore of Dokploy itself | Not started; saved ones do not run |
+| Backup and restore of Dokploy itself | Done; the files fit both builds. A restore checks everything first, keeps the state from before, and then starts Dokploy again. Tried on one machine, not yet with a move to a new server |
 | Nodes of a Swarm: list, join, remove | Not started |
 | Moving a service with its data to another server | Not started |
 | Overview pages, tags for projects, Docker disk usage | Not started |

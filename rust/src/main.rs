@@ -3,6 +3,7 @@ mod account;
 mod api;
 mod api_keys;
 mod apps;
+mod archive;
 mod auth;
 mod backups;
 mod build;
@@ -35,6 +36,7 @@ mod projects;
 mod registries;
 mod runs;
 mod schedules;
+mod self_backup;
 mod servers;
 mod services;
 mod storage;
@@ -76,6 +78,10 @@ pub struct App {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(result) = archive::command(&args) {
+        return result;
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
@@ -90,7 +96,6 @@ async fn main() -> Result<()> {
         .await
         .context("could not connect to PostgreSQL")?;
     migrate::run(&pool).await?;
-    let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(command) = args.first() {
         return account::command(&pool, command, args.get(1).map(String::as_str)).await;
     }
@@ -518,6 +523,14 @@ fn router(app: App) -> Router {
             "/templates/{id}",
             get(templates::show).post(templates::create),
         )
+        .route(
+            "/dokploy-backup",
+            get(self_backup::page).post(self_backup::create),
+        )
+        .route("/dokploy-backup/restore", post(self_backup::restore))
+        .route("/dokploy-backup/{id}", post(self_backup::update))
+        .route("/dokploy-backup/{id}/run", post(self_backup::run_now))
+        .route("/dokploy-backup/{id}/delete", post(self_backup::delete))
         .route("/backups", get(backups::list).post(backups::create))
         .route("/backups/{id}", get(backups::show).post(backups::update))
         .route("/backups/{id}/run", post(backups::run_now))

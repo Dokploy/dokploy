@@ -16,6 +16,29 @@ const RESTORED_KEYS: &str = "/etc/dokploy/encryption.key";
 
 type Key = [u8; 32];
 
+/// The derived keys in the format of the TypeScript build. They read saved values, but unlike the
+/// secrets themselves they cannot forge a session.
+pub fn export() -> String {
+    let known = derive(LEGACY_SECRET);
+    let mut keys = vec![KEYS.primary];
+    for key in &KEYS.fallbacks {
+        if *key != known && !keys.contains(key) {
+            keys.push(*key);
+        }
+    }
+    keys.iter().map(hex::encode).collect::<Vec<_>>().join("\n")
+}
+
+fn read_keys(text: &str) -> impl Iterator<Item = Key> {
+    text.lines()
+        .filter_map(|l| Key::try_from(hex::decode(l.trim()).ok()?).ok())
+}
+
+/// Whether a saved value can be read with the current keys or those in `more`.
+pub fn readable(value: &str, more: &str) -> bool {
+    decrypt(value).is_ok() || read_keys(more).any(|k| open(&[k], value).is_ok())
+}
+
 struct Keys {
     primary: Key,
     fallbacks: Vec<Key>,
@@ -55,10 +78,7 @@ static KEYS: LazyLock<Keys> = LazyLock::new(|| {
     let mut fallbacks = vec![derive(auth), derive(LEGACY_SECRET)];
     // Left there when a backup made on another server was restored with its key.
     if let Ok(text) = std::fs::read_to_string(RESTORED_KEYS) {
-        fallbacks.extend(
-            text.lines()
-                .filter_map(|l| Key::try_from(hex::decode(l.trim()).ok()?).ok()),
-        );
+        fallbacks.extend(read_keys(&text));
     }
     Keys { primary, fallbacks }
 });
@@ -84,6 +104,11 @@ pub fn encrypt(value: &str) -> String {
 }
 
 pub fn decrypt(value: &str) -> Result<String> {
+    let keys = [&[KEYS.primary], KEYS.fallbacks.as_slice()].concat();
+    open(&keys, value)
+}
+
+fn open(keys: &[Key], value: &str) -> Result<String> {
     let Some(encoded) = value.strip_prefix(PREFIX) else {
         return Ok(value.into());
     };
@@ -93,7 +118,7 @@ pub fn decrypt(value: &str) -> Result<String> {
     }
     let iv: [u8; 12] = payload[..12].try_into()?;
     let sealed = [&payload[28..], &payload[12..28]].concat();
-    for key in std::iter::once(&KEYS.primary).chain(&KEYS.fallbacks) {
+    for key in keys {
         let cipher = Aes256Gcm::new(key.into());
         if let Ok(text) = cipher.decrypt(&Nonce::from(iv), sealed.as_slice()) {
             return Ok(String::from_utf8(text)?);
@@ -136,6 +161,14 @@ mod tests {
         assert_eq!(decrypt(&sealed).unwrap(), "A=1\nB=বাংলা");
         assert_eq!(decrypt("plain").unwrap(), "plain");
         assert!(decrypt("enc:v1:AAAA").is_err());
+    }
+
+    #[test]
+    fn exported_keys_read_what_was_saved() {
+        let sealed = encrypt("x");
+        let keys: Vec<Key> = read_keys(&export()).collect();
+        assert_eq!(open(&keys, &sealed).unwrap(), "x");
+        assert!(open(&[[1; 32]], &sealed).is_err());
     }
 
     #[test]

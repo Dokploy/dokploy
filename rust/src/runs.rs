@@ -17,7 +17,7 @@ use crate::error::{AppResult, bad};
 use crate::jobs::{self, Job};
 use crate::notify::{self, Event};
 use crate::util::{now_iso, random};
-use crate::{App, backups, docker, schedules, ui, volumes};
+use crate::{App, backups, docker, schedules, self_backup, ui, volumes};
 
 const KEEP_RUNS: i64 = 20;
 
@@ -256,11 +256,13 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
              left join svc on svc.id = coalesce(s."applicationId", s."composeId")
              left join server r on r."serverId" = s."serverId"
              where s.enabled and coalesce(svc."organizationId", r."organizationId", s."organizationId") is not null
+           union all {}
            union all
            select 'cleanup', "serverId", '50 23 * * *', 'UTC', "organizationId", '' from server where "enableDockerCleanup" and "serverType" = 'deploy'
            union all
            select 'cleanup', 'local', '50 23 * * *', 'UTC', (select id from organization order by created_at, id limit 1), ''
-             from (select 1 from "webServerSettings" where "enableDockerCleanup" limit 1) x where exists (select 1 from organization)"#
+             from (select 1 from "webServerSettings" where "enableDockerCleanup" limit 1) x where exists (select 1 from organization)"#,
+        self_backup::PLANS
     )))
     .fetch_all(&app.pool)
     .await?;
@@ -280,6 +282,7 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
         }
         let (column, started) = match kind.as_str() {
             "backup" => ("backupId", backups::run(app, &actor, &id).await),
+            "dokploy" => ("backupId", self_backup::run(app, &actor, &id).await),
             "volume" => ("volumeBackupId", volumes::run(app, &actor, &id).await),
             _ => ("scheduleId", schedules::run(app, &actor, &id).await),
         };
@@ -287,6 +290,7 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
             tracing::warn!("{kind} {id} could not start: {e:?}");
             let event = match kind.as_str() {
                 "backup" => Some(Event::DatabaseBackup),
+                "dokploy" => Some(Event::DokployBackup),
                 "volume" => Some(Event::VolumeBackup),
                 _ => None,
             };
@@ -299,14 +303,11 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
                         "backup"
                     }
                 );
-                let path = format!(
-                    "/{}s/{id}",
-                    if kind == "volume" {
-                        "volume-backup"
-                    } else {
-                        "backup"
-                    }
-                );
+                let path = match kind.as_str() {
+                    "volume" => format!("/volume-backups/{id}"),
+                    "dokploy" => "/dokploy-backup".into(),
+                    _ => format!("/backups/{id}"),
+                };
                 let reason = jobs::reason(&e);
                 notify::finished(
                     app,
