@@ -38,6 +38,7 @@ mod terminal;
 mod traefik;
 mod two_factor;
 mod ui;
+mod uploads;
 mod util;
 mod volumes;
 mod webhook;
@@ -288,6 +289,10 @@ fn router(app: App) -> Router {
         .route(
             "/applications/{id}/repository",
             get(git::application_page).post(git::choose_application),
+        )
+        .route(
+            "/applications/{id}/upload",
+            post(uploads::upload).layer(DefaultBodyLimit::disable()),
         )
         .route("/applications/{id}/source", post(git::switch_application))
         .route(

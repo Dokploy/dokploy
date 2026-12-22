@@ -155,7 +155,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "application.saveBuildType",
         "/applications/{id}/build",
-        "applicationId! buildType! dockerfile dockerContextPath dockerBuildStage publishDirectory isStaticSpa",
+        "applicationId! buildType! dockerfile dockerContextPath dockerBuildStage publishDirectory isStaticSpa railpackVersion herokuVersion",
         "Choose how to build",
     ),
     post(
@@ -1157,6 +1157,7 @@ async fn application(
             let yes = |on: bool| on.then_some("yes");
             let input = form(json!({
                 "build_type": i.text("buildType"), "dockerfile": or("dockerfile"), "context": or("dockerContextPath"),
+                "railpack": or("railpackVersion"), "heroku": or("herokuVersion"),
                 "stage": or("dockerBuildStage"), "publish": or("publishDirectory"), "spa": yes(spa),
                 "env_file": yes(s.flag("createEnvFile")), "no_cache": yes(s.flag("cleanCache")),
                 "build_args": swarm::decrypt(s.row["buildArgs"].as_str())?,

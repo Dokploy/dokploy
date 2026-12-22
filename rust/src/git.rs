@@ -1551,20 +1551,34 @@ pub struct SwitchInput {
     source: String,
 }
 
+fn own_sources(table: &str) -> &'static [(&'static str, &'static str)] {
+    match table {
+        "compose" => &[
+            ("git", "Any Git address"),
+            ("raw", "A Compose file written here"),
+        ],
+        _ => &[
+            ("git", "Any Git address"),
+            ("docker", "Docker image"),
+            ("drop", "Uploaded zip file"),
+        ],
+    }
+}
+
 /// Lets a service use another kind of source. What was set for the old one stays saved.
 pub fn switch_form(s: &Service, base: &str) -> Html {
-    let own = if base.starts_with("/compose") {
-        ("raw", "A Compose file written here")
+    let own = own_sources(if base.starts_with("/compose") {
+        "compose"
     } else {
-        ("docker", "Docker image")
-    };
+        "application"
+    });
     let current = s.text("sourceType");
     html! {
         details {
             summary { "Use another source" }
             @if kind(current).is_none() { p { a href=(format!("{base}/repository")) { "A repository of a connected Git account" } } }
-            @for (value, text) in [("git", "Any Git address"), own] {
-                @if value != current { (ui::action(&format!("{base}/source"), text, None, &[("source", value)])) }
+            @for (value, text) in own {
+                @if *value != current { (ui::action(&format!("{base}/source"), text, None, &[("source", *value)])) }
             }
         }
     }
@@ -1578,7 +1592,7 @@ async fn switch(
     source: &str,
 ) -> AppResult<Redirect> {
     swarm::load(&app, &actor, table, &id).await?;
-    if source != "git" && source != if table == "compose" { "raw" } else { "docker" } {
+    if !own_sources(table).iter().any(|(value, _)| *value == source) {
         return bad("Choose a source.");
     }
     swarm::update(&app, table, &id, &json!({"sourceType": source})).await?;

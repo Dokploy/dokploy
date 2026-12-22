@@ -1,6 +1,8 @@
+use sha2::{Digest, Sha256};
+
 use crate::error::{AppResult, bad};
 use crate::swarm::Service;
-use crate::util::{is_docker_name, is_image_ref, quote};
+use crate::util::{is_docker_name, is_image_ref, quote, random};
 
 const SPA_CONFIG: &str = "worker_processes 1;
 events { worker_connections 1024; }
@@ -21,6 +23,25 @@ http {
 ";
 
 pub const NIXPACKS_VERSION: &str = "1.41.0";
+const PACK_VERSION: &str = "0.39.1";
+pub const RAILPACK_VERSION: &str = "0.15.4";
+pub const HEROKU_VERSION: &str = "24";
+
+/// Each build type with the text shown for it.
+pub const TYPES: [(&str, &str); 6] = [
+    ("dockerfile", "Dockerfile"),
+    ("nixpacks", "Nixpacks (detects the language)"),
+    ("railpack", "Railpack (detects the language)"),
+    ("heroku_buildpacks", "Heroku buildpacks"),
+    ("paketo_buildpacks", "Paketo buildpacks"),
+    ("static", "Static files"),
+];
+
+pub fn is_version(s: &str) -> bool {
+    !s.is_empty()
+        && s.split('.')
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+}
 
 pub fn is_repo_path(s: &str) -> bool {
     !s.starts_with('-') && !s.split('/').any(|p| p == "..") && !s.chars().any(char::is_control)
@@ -74,6 +95,11 @@ pub fn check_source(url: &str, branch: &str) -> AppResult<()> {
         return bad("Enter a valid branch.");
     }
     Ok(())
+}
+
+fn is_shell_name(s: &str) -> bool {
+    !s.starts_with(|c: char| c.is_ascii_digit())
+        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 fn join(parts: &[&str]) -> String {
@@ -162,7 +188,9 @@ git -C {dir} log -1 --format='Commit %h: %s'
 pub struct Build<'a> {
     pub app: &'a Service,
     pub image: &'a str,
-    pub source: &'a Source,
+    /// Uploaded code has none, because it is on the server already.
+    pub source: Option<&'a Source>,
+    pub folder: &'a str,
     pub build_args: String,
     pub build_secrets: String,
 }
@@ -174,7 +202,7 @@ impl Build<'_> {
 
     pub fn script(&self) -> AppResult<String> {
         let app = self.app;
-        let folder = self.source.folder.as_str();
+        let folder = self.folder;
         let publish = app.text("publishDirectory");
         for path in [
             folder,
@@ -186,7 +214,15 @@ impl Build<'_> {
                 return bad("A path in the build settings is not valid.");
             }
         }
-        let clone = clone_script(app, self.source)?;
+        let code = match self.source {
+            Some(source) => clone_script(app, source)?,
+            None => format!(
+                "work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
+[ -d {} ] || {{ echo 'This server has no uploaded code. Upload the zip file again.' >&2; exit 1; }}
+",
+                quote(&self.code_dir()?)
+            ),
+        };
         let build = match app.text("buildType") {
             "dockerfile" => {
                 let name = Some(app.text("dockerfile"))
@@ -200,15 +236,24 @@ impl Build<'_> {
             }
             "static" => self.static_site(folder, publish)?,
             "nixpacks" => self.nixpacks(folder, publish)?,
-            _ => {
-                return bad(
-                    "This build type is not supported by this version yet. Use Dockerfile, Static or Nixpacks.",
-                );
+            "railpack" => self.railpack(folder)?,
+            "heroku_buildpacks" => {
+                let version = Some(app.text("herokuVersion"))
+                    .filter(|v| !v.is_empty())
+                    .unwrap_or(HEROKU_VERSION);
+                if !is_version(version) {
+                    return bad("The version of the Heroku builder is not valid.");
+                }
+                self.buildpacks(folder, &format!("heroku/builder:{version}"))?
             }
+            "paketo_buildpacks" => {
+                self.buildpacks(folder, "paketobuildpacks/builder-jammy-full")?
+            }
+            _ => return bad("Choose a build type first."),
         };
         Ok(format!(
             "set -e
-{clone}{build}docker tag {} {}
+{code}{build}docker tag {} {}
 echo 'The image is ready.'",
             quote(self.image),
             quote(&format!("{}:latest", app.app_name()?))
@@ -284,6 +329,89 @@ echo 'The image is ready.'",
             ),
         );
         Ok(script + &self.docker(&join(&[folder, "Dockerfile"]), "", "")?)
+    }
+
+    /// Lines that set the variables, and `--env` flags that name them. That way the values are not
+    /// in the list of processes, except of those that would change how the build tool itself runs.
+    fn variables(&self) -> AppResult<(String, String)> {
+        let (mut exports, mut flags) = (String::new(), String::new());
+        for (key, value) in self.app.resolve(&self.app.env)? {
+            let own = ["PATH", "HOME", "TMPDIR", "IFS", "ENV"].contains(&key.as_str())
+                || key.starts_with("DOCKER_")
+                || key.starts_with("LD_")
+                || !is_shell_name(&key);
+            if own {
+                flags += &format!(" --env {}", quote(&format!("{key}={value}")));
+            } else {
+                exports += &format!("export {key}={}\n", quote(&value));
+                flags += &format!(" --env {key}");
+            }
+        }
+        Ok((exports, flags))
+    }
+
+    fn buildpacks(&self, folder: &str, builder: &str) -> AppResult<String> {
+        let dir = quote(&format!("{}/{}", self.code_dir()?, join(&[folder])));
+        let (exports, mut flags) = self.variables()?;
+        if self.app.flag("cleanCache") {
+            flags += " --clear-cache";
+        }
+        Ok(format!(
+            "if ! command -v pack >/dev/null; then
+  echo 'Installing pack {v}.'
+  case $(uname -m) in aarch64|arm64) arch=-arm64 ;; *) arch= ;; esac
+  curl -fsSL \"https://github.com/buildpacks/pack/releases/download/v{v}/pack-v{v}-linux$arch.tgz\" | tar -xzo -C /usr/local/bin pack
+fi
+(
+{exports}pack build {} --path {dir} --builder {}{flags}
+)
+",
+            quote(self.image),
+            quote(builder),
+            v = PACK_VERSION
+        ))
+    }
+
+    fn railpack(&self, folder: &str) -> AppResult<String> {
+        let dir = quote(&format!("{}/{}", self.code_dir()?, join(&[folder])));
+        let version = Some(self.app.text("railpackVersion"))
+            .filter(|v| !v.is_empty())
+            .unwrap_or(RAILPACK_VERSION);
+        if !is_version(version) {
+            return bad("The version of Railpack is not valid.");
+        }
+        let (exports, prepare) = self.variables()?;
+        let (mut secrets, mut flags) = (String::new(), String::new());
+        let mut hash = Sha256::new();
+        for (i, (key, value)) in self.app.resolve(&self.app.env)?.iter().enumerate() {
+            hash.update(format!("{key}={value}\n"));
+            secrets += &format!(
+                "(umask 077; printf %s {} > \"$work/secret{i}\")\n",
+                quote(value)
+            );
+            flags += &format!(" --secret id={},src=\"$work/secret{i}\"", quote(key));
+        }
+        if self.app.flag("cleanCache") {
+            flags += &format!(" --build-arg cache-key={}", random(10));
+        }
+        // Railpack needs a builder that Docker does not have by itself, so each build makes its own.
+        Ok(format!(
+            "docker buildx version >/dev/null 2>&1 || {{ echo 'Railpack needs the Docker plugin buildx. Install the package docker-buildx-plugin on this server first.' >&2; exit 1; }}
+if ! railpack --version 2>/dev/null | grep -qwF {version}; then
+  echo 'Installing Railpack {version}.'
+  curl -fsSL \"https://github.com/railwayapp/railpack/releases/download/v{version}/railpack-v{version}-$(uname -m)-unknown-linux-musl.tar.gz\" | tar -xzo -C /usr/local/bin railpack
+fi
+{secrets}(
+{exports}railpack prepare {dir} --plan-out \"$work/plan.json\" --info-out \"$work/info.json\"{prepare}
+)
+builder=\"railpack-$(basename \"$work\")\"
+trap 'docker buildx rm \"$builder\" >/dev/null 2>&1 || true; rm -rf \"$work\"' EXIT
+docker buildx create --name \"$builder\" --driver docker-container >/dev/null
+docker buildx build --builder \"$builder\" --build-arg BUILDKIT_SYNTAX=ghcr.io/railwayapp/railpack-frontend:v{version} --build-arg secrets-hash={:x}{flags} -f \"$work/plan.json\" --output {} {dir}
+",
+            hash.finalize(),
+            quote(&format!("type=docker,name={}", self.image))
+        ))
     }
 
     fn nixpacks(&self, folder: &str, publish: &str) -> AppResult<String> {
@@ -386,7 +514,8 @@ mod tests {
         Build {
             app,
             image: "web-abc:d1",
-            source: &source,
+            source: Some(&source),
+            folder: app.text("customGitBuildPath"),
             build_args: "V=1".into(),
             build_secrets: "T=hidden".into(),
         }
@@ -423,6 +552,9 @@ mod tests {
             json!({}),
             json!({"buildType": "static", "isStaticSpa": true, "publishDirectory": "dist it's"}),
             json!({"buildType": "nixpacks", "publishDirectory": "dist"}),
+            json!({"buildType": "railpack", "env": "A=it's\nPATH=/x", "cleanCache": true}),
+            json!({"buildType": "heroku_buildpacks", "env": "A=1"}),
+            json!({"buildType": "paketo_buildpacks", "customGitBuildPath": "a b"}),
             json!({"customGitBuildPath": "/api/", "dockerContextPath": "/", "dockerBuildStage": "prod"}),
         ];
         for case in cases {
@@ -452,6 +584,18 @@ mod tests {
     }
 
     #[test]
+    fn variables_stay_out_of_the_command() {
+        let app = app(json!({"buildType": "heroku_buildpacks", "env": "A=hidden\nPATH=/x"}));
+        let text = script(&app, None).unwrap();
+        let line = text.lines().find(|l| l.contains("pack build")).unwrap();
+        assert!(
+            line.contains(" --env A ") && line.contains("'PATH=/x'"),
+            "{line}"
+        );
+        assert!(!line.contains("hidden"));
+    }
+
+    #[test]
     fn paths_follow_the_typescript_layout() {
         let text = script(&app(json!({"customGitBuildPath": "/api/"})), None).unwrap();
         assert!(text.contains("-f '/etc/dokploy/applications/web-abc/code/api/Dockerfile'"));
@@ -464,7 +608,9 @@ mod tests {
             json!({"customGitBuildPath": "../../x"}),
             json!({"customGitBranch": "--x"}),
             json!({"customGitUrl": "git@github.com:a/b"}),
-            json!({"buildType": "railpack"}),
+            json!({"buildType": "railpack", "railpackVersion": "1;id"}),
+            json!({"buildType": "heroku_buildpacks", "herokuVersion": "24 x"}),
+            json!({"buildType": ""}),
         ] {
             assert!(script(&app(case.clone()), None).is_err(), "{case}");
         }

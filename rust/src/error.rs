@@ -20,6 +20,12 @@ pub fn bad<T>(message: impl Into<String>) -> AppResult<T> {
     Err(AppError::BadRequest(message.into()))
 }
 
+impl From<std::io::Error> for AppError {
+    fn from(e: std::io::Error) -> Self {
+        anyhow::Error::from(e).into()
+    }
+}
+
 impl From<anyhow::Error> for AppError {
     fn from(e: anyhow::Error) -> Self {
         Self::Internal(e)

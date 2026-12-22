@@ -621,8 +621,8 @@ pub mod tests {
         Service {
             id: "id1".into(),
             folder: APPS_DIR,
+            env: row["env"].as_str().unwrap_or("").into(),
             row,
-            env: String::new(),
             project: scope("Shop"),
             environment: scope("production"),
             organization_id: "org".into(),

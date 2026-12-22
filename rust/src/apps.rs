@@ -18,7 +18,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
-use crate::{App, crypto, databases, git, jobs, servers, ui, webhook};
+use crate::{App, crypto, databases, git, jobs, servers, ui, uploads, webhook};
 
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
@@ -68,6 +68,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     label { "Source" select name="source" {
                         option value="git" { "Git repository" }
                         option value="docker" { "Docker image" }
+                        option value="drop" { "Uploaded zip file" }
                     } }
                     button { "Create application" }
                 }
@@ -90,7 +91,7 @@ pub async fn create(
     Form(input): Form<CreateInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&input.name)?;
-    if !matches!(input.source.as_str(), "git" | "docker") {
+    if !matches!(input.source.as_str(), "git" | "docker" | "drop") {
         return bad("Choose a source.");
     }
     if !databases::environments(&app, &actor)
@@ -230,6 +231,7 @@ pub async fn show(
                     (check("submodules", s.flag("enableSubmodules"), "Include submodules"))
                     button { "Save source" }
                 },
+                "drop" => (uploads::form(&s, &base)),
                 other if git::kind(other).is_some() => (git::summary(&s, &base)),
                 other => p.error { "This application uses " (other) " as its source, which this version cannot deploy yet." }
             }
@@ -239,7 +241,7 @@ pub async fn show(
                 h2 { "Build" }
                 form method="post" action=(format!("{base}/build")) {
                     label { "Build type" select name="build_type" {
-                        @for (value, text) in [("dockerfile", "Dockerfile"), ("nixpacks", "Nixpacks (detects the language)"), ("static", "Static files")] {
+                        @for (value, text) in build::TYPES {
                             option value=(value) selected[value == s.text("buildType")] { (text) }
                         }
                     } }
@@ -247,6 +249,8 @@ pub async fn show(
                     label { "Docker context folder (empty for the Dockerfile's folder)" input name="context" value=(s.text("dockerContextPath")) autocapitalize="off"; }
                     label { "Docker build stage" input name="stage" value=(s.text("dockerBuildStage")) autocapitalize="off"; }
                     label { "Publish folder, for Nixpacks and static sites" input name="publish" value=(s.text("publishDirectory")) autocapitalize="off"; }
+                    label { "Railpack version" input name="railpack" value=(s.text("railpackVersion")) placeholder=(build::RAILPACK_VERSION) autocapitalize="off"; }
+                    label { "Heroku builder version" input name="heroku" value=(s.text("herokuVersion")) placeholder=(build::HEROKU_VERSION) autocapitalize="off"; }
                     (check("spa", s.flag("isStaticSpa"), "Single-page app: send unknown addresses to index.html"))
                     (check("env_file", s.flag("createEnvFile"), "Write the variables to a .env file before a Dockerfile build"))
                     (check("no_cache", s.flag("cleanCache"), "Build without cache"))
@@ -441,6 +445,10 @@ pub struct BuildInput {
     context: String,
     stage: String,
     publish: String,
+    #[serde(default)]
+    railpack: String,
+    #[serde(default)]
+    heroku: String,
     spa: Option<String>,
     env_file: Option<String>,
     no_cache: Option<String>,
@@ -454,8 +462,15 @@ pub async fn save_build(
     Path(id): Path<String>,
     Form(i): Form<BuildInput>,
 ) -> AppResult<Redirect> {
-    if !matches!(i.build_type.as_str(), "dockerfile" | "nixpacks" | "static") {
+    if !build::TYPES.iter().any(|(t, _)| *t == i.build_type) {
         return bad("Choose a build type.");
+    }
+    let (railpack, heroku) = (i.railpack.trim(), i.heroku.trim());
+    if [railpack, heroku]
+        .iter()
+        .any(|v| !v.is_empty() && !build::is_version(v))
+    {
+        return bad("Enter a version such as 0.15.4.");
     }
     if ![&i.dockerfile, &i.context, &i.publish]
         .iter()
@@ -476,6 +491,7 @@ pub async fn save_build(
     save(&app, &actor, &id, json!({
         "buildType": i.build_type, "dockerfile": optional(&i.dockerfile), "dockerContextPath": optional(&i.context),
         "dockerBuildStage": optional(&i.stage), "publishDirectory": optional(&i.publish),
+        "railpackVersion": optional(railpack), "herokuVersion": optional(heroku),
         "isStaticSpa": i.spa.is_some(), "createEnvFile": i.env_file.is_some(), "cleanCache": i.no_cache.is_some(),
         "buildArgs": crypto::encrypt(&args), "buildSecrets": crypto::encrypt(&secrets),
     }))
@@ -715,6 +731,7 @@ struct Plan {
     /// Builds or pulls the image. A rollback has none, because its image already exists.
     script: String,
     auth: Option<RegistryAuth>,
+    built: bool,
     from_git: bool,
 }
 
@@ -766,7 +783,7 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
         notify::finished(&notifier, &org, event, &s.id, title, format!("/jobs/{}", job.id), failure).await;
         result?;
         job.line("The application is running.");
-        if plan.from_git {
+        if plan.built {
             remove_old_images(&pool, &target, &s, &job).await?;
         }
         Ok(())
@@ -866,18 +883,25 @@ pub async fn start_deploy(
             script: build::pull_script(&s)?,
             image: s.text("dockerImage").into(),
             title: title.unwrap_or(s.text("dockerImage")).into(),
+            built: false,
             from_git: false,
             deployment,
             auth,
             service: s,
         }
     } else {
-        let source = git::source(app, actor, &s).await?;
+        let source = match s.text("sourceType") {
+            "drop" => None,
+            _ => Some(git::source(app, actor, &s).await?),
+        };
         let image = image_tag(s.app_name()?, &deployment);
         let script = Build {
             app: &s,
             image: &image,
-            source: &source,
+            source: source.as_ref(),
+            folder: source
+                .as_ref()
+                .map_or(s.text("dropBuildPath"), |s| &s.folder),
             build_args: swarm::decrypt(s.row["buildArgs"].as_str())?,
             build_secrets: swarm::decrypt(s.row["buildSecrets"].as_str())?,
         }
@@ -886,7 +910,8 @@ pub async fn start_deploy(
             script,
             image,
             title: title.unwrap_or("Manual deployment").into(),
-            from_git: true,
+            built: true,
+            from_git: source.is_some(),
             deployment,
             auth: None,
             service: s,
@@ -935,6 +960,7 @@ docker tag {old} {}",
             image,
             script,
             auth: None,
+            built: false,
             from_git: false,
         },
     )
