@@ -11,6 +11,7 @@ mod domains;
 mod envs;
 mod error;
 mod exec;
+mod files;
 mod firewall;
 mod jobs;
 mod keys;
@@ -25,6 +26,7 @@ mod services;
 mod storage;
 mod swarm;
 mod templates;
+mod terminal;
 mod traefik;
 mod ui;
 mod util;
@@ -34,6 +36,7 @@ use std::net::SocketAddr;
 
 use anyhow::{Context, Result};
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::http::header;
 use axum::middleware;
 use axum::response::Redirect;
@@ -163,6 +166,22 @@ fn router(app: App) -> Router {
             post(docker::remove_volume),
         )
         .route("/servers/{id}/docker/prune", post(docker::prune))
+        .route("/xterm-6.0.0/{file}", get(terminal::asset))
+        .route("/terminal.js", get(terminal::script))
+        .route("/servers/{id}/terminal", get(terminal::show))
+        .route("/servers/{id}/terminal/connect", get(terminal::connect))
+        .route(
+            "/servers/{id}/files",
+            get(files::show)
+                .post(files::save)
+                .layer(DefaultBodyLimit::max(files::FORM_LIMIT)),
+        )
+        .route("/servers/{id}/files/act", post(files::act))
+        .route("/servers/{id}/files/download", get(files::download))
+        .route(
+            "/servers/{id}/files/upload",
+            post(files::upload).layer(DefaultBodyLimit::disable()),
+        )
         .route("/projects", get(projects::list).post(projects::create))
         .route("/projects/{id}/delete", post(projects::delete))
         .route("/applications", get(apps::list).post(apps::create))

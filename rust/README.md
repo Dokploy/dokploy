@@ -65,7 +65,8 @@ Back up the database before pointing this build at an existing install.
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |
 | Backup and restore of Dokploy itself, libSQL backups, automatic Docker clean-up | Not started; saved ones do not run |
-| Interactive terminal, file manager | Not started |
+| Terminal on a server and inside containers | Done |
+| File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
 | Member invitations and permissions, two-factor sign-in, API keys | Not started |
 | Notifications, monitoring | Not started |
 | Webhooks and the public API | Not started |
@@ -73,6 +74,9 @@ Back up the database before pointing this build at an existing install.
 Until these exist, the build refuses rather than guesses: members without the owner or admin role cannot
 use it, accounts with two-factor authentication cannot sign in, and services that use a setting marked as
 not started cannot be deployed.
+
+The terminal in the browser is [xterm.js](https://github.com/xtermjs/xterm.js) (MIT license), kept in
+`assets/xterm`. It is the only third-party script.
 
 Code under `proprietary` directories has a separate license and is not part of this port.
 

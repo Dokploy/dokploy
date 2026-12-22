@@ -199,3 +199,21 @@ button.danger {
 code {
 	overflow-wrap: anywhere;
 }
+#terminal {
+	height: max(16rem, 100dvh - 22rem);
+	padding: 0.5rem;
+	background: #131416;
+	border-radius: 6px;
+	overflow: hidden;
+}
+.keys {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin: 0.5rem 0;
+}
+textarea.file {
+	min-height: 60vh;
+	white-space: pre;
+	overflow-x: auto;
+}

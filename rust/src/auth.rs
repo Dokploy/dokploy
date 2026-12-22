@@ -153,30 +153,49 @@ impl FromRequestParts<App> for Admin {
     }
 }
 
+pub fn same_origin(headers: &HeaderMap) -> bool {
+    let text = |name: header::HeaderName| headers.get(name).and_then(|v| v.to_str().ok());
+    let origin = text(header::ORIGIN)
+        .and_then(|o| o.split_once("://"))
+        .map(|(_, h)| h);
+    origin.is_some() && origin == text(header::HOST)
+}
+
+/// Whether someone who opened a long-lived connection is still signed in with the same rights.
+pub async fn still_admin(app: &App, admin: &Admin) -> AppResult<bool> {
+    Ok(sqlx::query_scalar(
+        r#"select exists (select 1 from session s join "user" u on u.id = s.user_id
+             join member m on m.user_id = u.id and m.organization_id = $2 and m.role in ('owner', 'admin')
+           where s.token = $1 and s.expires_at > (now() at time zone 'utc')
+             and coalesce(u.banned, false) = false)"#,
+    )
+    .bind(&admin.token)
+    .bind(&admin.org_id)
+    .fetch_one(&app.pool)
+    .await?)
+}
+
 /// Rejects cross-site form posts and adds security headers.
 pub async fn guard(request: Request, next: Next) -> Response {
-    if request.method() != Method::GET && request.method() != Method::HEAD {
-        let headers = request.headers();
-        let text = |name: header::HeaderName| headers.get(name).and_then(|v| v.to_str().ok());
-        let origin = text(header::ORIGIN)
-            .and_then(|o| o.split_once("://"))
-            .map(|(_, h)| h);
-        if origin.is_none() || origin != text(header::HOST) {
-            return (StatusCode::FORBIDDEN, "Cross-site request rejected").into_response();
-        }
+    if request.method() != Method::GET
+        && request.method() != Method::HEAD
+        && !same_origin(request.headers())
+    {
+        return (StatusCode::FORBIDDEN, "Cross-site request rejected").into_response();
     }
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     for (name, value) in [
-        (
-            header::CONTENT_SECURITY_POLICY,
-            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
-        ),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "same-origin"),
     ] {
         headers.insert(name, HeaderValue::from_static(value));
     }
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static(
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        ));
     headers
         .entry(header::CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));

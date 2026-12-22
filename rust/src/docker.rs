@@ -59,6 +59,8 @@ docker system df",
                             td {
                                 a href=(format!("{base}/logs?id={cid}")) { "Logs" } " "
                                 @if field(c, "State") == "running" {
+                                    a href=(format!("/servers/{id}/terminal?container={cid}")) { "Terminal" } " "
+                                    a href=(format!("/servers/{id}/files?container={cid}")) { "Files" } " "
                                     (ui::action(&container, "Restart", None, &[("action", "restart"), ("id", cid)]))
                                     (ui::action(&container, "Stop", Some(&format!("Stop {name}?")), &[("action", "stop"), ("id", cid)]))
                                 } @else {

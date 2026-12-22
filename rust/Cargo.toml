@@ -9,17 +9,20 @@ build = "build_script.rs"
 [dependencies]
 aes-gcm = "0.10"
 anyhow = "1"
-axum = { version = "0.8", features = ["macros"] }
+axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
 base64 = "0.22"
 bcrypt = "0.19"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 chrono-tz = "0.10.4"
 croner = "3"
+futures-util = { version = "0.3.34", default-features = false }
 hex = "0.4"
 hmac = "0.12"
 idna = "1.1.0"
 include_dir = "0.7"
+libc = "0.2.192"
 maud = { version = "0.28", features = ["axum"] }
+pty-process = { version = "0.5.4", features = ["async"] }
 rand = "0.10"
 regex = "1.13.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }

@@ -3,11 +3,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::Context;
+use axum::body::Bytes;
 use russh::ChannelMsg;
 use russh::client;
 use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate, decode_secret_key};
 use sqlx::PgPool;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::mpsc;
 
 use crate::error::{AppError, AppResult};
 use crate::jobs::Job;
@@ -199,12 +201,16 @@ fn is_shared(name: &str) -> bool {
         || name.starts_with("DOCKER_")
 }
 
+fn shared_env() -> impl Iterator<Item = (String, String)> {
+    std::env::vars().filter(|(name, _)| is_shared(name))
+}
+
 async fn local(command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
     let mut child = tokio::process::Command::new("sh")
         .arg("-c")
         .arg(command)
         .env_clear()
-        .envs(std::env::vars().filter(|(name, _)| is_shared(name)))
+        .envs(shared_env())
         .stdin(if matches!(stdin, Input::None) {
             Stdio::null()
         } else {
@@ -256,7 +262,228 @@ async fn local(command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<
     Ok(collector.finish(status.code().unwrap_or(255) as u32))
 }
 
+pub enum Feed {
+    Data(Bytes),
+    Resize(u16, u16),
+    End,
+}
+
+pub enum Event {
+    Data(Bytes),
+    /// What the command wrote to its error output. A terminal has only one output.
+    Error(Bytes),
+    Exit(u32),
+}
+
+/// A running command that is fed and read piece by piece. Dropping it ends the command.
+pub struct Session {
+    pub input: mpsc::Sender<Feed>,
+    pub output: mpsc::Receiver<Event>,
+}
+
+type Feeds = mpsc::Receiver<Feed>;
+type Events = mpsc::Sender<Event>;
+
+const TERM: &str = "xterm-256color";
+
+impl Target {
+    /// Starts a command, in a terminal of the given columns and rows if there is one.
+    pub async fn start(&self, command: &str, size: Option<(u16, u16)>) -> AppResult<Session> {
+        let (input, feeds) = mpsc::channel(16);
+        let (events, output) = mpsc::channel(16);
+        match (self, size) {
+            (Self::Local, Some(size)) => local_terminal(command, size, feeds, events)?,
+            (Self::Local, None) => local_pipes(command, feeds, events)?,
+            (Self::Remote(r), size) => r.start(command, size, feeds, events).await?,
+        }
+        Ok(Session { input, output })
+    }
+}
+
+/// Passes output on until it ends. Returns false if nobody reads the session any more.
+async fn pump(mut from: impl AsyncRead + Unpin, to: &Events, wrap: fn(Bytes) -> Event) -> bool {
+    let mut buffer = vec![0; 32 * 1024];
+    while let Ok(n @ 1..) = from.read(&mut buffer).await {
+        let piece = Bytes::copy_from_slice(&buffer[..n]);
+        if to.send(wrap(piece)).await.is_err() {
+            return false;
+        }
+    }
+    true
+}
+
+/// Writes input until the session is dropped. A command that stopped reading is not an error,
+/// because it still has to report how it ended.
+async fn feed<W: AsyncWrite + Unpin>(pipe: W, mut feeds: Feeds, resize: impl Fn(&W, u16, u16)) {
+    let mut pipe = Some(pipe);
+    while let Some(feed) = feeds.recv().await {
+        let Some(open) = &mut pipe else { continue };
+        let keep = match feed {
+            Feed::Data(data) => open.write_all(&data).await.is_ok(),
+            Feed::Resize(cols, rows) => {
+                resize(open, cols, rows);
+                true
+            }
+            Feed::End => false,
+        };
+        if !keep {
+            pipe = None;
+        }
+    }
+}
+
+fn local_terminal(
+    command: &str,
+    (cols, rows): (u16, u16),
+    feeds: Feeds,
+    events: Events,
+) -> AppResult<()> {
+    let (pty, pts) = pty_process::open().context("could not open a terminal")?;
+    pty.resize(pty_process::Size::new(rows, cols))
+        .context("could not size the terminal")?;
+    let shell = pty_process::Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .env_clear()
+        .envs(shared_env())
+        .env("TERM", TERM)
+        .kill_on_drop(true);
+    // Programs started with nohup or in the background ignore these signals and pass that on,
+    // which would make Ctrl+C do nothing in the terminal.
+    // SAFETY: between fork and exec, the closure only calls signal(2), which is allowed there.
+    let shell = unsafe {
+        shell.pre_exec(|| {
+            for signal in [
+                libc::SIGINT,
+                libc::SIGQUIT,
+                libc::SIGHUP,
+                libc::SIGTERM,
+                libc::SIGTSTP,
+            ] {
+                libc::signal(signal, libc::SIG_DFL);
+            }
+            Ok(())
+        })
+    };
+    let mut child = shell.spawn(pts).context("could not start sh")?;
+    tokio::spawn(async move {
+        let (out, input) = pty.into_split();
+        let read = async {
+            // Background programs can hold the terminal open after the shell has ended.
+            let code = tokio::select! {
+                open = pump(out, &events, Event::Data) => {
+                    if !open { return }
+                    child.wait().await
+                }
+                code = async { let code = child.wait().await; tokio::time::sleep(Duration::from_millis(200)).await; code } => code,
+            };
+            let code = code.ok().and_then(|s| s.code()).unwrap_or(255);
+            let _ = events.send(Event::Exit(code as u32)).await;
+        };
+        tokio::select! {
+            () = read => {}
+            () = feed(input, feeds, |pty: &pty_process::OwnedWritePty, cols, rows| {
+                let _ = pty.resize(pty_process::Size::new(rows, cols));
+            }) => {}
+        }
+    });
+    Ok(())
+}
+
+fn local_pipes(command: &str, feeds: Feeds, events: Events) -> AppResult<()> {
+    let mut child = tokio::process::Command::new("sh")
+        .arg("-c")
+        .arg(command)
+        .env_clear()
+        .envs(shared_env())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .context("could not start sh")?;
+    let input = child.stdin.take().context("no stdin")?;
+    let out = child.stdout.take().context("no stdout")?;
+    let err = child.stderr.take().context("no stderr")?;
+    tokio::spawn(async move {
+        let read = async {
+            let (a, b) = tokio::join!(
+                pump(out, &events, Event::Data),
+                pump(err, &events, Event::Error)
+            );
+            if a && b {
+                let code = child.wait().await.ok().and_then(|s| s.code());
+                let _ = events.send(Event::Exit(code.unwrap_or(255) as u32)).await;
+            }
+        };
+        tokio::select! {
+            () = read => {}
+            () = feed(input, feeds, |_, _, _| {}) => {}
+        }
+    });
+    Ok(())
+}
+
 impl Remote {
+    async fn start(
+        &self,
+        command: &str,
+        size: Option<(u16, u16)>,
+        mut feeds: Feeds,
+        events: Events,
+    ) -> AppResult<()> {
+        let session = self.connect().await?;
+        let channel = session.channel_open_session().await.map_err(ssh_error)?;
+        if let Some((cols, rows)) = size {
+            channel
+                .request_pty(false, TERM, cols.into(), rows.into(), 0, 0, &[])
+                .await
+                .map_err(ssh_error)?;
+        }
+        channel.exec(false, command).await.map_err(ssh_error)?;
+        tokio::spawn(async move {
+            let (mut out, input) = channel.split();
+            let read = async {
+                let mut code = 255;
+                while let Some(message) = out.wait().await {
+                    let event = match message {
+                        ChannelMsg::Data { data } => Event::Data(data),
+                        ChannelMsg::ExtendedData { data, .. } => Event::Error(data),
+                        ChannelMsg::ExitStatus { exit_status } => {
+                            code = exit_status;
+                            continue;
+                        }
+                        _ => continue,
+                    };
+                    if events.send(event).await.is_err() {
+                        return;
+                    }
+                }
+                let _ = events.send(Event::Exit(code)).await;
+            };
+            let write = async {
+                while let Some(feed) = feeds.recv().await {
+                    let _ = match feed {
+                        Feed::Data(data) => input.data_bytes(data).await,
+                        Feed::Resize(cols, rows) => {
+                            input.window_change(cols.into(), rows.into(), 0, 0).await
+                        }
+                        Feed::End => input.eof().await,
+                    };
+                }
+            };
+            tokio::select! {
+                () = read => {}
+                () = write => {}
+            }
+            let _ = input.close().await;
+            let _ = session
+                .disconnect(russh::Disconnect::ByApplication, "", "en")
+                .await;
+        });
+        Ok(())
+    }
+
     async fn connect(&self) -> AppResult<client::Handle<HostKeyCheck>> {
         let key = decode_secret_key(&self.private_key, None).map_err(|e| {
             AppError::BadRequest(format!("The SSH private key could not be read: {e}"))

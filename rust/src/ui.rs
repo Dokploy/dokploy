@@ -79,7 +79,7 @@ pub fn server_page(admin: &Admin, server: &ServerView, tab: &str, body: Html) ->
             nav.tabs {
                 @for (path, label) in [
                     ("", "Overview"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
-                    ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/command", "Command"),
+                    ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
                 ] {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
                 }
