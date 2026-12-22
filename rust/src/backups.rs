@@ -11,7 +11,8 @@ use sqlx::{AssertSqlSafe, Row};
 use crate::access::Actor;
 use crate::apps::{check, optional};
 use crate::error::{AppResult, bad};
-use crate::jobs::Job;
+use crate::jobs::{self, Job};
+use crate::notify::{self, Event};
 use crate::runs::{self, SERVICES, cron_field, find_container, next_run, tracked};
 use crate::storage::{self, Storage, download, folder_of, is_key, retention};
 use crate::swarm::{self, Service};
@@ -559,21 +560,47 @@ async fn start(
     actor: &Actor,
     id: &str,
     source: Source,
-    verb: &str,
+    verb: &'static str,
     script: String,
 ) -> AppResult<String> {
     let (_, target) = servers::open(app, actor, source.service.server_id()).await?;
     let lock = swarm::lock(app, &format!("backup:{}", source.service.id))?;
     let title = format!("{verb} {}", source.service.name());
+    let (notifier, org) = (app.clone(), actor.org_id.clone());
+    let (service, name) = (source.service.id.clone(), source.service.name().to_string());
     tracked(
         app,
         actor,
         title,
         "backupId",
         id,
-        |job: Arc<Job>| async move {
+        move |job: Arc<Job>| async move {
             let _lock = lock;
-            target.root_secret_job(&script, &job).await
+            let result = target.root_secret_job(&script, &job).await;
+            if verb == "Back up" {
+                let failure = result.as_ref().err().map(|e| {
+                    format!("{}\n{}", job.tail(), jobs::reason(e))
+                        .trim()
+                        .to_string()
+                });
+                let state = if failure.is_some() {
+                    "failed"
+                } else {
+                    "finished"
+                };
+                let title = format!("Backup of {} {state}", name);
+                notify::finished(
+                    &notifier,
+                    &org,
+                    Event::DatabaseBackup,
+                    &service,
+                    title,
+                    format!("/jobs/{}", job.id),
+                    failure,
+                )
+                .await;
+            }
+            result
         },
     )
     .await

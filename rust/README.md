@@ -51,6 +51,14 @@ dokploy-rs reset-password [EMAIL]
 dokploy-rs reset-2fa [EMAIL]
 ```
 
+## Moving from the TypeScript build
+
+Monitoring has to be turned on again for each server, because it no longer uses the settings of the
+monitoring container. That container can be removed.
+
+The nightly Docker clean-up stays on where it was on. It now keeps the images of older versions of your
+applications, so that going back to them works, and it runs at 23:50 UTC.
+
 ## Status
 
 | Area | State |
@@ -80,12 +88,15 @@ dokploy-rs reset-2fa [EMAIL]
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |
-| Backup and restore of Dokploy itself, libSQL backups, automatic Docker clean-up | Not started; saved ones do not run |
+| Backup and restore of Dokploy itself, libSQL backups | Not started; saved ones do not run |
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
 | Members: invitation links, admin and member roles, access per project, environment and service | Done; links are shown for copying, not emailed |
 | Your account: name, email, password, two-factor sign-in with backup codes | Done |
-| Notifications, monitoring | Not started |
+| Notifications: email, Discord, Slack, Teams, Mattermost, Lark, Gotify, ntfy, custom webhook | Done; tried with local test servers, not with the real services |
+| Notifications: Telegram, Pushover, Resend | Written; only the content of the requests is tested |
+| Monitoring: CPU, memory, disk and network per server, CPU and memory per service, limits, messages when a server is overloaded or cannot be reached | Done; measured over SSH, so the monitoring container is not needed |
+| Automatic Docker clean-up every night | Done; off on new installs |
 | Webhooks, API keys and the public API | Not started |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only

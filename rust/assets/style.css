@@ -234,3 +234,141 @@ td select {
 	white-space: nowrap;
 	min-width: max-content;
 }
+fieldset {
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	display: grid;
+	gap: 0.4rem;
+	margin: 0;
+	min-width: 0;
+}
+textarea.short {
+	min-height: 4.5rem;
+}
+.choice {
+	display: inline-block;
+	padding: 0.4rem 0.7rem;
+	margin: 0 0.2rem 0.5rem 0;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	background: var(--panel);
+}
+:root {
+	--series-1: light-dark(#257de0, #338ced);
+	--series-2: light-dark(#f47230, #e76624);
+}
+.charts {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+	gap: 1rem;
+}
+.chart {
+	margin: 0;
+	padding: 0.9rem 1rem;
+	min-width: 0;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+}
+.chart figcaption {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1rem;
+	margin-bottom: 0.75rem;
+}
+.key {
+	display: inline-block;
+	width: 14px;
+	height: 3px;
+	margin-right: 0.35rem;
+	vertical-align: middle;
+}
+.key.s1 {
+	background: var(--series-1);
+}
+.key.s2 {
+	background: var(--series-2);
+}
+.plot {
+	position: relative;
+	height: 130px;
+	margin-left: 4.5rem;
+}
+.plot svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.plot path {
+	fill: none;
+	stroke-width: 2;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+.plot .grid {
+	stroke: var(--line);
+	stroke-width: 1;
+}
+.plot .limit {
+	stroke: var(--muted);
+	stroke-width: 1.5;
+	stroke-dasharray: 6 4;
+}
+.plot path.s1 {
+	stroke: var(--series-1);
+}
+.plot path.s2 {
+	stroke: var(--series-2);
+}
+.plot > span,
+.times {
+	color: var(--muted);
+	font-size: 0.78rem;
+	font-variant-numeric: tabular-nums;
+}
+.plot > span {
+	position: absolute;
+	right: calc(100% + 0.5rem);
+	white-space: nowrap;
+	transform: translateY(-50%);
+}
+.plot .high {
+	top: 0;
+}
+.plot .middle {
+	top: 50%;
+}
+.plot .bottom {
+	top: 100%;
+}
+.times {
+	display: flex;
+	justify-content: space-between;
+	margin: 0.5rem 0 0 4.5rem;
+}
+.cursor {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--muted);
+	pointer-events: none;
+}
+.tip {
+	position: absolute;
+	top: 0;
+	z-index: 1;
+	padding: 0.35rem 0.6rem;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	font-size: 0.8rem;
+	white-space: nowrap;
+	pointer-events: none;
+}
+.charts ~ details .scroll {
+	max-height: 24rem;
+	overflow-y: auto;
+}

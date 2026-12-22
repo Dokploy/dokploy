@@ -15,8 +15,9 @@ use crate::access::Actor;
 use crate::auth::User;
 use crate::error::{AppResult, bad};
 use crate::jobs::{self, Job};
+use crate::notify::{self, Event};
 use crate::util::{now_iso, random};
-use crate::{App, backups, schedules, ui, volumes};
+use crate::{App, backups, docker, schedules, ui, volumes};
 
 const KEEP_RUNS: i64 = 20;
 
@@ -225,7 +226,7 @@ pub async fn history(app: &App, column: &'static str, id: &str) -> AppResult<Htm
 
 /// Acts for an organization when nobody is signed in. Rows on the machine Dokploy runs on can
 /// only have been saved by someone who may use it, so they may run here.
-fn timetable(org: String) -> Actor {
+pub fn timetable(org: String) -> Actor {
     Actor {
         user: User {
             email: "Schedule".into(),
@@ -241,19 +242,24 @@ fn timetable(org: String) -> Actor {
 async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Result<()> {
     let rows = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES})
-           select 'backup', b."backupId", b.schedule, 'UTC', svc."organizationId" from backup b
+           select 'backup', b."backupId", b.schedule, 'UTC', svc."organizationId", svc.id from backup b
              join svc on svc.id = coalesce(b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId", b."libsqlId")
              where b.enabled
            union all
-           select 'volume', v."volumeBackupId", v."cronExpression", 'UTC', svc."organizationId" from volume_backup v
+           select 'volume', v."volumeBackupId", v."cronExpression", 'UTC', svc."organizationId", svc.id from volume_backup v
              join svc on svc.id = coalesce(v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId", v."libsqlId")
              where v.enabled
            union all
            select 'schedule', s."scheduleId", s."cronExpression", coalesce(s.timezone, ''),
-             coalesce(svc."organizationId", r."organizationId", s."organizationId") from schedule s
+             coalesce(svc."organizationId", r."organizationId", s."organizationId"), '' from schedule s
              left join svc on svc.id = coalesce(s."applicationId", s."composeId")
              left join server r on r."serverId" = s."serverId"
-             where s.enabled and coalesce(svc."organizationId", r."organizationId", s."organizationId") is not null"#
+             where s.enabled and coalesce(svc."organizationId", r."organizationId", s."organizationId") is not null
+           union all
+           select 'cleanup', "serverId", '50 23 * * *', 'UTC', "organizationId", '' from server where "enableDockerCleanup" and "serverType" = 'deploy'
+           union all
+           select 'cleanup', 'local', '50 23 * * *', 'UTC', (select id from organization order by created_at, id limit 1), ''
+             from (select 1 from "webServerSettings" where "enableDockerCleanup" limit 1) x where exists (select 1 from organization)"#
     )))
     .fetch_all(&app.pool)
     .await?;
@@ -265,6 +271,12 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
             continue;
         }
         let actor = timetable(r.get(4));
+        if kind == "cleanup" {
+            if let Err(e) = docker::nightly(app, &actor, &id).await {
+                tracing::warn!("Docker clean-up on {id} could not start: {e:?}");
+            }
+            continue;
+        }
         let (column, started) = match kind.as_str() {
             "backup" => ("backupId", backups::run(app, &actor, &id).await),
             "volume" => ("volumeBackupId", volumes::run(app, &actor, &id).await),
@@ -272,6 +284,40 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
         };
         if let Err(e) = started {
             tracing::warn!("{kind} {id} could not start: {e:?}");
+            let event = match kind.as_str() {
+                "backup" => Some(Event::DatabaseBackup),
+                "volume" => Some(Event::VolumeBackup),
+                _ => None,
+            };
+            if let Some(event) = event {
+                let title = format!(
+                    "The {} could not start",
+                    if kind == "volume" {
+                        "volume backup"
+                    } else {
+                        "backup"
+                    }
+                );
+                let path = format!(
+                    "/{}s/{id}",
+                    if kind == "volume" {
+                        "volume-backup"
+                    } else {
+                        "backup"
+                    }
+                );
+                let reason = jobs::reason(&e);
+                notify::finished(
+                    app,
+                    &actor.org_id,
+                    event,
+                    &r.get::<String, _>(5),
+                    title,
+                    path,
+                    Some(reason),
+                )
+                .await;
+            }
             let title = "Could not start".into();
             if let Err(e) = tracked(app, &actor, title, column, &id, |_| async { Err(e) }).await {
                 tracing::error!("{kind} {id}: the failure could not be recorded: {e:?}");

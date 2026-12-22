@@ -19,6 +19,8 @@ mod jobs;
 mod keys;
 mod members;
 mod migrate;
+mod monitor;
+mod notify;
 mod orgs;
 mod packages;
 mod projects;
@@ -87,10 +89,14 @@ async fn main() -> Result<()> {
     };
     jobs::mark_interrupted(&app).await?;
     tokio::spawn(runs::scheduler(app.clone()));
+    tokio::spawn(monitor::watch(app.clone()));
 
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
     let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
     let listener = tokio::net::TcpListener::bind(format!("{host}:{port}")).await?;
+    if let Err(e) = notify::started(&app).await {
+        tracing::warn!("nobody was told about the start: {e:?}");
+    }
     tracing::info!("listening on http://{}", listener.local_addr()?);
     axum::serve(
         listener,
@@ -160,6 +166,25 @@ fn router(app: App) -> Router {
         .route("/organizations/switch", post(orgs::switch))
         .route("/organizations/{id}/rename", post(orgs::rename))
         .route("/organizations/{id}/delete", post(orgs::delete))
+        .route("/notifications", get(notify::list))
+        .route(
+            "/notifications/new/{kind}",
+            get(notify::new).post(notify::create),
+        )
+        .route(
+            "/notifications/{id}",
+            get(notify::show).post(notify::update),
+        )
+        .route("/notifications/{id}/test", post(notify::test))
+        .route("/notifications/{id}/delete", post(notify::delete))
+        .route(
+            "/servers/{id}/monitoring",
+            get(monitor::server).post(monitor::save_limits),
+        )
+        .route("/servers/{id}/monitoring/delete", post(monitor::turn_off))
+        .route("/applications/{id}/monitoring", get(monitor::application))
+        .route("/compose/{id}/monitoring", get(monitor::compose_service))
+        .route("/databases/{kind}/{id}/monitoring", get(monitor::database))
         .route("/ssh-keys", get(keys::list).post(keys::create))
         .route("/ssh-keys/{id}/delete", post(keys::delete))
         .route("/servers", get(servers::list).post(servers::create))
@@ -196,6 +221,7 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/docker", get(docker::show))
         .route("/servers/{id}/docker/container", post(docker::container))
         .route("/servers/{id}/docker/logs", get(docker::logs))
+        .route("/servers/{id}/docker/nightly", post(docker::set_nightly))
         .route("/servers/{id}/docker/pull", post(docker::pull))
         .route("/servers/{id}/docker/build", post(docker::build))
         .route(

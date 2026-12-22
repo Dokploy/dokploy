@@ -13,6 +13,7 @@ use crate::build::{self, Build};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
+use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
@@ -171,7 +172,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this application?"), &[]))
             a href=(format!("{base}/logs")) { "Logs" } " "
-            a href=(format!("{base}/domains")) { "Domains" }
+            a href=(format!("{base}/domains")) { "Domains" } " "
+            a href=(format!("{base}/monitoring")) { "Monitoring" }
 
             h2 { "Deployments" }
             @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {
@@ -724,6 +726,7 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();
+    let (notifier, org) = (app.clone(), actor.org_id.clone());
     let title = format!("Deploy {}", s.name());
     let url = jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
@@ -756,6 +759,12 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
             .execute(&pool)
             .await?;
         set_status(&pool, &s.id, status).await?;
+        let (event, title) = match &result {
+            Ok(()) => (Event::Deploy, format!("Deployed {}", s.name())),
+            Err(_) => (Event::BuildError, format!("Deployment of {} failed", s.name())),
+        };
+        let failure = result.as_ref().err().map(|e| format!("{}\n{}", job.tail(), jobs::reason(e)).trim().to_string());
+        notify::finished(&notifier, &org, event, &s.id, title, format!("/jobs/{}", job.id), failure).await;
         result?;
         job.line("The application is running.");
         if plan.from_git {

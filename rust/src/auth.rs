@@ -312,6 +312,17 @@ pub async fn setup(
     }
     let user_id = insert_user(&mut tx, input.name.trim(), &email, hash).await?;
     crate::orgs::insert(&mut tx, &org_id, "My Organization", &user_id, true).await?;
+    // The column defaults to on. Deleting images every night should be the owner's own choice.
+    sqlx::query(r#"update "webServerSettings" set "enableDockerCleanup" = false"#)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        r#"insert into "webServerSettings" (id, "enableDockerCleanup")
+           select $1, false where not exists (select 1 from "webServerSettings")"#,
+    )
+    .bind(random(21))
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     start_session(&app, &headers, &user_id, "/").await
 }

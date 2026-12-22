@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
-use crate::util::{is_docker_name, is_image_ref, quote};
+use crate::notify::{self, Event, Message};
+use crate::util::{is_docker_name, is_image_ref, quote, random};
 use crate::{App, jobs, servers, ui};
 
 fn rows(section: &str) -> Vec<Value> {
@@ -39,6 +40,7 @@ docker system df",
     let images = rows(sections.next().unwrap_or(""));
     let volumes = rows(sections.next().unwrap_or(""));
     let usage = sections.next().unwrap_or("");
+    let nightly = is_nightly(&app, &id).await?;
     let base = format!("/servers/{id}/docker");
     let container = format!("{base}/container");
     Ok(ui::server_page(
@@ -118,7 +120,10 @@ docker system df",
             h2 { "Disk usage" }
             pre.log { (usage) }
             (ui::action(&format!("{base}/prune"), "Clean up",
-                Some("Delete stopped containers, unused images and build cache? Volumes are kept."), &[]))
+                Some("Delete stopped containers, unused images and build cache? Volumes and older versions of your applications are kept."), &[]))
+            @if nightly { p { "This also runs every night at 23:50 UTC." }
+                (ui::action(&format!("{base}/nightly"), "Do not clean up every night", None, &[("on", "")]))
+            } @else { (ui::action(&format!("{base}/nightly"), "Clean up every night", Some("Clean up Docker on this server every night at 23:50 UTC?"), &[("on", "1")])) }
         },
     ))
 }
@@ -271,6 +276,95 @@ pub async fn remove_volume(
     .await
 }
 
+/// Images that Dokploy built for applications have tags starting with "d-". Swarm no longer uses the
+/// older ones, but "Go back" needs them, so a plain `docker system prune -a` would break that.
+const CLEAN: &str = r#"echo "Stopped containers:"; docker container prune -f --filter 'label!=com.docker.compose.project'
+echo "Unused images:"; docker image prune -f
+used=$( { docker ps -aq | xargs -r docker inspect -f '{{.Image}}'; docker service ls --format '{{.Image}}' 2>/dev/null; } )
+docker images --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}}' | while read -r id name tag; do
+  case "$name $tag" in *"<none>"*|*" d-"*) continue ;; esac
+  printf '%s\n' "$used" | grep -qxF -e "$id" -e "$name:$tag" && continue
+  printf '%s\n' "$used" | grep -qF "$name:$tag@" && continue
+  docker rmi "$name:$tag" || true
+done
+echo "Build cache:"; docker builder prune -af
+"#;
+
+async fn is_nightly(app: &App, id: &str) -> AppResult<bool> {
+    let on: Option<bool> = if id == "local" {
+        sqlx::query_scalar(r#"select "enableDockerCleanup" from "webServerSettings" limit 1"#)
+            .fetch_optional(&app.pool)
+            .await?
+    } else {
+        sqlx::query_scalar(r#"select "enableDockerCleanup" from server where "serverId" = $1"#)
+            .bind(id)
+            .fetch_optional(&app.pool)
+            .await?
+    };
+    Ok(on.unwrap_or(false))
+}
+
+#[derive(Deserialize)]
+pub struct NightlyInput {
+    on: String,
+}
+
+pub async fn set_nightly(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(input): Form<NightlyInput>,
+) -> AppResult<Redirect> {
+    servers::open(&app, &actor, &id).await?;
+    let on = !input.on.is_empty();
+    if id == "local" {
+        let saved = sqlx::query(r#"update "webServerSettings" set "enableDockerCleanup" = $1"#)
+            .bind(on)
+            .execute(&app.pool)
+            .await?;
+        if saved.rows_affected() == 0 {
+            sqlx::query(
+                r#"insert into "webServerSettings" (id, "enableDockerCleanup") values ($1, $2)"#,
+            )
+            .bind(random(21))
+            .bind(on)
+            .execute(&app.pool)
+            .await?;
+        }
+    } else {
+        sqlx::query(r#"update server set "enableDockerCleanup" = $1 where "serverId" = $2"#)
+            .bind(on)
+            .bind(&id)
+            .execute(&app.pool)
+            .await?;
+    }
+    Ok(Redirect::to(&format!("/servers/{id}/docker")))
+}
+
+pub async fn nightly(app: &App, actor: &Actor, id: &str) -> AppResult<String> {
+    let (view, target) = servers::open(app, actor, id).await?;
+    let (notifier, org) = (app.clone(), actor.org_id.clone());
+    let title = format!("Docker clean-up on {}", view.name);
+    jobs::spawn(app, actor, title.clone(), |job| async move {
+        let result = target.root_job(CLEAN, None, &job).await;
+        let message = Message {
+            title: match &result {
+                Ok(()) => title,
+                Err(_) => format!("{title} failed"),
+            },
+            good: result.is_ok(),
+            facts: vec![("Server", "serverName", view.name.clone())],
+            detail: job.tail(),
+            kind: "docker-cleanup",
+            path: format!("/jobs/{}", job.id),
+            link: None,
+        };
+        notify::send(&notifier, &org, Event::Cleanup, message);
+        result
+    })
+    .await
+}
+
 pub async fn prune(
     State(app): State<App>,
     actor: Actor,
@@ -281,7 +375,7 @@ pub async fn prune(
         &actor,
         &id,
         "Docker clean-up".into(),
-        "docker system prune -af".into(),
+        CLEAN.into(),
         None,
     )
     .await

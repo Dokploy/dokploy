@@ -51,7 +51,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
                     a href="/schedules" { "Schedules" }
                     @if actor.is_admin() { a href="/certificates" { "Certificates" } }
                     @if actor.may("ssh_keys") { a href="/ssh-keys" { "SSH keys" } }
-                    @if actor.is_admin() { a href="/members" { "Members" } }
+                    @if actor.is_admin() { a href="/members" { "Members" } a href="/notifications" { "Notifications" } }
                     a href="/organizations" { "Organizations" }
                     a href="/jobs" { "Activity" }
                 }
@@ -80,7 +80,7 @@ pub fn server_page(actor: &Actor, server: &ServerView, tab: &str, body: Html) ->
             p.muted { (server.address) }
             nav.tabs {
                 @for (path, label) in [
-                    ("", "Overview"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
+                    ("", "Overview"), ("/monitoring", "Monitoring"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
                     ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
                 ].into_iter().filter(|(_, label)| actor.is_admin() || *label == "Docker") {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }

@@ -41,6 +41,13 @@ impl Job {
         }
     }
 
+    /// The end of the output so far, for a message about a failure.
+    pub fn tail(&self) -> String {
+        let state = self.state.lock().unwrap();
+        let lines: Vec<&str> = state.output.trim_end().lines().collect();
+        lines[lines.len().saturating_sub(30)..].join("\n")
+    }
+
     pub fn line(&self, text: &str) {
         self.write(&format!("{text}\n"));
     }
@@ -110,17 +117,22 @@ where
     Ok(format!("/jobs/{id}"))
 }
 
-fn describe(e: AppError) -> String {
+/// The text of a failure as people may see it.
+pub fn reason(e: &AppError) -> String {
     match e {
-        AppError::BadRequest(m) | AppError::Remote(m) => m,
-        AppError::Forbidden(m) => m.into(),
+        AppError::BadRequest(m) | AppError::Remote(m) => m.clone(),
+        AppError::Forbidden(m) => m.to_string(),
         AppError::NotFound => "not found".into(),
         AppError::LoginRequired => "login required".into(),
-        AppError::Internal(e) => {
-            tracing::error!("{e:#}");
-            "internal error, see the server log".into()
-        }
+        AppError::Internal(_) => "internal error, see the server log".into(),
     }
+}
+
+pub fn describe(e: AppError) -> String {
+    if let AppError::Internal(e) = &e {
+        tracing::error!("{e:#}");
+    }
+    reason(&e)
 }
 
 pub async fn root_script(

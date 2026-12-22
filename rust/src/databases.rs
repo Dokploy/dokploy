@@ -454,7 +454,8 @@ pub async fn show(
             (ui::action(&format!("{base}/deploy"), if status == "done" { "Redeploy" } else { "Start" },
                 (status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this database? Its data is kept."), &[]))
-            a href=(format!("{base}/logs")) { "Logs" }
+            a href=(format!("{base}/logs")) { "Logs" } " "
+            a href=(format!("{base}/monitoring")) { "Monitoring" }
             h2 { "Connection" }
             p { "From other services on the same server:" }
             details { summary { "Show connection address and password" }

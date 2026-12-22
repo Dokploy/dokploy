@@ -22,6 +22,7 @@ hex = "0.4"
 hmac = "0.12"
 idna = "1.1.0"
 include_dir = "0.7"
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs"] }
 libc = "0.2.192"
 maud = { version = "0.28", features = ["axum"] }
 pty-process = { version = "0.5.4", features = ["async"] }

@@ -85,7 +85,32 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              created_at timestamptz not null default now(),
              finished_at timestamptz
            );
-           create index if not exists job_org_idx on dokploy_rs.job (organization_id, created_at desc);"#,
+           create index if not exists job_org_idx on dokploy_rs.job (organization_id, created_at desc);
+           create table if not exists dokploy_rs.monitor (
+             server_id text primary key,
+             cpu smallint not null,
+             memory smallint not null,
+             disk smallint not null
+           );
+           create table if not exists dokploy_rs.load (
+             server_id text not null,
+             at timestamptz not null default now(),
+             cpu real not null,
+             memory real not null,
+             disk real not null,
+             received real,
+             sent real
+           );
+           create index if not exists load_idx on dokploy_rs.load (server_id, at);
+           create table if not exists dokploy_rs.service_load (
+             server_id text not null,
+             name text not null,
+             at timestamptz not null default now(),
+             cpu real not null,
+             memory real not null
+           );
+           create index if not exists service_load_idx on dokploy_rs.service_load (server_id, name, at);
+           create index if not exists service_load_at_idx on dokploy_rs.service_load (server_id, at);"#,
     )
     .execute(&mut *tx)
     .await?;
