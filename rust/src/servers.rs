@@ -74,6 +74,25 @@ async fn key_options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)
     .collect())
 }
 
+/// Servers that only build images, as (id, name).
+pub async fn builders(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
+    Ok(sqlx::query(
+        r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'build' order by name"#,
+    )
+    .bind(&actor.org_id)
+    .fetch_all(&app.pool)
+    .await?
+    .iter()
+    .map(|r| (r.get(0), r.get(1)))
+    .collect())
+}
+
+pub async fn all(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
+    let mut servers = options(app, actor).await?;
+    servers.extend(builders(app, actor).await?);
+    Ok(servers)
+}
+
 /// Servers the current user can deploy to, as (id, name).
 pub async fn options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     let mut servers: Vec<(String, String)> = sqlx::query(
@@ -97,6 +116,7 @@ struct Fields<'a> {
     port: i32,
     user: &'a str,
     key: &'a str,
+    builds: bool,
 }
 
 fn server_fields(keys: &[(String, String)], v: Fields) -> Html {
@@ -110,6 +130,10 @@ fn server_fields(keys: &[(String, String)], v: Fields) -> Html {
                 @for (id, name) in keys { option value=(id) selected[id == v.key] { (name) } }
             }
         }
+        label { "Purpose" select name="kind" {
+            option value="deploy" { "Runs applications and databases" }
+            option value="build" selected[v.builds] { "Only builds images for other servers" }
+        } }
     }
 }
 
@@ -153,7 +177,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                 p { a href="/ssh-keys" { "Create an SSH key" } " first, and add its public key to the server." }
             } @else {
                 form method="post" action="/servers" {
-                    (server_fields(&keys, Fields { name: "", host: "", port: 22, user: "root", key: "" }))
+                    (server_fields(&keys, Fields { name: "", host: "", port: 22, user: "root", key: "", builds: false }))
                     button { "Add server" }
                 }
             }
@@ -168,11 +192,20 @@ pub struct ServerInput {
     port: u16,
     username: String,
     ssh_key: String,
+    #[serde(default = "deploys")]
+    kind: String,
+}
+
+fn deploys() -> String {
+    "deploy".into()
 }
 
 impl ServerInput {
     async fn check(&self, app: &App, actor: &Actor) -> AppResult<()> {
         clean_name(&self.name)?;
+        if !matches!(self.kind.as_str(), "deploy" | "build") {
+            return bad("Choose what the server is for.");
+        }
         if !is_host(self.host.trim()) {
             return bad("Enter a valid IP address or hostname.");
         }
@@ -201,8 +234,8 @@ pub async fn create(
     input.check(&app, &actor).await?;
     let id = random(21);
     sqlx::query(
-        r#"insert into server ("serverId", name, "ipAddress", port, username, "appName", "createdAt", "organizationId", "sshKeyId")
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9)"#,
+        r#"insert into server ("serverId", name, "ipAddress", port, username, "appName", "createdAt", "organizationId", "sshKeyId", "serverType")
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::"serverType")"#,
     )
     .bind(&id)
     .bind(input.name.trim())
@@ -213,6 +246,7 @@ pub async fn create(
     .bind(now_iso())
     .bind(&actor.org_id)
     .bind(&input.ssh_key)
+    .bind(&input.kind)
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to(&format!("/servers/{id}")))
@@ -224,7 +258,7 @@ pub async fn settings(
     Path(id): Path<String>,
 ) -> AppResult<Html> {
     let row = sqlx::query(
-        r#"select s.name, s."ipAddress", s.port, s.username, s."sshKeyId", h.fingerprint
+        r#"select s.name, s."ipAddress", s.port, s.username, s."sshKeyId", h.fingerprint, s."serverType" = 'build'
            from server s left join dokploy_rs.host_key h on h.server_id = s."serverId"
            where s."serverId" = $1 and s."organizationId" = $2"#,
     )
@@ -247,7 +281,7 @@ pub async fn settings(
         html! {
             form method="post" action=(format!("/servers/{id}/settings")) {
                 (server_fields(&keys, Fields {
-                    name: &name, host: &host, port: row.get(2), user: &user, key: key.as_deref().unwrap_or(""),
+                    name: &name, host: &host, port: row.get(2), user: &user, key: key.as_deref().unwrap_or(""), builds: row.get(6),
                 }))
                 button { "Save" }
             }
@@ -275,6 +309,9 @@ pub async fn update(
     Form(input): Form<ServerInput>,
 ) -> AppResult<Redirect> {
     input.check(&app, &actor).await?;
+    if input.kind == "build" && has_services(&app, &actor, &id).await? {
+        return bad("This server runs applications or databases, so it cannot be only for builds.");
+    }
     let mut tx = app.pool.begin().await?;
     let old = sqlx::query(
         r#"select "ipAddress", port from server where "serverId" = $1 and "organizationId" = $2 for update"#,
@@ -284,7 +321,7 @@ pub async fn update(
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query(
-        r#"update server set name = $2, "ipAddress" = $3, port = $4, username = $5, "sshKeyId" = $6
+        r#"update server set name = $2, "ipAddress" = $3, port = $4, username = $5, "sshKeyId" = $6, "serverType" = $7::"serverType"
            where "serverId" = $1"#,
     )
     .bind(&id)
@@ -293,6 +330,7 @@ pub async fn update(
     .bind(i32::from(input.port))
     .bind(&input.username)
     .bind(&input.ssh_key)
+    .bind(&input.kind)
     .execute(&mut *tx)
     .await?;
     if old.get::<String, _>(0) != input.host.trim() || old.get::<i32, _>(1) != i32::from(input.port)
@@ -322,13 +360,9 @@ pub async fn reset_host_key(
     Ok(Redirect::to(&format!("/servers/{id}/settings")))
 }
 
-pub async fn delete(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-) -> AppResult<Redirect> {
-    let active: bool = sqlx::query_scalar(
-        r#"select exists(select 1 from application where "serverId" = s."serverId" or "buildServerId" = s."serverId")
+async fn has_services(app: &App, actor: &Actor, id: &str) -> AppResult<bool> {
+    Ok(sqlx::query_scalar(
+        r#"select exists(select 1 from application where "serverId" = s."serverId")
                or exists(select 1 from compose where "serverId" = s."serverId")
                or exists(select 1 from postgres where "serverId" = s."serverId")
                or exists(select 1 from mysql where "serverId" = s."serverId")
@@ -338,11 +372,29 @@ pub async fn delete(
                or exists(select 1 from libsql where "serverId" = s."serverId")
            from server s where s."serverId" = $1 and s."organizationId" = $2"#,
     )
-    .bind(&id)
+    .bind(id)
     .bind(&actor.org_id)
     .fetch_one(&app.pool)
+    .await?)
+}
+
+pub async fn delete(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let builds: bool = sqlx::query_scalar(
+        r#"select exists(select 1 from application where "buildServerId" = $1)"#,
+    )
+    .bind(&id)
+    .fetch_one(&app.pool)
     .await?;
-    if active {
+    if builds {
+        return bad(
+            "Applications are built on this server. Choose another build server for them first.",
+        );
+    }
+    if has_services(&app, &actor, &id).await? {
         return bad("This server still has applications or databases. Delete them first.");
     }
     sqlx::query(r#"delete from server where "serverId" = $1"#)

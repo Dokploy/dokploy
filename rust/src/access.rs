@@ -243,6 +243,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "applications" | "compose" | "databases" => match rest {
             "" => reads || l.create_services,
             "{id}/delete" | "{kind}/{id}/delete" => service && l.delete_services,
+            "{id}/images" => false,
             "{id}/copy" | "{kind}/{id}/copy" => service && l.create_services,
             _ => service,
         },
@@ -331,6 +332,8 @@ mod tests {
         for route in [
             "/applications",
             "/applications/{id}/delete",
+            "/applications/{id}/images",
+            "/registries",
             "/databases/{kind}/{id}/delete",
             "/projects",
             "/projects/{id}/delete",

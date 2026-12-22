@@ -1,7 +1,8 @@
 use sha2::{Digest, Sha256};
 
 use crate::error::{AppResult, bad};
-use crate::swarm::Service;
+use crate::registries::signed_in;
+use crate::swarm::{RegistryAuth, Service};
 use crate::util::{is_docker_name, is_image_ref, quote, random};
 
 const SPA_CONFIG: &str = "worker_processes 1;
@@ -193,6 +194,8 @@ pub struct Build<'a> {
     pub folder: &'a str,
     pub build_args: String,
     pub build_secrets: String,
+    /// Shell lines that change the code before it is built.
+    pub patches: String,
 }
 
 impl Build<'_> {
@@ -253,8 +256,9 @@ impl Build<'_> {
         };
         Ok(format!(
             "set -e
-{code}{build}docker tag {} {}
+{code}{}{build}docker tag {} {}
 echo 'The image is ready.'",
+            self.patches,
             quote(self.image),
             quote(&format!("{}:latest", app.app_name()?))
         ))
@@ -471,19 +475,17 @@ pub fn pull_script(app: &Service) -> AppResult<String> {
     if !is_image_ref(image) {
         return bad("Set a valid Docker image first.");
     }
-    let mut script = String::from("set -e\n");
+    let pull = format!("docker pull {}", quote(image));
     let (user, password) = (app.text("username"), app.text("password"));
-    if !user.is_empty() && !password.is_empty() {
-        script += &format!(
-            "work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT; export DOCKER_CONFIG=\"$work\"
-printf %s {} | docker login --username {} --password-stdin -- {} >\"$work/login\" 2>&1 || {{ cat \"$work/login\" >&2; echo 'Signing in to the registry failed.' >&2; exit 1; }}
-",
-            quote(password),
-            quote(user),
-            Some(app.text("registryUrl")).filter(|r| !r.is_empty()).map(quote).unwrap_or_default()
-        );
+    if user.is_empty() || password.is_empty() {
+        return Ok(format!("set -e\n{pull}\n"));
     }
-    Ok(script + &format!("docker pull {}", quote(image)))
+    let auth = RegistryAuth {
+        server: app.text("registryUrl").into(),
+        username: user.into(),
+        password: password.into(),
+    };
+    Ok(format!("set -e\n{}", signed_in(&auth, &pull)))
 }
 
 #[cfg(test)]
@@ -518,6 +520,7 @@ mod tests {
             folder: app.text("customGitBuildPath"),
             build_args: "V=1".into(),
             build_secrets: "T=hidden".into(),
+            patches: String::new(),
         }
         .script()
     }

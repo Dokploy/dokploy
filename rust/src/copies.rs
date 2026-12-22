@@ -222,19 +222,27 @@ impl Copied {
             let mount = self.mount(mount, names)?;
             insert(tx, "mount", &mount).await?;
         }
-        if self.table == "application" {
-            for (table, key) in [("redirect", "redirectId"), ("security", "securityId")] {
-                let rows: Vec<Value> = sqlx::query_scalar(AssertSqlSafe(format!(
-                    r#"select to_jsonb(t) from "{table}" t where "applicationId" = $1"#
-                )))
-                .bind(&self.source.id)
-                .fetch_all(&mut **tx)
-                .await?;
-                for mut row in rows {
-                    row[key] = random(21).into();
-                    row["applicationId"] = self.id.as_str().into();
-                    insert(tx, table, &row).await?;
-                }
+        let related: &[(&str, &str)] = match self.table {
+            "application" => &[
+                ("redirect", "redirectId"),
+                ("security", "securityId"),
+                ("patch", "patchId"),
+            ],
+            "compose" => &[("patch", "patchId")],
+            _ => &[],
+        };
+        let owner = format!("{}Id", self.table);
+        for (table, key) in related {
+            let rows: Vec<Value> = sqlx::query_scalar(AssertSqlSafe(format!(
+                r#"select to_jsonb(t) from "{table}" t where "{owner}" = $1"#
+            )))
+            .bind(&self.source.id)
+            .fetch_all(&mut **tx)
+            .await?;
+            for mut row in rows {
+                row[*key] = random(21).into();
+                row[&owner] = self.id.as_str().into();
+                insert(tx, table, &row).await?;
             }
         }
         Ok(())

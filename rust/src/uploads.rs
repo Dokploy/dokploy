@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use zip::ZipArchive;
 
 use crate::access::Actor;
-use crate::apps::{load, start_deploy};
+use crate::apps::{build_server, load, start_deploy};
 use crate::build::is_repo_path;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Event, Feed, as_root};
@@ -65,7 +65,7 @@ pub async fn upload(
 async fn receive(app: &App, actor: &Actor, id: &str, form: &mut Multipart) -> AppResult<Redirect> {
     let lost = |_| AppError::BadRequest("The upload was interrupted.".into());
     let s = load(app, actor, id).await?;
-    let (_, target) = servers::open(app, actor, s.server_id()).await?;
+    let (_, target) = servers::open(app, actor, build_server(&s)).await?;
     let mut folder = String::new();
     let mut zip = None;
     while let Some(mut field) = form.next_field().await.map_err(lost)? {

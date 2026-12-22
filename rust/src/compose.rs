@@ -20,7 +20,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
-use crate::{App, copies, crypto, databases, git, jobs, servers, traefik, ui, webhook};
+use crate::{App, copies, crypto, databases, git, jobs, patches, servers, traefik, ui, webhook};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 
@@ -263,6 +263,7 @@ pub async fn show(
             }
             (git::switch_form(&s, &base))
 
+            (patches::link(&s, &base))
             (webhook::section(&s, "compose", &headers))
 
             h2 { "Environment variables" }
@@ -618,7 +619,7 @@ pub async fn delete_file(
 }
 
 /// Settings from the TypeScript build that change what gets deployed but are not ported.
-async fn check_supported(app: &App, s: &Service) -> AppResult<()> {
+fn check_supported(s: &Service) -> AppResult<()> {
     let networks = s.row["serviceNetworks"]
         .as_array()
         .is_some_and(|n| !n.is_empty());
@@ -630,14 +631,6 @@ async fn check_supported(app: &App, s: &Service) -> AppResult<()> {
         return bad(
             "This service uses isolated deployment, random names, extra networks or its own command, which this version does not support yet.",
         );
-    }
-    let patched: bool =
-        sqlx::query_scalar(r#"select exists(select 1 from patch where "composeId" = $1)"#)
-            .bind(&s.id)
-            .fetch_one(&app.pool)
-            .await?;
-    if patched {
-        return bad("This service uses file patches, which this version does not support yet.");
     }
     Ok(())
 }
@@ -846,7 +839,11 @@ fn compose_command(s: &Service) -> AppResult<String> {
 const FIND_OVERRIDE: &str =
     "override=; [ ! -f ../dokploy.override.yml ] || override='-f ../dokploy.override.yml'\n";
 
-fn deploy_script(s: &Service, domains: &[Value], source: Option<&Source>) -> AppResult<String> {
+fn deploy_script(
+    s: &Service,
+    domains: &[Value],
+    source: Option<(&Source, &str)>,
+) -> AppResult<String> {
     let (dir, file) = (s.dir()?, file(s)?);
     let code = format!("{dir}/code");
     let q = quote(&code);
@@ -859,7 +856,10 @@ fn deploy_script(s: &Service, domains: &[Value], source: Option<&Source>) -> App
             script += &format!("rm -rf {q}; mkdir -p {q}\n");
             script += &write_file(&code, &file, s.text("composeFile"));
         }
-        Some(source) => script += &clone_script(s, source)?,
+        Some((source, patches)) => {
+            script += &clone_script(s, source)?;
+            script += patches;
+        }
     }
     script += &s.write_files()?;
     script += &format!(
@@ -956,14 +956,16 @@ pub async fn start_deploy(
     title: Option<&str>,
 ) -> AppResult<String> {
     let s = load(app, actor, id).await?;
-    check_supported(app, &s).await?;
+    check_supported(&s)?;
     let title = title.unwrap_or("Manual deployment").to_string();
     let domains = domains(&app.pool, id).await?;
     let source = match s.text("sourceType") {
         "raw" => None,
         _ => Some(git::source(app, actor, &s).await?),
     };
-    let script = deploy_script(&s, &domains, source.as_ref())?;
+    let patches = patches::apply_script(app, "compose", &s).await?;
+    let source = source.as_ref().map(|s| (s, patches.as_str()));
+    let script = deploy_script(&s, &domains, source)?;
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();

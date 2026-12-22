@@ -80,14 +80,16 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Applications from uploaded zip files | Done |
 | Applications: Paketo builds | Done |
 | Applications: Heroku and Railpack builds | Written; both start, but no build has been run to the end yet, because the test network blocks what they download |
-| Applications: separate registries and build servers, patches, preview deployments | Not started |
+| Registries, build servers, and going back to versions kept in a registry | Done; tested with a private registry and a build server that has its own Docker. Docker Hub, GHCR and ECR are untested. Registries do not mirror applications that run a ready-made image, and nothing deletes old images from a registry |
+| Applications and Compose: patches (changed files of a repository) | Done; files can be opened after the first deployment |
+| Applications: preview deployments | Not started |
 | Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |
 | Let's Encrypt certificates | Written; no certificate has been issued in a test yet |
 | Editing Traefik files by hand, extra Traefik ports, single sign-on in front of a domain | Not started |
 | Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
 | Templates | Done; tried with a local template source, not with templates.dokploy.com |
-| Compose: isolated deployments, random names, extra networks, own command, patches | Not started; such services are refused, not deployed wrongly |
+| Compose: isolated deployments, random names, extra networks, own command | Not started; such services are refused, not deployed wrongly |
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |

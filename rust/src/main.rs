@@ -27,7 +27,9 @@ mod monitor;
 mod notify;
 mod orgs;
 mod packages;
+mod patches;
 mod projects;
+mod registries;
 mod runs;
 mod schedules;
 mod servers;
@@ -382,6 +384,38 @@ fn router(app: App) -> Router {
         .route(
             "/applications/{id}/redirects/delete",
             post(domains::delete_redirect),
+        )
+        .route(
+            "/registries",
+            get(registries::list).post(registries::create),
+        )
+        .route("/registries/{id}", post(registries::update))
+        .route("/registries/{id}/delete", post(registries::delete))
+        .route("/registries/{id}/login", post(registries::login))
+        .route("/applications/{id}/images", post(apps::save_images))
+        .route(
+            "/applications/{id}/patches",
+            get(patches::application::show).post(patches::application::save),
+        )
+        .route(
+            "/applications/{id}/patches/toggle",
+            post(patches::application::toggle),
+        )
+        .route(
+            "/applications/{id}/patches/delete",
+            post(patches::application::delete),
+        )
+        .route(
+            "/compose/{id}/patches",
+            get(patches::compose::show).post(patches::compose::save),
+        )
+        .route(
+            "/compose/{id}/patches/toggle",
+            post(patches::compose::toggle),
+        )
+        .route(
+            "/compose/{id}/patches/delete",
+            post(patches::compose::delete),
         )
         .route("/certificates", get(certs::list).post(certs::create))
         .route("/certificates/{id}/delete", post(certs::delete))
