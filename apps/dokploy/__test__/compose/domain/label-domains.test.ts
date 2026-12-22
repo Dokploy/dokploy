@@ -1,11 +1,15 @@
 import {
 	getComposeLabelDomains,
+	interpolateEnv,
 	parseTraefikLabelDomains,
 	toLabelRecord,
 } from "@dokploy/server/utils/docker/label-domains";
 import { describe, expect, it } from "vitest";
 
 const appName = "my-app-abc123";
+
+const hostNames = (domains: { hosts: { host: string }[] }[]) =>
+	domains.flatMap((d) => d.hosts.map((h) => h.host));
 
 describe("parseTraefikLabelDomains", () => {
 	it("extracts hosts, path, entrypoints and tls from a router", () => {
@@ -26,8 +30,10 @@ describe("parseTraefikLabelDomains", () => {
 				serviceName: "frontend",
 				router: "web",
 				rule: "Host(`a.example.com`) || Host(`b.example.com`) && PathPrefix(`/api`)",
-				hosts: ["a.example.com", "b.example.com"],
-				path: "/api",
+				hosts: [
+					{ host: "a.example.com", path: null },
+					{ host: "b.example.com", path: "/api" },
+				],
 				entrypoints: ["web", "websecure"],
 				https: true,
 			},
@@ -40,8 +46,53 @@ describe("parseTraefikLabelDomains", () => {
 			"svc",
 			appName,
 		);
-		expect(domain?.hosts).toEqual(["a.com", "b.com"]);
+		expect(domain?.hosts).toEqual([
+			{ host: "a.com", path: null },
+			{ host: "b.com", path: null },
+		]);
 		expect(domain?.https).toBe(false);
+	});
+
+	it("keeps each host with the path of its own branch", () => {
+		const [domain] = parseTraefikLabelDomains(
+			{
+				"traefik.http.routers.r.rule":
+					"Host(`a.com`) && PathPrefix(`/a`) || Host(`b.com`) && PathPrefix(`/b`)",
+			},
+			"svc",
+			appName,
+		);
+		expect(domain?.hosts).toEqual([
+			{ host: "a.com", path: "/a" },
+			{ host: "b.com", path: "/b" },
+		]);
+	});
+
+	it("applies a path outside parentheses to every grouped host", () => {
+		const [domain] = parseTraefikLabelDomains(
+			{
+				"traefik.http.routers.r.rule":
+					"(Host(`a.com`) || Host(`b.com`)) && PathPrefix(`/x`)",
+			},
+			"svc",
+			appName,
+		);
+		expect(domain?.hosts).toEqual([
+			{ host: "a.com", path: "/x" },
+			{ host: "b.com", path: "/x" },
+		]);
+	});
+
+	it("treats the websecure entrypoint as https", () => {
+		const [domain] = parseTraefikLabelDomains(
+			{
+				"traefik.http.routers.r.rule": "Host(`a.com`)",
+				"traefik.http.routers.r.entrypoints": "websecure",
+			},
+			"svc",
+			appName,
+		);
+		expect(domain?.https).toBe(true);
 	});
 
 	it("keeps HostRegexp rules without extracting hosts", () => {
@@ -124,14 +175,81 @@ services:
 
 	it("reads only service labels for docker-compose", async () => {
 		const domains = await getComposeLabelDomains(compose("docker-compose"));
-		expect(domains.flatMap((d) => d.hosts)).toEqual(["container.com"]);
+		expect(hostNames(domains)).toEqual(["container.com"]);
 	});
 
-	it("reads both service and deploy labels for stacks", async () => {
+	it("reads only deploy labels for stacks", async () => {
 		const domains = await getComposeLabelDomains(compose("stack"));
-		expect(domains.flatMap((d) => d.hosts)).toEqual([
-			"container.com",
-			"service.com",
-		]);
+		expect(hostNames(domains)).toEqual(["service.com"]);
+	});
+});
+
+describe("interpolateEnv", () => {
+	const env = { DOMAIN: "example.com", EMPTY: "" };
+
+	it("replaces braced and bare variables", () => {
+		expect(interpolateEnv("Host(`${DOMAIN}`) || Host(`$DOMAIN`)", env)).toBe(
+			"Host(`example.com`) || Host(`example.com`)",
+		);
+	});
+
+	it("applies defaults like docker compose", () => {
+		expect(interpolateEnv("${MISSING:-a.com}", env)).toBe("a.com");
+		expect(interpolateEnv("${EMPTY:-a.com}", env)).toBe("a.com");
+		expect(interpolateEnv("${EMPTY-a.com}", env)).toBe("");
+	});
+
+	it("keeps unknown variables and unescapes $$", () => {
+		expect(interpolateEnv("${MISSING} $$DOMAIN", env)).toBe(
+			"${MISSING} $DOMAIN",
+		);
+	});
+});
+
+describe("getComposeLabelDomains env interpolation", () => {
+	const compose = (env: string) =>
+		({
+			appName,
+			composeFile: `
+services:
+  web:
+    image: traefik/whoami
+    labels:
+      - traefik.http.routers.web.rule=Host(\`\${DOMAIN}\`)
+`,
+			composeId: "compose-1",
+			name: "web",
+			composeType: "docker-compose",
+			composePath: "./docker-compose.yml",
+			sourceType: "raw",
+			isolatedDeployment: false,
+			randomize: false,
+			suffix: "",
+			env,
+			environment: {
+				environmentId: "env-1",
+				name: "production",
+				projectId: "project-1",
+				env: "SUB=app",
+				project: {
+					name: "shop",
+					organizationId: "org-1",
+					env: "ROOT=example.com",
+				},
+			},
+		}) as unknown as Parameters<typeof getComposeLabelDomains>[0];
+
+	it("resolves variables from the service env, including project refs", async () => {
+		const domains = await getComposeLabelDomains(
+			compose("DOMAIN=${{environment.SUB}}.${{project.ROOT}}"),
+		);
+		expect(hostNames(domains)).toEqual(["app.example.com"]);
+	});
+
+	it("leaves the placeholder when the env cannot be resolved", async () => {
+		const domains = await getComposeLabelDomains(
+			compose("DOMAIN=${{vault.secret}}"),
+		);
+		expect(hostNames(domains)).toEqual(["${DOMAIN}"]);
 	});
 });

@@ -187,19 +187,21 @@ export const ShowDomains = ({ id, type }: Props) => {
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Domains</CardTitle>
-				{!!data?.length && addButton}
+				{(!!data?.length || !!labelDomains?.length) && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
 				{type === "compose" && !!data?.length && <ComposeRedeployAlert />}
 				{isLoadingDomains ? (
 					<ListLoader rows={2} />
 				) : !data?.length ? (
-					<EmptyState
-						icon={GlobeIcon}
-						title="No domains yet"
-						description="Add a domain to reach this service from the internet."
-						action={addButton}
-					/>
+					!labelDomains?.length && (
+						<EmptyState
+							icon={GlobeIcon}
+							title="No domains yet"
+							description="Add a domain to reach this service from the internet."
+							action={addButton}
+						/>
+					)
 				) : (
 					<div className="overflow-hidden rounded-lg border border-border">
 						{data.map((item) => (
@@ -304,7 +306,6 @@ const LabelDomainRow = ({
 }) => {
 	const details = [
 		item.serviceName,
-		item.path && item.path !== "/" ? item.path : null,
 		item.https ? "HTTPS" : "HTTP",
 		...item.entrypoints,
 		`router: ${item.router}`,
@@ -315,18 +316,26 @@ const LabelDomainRow = ({
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				{item.hosts.length ? (
 					<div className="flex min-w-0 flex-wrap items-center gap-x-3">
-						{item.hosts.map((host) => (
-							<a
-								key={host}
-								href={`${item.https ? "https" : "http"}://${host}${item.path ?? ""}`}
-								target="_blank"
-								rel="noopener"
-								className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline"
-							>
-								<span className="truncate">{host}</span>
-								<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
-							</a>
-						))}
+						{item.hosts.map(({ host, path }) => {
+							const label = `${host}${path && path !== "/" ? path : ""}`;
+							// An unresolved variable such as ${DOMAIN} is not a reachable URL.
+							return host.includes("$") ? (
+								<code key={label} className="truncate text-sm">
+									{label}
+								</code>
+							) : (
+								<a
+									key={label}
+									href={`${item.https ? "https" : "http"}://${host}${path ?? ""}`}
+									target="_blank"
+									rel="noopener"
+									className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline"
+								>
+									<span className="truncate">{label}</span>
+									<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
+								</a>
+							);
+						})}
 					</div>
 				) : (
 					<code className="truncate text-sm">{item.rule}</code>
