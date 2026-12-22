@@ -1,0 +1,1227 @@
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::response::Redirect;
+use maud::{Html, html};
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use sqlx::{PgPool, Row};
+
+use crate::apps::{check, code, describe_commit, git_key, optional};
+use crate::auth::Admin;
+use crate::build::{self, clone_script, write_file};
+use crate::domains::{DomainInput, Parsed, fields};
+use crate::error::{AppError, AppResult, bad};
+use crate::exec::Target;
+use crate::jobs::Job;
+use crate::orgs::clean_name;
+use crate::swarm::{self, Service};
+use crate::util::{app_name, is_docker_name, now_iso, quote, random};
+use crate::{App, crypto, databases, jobs, servers, traefik, ui};
+
+const OVERRIDE: &str = "dokploy.override.yml";
+
+pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+    let rows = sqlx::query(
+        r#"select c."composeId", c.name, c."composeStatus"::text, coalesce(s.name, 'This server'), p.name || ' / ' || e.name
+           from compose c join environment e on e."environmentId" = c."environmentId"
+           join project p on p."projectId" = e."projectId"
+           left join server s on s."serverId" = c."serverId"
+           where p."organizationId" = $1 order by c."createdAt" desc"#,
+    )
+    .bind(&admin.org_id)
+    .fetch_all(&app.pool)
+    .await?;
+    let environments = databases::environments(&app, &admin).await?;
+    let servers = servers::options(&app, &admin).await?;
+    Ok(ui::page(
+        &admin,
+        "Compose",
+        html! {
+            p { a href="/templates" { "Start from a template" } }
+            @if rows.is_empty() { p.muted { "No Compose services yet." } } @else {
+                (ui::table(&["Name", "Status", "Server", "Project"], html! {
+                    @for r in &rows {
+                        tr {
+                            td { a href=(format!("/compose/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
+                            td { (ui::badge(r.get(2))) }
+                            td { (r.get::<String, _>(3)) }
+                            td { (r.get::<String, _>(4)) }
+                        }
+                    }
+                }))
+            }
+            h2 { "New Compose service" }
+            @if environments.is_empty() { p { a href="/projects" { "Create a project" } " first." } }
+            @else if servers.is_empty() { p { a href="/servers" { "Add a server" } " first." } }
+            @else {
+                form method="post" action="/compose" {
+                    label { "Name" input name="name" required maxlength="100"; }
+                    (place(&servers, &environments))
+                    label { "Source" select name="source" {
+                        option value="raw" { "Written here" }
+                        option value="git" { "Git repository" }
+                    } }
+                    label { "Type" select name="kind" {
+                        option value="docker-compose" { "Docker Compose" }
+                        option value="stack" { "Docker Swarm stack" }
+                    } }
+                    button { "Create service" }
+                }
+            }
+        },
+    ))
+}
+
+pub fn place(servers: &[(String, String)], environments: &[(String, String)]) -> Html {
+    html! {
+        label { "Server" select name="server" { @for (id, name) in servers { option value=(id) { (name) } } } }
+        label { "Project" select name="environment" { @for (id, name) in environments { option value=(id) { (name) } } } }
+    }
+}
+
+/// Checks that both belong to the organization and returns the server's database value.
+pub async fn check_place<'a>(
+    app: &App,
+    admin: &Admin,
+    server: &'a str,
+    environment: &str,
+) -> AppResult<Option<&'a str>> {
+    if !databases::environments(app, admin)
+        .await?
+        .iter()
+        .any(|(id, _)| id == environment)
+    {
+        return bad("Choose one of this organization's projects.");
+    }
+    if !servers::options(app, admin)
+        .await?
+        .iter()
+        .any(|(id, _)| id == server)
+    {
+        return bad("Choose one of this organization's servers.");
+    }
+    Ok((server != "local").then_some(server))
+}
+
+#[derive(Deserialize)]
+pub struct CreateInput {
+    name: String,
+    server: String,
+    environment: String,
+    source: String,
+    kind: String,
+}
+
+pub async fn create(
+    State(app): State<App>,
+    admin: Admin,
+    Form(i): Form<CreateInput>,
+) -> AppResult<Redirect> {
+    let name = clean_name(&i.name)?;
+    if !matches!(i.source.as_str(), "raw" | "git")
+        || !matches!(i.kind.as_str(), "docker-compose" | "stack")
+    {
+        return bad("Choose a source and a type.");
+    }
+    let server = check_place(&app, &admin, &i.server, &i.environment).await?;
+    let id = random(21);
+    sqlx::query(
+        r#"insert into compose ("composeId", name, "appName", "createdAt", "environmentId", "serverId",
+             "sourceType", "composeType", "refreshToken", "autoDeploy", "customGitBranch")
+           values ($1, $2, $3, $4, $5, $6, $7::"sourceTypeCompose", $8::"composeType", $9, true, 'main')"#,
+    )
+    .bind(&id)
+    .bind(name)
+    .bind(app_name(name))
+    .bind(now_iso())
+    .bind(&i.environment)
+    .bind(server)
+    .bind(&i.source)
+    .bind(&i.kind)
+    .bind(random(21))
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
+}
+
+async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Service> {
+    swarm::load(app, admin, "compose", id).await
+}
+
+fn back(id: &str) -> Redirect {
+    Redirect::to(&format!("/compose/{id}"))
+}
+
+fn is_stack(s: &Service) -> bool {
+    s.text("composeType") == "stack"
+}
+
+/// The Compose file, relative to the `code` folder.
+fn file(s: &Service) -> AppResult<String> {
+    if s.text("sourceType") == "raw" {
+        return Ok("docker-compose.yml".into());
+    }
+    let path = s.text("composePath");
+    let path = path
+        .strip_prefix("./")
+        .unwrap_or(path)
+        .trim_start_matches('/');
+    if path.is_empty() || !build::is_repo_path(path) {
+        return bad("The Compose file path is not valid.");
+    }
+    Ok(path.into())
+}
+
+async fn domains(pool: &PgPool, id: &str) -> AppResult<Vec<Value>> {
+    Ok(sqlx::query_scalar(
+        r#"select to_jsonb(d) from domain d where "composeId" = $1 order by "createdAt""#,
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &admin, &id).await?;
+    let base = format!("/compose/{id}");
+    let source = s.text("sourceType");
+    let domains = domains(&app.pool, &id).await?;
+    let deployments = sqlx::query(
+        r#"select title, coalesce(description, ''), coalesce(status::text, ''), "logPath", left("createdAt", 16)
+           from deployment where "composeId" = $1 order by "createdAt" desc limit 20"#,
+    )
+    .bind(&id)
+    .fetch_all(&app.pool)
+    .await?;
+    let keys = sqlx::query(
+        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+    )
+    .bind(&admin.org_id)
+    .fetch_all(&app.pool)
+    .await?;
+    Ok(ui::page(
+        &admin,
+        s.name(),
+        html! {
+            p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) }
+            (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
+            (ui::action(&format!("{base}/start"), "Start", None, &[]))
+            (ui::action(&format!("{base}/stop"), "Stop", Some("Stop all containers of this service?"), &[]))
+            a href=(format!("{base}/logs")) { "Containers and logs" }
+
+            h2 { "Deployments" }
+            @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {
+                (ui::table(&["Version", "Status", "Started (UTC)", ""], html! {
+                    @for d in &deployments {
+                        @let log: String = d.get(3);
+                        tr {
+                            td { (d.get::<String, _>(0)) br; span.muted { (d.get::<String, _>(1)) } }
+                            td { (ui::badge(d.get(2))) }
+                            td { (d.get::<String, _>(4).replace('T', " ")) }
+                            td { @if let Some(job) = log.strip_prefix("job:") { a href=(format!("/jobs/{job}")) { "Log" } } }
+                        }
+                    }
+                }))
+            }
+
+            h2 { "Source" }
+            @match source {
+                "raw" => form method="post" action=(format!("{base}/raw")) {
+                    (code("content", s.text("composeFile"), "Compose file"))
+                    button { "Save file" }
+                },
+                "git" => form method="post" action=(format!("{base}/git")) {
+                    label { "Repository address" input name="url" value=(s.text("customGitUrl")) required autocapitalize="off" placeholder="https://github.com/owner/repo.git"; }
+                    label { "Branch" input name="branch" value=(s.text("customGitBranch")) required autocapitalize="off"; }
+                    label { "Compose file" input name="path" value=(s.text("composePath")) required autocapitalize="off"; }
+                    label { "SSH key, for a private repository" select name="key" {
+                        option value="" { "None" }
+                        @for k in &keys {
+                            @let kid: String = k.get(0);
+                            option value=(kid) selected[kid == s.text("customGitSSHKeyId")] { (k.get::<String, _>(1)) }
+                        }
+                    } }
+                    (check("submodules", s.flag("enableSubmodules"), "Include submodules"))
+                    button { "Save source" }
+                },
+                other => p.error { "This service uses " (other) " as its source, which this version cannot deploy yet." }
+            }
+
+            h2 { "Environment variables" }
+            form method="post" action=(format!("{base}/env")) {
+                (code("env", &s.env, "One NAME=value per line. The Compose file reads them as ${NAME}."))
+                button { "Save variables" }
+            }
+            form method="post" action=(format!("{base}/options")) {
+                (check("env_file", s.flag("createEnvFile"), "Write the variables to a .env file next to the Compose file"))
+                (check("pull", s.flag("pullImages"), "Always download the newest images when deploying"))
+                button { "Save options" }
+            }
+
+            h2 { "Domains" }
+            @for d in &domains {
+                @let did = d["domainId"].as_str().unwrap_or("");
+                @let on = d["enabled"] == true;
+                @let host = d["host"].as_str().unwrap_or("");
+                @let path = d["path"].as_str().unwrap_or("/");
+                @let service = d["serviceName"].as_str().unwrap_or("");
+                section {
+                    h3 {
+                        a href=(format!("{}://{host}{path}", if d["https"] == true { "https" } else { "http" })) rel="noreferrer" { (host) (path.trim_end_matches('/')) }
+                        " " (ui::badge(if on { "active" } else { "off" }))
+                    }
+                    p { "Service " (service) ", port " (d["port"]) }
+                    (ui::action(&format!("{base}/domains/{did}/toggle"), if on { "Turn off" } else { "Turn on" }, None, &[]))
+                    (ui::action(&format!("{base}/domains/{did}/delete"), "Delete", Some("Delete this domain?"), &[]))
+                    details {
+                        summary { "Edit" }
+                        form method="post" action=(format!("{base}/domains/{did}")) { (service_field(service)) (fields(Some(d))) button { "Save domain" } }
+                    }
+                }
+            }
+            details {
+                summary { "Add a domain" }
+                form method="post" action=(format!("{base}/domains")) { (service_field("")) (fields(None)) button { "Add domain" } }
+            }
+
+            h2 { "Files" }
+            p.muted { "Mount them in the Compose file as ../files/name." }
+            @let files: Vec<_> = s.mounts.iter().filter(|m| m["type"] == "file").collect();
+            @if !files.is_empty() {
+                (ui::table(&["File", ""], html! {
+                    @for m in files {
+                        tr {
+                            td { code { (m["filePath"].as_str().unwrap_or("")) } }
+                            td { (ui::action(&format!("{base}/files/delete"), "Delete", Some("Delete this file?"), &[("id", m["mountId"].as_str().unwrap_or(""))])) }
+                        }
+                    }
+                }))
+            }
+            details {
+                summary { "Add a file" }
+                form method="post" action=(format!("{base}/files")) {
+                    label { "File name" input name="name" required placeholder="config/app.conf" autocapitalize="off"; }
+                    (code("content", "", "Content"))
+                    button { "Add file" }
+                }
+            }
+            p.muted { "Changes take effect with the next deployment." }
+
+            h2 { "Delete" }
+            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete {} and its containers?", s.name())) {
+                (check("volumes", false, "Also delete its Docker volumes and their data for good"))
+                button.quiet.danger { "Delete service" }
+            }
+        },
+    ))
+}
+
+fn service_field(value: &str) -> Html {
+    html! { label { "Service name in the Compose file" input name="service" required value=(value) autocapitalize="off"; } }
+}
+
+#[derive(Deserialize)]
+pub struct RawInput {
+    content: String,
+}
+
+pub async fn save_raw(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<RawInput>,
+) -> AppResult<Redirect> {
+    load(&app, &admin, &id).await?;
+    sqlx::query(r#"update compose set "composeFile" = $1 where "composeId" = $2"#)
+        .bind(i.content.replace('\r', ""))
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct GitInput {
+    url: String,
+    branch: String,
+    path: String,
+    key: String,
+    submodules: Option<String>,
+}
+
+pub async fn save_git(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<GitInput>,
+) -> AppResult<Redirect> {
+    let (url, branch, path) = (i.url.trim(), i.branch.trim(), i.path.trim());
+    build::check_source(url, branch)?;
+    if path.is_empty() || !build::is_repo_path(path) {
+        return bad("Enter a Compose file path inside the repository.");
+    }
+    load(&app, &admin, &id).await?;
+    if !i.key.is_empty() {
+        git_key(&app.pool, &admin, &i.key).await?;
+    }
+    sqlx::query(
+        r#"update compose set "customGitUrl" = $1, "customGitBranch" = $2, "composePath" = $3, "customGitSSHKeyId" = $4,
+             "enableSubmodules" = $5 where "composeId" = $6"#,
+    )
+    .bind(url)
+    .bind(branch)
+    .bind(path)
+    .bind(optional(&i.key))
+    .bind(i.submodules.is_some())
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct OptionsInput {
+    env_file: Option<String>,
+    pull: Option<String>,
+}
+
+pub async fn save_options(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<OptionsInput>,
+) -> AppResult<Redirect> {
+    load(&app, &admin, &id).await?;
+    sqlx::query(
+        r#"update compose set "createEnvFile" = $1, "pullImages" = $2 where "composeId" = $3"#,
+    )
+    .bind(i.env_file.is_some())
+    .bind(i.pull.is_some())
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct EnvInput {
+    env: String,
+}
+
+pub async fn save_env(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<EnvInput>,
+) -> AppResult<Redirect> {
+    let env = i.env.replace('\r', "");
+    load(&app, &admin, &id).await?.resolve(&env)?;
+    sqlx::query(r#"update compose set env = $1 where "composeId" = $2"#)
+        .bind(crypto::encrypt(&env))
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(back(&id))
+}
+
+async fn save_domain(
+    app: App,
+    admin: Admin,
+    id: String,
+    domain: Option<String>,
+    i: DomainInput,
+) -> AppResult<Redirect> {
+    let parsed = Parsed::new(&i, domain.is_some())?;
+    let service = i.service.trim();
+    if !is_docker_name(service) {
+        return bad("Enter the service name from the Compose file.");
+    }
+    let s = load(&app, &admin, &id).await?;
+    let mut tx = app.pool.begin().await?;
+    let new = domain.is_none();
+    let domain = domain.unwrap_or_else(|| random(21));
+    let stored = parsed
+        .store(&app, &mut tx, &s, "compose", &domain, new)
+        .await?;
+    if stored == 0 {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query(
+        r#"update domain set "serviceName" = $1 where "domainId" = $2 and "composeId" = $3"#,
+    )
+    .bind(service)
+    .bind(&domain)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(back(&id))
+}
+
+pub async fn add_domain(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<DomainInput>,
+) -> AppResult<Redirect> {
+    save_domain(app, admin, id, None, i).await
+}
+
+pub async fn update_domain(
+    State(app): State<App>,
+    admin: Admin,
+    Path((id, domain)): Path<(String, String)>,
+    Form(i): Form<DomainInput>,
+) -> AppResult<Redirect> {
+    save_domain(app, admin, id, Some(domain), i).await
+}
+
+/// Runs a statement that takes the service as `$1` and one of its rows as `$2`.
+async fn change(
+    app: App,
+    admin: Admin,
+    id: String,
+    row: String,
+    sql: &'static str,
+) -> AppResult<Redirect> {
+    load(&app, &admin, &id).await?;
+    if sqlx::query(sql)
+        .bind(&id)
+        .bind(&row)
+        .execute(&app.pool)
+        .await?
+        .rows_affected()
+        == 0
+    {
+        return Err(AppError::NotFound);
+    }
+    Ok(back(&id))
+}
+
+pub async fn toggle_domain(
+    State(app): State<App>,
+    admin: Admin,
+    Path((id, domain)): Path<(String, String)>,
+) -> AppResult<Redirect> {
+    change(
+        app,
+        admin,
+        id,
+        domain,
+        r#"update domain set enabled = not enabled where "composeId" = $1 and "domainId" = $2"#,
+    )
+    .await
+}
+
+pub async fn delete_domain(
+    State(app): State<App>,
+    admin: Admin,
+    Path((id, domain)): Path<(String, String)>,
+) -> AppResult<Redirect> {
+    change(
+        app,
+        admin,
+        id,
+        domain,
+        r#"delete from domain where "composeId" = $1 and "domainId" = $2"#,
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct FileInput {
+    name: String,
+    content: String,
+}
+
+pub fn is_file_name(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('/') && build::is_repo_path(name)
+}
+
+pub async fn add_file(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<FileInput>,
+) -> AppResult<Redirect> {
+    let name = i.name.trim();
+    if !is_file_name(name) {
+        return bad("Enter a relative file name such as config/app.conf.");
+    }
+    let s = load(&app, &admin, &id).await?;
+    if s.mounts.iter().any(|m| m["filePath"] == name) {
+        return bad("A file with this name already exists. Delete it first.");
+    }
+    insert_file(&app.pool, &id, name, &i.content.replace('\r', "")).await?;
+    Ok(back(&id))
+}
+
+pub async fn insert_file(
+    db: impl sqlx::PgExecutor<'_>,
+    id: &str,
+    name: &str,
+    content: &str,
+) -> AppResult<()> {
+    sqlx::query(
+        r#"insert into mount ("mountId", type, "filePath", "mountPath", content, "serviceType", "composeId")
+           values ($1, 'file', $2, '', $3, 'compose', $4)"#,
+    )
+    .bind(random(21))
+    .bind(name)
+    .bind(content)
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct IdInput {
+    id: String,
+}
+
+pub async fn delete_file(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<IdInput>,
+) -> AppResult<Redirect> {
+    change(
+        app,
+        admin,
+        id,
+        i.id,
+        r#"delete from mount where "composeId" = $1 and "mountId" = $2"#,
+    )
+    .await
+}
+
+/// Settings from the TypeScript build that change what gets deployed but are not ported.
+async fn check_supported(app: &App, s: &Service) -> AppResult<()> {
+    let networks = s.row["serviceNetworks"]
+        .as_array()
+        .is_some_and(|n| !n.is_empty());
+    if s.flag("randomize")
+        || s.flag("isolatedDeployment")
+        || networks
+        || !s.text("command").is_empty()
+    {
+        return bad(
+            "This service uses isolated deployment, random names, extra networks or its own command, which this version does not support yet.",
+        );
+    }
+    let patched: bool =
+        sqlx::query_scalar(r#"select exists(select 1 from patch where "composeId" = $1)"#)
+            .bind(&s.id)
+            .fetch_one(&app.pool)
+            .await?;
+    if patched {
+        return bad("This service uses file patches, which this version does not support yet.");
+    }
+    Ok(())
+}
+
+/// Traefik labels for one domain. Compose fills in `$` itself, so it is doubled in values.
+fn labels(app: &str, d: &Value, stack: bool) -> AppResult<Map<String, Value>> {
+    let text = |key: &str| d[key].as_str().unwrap_or("");
+    let Some(host) = traefik::ascii_host(text("host")) else {
+        return bad(format!("The domain {} is not valid.", text("host")));
+    };
+    if d["forwardAuthEnabled"] == true {
+        return bad(format!(
+            "{host} is protected by single sign-on, which this version does not support yet."
+        ));
+    }
+    let slash = |p: &str| {
+        if p.is_empty() {
+            "/".to_string()
+        } else {
+            p.to_string()
+        }
+    };
+    let (path, internal) = (slash(text("path")), slash(text("internalPath")));
+    if !traefik::is_path(&path) || !traefik::is_path(&internal) {
+        return bad(format!("A path of {host} is not valid."));
+    }
+    let key = &d["uniqueConfigKey"];
+    let mut out = Map::new();
+    let mut set = |name: String, value: String| {
+        out.insert(format!("traefik.{name}"), value.replace('$', "$$").into());
+    };
+    set("enable".into(), "true".into());
+    set(
+        if stack {
+            "swarm.network"
+        } else {
+            "docker.network"
+        }
+        .into(),
+        "dokploy-network".into(),
+    );
+    let mut chain = Vec::new();
+    if d["stripPath"] == true && path != "/" {
+        set(
+            format!("http.middlewares.stripprefix-{app}-{key}.stripprefix.prefixes"),
+            path.clone(),
+        );
+        chain.push(format!("stripprefix-{app}-{key}"));
+    }
+    if internal != "/" {
+        set(
+            format!("http.middlewares.addprefix-{app}-{key}.addprefix.prefix"),
+            internal,
+        );
+        chain.push(format!("addprefix-{app}-{key}"));
+    }
+    if let Some(custom) = d["middlewares"].as_array() {
+        chain.extend(custom.iter().filter_map(|m| m.as_str().map(str::to_string)));
+    }
+    let mut rule = format!("Host(`{host}`)");
+    if path != "/" {
+        rule += &format!(" && PathPrefix(`{path}`)");
+    }
+    let (https, custom) = (d["https"] == true, text("customEntrypoint"));
+    let entries = match (custom, https) {
+        ("", true) => vec!["web", "websecure"],
+        ("", false) => vec!["web"],
+        (custom, _) => vec![custom],
+    };
+    for entry in entries {
+        if !is_docker_name(entry) {
+            return bad(format!("The entry point of {host} is not valid."));
+        }
+        let name = format!("{app}-{key}-{entry}");
+        let router = format!("http.routers.{name}");
+        set(format!("{router}.rule"), rule.clone());
+        set(format!("{router}.entrypoints"), entry.into());
+        set(format!("{router}.service"), name.clone());
+        set(
+            format!("http.services.{name}.loadbalancer.server.port"),
+            d["port"].to_string(),
+        );
+        if custom.is_empty() && https && entry == "web" {
+            set(
+                format!("http.middlewares.{app}-{key}-https.redirectscheme.scheme"),
+                "https".into(),
+            );
+            set(
+                format!("http.middlewares.{app}-{key}-https.redirectscheme.permanent"),
+                "true".into(),
+            );
+            set(
+                format!("{router}.middlewares"),
+                format!("{app}-{key}-https"),
+            );
+            continue;
+        }
+        if !chain.is_empty() {
+            set(format!("{router}.middlewares"), chain.join(","));
+        }
+        if https {
+            match (text("certificateType"), text("customCertResolver")) {
+                ("letsencrypt", _) => {
+                    set(format!("{router}.tls.certresolver"), "letsencrypt".into())
+                }
+                ("custom", r) if !r.is_empty() => {
+                    set(format!("{router}.tls.certresolver"), r.into())
+                }
+                _ => set(format!("{router}.tls"), "true".into()),
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// A second Compose file that Docker merges into the user's own, which therefore stays as written.
+fn override_file(s: &Service, domains: &[Value]) -> AppResult<Option<Value>> {
+    let mut services: Map<String, Value> = Map::new();
+    for d in domains {
+        let name = d["serviceName"].as_str().unwrap_or("");
+        if !is_docker_name(name) {
+            return bad(format!(
+                "The domain {} has no service name.",
+                d["host"].as_str().unwrap_or("")
+            ));
+        }
+        let service = services.entry(name).or_insert_with(|| {
+            // Naming a network drops Compose's implicit default one, so both are listed.
+            json!({"networks": ["default", "dokploy-network"]})
+        });
+        if d["enabled"] != true {
+            continue;
+        }
+        let new = labels(s.app_name()?, d, is_stack(s))?;
+        let place = if is_stack(s) {
+            &mut service["deploy"]["labels"]
+        } else {
+            &mut service["labels"]
+        };
+        if place.is_null() {
+            *place = json!({});
+        }
+        place.as_object_mut().expect("set above").extend(new);
+    }
+    if services.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(
+        json!({"services": services, "networks": {"dokploy-network": {"external": true}}}),
+    ))
+}
+
+fn env_lines(s: &Service) -> AppResult<Vec<(String, String)>> {
+    let mut text = format!("APP_NAME={0}\nCOMPOSE_PROJECT_NAME={0}\n", s.app_name()?);
+    text += &s.env;
+    if !text.contains("DOCKER_CONFIG") {
+        text += "\nDOCKER_CONFIG=/root/.docker";
+    }
+    s.resolve(&text)
+}
+
+fn is_env_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Quotes a value for a .env file, leaving `${NAME}` references for Compose to fill in.
+fn env_value(value: &str) -> String {
+    let mut out = String::new();
+    let mut rest = value;
+    while let Some(c) = rest.chars().next() {
+        let reference = rest
+            .strip_prefix("${")
+            .and_then(|r| r.split_once('}'))
+            .is_some_and(|(name, _)| {
+                is_env_name(name.split([':', '-', '?', '+']).next().unwrap_or(""))
+                    && !name.contains(['{', '$'])
+            });
+        match c {
+            '\\' | '"' => out.extend(['\\', c]),
+            '$' if !reference => out.push_str("\\$"),
+            _ => out.push(c),
+        }
+        rest = &rest[c.len_utf8()..];
+    }
+    format!("\"{out}\"")
+}
+
+/// `docker compose` with this service's files, run inside its `code` folder.
+fn compose_command(s: &Service) -> AppResult<String> {
+    let file = file(s)?;
+    let folder = file.rsplit_once('/').map_or(".", |(f, _)| f);
+    let mut command = format!("docker compose -p {}", quote(s.app_name()?));
+    if !s.mounts.is_empty() {
+        command += &format!(
+            " --project-directory {}",
+            quote(&format!("{}/code", s.dir()?))
+        );
+    }
+    if s.flag("createEnvFile") {
+        command += &format!(" --env-file {}", quote(&format!("{folder}/.env")));
+    }
+    Ok(format!("{command} -f {} $override", quote(&file)))
+}
+
+const FIND_OVERRIDE: &str =
+    "override=; [ ! -f ../dokploy.override.yml ] || override='-f ../dokploy.override.yml'\n";
+
+fn deploy_script(s: &Service, domains: &[Value], git_key: Option<&str>) -> AppResult<String> {
+    let (dir, file) = (s.dir()?, file(s)?);
+    let code = format!("{dir}/code");
+    let q = quote(&code);
+    let mut script = String::from("set -e\n");
+    match s.text("sourceType") {
+        "raw" => {
+            if s.text("composeFile").trim().is_empty() {
+                return bad("Write the Compose file first.");
+            }
+            script += &format!("rm -rf {q}; mkdir -p {q}\n");
+            script += &write_file(&code, &file, s.text("composeFile"));
+        }
+        "git" => script += &clone_script(s, git_key)?,
+        _ => return bad("This source type is not supported by this version yet."),
+    }
+    script += &s.write_files()?;
+    script += &format!(
+        "cd {q}\n[ -f {0} ] || {{ echo 'The Compose file was not found.' >&2; exit 1; }}\n",
+        quote(&file)
+    );
+    let env = env_lines(s)?;
+    if s.flag("createEnvFile") {
+        let folder = file.rsplit_once('/').map_or("", |(f, _)| f);
+        let lines: Vec<String> = env
+            .iter()
+            .map(|(k, v)| {
+                if is_stack(s) {
+                    format!("{k}={v}")
+                } else {
+                    format!("{k}={}", env_value(v))
+                }
+            })
+            .collect();
+        let path = if folder.is_empty() {
+            ".env".into()
+        } else {
+            format!("{folder}/.env")
+        };
+        script += &write_file(&code, &path, &lines.join("\n"));
+    }
+    match override_file(s, domains)? {
+        Some(content) => script += &write_file(&dir, OVERRIDE, &format!("{content:#}\n")),
+        None => script += &format!("rm -f {}\n", quote(&format!("{dir}/{OVERRIDE}"))),
+    }
+    script += FIND_OVERRIDE;
+    let app = quote(s.app_name()?);
+    if is_stack(s) {
+        for (key, value) in s.resolve(&s.env)? {
+            if !is_env_name(&key) {
+                return bad(format!(
+                    "{key} is not a valid variable name for a Swarm stack."
+                ));
+            }
+            script += &format!("export {key}={}\n", quote(&value));
+        }
+        script += &format!(
+            "docker stack deploy --detach=true --prune --with-registry-auth -c {} ${{override:+-c ../{OVERRIDE}}} {app}\n",
+            quote(&file)
+        );
+        return Ok(script + &wait_for_stack(&app));
+    }
+    let compose = compose_command(s)?;
+    // Without this check a misspelt name would surface as "neither an image nor a build context".
+    for d in domains {
+        let name = d["serviceName"].as_str().unwrap_or("");
+        script += &format!(
+            "{} config --services | grep -qxF {} || {{ echo {} >&2; exit 1; }}\n",
+            compose.trim_end_matches(" $override"),
+            quote(name),
+            quote(&format!(
+                "The Compose file has no service named {name}, which a domain points to."
+            ))
+        );
+    }
+    let pull = if s.flag("pullImages") {
+        " --pull always"
+    } else {
+        ""
+    };
+    script +=
+        &format!("{compose} up -d --build --remove-orphans{pull}\ndocker compose -p {app} ps -a\n");
+    Ok(script)
+}
+
+async fn set_status(pool: &PgPool, id: &str, status: &str) -> AppResult<()> {
+    sqlx::query(
+        r#"update compose set "composeStatus" = $1::"applicationStatus" where "composeId" = $2"#,
+    )
+    .bind(status)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn deploy(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    check_supported(&app, &s).await?;
+    let domains = domains(&app.pool, &id).await?;
+    let key = match s.text("customGitSSHKeyId") {
+        "" => None,
+        key => Some(git_key(&app.pool, &admin, key).await?),
+    };
+    let script = deploy_script(&s, &domains, key.as_deref())?;
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let lock = swarm::lock(&app, &s.id)?;
+    let pool = app.pool.clone();
+    let url = jobs::spawn(&app, &admin, format!("Deploy {}", s.name()), |job: Arc<Job>| async move {
+        let _lock = lock;
+        let deployment = random(21);
+        sqlx::query(
+            r#"insert into deployment ("deploymentId", title, "logPath", "composeId", "serverId", "createdAt", "startedAt")
+               values ($1, 'Manual deployment', $2, $3, $4, $5, $5)"#,
+        )
+        .bind(&deployment)
+        .bind(format!("job:{}", job.id))
+        .bind(&s.id)
+        .bind(s.row["serverId"].as_str())
+        .bind(now_iso())
+        .execute(&pool)
+        .await?;
+        set_status(&pool, &s.id, "running").await?;
+        let result = target.root_secret_job(&script, &job).await;
+        if s.text("sourceType") == "git" {
+            describe_commit(&pool, &target, &s, &deployment).await?;
+        }
+        let status = if result.is_ok() { "done" } else { "error" };
+        sqlx::query(r#"update deployment set status = $1::"deploymentStatus", "finishedAt" = $2 where "deploymentId" = $3"#)
+            .bind(status)
+            .bind(now_iso())
+            .bind(&deployment)
+            .execute(&pool)
+            .await?;
+        set_status(&pool, &s.id, status).await?;
+        result
+    })
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+async fn run(
+    app: App,
+    admin: Admin,
+    s: Service,
+    verb: &str,
+    script: String,
+    status: &'static str,
+) -> AppResult<Redirect> {
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let lock = swarm::lock(&app, &s.id)?;
+    let pool = app.pool.clone();
+    let url = jobs::spawn(
+        &app,
+        &admin,
+        format!("{verb} {}", s.name()),
+        |job: Arc<Job>| async move {
+            let _lock = lock;
+            target.root_job(&script, None, &job).await?;
+            if status == "deleted" {
+                sqlx::query(r#"delete from compose where "composeId" = $1"#)
+                    .bind(&s.id)
+                    .execute(&pool)
+                    .await?;
+                job.line("Deleted.");
+                return Ok(());
+            }
+            set_status(&pool, &s.id, status).await
+        },
+    )
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+pub async fn start(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    if is_stack(&s) {
+        return bad("A Swarm stack is removed when it is stopped. Use Deploy to start it again.");
+    }
+    let script = format!(
+        "set -e\ncd {} 2>/dev/null || {{ echo 'Deploy this service first.' >&2; exit 1; }}\n{FIND_OVERRIDE}{} up -d",
+        quote(&format!("{}/code", s.dir()?)),
+        compose_command(&s)?
+    );
+    run(app, admin, s, "Start", script, "done").await
+}
+
+/// `docker stack deploy` succeeds even if no container ever starts. Finished one-time jobs
+/// show as "0/1 (1/1 completed)" and count as ready.
+fn wait_for_stack(app: &str) -> String {
+    format!(
+        "echo 'Waiting for the containers.'
+i=0
+while docker stack services --format '{{{{.Replicas}}}}' {app} | awk '/completed/ {{ next }} {{ split($1, n, \"/\"); if (n[1] + 0 < n[2] + 0) waiting = 1 }} END {{ exit !waiting }}'; do
+  i=$((i+1))
+  if [ $i -gt 90 ]; then
+    docker stack ps --no-trunc --format '{{{{.Name}}}}: {{{{.CurrentState}}}} {{{{.Error}}}}' {app} | head -20
+    echo 'Not all containers are running after 3 minutes.' >&2
+    exit 1
+  fi
+  sleep 2
+done
+docker stack services {app}
+"
+    )
+}
+
+/// `docker stack rm` returns before the containers are gone.
+fn remove_stack(name: &str) -> String {
+    let filter = quote(&format!("label=com.docker.stack.namespace={name}"));
+    format!(
+        "docker stack rm {}\ni=0\nwhile [ -n \"$(docker ps -q --filter {filter})\" ]; do i=$((i+1)); [ $i -gt 60 ] && {{ echo 'The containers did not stop in time.' >&2; exit 1; }}; sleep 1; done\n",
+        quote(name)
+    )
+}
+
+pub async fn stop(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    let script = if is_stack(&s) {
+        remove_stack(s.app_name()?)
+    } else {
+        format!("docker compose -p {} stop", quote(s.app_name()?))
+    };
+    run(app, admin, s, "Stop", script, "idle").await
+}
+
+#[derive(Deserialize)]
+pub struct DeleteInput {
+    volumes: Option<String>,
+}
+
+pub async fn delete(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<DeleteInput>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    let name = s.app_name()?;
+    let (remove, label) = if is_stack(&s) {
+        (remove_stack(name), "com.docker.stack.namespace")
+    } else {
+        (
+            format!("docker compose -p {} down --remove-orphans\n", quote(name)),
+            "com.docker.compose.project",
+        )
+    };
+    let mut script = format!("set -e\n{remove}");
+    let filter = quote(&format!("label={label}={name}"));
+    if is_stack(&s) {
+        script += &format!(
+            "old=$(docker ps -aq --filter {filter}); [ -z \"$old\" ] || docker rm -f $old >/dev/null\n"
+        );
+    }
+    if i.volumes.is_some() {
+        script += &format!(
+            "volumes=$(docker volume ls -q --filter {filter}); [ -z \"$volumes\" ] || docker volume rm $volumes\n"
+        );
+    }
+    script += &format!("rm -rf {}\n", quote(&s.dir()?));
+    run(app, admin, s, "Delete", script, "deleted").await
+}
+
+async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<String>>> {
+    let label = if is_stack(s) {
+        "com.docker.stack.namespace"
+    } else {
+        "com.docker.compose.project"
+    };
+    let out = target
+        .root(&format!(
+            "docker ps -a --filter {} --format '{{{{.ID}}}}\t{{{{.Names}}}}\t{{{{.Image}}}}\t{{{{.State}}}}\t{{{{.Status}}}}'",
+            quote(&format!("label={label}={}", s.app_name()?))
+        ))
+        .await?
+        .ok()?;
+    Ok(out
+        .lines()
+        .map(|l| l.split('\t').map(str::to_string).collect::<Vec<_>>())
+        .filter(|c| c.len() == 5)
+        .collect())
+}
+
+pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &admin, &id).await?;
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let rows = containers(&target, &s).await?;
+    let text = if is_stack(&s) || rows.is_empty() {
+        String::new()
+    } else {
+        target
+            .root(&format!(
+                "docker compose -p {} logs --no-color --tail 200 2>&1 || true",
+                quote(s.app_name()?)
+            ))
+            .await?
+            .stdout
+    };
+    Ok(ui::page(
+        &admin,
+        &format!("{} containers", s.name()),
+        html! {
+            p { a href=(format!("/compose/{id}")) { "Back to the service" } }
+            @if rows.is_empty() { p.muted { "No containers. Deploy the service first." } } @else {
+                (ui::table(&["Container", "Image", "State", ""], html! {
+                    @for c in &rows {
+                        tr {
+                            td { (c[1]) }
+                            td { (c[2]) }
+                            td { (ui::badge(&c[3])) " " (c[4]) }
+                            td { a href=(format!("/servers/{}/docker/logs?id={}", s.server_id(), c[0])) { "Logs" } }
+                        }
+                    }
+                }))
+            }
+            @if !text.is_empty() { h2 { "Last log lines" } pre.log { (text) } }
+        },
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::swarm::tests::service;
+
+    fn compose(kind: &str) -> Service {
+        let mut s = service(json!({
+            "name": "x", "appName": "x-1", "sourceType": "raw", "composeType": kind,
+            "composeFile": "services:\n  web:\n    image: nginx\n", "createEnvFile": true,
+        }));
+        s.folder = swarm::COMPOSE_DIR;
+        s.env = "PASS='a$b\"c'\nURL='${HOST}/x'".into();
+        s
+    }
+
+    fn domain() -> Value {
+        json!({
+            "host": "a.example.com", "serviceName": "web", "port": 80, "uniqueConfigKey": 3, "https": true,
+            "certificateType": "letsencrypt", "enabled": true, "path": "/a$b", "stripPath": true,
+        })
+    }
+
+    #[test]
+    fn env_values_survive_compose() {
+        assert_eq!(env_value(r#"a$b"c\"#), r#""a\$b\"c\\""#);
+        assert_eq!(env_value("${HOST}/x$"), r#""${HOST}/x\$""#);
+        assert_eq!(env_value("${1}"), r#""\${1}""#);
+    }
+
+    #[test]
+    fn labels_go_where_traefik_looks() {
+        let file = override_file(&compose("docker-compose"), &[domain()])
+            .unwrap()
+            .unwrap();
+        let web = &file["services"]["web"];
+        assert_eq!(
+            web["labels"]["traefik.http.routers.x-1-3-websecure.tls.certresolver"],
+            "letsencrypt"
+        );
+        assert_eq!(
+            web["labels"]["traefik.http.routers.x-1-3-web.middlewares"],
+            "x-1-3-https"
+        );
+        assert_eq!(
+            web["labels"]["traefik.http.middlewares.stripprefix-x-1-3.stripprefix.prefixes"],
+            "/a$$b"
+        );
+        let file = override_file(&compose("stack"), &[domain()])
+            .unwrap()
+            .unwrap();
+        assert!(file["services"]["web"]["deploy"]["labels"]["traefik.swarm.network"].is_string());
+        assert!(override_file(&compose("stack"), &[]).unwrap().is_none());
+    }
+
+    #[test]
+    fn scripts_are_valid_shell() {
+        for kind in ["docker-compose", "stack"] {
+            let text = deploy_script(&compose(kind), &[domain()], None).unwrap();
+            let ok = std::process::Command::new("sh")
+                .args(["-n", "-c", &text])
+                .status()
+                .unwrap();
+            assert!(ok.success(), "{text}");
+        }
+    }
+}

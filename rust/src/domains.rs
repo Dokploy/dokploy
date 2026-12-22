@@ -71,7 +71,7 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
 
-fn fields(d: Option<&Value>) -> Html {
+pub fn fields(d: Option<&Value>) -> Html {
     let get = |key: &str| d.map(|d| text(d, key)).unwrap_or("");
     let https = d.is_some_and(|d| d["https"] == true);
     let mode = match (https, get("certificateType")) {
@@ -179,12 +179,102 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 #[derive(Deserialize)]
 pub struct DomainInput {
+    #[serde(default)]
+    pub service: String,
     host: String,
     port: u16,
     https: String,
     path: String,
     strip: Option<String>,
     internal: String,
+}
+
+/// A checked form, ready to be stored.
+pub struct Parsed {
+    host: String,
+    port: i32,
+    https: bool,
+    /// `None` keeps the stored one.
+    certificate: Option<&'static str>,
+    path: String,
+    strip: bool,
+    internal: String,
+}
+
+impl Parsed {
+    pub fn new(i: &DomainInput, exists: bool) -> AppResult<Self> {
+        let Some(host) = traefik::ascii_host(&i.host) else {
+            return bad("Enter a domain such as shop.example.com, without https://.");
+        };
+        let slash = |p: &str| match p.trim().trim_end_matches('/') {
+            "" => "/".to_string(),
+            p => p.to_string(),
+        };
+        let (path, internal) = (slash(&i.path), slash(&i.internal));
+        if i.port == 0 || !traefik::is_path(&path) || !traefik::is_path(&internal) {
+            return bad("Paths must start with a slash, and the port must be from 1 to 65535.");
+        }
+        let (https, certificate) = match i.https.as_str() {
+            "letsencrypt" => (true, Some("letsencrypt")),
+            "own" => (true, Some("none")),
+            "off" => (false, Some("none")),
+            "custom" if exists => (true, None),
+            _ => return bad("Choose an HTTPS option."),
+        };
+        Ok(Self {
+            host,
+            port: i32::from(i.port),
+            https,
+            certificate,
+            path,
+            strip: i.strip.is_some(),
+            internal,
+        })
+    }
+
+    /// Saves the domain for the service `s`. `kind` must be a constant. Returns how many rows changed.
+    pub async fn store(
+        &self,
+        app: &App,
+        tx: &mut Transaction<'static, Postgres>,
+        s: &Service,
+        kind: &'static str,
+        domain: &str,
+        new: bool,
+    ) -> AppResult<u64> {
+        let server = s.row["serverId"].as_str();
+        if traefik::in_use(&app.pool, server, &self.host, &self.path, domain).await? {
+            return bad("This domain and path are already in use on this server.");
+        }
+        if new {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                r#"insert into domain ("domainId", host, "{kind}Id", "createdAt", "domainType") values ($1, $2, $3, $4, '{kind}')"#
+            )))
+            .bind(domain)
+            .bind(&self.host)
+            .bind(&s.id)
+            .bind(now_iso())
+            .execute(&mut **tx)
+            .await?;
+        }
+        let changed = sqlx::query(sqlx::AssertSqlSafe(format!(
+            r#"update domain set host = $1, port = $2, https = $3, "certificateType" = coalesce($4::"certificateType", "certificateType"),
+                 path = $5, "stripPath" = $6, "internalPath" = $7
+               where "domainId" = $8 and "{kind}Id" = $9"#
+        )))
+        .bind(&self.host)
+        .bind(self.port)
+        .bind(self.https)
+        .bind(self.certificate)
+        .bind(&self.path)
+        .bind(self.strip)
+        .bind(&self.internal)
+        .bind(domain)
+        .bind(&s.id)
+        .execute(&mut **tx)
+        .await?;
+        Ok(changed.rows_affected())
+    }
 }
 
 async fn save(
@@ -194,57 +284,15 @@ async fn save(
     domain: Option<String>,
     i: DomainInput,
 ) -> AppResult<Redirect> {
-    let Some(host) = traefik::ascii_host(&i.host) else {
-        return bad("Enter a domain such as shop.example.com, without https://.");
-    };
-    let slash = |p: &str| match p.trim().trim_end_matches('/') {
-        "" => "/".to_string(),
-        p => p.to_string(),
-    };
-    let (path, internal) = (slash(&i.path), slash(&i.internal));
-    if i.port == 0 || !traefik::is_path(&path) || !traefik::is_path(&internal) {
-        return bad("Paths must start with a slash, and the port must be from 1 to 65535.");
-    }
-    let (https, certificate) = match i.https.as_str() {
-        "letsencrypt" => (true, Some("letsencrypt")),
-        "own" => (true, Some("none")),
-        "off" => (false, Some("none")),
-        "custom" if domain.is_some() => (true, None),
-        _ => return bad("Choose an HTTPS option."),
-    };
-    let (s, _lock) = open(&app, &admin, &id).await?;
     let new = domain.is_none();
+    let parsed = Parsed::new(&i, !new)?;
+    let (s, _lock) = open(&app, &admin, &id).await?;
     let domain = domain.unwrap_or_else(|| random(21));
-    if traefik::in_use(&app.pool, s.row["serverId"].as_str(), &host, &path, &domain).await? {
-        return bad("This domain and path are already in use on this server.");
-    }
     let mut tx = app.pool.begin().await?;
-    if new {
-        sqlx::query(r#"insert into domain ("domainId", host, "applicationId", "createdAt", "domainType") values ($1, $2, $3, $4, 'application')"#)
-            .bind(&domain)
-            .bind(&host)
-            .bind(&id)
-            .bind(now_iso())
-            .execute(&mut *tx)
-            .await?;
-    }
-    let changed = sqlx::query(
-        r#"update domain set host = $1, port = $2, https = $3, "certificateType" = coalesce($4::"certificateType", "certificateType"),
-             path = $5, "stripPath" = $6, "internalPath" = $7
-           where "domainId" = $8 and "applicationId" = $9"#,
-    )
-    .bind(&host)
-    .bind(i32::from(i.port))
-    .bind(https)
-    .bind(certificate)
-    .bind(&path)
-    .bind(i.strip.is_some())
-    .bind(&internal)
-    .bind(&domain)
-    .bind(&id)
-    .execute(&mut *tx)
-    .await?;
-    finish(&app, &admin, &s, tx, changed.rows_affected()).await
+    let changed = parsed
+        .store(&app, &mut tx, &s, "application", &domain, new)
+        .await?;
+    finish(&app, &admin, &s, tx, changed).await
 }
 
 async fn finish(

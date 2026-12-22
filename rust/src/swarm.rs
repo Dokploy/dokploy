@@ -16,10 +16,12 @@ use crate::util::{is_docker_name, quote};
 use crate::{App, crypto, envs};
 
 pub const APPS_DIR: &str = "/etc/dokploy/applications";
+pub const COMPOSE_DIR: &str = "/etc/dokploy/compose";
 
 /// An application or database row with everything needed to run it.
 pub struct Service {
     pub id: String,
+    pub folder: &'static str,
     /// All columns of the row, by their database names.
     pub row: Value,
     pub env: String,
@@ -49,11 +51,17 @@ pub fn decrypt(value: Option<&str>) -> AppResult<String> {
 
 /// `table` must be a constant, never user input.
 pub async fn load(app: &App, admin: &Admin, table: &'static str, id: &str) -> AppResult<Service> {
+    // Compose services list their networks per container instead.
+    let networks = if table == "compose" {
+        "array[]::text[]"
+    } else {
+        r#"d."networkIds""#
+    };
     let r = sqlx::query(AssertSqlSafe(format!(
         r#"select to_jsonb(d), p."projectId", p.name, p.env, e."environmentId", e.name, e.env, p."organizationId",
              coalesce((select jsonb_agg(to_jsonb(m) order by m."mountPath") from mount m where m."{table}Id" = $1), '[]'),
              coalesce((select jsonb_agg(n.name) from network n
-                       where n."networkId" = any(d."networkIds") and n.driver = 'overlay'
+                       where n."networkId" = any({networks}) and n.driver = 'overlay'
                          and n."organizationId" = p."organizationId"), '[]')
            from "{table}" d join environment e on e."environmentId" = d."environmentId"
            join project p on p."projectId" = e."projectId"
@@ -77,6 +85,11 @@ pub async fn load(app: &App, admin: &Admin, table: &'static str, id: &str) -> Ap
     let array = |v: Value| v.as_array().cloned().unwrap_or_default();
     Ok(Service {
         id: id.into(),
+        folder: if table == "compose" {
+            COMPOSE_DIR
+        } else {
+            APPS_DIR
+        },
         env: decrypt(row["env"].as_str())?,
         row,
         project: Scope {
@@ -125,6 +138,10 @@ impl Service {
         Ok(name)
     }
 
+    pub fn dir(&self) -> AppResult<String> {
+        Ok(format!("{}/{}", self.folder, self.app_name()?))
+    }
+
     pub fn server_id(&self) -> &str {
         self.row["serverId"].as_str().unwrap_or("local")
     }
@@ -156,7 +173,7 @@ impl Service {
         if file.is_empty() || file.split('/').any(|p| p == "..") {
             return bad("A file mount has an invalid file name.");
         }
-        Ok(format!("{APPS_DIR}/{}/files/{file}", self.app_name()?))
+        Ok(format!("{}/files/{file}", self.dir()?))
     }
 }
 
@@ -576,6 +593,7 @@ pub mod tests {
         };
         Service {
             id: "id1".into(),
+            folder: APPS_DIR,
             row,
             env: String::new(),
             project: scope("Shop"),

@@ -177,11 +177,23 @@ impl Target {
     }
 }
 
+/// Dokploy's own settings hold secrets, and builds or Compose files could read them.
+fn is_shared(name: &str) -> bool {
+    let name = name.to_ascii_uppercase();
+    matches!(
+        name.as_str(),
+        "PATH" | "HOME" | "USER" | "LANG" | "TZ" | "TMPDIR" | "SSL_CERT_FILE"
+    ) || name.starts_with("LC_")
+        || name.ends_with("_PROXY")
+        || name.starts_with("DOCKER_")
+}
+
 async fn local(command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
     let mut child = tokio::process::Command::new("sh")
         .arg("-c")
         .arg(command)
-        .env_remove("DATABASE_URL")
+        .env_clear()
+        .envs(std::env::vars().filter(|(name, _)| is_shared(name)))
         .stdin(if matches!(stdin, Input::None) {
             Stdio::null()
         } else {

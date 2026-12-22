@@ -125,11 +125,11 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Service> {
     swarm::load(app, admin, "application", id).await
 }
 
-fn check(name: &'static str, on: bool, text: &str) -> Html {
+pub fn check(name: &'static str, on: bool, text: &str) -> Html {
     html! { label.check { input type="checkbox" name=(name) value="yes" checked[on]; (text) } }
 }
 
-fn code(name: &'static str, value: &str, text: &str) -> Html {
+pub fn code(name: &'static str, value: &str, text: &str) -> Html {
     // HTML drops one newline right after <textarea>, so one is added to keep the value exact.
     html! { label { (text) textarea name=(name) spellcheck="false" autocomplete="off" { "\n" (value) } } }
 }
@@ -339,7 +339,7 @@ fn back(id: &str) -> Redirect {
     Redirect::to(&format!("/applications/{id}"))
 }
 
-fn optional(text: &str) -> Option<&str> {
+pub fn optional(text: &str) -> Option<&str> {
     Some(text.trim()).filter(|t| !t.is_empty())
 }
 
@@ -395,16 +395,9 @@ pub async fn save_git(
     Form(i): Form<GitInput>,
 ) -> AppResult<Redirect> {
     let (url, branch, folder) = (i.url.trim(), i.branch.trim(), i.folder.trim());
-    if !build::is_git_url(url) {
-        return bad("Enter an https:// or SSH repository address.");
-    }
-    if build::is_http_url(url) && url.contains('@') {
-        return bad(
-            "Do not put a password or token in the address, because it would show up in logs. Use an SSH key instead.",
-        );
-    }
-    if !build::is_git_ref(branch) || !build::is_repo_path(folder) {
-        return bad("Enter a valid branch and folder.");
+    build::check_source(url, branch)?;
+    if !build::is_repo_path(folder) {
+        return bad("Enter a valid folder.");
     }
     if !i.key.is_empty() {
         git_key(&app.pool, &admin, &i.key).await?;
@@ -421,7 +414,7 @@ pub async fn save_git(
     .await
 }
 
-async fn git_key(pool: &PgPool, admin: &Admin, id: &str) -> AppResult<String> {
+pub async fn git_key(pool: &PgPool, admin: &Admin, id: &str) -> AppResult<String> {
     sqlx::query_scalar(
         r#"select "privateKey" from "ssh-key" where "sshKeyId" = $1 and "organizationId" = $2"#,
     )
@@ -768,13 +761,13 @@ async fn start(app: &App, admin: &Admin, plan: Plan) -> AppResult<Redirect> {
     Ok(Redirect::to(&url))
 }
 
-async fn describe_commit(
+pub async fn describe_commit(
     pool: &PgPool,
     target: &Target,
     s: &Service,
     deployment: &str,
 ) -> AppResult<()> {
-    let dir = quote(&format!("{APPS_DIR}/{}/code", s.app_name()?));
+    let dir = quote(&format!("{}/code", s.dir()?));
     let out = target
         .root(&format!(
             "git -c safe.directory='*' -C {dir} log -1 --format='%H%n%s'"

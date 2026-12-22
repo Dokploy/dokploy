@@ -2,6 +2,7 @@ mod apps;
 mod auth;
 mod build;
 mod certs;
+mod compose;
 mod crypto;
 mod databases;
 mod docker;
@@ -19,6 +20,7 @@ mod projects;
 mod servers;
 mod services;
 mod swarm;
+mod templates;
 mod traefik;
 mod ui;
 mod util;
@@ -206,6 +208,37 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/web/restart", post(traefik::restart))
         .route("/servers/{id}/web/logs", get(traefik::logs))
         .route("/panel-domain", post(traefik::set_panel_domain))
+        .route("/compose", get(compose::list).post(compose::create))
+        .route("/compose/{id}", get(compose::show))
+        .route("/compose/{id}/raw", post(compose::save_raw))
+        .route("/compose/{id}/git", post(compose::save_git))
+        .route("/compose/{id}/options", post(compose::save_options))
+        .route("/compose/{id}/env", post(compose::save_env))
+        .route("/compose/{id}/deploy", post(compose::deploy))
+        .route("/compose/{id}/start", post(compose::start))
+        .route("/compose/{id}/stop", post(compose::stop))
+        .route("/compose/{id}/delete", post(compose::delete))
+        .route("/compose/{id}/domains", post(compose::add_domain))
+        .route(
+            "/compose/{id}/domains/{domain}",
+            post(compose::update_domain),
+        )
+        .route(
+            "/compose/{id}/domains/{domain}/toggle",
+            post(compose::toggle_domain),
+        )
+        .route(
+            "/compose/{id}/domains/{domain}/delete",
+            post(compose::delete_domain),
+        )
+        .route("/compose/{id}/files", post(compose::add_file))
+        .route("/compose/{id}/files/delete", post(compose::delete_file))
+        .route("/compose/{id}/logs", get(compose::logs))
+        .route("/templates", get(templates::list))
+        .route(
+            "/templates/{id}",
+            get(templates::show).post(templates::create),
+        )
         .route("/databases", get(databases::list).post(databases::create))
         .route("/databases/{kind}/{id}", get(databases::show))
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))

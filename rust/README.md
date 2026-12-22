@@ -19,6 +19,8 @@ DATABASE_URL=postgres://user:password@127.0.0.1:5432/dokploy ./target/release/do
 `HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Open the address and create the
 owner account. Do this straight away: whoever opens a new install first becomes its owner.
 
+Set `TEMPLATES_URL` to use your own template source instead of `https://templates.dokploy.com`.
+
 Set `BETTER_AUTH_SECRET` to a long random value and keep it safe: it encrypts the saved variables. For an
 existing install, use the same `BETTER_AUTH_SECRET` or `ENCRYPTION_KEY` as before (`_FILE` variants work
 too), or its variables cannot be read.
@@ -52,7 +54,9 @@ Back up the database before pointing this build at an existing install.
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |
 | Let's Encrypt certificates | Written; no certificate has been issued in a test yet |
 | Editing Traefik files by hand, extra Traefik ports, single sign-on in front of a domain | Not started |
-| Docker Compose and templates | Not started |
+| Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
+| Templates | Done; tried with a local template source, not with templates.dokploy.com |
+| Compose: isolated deployments, random names, extra networks, own command, patches | Not started; such services are refused, not deployed wrongly |
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups and schedules | Not started |
 | Interactive terminal, file manager | Not started |

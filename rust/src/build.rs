@@ -1,5 +1,5 @@
 use crate::error::{AppResult, bad};
-use crate::swarm::{APPS_DIR, Service};
+use crate::swarm::Service;
 use crate::util::{is_docker_name, is_image_ref, quote};
 
 const SPA_CONFIG: &str = "worker_processes 1;
@@ -61,6 +61,21 @@ pub fn is_git_url(url: &str) -> bool {
     }
 }
 
+pub fn check_source(url: &str, branch: &str) -> AppResult<()> {
+    if !is_git_url(url) {
+        return bad("Enter an https:// or SSH repository address.");
+    }
+    if is_http_url(url) && url.contains('@') {
+        return bad(
+            "Do not put a password or token in the address, because it would show up in logs. Use an SSH key instead.",
+        );
+    }
+    if !is_git_ref(branch) {
+        return bad("Enter a valid branch.");
+    }
+    Ok(())
+}
+
 fn join(parts: &[&str]) -> String {
     parts
         .iter()
@@ -68,6 +83,51 @@ fn join(parts: &[&str]) -> String {
         .filter(|p| !p.is_empty() && *p != ".")
         .collect::<Vec<_>>()
         .join("/")
+}
+
+/// Shell lines that fetch a service's Git source into its `code` folder.
+pub fn clone_script(app: &Service, git_key: Option<&str>) -> AppResult<String> {
+    let (url, branch) = (app.text("customGitUrl"), app.text("customGitBranch"));
+    if !is_git_url(url) || !is_git_ref(branch) {
+        return bad("Set a valid repository address and branch first.");
+    }
+    let mut script = String::from(
+            "command -v git >/dev/null || { echo 'Git is not installed. Install the package git on this server first.' >&2; exit 1; }
+export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=http:https:ssh
+work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
+",
+        );
+    match git_key {
+        Some(key) => {
+            script += &format!(
+                    "mkdir -p /etc/dokploy/ssh
+(umask 077; printf '%s\\n' {} > \"$work/key\")
+export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=/etc/dokploy/ssh/known_hosts -o StrictHostKeyChecking=accept-new\"
+",
+                    quote(key.trim_end())
+                );
+        }
+        None if !is_http_url(url) => {
+            return bad("This repository address uses SSH. Choose an SSH key for it.");
+        }
+        None => {}
+    }
+    let submodules = if app.flag("enableSubmodules") {
+        "--recurse-submodules --shallow-submodules "
+    } else {
+        ""
+    };
+    let dir = quote(&format!("{}/code", app.dir()?));
+    script += &format!(
+        "rm -rf {dir}; mkdir -p \"$(dirname {dir})\"
+echo 'Cloning the repository.'
+git clone --depth 1 --branch {} {submodules}-- {} {dir}
+git -C {dir} log -1 --format='Commit %h: %s'
+",
+        quote(branch),
+        quote(url)
+    );
+    Ok(script)
 }
 
 /// Everything needed to turn an application's source into an image tagged `image`.
@@ -81,54 +141,7 @@ pub struct Build<'a> {
 
 impl Build<'_> {
     fn code_dir(&self) -> AppResult<String> {
-        Ok(format!("{APPS_DIR}/{}/code", self.app.app_name()?))
-    }
-
-    fn clone(&self) -> AppResult<String> {
-        let (url, branch) = (
-            self.app.text("customGitUrl"),
-            self.app.text("customGitBranch"),
-        );
-        if !is_git_url(url) || !is_git_ref(branch) {
-            return bad("Set a valid repository address and branch first.");
-        }
-        let mut script = String::from(
-            "command -v git >/dev/null || { echo 'Git is not installed. Install the package git on this server first.' >&2; exit 1; }
-export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=http:https:ssh
-work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
-",
-        );
-        match self.git_key {
-            Some(key) => {
-                script += &format!(
-                    "mkdir -p /etc/dokploy/ssh
-(umask 077; printf '%s\\n' {} > \"$work/key\")
-export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=/etc/dokploy/ssh/known_hosts -o StrictHostKeyChecking=accept-new\"
-",
-                    quote(key.trim_end())
-                );
-            }
-            None if !is_http_url(url) => {
-                return bad("This repository address uses SSH. Choose an SSH key for it.");
-            }
-            None => {}
-        }
-        let submodules = if self.app.flag("enableSubmodules") {
-            "--recurse-submodules --shallow-submodules "
-        } else {
-            ""
-        };
-        let dir = quote(&self.code_dir()?);
-        script += &format!(
-            "rm -rf {dir}; mkdir -p \"$(dirname {dir})\"
-echo 'Cloning the repository.'
-git clone --depth 1 --branch {} {submodules}-- {} {dir}
-git -C {dir} log -1 --format='Commit %h: %s'
-",
-            quote(branch),
-            quote(url)
-        );
-        Ok(script)
+        Ok(format!("{}/code", self.app.dir()?))
     }
 
     pub fn script(&self) -> AppResult<String> {
@@ -148,7 +161,7 @@ git -C {dir} log -1 --format='Commit %h: %s'
                 return bad("A path in the build settings is not valid.");
             }
         }
-        let clone = self.clone()?;
+        let clone = clone_script(app, self.git_key)?;
         let build = match app.text("buildType") {
             "dockerfile" => {
                 let name = Some(app.text("dockerfile"))
@@ -289,7 +302,7 @@ docker rm \"$built\" >/dev/null
 
 /// Replaces the file instead of writing through it: a repository may contain a symlink
 /// with this name, and the script runs as root.
-fn write_file(code: &str, file: &str, content: &str) -> String {
+pub fn write_file(code: &str, file: &str, content: &str) -> String {
     let (code, path) = (quote(code), quote(&format!("{code}/{file}")));
     format!(
         "case \"$(realpath -m \"$(dirname {path})\")/\" in \"$(realpath {code})\"/*) ;; *) echo 'The build folder is outside the repository.' >&2; exit 1 ;; esac

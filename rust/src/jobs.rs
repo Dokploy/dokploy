@@ -146,7 +146,8 @@ pub async fn mark_interrupted(app: &App) -> anyhow::Result<()> {
     sqlx::raw_sql(
         r#"with stopped as (
              update deployment set status = 'error', "errorMessage" = 'Dokploy was restarted during this deployment.'
-             where status = 'running' and "logPath" like 'job:%' returning "applicationId")
+             where status = 'running' and "logPath" like 'job:%' returning "applicationId", "composeId"),
+           composes as (update compose set "composeStatus" = 'error' where "composeId" in (select "composeId" from stopped))
            update application set "applicationStatus" = 'error' where "applicationId" in (select "applicationId" from stopped)"#,
     )
     .execute(&app.pool)
