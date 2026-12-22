@@ -29,6 +29,7 @@ fn table(kind: &str) -> AppResult<&'static str> {
         "mariadb" => "mariadb",
         "mongo" => "mongo",
         "redis" => "redis",
+        "libsql" => "libsql",
         _ => return Err(AppError::NotFound),
     })
 }
@@ -260,7 +261,7 @@ impl Copied {
             match column.as_str() {
                 "applicationStatus" | "composeStatus" => *value = "idle".into(),
                 "refreshToken" => *value = random(21).into(),
-                "externalPort" => *value = Value::Null,
+                "externalPort" | "externalGRPCPort" | "externalAdminPort" => *value = Value::Null,
                 "isPreviewDeploymentsActive" => *value = false.into(),
                 "env" | "buildArgs" | "buildSecrets" => *value = rewrite_secret(value, names)?,
                 "composeFile" => *value = rewrite(value.as_str().unwrap_or(""), names).into(),

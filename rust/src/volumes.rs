@@ -21,10 +21,10 @@ use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
 use crate::{App, servers, ui};
 
-const TAR_IMAGE: &str = "ubuntu:24.04";
+pub const TAR_IMAGE: &str = "ubuntu:24.04";
 
 /// Without this, a lost connection would kill the script before its EXIT trap starts the service.
-const GUARD: &str = "trap '' PIPE; trap 'exit 1' HUP INT TERM\n";
+pub const GUARD: &str = "trap '' PIPE; trap 'exit 1' HUP INT TERM\n";
 
 struct Plan {
     row: Value,
@@ -36,14 +36,14 @@ struct Plan {
     runner: Runner,
 }
 
-enum Runner {
+pub enum Runner {
     Swarm(String),
     Compose(String, String),
 }
 
 impl Runner {
     /// Shell lines that stop the containers, with a trap that always starts them again.
-    fn pause(&self) -> String {
+    pub fn pause(&self) -> String {
         match self {
             Self::Swarm(name) => {
                 let q = quote(name);

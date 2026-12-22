@@ -64,7 +64,7 @@ const fn post(
     }
 }
 
-/// `DB` stands for postgres, mysql, mariadb, mongo and redis.
+/// `DB` stands for postgres, mysql, mariadb, mongo, redis and libsql.
 const OPERATIONS: &[Operation] = &[
     get(
         "project.all",
@@ -270,7 +270,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "DB.create",
         "/databases",
-        "name! environmentId! serverId description dockerImage databaseName databaseUser databasePassword databaseRootPassword",
+        "name! environmentId! serverId description dockerImage databaseName databaseUser databasePassword databaseRootPassword replicaSets sqldPrimaryUrl enableNamespaces",
         "Create and deploy a database. Passwords are generated when missing",
     ),
     get(
@@ -290,6 +290,12 @@ const OPERATIONS: &[Operation] = &[
         "/databases/{kind}/{id}/port",
         "DBId! externalPort",
         "Open or close a public port and redeploy",
+    ),
+    post(
+        "DB.saveExternalPorts",
+        "/databases/{kind}/{id}/port",
+        "DBId! externalPort externalGRPCPort externalAdminPort",
+        "libSQL only: open or close its public ports and redeploy",
     ),
     post(
         "DB.saveEnvironment",
@@ -389,7 +395,7 @@ pub fn reference() -> Html {
         p { "The ID is the last part of the address of a service's page. Operations that take time answer with a " code { "jobId" } "." }
         details {
             summary { "All operations" }
-            p { "DB stands for postgres, mysql, mariadb, mongo or redis. Fields in bold are required. Leave out " code { "serverId" } " for the machine Dokploy runs on." }
+            p { "DB stands for postgres, mysql, mariadb, mongo, redis or libsql. Fields in bold are required. Leave out " code { "serverId" } " for the machine Dokploy runs on." }
             (ui::table(&["Operation", "Fields", ""], html! {
                 @for o in OPERATIONS {
                     tr {
@@ -498,6 +504,11 @@ fn find(name: &str) -> Option<(&'static Operation, &'static str)> {
     }
     let table = service_table(area).ok()?;
     if matches!(table, "application" | "compose") {
+        return None;
+    }
+    if action == "saveExternalPort" && table == "libsql"
+        || action == "saveExternalPorts" && table != "libsql"
+    {
         return None;
     }
     let own = OPERATIONS
@@ -773,8 +784,10 @@ async fn run(
         ("DB", _) => {
             let (state, path) = (State(app), Path((table.to_string(), id)));
             Ok(started(match action {
-                "saveExternalPort" => {
-                    let input = form(json!({"port": i.text("externalPort")}))?;
+                "saveExternalPort" | "saveExternalPorts" => {
+                    let input = form(json!({
+                        "port": i.text("externalPort"), "grpc": i.text("externalGRPCPort"), "admin": i.text("externalAdminPort"),
+                    }))?;
                     databases::set_port(state, actor, path, input).await?
                 }
                 "saveEnvironment" => {
@@ -1047,6 +1060,7 @@ async fn create(app: App, actor: Actor, table: &'static str, i: Input) -> AppRes
                 "kind": table, "name": name, "server": server, "environment": environment, "image": i.text("dockerImage"),
                 "db_name": or("databaseName", "app"), "user": or("databaseUser", "app"),
                 "password": i.text("databasePassword"), "root_password": i.text("databaseRootPassword"),
+                "replica_set": i.checked("replicaSets"), "primary": i.text("sqldPrimaryUrl"), "namespaces": i.checked("enableNamespaces"),
             }))?;
             let (id, to) = databases::insert(&app, &actor, input.0).await?;
             started_job = to.strip_prefix("/jobs/").map(str::to_string);
@@ -1298,7 +1312,7 @@ mod tests {
         );
         for name in [
             "DB.deploy",
-            "libsql.deploy",
+            "libsql.saveExternalPort",
             "application.saveExternalPort",
             "backup.manualBackupWebServer",
             "nothing",

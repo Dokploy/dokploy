@@ -34,7 +34,7 @@ pub const SERVICES: &str = r#"
         union all select 'libsql', "libsqlId", name, "appName", "serverId", "environmentId" from libsql
     ) x join environment e on e."environmentId" = x."environmentId" join project p on p."projectId" = e."projectId""#;
 
-const TABLES: [&str; 7] = [
+const TABLES: [&str; 8] = [
     "application",
     "compose",
     "postgres",
@@ -42,6 +42,7 @@ const TABLES: [&str; 7] = [
     "mariadb",
     "mongo",
     "redis",
+    "libsql",
 ];
 
 pub fn table(kind: &str) -> AppResult<&'static str> {

@@ -3,12 +3,15 @@ use std::sync::Arc;
 use axum::Form;
 use axum::extract::{Path, State};
 use axum::response::Redirect;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::access::{self, ASK, Actor, Created};
+use crate::apps::check;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
@@ -24,16 +27,41 @@ pub enum Kind {
     Mariadb,
     Mongo,
     Redis,
+    Libsql,
 }
 
 impl Kind {
-    const ALL: [Kind; 5] = [
+    const ALL: [Kind; 6] = [
         Kind::Postgres,
         Kind::Mysql,
         Kind::Mariadb,
         Kind::Mongo,
         Kind::Redis,
+        Kind::Libsql,
     ];
+
+    /// The public ports a database can have: form name, column, port inside the container and text.
+    fn ports(self) -> &'static [(&'static str, &'static str, u16, &'static str)] {
+        const MAIN: (&str, &str, u16, &str) = ("port", "externalPort", 0, "Public port");
+        match self {
+            Kind::Libsql => &[
+                MAIN,
+                (
+                    "grpc",
+                    "externalGRPCPort",
+                    5001,
+                    "Public port for replicas (gRPC)",
+                ),
+                (
+                    "admin",
+                    "externalAdminPort",
+                    5000,
+                    "Public port for administration",
+                ),
+            ],
+            _ => &[MAIN],
+        }
+    }
 
     /// Also the table name, so it must never come from input directly.
     pub fn slug(self) -> &'static str {
@@ -43,6 +71,7 @@ impl Kind {
             Kind::Mariadb => "mariadb",
             Kind::Mongo => "mongo",
             Kind::Redis => "redis",
+            Kind::Libsql => "libsql",
         }
     }
 
@@ -53,6 +82,7 @@ impl Kind {
             Kind::Mariadb => "MariaDB",
             Kind::Mongo => "MongoDB",
             Kind::Redis => "Redis",
+            Kind::Libsql => "libSQL",
         }
     }
 
@@ -70,6 +100,7 @@ impl Kind {
             Kind::Mariadb => "mariadb:11",
             Kind::Mongo => "mongo:8",
             Kind::Redis => "redis:8",
+            Kind::Libsql => "ghcr.io/tursodatabase/libsql-server:v0.24.32",
         }
     }
 
@@ -79,6 +110,7 @@ impl Kind {
             Kind::Mysql | Kind::Mariadb => 3306,
             Kind::Mongo => 27017,
             Kind::Redis => 6379,
+            Kind::Libsql => 8080,
         }
     }
 
@@ -102,6 +134,7 @@ impl Kind {
             Kind::Mysql | Kind::Mariadb => "/var/lib/mysql".into(),
             Kind::Mongo => "/data/db".into(),
             Kind::Redis => "/data".into(),
+            Kind::Libsql => "/var/lib/sqld".into(),
         }
     }
 }
@@ -193,7 +226,13 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     label { "Docker image (empty for the default version)" input name="image" autocapitalize="off"; }
                     label { "Database name" input name="db_name" value="app" required; }
                     label { "User" input name="user" value="app" required; }
-                    p.muted { "Redis uses neither the database name nor the user, and MongoDB uses only the user. A strong password is generated for you." }
+                    details {
+                        summary { "MongoDB and libSQL options" }
+                        (check("replica_set", false, "MongoDB: run as a replica set with one member, which transactions and change streams need"))
+                        label { "libSQL: address of the primary, to make this a replica of it" input name="primary" placeholder="http://primary:5001" autocapitalize="off"; }
+                        (check("namespaces", false, "libSQL: several databases in one server (namespaces)"))
+                    }
+                    p.muted { "Redis uses neither the database name nor the user, and MongoDB and libSQL use only the user. A strong password is generated for you." }
                     button { "Create and deploy" }
                 }
             }
@@ -215,6 +254,10 @@ pub struct CreateInput {
     password: String,
     #[serde(default)]
     root_password: String,
+    replica_set: Option<String>,
+    #[serde(default)]
+    primary: String,
+    namespaces: Option<String>,
 }
 
 pub async fn create(
@@ -274,10 +317,20 @@ pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(
         }
     };
     let password = secret(&input.password)?;
+    let primary = input.primary.trim();
+    if input.replica_set.is_some() && kind != Kind::Mongo {
+        return bad("Only MongoDB has the replica set option.");
+    }
+    if kind != Kind::Libsql && (!primary.is_empty() || input.namespaces.is_some()) {
+        return bad("Only libSQL has a primary address and namespaces.");
+    }
+    if !primary.is_empty() && !is_primary(primary) {
+        return bad("Enter the address of the primary, such as http://primary:5001.");
+    }
     let mut columns: Vec<(&str, String)> = vec![];
     match kind {
         Kind::Redis => columns.push(("password", password)),
-        Kind::Mongo => {
+        Kind::Mongo | Kind::Libsql => {
             columns.push(("databaseUser", input.user.clone()));
             columns.push(("databasePassword", password));
         }
@@ -321,6 +374,28 @@ pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
+    match kind {
+        Kind::Mongo => {
+            sqlx::query(r#"update mongo set "replicaSets" = $2 where "mongoId" = $1"#)
+                .bind(&id)
+                .bind(input.replica_set.is_some())
+                .execute(&mut *tx)
+                .await?;
+        }
+        Kind::Libsql => {
+            sqlx::query(
+                r#"update libsql set "enableNamespaces" = $2, "sqldPrimaryUrl" = $3,
+                     "sqldNode" = (case when $3 is null then 'primary' else 'replica' end)::"sqldNode"
+                   where "libsqlId" = $1"#,
+            )
+            .bind(&id)
+            .bind(input.namespaces.is_some())
+            .bind(Some(primary).filter(|p| !p.is_empty()))
+            .execute(&mut *tx)
+            .await?;
+        }
+        _ => {}
+    }
     tx.commit().await?;
     actor.created(app, Created::Service, &id).await?;
 
@@ -363,11 +438,27 @@ fn variables(kind: Kind, db: &Service) -> AppResult<Vec<(String, String)>> {
             ("MONGO_INITDB_ROOT_PASSWORD", "databasePassword"),
         ],
         Kind::Redis => &[("REDIS_PASSWORD", "password")],
+        Kind::Libsql => &[
+            ("SQLD_NODE", "sqldNode"),
+            ("SQLD_PRIMARY_GRPC_URL", "sqldPrimaryUrl"),
+        ],
     };
     let own: String = names
         .iter()
+        .filter(|(name, column)| *name != "SQLD_PRIMARY_GRPC_URL" || !db.text(column).is_empty())
         .map(|(name, column)| format!("{name}=\"{}\"\n", db.text(column)))
         .collect();
+    let own = match kind {
+        Kind::Libsql => {
+            let login = format!(
+                "{}:{}",
+                db.text("databaseUser"),
+                db.text("databasePassword")
+            );
+            format!("{own}SQLD_HTTP_AUTH=\"basic:{}\"\n", STANDARD.encode(login))
+        }
+        _ => own,
+    };
     db.resolve(&(own + &db.env))
 }
 
@@ -379,20 +470,60 @@ fn image(kind: Kind, db: &Service) -> AppResult<&str> {
     }
 }
 
+fn is_primary(address: &str) -> bool {
+    let host = address
+        .strip_prefix("http://")
+        .or_else(|| address.strip_prefix("https://"))
+        .unwrap_or("");
+    !host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-_:/[]".contains(c))
+}
+
+/// Starts MongoDB as a replica set of one. Members of a set must share a key when passwords are
+/// required, and a set of one can make a new key at every start.
+const REPLICA_SET: &str = r#"
+umask 077
+head -c 600 /dev/urandom | base64 -w0 >/tmp/replica.key
+mongod --port 27017 --replSet rs0 --bind_ip_all --keyFile /tmp/replica.key &
+pid=$!
+trap 'kill -TERM $pid; wait $pid; exit' TERM INT
+until mongosh --quiet --eval 'db.adminCommand("ping")' >/dev/null 2>&1; do
+  kill -0 $pid 2>/dev/null || { wait $pid; exit; }
+  sleep 1
+done
+if [ "$(mongosh --quiet --eval 'db.hello().setName || ""')" != rs0 ]; then
+  echo 'Creating the replica set.'
+  cat >/tmp/replica.js <<'END'
+const { MEMBER, MONGO_INITDB_ROOT_USERNAME: user, MONGO_INITDB_ROOT_PASSWORD: pwd } = process.env;
+const admin = db.getSiblingDB("admin");
+let known = false;
+try { admin.auth(user, pwd); known = true; } catch {}
+rs.initiate({ _id: "rs0", members: [{ _id: 0, host: MEMBER + ":27017" }] });
+while (!db.hello().isWritablePrimary) sleep(500);
+if (!known) admin.createUser({ user, pwd, roles: ["root"] });
+END
+  mongosh --quiet /tmp/replica.js || { kill -TERM $pid; wait $pid; exit 1; }
+  rm /tmp/replica.js
+fi
+"#;
+
+const SQLD: &str =
+    "exec sqld --db-path iku.db --http-listen-addr 0.0.0.0:8080 --admin-listen-addr 0.0.0.0:5000";
+
 fn build_spec(kind: Kind, db: &Service) -> AppResult<Value> {
-    if db.flag("replicaSets") {
-        return bad(
-            "MongoDB replica sets are not supported by this version yet. The database was left unchanged.",
-        );
-    }
+    let ports: Vec<Value> = kind
+        .ports()
+        .iter()
+        .filter_map(|(_, column, inside, _)| {
+            let port = db.number(column)?;
+            let inside = if *inside == 0 { kind.port() } else { *inside };
+            Some(json!({"Protocol": "tcp", "TargetPort": inside, "PublishedPort": port, "PublishMode": "host"}))
+        })
+        .collect();
     let redis = kind == Kind::Redis;
-    let ports = match db.number("externalPort") {
-        Some(port) => json!([{
-            "Protocol": "tcp", "TargetPort": kind.port(), "PublishedPort": port, "PublishMode": "host",
-        }]),
-        None => json!([]),
-    };
-    swarm::spec(
+    let mut spec = swarm::spec(
         db,
         Defaults {
             image: image(kind, db)?.into(),
@@ -404,7 +535,35 @@ fn build_spec(kind: Kind, db: &Service) -> AppResult<Value> {
             update: json!({"Parallelism": 1, "Order": "stop-first", "FailureAction": "rollback"}),
             stop_grace_ns: Some(30_000_000_000),
         },
-    )
+    )?;
+    let own = Some(db.text("command")).filter(|c| !c.is_empty());
+    let (shell, script) = match kind {
+        Kind::Mongo if db.flag("replicaSets") => {
+            let member = format!("export MEMBER={}", quote(db.app_name()?));
+            let last = own.unwrap_or("wait $pid");
+            ("/bin/bash", format!("{member}{REPLICA_SET}{last}"))
+        }
+        Kind::Libsql => {
+            let namespaces = match db.flag("enableNamespaces") {
+                true => " --enable-namespaces",
+                false => "",
+            };
+            // sqld refuses to start as a replica that serves other replicas.
+            let command = || match db.text("sqldNode") {
+                "replica" => SQLD.to_string(),
+                _ => format!("{SQLD} --grpc-listen-addr 0.0.0.0:5001"),
+            };
+            (
+                "/bin/sh",
+                format!("{}{namespaces}", own.map_or_else(command, str::to_string)),
+            )
+        }
+        _ => return Ok(spec),
+    };
+    let container = &mut spec["TaskTemplate"]["ContainerSpec"];
+    container["Command"] = json!([shell]);
+    container["Args"] = json!(["-c", script]);
+    Ok(spec)
 }
 
 async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppResult<()> {
@@ -458,7 +617,14 @@ fn connection_url(kind: Kind, db: &Service, host: &str, port: i64) -> String {
         Kind::Postgres => format!("postgresql://{user}:{pass}@{host}:{port}/{name}"),
         Kind::Mysql => format!("mysql://{user}:{pass}@{host}:{port}/{name}"),
         Kind::Mariadb => format!("mariadb://{user}:{pass}@{host}:{port}/{name}"),
-        Kind::Mongo => format!("mongodb://{user}:{pass}@{host}:{port}/?authSource=admin"),
+        // The replica set knows its member only by the name inside the Docker network.
+        Kind::Mongo if db.flag("replicaSets") && host == db.text("appName") => {
+            format!("mongodb://{user}:{pass}@{host}:{port}/?authSource=admin&replicaSet=rs0")
+        }
+        Kind::Mongo => {
+            format!("mongodb://{user}:{pass}@{host}:{port}/?authSource=admin&directConnection=true")
+        }
+        Kind::Libsql => format!("http://{user}:{pass}@{host}:{port}"),
         Kind::Redis => format!("redis://default:{pass}@{host}:{port}"),
     }
 }
@@ -501,7 +667,12 @@ pub async fn show(
             h2 { "Outside access" }
             p.muted { "A public port makes the database reachable from the whole internet. ufw does not filter it. Leave it empty to keep the database private." }
             form method="post" action=(format!("{base}/port")) {
-                label { "Public port" input name="port" type="number" min="1" max="65535" value=[db.number("externalPort")]; }
+                @for (name, column, _, text) in kind.ports() {
+                    label { (text) input name=(name) type="number" min="1" max="65535" value=[db.number(column)]; }
+                }
+                @if kind == Kind::Libsql {
+                    p.error { "The ports for replicas and administration ask for no password. Whoever reaches them can read all data or delete databases. Leave them empty unless a firewall in front of the server protects them." }
+                }
                 button { "Save and redeploy" }
             }
             h2 { "Environment variables" }
@@ -534,6 +705,20 @@ pub async fn deploy(
 #[derive(Deserialize)]
 pub struct PortInput {
     port: String,
+    #[serde(default)]
+    grpc: String,
+    #[serde(default)]
+    admin: String,
+}
+
+fn port_number(text: &str) -> AppResult<Option<u16>> {
+    match text.trim() {
+        "" => Ok(None),
+        p => match p.parse::<u16>() {
+            Ok(p) if p > 0 => Ok(Some(p)),
+            _ => bad("Enter a port from 1 to 65535."),
+        },
+    }
 }
 
 pub async fn set_port(
@@ -542,23 +727,26 @@ pub async fn set_port(
     Path((kind, id)): Path<(String, String)>,
     Form(input): Form<PortInput>,
 ) -> AppResult<Redirect> {
-    let port = match input.port.trim() {
-        "" => None,
-        p => match p.parse::<u16>() {
-            Ok(p) if p > 0 => Some(i32::from(p)),
-            _ => return bad("Enter a port from 1 to 65535."),
-        },
-    };
     let (kind, mut db) = load(&app, &actor, &kind, &id).await?;
-    let table = kind.slug();
-    sqlx::query(AssertSqlSafe(format!(
-        r#"update "{table}" set "externalPort" = $1 where "{table}Id" = $2"#
-    )))
-    .bind(port)
-    .bind(&id)
-    .execute(&app.pool)
-    .await?;
-    db.row["externalPort"] = json!(port);
+    let mut columns = json!({});
+    let mut used = vec![];
+    for ((_, column, ..), text) in kind
+        .ports()
+        .iter()
+        .zip([&input.port, &input.grpc, &input.admin])
+    {
+        let port = port_number(text)?;
+        if port.is_some() && used.contains(&port) {
+            return bad("Every public port needs a number of its own.");
+        }
+        if *column == "externalGRPCPort" && port.is_some() && db.text("sqldNode") == "replica" {
+            return bad("A replica does not serve other replicas, so it needs no port for them.");
+        }
+        used.push(port);
+        columns[*column] = json!(port);
+        db.row[*column] = json!(port);
+    }
+    swarm::update(&app, kind.slug(), &id, &columns).await?;
     Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
 }
 
@@ -692,7 +880,11 @@ mod tests {
             assert!(
                 spec["TaskTemplate"]["ContainerSpec"]["Env"]
                     .to_string()
-                    .contains("s3cret")
+                    .contains(if kind == Kind::Libsql {
+                        "basic:YXBwOnMzY3JldA=="
+                    } else {
+                        "s3cret"
+                    })
             );
         }
     }
@@ -705,10 +897,34 @@ mod tests {
     }
 
     #[test]
-    fn replica_sets_are_left_alone() {
+    fn replica_sets_keep_their_password_out_of_the_command() {
         let mut db = sample();
         db.row["replicaSets"] = true.into();
-        assert!(build_spec(Kind::Mongo, &db).is_err());
+        let spec = build_spec(Kind::Mongo, &db).unwrap();
+        let script = spec["TaskTemplate"]["ContainerSpec"]["Args"].to_string();
+        assert!(script.contains("--keyFile") && !script.contains("s3cret"));
+        assert!(connection_url(Kind::Mongo, &db, "db-abc123", 27017).contains("replicaSet=rs0"));
+        assert!(connection_url(Kind::Mongo, &db, "1.2.3.4", 1).contains("directConnection=true"));
+    }
+
+    #[test]
+    fn libsql_replicas_know_their_primary() {
+        let mut db = sample();
+        let has = |db: &Service, name: &str| {
+            let vars = variables(Kind::Libsql, db).unwrap();
+            vars.iter().any(|(key, _)| key == name)
+        };
+        let command = |db: &Service| {
+            build_spec(Kind::Libsql, db).unwrap()["TaskTemplate"]["ContainerSpec"]["Args"]
+                .to_string()
+        };
+        assert!(has(&db, "SQLD_HTTP_AUTH") && !has(&db, "SQLD_PRIMARY_GRPC_URL"));
+        assert!(command(&db).contains("--grpc-listen-addr"));
+        db.row["sqldPrimaryUrl"] = "http://main:5001".into();
+        db.row["sqldNode"] = "replica".into();
+        assert!(!command(&db).contains("--grpc-listen-addr"));
+        assert!(has(&db, "SQLD_PRIMARY_GRPC_URL"));
+        assert!(is_primary("http://main:5001") && !is_primary("http://a\"b"));
     }
 
     #[test]

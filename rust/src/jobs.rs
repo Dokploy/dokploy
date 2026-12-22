@@ -182,8 +182,8 @@ const VISIBLE: &str = r#"($2::text[] is null or j.user_email = $3 or exists (
       left join schedule s on s."scheduleId" = d."scheduleId"
       left join preview_deployments p on p."previewDeploymentId" = d."previewDeploymentId"
     where d."logPath" = 'job:' || j.id and coalesce(d."applicationId", d."composeId", p."applicationId",
-      b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId",
-      v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId",
+      b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId", b."libsqlId",
+      v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId", v."libsqlId",
       s."applicationId", s."composeId") = any($2)))"#;
 
 pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Snapshot> {

@@ -17,7 +17,8 @@ use crate::runs::{self, SERVICES, cron_field, find_container, next_run, tracked}
 use crate::storage::{self, Storage, download, folder_of, is_key, retention};
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, quote, random};
-use crate::{App, servers, ui, volumes};
+use crate::volumes::{self, GUARD, Runner, TAR_IMAGE};
+use crate::{App, servers, ui};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Engine {
@@ -25,14 +26,16 @@ enum Engine {
     Mysql,
     Mariadb,
     Mongo,
+    Libsql,
 }
 
 impl Engine {
-    const ALL: [(&'static str, &'static str, Engine); 4] = [
+    const ALL: [(&'static str, &'static str, Engine); 5] = [
         ("postgres", "PostgreSQL", Engine::Postgres),
         ("mysql", "MySQL", Engine::Mysql),
         ("mariadb", "MariaDB", Engine::Mariadb),
         ("mongo", "MongoDB", Engine::Mongo),
+        ("libsql", "libSQL", Engine::Libsql),
     ];
 
     fn parse(s: &str) -> AppResult<Self> {
@@ -65,6 +68,7 @@ impl Engine {
                 r#"exec mariadb-dump --default-character-set=utf8mb4 -u "$DB_USER" --single-transaction --quick{all} "$DB_NAME""#
             ),
             Self::Mongo => mongo(r#"mongodump -d "$DB_NAME" --archive"#),
+            Self::Libsql => String::new(),
         }
     }
 
@@ -78,6 +82,7 @@ impl Engine {
             Self::Mysql => r#"exec mysql --default-character-set=utf8mb4 -u "$DB_USER" "$DB_NAME""#.into(),
             Self::Mariadb => r#"exec mariadb --default-character-set=utf8mb4 -u "$DB_USER" "$DB_NAME""#.into(),
             Self::Mongo => mongo(r#"mongorestore --archive --drop --nsFrom '$db$.$name$' --nsTo "$DB_NAME.\$name\$""#),
+            Self::Libsql => String::new(),
         }
     }
 }
@@ -164,11 +169,43 @@ impl Source {
 fn is_database(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 63
-        && !name.starts_with('-')
+        && !name.starts_with(['-', '.'])
         // PostgreSQL reads a name with these characters as a whole connection string.
         && !name.contains(['=', '/', '$', '`', '"', '\\'])
         && !name.chars().any(char::is_control)
 }
+
+/// libSQL has no dump command, so its folder is copied. Pausing the server keeps the files in one
+/// state, which SQLite can always recover from.
+fn libsql_dump() -> String {
+    format!(
+        "docker image inspect {TAR_IMAGE} >/dev/null 2>&1 || docker pull -q {TAR_IMAGE} >/dev/null
+volume=$(docker inspect --format {MOUNT} \"$c\")
+{GUARD}trap 'docker unpause \"$c\" >/dev/null 2>&1 || true; rm -rf \"$work\"' EXIT
+docker pause \"$c\" >/dev/null
+docker run --rm -e DB_NAME -v \"$volume\":/data:ro {TAR_IMAGE} sh -c 'tar --numeric-owner -cf - -C /data \"$DB_NAME\"' </dev/null >\"$work/raw\" || touch \"$work/failed\"
+docker unpause \"$c\" >/dev/null
+"
+    )
+}
+
+/// Replacing the files below a running server would damage them, so it is stopped meanwhile.
+fn libsql_restore(name: &str) -> String {
+    format!(
+        "docker image inspect {TAR_IMAGE} >/dev/null 2>&1 || docker pull -q {TAR_IMAGE} >/dev/null
+tar -tzf \"$work/backup.gz\" >\"$work/list\"
+if [ -z \"$(grep -F -- \"$DB_NAME/\" \"$work/list\" | head -n 1)\" ]; then
+  echo \"The backup file does not contain the folder $DB_NAME. Nothing was changed.\" >&2; exit 1
+fi
+volume=$(docker inspect --format {MOUNT} \"$c\")
+{}docker run --rm -i -e DB_NAME -v \"$volume\":/data {TAR_IMAGE} sh -c 'rm -rf \"/data/$DB_NAME\" && tar --numeric-owner -xpzf - -C /data' <\"$work/backup.gz\"
+",
+        Runner::Swarm(name.into()).pause()
+    )
+}
+
+/// The volume or server folder with the data of a libSQL container.
+const MOUNT: &str = r#"'{{range .Mounts}}{{if eq .Destination "/var/lib/sqld"}}{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}}{{end}}{{end}}'"#;
 
 fn backup_script(row: &Value, source: &Source, storage: &Storage) -> AppResult<String> {
     let database = row["database"].as_str().unwrap_or("");
@@ -183,11 +220,18 @@ fn backup_script(row: &Value, source: &Source, storage: &Storage) -> AppResult<S
         return bad("The folder or file name of this backup is not valid.");
     }
     let file = quote(&storage.path(&format!("{folder}{name}")));
+    let (prepare, dump) = match source.engine {
+        Engine::Libsql => (libsql_dump(), "cat \"$work/raw\"".into()),
+        engine => {
+            let dump = quote(&engine.dump(source.user == "root"));
+            (String::new(), format!("in_container {dump}"))
+        }
+    };
     Ok(format!(
         "set -e
-{}{}work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
+{}{}work=$(mktemp -d /var/tmp/dokploy-backup-XXXXXX); trap 'rm -rf \"$work\"' EXIT
 echo {}
-{{ in_container {} </dev/null || touch \"$work/failed\"; }} | gzip | rclone rcat {file} || touch \"$work/failed\"
+{}{{ {} </dev/null || touch \"$work/failed\"; }} | gzip | rclone rcat {file} || touch \"$work/failed\"
 if [ -e \"$work/failed\" ]; then
   rclone deletefile {file} >/dev/null 2>&1 </dev/null || true
   echo 'The backup failed, so the incomplete file was removed.' >&2
@@ -198,7 +242,8 @@ echo \"Saved $(rclone lsf --format s {file} </dev/null) bytes.\"
         storage.script()?,
         source.connect(database)?,
         quote(&format!("Backing up {database} to {folder}{name}.")),
-        quote(&source.engine.dump(source.user == "root")),
+        prepare,
+        dump,
         retention(
             storage,
             &folder,
@@ -219,18 +264,24 @@ fn restore_script(
         Engine::Mysql | Engine::Mariadb => " | LC_ALL=C sed '/^USE `/d; /^CREATE DATABASE /d'",
         _ => "",
     };
+    let restore = match source.engine {
+        Engine::Libsql => libsql_restore(source.service.app_name()?),
+        engine => format!(
+            "gunzip -c \"$work/backup.gz\"{filter} | in_container {}",
+            quote(&engine.restore())
+        ),
+    };
     Ok(format!(
         "set -e
 {}{}work=$(mktemp -d /var/tmp/dokploy-restore-XXXXXX); trap 'rm -rf \"$work\"' EXIT
 {}gzip -t \"$work/backup.gz\" || {{ echo 'The backup file is damaged. Nothing was changed.' >&2; exit 1; }}
 echo {}
-gunzip -c \"$work/backup.gz\"{filter} | in_container {}
+{restore}
 echo 'The backup was restored.'",
         storage.script()?,
         source.connect(database)?,
         download(storage, key, "$work/backup.gz"),
         quote(&format!("Restoring into {database}.")),
-        quote(&source.engine.restore()),
     ))
 }
 
@@ -279,8 +330,12 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .fetch_one(&app.pool)
     .await?;
     let storages = storage::options(&app, &actor).await?;
-    let databases =
-        runs::services(&app, &actor, &["postgres", "mysql", "mariadb", "mongo"]).await?;
+    let databases = runs::services(
+        &app,
+        &actor,
+        &["postgres", "mysql", "mariadb", "mongo", "libsql"],
+    )
+    .await?;
     let composes = runs::services(&app, &actor, &["compose"]).await?;
     let any = runs::services(
         &app,
@@ -293,6 +348,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
             "mariadb",
             "mongo",
             "redis",
+            "libsql",
         ],
     )
     .await?;
@@ -339,7 +395,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                         form method="post" action="/backups" {
                             label { "Compose service" select name="target" { @for (v, n) in &composes { option value=(v) { (n) } } } }
                             label { "Service name in the Compose file" input name="service" required autocapitalize="off"; }
-                            label { "Database type" select name="engine" { @for (v, n, _) in Engine::ALL { option value=(v) { (n) } } } }
+                            label { "Database type" select name="engine" { @for (v, n, _) in Engine::ALL.iter().filter(|(.., e)| *e != Engine::Libsql) { option value=(v) { (n) } } } }
                             label { "Database user (MySQL always uses root)" input name="user" autocomplete="off" autocapitalize="off"; }
                             label { "Password (not needed for PostgreSQL)" input name="password" type="password" autocomplete="new-password"; }
                             (fields(None, &storages))
@@ -360,7 +416,7 @@ pub fn storage_select(storages: &[(String, String)], current: &str) -> Html {
 fn fields(row: Option<&Value>, storages: &[(String, String)]) -> Html {
     let get = |key: &str| row.and_then(|r| r[key].as_str()).unwrap_or("");
     html! {
-        label { "Database name, exactly as it exists" input name="database" required maxlength="63" value=(get("database")) autocapitalize="off"; }
+        label { "Database name, exactly as it exists (iku.db for libSQL)" input name="database" required maxlength="63" value=(get("database")) autocapitalize="off"; }
         (storage_select(storages, get("destinationId")))
         (cron_field("schedule", row.map_or("0 3 * * *", |_| get("schedule"))))
         p.muted { "Times are in UTC." }
@@ -447,6 +503,9 @@ pub async fn create(
     let compose = table == "compose";
     let engine = if compose { i.engine.as_str() } else { table };
     let parsed = Engine::parse(engine)?;
+    if compose && parsed == Engine::Libsql {
+        return bad("For libSQL inside a Compose service, back up its volume.");
+    }
     let mut metadata = None;
     if compose {
         if !is_docker_name(i.service.trim()) {
