@@ -12,10 +12,12 @@ use sqlx::{PgPool, Row};
 use crate::access::{ASK, Actor, Created};
 use crate::apps::{check, code, describe_commit, git_key, optional};
 use crate::build::{self, Source, clone_script, write_file};
+use crate::compose_file::{self, Change, Extra, SHARED, command_line};
 use crate::domains::{DomainInput, Parsed, fields};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
+use crate::networks::{self, Chosen, Network};
 use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
@@ -212,6 +214,11 @@ pub async fn show(
     .fetch_all(&app.pool)
     .await?;
     let place = copies::section(&app, &actor, &s, &base).await?;
+    let networks = networks::of_server(&app, &actor.org_id, s.server_id()).await?;
+    let joined = s.row["serviceNetworks"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     Ok(ui::page(
         &actor,
         s.name(),
@@ -277,6 +284,46 @@ pub async fn show(
                 button { "Save options" }
             }
 
+            h2 { "Isolation and names" }
+            form method="post" action=(format!("{base}/isolation")) {
+                @let isolated = s.flag("isolatedDeployment");
+                label { "Keep this service apart from others" select name="mode" {
+                    option value="off" { "No, use the shared network for domains" }
+                    option value="isolated" selected[isolated] { "Yes, with a network of its own" }
+                    option value="suffix" selected[!isolated && s.flag("randomize")] { "Yes, with a suffix on all names" }
+                } }
+                (check("volumes", s.flag("isolatedDeploymentsVolume"), "With a network of its own: put the suffix on volume names too"))
+                label { "Suffix (empty for an automatic one)" input name="suffix" value=(s.text("suffix")) maxlength="40" autocapitalize="off"; }
+                label { "Own command instead of the usual one" input name="command" value=(s.text("command")) autocapitalize="off"
+                    placeholder=(format!("compose -p {} -f {} up -d --build", s.app_name()?, file(&s).unwrap_or_default())); }
+                button { "Save isolation" }
+            }
+            p.muted { "With a suffix on all names, the service web becomes web-SUFFIX, also for its domains and for other containers that call it. New volume names mean new, empty volumes; the old ones stay on the server. An own command must keep the project name " code { (s.app_name()?) } "." }
+
+            @if !networks.is_empty() || !joined.is_empty() {
+                h2 { "Networks" }
+                @if !joined.is_empty() {
+                    (ui::table(&["Service", "Extra networks", ""], html! {
+                        @for j in &joined {
+                            @let name = j["serviceName"].as_str().unwrap_or("");
+                            @let ids = networks::strings(&j["networkIds"]);
+                            @let names: Vec<&str> = networks.iter().filter(|n| ids.contains(&n.id.as_str())).map(|n| n.name.as_str()).collect();
+                            tr {
+                                td { (name) }
+                                td { (names.join(", ")) @if j["detachDokployNetwork"] == true { " (left the shared one)" } }
+                                td { (ui::action(&format!("{base}/networks"), "Remove", None, &[("service", name)])) }
+                            }
+                        }
+                    }))
+                }
+                form method="post" action=(format!("{base}/networks")) {
+                    (service_field(""))
+                    (networks::choices(&networks.iter().filter(|n| fits(n, is_stack(&s))).collect::<Vec<_>>(), &[], false,
+                        "Leave the shared network and the service's default one"))
+                    button { "Save networks" }
+                }
+            }
+
             h2 { "Domains" }
             @for d in &domains {
                 @let did = d["domainId"].as_str().unwrap_or("");
@@ -336,6 +383,91 @@ pub async fn show(
             }
         },
     ))
+}
+
+/// Containers outside of Swarm can only join an overlay network that allows it.
+fn fits(n: &Network, stack: bool) -> bool {
+    if stack { n.overlay } else { n.attachable }
+}
+
+pub async fn save_networks(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(form): Form<Vec<(String, String)>>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &actor, &id).await?;
+    let known = networks::of_server(&app, &s.organization_id, s.server_id()).await?;
+    let known: Vec<&Network> = known.iter().filter(|n| fits(n, is_stack(&s))).collect();
+    let chosen = Chosen::read(&form, &known)?;
+    let service = form
+        .iter()
+        .find(|(k, _)| k == "service")
+        .map_or("", |(_, v)| v.trim());
+    if !is_docker_name(service) {
+        return bad("Enter the name of a service in the Compose file.");
+    }
+    let mut joined = s.row["serviceNetworks"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    joined.retain(|j| j["serviceName"] != service);
+    if !chosen.ids.is_empty() {
+        joined.push(json!({
+            "serviceName": service, "networkIds": chosen.ids, "detachDokployNetwork": chosen.detach,
+        }));
+    }
+    sqlx::query(r#"update compose set "serviceNetworks" = $1 where "composeId" = $2"#)
+        .bind(Value::from(joined))
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct IsolationInput {
+    mode: String,
+    volumes: Option<String>,
+    suffix: String,
+    command: String,
+}
+
+pub async fn save_isolation(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<IsolationInput>,
+) -> AppResult<Redirect> {
+    load(&app, &actor, &id).await?;
+    let mut suffix = i.suffix.trim().to_string();
+    let valid = is_docker_name(&suffix) && suffix.len() <= 40 && suffix != SHARED;
+    if !suffix.is_empty() && !valid {
+        return bad("The suffix may contain letters, digits, dots, dashes and underscores.");
+    }
+    if !matches!(i.mode.as_str(), "off" | "isolated" | "suffix") {
+        return bad("Choose how to keep the service apart.");
+    }
+    if i.mode == "suffix" && suffix.is_empty() {
+        suffix = random(8).to_lowercase();
+    }
+    let command = i.command.trim();
+    if !command.is_empty() {
+        command_line(command).map_err(AppError::BadRequest)?;
+    }
+    sqlx::query(
+        r#"update compose set "isolatedDeployment" = $1, "randomize" = $2, "isolatedDeploymentsVolume" = $3, suffix = $4, command = $5
+           where "composeId" = $6"#,
+    )
+    .bind(i.mode == "isolated")
+    .bind(i.mode == "suffix")
+    .bind(i.volumes.is_some())
+    .bind(suffix)
+    .bind(command)
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
 }
 
 fn service_field(value: &str) -> Html {
@@ -618,25 +750,104 @@ pub async fn delete_file(
     .await
 }
 
-/// Settings from the TypeScript build that change what gets deployed but are not ported.
-fn check_supported(s: &Service) -> AppResult<()> {
-    let networks = s.row["serviceNetworks"]
-        .as_array()
-        .is_some_and(|n| !n.is_empty());
-    if s.flag("randomize")
-        || s.flag("isolatedDeployment")
-        || networks
-        || !s.text("command").is_empty()
-    {
-        return bad(
-            "This service uses isolated deployment, random names, extra networks or its own command, which this version does not support yet.",
-        );
+/// The network that only this service and the web server share.
+fn own_network(s: &Service) -> AppResult<Option<String>> {
+    if !s.flag("isolatedDeployment") {
+        return Ok(None);
     }
-    Ok(())
+    let name = match s.text("suffix") {
+        "" => s.app_name()?,
+        suffix => suffix,
+    };
+    if !is_docker_name(name) || name == SHARED {
+        return bad("The suffix is not valid.");
+    }
+    Ok(Some(name.into()))
+}
+
+/// What must be changed in the Compose file itself, or `None` if a second file is enough.
+async fn changes(app: &App, s: &Service, domains: &[Value]) -> AppResult<Option<Change>> {
+    let isolated = own_network(s)?;
+    let suffix = Some(s.text("suffix"))
+        .filter(|x| isolated.is_none() && s.flag("randomize") && !x.is_empty())
+        .map(str::to_string);
+    let wanted = s.row["serviceNetworks"].as_array();
+    let known = networks::names(app, s).await?;
+    let networks: Vec<Extra> = wanted
+        .into_iter()
+        .flatten()
+        .filter_map(|n| {
+            let ids = networks::strings(&n["networkIds"]);
+            let names: Vec<String> = known
+                .iter()
+                .filter(|(id, _)| ids.contains(&id.as_str()))
+                .map(|(_, name)| name.clone())
+                .collect();
+            // A copy on another server loses its networks.
+            (!names.is_empty()).then(|| Extra {
+                service: n["serviceName"].as_str().unwrap_or("").into(),
+                names,
+                detach: n["detachDokployNetwork"] == true,
+            })
+        })
+        .collect();
+    if isolated.is_none() && suffix.is_none() && networks.is_empty() && s.text("command").is_empty()
+    {
+        return Ok(None);
+    }
+    let network = isolated.as_deref().unwrap_or(SHARED);
+    let domains = domains
+        .iter()
+        .map(|d| {
+            let labels = match d["enabled"] == true {
+                true => Some(labels(s.app_name()?, d, is_stack(s), network)?),
+                false => None,
+            };
+            Ok((d["serviceName"].as_str().unwrap_or("").into(), labels))
+        })
+        .collect::<AppResult<_>>()?;
+    Ok(Some(Change {
+        volume_suffix: isolated
+            .clone()
+            .filter(|_| s.flag("isolatedDeploymentsVolume")),
+        suffix,
+        isolated,
+        networks,
+        domains,
+        stack: is_stack(s),
+    }))
+}
+
+/// The web server joins the network, because it is not reachable from anywhere else.
+fn network_script(s: &Service, network: &str) -> String {
+    let q = quote(network);
+    let driver = if is_stack(s) {
+        "--driver overlay --attachable "
+    } else {
+        ""
+    };
+    format!(
+        "docker network inspect {q} >/dev/null 2>&1 || docker network create {driver}{q} >/dev/null
+if docker container inspect dokploy-traefik >/dev/null 2>&1; then
+  docker inspect -f '{{{{range $name, $_ := .NetworkSettings.Networks}}}}{{{{println $name}}}}{{{{end}}}}' dokploy-traefik | grep -qxF {q} || docker network connect {q} dokploy-traefik
+fi
+"
+    )
+}
+
+fn remove_network(network: &str) -> String {
+    let q = quote(network);
+    format!(
+        "if docker network inspect {q} >/dev/null 2>&1; then
+  docker network disconnect -f {q} dokploy-traefik >/dev/null 2>&1 || true
+  docker network rm {q} >/dev/null || echo 'The network is still in use and was kept.'
+fi
+"
+    )
 }
 
 /// Traefik labels for one domain. Compose fills in `$` itself, so it is doubled in values.
-fn labels(app: &str, d: &Value, stack: bool) -> AppResult<Map<String, Value>> {
+fn labels(app: &str, d: &Value, stack: bool, network: &str) -> AppResult<Map<String, Value>> {
     let text = |key: &str| d[key].as_str().unwrap_or("");
     let Some(host) = traefik::ascii_host(text("host")) else {
         return bad(format!("The domain {} is not valid.", text("host")));
@@ -670,7 +881,7 @@ fn labels(app: &str, d: &Value, stack: bool) -> AppResult<Map<String, Value>> {
             "docker.network"
         }
         .into(),
-        "dokploy-network".into(),
+        network.into(),
     );
     let mut chain = Vec::new();
     if d["stripPath"] == true && path != "/" {
@@ -764,7 +975,7 @@ fn override_file(s: &Service, domains: &[Value]) -> AppResult<Option<Value>> {
         if d["enabled"] != true {
             continue;
         }
-        let new = labels(s.app_name()?, d, is_stack(s))?;
+        let new = labels(s.app_name()?, d, is_stack(s), SHARED)?;
         let place = if is_stack(s) {
             &mut service["deploy"]["labels"]
         } else {
@@ -788,6 +999,9 @@ fn env_lines(s: &Service) -> AppResult<Vec<(String, String)>> {
     text += &s.env;
     if !text.contains("DOCKER_CONFIG") {
         text += "\nDOCKER_CONFIG=/root/.docker";
+    }
+    if s.flag("randomize") {
+        text += &format!("\nCOMPOSE_PREFIX={}", s.text("suffix"));
     }
     s.resolve(&text)
 }
@@ -839,11 +1053,8 @@ fn compose_command(s: &Service) -> AppResult<String> {
 const FIND_OVERRIDE: &str =
     "override=; [ ! -f ../dokploy.override.yml ] || override='-f ../dokploy.override.yml'\n";
 
-fn deploy_script(
-    s: &Service,
-    domains: &[Value],
-    source: Option<(&Source, &str)>,
-) -> AppResult<String> {
+/// Shell lines that bring the service's files to the server.
+fn fetch_script(s: &Service, source: Option<(&Source, &str)>) -> AppResult<String> {
     let (dir, file) = (s.dir()?, file(s)?);
     let code = format!("{dir}/code");
     let q = quote(&code);
@@ -866,6 +1077,17 @@ fn deploy_script(
         "cd {q}\n[ -f {0} ] || {{ echo 'The Compose file was not found.' >&2; exit 1; }}\n",
         quote(&file)
     );
+    Ok(script)
+}
+
+/// Shell lines that start the service. `changed` is a Compose file that replaces the fetched one.
+fn up_script(s: &Service, domains: &[Value], changed: Option<&str>) -> AppResult<String> {
+    let (dir, file) = (s.dir()?, file(s)?);
+    let code = format!("{dir}/code");
+    let mut script = format!("set -e\ncd {}\n", quote(&code));
+    if let Some(content) = changed {
+        script += &write_file(&code, &file, content);
+    }
     let env = env_lines(s)?;
     if s.flag("createEnvFile") {
         let folder = file.rsplit_once('/').map_or("", |(f, _)| f);
@@ -886,12 +1108,24 @@ fn deploy_script(
         };
         script += &write_file(&code, &path, &lines.join("\n"));
     }
-    match override_file(s, domains)? {
+    let second = match changed {
+        Some(_) => None,
+        None => override_file(s, domains)?,
+    };
+    match second {
         Some(content) => script += &write_file(&dir, OVERRIDE, &format!("{content:#}\n")),
         None => script += &format!("rm -f {}\n", quote(&format!("{dir}/{OVERRIDE}"))),
     }
     script += FIND_OVERRIDE;
     let app = quote(s.app_name()?);
+    let network = own_network(s)?;
+    if let Some(network) = &network {
+        script += &network_script(s, network);
+    }
+    let command = match s.text("command") {
+        "" => None,
+        c => Some(command_line(c).map_err(AppError::BadRequest)?),
+    };
     if is_stack(s) {
         for (key, value) in s.resolve(&s.env)? {
             if !is_env_name(&key) {
@@ -901,15 +1135,18 @@ fn deploy_script(
             }
             script += &format!("export {key}={}\n", quote(&value));
         }
-        script += &format!(
-            "docker stack deploy --detach=true --prune --with-registry-auth -c {} ${{override:+-c ../{OVERRIDE}}} {app}\n",
-            quote(&file)
-        );
+        script += &match command {
+            Some(command) => format!("{command}\n"),
+            None => format!(
+                "docker stack deploy --detach=true --prune --with-registry-auth -c {} ${{override:+-c ../{OVERRIDE}}} {app}\n",
+                quote(&file)
+            ),
+        };
         return Ok(script + &wait_for_stack(&app));
     }
     let compose = compose_command(s)?;
     // Without this check a misspelt name would surface as "neither an image nor a build context".
-    for d in domains {
+    for d in domains.iter().filter(|_| changed.is_none()) {
         let name = d["serviceName"].as_str().unwrap_or("");
         script += &format!(
             "{} config --services | grep -qxF {} || {{ echo {} >&2; exit 1; }}\n",
@@ -925,8 +1162,12 @@ fn deploy_script(
     } else {
         ""
     };
-    script +=
-        &format!("{compose} up -d --build --remove-orphans{pull}\ndocker compose -p {app} ps -a\n");
+    let up = command.unwrap_or_else(|| format!("{compose} up -d --build --remove-orphans{pull}"));
+    script += &format!("{up}\ndocker compose -p {app} ps -a\n");
+    if network.is_none() {
+        // Left over from a time when the service was isolated.
+        script += &remove_network(s.app_name()?);
+    }
     Ok(script)
 }
 
@@ -956,7 +1197,6 @@ pub async fn start_deploy(
     title: Option<&str>,
 ) -> AppResult<String> {
     let s = load(app, actor, id).await?;
-    check_supported(&s)?;
     let title = title.unwrap_or("Manual deployment").to_string();
     let domains = domains(&app.pool, id).await?;
     let source = match s.text("sourceType") {
@@ -965,7 +1205,11 @@ pub async fn start_deploy(
     };
     let patches = patches::apply_script(app, "compose", &s).await?;
     let source = source.as_ref().map(|s| (s, patches.as_str()));
-    let script = deploy_script(&s, &domains, source)?;
+    let fetch = fetch_script(&s, source)?;
+    let change = changes(app, &s, &domains).await?;
+    let path = format!("{}/code/{}", s.dir()?, file(&s)?);
+    // Mistakes in the settings show up now instead of after the download.
+    up_script(&s, &domains, change.as_ref().map(|_| ""))?;
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();
@@ -986,7 +1230,19 @@ pub async fn start_deploy(
         .execute(&pool)
         .await?;
         set_status(&pool, &s.id, "running").await?;
-        let result = target.root_secret_job(&script, &job).await;
+        let result = async {
+            target.root_secret_job(&fetch, &job).await?;
+            let changed = match &change {
+                Some(change) => {
+                    let text = target.root(&format!("cat {}", quote(&path))).await?.ok()?;
+                    Some(compose_file::change(&text, change).map_err(AppError::BadRequest)?)
+                }
+                None => None,
+            };
+            let up = up_script(&s, &domains, changed.as_deref())?;
+            target.root_secret_job(&up, &job).await
+        }
+        .await;
         if s.text("sourceType") != "raw" {
             describe_commit(&pool, &target, &s, &deployment).await?;
         }
@@ -1135,6 +1391,9 @@ pub async fn delete(
             "volumes=$(docker volume ls -q --filter {filter}); [ -z \"$volumes\" ] || docker volume rm $volumes\n"
         );
     }
+    if let Some(network) = own_network(&s)? {
+        script += &remove_network(&network);
+    }
     script += &format!("rm -rf {}\n", quote(&s.dir()?));
     run(app, actor, s, "Delete", script, "deleted").await
 }
@@ -1252,8 +1511,11 @@ mod tests {
 
     #[test]
     fn scripts_are_valid_shell() {
-        for kind in ["docker-compose", "stack"] {
-            let text = deploy_script(&compose(kind), &[domain()], None).unwrap();
+        for (kind, isolated) in [("docker-compose", false), ("stack", false), ("stack", true)] {
+            let mut s = compose(kind);
+            s.row["isolatedDeployment"] = isolated.into();
+            let text = fetch_script(&s, None).unwrap()
+                + &up_script(&s, &[domain()], isolated.then_some("{}")).unwrap();
             let ok = std::process::Command::new("sh")
                 .args(["-n", "-c", &text])
                 .status()

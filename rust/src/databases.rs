@@ -15,10 +15,10 @@ use crate::jobs::Job;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, copies, crypto, jobs, servers, ui};
+use crate::{App, copies, crypto, jobs, networks, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Kind {
+pub enum Kind {
     Postgres,
     Mysql,
     Mariadb,
@@ -36,7 +36,7 @@ impl Kind {
     ];
 
     /// Also the table name, so it must never come from input directly.
-    fn slug(self) -> &'static str {
+    pub fn slug(self) -> &'static str {
         match self {
             Kind::Postgres => "postgres",
             Kind::Mysql => "mysql",
@@ -56,7 +56,7 @@ impl Kind {
         }
     }
 
-    fn parse(s: &str) -> AppResult<Self> {
+    pub fn parse(s: &str) -> AppResult<Self> {
         Self::ALL
             .into_iter()
             .find(|k| k.slug() == s)
@@ -477,6 +477,7 @@ pub async fn show(
     let base = format!("/databases/{}/{id}", kind.slug());
     let status = db.text("applicationStatus");
     let place = copies::section(&app, &actor, &db, &base).await?;
+    let networks = networks::section(&app, &db, &base).await?;
     Ok(ui::page(
         &actor,
         db.name(),
@@ -508,6 +509,7 @@ pub async fn show(
                 label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (db.env) } }
                 button { "Save and redeploy" }
             }
+            (networks)
             (place)
             @if actor.may("delete_services") {
                 h2 { "Delete" }

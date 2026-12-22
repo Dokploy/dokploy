@@ -82,7 +82,7 @@ pub fn server_page(actor: &Actor, server: &ServerView, tab: &str, body: Html) ->
             nav.tabs {
                 @for (path, label) in [
                     ("", "Overview"), ("/monitoring", "Monitoring"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
-                    ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
+                    ("/services", "Services"), ("/docker", "Docker"), ("/networks", "Networks"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
                 ].into_iter().filter(|(_, label)| actor.is_admin() || *label == "Docker") {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
                 }

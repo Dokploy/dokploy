@@ -8,6 +8,7 @@ mod backups;
 mod build;
 mod certs;
 mod compose;
+mod compose_file;
 mod copies;
 mod crypto;
 mod databases;
@@ -24,6 +25,7 @@ mod keys;
 mod members;
 mod migrate;
 mod monitor;
+mod networks;
 mod notify;
 mod orgs;
 mod packages;
@@ -235,6 +237,27 @@ fn router(app: App) -> Router {
             "/servers/{id}/services",
             get(services::show).post(services::act),
         )
+        .route(
+            "/servers/{id}/networks",
+            get(networks::list).post(networks::create),
+        )
+        .route(
+            "/servers/{id}/networks/create-again",
+            post(networks::create_again),
+        )
+        .route("/servers/{id}/networks/refresh", post(networks::refresh))
+        .route("/servers/{id}/networks/import", post(networks::import))
+        .route("/servers/{id}/networks/delete", post(networks::delete))
+        .route(
+            "/applications/{id}/networks",
+            post(networks::save_application),
+        )
+        .route(
+            "/databases/{kind}/{id}/networks",
+            post(networks::save_database),
+        )
+        .route("/compose/{id}/networks", post(compose::save_networks))
+        .route("/compose/{id}/isolation", post(compose::save_isolation))
         .route("/servers/{id}/docker", get(docker::show))
         .route("/servers/{id}/docker/container", post(docker::container))
         .route("/servers/{id}/docker/logs", get(docker::logs))

@@ -256,8 +256,10 @@ else printf %s {config} > "$main"; fi
 image=traefik:v{VERSION}
 docker image inspect $image >/dev/null 2>&1 || docker pull -q $image
 old=
+networks=
 if docker container inspect dokploy-traefik >/dev/null 2>&1; then
   old=dokploy-traefik-previous
+  networks=$(docker inspect -f '{{{{range $name, $_ := .NetworkSettings.Networks}}}}{{{{$name}}}} {{{{end}}}}' dokploy-traefik)
   docker rm -f $old >/dev/null 2>&1 || true
   docker rename dokploy-traefik $old
   docker stop $old >/dev/null
@@ -267,6 +269,7 @@ start() {{
     -v "$main":/etc/traefik/traefik.yml -v {DYNAMIC}:{DYNAMIC} -v /var/run/docker.sock:/var/run/docker.sock \
     -p 80:80 -p 443:443 -p 443:443/udp $image >/dev/null &&
   docker network connect dokploy-network dokploy-traefik &&
+  for n in $networks; do case $n in bridge|dokploy-network) ;; *) docker network connect "$n" dokploy-traefik || true ;; esac; done &&
   docker start dokploy-traefik >/dev/null && sleep 4 &&
   [ "$(docker inspect -f '{{{{.State.Running}}}} {{{{.RestartCount}}}}' dokploy-traefik)" = 'true 0' ]
 }}

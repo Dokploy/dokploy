@@ -89,7 +89,8 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Editing Traefik files by hand, extra Traefik ports, single sign-on in front of a domain | Not started |
 | Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
 | Templates | Done; tried with a local template source, not with templates.dokploy.com |
-| Compose: isolated deployments, random names, extra networks, own command | Not started; such services are refused, not deployed wrongly |
+| Compose: isolated deployments, suffix on all names, extra networks, own command | Done; Docker's own YAML tags such as `!reset` are refused in combination with these |
+| Docker networks: create, import, delete; join applications, databases and Compose services to them | Done |
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups to S3: databases, databases inside Compose, Docker volumes; timetable, retention, restore | Done |
 | Scheduled commands on a server or inside a service | Done |

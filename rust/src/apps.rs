@@ -21,7 +21,8 @@ use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
 use crate::{
-    App, copies, crypto, databases, git, jobs, patches, previews, servers, ui, uploads, webhook,
+    App, copies, crypto, databases, git, jobs, networks, patches, previews, servers, ui, uploads,
+    webhook,
 };
 
 const KEPT_IMAGES: i64 = 5;
@@ -176,6 +177,7 @@ pub async fn show(
     );
     let place_of_images = image_section(&app, &actor, &s, &base).await?;
     let place = copies::section(&app, &actor, &s, &base).await?;
+    let networks = networks::section(&app, &s, &base).await?;
     Ok(ui::page(
         &actor,
         s.name(),
@@ -333,6 +335,7 @@ pub async fn show(
             }
             p.muted { "Changes to settings take effect with the next deployment." }
 
+            (networks)
             (place)
             @if actor.may("delete_services") {
                 h2 { "Delete" }

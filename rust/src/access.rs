@@ -350,6 +350,7 @@ mod tests {
             "/templates/{id}",
             "/servers",
             "/servers/{id}/docker/prune",
+            "/servers/{id}/networks",
             "/servers/{id}/command",
             "/something-new",
             "",

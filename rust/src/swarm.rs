@@ -64,7 +64,7 @@ pub async fn load(app: &App, actor: &Actor, table: &'static str, id: &str) -> Ap
         r#"select to_jsonb(d), p."projectId", p.name, p.env, e."environmentId", e.name, e.env, p."organizationId",
              coalesce((select jsonb_agg(to_jsonb(m) order by m."mountPath") from mount m where m."{table}Id" = $1), '[]'),
              coalesce((select jsonb_agg(n.name) from network n
-                       where n."networkId" = any({networks}) and n.driver = 'overlay'
+                       where n."networkId" = any({networks}) and n.driver = 'overlay' and n."serverId" is not distinct from d."serverId"
                          and n."organizationId" = p."organizationId"), '[]')
            from "{table}" d join environment e on e."environmentId" = d."environmentId"
            join project p on p."projectId" = e."projectId"
@@ -258,7 +258,8 @@ pub fn spec(service: &Service, d: Defaults) -> AppResult<Value> {
     }
 
     let mut networks: Vec<&str> = service.networks.iter().map(String::as_str).collect();
-    if !service.flag("detachDokployNetwork") {
+    // A copy on another server loses its networks and would otherwise have none at all.
+    if !service.flag("detachDokployNetwork") || networks.is_empty() {
         networks.insert(0, "dokploy-network");
     }
     let networks: Vec<Value> = networks.iter().map(|n| json!({"Target": n})).collect();
