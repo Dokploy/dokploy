@@ -48,7 +48,10 @@ Back up the database before pointing this build at an existing install.
 | Applications: Nixpacks builds | Written; the build itself has not been run to the end yet |
 | Applications: GitHub, GitLab, Gitea and Bitbucket accounts, uploaded files | Not started |
 | Applications: Railpack, Heroku and Paketo builds, separate registries and build servers, patches, preview deployments | Not started |
-| Domains, Traefik, certificates | Not started |
+| Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
+| Traefik: install, update, restart, logs | Done; not tried on a remote server |
+| Let's Encrypt certificates | Written; no certificate has been issued in a test yet |
+| Editing Traefik files by hand, extra Traefik ports, single sign-on in front of a domain | Not started |
 | Docker Compose and templates | Not started |
 | Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups and schedules | Not started |

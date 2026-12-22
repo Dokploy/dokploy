@@ -166,7 +166,8 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
             (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this application?"), &[]))
-            a href=(format!("{base}/logs")) { "Logs" }
+            a href=(format!("{base}/logs")) { "Logs" } " "
+            a href=(format!("{base}/domains")) { "Domains" }
 
             h2 { "Deployments" }
             @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {

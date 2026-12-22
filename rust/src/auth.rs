@@ -298,6 +298,22 @@ fn login_page(error: Option<&str>) -> maud::Html {
     )
 }
 
+/// Behind Traefik every visitor arrives from a Docker address, so the limiter would treat them as
+/// one. The last forwarded address is the one Traefik itself added.
+fn client_ip(peer: IpAddr, headers: &HeaderMap) -> IpAddr {
+    let proxied = match peer {
+        IpAddr::V4(ip) => ip.is_private() || ip.is_loopback(),
+        IpAddr::V6(ip) => ip.is_unique_local() || ip.is_loopback(),
+    };
+    headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .next_back()
+        .filter(|_| proxied)
+        .and_then(|v| v.to_str().ok()?.rsplit(',').next()?.trim().parse().ok())
+        .unwrap_or(peer)
+}
+
 pub async fn login(
     State(app): State<App>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -305,7 +321,7 @@ pub async fn login(
     Form(input): Form<LoginInput>,
 ) -> AppResult<Response> {
     let email = input.email.trim().to_lowercase();
-    let key = (peer.ip(), email.clone());
+    let key = (client_ip(peer.ip(), &headers), email.clone());
     if app.logins.blocked(&key) {
         return Ok((
             StatusCode::TOO_MANY_REQUESTS,
@@ -380,4 +396,22 @@ pub async fn logout(State(app): State<App>, user: User) -> AppResult<Response> {
         .await?;
     let cookie = format!("{COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
     Ok(([(header::SET_COOKIE, cookie)], Redirect::to("/login")).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forwarded_addresses_count_only_from_a_proxy() {
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-for", "1.1.1.1, 203.0.113.9".parse().unwrap());
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        assert_eq!(client_ip(ip("172.18.0.2"), &headers), ip("203.0.113.9"));
+        assert_eq!(client_ip(ip("198.51.100.4"), &headers), ip("198.51.100.4"));
+        assert_eq!(
+            client_ip(ip("172.18.0.2"), &HeaderMap::new()),
+            ip("172.18.0.2")
+        );
+    }
 }

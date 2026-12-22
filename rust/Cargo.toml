@@ -15,11 +15,13 @@ bcrypt = "0.19"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 hex = "0.4"
 hmac = "0.12"
+idna = "1.1.0"
 include_dir = "0.7"
 maud = { version = "0.28", features = ["axum"] }
 rand = "0.10"
 regex = "1.13.2"
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -27,6 +29,7 @@ sqlx = { version = "0.9", default-features = false, features = ["postgres", "run
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+x509-parser = "0.18.1"
 
 [profile.dev.package."*"]
 opt-level = 1

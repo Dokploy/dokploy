@@ -1,0 +1,627 @@
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::response::Redirect;
+use maud::{Html, html};
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use sqlx::PgPool;
+
+use crate::auth::Admin;
+use crate::error::{AppError, AppResult, bad};
+use crate::exec::{Input, QUICK, Target, as_root};
+use crate::util::{is_host, quote};
+use crate::{App, jobs, servers, ui};
+
+pub const VERSION: &str = "3.7.16";
+pub const DYNAMIC: &str = "/etc/dokploy/traefik/dynamic";
+/// The address the TypeScript build writes by default. Let's Encrypt refuses it.
+const PLACEHOLDER_EMAIL: &str = "test@localhost.com";
+
+/// Writes a file as root through stdin, replacing it in one step so Traefik never reads half of it.
+pub async fn write(target: &Target, path: &str, content: &str) -> AppResult<()> {
+    let (file, temp) = (quote(path), quote(&format!("{path}.new")));
+    let script = format!(
+        "set -e; umask 077; mkdir -p \"$(dirname {file})\"; cat > {temp}; mv {temp} {file}"
+    );
+    target
+        .run(
+            &as_root(&script),
+            Input::Data(content.as_bytes()),
+            None,
+            QUICK,
+        )
+        .await?
+        .ok()?;
+    Ok(())
+}
+
+/// An application's routing, read from the database.
+#[derive(Default)]
+pub struct Routes {
+    pub app_name: String,
+    pub domains: Vec<Value>,
+    pub redirects: Vec<Value>,
+    /// `user:bcrypt` lines.
+    pub users: Vec<String>,
+}
+
+fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap_or("")
+}
+
+pub fn is_path(path: &str) -> bool {
+    path.starts_with('/')
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "/-._~%!$&'()*+,;=:@".contains(c))
+}
+
+pub fn ascii_host(host: &str) -> Option<String> {
+    let host = idna::domain_to_ascii(host.trim().trim_end_matches('.')).ok()?;
+    (is_host(&host) && host.contains('.')).then_some(host)
+}
+
+/// The dynamic configuration for one application, or `None` when nothing is published.
+/// JSON is valid YAML, so Traefik and the TypeScript build both read it.
+pub fn config(r: &Routes) -> Result<Option<Value>, String> {
+    let app = &r.app_name;
+    let (mut routers, mut services, mut middlewares) = (Map::new(), Map::new(), Map::new());
+    for d in r.domains.iter().filter(|d| d["enabled"] == true) {
+        let host = ascii_host(text(d, "host"))
+            .ok_or_else(|| format!("The domain {} is not valid.", text(d, "host")))?;
+        if d["forwardAuthEnabled"] == true {
+            return Err(format!(
+                "{host} is protected by single sign-on, which this version does not support. Nothing was changed, so it does not become public."
+            ));
+        }
+        let key = d["uniqueConfigKey"].as_i64().unwrap_or(0);
+        let path = Some(text(d, "path"))
+            .filter(|p| !p.is_empty())
+            .unwrap_or("/");
+        let internal = Some(text(d, "internalPath"))
+            .filter(|p| !p.is_empty())
+            .unwrap_or("/");
+        if !is_path(path) || !is_path(internal) {
+            return Err(format!("A path of {host} is not valid."));
+        }
+        let mut rule = format!("Host(`{host}`)");
+        if path != "/" {
+            rule += &format!(" && PathPrefix(`{path}`)");
+        }
+        let mut chain: Vec<String> = Vec::new();
+        // These names differ from the TypeScript build's, whose shared middlewares.yml may still
+        // hold its own versions; Traefik rejects a name that two files define.
+        let mut add = |name: String, value: Value| {
+            middlewares.insert(name.clone(), value);
+            name
+        };
+        if d["stripPath"] == true && path != "/" {
+            chain.push(add(
+                format!("{app}-strip-{key}"),
+                json!({"stripPrefix": {"prefixes": [path]}}),
+            ));
+        }
+        if internal != "/" && internal != path {
+            chain.push(add(
+                format!("{app}-prefix-{key}"),
+                json!({"addPrefix": {"prefix": internal}}),
+            ));
+        }
+        for redirect in &r.redirects {
+            chain.push(add(
+                format!("{app}-redirect-{}", redirect["uniqueConfigKey"]),
+                json!({"redirectRegex": {
+                    "regex": redirect["regex"], "replacement": redirect["replacement"],
+                    "permanent": redirect["permanent"],
+                }}),
+            ));
+        }
+        if !r.users.is_empty() {
+            chain.push(add(
+                format!("{app}-users"),
+                json!({"basicAuth": {"removeHeader": true, "users": r.users}}),
+            ));
+        }
+        if let Some(custom) = d["middlewares"].as_array() {
+            chain.extend(custom.iter().filter_map(|m| m.as_str().map(str::to_string)));
+        }
+
+        let service = format!("{app}-service-{key}");
+        let entry = text(d, "customEntrypoint");
+        let https = d["https"] == true;
+        let router = |entry: &str, chain: Vec<String>| json!({"rule": rule, "service": service, "entryPoints": [entry], "middlewares": chain});
+        let secure = |mut router: Value| {
+            router["tls"] = match (text(d, "certificateType"), text(d, "customCertResolver")) {
+                ("letsencrypt", _) => json!({"certResolver": "letsencrypt"}),
+                ("custom", resolver) if !resolver.is_empty() => json!({"certResolver": resolver}),
+                _ => json!({}),
+            };
+            router
+        };
+        let name = format!("{app}-router-{key}");
+        if !entry.is_empty() {
+            let plain = router(entry, chain);
+            routers.insert(name, if https { secure(plain) } else { plain });
+        } else if https {
+            let redirect = add(
+                format!("{app}-https"),
+                json!({"redirectScheme": {"scheme": "https", "permanent": true}}),
+            );
+            routers.insert(name, router("web", vec![redirect]));
+            routers.insert(
+                format!("{app}-router-websecure-{key}"),
+                secure(router("websecure", chain)),
+            );
+        } else {
+            routers.insert(name, router("web", chain));
+        }
+        let port = d["port"].as_i64().unwrap_or(3000);
+        services.insert(
+            service,
+            json!({"loadBalancer": {
+                "servers": [{"url": format!("http://{app}:{port}")}], "passHostHeader": true,
+            }}),
+        );
+    }
+    if routers.is_empty() {
+        return Ok(None);
+    }
+    let mut http = json!({"routers": routers, "services": services});
+    if !middlewares.is_empty() {
+        http["middlewares"] = middlewares.into();
+    }
+    Ok(Some(json!({"http": http})))
+}
+
+const MARK: &str = "# Written by Dokploy from its database. Changes made here are lost.\n";
+
+/// Makes the server's Traefik follow the application's saved domains.
+pub async fn apply(target: &Target, routes: &Routes) -> AppResult<()> {
+    let path = format!("{DYNAMIC}/{}.yml", routes.app_name);
+    match config(routes).map_err(AppError::BadRequest)? {
+        Some(config) => {
+            // A file from the TypeScript build may contain manual edits, so it is kept once.
+            let q = quote(&path);
+            target
+                .root(&format!(
+                    "if [ -f {q} ] && ! head -n1 {q} | grep -q '^# Written by Dokploy'; then cp -p {q} {q}.previous; fi"
+                ))
+                .await?
+                .ok()?;
+            write(target, &path, &format!("{MARK}{config:#}\n")).await
+        }
+        None => {
+            target
+                .root(&format!("rm -f {}", quote(&path)))
+                .await?
+                .ok()?;
+            Ok(())
+        }
+    }
+}
+
+fn main_config(email: &str) -> Value {
+    json!({
+        "global": {"sendAnonymousUsage": false, "checkNewVersion": false},
+        "providers": {
+            "swarm": {"exposedByDefault": false, "watch": true},
+            "docker": {"exposedByDefault": false, "watch": true, "network": "dokploy-network"},
+            "file": {"directory": DYNAMIC, "watch": true},
+        },
+        "entryPoints": {
+            "web": {"address": ":80"},
+            "websecure": {
+                "address": ":443",
+                "http3": {"advertisedPort": 443},
+                "http": {"tls": {"certResolver": "letsencrypt"}},
+            },
+        },
+        "certificatesResolvers": {"letsencrypt": {"acme": {
+            "email": email,
+            "storage": format!("{DYNAMIC}/acme.json"),
+            "httpChallenge": {"entryPoint": "web"},
+        }}},
+    })
+}
+
+fn is_email(email: &str) -> bool {
+    let Some((user, host)) = email.split_once('@') else {
+        return false;
+    };
+    !user.is_empty()
+        && email.len() <= 254
+        && user
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
+        && is_host(host)
+        && host.contains('.')
+}
+
+fn install_script(email: &str) -> String {
+    let config = quote(&format!("{:#}\n", main_config(email)));
+    let email = quote(email);
+    format!(
+        r#"set -e
+docker network inspect dokploy-network >/dev/null 2>&1 || {{ echo 'This server is not ready. Use Prepare server on its Overview tab first.' >&2; exit 1; }}
+if docker service inspect dokploy-traefik >/dev/null 2>&1; then echo 'Traefik runs as a Swarm service here, which this version does not manage.' >&2; exit 1; fi
+main=/etc/dokploy/traefik/traefik.yml
+mkdir -p {DYNAMIC}
+[ ! -f {DYNAMIC}/acme.json ] || chmod 600 {DYNAMIC}/acme.json
+if [ -f "$main" ]; then
+  cp -p "$main" "$main.previous"
+  EMAIL={email} awk '/^[[:space:]"]*email"?:/ {{ i=index($0,":"); c=($0 ~ /,[[:space:]]*$/) ? "," : ""; print substr($0,1,i) " \"" ENVIRON["EMAIL"] "\"" c; next }} {{ print }}' "$main.previous" > "$main.new"
+  cat "$main.new" > "$main"; rm "$main.new"
+  echo 'Kept the existing Traefik settings and updated the e-mail address.'
+else printf %s {config} > "$main"; fi
+image=traefik:v{VERSION}
+docker image inspect $image >/dev/null 2>&1 || docker pull -q $image
+old=
+if docker container inspect dokploy-traefik >/dev/null 2>&1; then
+  old=dokploy-traefik-previous
+  docker rm -f $old >/dev/null 2>&1 || true
+  docker rename dokploy-traefik $old
+  docker stop $old >/dev/null
+fi
+start() {{
+  docker create --name dokploy-traefik --restart always --add-host host.docker.internal:host-gateway \
+    -v "$main":/etc/traefik/traefik.yml -v {DYNAMIC}:{DYNAMIC} -v /var/run/docker.sock:/var/run/docker.sock \
+    -p 80:80 -p 443:443 -p 443:443/udp $image >/dev/null &&
+  docker network connect dokploy-network dokploy-traefik &&
+  docker start dokploy-traefik >/dev/null && sleep 4 &&
+  [ "$(docker inspect -f '{{{{.State.Running}}}} {{{{.RestartCount}}}}' dokploy-traefik)" = 'true 0' ]
+}}
+if ! start; then
+  echo 'Traefik did not start. Its last messages:' >&2
+  docker logs --tail 15 dokploy-traefik >&2 2>&1 || true
+  docker rm -f dokploy-traefik >/dev/null 2>&1 || true
+  if [ -f "$main.previous" ]; then cat "$main.previous" > "$main"; fi
+  if [ -n "$old" ]; then docker rename $old dokploy-traefik; docker start dokploy-traefik >/dev/null; echo 'The previous Traefik is running again.' >&2; fi
+  exit 1
+fi
+[ -z "$old" ] || docker rm -f $old >/dev/null
+echo 'Traefik is running.'
+"#
+    )
+}
+
+struct Status {
+    state: String,
+    image: String,
+    email: String,
+}
+
+async fn status(target: &Target) -> AppResult<Status> {
+    let out = target
+        .root(
+            r#"docker container inspect -f '{{.State.Status}} {{.Config.Image}}' dokploy-traefik 2>/dev/null || echo 'missing -'
+sed -n 's/^[[:space:]"]*email"\{0,1\}:[[:space:]]*"\{0,1\}\([^",]*\).*/\1/p' /etc/dokploy/traefik/traefik.yml 2>/dev/null | head -n1"#,
+        )
+        .await?;
+    let mut lines = out.stdout.lines();
+    let (state, image) = lines
+        .next()
+        .unwrap_or("")
+        .split_once(' ')
+        .unwrap_or(("missing", "-"));
+    Ok(Status {
+        state: state.into(),
+        image: image.into(),
+        email: lines.next().unwrap_or("").trim().trim_matches('\'').into(),
+    })
+}
+
+pub async fn panel_host(pool: &PgPool) -> AppResult<Option<String>> {
+    Ok(
+        sqlx::query_scalar::<_, Option<String>>(r#"select host from "webServerSettings" limit 1"#)
+            .fetch_optional(pool)
+            .await?
+            .flatten()
+            .filter(|h| !h.is_empty()),
+    )
+}
+
+pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let s = status(&target).await?;
+    let missing = s.state == "missing";
+    let base = format!("/servers/{id}/web");
+    let email = Some(s.email.as_str()).filter(|e| *e != PLACEHOLDER_EMAIL);
+    let host = panel_host(&app.pool).await?;
+    Ok(ui::server_page(
+        &admin,
+        &view,
+        "Web server",
+        html! {
+            p { "Traefik receives web traffic on ports 80 and 443 and sends it to your applications." }
+            @if missing { p { "Traefik is not installed on this server yet." } } @else {
+                p { (s.image) " " (ui::badge(&s.state)) }
+                (ui::action(&format!("{base}/restart"), "Restart", Some("Restart Traefik? Websites on this server are briefly offline."), &[]))
+                a href=(format!("{base}/logs")) { "Logs" }
+            }
+            h2 { @if missing { "Install" } @else { "E-mail address and update" } }
+            form method="post" action=(format!("{base}/install"))
+                data-confirm=[(!missing).then_some("Update Traefik? Websites on this server are offline for some seconds.")] {
+                label { "E-mail address for Let's Encrypt certificates" input name="email" type="email" required value=[email]; }
+                button { @if missing { "Install Traefik" } @else { "Save and update to " (VERSION) } }
+            }
+            @if id == "local" && !missing {
+                h2 { "Address of this Dokploy" }
+                form method="post" action="/panel-domain" {
+                    label { "Domain (empty to turn it off)" input name="host" value=[host.as_deref()] placeholder="dokploy.example.com" autocapitalize="off"; }
+                    button { "Save domain" }
+                }
+                p.muted { "Point the domain's DNS record to this server first. The certificate is requested when the domain is first opened." }
+            }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct InstallInput {
+    email: String,
+}
+
+pub async fn install(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<InstallInput>,
+) -> AppResult<Redirect> {
+    let email = i.email.trim();
+    if !is_email(email) || email == PLACEHOLDER_EMAIL {
+        return bad("Enter a real e-mail address.");
+    }
+    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let url = jobs::root_script(
+        &app,
+        &admin,
+        target,
+        format!("Set up Traefik on {}", view.name),
+        install_script(email),
+        None,
+    )
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+pub async fn restart(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let script = "docker restart dokploy-traefik".into();
+    let url = jobs::root_script(
+        &app,
+        &admin,
+        target,
+        format!("Restart Traefik on {}", view.name),
+        script,
+        None,
+    )
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let out = target
+        .root("docker logs --tail 300 dokploy-traefik 2>&1 || true")
+        .await?;
+    Ok(ui::server_page(
+        &admin,
+        &view,
+        "Web server",
+        html! {
+            p { a href=(format!("/servers/{id}/web")) { "Back" } }
+            pre.log { (out.stdout) }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct PanelInput {
+    host: String,
+}
+
+fn panel_config(host: &str, port: &str) -> Value {
+    let rule = format!("Host(`{host}`)");
+    json!({"http": {
+        "routers": {
+            "dokploy-router-app": {
+                "rule": rule, "service": "dokploy-service-app", "entryPoints": ["web"], "middlewares": ["dokploy-panel-https"],
+            },
+            "dokploy-router-app-secure": {
+                "rule": rule, "service": "dokploy-service-app", "entryPoints": ["websecure"],
+                "tls": {"certResolver": "letsencrypt"},
+            },
+        },
+        "middlewares": {"dokploy-panel-https": {"redirectScheme": {"scheme": "https", "permanent": true}}},
+        "services": {"dokploy-service-app": {"loadBalancer": {
+            "servers": [{"url": format!("http://host.docker.internal:{port}")}], "passHostHeader": true,
+        }}},
+    }})
+}
+
+pub async fn set_panel_domain(
+    State(app): State<App>,
+    admin: Admin,
+    Form(i): Form<PanelInput>,
+) -> AppResult<Redirect> {
+    let (_, target) = servers::open(&app, &admin, "local").await?;
+    let file = format!("{DYNAMIC}/dokploy.yml");
+    let host = i.host.trim();
+    if host.is_empty() {
+        target.root(&format!("rm -f {file}")).await?.ok()?;
+    } else {
+        let Some(host) = ascii_host(host) else {
+            return bad("Enter a domain such as dokploy.example.com.");
+        };
+        if in_use(&app.pool, None, &host, "/", "").await? {
+            return bad("An application on this server already uses this domain.");
+        }
+        let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
+        let check = target
+            .root(&format!("docker exec dokploy-traefik wget -q -T 5 -O- http://host.docker.internal:{port}/health"))
+            .await?;
+        if check.stdout.trim() != "ok" {
+            return bad(format!(
+                "Traefik cannot reach Dokploy on port {port}, so the domain was not saved. Dokploy must listen on HOST=0.0.0.0, and the firewall must allow port {port} from 172.16.0.0/12."
+            ));
+        }
+        write(
+            &target,
+            &file,
+            &format!("{MARK}{:#}\n", panel_config(&host, &port)),
+        )
+        .await?;
+    }
+    let host = ascii_host(host);
+    let saved = sqlx::query(r#"update "webServerSettings" set host = $1, https = $2, "certificateType" = $3::"certificateType""#)
+        .bind(&host)
+        .bind(host.is_some())
+        .bind(if host.is_some() { "letsencrypt" } else { "none" })
+        .execute(&app.pool)
+        .await?;
+    if saved.rows_affected() == 0 {
+        sqlx::query(r#"insert into "webServerSettings" (id, host, https, "certificateType") values ($1, $2, $3, $4::"certificateType")"#)
+            .bind(crate::util::random(21))
+            .bind(&host)
+            .bind(host.is_some())
+            .bind(if host.is_some() { "letsencrypt" } else { "none" })
+            .execute(&app.pool)
+            .await?;
+    }
+    Ok(Redirect::to("/servers/local/web"))
+}
+
+/// Whether another service on the same server already answers for this host and path.
+pub async fn in_use(
+    pool: &PgPool,
+    server: Option<&str>,
+    host: &str,
+    path: &str,
+    except: &str,
+) -> AppResult<bool> {
+    let taken: bool = sqlx::query_scalar(
+        r#"select exists(select 1 from domain d
+             left join application a on a."applicationId" = d."applicationId"
+             left join compose c on c."composeId" = d."composeId"
+             where coalesce(a."applicationId", c."composeId") is not null
+               and coalesce(a."serverId", c."serverId") is not distinct from $1
+               and lower(d.host) = $2 and coalesce(nullif(d.path, ''), '/') = $3 and d."domainId" <> $4)"#,
+    )
+    .bind(server)
+    .bind(host)
+    .bind(path)
+    .bind(except)
+    .fetch_one(pool)
+    .await?;
+    Ok(taken
+        || (server.is_none()
+            && !except.is_empty()
+            && panel_host(pool).await?.as_deref() == Some(host)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn domain(extra: Value) -> Value {
+        let mut d = json!({
+            "host": "shop.example.com", "path": "/", "port": 80, "https": false, "enabled": true,
+            "uniqueConfigKey": 7, "certificateType": "none",
+        });
+        d.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        d
+    }
+
+    fn routes(d: Value) -> Routes {
+        Routes {
+            app_name: "web".into(),
+            domains: vec![d],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn plain_http() {
+        let c = config(&routes(domain(json!({})))).unwrap().unwrap();
+        let r = &c["http"]["routers"]["web-router-7"];
+        assert_eq!(r["rule"], "Host(`shop.example.com`)");
+        assert_eq!(r["entryPoints"], json!(["web"]));
+        assert_eq!(
+            c["http"]["services"]["web-service-7"]["loadBalancer"]["servers"][0]["url"],
+            "http://web:80"
+        );
+    }
+
+    #[test]
+    fn https_redirects_and_keeps_the_password_on_the_secure_router() {
+        let mut r = routes(domain(json!({
+            "https": true, "certificateType": "letsencrypt", "path": "/api", "stripPath": true, "internalPath": "/v1",
+        })));
+        r.users = vec!["u:hash".into()];
+        let c = config(&r).unwrap().unwrap();
+        let http = &c["http"];
+        assert_eq!(
+            http["routers"]["web-router-7"]["middlewares"],
+            json!(["web-https"])
+        );
+        let secure = &http["routers"]["web-router-websecure-7"];
+        assert_eq!(
+            secure["middlewares"],
+            json!(["web-strip-7", "web-prefix-7", "web-users"])
+        );
+        assert_eq!(secure["tls"]["certResolver"], "letsencrypt");
+        assert_eq!(
+            secure["rule"],
+            "Host(`shop.example.com`) && PathPrefix(`/api`)"
+        );
+        for name in ["web-https", "web-strip-7", "web-prefix-7", "web-users"] {
+            assert!(http["middlewares"][name].is_object(), "{name}");
+        }
+    }
+
+    #[test]
+    fn unsafe_or_gated_domains_are_refused() {
+        for bad in [
+            json!({"host": "a`) || Host(`b.c"}),
+            json!({"path": "/x`) || PathPrefix(`/"}),
+            json!({"forwardAuthEnabled": true}),
+        ] {
+            assert!(config(&routes(domain(bad))).is_err());
+        }
+        assert!(
+            config(&routes(domain(json!({"enabled": false}))))
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn international_names_become_ascii() {
+        assert_eq!(
+            ascii_host("тест.рф").as_deref(),
+            Some("xn--e1aybc.xn--p1ai")
+        );
+        assert_eq!(
+            ascii_host("Shop.Example.com.").as_deref(),
+            Some("shop.example.com")
+        );
+        assert_eq!(ascii_host("*.example.com"), None);
+        assert_eq!(ascii_host("localhost"), None);
+    }
+
+    #[test]
+    fn install_script_is_valid_shell() {
+        let ok = std::process::Command::new("sh")
+            .args(["-n", "-c", &install_script("a@b.co")])
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        assert!(!is_email("a\"b@c.d") && !is_email("a@b") && is_email("a.b+c@d.example"));
+    }
+}

@@ -1,9 +1,11 @@
 mod apps;
 mod auth;
 mod build;
+mod certs;
 mod crypto;
 mod databases;
 mod docker;
+mod domains;
 mod envs;
 mod error;
 mod exec;
@@ -17,6 +19,7 @@ mod projects;
 mod servers;
 mod services;
 mod swarm;
+mod traefik;
 mod ui;
 mod util;
 
@@ -173,6 +176,36 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/logs", get(apps::logs))
         .route("/projects/{id}", get(projects::show))
         .route("/projects/{id}/env", post(projects::save_env))
+        .route(
+            "/applications/{id}/domains",
+            get(domains::show).post(domains::create),
+        )
+        .route("/applications/{id}/domains/{domain}", post(domains::update))
+        .route(
+            "/applications/{id}/domains/{domain}/toggle",
+            post(domains::toggle),
+        )
+        .route(
+            "/applications/{id}/domains/{domain}/delete",
+            post(domains::delete),
+        )
+        .route("/applications/{id}/users", post(domains::add_user))
+        .route(
+            "/applications/{id}/users/delete",
+            post(domains::delete_user),
+        )
+        .route("/applications/{id}/redirects", post(domains::add_redirect))
+        .route(
+            "/applications/{id}/redirects/delete",
+            post(domains::delete_redirect),
+        )
+        .route("/certificates", get(certs::list).post(certs::create))
+        .route("/certificates/{id}/delete", post(certs::delete))
+        .route("/servers/{id}/web", get(traefik::show))
+        .route("/servers/{id}/web/install", post(traefik::install))
+        .route("/servers/{id}/web/restart", post(traefik::restart))
+        .route("/servers/{id}/web/logs", get(traefik::logs))
+        .route("/panel-domain", post(traefik::set_panel_domain))
         .route("/databases", get(databases::list).post(databases::create))
         .route("/databases/{kind}/{id}", get(databases::show))
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))

@@ -46,6 +46,7 @@ pub fn page(admin: &Admin, title: &str, body: Html) -> Html {
                     a href="/projects" { "Projects" }
                     a href="/applications" { "Applications" }
                     a href="/databases" { "Databases" }
+                    a href="/certificates" { "Certificates" }
                     a href="/ssh-keys" { "SSH keys" }
                     a href="/organizations" { "Organizations" }
                     a href="/jobs" { "Activity" }
@@ -75,7 +76,7 @@ pub fn server_page(admin: &Admin, server: &ServerView, tab: &str, body: Html) ->
             nav.tabs {
                 @for (path, label) in [
                     ("", "Overview"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
-                    ("/services", "Services"), ("/docker", "Docker"), ("/command", "Command"),
+                    ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/command", "Command"),
                 ] {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
                 }
