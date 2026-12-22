@@ -25,5 +25,4 @@ jobs:
           cache: "pnpm"
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm server:build
       - run: pnpm ${{ matrix.job }}
