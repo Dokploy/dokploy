@@ -287,6 +287,7 @@ pub async fn show(
                 label { "Start command (empty for the image's own)" input name="command" value=(s.text("command")) autocapitalize="off"; }
                 button { "Save resources" }
             }
+            p { a href=(format!("{base}/swarm")) { "Health check, restarts, updates and other Swarm settings" } }
 
             h2 { "Published ports" }
             p.muted { "A published port is open to the whole internet, and ufw does not filter it." }
@@ -1192,10 +1193,7 @@ async fn scale(app: App, actor: Actor, id: String, on: bool) -> AppResult<Redire
     } else {
         0
     };
-    let script = format!(
-        "docker service scale --detach {}",
-        quote(&format!("{}={copies}", s.app_name()?))
-    );
+    let script = swarm::scale_script(s.app_name()?, copies);
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
     let title = format!("{} {}", if on { "Start" } else { "Stop" }, s.name());

@@ -39,6 +39,7 @@ mod servers;
 mod services;
 mod storage;
 mod swarm;
+mod swarm_settings;
 mod templates;
 mod terminal;
 mod traefik;
@@ -256,6 +257,14 @@ fn router(app: App) -> Router {
         .route(
             "/databases/{kind}/{id}/networks",
             post(networks::save_database),
+        )
+        .route(
+            "/applications/{id}/swarm",
+            get(swarm_settings::application).post(swarm_settings::save_application),
+        )
+        .route(
+            "/databases/{kind}/{id}/swarm",
+            get(swarm_settings::database).post(swarm_settings::save_database),
         )
         .route("/compose/{id}/networks", post(compose::save_networks))
         .route("/compose/{id}/isolation", post(compose::save_isolation))

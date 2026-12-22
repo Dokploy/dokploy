@@ -653,7 +653,8 @@ pub async fn show(
                 (status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this database? Its data is kept."), &[]))
             a href=(format!("{base}/logs")) { "Logs" } " "
-            a href=(format!("{base}/monitoring")) { "Monitoring" }
+            a href=(format!("{base}/monitoring")) { "Monitoring" } " "
+            a href=(format!("{base}/swarm")) { "Swarm settings" }
             h2 { "Connection" }
             p { "From other services on the same server:" }
             details { summary { "Show connection address and password" }
@@ -782,10 +783,7 @@ pub async fn stop(
 ) -> AppResult<Redirect> {
     let (kind, db) = load(&app, &actor, &kind, &id).await?;
     let (_, target) = servers::open(&app, &actor, db.server_id()).await?;
-    let script = format!(
-        "docker service scale --detach {}",
-        quote(&format!("{}=0", db.app_name()?))
-    );
+    let script = swarm::scale_script(db.app_name()?, 0);
     let lock = swarm::lock(&app, &db.id)?;
     let pool = app.pool.clone();
     let title = format!("Stop {} {}", kind.label(), db.name());

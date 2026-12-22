@@ -528,7 +528,7 @@ impl Chosen {
 }
 
 /// The networks that a single Swarm service can join.
-fn for_swarm(networks: &[Network]) -> Vec<&Network> {
+pub fn for_swarm(networks: &[Network]) -> Vec<&Network> {
     networks.iter().filter(|n| n.overlay).collect()
 }
 

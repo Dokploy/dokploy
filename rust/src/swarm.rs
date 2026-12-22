@@ -309,6 +309,18 @@ pub fn spec(service: &Service, d: Defaults) -> AppResult<Value> {
     } else {
         json!(["node.role==manager"])
     };
+    let mut endpoint = d.endpoint;
+    if let Some(own) = row["endpointSpecSwarm"].as_object() {
+        for (key, value) in own {
+            endpoint[key] = value.clone();
+        }
+    }
+    let mode = or(
+        "modeSwarm",
+        json!({"Replicated": {"Replicas": service.number("replicas").unwrap_or(1)}}),
+    );
+    // Docker refuses jobs that say how to update them.
+    let unless_job = |config: Value| if is_job(&mode) { Value::Null } else { config };
     Ok(json!({
         "Name": service.app_name()?,
         "TaskTemplate": {
@@ -321,11 +333,32 @@ pub fn spec(service: &Service, d: Defaults) -> AppResult<Value> {
                 "Reservations": {"MemoryBytes": amount("memoryReservation")?, "NanoCPUs": amount("cpuReservation")?},
             },
         },
-        "Mode": or("modeSwarm", json!({"Replicated": {"Replicas": service.number("replicas").unwrap_or(1)}})),
-        "RollbackConfig": or("rollbackConfigSwarm", json!({"Parallelism": 1, "Order": "start-first"})),
-        "UpdateConfig": or("updateConfigSwarm", d.update),
-        "EndpointSpec": or("endpointSpecSwarm", d.endpoint),
+        "Mode": mode,
+        "RollbackConfig": unless_job(or("rollbackConfigSwarm", json!({"Parallelism": 1, "Order": "start-first"}))),
+        "UpdateConfig": unless_job(or("updateConfigSwarm", d.update)),
+        "EndpointSpec": endpoint,
     }))
+}
+
+fn is_job(mode: &Value) -> bool {
+    mode["ReplicatedJob"].is_object() || mode["GlobalJob"].is_object()
+}
+
+/// Services without a number of copies cannot be scaled, so stopping removes them. The next
+/// deployment creates them again.
+pub fn scale_script(name: &str, copies: i64) -> String {
+    let service = quote(name);
+    let scale = quote(&format!("{name}={copies}"));
+    let other = if copies == 0 {
+        format!("docker service rm {service}")
+    } else {
+        "echo 'Deploy this service to start it.' >&2; exit 1".into()
+    };
+    format!(
+        "set -e
+mode=$(docker service inspect --format '{{{{if .Spec.Mode.Replicated}}}}copies{{{{end}}}}' {service})
+if [ \"$mode\" = copies ]; then docker service scale --detach {scale}; else {other}; fi"
+    )
 }
 
 pub struct RegistryAuth {
@@ -479,6 +512,7 @@ async fn wait(target: &Target, spec: &Value, name: &str, version: i64) -> AppRes
     if wanted == 0 {
         return Ok(());
     }
+    let job_mode = is_job(&spec["Mode"]);
     let started = Instant::now();
     let mut stable = 0;
     let mut problem = String::from("it did not become ready");
@@ -505,7 +539,10 @@ async fn wait(target: &Target, spec: &Value, name: &str, version: i64) -> AppRes
         let state = |t: &Value| t["Status"]["State"].as_str().unwrap_or("").to_string();
         let failed: Vec<_> = tasks
             .iter()
-            .filter(|t| matches!(state(t).as_str(), "failed" | "rejected" | "complete"))
+            .filter(|t| {
+                matches!(state(t).as_str(), "failed" | "rejected")
+                    || state(t) == "complete" && !job_mode
+            })
             .collect();
         // A failed task says why; a waiting one often only says that its port is still in use.
         let error = |t: &Value| match t["Status"]["Err"].as_str() {
@@ -540,7 +577,10 @@ async fn wait(target: &Target, spec: &Value, name: &str, version: i64) -> AppRes
         }
         let running = tasks
             .iter()
-            .filter(|t| state(t) == "running" && t["DesiredState"] == "running")
+            .filter(|t| {
+                state(t) == "running" && t["DesiredState"] == "running"
+                    || job_mode && state(t) == "complete"
+            })
             .count();
         // Seen running several times in a row, so a process that exits at once is not a success.
         stable = if running >= wanted { stable + 1 } else { 0 };
