@@ -1,0 +1,190 @@
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::response::Redirect;
+use maud::{Html, html};
+use serde::Deserialize;
+use sqlx::{PgConnection, Row};
+
+use crate::auth::{Admin, User};
+use crate::error::{AppError, AppResult, bad};
+use crate::util::random;
+use crate::{App, ui};
+
+pub async fn insert(
+    conn: &mut PgConnection,
+    id: &str,
+    name: &str,
+    owner: &str,
+    is_default: bool,
+) -> AppResult<()> {
+    sqlx::query(
+        "insert into organization (id, name, slug, owner_id, created_at)
+         values ($1, $2, $3, $4, now() at time zone 'utc')",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(random(21))
+    .bind(owner)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "insert into member (id, organization_id, user_id, role, created_at, is_default)
+         values ($1, $2, $3, 'owner', now() at time zone 'utc', $4)",
+    )
+    .bind(random(21))
+    .bind(id)
+    .bind(owner)
+    .bind(is_default)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+    let rows = sqlx::query(
+        r#"select o.id, o.name, m.role,
+             (select count(*) from server s where s."organizationId" = o.id),
+             (select count(*) from project p where p."organizationId" = o.id)
+           from organization o join member m on m.organization_id = o.id
+           where m.user_id = $1 order by o.created_at"#,
+    )
+    .bind(&admin.id)
+    .fetch_all(&app.pool)
+    .await?;
+    Ok(ui::page(
+        &admin,
+        "Organizations",
+        html! {
+            p.muted { "Each organization has its own servers, SSH keys, projects and databases." }
+            (ui::table(&["Name", "Your role", "Servers", "Projects", ""], html! {
+                @for r in &rows {
+                    @let id: String = r.get(0);
+                    @let name: String = r.get(1);
+                    @let role: String = r.get(2);
+                    tr {
+                        td { (name) @if id == admin.org_id { " " (ui::badge("active")) } }
+                        td { (role) }
+                        td { (r.get::<i64, _>(3)) }
+                        td { (r.get::<i64, _>(4)) }
+                        td {
+                            @if role == "owner" {
+                                form.inline method="post" action=(format!("/organizations/{id}/rename")) {
+                                    input name="name" value=(name) required maxlength="100" aria-label="New name";
+                                    button.quiet { "Rename" }
+                                }
+                                (ui::action(&format!("/organizations/{id}/delete"), "Delete",
+                                    Some(&format!("Delete the organization {name}?")), &[]))
+                            }
+                        }
+                    }
+                }
+            }))
+            h2 { "New organization" }
+            form method="post" action="/organizations" {
+                label { "Name" input name="name" required maxlength="100"; }
+                button { "Create organization" }
+            }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct NameInput {
+    name: String,
+}
+
+pub fn clean_name(name: &str) -> AppResult<&str> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return bad("Enter a name of up to 100 characters.");
+    }
+    Ok(name)
+}
+
+pub async fn create(
+    State(app): State<App>,
+    admin: Admin,
+    Form(input): Form<NameInput>,
+) -> AppResult<Redirect> {
+    let id = random(21);
+    let mut tx = app.pool.begin().await?;
+    insert(&mut tx, &id, clean_name(&input.name)?, &admin.id, false).await?;
+    sqlx::query("update session set active_organization_id = $1 where token = $2")
+        .bind(&id)
+        .bind(&admin.token)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Redirect::to("/organizations"))
+}
+
+#[derive(Deserialize)]
+pub struct SwitchInput {
+    id: String,
+}
+
+pub async fn switch(
+    State(app): State<App>,
+    user: User,
+    Form(input): Form<SwitchInput>,
+) -> AppResult<Redirect> {
+    if !user.orgs.iter().any(|(id, _)| *id == input.id) {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query("update session set active_organization_id = $1 where token = $2")
+        .bind(&input.id)
+        .bind(&user.token)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/servers"))
+}
+
+pub async fn rename(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(input): Form<NameInput>,
+) -> AppResult<Redirect> {
+    let changed = sqlx::query("update organization set name = $1 where id = $2 and owner_id = $3")
+        .bind(clean_name(&input.name)?)
+        .bind(&id)
+        .bind(&admin.id)
+        .execute(&app.pool)
+        .await?;
+    if changed.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(Redirect::to("/organizations"))
+}
+
+pub async fn delete(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    if admin.orgs.len() < 2 {
+        return bad("You cannot delete your only organization.");
+    }
+    let row = sqlx::query(
+        r#"select exists(select 1 from server where "organizationId" = o.id)
+               or exists(select 1 from project where "organizationId" = o.id),
+             o.id = (select id from organization order by created_at, id limit 1)
+           from organization o where o.id = $1 and o.owner_id = $2"#,
+    )
+    .bind(&id)
+    .bind(&admin.id)
+    .fetch_one(&app.pool)
+    .await?;
+    if row.get(0) {
+        return bad("Delete this organization's servers and projects first.");
+    }
+    if row.get(1) {
+        // Its owner controls the machine Dokploy runs on; deleting it would pass that to someone else.
+        return bad("The first organization cannot be deleted.");
+    }
+    sqlx::query("delete from organization where id = $1")
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/organizations"))
+}

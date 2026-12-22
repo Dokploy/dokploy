@@ -1,0 +1,161 @@
+mod auth;
+mod databases;
+mod docker;
+mod error;
+mod exec;
+mod firewall;
+mod jobs;
+mod keys;
+mod migrate;
+mod orgs;
+mod packages;
+mod projects;
+mod servers;
+mod services;
+mod ui;
+mod util;
+
+use std::net::SocketAddr;
+
+use anyhow::{Context, Result};
+use axum::Router;
+use axum::http::header;
+use axum::middleware;
+use axum::response::Redirect;
+use axum::routing::{get, post};
+use sqlx::PgPool;
+use sqlx::postgres::PgPoolOptions;
+
+#[derive(Clone)]
+pub struct App {
+    pub pool: PgPool,
+    pub jobs: jobs::Jobs,
+    pub logins: auth::LoginLimiter,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
+        .init();
+
+    let url = std::env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&url)
+        .await
+        .context("could not connect to PostgreSQL")?;
+    migrate::run(&pool).await?;
+
+    let app = App {
+        pool,
+        jobs: Default::default(),
+        logins: Default::default(),
+    };
+    jobs::mark_interrupted(&app).await?;
+
+    let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
+    let listener = tokio::net::TcpListener::bind(format!("{host}:{port}")).await?;
+    tracing::info!("listening on http://{}", listener.local_addr()?);
+    axum::serve(
+        listener,
+        router(app).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
+    Ok(())
+}
+
+fn router(app: App) -> Router {
+    Router::new()
+        .route("/", get(|| async { Redirect::to("/servers") }))
+        .route("/health", get(|| async { "ok" }))
+        .route(
+            "/style.css",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/css")],
+                    include_str!("../assets/style.css"),
+                )
+            }),
+        )
+        .route(
+            "/app.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../assets/app.js"),
+                )
+            }),
+        )
+        .route("/setup", get(auth::setup_form).post(auth::setup))
+        .route("/login", get(auth::login_form).post(auth::login))
+        .route("/logout", post(auth::logout))
+        .route("/organizations", get(orgs::list).post(orgs::create))
+        .route("/organizations/switch", post(orgs::switch))
+        .route("/organizations/{id}/rename", post(orgs::rename))
+        .route("/organizations/{id}/delete", post(orgs::delete))
+        .route("/ssh-keys", get(keys::list).post(keys::create))
+        .route("/ssh-keys/{id}/delete", post(keys::delete))
+        .route("/servers", get(servers::list).post(servers::create))
+        .route("/servers/{id}", get(servers::overview))
+        .route(
+            "/servers/{id}/settings",
+            get(servers::settings).post(servers::update),
+        )
+        .route(
+            "/servers/{id}/reset-host-key",
+            post(servers::reset_host_key),
+        )
+        .route("/servers/{id}/delete", post(servers::delete))
+        .route("/servers/{id}/reboot", post(servers::reboot))
+        .route("/servers/{id}/prepare", post(servers::prepare))
+        .route(
+            "/servers/{id}/command",
+            get(servers::command_form).post(servers::command),
+        )
+        .route(
+            "/servers/{id}/packages",
+            get(packages::show).post(packages::act),
+        )
+        .route("/servers/{id}/firewall", get(firewall::show))
+        .route("/servers/{id}/firewall/install", post(firewall::install))
+        .route("/servers/{id}/firewall/enable", post(firewall::enable))
+        .route("/servers/{id}/firewall/disable", post(firewall::disable))
+        .route("/servers/{id}/firewall/add", post(firewall::add))
+        .route("/servers/{id}/firewall/delete", post(firewall::delete))
+        .route(
+            "/servers/{id}/services",
+            get(services::show).post(services::act),
+        )
+        .route("/servers/{id}/docker", get(docker::show))
+        .route("/servers/{id}/docker/container", post(docker::container))
+        .route("/servers/{id}/docker/logs", get(docker::logs))
+        .route("/servers/{id}/docker/pull", post(docker::pull))
+        .route("/servers/{id}/docker/build", post(docker::build))
+        .route(
+            "/servers/{id}/docker/remove-image",
+            post(docker::remove_image),
+        )
+        .route(
+            "/servers/{id}/docker/remove-volume",
+            post(docker::remove_volume),
+        )
+        .route("/servers/{id}/docker/prune", post(docker::prune))
+        .route("/projects", get(projects::list).post(projects::create))
+        .route("/projects/{id}/delete", post(projects::delete))
+        .route("/databases", get(databases::list).post(databases::create))
+        .route("/databases/{kind}/{id}", get(databases::show))
+        .route("/databases/{kind}/{id}/deploy", post(databases::deploy))
+        .route("/databases/{kind}/{id}/stop", post(databases::stop))
+        .route("/databases/{kind}/{id}/port", post(databases::set_port))
+        .route("/databases/{kind}/{id}/logs", get(databases::logs))
+        .route("/databases/{kind}/{id}/delete", post(databases::delete))
+        .route("/jobs", get(jobs::list))
+        .route("/jobs/{id}", get(jobs::show))
+        .route("/jobs/{id}/log", get(jobs::log))
+        .layer(middleware::from_fn(auth::guard))
+        .with_state(app)
+}

@@ -1,0 +1,237 @@
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use axum::Json;
+use axum::extract::{Path, Query, State};
+use maud::{Html, html};
+use serde::Deserialize;
+use sqlx::Row;
+
+use crate::auth::Admin;
+use crate::error::{AppError, AppResult};
+use crate::exec::Target;
+use crate::util::random;
+use crate::{App, ui};
+
+const MAX_OUTPUT: usize = 2 * 1024 * 1024;
+
+pub struct Job {
+    organization_id: String,
+    title: String,
+    state: Mutex<JobState>,
+}
+
+struct JobState {
+    output: String,
+    status: &'static str,
+}
+
+pub type Jobs = Arc<Mutex<HashMap<String, Arc<Job>>>>;
+
+impl Job {
+    pub fn write(&self, text: &str) {
+        let mut state = self.state.lock().unwrap();
+        if state.output.len() >= MAX_OUTPUT {
+            return;
+        }
+        state.output.push_str(text);
+        if state.output.len() >= MAX_OUTPUT {
+            state.output.push_str("\n[output truncated]\n");
+        }
+    }
+
+    pub fn line(&self, text: &str) {
+        self.write(&format!("{text}\n"));
+    }
+}
+
+/// Starts background work and returns the page that follows its log.
+pub async fn spawn<F, Fut>(app: &App, admin: &Admin, title: String, work: F) -> AppResult<String>
+where
+    F: FnOnce(Arc<Job>) -> Fut,
+    Fut: Future<Output = AppResult<()>> + Send + 'static,
+{
+    let id = random(21);
+    sqlx::query(
+        "insert into dokploy_rs.job (id, organization_id, user_email, title, status)
+         values ($1, $2, $3, $4, 'running')",
+    )
+    .bind(&id)
+    .bind(&admin.org_id)
+    .bind(&admin.email)
+    .bind(&title)
+    .execute(&app.pool)
+    .await?;
+    let job = Arc::new(Job {
+        organization_id: admin.org_id.clone(),
+        title,
+        state: Mutex::new(JobState {
+            output: String::new(),
+            status: "running",
+        }),
+    });
+    app.jobs.lock().unwrap().insert(id.clone(), job.clone());
+
+    let (app, job_id, work) = (app.clone(), id.clone(), work(job.clone()));
+    tokio::spawn(async move {
+        // A nested task, so a panic marks the job as failed instead of leaving it running.
+        let result = tokio::spawn(work).await;
+        let status = match result {
+            Ok(Ok(())) => "done",
+            Ok(Err(e)) => {
+                job.line(&format!("\nFailed: {}", describe(e)));
+                "error"
+            }
+            Err(e) => {
+                tracing::error!("job {job_id} panicked: {e}");
+                job.line("\nFailed: internal error");
+                "error"
+            }
+        };
+        let output = job.state.lock().unwrap().output.replace('\0', "");
+        let saved = sqlx::query(
+            "update dokploy_rs.job set status = $2, output = $3, finished_at = now() where id = $1",
+        )
+        .bind(&job_id)
+        .bind(status)
+        .bind(output)
+        .execute(&app.pool)
+        .await;
+        job.state.lock().unwrap().status = status;
+        match saved {
+            Ok(_) => {
+                app.jobs.lock().unwrap().remove(&job_id);
+            }
+            Err(e) => tracing::error!("could not save job {job_id}: {e}"),
+        }
+    });
+    Ok(format!("/jobs/{id}"))
+}
+
+fn describe(e: AppError) -> String {
+    match e {
+        AppError::BadRequest(m) | AppError::Remote(m) => m,
+        AppError::Forbidden(m) => m.into(),
+        AppError::NotFound => "not found".into(),
+        AppError::LoginRequired => "login required".into(),
+        AppError::Internal(e) => {
+            tracing::error!("{e:#}");
+            "internal error, see the server log".into()
+        }
+    }
+}
+
+pub async fn root_script(
+    app: &App,
+    admin: &Admin,
+    target: Target,
+    title: String,
+    script: String,
+    stdin: Option<Vec<u8>>,
+) -> AppResult<String> {
+    spawn(app, admin, title, |job| async move {
+        target.root_job(&script, stdin.as_deref(), &job).await
+    })
+    .await
+}
+
+pub async fn mark_interrupted(app: &App) -> anyhow::Result<()> {
+    sqlx::query(
+        "update dokploy_rs.job set status = 'interrupted', finished_at = now() where status = 'running'",
+    )
+    .execute(&app.pool)
+    .await?;
+    Ok(())
+}
+
+struct Snapshot {
+    title: String,
+    status: String,
+    output: String,
+}
+
+async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Snapshot> {
+    let live = app.jobs.lock().unwrap().get(id).cloned();
+    if let Some(job) = live.filter(|j| j.organization_id == admin.org_id) {
+        let state = job.state.lock().unwrap();
+        return Ok(Snapshot {
+            title: job.title.clone(),
+            status: state.status.into(),
+            output: state.output.clone(),
+        });
+    }
+    let row = sqlx::query(
+        "select title, status, output from dokploy_rs.job where id = $1 and organization_id = $2",
+    )
+    .bind(id)
+    .bind(&admin.org_id)
+    .fetch_one(&app.pool)
+    .await?;
+    Ok(Snapshot {
+        title: row.get(0),
+        status: row.get(1),
+        output: row.get(2),
+    })
+}
+
+#[derive(Deserialize)]
+pub struct LogQuery {
+    from: usize,
+}
+
+pub async fn log(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Query(q): Query<LogQuery>,
+) -> AppResult<Json<serde_json::Value>> {
+    let snapshot = load(&app, &admin, &id).await?;
+    let text = snapshot.output.get(q.from..).unwrap_or("");
+    Ok(Json(serde_json::json!({
+        "text": text,
+        "next": snapshot.output.len(),
+        "status": snapshot.status,
+    })))
+}
+
+pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let job = load(&app, &admin, &id).await?;
+    Ok(ui::page(
+        &admin,
+        &job.title,
+        html! {
+            p { a href="/jobs" { "All activity" } }
+            p { "Status: " span #job-status { (ui::badge(&job.status)) } }
+            pre.log #job-log data-job=(id) data-next=(job.output.len()) data-status=(job.status) { (job.output) }
+        },
+    ))
+}
+
+pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+    let rows = sqlx::query(
+        "select id, title, status, user_email, to_char(created_at at time zone 'utc', 'YYYY-MM-DD HH24:MI')
+         from dokploy_rs.job where organization_id = $1 order by created_at desc limit 200",
+    )
+    .bind(&admin.org_id)
+    .fetch_all(&app.pool)
+    .await?;
+    Ok(ui::page(
+        &admin,
+        "Activity",
+        html! {
+            @if rows.is_empty() { p.muted { "Nothing has run yet." } }
+            @else {
+                (ui::table(&["Action", "Status", "By", "Started (UTC)"], html! {
+                    @for r in &rows {
+                        tr {
+                            td { a href=(format!("/jobs/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
+                            td { (ui::badge(r.get(2))) }
+                            td { (r.get::<String, _>(3)) }
+                            td { (r.get::<String, _>(4)) }
+                        }
+                    }
+                }))
+            }
+        },
+    ))
+}
