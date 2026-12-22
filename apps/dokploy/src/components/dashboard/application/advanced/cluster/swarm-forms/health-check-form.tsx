@@ -28,6 +28,7 @@ export const healthCheckFormSchema = z.object({
 	Interval: optionalNumber,
 	Timeout: optionalNumber,
 	StartPeriod: optionalNumber,
+	StartInterval: optionalNumber,
 	Retries: optionalNumber,
 });
 
@@ -35,6 +36,7 @@ const durationFields = [
 	{ name: "Interval", label: "Interval", placeholder: "30" },
 	{ name: "Timeout", label: "Timeout", placeholder: "10" },
 	{ name: "StartPeriod", label: "Start period", placeholder: "15" },
+	{ name: "StartInterval", label: "Start interval", placeholder: "5" },
 ] as const;
 
 interface HealthCheckFormProps {
@@ -89,6 +91,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 			Interval: undefined,
 			Timeout: undefined,
 			StartPeriod: undefined,
+			StartInterval: undefined,
 			Retries: undefined,
 		},
 	});
@@ -104,6 +107,8 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 				Timeout: typeof hc.Timeout === "number" ? hc.Timeout / 1e9 : "",
 				StartPeriod:
 					typeof hc.StartPeriod === "number" ? hc.StartPeriod / 1e9 : "",
+				StartInterval:
+					typeof hc.StartInterval === "number" ? hc.StartInterval / 1e9 : "",
 				Retries: hc.Retries,
 			});
 		}
@@ -126,6 +131,10 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 					formData.StartPeriod === undefined
 						? undefined
 						: Math.round(formData.StartPeriod * 1e9),
+				StartInterval:
+					formData.StartInterval === undefined
+						? undefined
+						: Math.round(formData.StartInterval * 1e9),
 			});
 
 			await mutateAsync({
@@ -270,6 +279,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 								Interval: undefined,
 								Timeout: undefined,
 								StartPeriod: undefined,
+								StartInterval: undefined,
 								Retries: undefined,
 							});
 						}}
