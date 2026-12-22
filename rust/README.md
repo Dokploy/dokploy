@@ -76,7 +76,8 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Projects and their environments: create, delete, variables | Done; renaming and copying are not started |
 | Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
 | Applications: Nixpacks builds | Written; the build itself has not been run to the end yet |
-| Applications: GitHub, GitLab, Gitea and Bitbucket accounts, uploaded files | Not started |
+| Git accounts at GitHub, GitLab, Gitea and Bitbucket: choosing private repositories, deploying on a push or tag through the GitHub app | Done; tried with local stand-ins for the four services, not with the real ones. Giving one account to single members is part of the enterprise edition |
+| Applications from uploaded zip files | Not started |
 | Applications: Railpack, Heroku and Paketo builds, separate registries and build servers, patches, preview deployments | Not started |
 | Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |

@@ -17,6 +17,7 @@ mod error;
 mod exec;
 mod files;
 mod firewall;
+mod git;
 mod jobs;
 mod keys;
 mod members;
@@ -274,6 +275,26 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/mounts", post(apps::add_mount))
         .route("/applications/{id}/mounts/delete", post(apps::delete_mount))
         .route("/applications/{id}/deploy", post(apps::deploy))
+        .route("/git-accounts", get(git::list))
+        .route("/git-accounts/new/{kind}", get(git::new).post(git::create))
+        .route("/git-accounts/{id}", get(git::edit).post(git::save))
+        .route("/git-accounts/{id}/connect", get(git::connect))
+        .route("/git-accounts/{id}/find", post(git::find_installation))
+        .route("/git-accounts/{id}/repositories", get(git::repositories))
+        .route("/git-accounts/{id}/share", post(git::share))
+        .route("/git-accounts/{id}/delete", post(git::delete))
+        .route("/api/providers/github/setup", get(git::github_setup))
+        .route("/api/providers/{kind}/callback", get(git::oauth_callback))
+        .route(
+            "/applications/{id}/repository",
+            get(git::application_page).post(git::choose_application),
+        )
+        .route("/applications/{id}/source", post(git::switch_application))
+        .route(
+            "/compose/{id}/repository",
+            get(git::compose_page).post(git::choose_compose),
+        )
+        .route("/compose/{id}/source", post(git::switch_compose))
         .route("/applications/{id}/auto", post(webhook::save_application))
         .route(
             "/applications/{id}/auto/new-address",
@@ -283,6 +304,10 @@ fn router(app: App) -> Router {
         .route(
             "/compose/{id}/auto/new-address",
             post(webhook::renew_compose),
+        )
+        .route(
+            "/api/deploy/github",
+            post(webhook::github_app).layer(DefaultBodyLimit::max(webhook::BODY_LIMIT)),
         )
         .route(
             "/api/deploy/{token}",

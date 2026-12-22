@@ -31,6 +31,7 @@ qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.10"
 regex = "1.13.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
+ring = "0.17"
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }

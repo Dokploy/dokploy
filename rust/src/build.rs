@@ -85,9 +85,25 @@ fn join(parts: &[&str]) -> String {
         .join("/")
 }
 
+pub enum Access {
+    Open,
+    Key(String),
+    /// An HTTP header, sent only to the server of the repository.
+    Header(String),
+}
+
+pub struct Source {
+    pub url: String,
+    pub branch: String,
+    /// Where an application lies in the repository.
+    pub folder: String,
+    pub submodules: bool,
+    pub access: Access,
+}
+
 /// Shell lines that fetch a service's Git source into its `code` folder.
-pub fn clone_script(app: &Service, git_key: Option<&str>) -> AppResult<String> {
-    let (url, branch) = (app.text("customGitUrl"), app.text("customGitBranch"));
+pub fn clone_script(app: &Service, source: &Source) -> AppResult<String> {
+    let (url, branch) = (source.url.as_str(), source.branch.as_str());
     if !is_git_url(url) || !is_git_ref(branch) {
         return bad("Set a valid repository address and branch first.");
     }
@@ -97,8 +113,9 @@ export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=http:https:ssh
 work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
 ",
         );
-    match git_key {
-        Some(key) => {
+    let mut config = "";
+    match &source.access {
+        Access::Key(key) => {
             script += &format!(
                     "mkdir -p /etc/dokploy/ssh
 (umask 077; printf '%s\\n' {} > \"$work/key\")
@@ -107,12 +124,23 @@ export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes
                     quote(key.trim_end())
                 );
         }
-        None if !is_http_url(url) => {
+        Access::Header(header) => {
+            let origin = reqwest::Url::parse(url)
+                .map(|u| u.origin().ascii_serialization())
+                .unwrap_or_default();
+            // A file keeps the token out of the list of processes and out of the cloned repository.
+            script += &format!(
+                "(umask 077; printf %s {} > \"$work/config\")\n",
+                quote(&format!("[http \"{origin}/\"]\n\textraHeader = {header}\n"))
+            );
+            config = "-c include.path=\"$work/config\" ";
+        }
+        Access::Open if !is_http_url(url) => {
             return bad("This repository address uses SSH. Choose an SSH key for it.");
         }
-        None => {}
+        Access::Open => {}
     }
-    let submodules = if app.flag("enableSubmodules") {
+    let submodules = if source.submodules {
         "--recurse-submodules --shallow-submodules "
     } else {
         ""
@@ -121,7 +149,7 @@ export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes
     script += &format!(
         "rm -rf {dir}; mkdir -p \"$(dirname {dir})\"
 echo 'Cloning the repository.'
-git clone --depth 1 --branch {} {submodules}-- {} {dir}
+git {config}clone --depth 1 --branch {} {submodules}-- {} {dir}
 git -C {dir} log -1 --format='Commit %h: %s'
 ",
         quote(branch),
@@ -134,7 +162,7 @@ git -C {dir} log -1 --format='Commit %h: %s'
 pub struct Build<'a> {
     pub app: &'a Service,
     pub image: &'a str,
-    pub git_key: Option<&'a str>,
+    pub source: &'a Source,
     pub build_args: String,
     pub build_secrets: String,
 }
@@ -146,10 +174,7 @@ impl Build<'_> {
 
     pub fn script(&self) -> AppResult<String> {
         let app = self.app;
-        if app.text("sourceType") != "git" {
-            return bad("This source type is not supported by this version yet.");
-        }
-        let folder = app.text("customGitBuildPath");
+        let folder = self.source.folder.as_str();
         let publish = app.text("publishDirectory");
         for path in [
             folder,
@@ -161,7 +186,7 @@ impl Build<'_> {
                 return bad("A path in the build settings is not valid.");
             }
         }
-        let clone = clone_script(app, self.git_key)?;
+        let clone = clone_script(app, self.source)?;
         let build = match app.text("buildType") {
             "dockerfile" => {
                 let name = Some(app.text("dockerfile"))
@@ -351,10 +376,17 @@ mod tests {
     }
 
     fn script(app: &Service, key: Option<&str>) -> AppResult<String> {
+        let source = Source {
+            url: app.text("customGitUrl").into(),
+            branch: app.text("customGitBranch").into(),
+            folder: app.text("customGitBuildPath").into(),
+            submodules: true,
+            access: key.map_or(Access::Open, |k| Access::Key(k.into())),
+        };
         Build {
             app,
             image: "web-abc:d1",
-            git_key: key,
+            source: &source,
             build_args: "V=1".into(),
             build_secrets: "T=hidden".into(),
         }
@@ -404,6 +436,22 @@ mod tests {
     }
 
     #[test]
+    fn tokens_stay_out_of_the_command() {
+        let source = Source {
+            url: "https://git.acme.com:8443/a/b.git".into(),
+            branch: "main".into(),
+            folder: String::new(),
+            submodules: false,
+            access: Access::Header("Authorization: Basic c2VjcmV0".into()),
+        };
+        let text = clone_script(&app(json!({})), &source).unwrap();
+        assert!(text.contains("[http \"https://git.acme.com:8443/\"]"));
+        for line in text.lines().filter(|l| l.contains("clone")) {
+            assert!(!line.contains("c2VjcmV0"), "{line}");
+        }
+    }
+
+    #[test]
     fn paths_follow_the_typescript_layout() {
         let text = script(&app(json!({"customGitBuildPath": "/api/"})), None).unwrap();
         assert!(text.contains("-f '/etc/dokploy/applications/web-abc/code/api/Dockerfile'"));
@@ -417,7 +465,6 @@ mod tests {
             json!({"customGitBranch": "--x"}),
             json!({"customGitUrl": "git@github.com:a/b"}),
             json!({"buildType": "railpack"}),
-            json!({"sourceType": "github"}),
         ] {
             assert!(script(&app(case.clone()), None).is_err(), "{case}");
         }

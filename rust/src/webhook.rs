@@ -16,6 +16,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, Row};
 
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
+
 use crate::access::Actor;
 use crate::apps::{check, code};
 use crate::error::{AppResult, bad};
@@ -204,11 +207,7 @@ fn judge(s: &Service, headers: &HeaderMap, body: &Value) -> Verdict {
             };
         }
         "raw" => return Verdict::Deploy(None),
-        "github" => "branch",
-        "gitlab" => "gitlabBranch",
-        "bitbucket" => "bitbucketBranch",
-        "gitea" => "giteaBranch",
-        _ => "customGitBranch",
+        source => crate::git::kind(source).map_or("customGitBranch", |k| k.branch),
     };
     let bitbucket = text("x-event-key");
     let is_push = match (
@@ -323,13 +322,7 @@ async fn receive(
             "The body is not valid JSON.",
         ));
     };
-    let actor = Actor {
-        user: crate::auth::User {
-            email: "Webhook".into(),
-            ..runs::timetable(row.get(2)).user
-        },
-        limits: None,
-    };
+    let actor = system(row.get(2));
     let service = swarm::load(&app, &actor, table, &id).await?;
     let title = match judge(&service, &headers, &body) {
         Verdict::Skip(reason) => {
@@ -346,6 +339,139 @@ async fn receive(
             ),
         },
     )
+}
+
+/// GitHub signs what it sends with the secret of the app.
+fn signed(secret: &str, headers: &HeaderMap, body: &[u8]) -> bool {
+    let signature = headers
+        .get("x-hub-signature-256")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("sha256="))
+        .and_then(|v| hex::decode(v).ok());
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes keys of any length");
+    mac.update(body);
+    !secret.is_empty() && signature.is_some_and(|s| mac.verify_slice(&s).is_ok())
+}
+
+const SKIP_WORDS: [&str; 5] = [
+    "[skip ci]",
+    "[ci skip]",
+    "[no ci]",
+    "[skip actions]",
+    "[actions skip]",
+];
+
+/// Everything that happens to repositories of a connected GitHub app arrives here.
+pub async fn github_app(State(app): State<App>, headers: HeaderMap, body: Bytes) -> Response {
+    // GitHub stops listening after ten seconds, which must not stop the work.
+    let work = tokio::spawn(async move { github_event(app, headers, body).await });
+    respond(
+        work.await
+            .unwrap_or_else(|e| Err(anyhow::anyhow!(e).into())),
+    )
+}
+
+async fn github_event(app: App, headers: HeaderMap, body: Bytes) -> AppResult<Response> {
+    let refuse = |status, text| Ok(answer(status, text));
+    let Some(event) = parse(&headers, &body).filter(Value::is_object) else {
+        return refuse(StatusCode::BAD_REQUEST, "The body is not valid JSON.");
+    };
+    let installation = &event["installation"]["id"];
+    let apps = sqlx::query(
+        r#"select a."githubId", coalesce(a."githubWebhookSecret", ''), g."organizationId"
+           from github a join git_provider g on g."gitProviderId" = a."gitProviderId"
+           where a."githubInstallationId" = $1"#,
+    )
+    .bind(installation.to_string())
+    .fetch_all(&app.pool)
+    .await?;
+    // The test message at creation comes before the installation, so it has nothing to check.
+    let ping = headers.get("x-github-event").is_some_and(|e| e == "ping");
+    if ping {
+        return refuse(StatusCode::OK, "The webhook works.");
+    }
+    let Some(account) = apps.iter().find(|a| signed(a.get(1), &headers, &body)) else {
+        return refuse(
+            StatusCode::UNAUTHORIZED,
+            "The signature does not belong to a connected GitHub app.",
+        );
+    };
+    if headers.get("x-github-event").is_none_or(|e| e != "push") {
+        return refuse(StatusCode::OK, "Nothing to do for this event.");
+    }
+    let message = event["head_commit"]["message"].as_str().unwrap_or("");
+    if SKIP_WORDS.iter().any(|w| message.contains(w)) {
+        return refuse(
+            StatusCode::OK,
+            "Skipped, because the commit message asks for it.",
+        );
+    }
+    let repository = &event["repository"];
+    let owner = repository["owner"]["login"]
+        .as_str()
+        .or(repository["owner"]["name"].as_str());
+    let tag = event["ref"]
+        .as_str()
+        .and_then(|r| r.strip_prefix("refs/tags/"));
+    let deleted = event["deleted"] == true;
+    let title = match tag {
+        Some(tag) => format!("Tag {tag}"),
+        None => message.lines().next().unwrap_or("").to_string(),
+    };
+    let title = Some(title.as_str()).filter(|t| !t.is_empty());
+    let (mut started, mut problems) = (0, Vec::new());
+    for table in ["application", "compose"] {
+        let ids: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+            r#"select "{table}Id" from "{table}" where "sourceType" = 'github' and "autoDeploy" and "githubId" = $1
+                 and owner = $2 and repository = $3 and coalesce("triggerType"::text, 'push') = $4"#
+        )))
+        .bind(account.get::<String, _>(0))
+        .bind(owner)
+        .bind(repository["name"].as_str())
+        .bind(if tag.is_some() { "tag" } else { "push" })
+        .fetch_all(&app.pool)
+        .await?;
+        for id in ids {
+            let actor = system(account.get(2));
+            let one = async {
+                let service = swarm::load(&app, &actor, table, &id).await?;
+                let wanted = match tag {
+                    Some(_) => !deleted,
+                    None => matches!(judge(&service, &headers, &event), Verdict::Deploy(_)),
+                };
+                if wanted {
+                    deploy(&app, actor.clone(), table, &id, title).await?;
+                }
+                AppResult::Ok(wanted)
+            };
+            match one.await {
+                Ok(wanted) => started += usize::from(wanted),
+                Err(e) => problems.push(jobs::describe(e)),
+            }
+        }
+    }
+    if !problems.is_empty() {
+        tracing::warn!(
+            "a push did not start every deployment: {}",
+            problems.join(" ")
+        );
+        return Ok(answer(StatusCode::BAD_GATEWAY, &problems.join(" ")));
+    }
+    Ok(answer(
+        StatusCode::OK,
+        &format!("Services that deploy because of this: {started}."),
+    ))
+}
+
+fn system(organization: String) -> Actor {
+    Actor {
+        user: crate::auth::User {
+            email: "Webhook".into(),
+            ..runs::timetable(organization).user
+        },
+        limits: None,
+    }
 }
 
 fn respond(result: AppResult<Response>) -> Response {
@@ -374,7 +500,7 @@ pub async fn compose_service(
 }
 
 /// The address people used to open this page, so the webhook address works from the same places.
-fn origin(headers: &HeaderMap) -> String {
+pub fn origin(headers: &HeaderMap) -> String {
     let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
     let https = text("x-forwarded-proto") == Some("https");
     format!(
@@ -397,7 +523,7 @@ pub fn section(s: &Service, table: &str, headers: &HeaderMap) -> Html {
     html! {
         h2 { "Automatic deployment" }
         form method="post" action=(base) {
-            (check("on", s.flag("autoDeploy"), "Deploy when the address below is called"))
+            (check("on", s.flag("autoDeploy"), "Deploy by itself"))
             @if !matches!(source, "docker" | "raw") {
                 (code("watch", &watched.join("\n"), "Only when these files change, one pattern per line, such as src/** (empty for all files)"))
             }
@@ -407,6 +533,7 @@ pub fn section(s: &Service, table: &str, headers: &HeaderMap) -> Html {
             p { @match source {
                 "docker" => "Add this address as a webhook in the registry, or call it with a POST request after a build:",
                 "raw" => "Call this address with a POST request:",
+                "github" => "The connected GitHub app already reports every push. This address is only for calls from elsewhere, such as a build:",
                 _ => "Add this address as a push webhook in the repository's settings:",
             } }
             p { code { (origin(headers)) "/api/deploy/" (path) (token) } }

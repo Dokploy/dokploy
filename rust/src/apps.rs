@@ -18,7 +18,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
-use crate::{App, crypto, databases, jobs, servers, ui, webhook};
+use crate::{App, crypto, databases, git, jobs, servers, ui, webhook};
 
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
@@ -230,8 +230,10 @@ pub async fn show(
                     (check("submodules", s.flag("enableSubmodules"), "Include submodules"))
                     button { "Save source" }
                 },
+                other if git::kind(other).is_some() => (git::summary(&s, &base)),
                 other => p.error { "This application uses " (other) " as its source, which this version cannot deploy yet." }
             }
+            (git::switch_form(&s, &base))
 
             @if source != "docker" {
                 h2 { "Build" }
@@ -870,15 +872,12 @@ pub async fn start_deploy(
             service: s,
         }
     } else {
-        let key = match s.text("customGitSSHKeyId") {
-            "" => None,
-            key => Some(git_key(&app.pool, actor, key).await?),
-        };
+        let source = git::source(app, actor, &s).await?;
         let image = image_tag(s.app_name()?, &deployment);
         let script = Build {
             app: &s,
             image: &image,
-            git_key: key.as_deref(),
+            source: &source,
             build_args: swarm::decrypt(s.row["buildArgs"].as_str())?,
             build_secrets: swarm::decrypt(s.row["buildSecrets"].as_str())?,
         }

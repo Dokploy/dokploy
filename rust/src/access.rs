@@ -27,12 +27,13 @@ pub struct Limits {
     pub delete_services: bool,
     pub docker: bool,
     pub ssh_keys: bool,
+    pub git: bool,
     /// The role comes from the enterprise edition, whose rules are not known here.
     unknown_role: bool,
 }
 
 /// The rights an admin can give to a member: form name, database column and text.
-pub const RIGHTS: [(&str, &str, &str); 8] = [
+pub const RIGHTS: [(&str, &str, &str); 9] = [
     ("create_projects", "canCreateProjects", "Create projects"),
     ("delete_projects", "canDeleteProjects", "Delete projects"),
     (
@@ -61,6 +62,7 @@ pub const RIGHTS: [(&str, &str, &str); 8] = [
         "Use Docker on every server of this organization",
     ),
     ("ssh_keys", "canAccessToSSHKeys", "Manage SSH keys"),
+    ("git", "canAccessToGitProviders", "Connect Git accounts"),
 ];
 
 /// Shown in place of a form that a member may not use.
@@ -77,6 +79,7 @@ impl Limits {
             "delete_services" => self.delete_services,
             "docker" => self.docker,
             "ssh_keys" => self.ssh_keys,
+            "git" => self.git,
             _ => false,
         }
     }
@@ -126,6 +129,7 @@ pub async fn limits(
         delete_services: right("delete_services"),
         docker: right("docker"),
         ssh_keys: right("ssh_keys"),
+        git: right("git"),
         unknown_role: false,
     }))
 }
@@ -243,6 +247,8 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         // These load the service they belong to, and `swarm::load` checks the access to it.
         "backups" | "volume-backups" | "schedules" => true,
         "ssh-keys" => l.ssh_keys,
+        "git-accounts" => l.git,
+        "api" => l.git && rest.starts_with("providers/"),
         "servers" => {
             let docker = rest == "{id}/docker" || rest.starts_with("{id}/docker/");
             let terminal = matches!(rest, "{id}/terminal" | "{id}/terminal/connect");

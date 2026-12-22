@@ -11,7 +11,7 @@ use sqlx::{PgPool, Row};
 
 use crate::access::{ASK, Actor, Created};
 use crate::apps::{check, code, describe_commit, git_key, optional};
-use crate::build::{self, clone_script, write_file};
+use crate::build::{self, Source, clone_script, write_file};
 use crate::domains::{DomainInput, Parsed, fields};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
@@ -20,7 +20,7 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
-use crate::{App, crypto, databases, jobs, servers, traefik, ui, webhook};
+use crate::{App, crypto, databases, git, jobs, servers, traefik, ui, webhook};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 
@@ -257,8 +257,10 @@ pub async fn show(
                     (check("submodules", s.flag("enableSubmodules"), "Include submodules"))
                     button { "Save source" }
                 },
+                other if git::kind(other).is_some() => (git::summary(&s, &base)),
                 other => p.error { "This service uses " (other) " as its source, which this version cannot deploy yet." }
             }
+            (git::switch_form(&s, &base))
 
             (webhook::section(&s, "compose", &headers))
 
@@ -842,21 +844,20 @@ fn compose_command(s: &Service) -> AppResult<String> {
 const FIND_OVERRIDE: &str =
     "override=; [ ! -f ../dokploy.override.yml ] || override='-f ../dokploy.override.yml'\n";
 
-fn deploy_script(s: &Service, domains: &[Value], git_key: Option<&str>) -> AppResult<String> {
+fn deploy_script(s: &Service, domains: &[Value], source: Option<&Source>) -> AppResult<String> {
     let (dir, file) = (s.dir()?, file(s)?);
     let code = format!("{dir}/code");
     let q = quote(&code);
     let mut script = String::from("set -e\n");
-    match s.text("sourceType") {
-        "raw" => {
+    match source {
+        None => {
             if s.text("composeFile").trim().is_empty() {
                 return bad("Write the Compose file first.");
             }
             script += &format!("rm -rf {q}; mkdir -p {q}\n");
             script += &write_file(&code, &file, s.text("composeFile"));
         }
-        "git" => script += &clone_script(s, git_key)?,
-        _ => return bad("This source type is not supported by this version yet."),
+        Some(source) => script += &clone_script(s, source)?,
     }
     script += &s.write_files()?;
     script += &format!(
@@ -956,11 +957,11 @@ pub async fn start_deploy(
     check_supported(app, &s).await?;
     let title = title.unwrap_or("Manual deployment").to_string();
     let domains = domains(&app.pool, id).await?;
-    let key = match s.text("customGitSSHKeyId") {
-        "" => None,
-        key => Some(git_key(&app.pool, actor, key).await?),
+    let source = match s.text("sourceType") {
+        "raw" => None,
+        _ => Some(git::source(app, actor, &s).await?),
     };
-    let script = deploy_script(&s, &domains, key.as_deref())?;
+    let script = deploy_script(&s, &domains, source.as_ref())?;
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();
@@ -982,7 +983,7 @@ pub async fn start_deploy(
         .await?;
         set_status(&pool, &s.id, "running").await?;
         let result = target.root_secret_job(&script, &job).await;
-        if s.text("sourceType") == "git" {
+        if s.text("sourceType") != "raw" {
             describe_commit(&pool, &target, &s, &deployment).await?;
         }
         let status = if result.is_ok() { "done" } else { "error" };
