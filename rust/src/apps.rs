@@ -1,0 +1,1030 @@
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::response::Redirect;
+use maud::{Html, html};
+use serde::Deserialize;
+use serde_json::json;
+use sqlx::{PgPool, Row};
+
+use crate::auth::Admin;
+use crate::build::{self, Build};
+use crate::error::{AppError, AppResult, bad};
+use crate::exec::Target;
+use crate::jobs::Job;
+use crate::orgs::clean_name;
+use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
+use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
+use crate::{App, crypto, databases, jobs, servers, ui};
+
+const KEPT_IMAGES: i64 = 5;
+const MB: i64 = 1024 * 1024;
+
+pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+    let rows = sqlx::query(
+        r#"select a."applicationId", a.name, a."applicationStatus"::text, coalesce(s.name, 'This server'), p.name || ' / ' || e.name
+           from application a join environment e on e."environmentId" = a."environmentId"
+           join project p on p."projectId" = e."projectId"
+           left join server s on s."serverId" = a."serverId"
+           where p."organizationId" = $1 order by a."createdAt" desc"#,
+    )
+    .bind(&admin.org_id)
+    .fetch_all(&app.pool)
+    .await?;
+    let environments = databases::environments(&app, &admin).await?;
+    let servers = servers::options(&app, &admin).await?;
+    Ok(ui::page(
+        &admin,
+        "Applications",
+        html! {
+            @if rows.is_empty() { p.muted { "No applications yet." } } @else {
+                (ui::table(&["Name", "Status", "Server", "Project"], html! {
+                    @for r in &rows {
+                        tr {
+                            td { a href=(format!("/applications/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
+                            td { (ui::badge(r.get(2))) }
+                            td { (r.get::<String, _>(3)) }
+                            td { (r.get::<String, _>(4)) }
+                        }
+                    }
+                }))
+            }
+            h2 { "New application" }
+            @if environments.is_empty() {
+                p { a href="/projects" { "Create a project" } " first." }
+            } @else if servers.is_empty() {
+                p { a href="/servers" { "Add a server" } " first." }
+            } @else {
+                form method="post" action="/applications" {
+                    label { "Name" input name="name" required maxlength="100"; }
+                    label { "Server" select name="server" { @for (id, name) in &servers { option value=(id) { (name) } } } }
+                    label { "Project" select name="environment" { @for (id, name) in &environments { option value=(id) { (name) } } } }
+                    label { "Source" select name="source" {
+                        option value="git" { "Git repository" }
+                        option value="docker" { "Docker image" }
+                    } }
+                    button { "Create application" }
+                }
+            }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct CreateInput {
+    name: String,
+    server: String,
+    environment: String,
+    source: String,
+}
+
+pub async fn create(
+    State(app): State<App>,
+    admin: Admin,
+    Form(input): Form<CreateInput>,
+) -> AppResult<Redirect> {
+    let name = clean_name(&input.name)?;
+    if !matches!(input.source.as_str(), "git" | "docker") {
+        return bad("Choose a source.");
+    }
+    if !databases::environments(&app, &admin)
+        .await?
+        .iter()
+        .any(|(id, _)| *id == input.environment)
+    {
+        return bad("Choose one of this organization's projects.");
+    }
+    if !servers::options(&app, &admin)
+        .await?
+        .iter()
+        .any(|(id, _)| *id == input.server)
+    {
+        return bad("Choose one of this organization's servers.");
+    }
+    let id = random(21);
+    sqlx::query(
+        r#"insert into application ("applicationId", name, "appName", "createdAt", "environmentId", "serverId",
+             "sourceType", "buildType", "refreshToken", "autoDeploy", "customGitBranch")
+           values ($1, $2, $3, $4, $5, $6, $7::"sourceType", 'dockerfile', $8, true, 'main')"#,
+    )
+    .bind(&id)
+    .bind(name)
+    .bind(app_name(name))
+    .bind(now_iso())
+    .bind(&input.environment)
+    .bind((input.server != "local").then_some(&input.server))
+    .bind(&input.source)
+    .bind(random(21))
+    .execute(&app.pool)
+    .await?;
+    Ok(Redirect::to(&format!("/applications/{id}")))
+}
+
+async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Service> {
+    swarm::load(app, admin, "application", id).await
+}
+
+fn check(name: &'static str, on: bool, text: &str) -> Html {
+    html! { label.check { input type="checkbox" name=(name) value="yes" checked[on]; (text) } }
+}
+
+fn code(name: &'static str, value: &str, text: &str) -> Html {
+    // HTML drops one newline right after <textarea>, so one is added to keep the value exact.
+    html! { label { (text) textarea name=(name) spellcheck="false" autocomplete="off" { "\n" (value) } } }
+}
+
+pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &admin, &id).await?;
+    let base = format!("/applications/{id}");
+    let status = s.text("applicationStatus");
+    let source = s.text("sourceType");
+    let deployments = sqlx::query(
+        r#"select "deploymentId", title, coalesce(description, ''), coalesce(status::text, ''), "logPath", left("createdAt", 16)
+           from deployment where "applicationId" = $1 order by "createdAt" desc limit 20"#,
+    )
+    .bind(&id)
+    .fetch_all(&app.pool)
+    .await?;
+    let keys = sqlx::query(
+        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+    )
+    .bind(&admin.org_id)
+    .fetch_all(&app.pool)
+    .await?;
+    let megabytes = |column: &str| s.text(column).parse::<i64>().ok().map(|b| b / MB);
+    let cpus = |column: &str| s.text(column).parse::<f64>().ok().map(|n| n / 1e9);
+    let (build_args, build_secrets) = (
+        swarm::decrypt(s.row["buildArgs"].as_str())?,
+        swarm::decrypt(s.row["buildSecrets"].as_str())?,
+    );
+    Ok(ui::page(
+        &admin,
+        s.name(),
+        html! {
+            p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) }
+            (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
+            (ui::action(&format!("{base}/start"), "Start", None, &[]))
+            (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this application?"), &[]))
+            a href=(format!("{base}/logs")) { "Logs" }
+
+            h2 { "Deployments" }
+            @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {
+                (ui::table(&["Version", "Status", "Started (UTC)", ""], html! {
+                    @for (i, d) in deployments.iter().enumerate() {
+                        @let did: String = d.get(0);
+                        @let log: String = d.get(4);
+                        @let state: String = d.get(3);
+                        tr {
+                            td { (d.get::<String, _>(1)) br; span.muted { (d.get::<String, _>(2)) } }
+                            td { (ui::badge(&state)) }
+                            td { (d.get::<String, _>(5).replace('T', " ")) }
+                            td {
+                                @if let Some(job) = log.strip_prefix("job:") {
+                                    a href=(format!("/jobs/{job}")) { "Log" } " "
+                                    @if i > 0 && state == "done" && source != "docker" {
+                                        (ui::action(&format!("{base}/rollback"), "Go back to this version",
+                                            Some("Run this version again? The current variables and settings are kept."), &[("deployment", &did)]))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }))
+            }
+
+            h2 { "Source" }
+            @match source {
+                "docker" => form method="post" action=(format!("{base}/docker")) {
+                    label { "Docker image" input name="image" value=(s.text("dockerImage")) required autocapitalize="off"; }
+                    label { "Registry (empty for Docker Hub)" input name="registry" value=(s.text("registryUrl")) autocapitalize="off"; }
+                    label { "User name, for a private image" input name="username" value=(s.text("username")) autocomplete="off"; }
+                    label { "Password or token" input name="password" type="password" autocomplete="new-password"
+                        placeholder=[(!s.text("password").is_empty()).then_some("Saved. Leave empty to keep it.")]; }
+                    button { "Save source" }
+                },
+                "git" => form method="post" action=(format!("{base}/git")) {
+                    label { "Repository address" input name="url" value=(s.text("customGitUrl")) required autocapitalize="off" placeholder="https://github.com/owner/repo.git"; }
+                    label { "Branch" input name="branch" value=(s.text("customGitBranch")) required autocapitalize="off"; }
+                    label { "Folder in the repository" input name="folder" value=(s.text("customGitBuildPath")) placeholder="/" autocapitalize="off"; }
+                    label { "SSH key, for a private repository" select name="key" {
+                        option value="" { "None" }
+                        @for k in &keys {
+                            @let kid: String = k.get(0);
+                            option value=(kid) selected[kid == s.text("customGitSSHKeyId")] { (k.get::<String, _>(1)) }
+                        }
+                    } }
+                    (check("submodules", s.flag("enableSubmodules"), "Include submodules"))
+                    button { "Save source" }
+                },
+                other => p.error { "This application uses " (other) " as its source, which this version cannot deploy yet." }
+            }
+
+            @if source != "docker" {
+                h2 { "Build" }
+                form method="post" action=(format!("{base}/build")) {
+                    label { "Build type" select name="build_type" {
+                        @for (value, text) in [("dockerfile", "Dockerfile"), ("nixpacks", "Nixpacks (detects the language)"), ("static", "Static files")] {
+                            option value=(value) selected[value == s.text("buildType")] { (text) }
+                        }
+                    } }
+                    label { "Dockerfile path" input name="dockerfile" value=(s.text("dockerfile")) autocapitalize="off"; }
+                    label { "Docker context folder (empty for the Dockerfile's folder)" input name="context" value=(s.text("dockerContextPath")) autocapitalize="off"; }
+                    label { "Docker build stage" input name="stage" value=(s.text("dockerBuildStage")) autocapitalize="off"; }
+                    label { "Publish folder, for Nixpacks and static sites" input name="publish" value=(s.text("publishDirectory")) autocapitalize="off"; }
+                    (check("spa", s.flag("isStaticSpa"), "Single-page app: send unknown addresses to index.html"))
+                    (check("env_file", s.flag("createEnvFile"), "Write the variables to a .env file before a Dockerfile build"))
+                    (check("no_cache", s.flag("cleanCache"), "Build without cache"))
+                    (code("build_args", &build_args, "Build arguments, one NAME=value per line"))
+                    (code("build_secrets", &build_secrets, "Build secrets, one NAME=value per line"))
+                    button { "Save build settings" }
+                }
+            }
+
+            h2 { "Environment variables" }
+            form method="post" action=(format!("{base}/env")) {
+                (code("env", &s.env, "One NAME=value per line. Use ${{project.NAME}} or ${{environment.NAME}} for shared variables."))
+                button { "Save variables" }
+            }
+
+            h2 { "Resources" }
+            form method="post" action=(format!("{base}/resources")) {
+                label { "Copies to run" input name="replicas" type="number" min="1" max="100" value=(s.number("replicas").unwrap_or(1)) required; }
+                label { "Memory limit in MB (empty for none)" input name="memory" type="number" min="6" value=[megabytes("memoryLimit")]; }
+                label { "CPU limit in cores (empty for none)" input name="cpu" type="number" min="0.01" step="0.01" value=[cpus("cpuLimit")]; }
+                label { "Start command (empty for the image's own)" input name="command" value=(s.text("command")) autocapitalize="off"; }
+                button { "Save resources" }
+            }
+
+            h2 { "Published ports" }
+            p.muted { "A published port is open to the whole internet, and ufw does not filter it." }
+            @if !s.ports.is_empty() {
+                (ui::table(&["Server port", "Container port", "Protocol", ""], html! {
+                    @for p in &s.ports {
+                        tr {
+                            td { (p["publishedPort"]) }
+                            td { (p["targetPort"]) }
+                            td { (p["protocol"].as_str().unwrap_or("")) }
+                            td { (ui::action(&format!("{base}/ports/delete"), "Delete", None, &[("id", p["portId"].as_str().unwrap_or(""))])) }
+                        }
+                    }
+                }))
+            }
+            form method="post" action=(format!("{base}/ports")) {
+                label { "Server port" input name="published" type="number" min="1" max="65535" required; }
+                label { "Container port" input name="target" type="number" min="1" max="65535" required; }
+                label { "Protocol" select name="protocol" { option value="tcp" { "TCP" } option value="udp" { "UDP" } } }
+                button { "Add port" }
+            }
+
+            h2 { "Storage" }
+            @if !s.mounts.is_empty() {
+                (ui::table(&["Type", "Source", "Path in the container", ""], html! {
+                    @for m in &s.mounts {
+                        tr {
+                            td { (m["type"].as_str().unwrap_or("")) }
+                            td { (["volumeName", "hostPath", "filePath"].iter().find_map(|k| m[k].as_str()).unwrap_or("")) }
+                            td { (m["mountPath"].as_str().unwrap_or("")) }
+                            td { (ui::action(&format!("{base}/mounts/delete"), "Detach", Some("Detach this storage? The data itself is kept."), &[("id", m["mountId"].as_str().unwrap_or(""))])) }
+                        }
+                    }
+                }))
+            }
+            form method="post" action=(format!("{base}/mounts")) {
+                label { "Type" select name="kind" {
+                    option value="volume" { "Docker volume" }
+                    option value="bind" { "Folder on the server" }
+                    option value="file" { "File with the content below" }
+                } }
+                label { "Volume name, server folder or file name" input name="source" required autocapitalize="off"; }
+                label { "Path in the container" input name="target" required placeholder="/data" autocapitalize="off"; }
+                (code("content", "", "File content"))
+                button { "Add storage" }
+            }
+            p.muted { "Changes to settings take effect with the next deployment." }
+
+            h2 { "Delete" }
+            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the application {}?", s.name())) {
+                (check("volumes", false, "Also delete its Docker volumes and their data for good"))
+                button.quiet.danger { "Delete application" }
+            }
+        },
+    ))
+}
+
+async fn save(
+    app: &App,
+    admin: &Admin,
+    id: &str,
+    columns: serde_json::Value,
+) -> AppResult<Redirect> {
+    load(app, admin, id).await?;
+    let object = columns.as_object().expect("callers pass an object");
+    let list: Vec<String> = object.keys().map(|c| format!("\"{c}\"")).collect();
+    let list = list.join(", ");
+    // The column names are constants from this file; the values go in as one JSON parameter.
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        r#"update application set ({list}) = (select {list} from jsonb_populate_record(null::application, $1))
+           where "applicationId" = $2"#
+    )))
+    .bind(&columns)
+    .bind(id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(id))
+}
+
+fn back(id: &str) -> Redirect {
+    Redirect::to(&format!("/applications/{id}"))
+}
+
+fn optional(text: &str) -> Option<&str> {
+    Some(text.trim()).filter(|t| !t.is_empty())
+}
+
+#[derive(Deserialize)]
+pub struct DockerInput {
+    image: String,
+    registry: String,
+    username: String,
+    password: String,
+}
+
+pub async fn save_docker(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<DockerInput>,
+) -> AppResult<Redirect> {
+    let registry = i
+        .registry
+        .trim()
+        .trim_start_matches("https://")
+        .trim_end_matches('/');
+    if !is_image_ref(i.image.trim()) || !(registry.is_empty() || is_image_ref(registry)) {
+        return bad("Enter a valid image name and registry.");
+    }
+    if i.username.contains(char::is_control) || i.username.starts_with('-') {
+        return bad("Enter a valid user name.");
+    }
+    let mut columns = json!({
+        "dockerImage": i.image.trim(), "registryUrl": optional(registry), "username": optional(&i.username),
+    });
+    if i.username.trim().is_empty() {
+        columns["password"] = json!(null);
+    } else if !i.password.is_empty() {
+        columns["password"] = json!(i.password);
+    }
+    save(&app, &admin, &id, columns).await
+}
+
+#[derive(Deserialize)]
+pub struct GitInput {
+    url: String,
+    branch: String,
+    folder: String,
+    key: String,
+    submodules: Option<String>,
+}
+
+pub async fn save_git(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<GitInput>,
+) -> AppResult<Redirect> {
+    let (url, branch, folder) = (i.url.trim(), i.branch.trim(), i.folder.trim());
+    if !build::is_git_url(url) {
+        return bad("Enter an https:// or SSH repository address.");
+    }
+    if build::is_http_url(url) && url.contains('@') {
+        return bad(
+            "Do not put a password or token in the address, because it would show up in logs. Use an SSH key instead.",
+        );
+    }
+    if !build::is_git_ref(branch) || !build::is_repo_path(folder) {
+        return bad("Enter a valid branch and folder.");
+    }
+    if !i.key.is_empty() {
+        git_key(&app.pool, &admin, &i.key).await?;
+    }
+    save(
+        &app,
+        &admin,
+        &id,
+        json!({
+            "customGitUrl": url, "customGitBranch": branch, "customGitBuildPath": optional(folder),
+            "customGitSSHKeyId": optional(&i.key), "enableSubmodules": i.submodules.is_some(),
+        }),
+    )
+    .await
+}
+
+async fn git_key(pool: &PgPool, admin: &Admin, id: &str) -> AppResult<String> {
+    sqlx::query_scalar(
+        r#"select "privateKey" from "ssh-key" where "sshKeyId" = $1 and "organizationId" = $2"#,
+    )
+    .bind(id)
+    .bind(&admin.org_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::BadRequest(
+        "Choose one of this organization's SSH keys.".into(),
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct BuildInput {
+    build_type: String,
+    dockerfile: String,
+    context: String,
+    stage: String,
+    publish: String,
+    spa: Option<String>,
+    env_file: Option<String>,
+    no_cache: Option<String>,
+    build_args: String,
+    build_secrets: String,
+}
+
+pub async fn save_build(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<BuildInput>,
+) -> AppResult<Redirect> {
+    if !matches!(i.build_type.as_str(), "dockerfile" | "nixpacks" | "static") {
+        return bad("Choose a build type.");
+    }
+    if ![&i.dockerfile, &i.context, &i.publish]
+        .iter()
+        .all(|p| build::is_repo_path(p.trim()))
+    {
+        return bad("Paths must stay inside the repository.");
+    }
+    if !i.stage.trim().is_empty() && !is_docker_name(i.stage.trim()) {
+        return bad("Enter a valid build stage name.");
+    }
+    let s = load(&app, &admin, &id).await?;
+    let (args, secrets) = (
+        i.build_args.replace('\r', ""),
+        i.build_secrets.replace('\r', ""),
+    );
+    s.resolve(&args)?;
+    s.resolve(&secrets)?;
+    save(&app, &admin, &id, json!({
+        "buildType": i.build_type, "dockerfile": optional(&i.dockerfile), "dockerContextPath": optional(&i.context),
+        "dockerBuildStage": optional(&i.stage), "publishDirectory": optional(&i.publish),
+        "isStaticSpa": i.spa.is_some(), "createEnvFile": i.env_file.is_some(), "cleanCache": i.no_cache.is_some(),
+        "buildArgs": crypto::encrypt(&args), "buildSecrets": crypto::encrypt(&secrets),
+    }))
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct EnvInput {
+    env: String,
+}
+
+pub async fn save_env(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<EnvInput>,
+) -> AppResult<Redirect> {
+    let env = i.env.replace('\r', "");
+    load(&app, &admin, &id).await?.resolve(&env)?;
+    save(&app, &admin, &id, json!({"env": crypto::encrypt(&env)})).await
+}
+
+#[derive(Deserialize)]
+pub struct ResourceInput {
+    replicas: i32,
+    memory: String,
+    cpu: String,
+    command: String,
+}
+
+pub async fn save_resources(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<ResourceInput>,
+) -> AppResult<Redirect> {
+    if !(1..=100).contains(&i.replicas) {
+        return bad("Choose between 1 and 100 copies.");
+    }
+    let memory = match optional(&i.memory).map(str::parse::<i64>) {
+        None => None,
+        Some(Ok(mb)) if (6..=16_777_216).contains(&mb) => Some((mb * MB).to_string()),
+        _ => return bad("Enter a memory limit of at least 6 MB."),
+    };
+    let cpu = match optional(&i.cpu).map(str::parse::<f64>) {
+        None => None,
+        Some(Ok(n)) if (0.01..=1024.0).contains(&n) => Some(((n * 1e9).round() as i64).to_string()),
+        _ => return bad("Enter a CPU limit such as 0.5 or 2."),
+    };
+    save(&app, &admin, &id, json!({
+        "replicas": i.replicas, "memoryLimit": memory, "cpuLimit": cpu, "command": optional(&i.command),
+    }))
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct PortInput {
+    published: u16,
+    target: u16,
+    protocol: String,
+}
+
+pub async fn add_port(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<PortInput>,
+) -> AppResult<Redirect> {
+    if i.published == 0 || i.target == 0 || !matches!(i.protocol.as_str(), "tcp" | "udp") {
+        return bad("Enter ports from 1 to 65535.");
+    }
+    load(&app, &admin, &id).await?;
+    sqlx::query(
+        r#"insert into port ("portId", "publishedPort", "targetPort", protocol, "applicationId")
+           values ($1, $2, $3, $4::"protocolType", $5)"#,
+    )
+    .bind(random(21))
+    .bind(i32::from(i.published))
+    .bind(i32::from(i.target))
+    .bind(&i.protocol)
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct IdInput {
+    id: String,
+}
+
+pub async fn delete_port(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<IdInput>,
+) -> AppResult<Redirect> {
+    load(&app, &admin, &id).await?;
+    sqlx::query(r#"delete from port where "portId" = $1 and "applicationId" = $2"#)
+        .bind(&i.id)
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(back(&id))
+}
+
+#[derive(Deserialize)]
+pub struct MountInput {
+    kind: String,
+    source: String,
+    target: String,
+    content: String,
+}
+
+pub async fn add_mount(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<MountInput>,
+) -> AppResult<Redirect> {
+    let (source, target) = (i.source.trim(), i.target.trim());
+    let plain = |p: &str| !p.contains(char::is_control) && !p.split('/').any(|x| x == "..");
+    if !target.starts_with('/') || !plain(target) {
+        return bad("The path in the container must start with a slash.");
+    }
+    let column = match i.kind.as_str() {
+        "volume" if is_docker_name(source) => "volumeName",
+        "bind" if source.starts_with('/') && plain(source) => "hostPath",
+        "file" if !source.starts_with('/') && !source.is_empty() && plain(source) => "filePath",
+        _ => {
+            return bad(
+                "Enter a valid volume name, an absolute server folder, or a relative file name.",
+            );
+        }
+    };
+    load(&app, &admin, &id).await?;
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        r#"insert into mount ("mountId", type, "{column}", "mountPath", content, "serviceType", "applicationId")
+           values ($1, $2::"mountType", $3, $4, $5, 'application', $6)"#
+    )))
+    .bind(random(21))
+    .bind(&i.kind)
+    .bind(source)
+    .bind(target)
+    .bind((i.kind == "file").then(|| i.content.replace('\r', "")))
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(back(&id))
+}
+
+pub async fn delete_mount(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<IdInput>,
+) -> AppResult<Redirect> {
+    load(&app, &admin, &id).await?;
+    sqlx::query(r#"delete from mount where "mountId" = $1 and "applicationId" = $2"#)
+        .bind(&i.id)
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(back(&id))
+}
+
+/// Settings from the TypeScript build that would change what gets deployed but are not ported.
+async fn check_supported(app: &App, s: &Service) -> AppResult<()> {
+    for column in [
+        "registryId",
+        "buildRegistryId",
+        "rollbackRegistryId",
+        "buildServerId",
+    ] {
+        if !s.text(column).is_empty() {
+            return bad(
+                "This application uses a separate registry or build server, which this version does not support yet.",
+            );
+        }
+    }
+    let patched: bool =
+        sqlx::query_scalar(r#"select exists(select 1 from patch where "applicationId" = $1)"#)
+            .bind(&s.id)
+            .fetch_one(&app.pool)
+            .await?;
+    if patched {
+        return bad("This application uses file patches, which this version does not support yet.");
+    }
+    Ok(())
+}
+
+fn build_spec(s: &Service, image: &str) -> AppResult<serde_json::Value> {
+    let ports: Vec<_> = s
+        .ports
+        .iter()
+        .map(|p| {
+            json!({
+                "PublishMode": p["publishMode"], "Protocol": p["protocol"],
+                "TargetPort": p["targetPort"], "PublishedPort": p["publishedPort"],
+            })
+        })
+        .collect();
+    // With a port bound on the host, the old container must release it before the new one starts.
+    let order = if s.ports.iter().any(|p| p["publishMode"] == "host") {
+        "stop-first"
+    } else {
+        "start-first"
+    };
+    swarm::spec(
+        s,
+        Defaults {
+            image: image.into(),
+            env: s.resolve(&s.env)?,
+            command: None,
+            args: None,
+            endpoint: json!({"Ports": ports}),
+            update: json!({"Parallelism": 1, "Order": order, "FailureAction": "rollback"}),
+            stop_grace_ns: None,
+        },
+    )
+}
+
+async fn set_status(pool: &PgPool, id: &str, status: &str) -> AppResult<()> {
+    sqlx::query(r#"update application set "applicationStatus" = $1::"applicationStatus" where "applicationId" = $2"#)
+        .bind(status)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+struct Plan {
+    service: Service,
+    deployment: String,
+    title: String,
+    image: String,
+    /// Builds or pulls the image. A rollback has none, because its image already exists.
+    script: String,
+    auth: Option<RegistryAuth>,
+    from_git: bool,
+}
+
+async fn start(app: &App, admin: &Admin, plan: Plan) -> AppResult<Redirect> {
+    let s = plan.service;
+    let spec = build_spec(&s, &plan.image)?;
+    let script = format!("{}\n{}", plan.script, s.write_files()?);
+    let (_, target) = servers::open(app, admin, s.server_id()).await?;
+    let lock = swarm::lock(app, &s.id)?;
+    let pool = app.pool.clone();
+    let title = format!("Deploy {}", s.name());
+    let url = jobs::spawn(app, admin, title, |job: Arc<Job>| async move {
+        let _lock = lock;
+        sqlx::query(
+            r#"insert into deployment ("deploymentId", title, "logPath", "applicationId", "serverId", "createdAt", "startedAt")
+               values ($1, $2, $3, $4, $5, $6, $6)"#,
+        )
+        .bind(&plan.deployment)
+        .bind(&plan.title)
+        .bind(format!("job:{}", job.id))
+        .bind(&s.id)
+        .bind(s.row["serverId"].as_str())
+        .bind(now_iso())
+        .execute(&pool)
+        .await?;
+        set_status(&pool, &s.id, "running").await?;
+        let result = async {
+            target.root_secret_job(&script, &job).await?;
+            swarm::deploy(&target, spec, plan.auth.as_ref(), &job).await
+        }
+        .await;
+        if plan.from_git {
+            describe_commit(&pool, &target, &s, &plan.deployment).await?;
+        }
+        let status = if result.is_ok() { "done" } else { "error" };
+        sqlx::query(r#"update deployment set status = $1::"deploymentStatus", "finishedAt" = $2 where "deploymentId" = $3"#)
+            .bind(status)
+            .bind(now_iso())
+            .bind(&plan.deployment)
+            .execute(&pool)
+            .await?;
+        set_status(&pool, &s.id, status).await?;
+        result?;
+        job.line("The application is running.");
+        if plan.from_git {
+            remove_old_images(&pool, &target, &s, &job).await?;
+        }
+        Ok(())
+    })
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+async fn describe_commit(
+    pool: &PgPool,
+    target: &Target,
+    s: &Service,
+    deployment: &str,
+) -> AppResult<()> {
+    let dir = quote(&format!("{APPS_DIR}/{}/code", s.app_name()?));
+    let out = target
+        .root(&format!(
+            "git -c safe.directory='*' -C {dir} log -1 --format='%H%n%s'"
+        ))
+        .await;
+    // Only a label, so a missing one must not turn a good deployment into a failed one.
+    if let Some((hash, title)) = out
+        .ok()
+        .filter(|o| o.code == 0)
+        .as_ref()
+        .and_then(|o| o.stdout.split_once('\n'))
+    {
+        sqlx::query(
+            r#"update deployment set title = $1, description = $2 where "deploymentId" = $3"#,
+        )
+        .bind(title.trim())
+        .bind(format!("Commit: {hash}"))
+        .bind(deployment)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
+}
+
+fn image_tag(app_name: &str, deployment: &str) -> String {
+    format!("{app_name}:d-{deployment}")
+}
+
+/// Every deployment has its own tag, so Swarm and "Go back" can return to an older image.
+async fn remove_old_images(
+    pool: &PgPool,
+    target: &Target,
+    s: &Service,
+    job: &Job,
+) -> AppResult<()> {
+    let name = s.app_name()?;
+    let kept: Vec<String> = sqlx::query_scalar(
+        r#"select "deploymentId" from deployment where "applicationId" = $1 and status = 'done' order by "createdAt" desc limit $2"#,
+    )
+    .bind(&s.id)
+    .bind(KEPT_IMAGES)
+    .fetch_all(pool)
+    .await?;
+    let keep: String = kept
+        .iter()
+        .map(|d| format!("{}|", quote(&image_tag(name, d))))
+        .collect();
+    let script = format!(
+        "docker images --format '{{{{.Repository}}}}:{{{{.Tag}}}}' {} | grep ':d-' | while read -r image; do
+  case \"$image\" in {}) ;; *) docker rmi \"$image\" >/dev/null 2>&1 || true ;; esac
+done",
+        quote(name),
+        keep.trim_end_matches('|')
+    );
+    target.root_job(&script, None, job).await
+}
+
+pub async fn deploy(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    check_supported(&app, &s).await?;
+    let deployment = random(21);
+    let plan = if s.text("sourceType") == "docker" {
+        let (username, password) = (s.text("username"), s.text("password"));
+        let auth = (!username.is_empty() && !password.is_empty()).then(|| RegistryAuth {
+            server: s.text("registryUrl").into(),
+            username: username.into(),
+            password: password.into(),
+        });
+        Plan {
+            script: build::pull_script(&s)?,
+            image: s.text("dockerImage").into(),
+            title: s.text("dockerImage").into(),
+            from_git: false,
+            deployment,
+            auth,
+            service: s,
+        }
+    } else {
+        let key = match s.text("customGitSSHKeyId") {
+            "" => None,
+            key => Some(git_key(&app.pool, &admin, key).await?),
+        };
+        let image = image_tag(s.app_name()?, &deployment);
+        let script = Build {
+            app: &s,
+            image: &image,
+            git_key: key.as_deref(),
+            build_args: swarm::decrypt(s.row["buildArgs"].as_str())?,
+            build_secrets: swarm::decrypt(s.row["buildSecrets"].as_str())?,
+        }
+        .script()?;
+        Plan {
+            script,
+            image,
+            title: "Manual deployment".into(),
+            from_git: true,
+            deployment,
+            auth: None,
+            service: s,
+        }
+    };
+    start(&app, &admin, plan).await
+}
+
+#[derive(Deserialize)]
+pub struct RollbackInput {
+    deployment: String,
+}
+
+pub async fn rollback(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<RollbackInput>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    let title: String = sqlx::query_scalar(
+        r#"select title from deployment where "deploymentId" = $1 and "applicationId" = $2 and status = 'done' and "logPath" like 'job:%'"#,
+    )
+    .bind(&i.deployment)
+    .bind(&id)
+    .fetch_one(&app.pool)
+    .await?;
+    let old = image_tag(s.app_name()?, &i.deployment);
+    let deployment = random(21);
+    // Tagged again under the new deployment, so clean-up counts it as recent.
+    let image = image_tag(s.app_name()?, &deployment);
+    let script = format!(
+        "docker image inspect {old} >/dev/null 2>&1 || {{ echo 'The image of that version was already removed. Only the last {KEPT_IMAGES} versions are kept.' >&2; exit 1; }}
+docker tag {old} {}",
+        quote(&image),
+        old = quote(&old)
+    );
+    let title = format!("Back to: {}", title.trim_start_matches("Back to: "));
+    start(
+        &app,
+        &admin,
+        Plan {
+            service: s,
+            deployment,
+            title,
+            image,
+            script,
+            auth: None,
+            from_git: false,
+        },
+    )
+    .await
+}
+
+async fn scale(app: App, admin: Admin, id: String, on: bool) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let copies = if on {
+        s.number("replicas").unwrap_or(1)
+    } else {
+        0
+    };
+    let script = format!(
+        "docker service scale --detach {}",
+        quote(&format!("{}={copies}", s.app_name()?))
+    );
+    let lock = swarm::lock(&app, &s.id)?;
+    let pool = app.pool.clone();
+    let title = format!("{} {}", if on { "Start" } else { "Stop" }, s.name());
+    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+        let _lock = lock;
+        target.root_job(&script, None, &job).await?;
+        set_status(&pool, &s.id, if on { "done" } else { "idle" }).await
+    })
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
+pub async fn start_service(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    scale(app, admin, id, true).await
+}
+
+pub async fn stop_service(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    scale(app, admin, id, false).await
+}
+
+pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &admin, &id).await?;
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let text = target
+        .root(&format!(
+            "docker service logs --raw --tail 500 {} 2>&1 || true",
+            quote(s.app_name()?)
+        ))
+        .await?
+        .ok()?;
+    Ok(ui::page(
+        &admin,
+        &format!("{} logs", s.name()),
+        html! {
+            p { a href=(format!("/applications/{id}")) { "Back to the application" } }
+            pre.log { (text) }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct DeleteInput {
+    volumes: Option<String>,
+}
+
+pub async fn delete(
+    State(app): State<App>,
+    admin: Admin,
+    Path(id): Path<String>,
+    Form(i): Form<DeleteInput>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &admin, &id).await?;
+    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let name = s.app_name()?;
+    let mut script = format!("set -e\n{}", swarm::remove_script(name));
+    if i.volumes.is_some() {
+        script += &swarm::remove_volumes_script(&s);
+    }
+    script += &format!(
+        "images=$(docker images -q {} | sort -u); [ -z \"$images\" ] || docker rmi -f $images >/dev/null\nrm -rf {} {}\n",
+        quote(name),
+        quote(&format!("{APPS_DIR}/{name}")),
+        quote(&format!("/etc/dokploy/traefik/dynamic/{name}.yml"))
+    );
+    let lock = swarm::lock(&app, &s.id)?;
+    let pool = app.pool.clone();
+    let title = format!("Delete {}", s.name());
+    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+        let _lock = lock;
+        target.root_job(&script, None, &job).await?;
+        sqlx::query(r#"delete from application where "applicationId" = $1"#)
+            .bind(&s.id)
+            .execute(&pool)
+            .await?;
+        job.line("Deleted.");
+        Ok(())
+    })
+    .await?;
+    Ok(Redirect::to(&url))
+}

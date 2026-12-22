@@ -4,21 +4,26 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
+build = "build_script.rs"
 
 [dependencies]
+aes-gcm = "0.10"
 anyhow = "1"
 axum = { version = "0.8", features = ["macros"] }
+base64 = "0.22"
 bcrypt = "0.19"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 hex = "0.4"
+hmac = "0.12"
 include_dir = "0.7"
 maud = { version = "0.28", features = ["axum"] }
 rand = "0.10"
+regex = "1.13.2"
 russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring", "chrono"] }
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring", "chrono", "json"] }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

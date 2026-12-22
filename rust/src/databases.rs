@@ -5,6 +5,7 @@ use axum::extract::{Path, State};
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::auth::Admin;
@@ -12,8 +13,9 @@ use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
 use crate::orgs::clean_name;
-use crate::util::{app_name, is_docker_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, jobs, servers, ui};
+use crate::swarm::{self, Defaults, Service};
+use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
+use crate::{App, crypto, jobs, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
@@ -104,108 +106,12 @@ impl Kind {
     }
 }
 
-struct Database {
-    kind: Kind,
-    id: String,
-    name: String,
-    app_name: String,
-    image: String,
-    status: String,
-    server_id: String,
-    port: Option<i32>,
-    db_name: String,
-    user: String,
-    password: String,
-    root_password: String,
-    memory_limit: Option<String>,
-    memory_reservation: Option<String>,
-    cpu_limit: Option<String>,
-    cpu_reservation: Option<String>,
-    /// Set through the TypeScript build and not understood here yet.
-    advanced: bool,
-    environment_id: String,
-    environment: String,
-    project_id: String,
-    project: String,
-    organization_id: String,
-}
-
-async fn load(app: &App, admin: &Admin, kind: &str, id: &str) -> AppResult<Database> {
+async fn load(app: &App, admin: &Admin, kind: &str, id: &str) -> AppResult<(Kind, Service)> {
     let kind = Kind::parse(kind)?;
-    let (db_name, user, password, root) = match kind {
-        Kind::Postgres => (
-            r#"d."databaseName""#,
-            r#"d."databaseUser""#,
-            r#"d."databasePassword""#,
-            "''",
-        ),
-        Kind::Mysql | Kind::Mariadb => (
-            r#"d."databaseName""#,
-            r#"d."databaseUser""#,
-            r#"d."databasePassword""#,
-            r#"d."rootPassword""#,
-        ),
-        Kind::Mongo => ("''", r#"d."databaseUser""#, r#"d."databasePassword""#, "''"),
-        Kind::Redis => ("''", "''", "d.password", "''"),
-    };
-    let replica_sets = if kind == Kind::Mongo {
-        r#"coalesce(d."replicaSets", false)"#
-    } else {
-        "false"
-    };
-    let table = kind.slug();
-    let sql = format!(
-        r#"select d.name, d."appName", d."dockerImage", d."applicationStatus"::text, d."serverId", d."externalPort",
-             {db_name}, {user}, {password}, {root},
-             d."memoryLimit", d."memoryReservation", d."cpuLimit", d."cpuReservation",
-             ({replica_sets} or coalesce(d.command, '') <> '' or coalesce(array_length(d.args, 1), 0) > 0
-              or coalesce(d.env, '') <> '' or d.replicas <> 1 or coalesce(d."detachDokployNetwork", false)
-              or coalesce(array_length(d."networkIds", 1), 0) > 0
-              or num_nonnulls(d."healthCheckSwarm", d."restartPolicySwarm", d."placementSwarm", d."updateConfigSwarm",
-                   d."rollbackConfigSwarm", d."modeSwarm", d."labelsSwarm", d."networkSwarm", d."stopGracePeriodSwarm",
-                   d."endpointSpecSwarm", d."ulimitsSwarm") > 0
-              or exists(select 1 from mount m where m."{table}Id" = d."{table}Id" and m.type <> 'volume')),
-             e."environmentId", e.name, p."projectId", p.name, p."organizationId"
-           from "{table}" d join environment e on e."environmentId" = d."environmentId"
-           join project p on p."projectId" = e."projectId"
-           where d."{table}Id" = $1 and p."organizationId" = $2"#
-    );
-    let r = sqlx::query(AssertSqlSafe(sql))
-        .bind(id)
-        .bind(&admin.org_id)
-        .fetch_one(&app.pool)
-        .await?;
-    Ok(Database {
-        kind,
-        id: id.into(),
-        name: r.get(0),
-        app_name: r.get(1),
-        image: r
-            .get::<Option<String>, _>(2)
-            .unwrap_or_else(|| kind.image().into()),
-        status: r.get(3),
-        server_id: r
-            .get::<Option<String>, _>(4)
-            .unwrap_or_else(|| "local".into()),
-        port: r.get(5),
-        db_name: r.get(6),
-        user: r.get(7),
-        password: r.get(8),
-        root_password: r.get(9),
-        memory_limit: r.get(10),
-        memory_reservation: r.get(11),
-        cpu_limit: r.get(12),
-        cpu_reservation: r.get(13),
-        advanced: r.get(14),
-        environment_id: r.get(15),
-        environment: r.get(16),
-        project_id: r.get(17),
-        project: r.get(18),
-        organization_id: r.get(19),
-    })
+    Ok((kind, swarm::load(app, admin, kind.slug(), id).await?))
 }
 
-async fn environments(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
+pub async fn environments(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
     Ok(sqlx::query(
         r#"select e."environmentId", p.name || ' / ' || e.name from environment e
            join project p on p."projectId" = e."projectId"
@@ -387,142 +293,81 @@ pub async fn create(
     .await?;
     tx.commit().await?;
 
-    let db = load(&app, &admin, table, &id).await?;
-    Ok(Redirect::to(&start_deploy(&app, &admin, db).await?))
+    let (kind, db) = load(&app, &admin, table, &id).await?;
+    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
 }
 
-fn env_file(db: &Database) -> String {
-    let pairs: Vec<(&str, &str)> = match db.kind {
-        Kind::Postgres => vec![
-            ("POSTGRES_DB", &db.db_name),
-            ("POSTGRES_USER", &db.user),
-            ("POSTGRES_PASSWORD", &db.password),
+fn variables(kind: Kind, db: &Service) -> AppResult<Vec<(String, String)>> {
+    let names: &[(&str, &str)] = match kind {
+        Kind::Postgres => &[
+            ("POSTGRES_DB", "databaseName"),
+            ("POSTGRES_USER", "databaseUser"),
+            ("POSTGRES_PASSWORD", "databasePassword"),
         ],
-        Kind::Mysql if db.user == "root" => vec![
-            ("MYSQL_DATABASE", &db.db_name),
-            ("MYSQL_ROOT_PASSWORD", &db.root_password),
+        // MySQL images refuse to start when MYSQL_USER is root.
+        Kind::Mysql if db.text("databaseUser") == "root" => &[
+            ("MYSQL_DATABASE", "databaseName"),
+            ("MYSQL_ROOT_PASSWORD", "rootPassword"),
         ],
-        Kind::Mysql => vec![
-            ("MYSQL_USER", &db.user),
-            ("MYSQL_DATABASE", &db.db_name),
-            ("MYSQL_PASSWORD", &db.password),
-            ("MYSQL_ROOT_PASSWORD", &db.root_password),
+        Kind::Mysql => &[
+            ("MYSQL_USER", "databaseUser"),
+            ("MYSQL_DATABASE", "databaseName"),
+            ("MYSQL_PASSWORD", "databasePassword"),
+            ("MYSQL_ROOT_PASSWORD", "rootPassword"),
         ],
-        Kind::Mariadb => vec![
-            ("MARIADB_DATABASE", &db.db_name),
-            ("MARIADB_USER", &db.user),
-            ("MARIADB_PASSWORD", &db.password),
-            ("MARIADB_ROOT_PASSWORD", &db.root_password),
+        Kind::Mariadb => &[
+            ("MARIADB_DATABASE", "databaseName"),
+            ("MARIADB_USER", "databaseUser"),
+            ("MARIADB_PASSWORD", "databasePassword"),
+            ("MARIADB_ROOT_PASSWORD", "rootPassword"),
         ],
-        Kind::Mongo => vec![
-            ("MONGO_INITDB_ROOT_USERNAME", &db.user),
-            ("MONGO_INITDB_ROOT_PASSWORD", &db.password),
+        Kind::Mongo => &[
+            ("MONGO_INITDB_ROOT_USERNAME", "databaseUser"),
+            ("MONGO_INITDB_ROOT_PASSWORD", "databasePassword"),
         ],
-        Kind::Redis => vec![("REDIS_PASSWORD", &db.password)],
+        Kind::Redis => &[("REDIS_PASSWORD", "password")],
     };
-    pairs.iter().map(|(k, v)| format!("{k}={v}\n")).collect()
+    let own: String = names
+        .iter()
+        .map(|(name, column)| format!("{name}=\"{}\"\n", db.text(column)))
+        .collect();
+    db.resolve(&(own + &db.env))
 }
 
-fn resource_flags(db: &Database) -> AppResult<String> {
-    let mut flags = String::new();
-    for (value, flag, cpu) in [
-        (&db.memory_limit, "--limit-memory", false),
-        (&db.memory_reservation, "--reserve-memory", false),
-        (&db.cpu_limit, "--limit-cpu", true),
-        (&db.cpu_reservation, "--reserve-cpu", true),
-    ] {
-        let Some(value) = value.as_deref().filter(|v| !v.is_empty()) else {
-            continue;
-        };
-        let Ok(number) = value.parse::<u64>() else {
-            return bad("This database has a CPU or memory limit that cannot be read.");
-        };
-        // The TypeScript build stores bytes and billionths of a CPU.
-        flags += &if cpu {
-            format!(
-                " {flag} {}.{:09}",
-                number / 1_000_000_000,
-                number % 1_000_000_000
-            )
-        } else {
-            format!(" {flag} {number}b")
-        };
+fn image(kind: Kind, db: &Service) -> AppResult<&str> {
+    match db.text("dockerImage") {
+        "" => Ok(kind.image()),
+        image if is_image_ref(image) => Ok(image),
+        _ => bad("This database has an invalid image name."),
     }
-    Ok(flags)
 }
 
-fn remove_service(service: &str) -> String {
-    let q = quote(service);
-    let filter = quote(&format!("label=com.docker.swarm.service.name={service}"));
-    format!(
-        "if docker service inspect {q} >/dev/null 2>&1; then docker service rm {q}; fi
-i=0
-while [ -n \"$(docker ps -aq --filter {filter} --filter status=running)\" ]; do
-  i=$((i+1)); [ $i -gt 60 ] && {{ echo 'The old container did not stop in time.' >&2; exit 1; }}; sleep 1
-done
-"
-    )
-}
-
-fn deploy_script(db: &Database, mounts: &[(String, String)]) -> AppResult<String> {
-    if db.advanced {
+fn build_spec(kind: Kind, db: &Service) -> AppResult<Value> {
+    if db.flag("replicaSets") {
         return bad(
-            "This database uses advanced settings that this version cannot apply yet \
-             (custom command, environment variables, networks, file mounts or Swarm options). \
-             It was left unchanged.",
+            "MongoDB replica sets are not supported by this version yet. The database was left unchanged.",
         );
     }
-    if !is_docker_name(&db.app_name) || !is_image_ref(&db.image) {
-        return bad("This database has an invalid service or image name.");
-    }
-    let mut flags = String::new();
-    for (volume, path) in mounts {
-        if !is_docker_name(volume) || path.contains([',', '"']) {
-            return bad("This database has a volume with an invalid name or path.");
-        }
-        flags += &format!(
-            " --mount {}",
-            quote(&format!("type=volume,source={volume},target={path}"))
-        );
-    }
-    for (key, value) in [
-        ("organization.id", &db.organization_id),
-        ("project.id", &db.project_id),
-        ("project", &db.project),
-        ("environment.id", &db.environment_id),
-        ("environment", &db.environment),
-        ("application.id", &db.id),
-        ("application", &db.name),
-    ] {
-        flags += &format!(
-            " --container-label {}",
-            quote(&format!("dokploy.{key}={value}"))
-        );
-    }
-    if let Some(port) = db.port {
-        flags += &format!(
-            " --publish mode=host,protocol=tcp,published={port},target={}",
-            db.kind.port()
-        );
-    }
-    flags += &resource_flags(db)?;
-    let command = match db.kind {
-        Kind::Redis => " sh -c 'exec redis-server --requirepass \"$REDIS_PASSWORD\"'",
-        _ => "",
+    let redis = kind == Kind::Redis;
+    let ports = match db.number("externalPort") {
+        Some(port) => json!([{
+            "Protocol": "tcp", "TargetPort": kind.port(), "PublishedPort": port, "PublishMode": "host",
+        }]),
+        None => json!([]),
     };
-    let (service, image) = (quote(&db.app_name), quote(&db.image));
-    // The environment arrives on stdin, so passwords never appear in the process list.
-    Ok(format!(
-        "set -e
-docker network inspect dokploy-network >/dev/null 2>&1 || {{ echo 'This server is not ready. Use Prepare server on its Overview tab first.' >&2; exit 1; }}
-docker pull {image} </dev/null
-{}timeout 180 docker service create --quiet --name {service} --env-file /dev/stdin --network dokploy-network \
- --endpoint-mode dnsrr --constraint node.role==manager{flags} {image}{command} || {{
-  echo 'The database did not start. Recent log lines:' >&2; docker service ps --no-trunc {service} >&2; timeout 10 docker service logs --tail 30 {service} >&2; exit 1; }}
-echo 'The database is running.'
-",
-        remove_service(&db.app_name)
-    ))
+    swarm::spec(
+        db,
+        Defaults {
+            image: image(kind, db)?.into(),
+            env: variables(kind, db)?,
+            command: redis.then(|| vec!["/bin/sh".into(), "-c".into()]),
+            args: redis.then(|| vec!["exec redis-server --requirepass \"$REDIS_PASSWORD\"".into()]),
+            endpoint: json!({"Mode": "dnsrr", "Ports": ports}),
+            // Two database processes must never share one data folder.
+            update: json!({"Parallelism": 1, "Order": "stop-first", "FailureAction": "rollback"}),
+            stop_grace_ns: Some(30_000_000_000),
+        },
+    )
 }
 
 async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppResult<()> {
@@ -537,36 +382,42 @@ async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppRes
     Ok(())
 }
 
-async fn start_deploy(app: &App, admin: &Admin, db: Database) -> AppResult<String> {
-    let mounts: Vec<(String, String)> = sqlx::query(AssertSqlSafe(format!(
-        r#"select coalesce("volumeName", ''), "mountPath" from mount where "{}Id" = $1 and type = 'volume'"#,
-        db.kind.slug()
-    )))
-    .bind(&db.id)
-    .fetch_all(&app.pool)
-    .await?
-    .iter()
-    .map(|r| (r.get(0), r.get(1)))
-    .collect();
-    let script = deploy_script(&db, &mounts)?;
-    let (_, target) = servers::open(app, admin, &db.server_id).await?;
+async fn start_deploy(app: &App, admin: &Admin, kind: Kind, db: Service) -> AppResult<String> {
+    let spec = build_spec(kind, &db)?;
+    let script = format!(
+        "set -e\n{}docker pull {}",
+        db.write_files()?,
+        quote(image(kind, &db)?)
+    );
+    let (_, target) = servers::open(app, admin, db.server_id()).await?;
+    let lock = swarm::lock(app, &db.id)?;
     let pool = app.pool.clone();
-    set_status(&pool, db.kind, &db.id, "running").await?;
-    let title = format!("Deploy {} {}", db.kind.label(), db.name);
+    set_status(&pool, kind, &db.id, "running").await?;
+    let title = format!("Deploy {} {}", kind.label(), db.name());
     jobs::spawn(app, admin, title, |job: Arc<Job>| async move {
-        let result = target
-            .root_job(&script, Some(env_file(&db).as_bytes()), &job)
-            .await;
+        let _lock = lock;
+        let result = async {
+            target.root_secret_job(&script, &job).await?;
+            swarm::deploy(&target, spec, None, &job).await
+        }
+        .await;
         let status = if result.is_ok() { "done" } else { "error" };
-        set_status(&pool, db.kind, &db.id, status).await?;
-        result
+        set_status(&pool, kind, &db.id, status).await?;
+        result?;
+        job.line("The database is running.");
+        Ok(())
     })
     .await
 }
 
-fn connection_url(db: &Database, host: &str, port: i32) -> String {
-    let (user, pass, name) = (&db.user, &db.password, &db.db_name);
-    match db.kind {
+fn connection_url(kind: Kind, db: &Service, host: &str, port: i64) -> String {
+    let (user, name) = (db.text("databaseUser"), db.text("databaseName"));
+    let pass = db.text(if kind == Kind::Redis {
+        "password"
+    } else {
+        "databasePassword"
+    });
+    match kind {
         Kind::Postgres => format!("postgresql://{user}:{pass}@{host}:{port}/{name}"),
         Kind::Mysql => format!("mysql://{user}:{pass}@{host}:{port}/{name}"),
         Kind::Mariadb => format!("mariadb://{user}:{pass}@{host}:{port}/{name}"),
@@ -580,43 +431,46 @@ pub async fn show(
     admin: Admin,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Html> {
-    let db = load(&app, &admin, &kind, &id).await?;
+    let (kind, db) = load(&app, &admin, &kind, &id).await?;
     let host: Option<String> =
         sqlx::query_scalar(r#"select "ipAddress" from server where "serverId" = $1"#)
-            .bind(&db.server_id)
+            .bind(db.server_id())
             .fetch_optional(&app.pool)
             .await?;
-    let base = format!("/databases/{kind}/{id}");
+    let base = format!("/databases/{}/{id}", kind.slug());
+    let status = db.text("applicationStatus");
     Ok(ui::page(
         &admin,
-        &db.name,
+        db.name(),
         html! {
-            p { (db.kind.label()) " (" (db.image) ") in " (db.project) " / " (db.environment) " " (ui::badge(&db.status)) }
-            @if db.advanced {
-                p.error { "This database has advanced settings that this version cannot apply yet, so it cannot be redeployed from here." }
-            }
-            (ui::action(&format!("{base}/deploy"), if db.status == "done" { "Redeploy" } else { "Start" },
-                (db.status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
+            p { (kind.label()) " (" (image(kind, &db)?) ") in " (db.project.name) " / " (db.environment.name) " " (ui::badge(status)) }
+            (ui::action(&format!("{base}/deploy"), if status == "done" { "Redeploy" } else { "Start" },
+                (status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this database? Its data is kept."), &[]))
             a href=(format!("{base}/logs")) { "Logs" }
             h2 { "Connection" }
             p { "From other services on the same server:" }
             details { summary { "Show connection address and password" }
-                p { code { (connection_url(&db, &db.app_name, db.kind.port().into())) } }
-                @if let Some(port) = db.port {
+                p { code { (connection_url(kind, &db, db.app_name()?, kind.port().into())) } }
+                @if let Some(port) = db.number("externalPort") {
                     p { "From outside:" }
-                    p { code { (connection_url(&db, host.as_deref().unwrap_or("SERVER_IP"), port)) } }
+                    p { code { (connection_url(kind, &db, host.as_deref().unwrap_or("SERVER_IP"), port)) } }
                 }
-                @if !db.root_password.is_empty() { p { "Root password: " code { (db.root_password) } } }
+                @if !db.text("rootPassword").is_empty() { p { "Root password: " code { (db.text("rootPassword")) } } }
             }
             h2 { "Outside access" }
             p.muted { "A public port makes the database reachable from the whole internet. ufw does not filter it. Leave it empty to keep the database private." }
             form method="post" action=(format!("{base}/port")) {
-                label { "Public port" input name="port" type="number" min="1" max="65535" value=[db.port]; }
+                label { "Public port" input name="port" type="number" min="1" max="65535" value=[db.number("externalPort")]; }
+                button { "Save and redeploy" }
+            }
+            h2 { "Environment variables" }
+            form method="post" action=(format!("{base}/env")) {
+                label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (db.env) } }
                 button { "Save and redeploy" }
             }
             h2 { "Delete" }
-            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the database {}?", db.name)) {
+            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the database {}?", db.name())) {
                 label.check { input type="checkbox" name="volumes" value="yes"; "Also delete its data for good" }
                 button.quiet.danger { "Delete database" }
             }
@@ -629,8 +483,8 @@ pub async fn deploy(
     admin: Admin,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
-    let db = load(&app, &admin, &kind, &id).await?;
-    Ok(Redirect::to(&start_deploy(&app, &admin, db).await?))
+    let (kind, db) = load(&app, &admin, &kind, &id).await?;
+    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
 }
 
 #[derive(Deserialize)]
@@ -651,13 +505,8 @@ pub async fn set_port(
             _ => return bad("Enter a port from 1 to 65535."),
         },
     };
-    let mut db = load(&app, &admin, &kind, &id).await?;
-    if db.advanced {
-        return bad(
-            "This database has advanced settings, so its port cannot be changed from here yet.",
-        );
-    }
-    let table = db.kind.slug();
+    let (kind, mut db) = load(&app, &admin, &kind, &id).await?;
+    let table = kind.slug();
     sqlx::query(AssertSqlSafe(format!(
         r#"update "{table}" set "externalPort" = $1 where "{table}Id" = $2"#
     )))
@@ -665,8 +514,33 @@ pub async fn set_port(
     .bind(&id)
     .execute(&app.pool)
     .await?;
-    db.port = port;
-    Ok(Redirect::to(&start_deploy(&app, &admin, db).await?))
+    db.row["externalPort"] = json!(port);
+    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
+}
+
+#[derive(Deserialize)]
+pub struct EnvInput {
+    env: String,
+}
+
+pub async fn set_env(
+    State(app): State<App>,
+    admin: Admin,
+    Path((kind, id)): Path<(String, String)>,
+    Form(input): Form<EnvInput>,
+) -> AppResult<Redirect> {
+    let (kind, mut db) = load(&app, &admin, &kind, &id).await?;
+    db.env = input.env.replace('\r', "");
+    variables(kind, &db)?;
+    let table = kind.slug();
+    sqlx::query(AssertSqlSafe(format!(
+        r#"update "{table}" set env = $1 where "{table}Id" = $2"#
+    )))
+    .bind(crypto::encrypt(&db.env))
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
 }
 
 pub async fn stop(
@@ -674,17 +548,19 @@ pub async fn stop(
     admin: Admin,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
-    let db = load(&app, &admin, &kind, &id).await?;
-    let (_, target) = servers::open(&app, &admin, &db.server_id).await?;
+    let (kind, db) = load(&app, &admin, &kind, &id).await?;
+    let (_, target) = servers::open(&app, &admin, db.server_id()).await?;
     let script = format!(
         "docker service scale --detach {}",
-        quote(&format!("{}=0", db.app_name))
+        quote(&format!("{}=0", db.app_name()?))
     );
+    let lock = swarm::lock(&app, &db.id)?;
     let pool = app.pool.clone();
-    let title = format!("Stop {} {}", db.kind.label(), db.name);
+    let title = format!("Stop {} {}", kind.label(), db.name());
     let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+        let _lock = lock;
         target.root_job(&script, None, &job).await?;
-        set_status(&pool, db.kind, &db.id, "idle").await
+        set_status(&pool, kind, &db.id, "idle").await
     })
     .await?;
     Ok(Redirect::to(&url))
@@ -695,20 +571,20 @@ pub async fn logs(
     admin: Admin,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Html> {
-    let db = load(&app, &admin, &kind, &id).await?;
-    let (_, target): (_, Target) = servers::open(&app, &admin, &db.server_id).await?;
+    let (kind, db) = load(&app, &admin, &kind, &id).await?;
+    let (_, target): (_, Target) = servers::open(&app, &admin, db.server_id()).await?;
     let text = target
         .root(&format!(
-            "docker service logs --raw --tail 500 {} 2>&1",
-            quote(&db.app_name)
+            "docker service logs --raw --tail 500 {} 2>&1 || true",
+            quote(db.app_name()?)
         ))
         .await?
         .ok()?;
     Ok(ui::page(
         &admin,
-        &format!("{} logs", db.name),
+        &format!("{} logs", db.name()),
         html! {
-            p { a href=(format!("/databases/{kind}/{id}")) { "Back to the database" } }
+            p { a href=(format!("/databases/{}/{id}", kind.slug())) { "Back to the database" } }
             pre.log { (text) }
         },
     ))
@@ -725,32 +601,18 @@ pub async fn delete(
     Path((kind, id)): Path<(String, String)>,
     Form(input): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
-    let db = load(&app, &admin, &kind, &id).await?;
-    let (_, target) = servers::open(&app, &admin, &db.server_id).await?;
-    let table = db.kind.slug();
-    let mut script = format!("set -e\n{}", remove_service(&db.app_name));
+    let (kind, db) = load(&app, &admin, &kind, &id).await?;
+    let (_, target) = servers::open(&app, &admin, db.server_id()).await?;
+    let table = kind.slug();
+    let mut script = format!("set -e\n{}", swarm::remove_script(db.app_name()?));
     if input.volumes.is_some() {
-        let volumes: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
-            r#"select "volumeName" from mount where "{table}Id" = $1 and type = 'volume' and "volumeName" is not null"#
-        )))
-        .bind(&id)
-        .fetch_all(&app.pool)
-        .await?;
-        for volume in volumes {
-            let v = quote(&volume);
-            let filter = quote(&format!(
-                "label=com.docker.swarm.service.name={}",
-                db.app_name
-            ));
-            script += &format!(
-                "old=$(docker ps -aq --filter {filter}); [ -z \"$old\" ] || docker rm -f $old >/dev/null
-if docker volume inspect {v} >/dev/null 2>&1; then docker volume rm {v}; fi\n"
-            );
-        }
+        script += &swarm::remove_volumes_script(&db);
     }
+    let lock = swarm::lock(&app, &db.id)?;
     let pool = app.pool.clone();
-    let title = format!("Delete {} {}", db.kind.label(), db.name);
+    let title = format!("Delete {} {}", kind.label(), db.name());
     let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+        let _lock = lock;
         target.root_job(&script, None, &job).await?;
         sqlx::query(AssertSqlSafe(format!(
             r#"delete from "{table}" where "{table}Id" = $1"#
@@ -768,57 +630,41 @@ if docker volume inspect {v} >/dev/null 2>&1; then docker volume rm {v}; fi\n"
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::swarm::tests::service;
 
-    fn sample(kind: Kind) -> Database {
-        Database {
-            kind,
-            id: "id".into(),
-            name: "My 'db'".into(),
-            app_name: "db-abc123".into(),
-            image: kind.image().into(),
-            status: "idle".into(),
-            server_id: "local".into(),
-            port: Some(15432),
-            db_name: "app".into(),
-            user: "app".into(),
-            password: "sup3rsecret".into(),
-            root_password: String::new(),
-            memory_limit: Some("268435456".into()),
-            memory_reservation: None,
-            cpu_limit: Some("1500000000".into()),
-            cpu_reservation: None,
-            advanced: false,
-            environment_id: "env".into(),
-            environment: "production".into(),
-            project_id: "prj".into(),
-            project: "Shop".into(),
-            organization_id: "org".into(),
-        }
+    fn sample() -> Service {
+        service(json!({
+            "name": "db", "appName": "db-abc123", "databaseName": "app", "databaseUser": "app",
+            "databasePassword": "s3cret", "rootPassword": "r00t", "password": "s3cret", "externalPort": 15432,
+        }))
     }
 
     #[test]
-    fn passwords_stay_out_of_the_script() {
+    fn every_kind_builds_a_spec() {
         for kind in Kind::ALL {
-            let db = sample(kind);
-            assert!(!deploy_script(&db, &[]).unwrap().contains("sup3rsecret"));
-            assert!(env_file(&db).contains("sup3rsecret"));
+            let spec = build_spec(kind, &sample()).unwrap();
+            assert_eq!(spec["EndpointSpec"]["Ports"][0]["TargetPort"], kind.port());
+            assert_eq!(spec["UpdateConfig"]["Order"], "stop-first");
+            assert!(
+                spec["TaskTemplate"]["ContainerSpec"]["Env"]
+                    .to_string()
+                    .contains("s3cret")
+            );
         }
     }
 
     #[test]
-    fn stored_limits_are_converted() {
-        let script = deploy_script(&sample(Kind::Postgres), &[]).unwrap();
-        assert!(script.contains("--limit-memory 268435456b --limit-cpu 1.500000000"));
-        assert!(script.contains("published=15432,target=5432"));
+    fn own_variables_can_refer_to_the_password() {
+        let mut db = sample();
+        db.env = "URL=x:${{POSTGRES_PASSWORD}}".into();
+        assert_eq!(variables(Kind::Postgres, &db).unwrap()[3].1, "x:s3cret");
     }
 
     #[test]
-    fn advanced_databases_are_not_redeployed() {
-        let db = Database {
-            advanced: true,
-            ..sample(Kind::Mysql)
-        };
-        assert!(deploy_script(&db, &[]).is_err());
+    fn replica_sets_are_left_alone() {
+        let mut db = sample();
+        db.row["replicaSets"] = true.into();
+        assert!(build_spec(Kind::Mongo, &db).is_err());
     }
 
     #[test]

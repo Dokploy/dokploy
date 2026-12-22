@@ -26,6 +26,15 @@ pub struct Remote {
     pub pool: PgPool,
 }
 
+/// What a command reads from its standard input.
+#[derive(Clone, Copy)]
+pub enum Input<'a> {
+    None,
+    Data(&'a [u8]),
+    /// Sends the data but leaves the stream open until the command ends by itself.
+    Open(&'a [u8]),
+}
+
 pub enum Target {
     Local,
     Remote(Box<Remote>),
@@ -121,14 +130,15 @@ impl Target {
     }
 
     pub async fn user(&self, script: &str) -> AppResult<Output> {
-        self.run(script, None, None, QUICK).await
+        self.run(script, Input::None, None, QUICK).await
     }
 
     pub async fn root(&self, script: &str) -> AppResult<Output> {
-        self.run(&as_root(script), None, None, QUICK).await
+        self.run(&as_root(script), Input::None, None, QUICK).await
     }
 
     pub async fn root_job(&self, script: &str, stdin: Option<&[u8]>, job: &Job) -> AppResult<()> {
+        let stdin = stdin.map_or(Input::None, Input::Data);
         let out = self.run(&as_root(script), stdin, Some(job), LONG).await?;
         if out.code != 0 {
             return Err(AppError::Remote(format!("exit code {}", out.code)));
@@ -136,10 +146,19 @@ impl Target {
         Ok(())
     }
 
+    /// Runs a script as root without putting it on any command line, for scripts that hold secrets.
+    pub async fn root_secret_job(&self, script: &str, job: &Job) -> AppResult<()> {
+        // The function makes sh read the whole script before running it, so commands inside
+        // cannot consume the rest of it from stdin.
+        let body = format!("main() {{\n{script}\n}}\nmain </dev/null\n");
+        self.root_job("exec sh -s", Some(body.as_bytes()), job)
+            .await
+    }
+
     pub async fn run(
         &self,
         command: &str,
-        stdin: Option<&[u8]>,
+        stdin: Input<'_>,
         job: Option<&Job>,
         limit: Duration,
     ) -> AppResult<Output> {
@@ -158,15 +177,15 @@ impl Target {
     }
 }
 
-async fn local(command: &str, stdin: Option<&[u8]>, job: Option<&Job>) -> AppResult<Output> {
+async fn local(command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
     let mut child = tokio::process::Command::new("sh")
         .arg("-c")
         .arg(command)
         .env_remove("DATABASE_URL")
-        .stdin(if stdin.is_some() {
-            Stdio::piped()
-        } else {
+        .stdin(if matches!(stdin, Input::None) {
             Stdio::null()
+        } else {
+            Stdio::piped()
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -176,10 +195,15 @@ async fn local(command: &str, stdin: Option<&[u8]>, job: Option<&Job>) -> AppRes
 
     let input = child.stdin.take();
     let feed = async {
-        if let (Some(mut pipe), Some(data)) = (input, stdin) {
-            // The command may exit without reading its input.
-            let _ = pipe.write_all(data).await;
-        }
+        let mut pipe = input?;
+        let (data, open) = match stdin {
+            Input::None => return None,
+            Input::Data(data) => (data, false),
+            Input::Open(data) => (data, true),
+        };
+        // The command may exit without reading its input.
+        let _ = pipe.write_all(data).await;
+        open.then_some(pipe)
     };
     let mut out = child.stdout.take().context("no stdout")?;
     let mut err = child.stderr.take().context("no stderr")?;
@@ -204,7 +228,7 @@ async fn local(command: &str, stdin: Option<&[u8]>, job: Option<&Job>) -> AppRes
         }
         collector
     };
-    let ((), collector) = tokio::join!(feed, read);
+    let (_open_pipe, collector) = tokio::join!(feed, read);
     let status = child.wait().await.context("could not wait for sh")?;
     Ok(collector.finish(status.code().unwrap_or(255) as u32))
 }
@@ -285,19 +309,18 @@ impl Remote {
         Ok(session)
     }
 
-    async fn run(
-        &self,
-        command: &str,
-        stdin: Option<&[u8]>,
-        job: Option<&Job>,
-    ) -> AppResult<Output> {
+    async fn run(&self, command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
         let session = self.connect().await?;
         let mut channel = session.channel_open_session().await.map_err(ssh_error)?;
         channel.exec(true, command).await.map_err(ssh_error)?;
-        if let Some(data) = stdin {
-            channel.data(data).await.map_err(ssh_error)?;
+        match stdin {
+            Input::None => channel.eof().await.map_err(ssh_error)?,
+            Input::Data(data) => {
+                channel.data(data).await.map_err(ssh_error)?;
+                channel.eof().await.map_err(ssh_error)?;
+            }
+            Input::Open(data) => channel.data(data).await.map_err(ssh_error)?,
         }
-        channel.eof().await.map_err(ssh_error)?;
 
         let mut collector = Collector {
             job,

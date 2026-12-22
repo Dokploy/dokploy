@@ -44,6 +44,7 @@ pub fn page(admin: &Admin, title: &str, body: Html) -> Html {
                 nav {
                     a href="/servers" { "Servers" }
                     a href="/projects" { "Projects" }
+                    a href="/applications" { "Applications" }
                     a href="/databases" { "Databases" }
                     a href="/ssh-keys" { "SSH keys" }
                     a href="/organizations" { "Organizations" }

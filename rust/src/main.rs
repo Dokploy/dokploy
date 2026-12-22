@@ -1,6 +1,10 @@
+mod apps;
 mod auth;
+mod build;
+mod crypto;
 mod databases;
 mod docker;
+mod envs;
 mod error;
 mod exec;
 mod firewall;
@@ -12,6 +16,7 @@ mod packages;
 mod projects;
 mod servers;
 mod services;
+mod swarm;
 mod ui;
 mod util;
 
@@ -31,6 +36,7 @@ pub struct App {
     pub pool: PgPool,
     pub jobs: jobs::Jobs,
     pub logins: auth::LoginLimiter,
+    pub busy: swarm::Busy,
 }
 
 #[tokio::main]
@@ -41,6 +47,7 @@ async fn main() -> Result<()> {
         )
         .init();
 
+    crypto::init();
     let url = std::env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
     let pool = PgPoolOptions::new()
         .max_connections(10)
@@ -53,6 +60,7 @@ async fn main() -> Result<()> {
         pool,
         jobs: Default::default(),
         logins: Default::default(),
+        busy: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
 
@@ -146,11 +154,31 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/docker/prune", post(docker::prune))
         .route("/projects", get(projects::list).post(projects::create))
         .route("/projects/{id}/delete", post(projects::delete))
+        .route("/applications", get(apps::list).post(apps::create))
+        .route("/applications/{id}", get(apps::show))
+        .route("/applications/{id}/docker", post(apps::save_docker))
+        .route("/applications/{id}/git", post(apps::save_git))
+        .route("/applications/{id}/build", post(apps::save_build))
+        .route("/applications/{id}/env", post(apps::save_env))
+        .route("/applications/{id}/resources", post(apps::save_resources))
+        .route("/applications/{id}/ports", post(apps::add_port))
+        .route("/applications/{id}/ports/delete", post(apps::delete_port))
+        .route("/applications/{id}/mounts", post(apps::add_mount))
+        .route("/applications/{id}/mounts/delete", post(apps::delete_mount))
+        .route("/applications/{id}/deploy", post(apps::deploy))
+        .route("/applications/{id}/rollback", post(apps::rollback))
+        .route("/applications/{id}/start", post(apps::start_service))
+        .route("/applications/{id}/stop", post(apps::stop_service))
+        .route("/applications/{id}/delete", post(apps::delete))
+        .route("/applications/{id}/logs", get(apps::logs))
+        .route("/projects/{id}", get(projects::show))
+        .route("/projects/{id}/env", post(projects::save_env))
         .route("/databases", get(databases::list).post(databases::create))
         .route("/databases/{kind}/{id}", get(databases::show))
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))
         .route("/databases/{kind}/{id}/stop", post(databases::stop))
         .route("/databases/{kind}/{id}/port", post(databases::set_port))
+        .route("/databases/{kind}/{id}/env", post(databases::set_env))
         .route("/databases/{kind}/{id}/logs", get(databases::logs))
         .route("/databases/{kind}/{id}/delete", post(databases::delete))
         .route("/jobs", get(jobs::list))

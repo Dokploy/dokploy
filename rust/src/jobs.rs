@@ -16,6 +16,7 @@ use crate::{App, ui};
 const MAX_OUTPUT: usize = 2 * 1024 * 1024;
 
 pub struct Job {
+    pub id: String,
     organization_id: String,
     title: String,
     state: Mutex<JobState>,
@@ -63,6 +64,7 @@ where
     .execute(&app.pool)
     .await?;
     let job = Arc::new(Job {
+        id: id.clone(),
         organization_id: admin.org_id.clone(),
         title,
         state: Mutex::new(JobState {
@@ -138,6 +140,14 @@ pub async fn root_script(
 pub async fn mark_interrupted(app: &App) -> anyhow::Result<()> {
     sqlx::query(
         "update dokploy_rs.job set status = 'interrupted', finished_at = now() where status = 'running'",
+    )
+    .execute(&app.pool)
+    .await?;
+    sqlx::raw_sql(
+        r#"with stopped as (
+             update deployment set status = 'error', "errorMessage" = 'Dokploy was restarted during this deployment.'
+             where status = 'running' and "logPath" like 'job:%' returning "applicationId")
+           update application set "applicationStatus" = 'error' where "applicationId" in (select "applicationId" from stopped)"#,
     )
     .execute(&app.pool)
     .await?;

@@ -19,6 +19,10 @@ DATABASE_URL=postgres://user:password@127.0.0.1:5432/dokploy ./target/release/do
 `HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Open the address and create the
 owner account. Do this straight away: whoever opens a new install first becomes its owner.
 
+Set `BETTER_AUTH_SECRET` to a long random value and keep it safe: it encrypts the saved variables. For an
+existing install, use the same `BETTER_AUTH_SECRET` or `ENCRYPTION_KEY` as before (`_FILE` variants work
+too), or its variables cannot be read.
+
 Run the binary directly on the host, as root or as a user with passwordless sudo. "This server" manages
 the machine the process runs on, so inside a container it would manage that container. Put it behind
 HTTPS before using it over the internet.
@@ -38,11 +42,15 @@ Back up the database before pointing this build at an existing install.
 | systemd services, server restart | Written, not yet tried on a systemd machine |
 | Docker containers, images, builds, volumes, clean-up | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
+| Encrypted environment variables, shared by project and environment | Done |
 | Projects | Basic |
-| Applications: Git sources, build packs, deployments, rollbacks | Not started |
+| Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
+| Applications: Nixpacks builds | Written; the build itself has not been run to the end yet |
+| Applications: GitHub, GitLab, Gitea and Bitbucket accounts, uploaded files | Not started |
+| Applications: Railpack, Heroku and Paketo builds, separate registries and build servers, patches, preview deployments | Not started |
 | Domains, Traefik, certificates | Not started |
 | Docker Compose and templates | Not started |
-| Encrypted environment variables, advanced database settings | Not started |
+| Forms for advanced Swarm settings, MongoDB replica sets, libSQL, vault variables | Not started; saved Swarm settings are applied |
 | Backups and schedules | Not started |
 | Interactive terminal, file manager | Not started |
 | Member invitations and permissions, two-factor sign-in, API keys | Not started |
@@ -50,8 +58,8 @@ Back up the database before pointing this build at an existing install.
 | Webhooks and the public API | Not started |
 
 Until these exist, the build refuses rather than guesses: members without the owner or admin role cannot
-use it, accounts with two-factor authentication cannot sign in, and databases with advanced settings
-cannot be redeployed.
+use it, accounts with two-factor authentication cannot sign in, and services that use a setting marked as
+not started cannot be deployed.
 
 Code under `proprietary` directories has a separate license and is not part of this port.
 
