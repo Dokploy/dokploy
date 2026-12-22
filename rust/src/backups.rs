@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, Row};
 
+use crate::access::Actor;
 use crate::apps::{check, optional};
-use crate::auth::Admin;
 use crate::error::{AppResult, bad};
 use crate::jobs::Job;
 use crate::runs::{self, SERVICES, cron_field, find_container, next_run, tracked};
@@ -233,25 +233,25 @@ echo 'The backup was restored.'",
     ))
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<(Value, Service, &'static str)> {
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<(Value, Service, &'static str)> {
     let row: Value =
         sqlx::query_scalar(r#"select to_jsonb(b) from backup b where "backupId" = $1"#)
             .bind(id)
             .fetch_one(&app.pool)
             .await?;
     let (table, owner) = runs::owner(&row)?;
-    let service = swarm::load(app, admin, table, &owner).await?;
+    let service = swarm::load(app, actor, table, &owner).await?;
     Ok((row, service, table))
 }
 
-async fn open(app: &App, admin: &Admin, id: &str) -> AppResult<(Value, Source, Storage)> {
-    let (row, service, table) = load(app, admin, id).await?;
+async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(Value, Source, Storage)> {
+    let (row, service, table) = load(app, actor, id).await?;
     let source = Source::new(&row, service, table)?;
-    let storage = storage::load(app, admin, row["destinationId"].as_str().unwrap_or("")).await?;
+    let storage = storage::load(app, actor, row["destinationId"].as_str().unwrap_or("")).await?;
     Ok((row, source, storage))
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES})
            select '/backups/' || b."backupId", svc.name || coalesce(' / ' || b."serviceName", ''), b."databaseType"::text || ' ' || b.database,
@@ -259,16 +259,17 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                   coalesce((select status::text from deployment r where r."backupId" = b."backupId" order by r."createdAt" desc limit 1), '') as last
              from backup b join destination d on d."destinationId" = b."destinationId"
              join svc on svc.id = coalesce(b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId", b."libsqlId")
-             where svc."organizationId" = $1
+             where svc."organizationId" = $1 and ($2::text[] is null or svc.id = any($2))
            union all
            select '/volume-backups/' || v."volumeBackupId", svc.name, 'volume ' || v."volumeName", v."cronExpression", coalesce(v.enabled, false), d.name,
                   coalesce((select status::text from deployment r where r."volumeBackupId" = v."volumeBackupId" order by r."createdAt" desc limit 1), '')
              from volume_backup v join destination d on d."destinationId" = v."destinationId"
              join svc on svc.id = coalesce(v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId", v."libsqlId")
-             where svc."organizationId" = $1
+             where svc."organizationId" = $1 and ($2::text[] is null or svc.id = any($2))
            order by 2, 3"#
     )))
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
     let own: i64 = sqlx::query_scalar(
@@ -276,13 +277,13 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
     )
     .fetch_one(&app.pool)
     .await?;
-    let storages = storage::options(&app, &admin).await?;
+    let storages = storage::options(&app, &actor).await?;
     let databases =
-        runs::services(&app, &admin, &["postgres", "mysql", "mariadb", "mongo"]).await?;
-    let composes = runs::services(&app, &admin, &["compose"]).await?;
+        runs::services(&app, &actor, &["postgres", "mysql", "mariadb", "mongo"]).await?;
+    let composes = runs::services(&app, &actor, &["compose"]).await?;
     let any = runs::services(
         &app,
-        &admin,
+        &actor,
         &[
             "application",
             "compose",
@@ -295,11 +296,11 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
     )
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Backups",
         html! {
-            p { a href="/storage" { "Backup storage" } }
-            @if own > 0 && admin.instance_owner {
+            @if actor.is_admin() { p { a href="/storage" { "Backup storage" } } }
+            @if own > 0 && actor.local && actor.is_admin() {
                 p.error { "This version does not run the saved backup of Dokploy itself yet. Back up its PostgreSQL database another way." }
             }
             @if rows.is_empty() { p.muted { "No backups yet." } } @else {
@@ -315,7 +316,9 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                     }
                 }))
             }
-            @if storages.is_empty() {
+            @if storages.is_empty() && !actor.is_admin() {
+                p { "To create a backup, ask an admin of the organization to add a storage." }
+            } @else if storages.is_empty() {
                 p { "To create a backup, first " a href="/storage" { "add a storage" } "." }
             } @else {
                 h2 { "New backup" }
@@ -431,15 +434,15 @@ impl BackupInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<BackupInput>,
 ) -> AppResult<Redirect> {
     i.check()?;
-    storage::load(&app, &admin, &i.storage).await?;
+    storage::load(&app, &actor, &i.storage).await?;
     let (kind, target) = i.target.split_once(':').unwrap_or(("", ""));
     let table = runs::table(kind)?;
-    let service = swarm::load(&app, &admin, table, target).await?;
-    servers::open(&app, &admin, service.server_id()).await?;
+    let service = swarm::load(&app, &actor, table, target).await?;
+    servers::open(&app, &actor, service.server_id()).await?;
     let compose = table == "compose";
     let engine = if compose { i.engine.as_str() } else { table };
     let parsed = Engine::parse(engine)?;
@@ -484,13 +487,13 @@ pub async fn create(
     Ok(Redirect::to(&format!("/backups/{id}")))
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (row, service, _) = load(&app, &admin, &id).await?;
-    let storages = storage::options(&app, &admin).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (row, service, _) = load(&app, &actor, &id).await?;
+    let storages = storage::options(&app, &actor).await?;
     let base = format!("/backups/{id}");
     let text = |key: &str| row[key].as_str().unwrap_or("");
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("Backup of {}", service.name()),
         html! {
             p { a href="/backups" { "All backups" } }
@@ -507,14 +510,14 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<BackupInput>,
 ) -> AppResult<Redirect> {
     i.check()?;
-    let (_, service, _) = load(&app, &admin, &id).await?;
-    servers::open(&app, &admin, service.server_id()).await?;
-    storage::load(&app, &admin, &i.storage).await?;
+    let (_, service, _) = load(&app, &actor, &id).await?;
+    servers::open(&app, &actor, service.server_id()).await?;
+    storage::load(&app, &actor, &i.storage).await?;
     sqlx::query(
         r#"update backup set schedule = $1, enabled = $2, database = $3, prefix = $4, "customName" = $5, "destinationId" = $6,
              "keepLatestCount" = $7 where "backupId" = $8"#,
@@ -534,10 +537,10 @@ pub async fn update(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from backup where "backupId" = $1"#)
         .bind(&id)
         .execute(&app.pool)
@@ -545,26 +548,26 @@ pub async fn delete(
     Ok(Redirect::to("/backups"))
 }
 
-pub async fn run(app: &App, admin: &Admin, id: &str) -> AppResult<String> {
-    let (row, source, storage) = open(app, admin, id).await?;
+pub async fn run(app: &App, actor: &Actor, id: &str) -> AppResult<String> {
+    let (row, source, storage) = open(app, actor, id).await?;
     let script = backup_script(&row, &source, &storage)?;
-    start(app, admin, id, source, "Back up", script).await
+    start(app, actor, id, source, "Back up", script).await
 }
 
 async fn start(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     source: Source,
     verb: &str,
     script: String,
 ) -> AppResult<String> {
-    let (_, target) = servers::open(app, admin, source.service.server_id()).await?;
+    let (_, target) = servers::open(app, actor, source.service.server_id()).await?;
     let lock = swarm::lock(app, &format!("backup:{}", source.service.id))?;
     let title = format!("{verb} {}", source.service.name());
     tracked(
         app,
-        admin,
+        actor,
         title,
         "backupId",
         id,
@@ -578,10 +581,10 @@ async fn start(
 
 pub async fn run_now(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    Ok(Redirect::to(&run(&app, &admin, &id).await?))
+    Ok(Redirect::to(&run(&app, &actor, &id).await?))
 }
 
 pub fn restore_form(
@@ -623,16 +626,16 @@ pub fn chosen_file(folder: &str, file: &str, other: &str) -> AppResult<String> {
 
 pub async fn files(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Html> {
-    let (row, source, storage) = open(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, source.service.server_id()).await?;
+    let (row, source, storage) = open(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, source.service.server_id()).await?;
     let include = format!("*.{}", source.engine.extension());
     let files = storage::files(&target, &storage, &format!("{}/", source.folder), &include).await?;
     let base = format!("/backups/{id}");
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("Restore {}", source.service.name()),
         html! {
             p { a href=(base) { "Back to the backup" } }
@@ -654,15 +657,15 @@ pub struct RestoreInput {
 
 pub async fn restore(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<RestoreInput>,
 ) -> AppResult<Redirect> {
-    let (_, source, storage) = open(&app, &admin, &id).await?;
+    let (_, source, storage) = open(&app, &actor, &id).await?;
     let key = chosen_file(&source.folder, &i.file, &i.other)?;
     let script = restore_script(&source, &storage, &key, i.database.trim())?;
     Ok(Redirect::to(
-        &start(&app, &admin, &id, source, "Restore", script).await?,
+        &start(&app, &actor, &id, source, "Restore", script).await?,
     ))
 }
 

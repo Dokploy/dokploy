@@ -5,7 +5,7 @@ use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::util::{quote, random};
@@ -30,29 +30,29 @@ const PROVIDERS: [&str; 12] = [
 /// An S3 bucket that receives backups.
 pub struct Storage(Value);
 
-pub async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Storage> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Storage> {
     let row = sqlx::query_scalar(
         r#"select to_jsonb(d) from destination d where "destinationId" = $1 and "organizationId" = $2"#,
     )
     .bind(id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     Ok(Storage(row))
 }
 
-async fn all(app: &App, admin: &Admin) -> AppResult<Vec<Storage>> {
+async fn all(app: &App, actor: &Actor) -> AppResult<Vec<Storage>> {
     let rows: Vec<Value> = sqlx::query_scalar(
         r#"select to_jsonb(d) from destination d where "organizationId" = $1 order by name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
     Ok(rows.into_iter().map(Storage).collect())
 }
 
-pub async fn options(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
-    let all = all(app, admin).await?;
+pub async fn options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
+    let all = all(app, actor).await?;
     Ok(all
         .iter()
         .map(|s| (s.text("destinationId").into(), s.text("name").into()))
@@ -161,11 +161,11 @@ fn fields(s: Option<&Storage>) -> Html {
     }
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
-    let all = all(&app, &admin).await?;
-    let servers = servers::options(&app, &admin).await?;
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+    let all = all(&app, &actor).await?;
+    let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Backup storage",
         html! {
             p { a href="/backups" { "Back to backups" } }
@@ -203,7 +203,7 @@ pub struct StorageInput {
     flags: String,
 }
 
-async fn save(app: App, admin: Admin, id: Option<String>, i: StorageInput) -> AppResult<Redirect> {
+async fn save(app: App, actor: Actor, id: Option<String>, i: StorageInput) -> AppResult<Redirect> {
     let name = clean_name(&i.name)?;
     let (endpoint, bucket) = (i.endpoint.trim(), i.bucket.trim().trim_matches('/'));
     if !is_plain(endpoint) || !(endpoint.starts_with("https://") || endpoint.starts_with("http://"))
@@ -229,7 +229,7 @@ async fn save(app: App, admin: Admin, id: Option<String>, i: StorageInput) -> Ap
     )
     .bind(match &id {
         Some(id) => {
-            load(&app, &admin, id).await?;
+            load(&app, &actor, id).await?;
             id.clone()
         }
         None => random(21),
@@ -242,7 +242,7 @@ async fn save(app: App, admin: Admin, id: Option<String>, i: StorageInput) -> Ap
     .bind(i.access.trim())
     .bind(i.secret.trim())
     .bind(flags)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .execute(&app.pool)
     .await?;
     if saved.rows_affected() == 0 {
@@ -253,27 +253,27 @@ async fn save(app: App, admin: Admin, id: Option<String>, i: StorageInput) -> Ap
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<StorageInput>,
 ) -> AppResult<Redirect> {
-    save(app, admin, None, i).await
+    save(app, actor, None, i).await
 }
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<StorageInput>,
 ) -> AppResult<Redirect> {
-    save(app, admin, Some(id), i).await
+    save(app, actor, Some(id), i).await
 }
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from destination where "destinationId" = $1"#)
         .bind(&id)
         .execute(&app.pool)
@@ -288,12 +288,12 @@ pub struct TestInput {
 
 pub async fn test(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<TestInput>,
 ) -> AppResult<Html> {
-    let storage = load(&app, &admin, &id).await?;
-    let (view, target) = servers::open(&app, &admin, &i.server).await?;
+    let storage = load(&app, &actor, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &i.server).await?;
     let probe = quote(&storage.path(&format!("dokploy-test-{}", random(8))));
     let script = format!(
         "set -e\n{}flags='--retries 1 --low-level-retries 2 --contimeout 5s --timeout 10s'
@@ -304,7 +304,7 @@ rclone deletefile $flags {probe}",
     );
     target.root_secret(&script).await?.ok()?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Backup storage",
         html! {
             p role="status" { "The connection from " (view.name) " works: a test file was written, read and deleted." }

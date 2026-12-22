@@ -4,7 +4,7 @@ use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::util::is_package;
 use crate::{App, jobs, servers, ui};
@@ -29,14 +29,14 @@ esac
 true
 ";
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let text = target.root(&format!("{DETECT}{PENDING}")).await?.ok()?;
     let (manager, pending) = text.split_once('\n').unwrap_or((&text, ""));
     let count = pending.lines().count();
     let url = format!("/servers/{id}/packages");
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Updates and packages",
         html! {
@@ -107,7 +107,7 @@ fn script(action: &str, names: &[&str]) -> Option<String> {
 
 pub async fn act(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<PackageInput>,
 ) -> AppResult<Redirect> {
@@ -128,13 +128,13 @@ pub async fn act(
     let Some(script) = script(&input.action, &names) else {
         return bad("Unknown action.");
     };
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let title = format!(
         "{}: packages {} {}",
         view.name,
         input.action,
         names.join(" ")
     );
-    let url = jobs::root_script(&app, &admin, target, title.trim().into(), script, None).await?;
+    let url = jobs::root_script(&app, &actor, target, title.trim().into(), script, None).await?;
     Ok(Redirect::to(&url))
 }

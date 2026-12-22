@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Row};
 
+use crate::access::Actor;
 use crate::apps::{check, code, optional};
-use crate::auth::Admin;
 use crate::error::{AppError, AppResult, bad};
 use crate::jobs::Job;
 use crate::orgs::clean_name;
@@ -17,7 +17,7 @@ use crate::runs::{self, SERVICES, cron_field, find_container, next_run, tracked}
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
 use crate::{App, servers, swarm, ui};
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES})
            select s."scheduleId", s.name, s."cronExpression", coalesce(s.timezone, ''), s.enabled,
@@ -25,19 +25,24 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                   coalesce((select status::text from deployment d where d."scheduleId" = s."scheduleId" order by d."createdAt" desc limit 1), '')
            from schedule s left join svc on svc.id = coalesce(s."applicationId", s."composeId")
            left join server r on r."serverId" = s."serverId"
-           where coalesce(svc."organizationId", r."organizationId", s."organizationId") = $1 order by s.name"#
+           where coalesce(svc."organizationId", r."organizationId", s."organizationId") = $1 and ($2::text[] is null or svc.id = any($2)) order by s.name"#
     )))
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
-    let mut targets: Vec<(String, String)> = servers::options(&app, &admin)
-        .await?
+    let servers = if actor.is_admin() {
+        servers::options(&app, &actor).await?
+    } else {
+        Vec::new()
+    };
+    let mut targets: Vec<(String, String)> = servers
         .into_iter()
         .map(|(id, name)| (format!("server:{id}"), format!("{name} (server)")))
         .collect();
-    targets.extend(runs::services(&app, &admin, &["application", "compose"]).await?);
+    targets.extend(runs::services(&app, &actor, &["application", "compose"]).await?);
     Ok(ui::page(
-        &admin,
+        &actor,
         "Schedules",
         html! {
             p.muted { "Run a command on a server or inside a service at fixed times." }
@@ -54,7 +59,8 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                 }))
             }
             h2 { "New schedule" }
-            @if targets.is_empty() { p { a href="/servers" { "Add a server" } " first." } } @else {
+            @if targets.is_empty() && !actor.is_admin() { p.muted { "You have no applications or Compose services to run commands in." } }
+            @else if targets.is_empty() { p { a href="/servers" { "Add a server" } " first." } } @else {
                 form method="post" action="/schedules" {
                     label { "Run in" select name="target" { @for (v, n) in &targets { option value=(v) { (n) } } } }
                     (fields(None))
@@ -111,7 +117,7 @@ impl ScheduleInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<ScheduleInput>,
 ) -> AppResult<Redirect> {
     let (kind, target) = i.target.split_once(':').unwrap_or(("", ""));
@@ -125,14 +131,15 @@ pub async fn create(
     };
     let owner = match kind {
         "application" | "compose" => {
-            let service = swarm::load(&app, &admin, runs::table(kind)?, target).await?;
-            servers::open(&app, &admin, service.server_id()).await?;
+            let service = swarm::load(&app, &actor, runs::table(kind)?, target).await?;
+            servers::open(&app, &actor, service.server_id()).await?;
             target
         }
+        _ if !actor.is_admin() => return bad("Choose one of your services."),
         _ => {
-            servers::open(&app, &admin, target).await?;
+            servers::open(&app, &actor, target).await?;
             if target == "local" {
-                &admin.org_id
+                &actor.org_id
             } else {
                 target
             }
@@ -172,7 +179,7 @@ struct Plan {
     container: String,
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
     let row: Value =
         sqlx::query_scalar(r#"select to_jsonb(s) from schedule s where "scheduleId" = $1"#)
             .bind(id)
@@ -182,7 +189,7 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
     let kind = text("scheduleType");
     if matches!(kind, "application" | "compose") {
         let (table, owner) = runs::owner(&row)?;
-        let service = swarm::load(app, admin, table, &owner).await?;
+        let service = swarm::load(app, actor, table, &owner).await?;
         let part = text("serviceName");
         let container = if table == "compose" {
             if !is_docker_name(part) {
@@ -202,12 +209,15 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
             row,
         });
     }
+    if !actor.is_admin() {
+        return Err(AppError::NotFound);
+    }
     let server = match kind {
         "server" => text("serverId"),
-        _ if text("organizationId") == admin.org_id => "local",
+        _ if text("organizationId") == actor.org_id => "local",
         _ => return Err(AppError::NotFound),
     };
-    let (view, _) = servers::open(app, admin, server).await?;
+    let (view, _) = servers::open(app, actor, server).await?;
     Ok(Plan {
         server: server.into(),
         place: view.name,
@@ -216,12 +226,12 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
     })
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let plan = load(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let plan = load(&app, &actor, &id).await?;
     let base = format!("/schedules/{id}");
     let text = |key: &str| plan.row[key].as_str().unwrap_or("");
     Ok(ui::page(
-        &admin,
+        &actor,
         text("name"),
         html! {
             p { a href="/schedules" { "All schedules" } }
@@ -237,12 +247,12 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<ScheduleInput>,
 ) -> AppResult<Redirect> {
-    let plan = load(&app, &admin, &id).await?;
-    servers::open(&app, &admin, &plan.server).await?;
+    let plan = load(&app, &actor, &id).await?;
+    servers::open(&app, &actor, &plan.server).await?;
     let command = i.check(plan.row["scheduleType"] == "compose")?;
     let on_server = plan.container.is_empty();
     sqlx::query(
@@ -265,10 +275,10 @@ pub async fn update(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from schedule where "scheduleId" = $1"#)
         .bind(&id)
         .execute(&app.pool)
@@ -298,15 +308,15 @@ fn script(row: &Value, container: &str) -> String {
     )
 }
 
-pub async fn run(app: &App, admin: &Admin, id: &str) -> AppResult<String> {
-    let plan = load(app, admin, id).await?;
-    let (_, target) = servers::open(app, admin, &plan.server).await?;
+pub async fn run(app: &App, actor: &Actor, id: &str) -> AppResult<String> {
+    let plan = load(app, actor, id).await?;
+    let (_, target) = servers::open(app, actor, &plan.server).await?;
     let lock = swarm::lock(app, &format!("schedule:{id}"))?;
     let script = script(&plan.row, &plan.container);
     let title = plan.row["name"].as_str().unwrap_or("Schedule").to_string();
     tracked(
         app,
-        admin,
+        actor,
         title,
         "scheduleId",
         id,
@@ -320,8 +330,8 @@ pub async fn run(app: &App, admin: &Admin, id: &str) -> AppResult<String> {
 
 pub async fn run_now(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    Ok(Redirect::to(&run(&app, &admin, &id).await?))
+    Ok(Redirect::to(&run(&app, &actor, &id).await?))
 }

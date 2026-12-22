@@ -7,7 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sqlx::{Postgres, Transaction};
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::swarm::{self, Service};
 use crate::traefik::{self, Routes};
@@ -32,7 +32,7 @@ async fn rows(
 /// reached, nothing changes in the database either.
 async fn publish(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     s: &Service,
     mut tx: Transaction<'static, Postgres>,
 ) -> AppResult<()> {
@@ -51,14 +51,14 @@ async fn publish(
         redirects: rows(&mut *tx, "redirect", &s.id).await?,
         users,
     };
-    let (_, target) = servers::open(app, admin, s.server_id()).await?;
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
     traefik::apply(&target, &routes).await?;
     tx.commit().await?;
     Ok(())
 }
 
-async fn open(app: &App, admin: &Admin, id: &str) -> AppResult<(Service, swarm::Lock)> {
-    let s = swarm::load(app, admin, "application", id).await?;
+async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(Service, swarm::Lock)> {
+    let s = swarm::load(app, actor, "application", id).await?;
     let lock = swarm::lock(app, &format!("routes:{id}"))?;
     Ok((s, lock))
 }
@@ -98,8 +98,8 @@ pub fn fields(d: Option<&Value>) -> Html {
     }
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let s = swarm::load(&app, &admin, "application", &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let s = swarm::load(&app, &actor, "application", &id).await?;
     let domains = rows(&app.pool, "domain", &id).await?;
     let redirects = rows(&app.pool, "redirect", &id).await?;
     let users = rows(&app.pool, "security", &id).await?;
@@ -110,7 +110,7 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
             .await?;
     let base = format!("/applications/{id}");
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("{} domains", s.name()),
         html! {
             p { a href=(base) { "Back to the application" } }
@@ -279,25 +279,25 @@ impl Parsed {
 
 async fn save(
     app: App,
-    admin: Admin,
+    actor: Actor,
     id: String,
     domain: Option<String>,
     i: DomainInput,
 ) -> AppResult<Redirect> {
     let new = domain.is_none();
     let parsed = Parsed::new(&i, !new)?;
-    let (s, _lock) = open(&app, &admin, &id).await?;
+    let (s, _lock) = open(&app, &actor, &id).await?;
     let domain = domain.unwrap_or_else(|| random(21));
     let mut tx = app.pool.begin().await?;
     let changed = parsed
         .store(&app, &mut tx, &s, "application", &domain, new)
         .await?;
-    finish(&app, &admin, &s, tx, changed).await
+    finish(&app, &actor, &s, tx, changed).await
 }
 
 async fn finish(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     s: &Service,
     tx: Transaction<'static, Postgres>,
     changed: u64,
@@ -305,54 +305,54 @@ async fn finish(
     if changed == 0 {
         return Err(AppError::NotFound);
     }
-    publish(app, admin, s, tx).await?;
+    publish(app, actor, s, tx).await?;
     back(&s.id)
 }
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<DomainInput>,
 ) -> AppResult<Redirect> {
-    save(app, admin, id, None, i).await
+    save(app, actor, id, None, i).await
 }
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
     Form(i): Form<DomainInput>,
 ) -> AppResult<Redirect> {
-    save(app, admin, id, Some(domain), i).await
+    save(app, actor, id, Some(domain), i).await
 }
 
 /// Runs a statement that takes the application as `$1` and one of its rows as `$2`.
 async fn change(
     app: App,
-    admin: Admin,
+    actor: Actor,
     id: String,
     row: String,
     sql: &'static str,
 ) -> AppResult<Redirect> {
-    let (s, _lock) = open(&app, &admin, &id).await?;
+    let (s, _lock) = open(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
     let changed = sqlx::query(sql)
         .bind(&id)
         .bind(&row)
         .execute(&mut *tx)
         .await?;
-    finish(&app, &admin, &s, tx, changed.rows_affected()).await
+    finish(&app, &actor, &s, tx, changed.rows_affected()).await
 }
 
 pub async fn toggle(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         domain,
         r#"update domain set enabled = not enabled where "applicationId" = $1 and "domainId" = $2"#,
@@ -362,12 +362,12 @@ pub async fn toggle(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         domain,
         r#"delete from domain where "applicationId" = $1 and "domainId" = $2"#,
@@ -382,13 +382,13 @@ pub struct IdInput {
 
 pub async fn delete_user(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<IdInput>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         i.id,
         r#"delete from security where "applicationId" = $1 and "securityId" = $2"#,
@@ -398,13 +398,13 @@ pub async fn delete_user(
 
 pub async fn delete_redirect(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<IdInput>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         i.id,
         r#"delete from redirect where "applicationId" = $1 and "redirectId" = $2"#,
@@ -420,7 +420,7 @@ pub struct UserInput {
 
 pub async fn add_user(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<UserInput>,
 ) -> AppResult<Redirect> {
@@ -431,7 +431,7 @@ pub async fn add_user(
     if i.password.is_empty() || i.password.len() > 72 {
         return bad("The password must have 1 to 72 bytes.");
     }
-    let (s, _lock) = open(&app, &admin, &id).await?;
+    let (s, _lock) = open(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
     let added = sqlx::query(
         r#"insert into security ("securityId", username, password, "createdAt", "applicationId") values ($1, $2, $3, $4, $5)
@@ -447,7 +447,7 @@ pub async fn add_user(
     if added.rows_affected() == 0 {
         return bad("This user already exists. Delete it first to change its password.");
     }
-    finish(&app, &admin, &s, tx, 1).await
+    finish(&app, &actor, &s, tx, 1).await
 }
 
 #[derive(Deserialize)]
@@ -459,7 +459,7 @@ pub struct RedirectInput {
 
 pub async fn add_redirect(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<RedirectInput>,
 ) -> AppResult<Redirect> {
@@ -470,7 +470,7 @@ pub async fn add_redirect(
     if replacement.is_empty() || replacement.contains(char::is_whitespace) {
         return bad("Enter the new address.");
     }
-    let (s, _lock) = open(&app, &admin, &id).await?;
+    let (s, _lock) = open(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
     sqlx::query(
         r#"insert into redirect ("redirectId", regex, replacement, permanent, "createdAt", "applicationId") values ($1, $2, $3, $4, $5, $6)"#,
@@ -483,5 +483,5 @@ pub async fn add_redirect(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
-    finish(&app, &admin, &s, tx, 1).await
+    finish(&app, &actor, &s, tx, 1).await
 }

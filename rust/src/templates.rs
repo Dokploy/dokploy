@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sha2::Sha256;
 
-use crate::auth::Admin;
+use crate::access::{Actor, Created};
 use crate::compose::{check_place, insert_file, is_file_name, place};
 use crate::error::{AppError, AppResult, bad};
 use crate::util::{app_name, is_docker_name, now_iso, random};
@@ -73,7 +73,7 @@ pub struct Search {
     q: String,
 }
 
-pub async fn list(admin: Admin, Query(search): Query<Search>) -> AppResult<Html> {
+pub async fn list(actor: Actor, Query(search): Query<Search>) -> AppResult<Html> {
     let query = search.q.trim().to_lowercase();
     let mut found = entries().await?;
     found.retain(|e| {
@@ -83,7 +83,7 @@ pub async fn list(admin: Admin, Query(search): Query<Search>) -> AppResult<Html>
                 || e.tags.iter().any(|t| t.to_lowercase().contains(&query)))
     });
     Ok(ui::page(
-        &admin,
+        &actor,
         "Templates",
         html! {
             form method="get" action="/templates" {
@@ -107,12 +107,12 @@ async fn compose_file(id: &str) -> AppResult<String> {
     fetch(&format!("blueprints/{id}/docker-compose.yml")).await
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let file = compose_file(&id).await?;
-    let environments = databases::environments(&app, &admin).await?;
-    let servers = servers::options(&app, &admin).await?;
+    let environments = databases::environments(&app, &actor).await?;
+    let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         &id,
         html! {
             @if environments.is_empty() { p { a href="/projects" { "Create a project" } " first." } }
@@ -340,11 +340,11 @@ pub struct CreateInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<CreateInput>,
 ) -> AppResult<Redirect> {
-    let server = check_place(&app, &admin, &i.server, &i.environment).await?;
+    let server = check_place(&app, &actor, &i.server, &i.environment).await?;
     let file = compose_file(&id).await?;
     let template: toml::Table = fetch(&format!("blueprints/{id}/template.toml"))
         .await?
@@ -412,6 +412,7 @@ pub async fn create(
         .await?;
     }
     tx.commit().await?;
+    actor.created(&app, Created::Service, &compose).await?;
     Ok(Redirect::to(&format!("/compose/{compose}")))
 }
 

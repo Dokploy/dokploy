@@ -3,25 +3,27 @@ use axum::extract::{Path, State};
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
-use sqlx::Row;
+use sqlx::{AssertSqlSafe, Row};
 
-use crate::auth::Admin;
+use crate::access::{Actor, Created};
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
+use crate::runs::SERVICES;
 use crate::util::{now_iso, random};
 use crate::{App, crypto, envs, swarm, ui};
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select p."projectId", p.name, coalesce(p.description, ''),
              (select string_agg(e.name, ', ' order by e."createdAt") from environment e where e."projectId" = p."projectId")
-           from project p where p."organizationId" = $1 order by p."createdAt" desc"#,
+           from project p where p."organizationId" = $1 and ($2::text[] is null or p."projectId" = any($2)) order by p."createdAt" desc"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.projects())
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Projects",
         html! {
             @if rows.is_empty() { p.muted { "No projects yet." } } @else {
@@ -32,17 +34,19 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                             td { a href=(format!("/projects/{}", r.get::<String, _>(0))) { (name) } }
                             td { (r.get::<String, _>(2)) }
                             td { (r.get::<Option<String>, _>(3).unwrap_or_default()) }
-                            td { (ui::action(&format!("/projects/{}/delete", r.get::<String, _>(0)), "Delete",
-                                Some(&format!("Delete the project {name}?")), &[])) }
+                            td { @if actor.may("delete_projects") { (ui::action(&format!("/projects/{}/delete", r.get::<String, _>(0)), "Delete",
+                                Some(&format!("Delete the project {name}?")), &[])) } }
                         }
                     }
                 }))
             }
-            h2 { "New project" }
-            form method="post" action="/projects" {
-                label { "Name" input name="name" required maxlength="100"; }
-                label { "Description" input name="description" maxlength="500"; }
-                button { "Create project" }
+            @if actor.may("create_projects") {
+                h2 { "New project" }
+                form method="post" action="/projects" {
+                    label { "Name" input name="name" required maxlength="100"; }
+                    label { "Description" input name="description" maxlength="500"; }
+                    button { "Create project" }
+                }
             }
         },
     ))
@@ -56,10 +60,10 @@ pub struct ProjectInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<ProjectInput>,
 ) -> AppResult<Redirect> {
-    let (id, now) = (random(21), now_iso());
+    let (id, environment, now) = (random(21), random(21), now_iso());
     let mut tx = app.pool.begin().await?;
     sqlx::query(
         r#"insert into project ("projectId", name, description, "createdAt", "organizationId")
@@ -69,25 +73,29 @@ pub async fn create(
     .bind(clean_name(&input.name)?)
     .bind(input.description.trim())
     .bind(&now)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .execute(&mut *tx)
     .await?;
     sqlx::query(
         r#"insert into environment ("environmentId", name, "createdAt", "projectId", "isDefault")
            values ($1, 'production', $2, $3, true)"#,
     )
-    .bind(random(21))
+    .bind(&environment)
     .bind(&now)
     .bind(&id)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    Ok(Redirect::to("/projects"))
+    actor.created(&app, Created::Project, &id).await?;
+    actor
+        .created(&app, Created::Environment, &environment)
+        .await?;
+    Ok(Redirect::to(&format!("/projects/{id}")))
 }
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     let in_use: Option<bool> = sqlx::query_scalar(
@@ -104,7 +112,7 @@ pub async fn delete(
            where p."projectId" = $1 and p."organizationId" = $2 group by p."projectId""#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     if in_use.unwrap_or(false) {
@@ -117,18 +125,29 @@ pub async fn delete(
     Ok(Redirect::to("/projects"))
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let project = sqlx::query(
         r#"select name, env from project where "projectId" = $1 and "organizationId" = $2"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     let environments = sqlx::query(
-        r#"select "environmentId", name, env from environment where "projectId" = $1 order by "createdAt""#,
+        r#"select "environmentId", name, env, "isDefault" from environment
+           where "projectId" = $1 and ($2::text[] is null or "environmentId" = any($2)) order by "createdAt""#,
     )
     .bind(&id)
+    .bind(actor.environments())
+    .fetch_all(&app.pool)
+    .await?;
+    let services = sqlx::query(AssertSqlSafe(format!(
+        r#"with svc as ({SERVICES}) select svc.kind, svc.id, svc.name, svc."environmentId" from svc
+           join environment e on e."environmentId" = svc."environmentId"
+           where e."projectId" = $1 and svc.kind <> 'libsql' and ($2::text[] is null or svc.id = any($2)) order by svc.name"#
+    )))
+    .bind(&id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
     let mut scopes = vec![(
@@ -145,12 +164,39 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
         ));
     }
     Ok(ui::page(
-        &admin,
+        &actor,
         project.get(0),
         html! {
+            @for e in &environments {
+                @let (eid, name): (String, String) = (e.get(0), e.get(1));
+                h2 { (name) }
+                @if services.iter().any(|s| s.get::<String, _>(3) == eid) {
+                    ul {
+                        @for s in services.iter().filter(|s| s.get::<String, _>(3) == eid) {
+                            @let kind: String = s.get(0);
+                            li { a href=(service_url(&kind, s.get(1))) { (s.get::<String, _>(2)) } " " span.muted { (kind) } }
+                        }
+                    }
+                } @else {
+                    p.muted { "Nothing here yet." }
+                    @if !e.get::<bool, _>(3) && actor.may("delete_environments") {
+                        (ui::action(&format!("/projects/{id}/environments/delete"), "Delete environment", Some(&format!("Delete the environment {name}?")), &[("id", &eid)]))
+                    }
+                }
+            }
+            @if actor.may("create_environments") {
+                details {
+                    summary { "New environment" }
+                    form method="post" action=(format!("/projects/{id}/environments")) {
+                        label { "Name" input name="name" required maxlength="100" placeholder="staging"; }
+                        button { "Create environment" }
+                    }
+                }
+            }
+            h2 { "Variables" }
             p.muted { "Services use these as ${{project.NAME}} and ${{environment.NAME}}. Changes take effect when a service is deployed again." }
             @for (scope, title, env) in &scopes {
-                h2 { (title) }
+                h3 { (title) }
                 form method="post" action=(format!("/projects/{id}/env")) {
                     input type="hidden" name="environment" value=(scope);
                     label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (env) } }
@@ -169,10 +215,17 @@ pub struct EnvInput {
 
 pub async fn save_env(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<EnvInput>,
 ) -> AppResult<Redirect> {
+    if !input.environment.is_empty()
+        && actor
+            .environments()
+            .is_some_and(|e| !e.contains(&input.environment))
+    {
+        return Err(AppError::NotFound);
+    }
     let text = input.env.replace('\r', "");
     if !text.trim().is_empty() && envs::parse(&text).is_empty() {
         return bad("Write each variable as NAME=value.");
@@ -191,12 +244,84 @@ pub async fn save_env(
     let mut query = changed
         .bind(crypto::encrypt(&text))
         .bind(&id)
-        .bind(&admin.org_id);
+        .bind(&actor.org_id);
     if !input.environment.is_empty() {
         query = query.bind(&input.environment);
     }
     if query.execute(&app.pool).await?.rows_affected() == 0 {
         return Err(AppError::NotFound);
+    }
+    Ok(Redirect::to(&format!("/projects/{id}")))
+}
+
+pub fn service_url(kind: &str, id: String) -> String {
+    match kind {
+        "application" => format!("/applications/{id}"),
+        "compose" => format!("/compose/{id}"),
+        _ => format!("/databases/{kind}/{id}"),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct EnvironmentInput {
+    name: String,
+}
+
+pub async fn create_environment(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(input): Form<EnvironmentInput>,
+) -> AppResult<Redirect> {
+    let environment = random(21);
+    let created = sqlx::query(
+        r#"insert into environment ("environmentId", name, "createdAt", "projectId", "isDefault")
+           select $1, $2, $3, "projectId", false from project where "projectId" = $4 and "organizationId" = $5"#,
+    )
+    .bind(&environment)
+    .bind(clean_name(&input.name)?)
+    .bind(now_iso())
+    .bind(&id)
+    .bind(&actor.org_id)
+    .execute(&app.pool)
+    .await?;
+    if created.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    actor
+        .created(&app, Created::Environment, &environment)
+        .await?;
+    Ok(Redirect::to(&format!("/projects/{id}")))
+}
+
+#[derive(Deserialize)]
+pub struct EnvironmentId {
+    id: String,
+}
+
+pub async fn delete_environment(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(input): Form<EnvironmentId>,
+) -> AppResult<Redirect> {
+    if actor.environments().is_some_and(|e| !e.contains(&input.id)) {
+        return Err(AppError::NotFound);
+    }
+    let deleted = sqlx::query(AssertSqlSafe(format!(
+        r#"with svc as ({SERVICES}) delete from environment e using project p
+           where p."projectId" = e."projectId" and p."projectId" = $1 and p."organizationId" = $2 and e."environmentId" = $3
+             and not e."isDefault" and not exists (select 1 from svc where svc."environmentId" = e."environmentId")"#
+    )))
+    .bind(&id)
+    .bind(&actor.org_id)
+    .bind(&input.id)
+    .execute(&app.pool)
+    .await?;
+    if deleted.rows_affected() == 0 {
+        return bad(
+            "Only an empty environment that is not the project's first one can be deleted.",
+        );
     }
     Ok(Redirect::to(&format!("/projects/{id}")))
 }

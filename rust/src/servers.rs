@@ -7,7 +7,7 @@ use maud::{Html, html};
 use serde::Deserialize;
 use sqlx::Row;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Remote, Target};
 use crate::orgs::clean_name;
@@ -21,9 +21,9 @@ pub struct ServerView {
 }
 
 /// Resolves a server id for the active organization. "local" is the machine Dokploy runs on.
-pub async fn open(app: &App, admin: &Admin, id: &str) -> AppResult<(ServerView, Target)> {
+pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, Target)> {
     if id == "local" {
-        if !admin.instance_owner {
+        if !actor.local {
             return Err(AppError::NotFound);
         }
         let view = ServerView {
@@ -41,7 +41,7 @@ pub async fn open(app: &App, admin: &Admin, id: &str) -> AppResult<(ServerView, 
            where s."serverId" = $1 and s."organizationId" = $2"#,
     )
     .bind(id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     let (host, port, user): (String, i32, String) = (row.get(1), row.get(2), row.get(3));
@@ -62,11 +62,11 @@ pub async fn open(app: &App, admin: &Admin, id: &str) -> AppResult<(ServerView, 
     Ok((view, target))
 }
 
-async fn key_options(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
+async fn key_options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     Ok(sqlx::query(
         r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?
     .iter()
@@ -75,17 +75,17 @@ async fn key_options(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)
 }
 
 /// Servers the current user can deploy to, as (id, name).
-pub async fn options(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
+pub async fn options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     let mut servers: Vec<(String, String)> = sqlx::query(
         r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'deploy' order by name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?
     .iter()
     .map(|r| (r.get(0), r.get(1)))
     .collect();
-    if admin.instance_owner {
+    if actor.local {
         servers.insert(0, ("local".into(), "This server".into()));
     }
     Ok(servers)
@@ -113,41 +113,43 @@ fn server_fields(keys: &[(String, String)], v: Fields) -> Html {
     }
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select "serverId", name, username || '@' || "ipAddress" || ':' || port, "serverType"::text
            from server where "organizationId" = $1 order by "createdAt""#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
-    let keys = key_options(&app, &admin).await?;
+    let keys = key_options(&app, &actor).await?;
+    let tab = if actor.is_admin() { "" } else { "/docker" };
     Ok(ui::page(
-        &admin,
+        &actor,
         "Servers",
         html! {
-            @if rows.is_empty() && !admin.instance_owner {
+            @if rows.is_empty() && !actor.local {
                 p.muted { "This organization has no servers yet." }
             } @else {
                 (ui::table(&["Name", "Address", "Type"], html! {
-                    @if admin.instance_owner {
+                    @if actor.local {
                         tr {
-                            td { a href="/servers/local" { "This server" } }
+                            td { a href=(format!("/servers/local{tab}")) { "This server" } }
                             td { "The machine Dokploy runs on" }
                             td { "deploy" }
                         }
                     }
                     @for r in &rows {
                         tr {
-                            td { a href=(format!("/servers/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
+                            td { a href=(format!("/servers/{}{tab}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
                             td { (r.get::<String, _>(2)) }
                             td { (r.get::<String, _>(3)) }
                         }
                     }
                 }))
             }
-            h2 { "Add a server" }
-            @if keys.is_empty() {
+            @if actor.is_admin() { h2 { "Add a server" } }
+            @if !actor.is_admin() {}
+            @else if keys.is_empty() {
                 p { a href="/ssh-keys" { "Create an SSH key" } " first, and add its public key to the server." }
             } @else {
                 form method="post" action="/servers" {
@@ -169,7 +171,7 @@ pub struct ServerInput {
 }
 
 impl ServerInput {
-    async fn check(&self, app: &App, admin: &Admin) -> AppResult<()> {
+    async fn check(&self, app: &App, actor: &Actor) -> AppResult<()> {
         clean_name(&self.name)?;
         if !is_host(self.host.trim()) {
             return bad("Enter a valid IP address or hostname.");
@@ -180,7 +182,7 @@ impl ServerInput {
         if !is_username(&self.username) {
             return bad("Enter a valid user name.");
         }
-        if !key_options(app, admin)
+        if !key_options(app, actor)
             .await?
             .iter()
             .any(|(id, _)| *id == self.ssh_key)
@@ -193,10 +195,10 @@ impl ServerInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<ServerInput>,
 ) -> AppResult<Redirect> {
-    input.check(&app, &admin).await?;
+    input.check(&app, &actor).await?;
     let id = random(21);
     sqlx::query(
         r#"insert into server ("serverId", name, "ipAddress", port, username, "appName", "createdAt", "organizationId", "sshKeyId")
@@ -209,7 +211,7 @@ pub async fn create(
     .bind(&input.username)
     .bind(app_name("server"))
     .bind(now_iso())
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .bind(&input.ssh_key)
     .execute(&app.pool)
     .await?;
@@ -218,7 +220,7 @@ pub async fn create(
 
 pub async fn settings(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Html> {
     let row = sqlx::query(
@@ -227,7 +229,7 @@ pub async fn settings(
            where s."serverId" = $1 and s."organizationId" = $2"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     let (name, host, user): (String, String, String) = (row.get(0), row.get(1), row.get(3));
@@ -237,9 +239,9 @@ pub async fn settings(
         name: name.clone(),
         address: format!("{user}@{host}:{}", row.get::<i32, _>(2)),
     };
-    let keys = key_options(&app, &admin).await?;
+    let keys = key_options(&app, &actor).await?;
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Settings",
         html! {
@@ -268,17 +270,17 @@ pub async fn settings(
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<ServerInput>,
 ) -> AppResult<Redirect> {
-    input.check(&app, &admin).await?;
+    input.check(&app, &actor).await?;
     let mut tx = app.pool.begin().await?;
     let old = sqlx::query(
         r#"select "ipAddress", port from server where "serverId" = $1 and "organizationId" = $2 for update"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query(
@@ -306,7 +308,7 @@ pub async fn update(
 
 pub async fn reset_host_key(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     sqlx::query(
@@ -314,7 +316,7 @@ pub async fn reset_host_key(
            where h.server_id = s."serverId" and s."serverId" = $1 and s."organizationId" = $2"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to(&format!("/servers/{id}/settings")))
@@ -322,7 +324,7 @@ pub async fn reset_host_key(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     let active: bool = sqlx::query_scalar(
@@ -337,7 +339,7 @@ pub async fn delete(
            from server s where s."serverId" = $1 and s."organizationId" = $2"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     if active {
@@ -368,10 +370,10 @@ true
 
 pub async fn overview(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Html> {
-    let (view, target) = open(&app, &admin, &id).await?;
+    let (view, target) = open(&app, &actor, &id).await?;
     let facts = match target.root(FACTS).await.and_then(|o| o.ok()) {
         Ok(text) => Ok(text),
         Err(AppError::Remote(m) | AppError::BadRequest(m)) => Err(m),
@@ -379,7 +381,7 @@ pub async fn overview(
     };
     let ready = facts.as_ref().is_ok_and(|f| f.contains("Swarm=active"));
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Overview",
         html! {
@@ -408,10 +410,10 @@ pub async fn overview(
 
 pub async fn reboot(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let (view, target) = open(&app, &admin, &id).await?;
+    let (view, target) = open(&app, &actor, &id).await?;
     // Delayed and detached, so the SSH session can report success before the machine goes down.
     let script =
         "command -v shutdown >/dev/null || { echo 'shutdown is not available here' >&2; exit 1; }
@@ -419,7 +421,7 @@ nohup sh -c 'sleep 3; shutdown -r now' >/dev/null 2>&1 &
 echo 'Restarting in 3 seconds.'";
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("Restart {}", view.name),
         script.into(),
@@ -454,13 +456,13 @@ echo "The server is ready."
 
 pub async fn prepare(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let (view, target) = open(&app, &admin, &id).await?;
+    let (view, target) = open(&app, &actor, &id).await?;
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("Prepare {}", view.name),
         PREPARE.into(),
@@ -472,12 +474,12 @@ pub async fn prepare(
 
 pub async fn command_form(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Html> {
-    let (view, _) = open(&app, &admin, &id).await?;
+    let (view, _) = open(&app, &actor, &id).await?;
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Command",
         html! {
@@ -492,7 +494,7 @@ pub async fn command_form(
 
 pub async fn command(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<HashMap<String, String>>,
 ) -> AppResult<Redirect> {
@@ -503,7 +505,7 @@ pub async fn command(
     if command.trim().is_empty() || command.contains('\0') {
         return bad("Enter a command.");
     }
-    let (view, target) = open(&app, &admin, &id).await?;
+    let (view, target) = open(&app, &actor, &id).await?;
     let summary: String = command
         .trim()
         .lines()
@@ -514,7 +516,7 @@ pub async fn command(
         .collect();
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("{}: {summary}", view.name),
         command,

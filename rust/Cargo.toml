@@ -12,9 +12,11 @@ anyhow = "1"
 axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
 base64 = "0.22"
 bcrypt = "0.19"
+chacha20poly1305 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 chrono-tz = "0.10.4"
 croner = "3"
+data-encoding = "2.11.1"
 futures-util = { version = "0.3.34", default-features = false }
 hex = "0.4"
 hmac = "0.12"
@@ -23,6 +25,7 @@ include_dir = "0.7"
 libc = "0.2.192"
 maud = { version = "0.28", features = ["axum"] }
 pty-process = { version = "0.5.4", features = ["async"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.10"
 regex = "1.13.2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
@@ -30,6 +33,7 @@ russh = { version = "0.66", default-features = false, features = ["ring", "rsa",
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha1 = "0.10"
 sha2 = "0.10"
 sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring", "chrono", "json"] }
 tokio = { version = "1", features = ["full"] }

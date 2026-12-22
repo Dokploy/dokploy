@@ -5,9 +5,10 @@ use aes_gcm::{Aes256Gcm, Nonce};
 use anyhow::{Context, Result, bail};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use hmac::{Hmac, Mac};
 use rand::Rng;
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 
 const PREFIX: &str = "enc:v1:";
 const LEGACY_SECRET: &str = "better-auth-secret-123456789";
@@ -38,16 +39,20 @@ fn read_secret(name: &str) -> Option<String> {
     })
 }
 
-static KEYS: LazyLock<Keys> = LazyLock::new(|| {
-    let auth = read_secret("BETTER_AUTH_SECRET").unwrap_or_else(|| {
+static AUTH_SECRET: LazyLock<String> = LazyLock::new(|| {
+    read_secret("BETTER_AUTH_SECRET").unwrap_or_else(|| {
         tracing::warn!(
             "BETTER_AUTH_SECRET is not set. Stored variables are encrypted with a publicly known key."
         );
         LEGACY_SECRET.into()
-    });
+    })
+});
+
+static KEYS: LazyLock<Keys> = LazyLock::new(|| {
+    let auth = &*AUTH_SECRET;
     let encryption = read_secret("ENCRYPTION_KEY");
-    let primary = derive(encryption.as_deref().unwrap_or(&auth));
-    let mut fallbacks = vec![derive(&auth), derive(LEGACY_SECRET)];
+    let primary = derive(encryption.as_deref().unwrap_or(auth));
+    let mut fallbacks = vec![derive(auth), derive(LEGACY_SECRET)];
     // Left there when a backup made on another server was restored with its key.
     if let Ok(text) = std::fs::read_to_string(RESTORED_KEYS) {
         fallbacks.extend(
@@ -97,6 +102,29 @@ pub fn decrypt(value: &str) -> Result<String> {
     bail!("no key can decrypt the value")
 }
 
+/// The format in which better-auth stores two-factor secrets: hex of a nonce and the sealed text.
+pub fn seal(value: &str) -> String {
+    let mut nonce = [0u8; 24];
+    rand::rng().fill_bytes(&mut nonce);
+    let cipher = XChaCha20Poly1305::new(&Sha256::digest(AUTH_SECRET.as_bytes()));
+    let sealed = cipher
+        .encrypt(&XNonce::from(nonce), value.as_bytes())
+        .expect("encrypting in memory cannot fail");
+    hex::encode([&nonce[..], &sealed].concat())
+}
+
+pub fn unseal(value: &str) -> Result<String> {
+    let bytes = hex::decode(value).context("invalid hex")?;
+    let (nonce, sealed) = bytes
+        .split_first_chunk::<24>()
+        .context("sealed value is too short")?;
+    let cipher = XChaCha20Poly1305::new(&Sha256::digest(AUTH_SECRET.as_bytes()));
+    let text = cipher
+        .decrypt(&XNonce::from(*nonce), sealed)
+        .map_err(|_| anyhow::anyhow!("BETTER_AUTH_SECRET does not match the stored value"))?;
+    Ok(String::from_utf8(text)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,5 +143,14 @@ mod tests {
         // Made with encryptValue() from packages/server/src/lib/encryption.ts and its default secret.
         let sealed = include_str!("../tests/encrypted_by_node.txt").trim();
         assert_eq!(decrypt(sealed).unwrap(), "TOKEN=from-node\nX=1");
+    }
+
+    #[test]
+    fn seals_like_better_auth() {
+        // Made with symmetricEncrypt() from better-auth 1.6.23 and the default secret.
+        let sealed = "c09bde5ec6e2698798b7c983e76c8cdfdd86a3d92013a9996aee1e2c0add7f7504a594a26af213c1cb24b4f275d821ce08b60959207780";
+        assert_eq!(unseal(sealed).unwrap(), "[\"abcde-12345\"]");
+        assert_eq!(unseal(&seal("x")).unwrap(), "x");
+        assert!(unseal("00").is_err());
     }
 }

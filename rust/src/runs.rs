@@ -11,7 +11,8 @@ use maud::{Html, html};
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Row};
 
-use crate::auth::{Admin, User};
+use crate::access::Actor;
+use crate::auth::User;
 use crate::error::{AppResult, bad};
 use crate::jobs::{self, Job};
 use crate::util::{now_iso, random};
@@ -21,7 +22,7 @@ const KEEP_RUNS: i64 = 20;
 
 /// Every service of every organization, to be used as `with svc as (...)`.
 pub const SERVICES: &str = r#"
-    select x.kind, x.id, x.name, x."appName", x."serverId", p."organizationId" from (
+    select x.kind, x.id, x.name, x."appName", x."serverId", x."environmentId", p."organizationId" from (
         select 'application' as kind, "applicationId" as id, name, "appName", "serverId", "environmentId" from application
         union all select 'compose', "composeId", name, "appName", "serverId", "environmentId" from compose
         union all select 'postgres', "postgresId", name, "appName", "serverId", "environmentId" from postgres
@@ -62,16 +63,17 @@ pub fn owner(row: &Value) -> AppResult<(&'static str, String)> {
 /// Services of the active organization as `kind:id` and name.
 pub async fn services(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     kinds: &[&str],
 ) -> AppResult<Vec<(String, String)>> {
     let rows = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES}) select kind || ':' || id, name || ' (' || kind || ')' from svc
-           where "organizationId" = $1 and kind = any($2) and ("serverId" is not null or $3) order by name"#
+           where "organizationId" = $1 and kind = any($2) and ("serverId" is not null or $3) and ($4::text[] is null or id = any($4)) order by name"#
     )))
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .bind(kinds.iter().map(|k| k.to_string()).collect::<Vec<_>>())
-    .bind(admin.instance_owner)
+    .bind(actor.local)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
     Ok(rows.iter().map(|r| (r.get(0), r.get(1))).collect())
@@ -148,7 +150,7 @@ pub fn next_run(cron: &str, zone: &str, enabled: bool) -> String {
 /// Runs work as a job and records it in the history of the row `id`. `column` must be a constant.
 pub async fn tracked<F, Fut>(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     title: String,
     column: &'static str,
     id: &str,
@@ -159,7 +161,7 @@ where
     Fut: Future<Output = AppResult<()>> + Send + 'static,
 {
     let (pool, id) = (app.pool.clone(), id.to_string());
-    jobs::spawn(app, admin, title.clone(), move |job| async move {
+    jobs::spawn(app, actor, title.clone(), move |job| async move {
         let run = random(21);
         sqlx::query(AssertSqlSafe(format!(
             r#"insert into deployment ("deploymentId", title, "logPath", "{column}", "createdAt", "startedAt")
@@ -222,17 +224,18 @@ pub async fn history(app: &App, column: &'static str, id: &str) -> AppResult<Htm
 }
 
 /// Acts for an organization when nobody is signed in. Rows on the machine Dokploy runs on can
-/// only have been saved by the instance owner, so they may run here.
-fn timetable(org: String) -> Admin {
-    Admin(User {
-        id: String::new(),
-        email: "Schedule".into(),
-        token: String::new(),
-        org_id: org,
-        role: "owner".into(),
-        orgs: Vec::new(),
-        instance_owner: true,
-    })
+/// only have been saved by someone who may use it, so they may run here.
+fn timetable(org: String) -> Actor {
+    Actor {
+        user: User {
+            email: "Schedule".into(),
+            org_id: org,
+            role: "owner".into(),
+            local: true,
+            ..Default::default()
+        },
+        limits: None,
+    }
 }
 
 async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Result<()> {
@@ -261,16 +264,16 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
         if due.is_none_or(|t| t > to) {
             continue;
         }
-        let admin = timetable(r.get(4));
+        let actor = timetable(r.get(4));
         let (column, started) = match kind.as_str() {
-            "backup" => ("backupId", backups::run(app, &admin, &id).await),
-            "volume" => ("volumeBackupId", volumes::run(app, &admin, &id).await),
-            _ => ("scheduleId", schedules::run(app, &admin, &id).await),
+            "backup" => ("backupId", backups::run(app, &actor, &id).await),
+            "volume" => ("volumeBackupId", volumes::run(app, &actor, &id).await),
+            _ => ("scheduleId", schedules::run(app, &actor, &id).await),
         };
         if let Err(e) = started {
             tracing::warn!("{kind} {id} could not start: {e:?}");
             let title = "Could not start".into();
-            if let Err(e) = tracked(app, &admin, title, column, &id, |_| async { Err(e) }).await {
+            if let Err(e) = tracked(app, &actor, title, column, &id, |_| async { Err(e) }).await {
                 tracing::error!("{kind} {id}: the failure could not be recorded: {e:?}");
             }
         }

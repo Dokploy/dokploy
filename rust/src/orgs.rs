@@ -5,7 +5,8 @@ use maud::{Html, html};
 use serde::Deserialize;
 use sqlx::{PgConnection, Row};
 
-use crate::auth::{Admin, User};
+use crate::access::Actor;
+use crate::auth::Session;
 use crate::error::{AppError, AppResult, bad};
 use crate::util::random;
 use crate::{App, ui};
@@ -40,7 +41,7 @@ pub async fn insert(
     Ok(())
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select o.id, o.name, m.role,
              (select count(*) from server s where s."organizationId" = o.id),
@@ -48,11 +49,18 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
            from organization o join member m on m.organization_id = o.id
            where m.user_id = $1 order by o.created_at"#,
     )
-    .bind(&admin.id)
+    .bind(&actor.id)
+    .fetch_all(&app.pool)
+    .await?;
+    let invitations: Vec<(String, String)> = sqlx::query_as(
+        "select i.id, o.name from invitation i join organization o on o.id = i.organization_id
+         where i.email = $1 and i.status = 'pending' and i.expires_at > now() at time zone 'utc'",
+    )
+    .bind(actor.email.to_lowercase())
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Organizations",
         html! {
             p.muted { "Each organization has its own servers, SSH keys, projects and databases." }
@@ -62,7 +70,7 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                     @let name: String = r.get(1);
                     @let role: String = r.get(2);
                     tr {
-                        td { (name) @if id == admin.org_id { " " (ui::badge("active")) } }
+                        td { (name) @if id == actor.org_id { " " (ui::badge("active")) } }
                         td { (role) }
                         td { (r.get::<i64, _>(3)) }
                         td { (r.get::<i64, _>(4)) }
@@ -79,10 +87,18 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                     }
                 }
             }))
-            h2 { "New organization" }
-            form method="post" action="/organizations" {
-                label { "Name" input name="name" required maxlength="100"; }
-                button { "Create organization" }
+            @if !invitations.is_empty() {
+                h2 { "Invitations" }
+                @for (token, name) in &invitations {
+                    p { a href=(format!("/invitation?token={token}")) { "Join " (name) } }
+                }
+            }
+            @if actor.is_admin() {
+                h2 { "New organization" }
+                form method="post" action="/organizations" {
+                    label { "Name" input name="name" required maxlength="100"; }
+                    button { "Create organization" }
+                }
             }
         },
     ))
@@ -103,15 +119,15 @@ pub fn clean_name(name: &str) -> AppResult<&str> {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
     let id = random(21);
     let mut tx = app.pool.begin().await?;
-    insert(&mut tx, &id, clean_name(&input.name)?, &admin.id, false).await?;
+    insert(&mut tx, &id, clean_name(&input.name)?, &actor.id, false).await?;
     sqlx::query("update session set active_organization_id = $1 where token = $2")
         .bind(&id)
-        .bind(&admin.token)
+        .bind(&actor.token)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -125,30 +141,34 @@ pub struct SwitchInput {
 
 pub async fn switch(
     State(app): State<App>,
-    user: User,
+    actor: Session,
     Form(input): Form<SwitchInput>,
 ) -> AppResult<Redirect> {
-    if !user.orgs.iter().any(|(id, _)| *id == input.id) {
+    let switched = sqlx::query(
+        "update session set active_organization_id = $1 where token = $2
+           and exists (select 1 from member where organization_id = $1 and user_id = $3)",
+    )
+    .bind(&input.id)
+    .bind(&actor.token)
+    .bind(&actor.id)
+    .execute(&app.pool)
+    .await?;
+    if switched.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
-    sqlx::query("update session set active_organization_id = $1 where token = $2")
-        .bind(&input.id)
-        .bind(&user.token)
-        .execute(&app.pool)
-        .await?;
-    Ok(Redirect::to("/servers"))
+    Ok(Redirect::to("/"))
 }
 
 pub async fn rename(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
     let changed = sqlx::query("update organization set name = $1 where id = $2 and owner_id = $3")
         .bind(clean_name(&input.name)?)
         .bind(&id)
-        .bind(&admin.id)
+        .bind(&actor.id)
         .execute(&app.pool)
         .await?;
     if changed.rows_affected() == 0 {
@@ -159,10 +179,10 @@ pub async fn rename(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    if admin.orgs.len() < 2 {
+    if actor.orgs.len() < 2 {
         return bad("You cannot delete your only organization.");
     }
     let row = sqlx::query(
@@ -172,7 +192,7 @@ pub async fn delete(
            from organization o where o.id = $1 and o.owner_id = $2"#,
     )
     .bind(&id)
-    .bind(&admin.id)
+    .bind(&actor.id)
     .fetch_one(&app.pool)
     .await?;
     if row.get(0) {

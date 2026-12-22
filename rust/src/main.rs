@@ -1,3 +1,5 @@
+mod access;
+mod account;
 mod apps;
 mod auth;
 mod backups;
@@ -15,6 +17,7 @@ mod files;
 mod firewall;
 mod jobs;
 mod keys;
+mod members;
 mod migrate;
 mod orgs;
 mod packages;
@@ -28,6 +31,7 @@ mod swarm;
 mod templates;
 mod terminal;
 mod traefik;
+mod two_factor;
 mod ui;
 mod util;
 mod volumes;
@@ -49,6 +53,7 @@ pub struct App {
     pub pool: PgPool,
     pub jobs: jobs::Jobs,
     pub logins: auth::LoginLimiter,
+    pub two_factor: two_factor::Pending,
     pub busy: swarm::Busy,
 }
 
@@ -68,11 +73,16 @@ async fn main() -> Result<()> {
         .await
         .context("could not connect to PostgreSQL")?;
     migrate::run(&pool).await?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(command) = args.first() {
+        return account::command(&pool, command, args.get(1).map(String::as_str)).await;
+    }
 
     let app = App {
         pool,
         jobs: Default::default(),
         logins: Default::default(),
+        two_factor: Default::default(),
         busy: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
@@ -90,9 +100,17 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+async fn home(user: auth::User) -> Redirect {
+    Redirect::to(match user.role.as_str() {
+        "owner" | "admin" => "/servers",
+        "member" => "/projects",
+        _ => "/account",
+    })
+}
+
 fn router(app: App) -> Router {
     Router::new()
-        .route("/", get(|| async { Redirect::to("/servers") }))
+        .route("/", get(home))
         .route("/health", get(|| async { "ok" }))
         .route(
             "/style.css",
@@ -114,7 +132,30 @@ fn router(app: App) -> Router {
         )
         .route("/setup", get(auth::setup_form).post(auth::setup))
         .route("/login", get(auth::login_form).post(auth::login))
+        .route(
+            "/login/code",
+            get(two_factor::code_form).post(two_factor::check_code),
+        )
         .route("/logout", post(auth::logout))
+        .route(
+            "/invitation",
+            get(members::invitation).post(members::register),
+        )
+        .route("/invitation/accept", post(members::accept))
+        .route("/members", get(members::list).post(members::invite))
+        .route("/members/invitations/delete", post(members::uninvite))
+        .route(
+            "/members/{id}",
+            get(members::show).post(members::set_rights),
+        )
+        .route("/members/{id}/role", post(members::set_role))
+        .route("/members/{id}/delete", post(members::remove))
+        .route("/account", get(account::show).post(account::update))
+        .route("/account/password", post(account::set_password))
+        .route("/account/two-factor", post(two_factor::begin))
+        .route("/account/two-factor/confirm", post(two_factor::confirm))
+        .route("/account/two-factor/codes", post(two_factor::new_codes))
+        .route("/account/two-factor/disable", post(two_factor::disable))
         .route("/organizations", get(orgs::list).post(orgs::create))
         .route("/organizations/switch", post(orgs::switch))
         .route("/organizations/{id}/rename", post(orgs::rename))
@@ -203,6 +244,14 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/logs", get(apps::logs))
         .route("/projects/{id}", get(projects::show))
         .route("/projects/{id}/env", post(projects::save_env))
+        .route(
+            "/projects/{id}/environments",
+            post(projects::create_environment),
+        )
+        .route(
+            "/projects/{id}/environments/delete",
+            post(projects::delete_environment),
+        )
         .route(
             "/applications/{id}/domains",
             get(domains::show).post(domains::create),

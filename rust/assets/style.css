@@ -217,3 +217,20 @@ textarea.file {
 	white-space: pre;
 	overflow-x: auto;
 }
+.qr svg {
+	width: 220px;
+	height: auto;
+}
+.tree,
+.tree ul {
+	list-style: none;
+	padding-left: 1.25rem;
+}
+.tree {
+	padding-left: 0;
+}
+td button,
+td select {
+	white-space: nowrap;
+	min-width: max-content;
+}

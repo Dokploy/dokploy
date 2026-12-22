@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::{PgPool, Row};
 
+use crate::access::{ASK, Actor, Created};
 use crate::apps::{check, code, describe_commit, git_key, optional};
-use crate::auth::Admin;
 use crate::build::{self, clone_script, write_file};
 use crate::domains::{DomainInput, Parsed, fields};
 use crate::error::{AppError, AppResult, bad};
@@ -22,24 +22,25 @@ use crate::{App, crypto, databases, jobs, servers, traefik, ui};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select c."composeId", c.name, c."composeStatus"::text, coalesce(s.name, 'This server'), p.name || ' / ' || e.name
            from compose c join environment e on e."environmentId" = c."environmentId"
            join project p on p."projectId" = e."projectId"
            left join server s on s."serverId" = c."serverId"
-           where p."organizationId" = $1 order by c."createdAt" desc"#,
+           where p."organizationId" = $1 and ($2::text[] is null or c."composeId" = any($2)) order by c."createdAt" desc"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
-    let environments = databases::environments(&app, &admin).await?;
-    let servers = servers::options(&app, &admin).await?;
+    let environments = databases::environments(&app, &actor).await?;
+    let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Compose",
         html! {
-            p { a href="/templates" { "Start from a template" } }
+            @if actor.may("create_services") { p { a href="/templates" { "Start from a template" } } }
             @if rows.is_empty() { p.muted { "No Compose services yet." } } @else {
                 (ui::table(&["Name", "Status", "Server", "Project"], html! {
                     @for r in &rows {
@@ -53,7 +54,8 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                 }))
             }
             h2 { "New Compose service" }
-            @if environments.is_empty() { p { a href="/projects" { "Create a project" } " first." } }
+            @if !actor.may("create_services") { p.muted { (ASK) } }
+            @else if environments.is_empty() { p { a href="/projects" { "Create a project" } " first." } }
             @else if servers.is_empty() { p { a href="/servers" { "Add a server" } " first." } }
             @else {
                 form method="post" action="/compose" {
@@ -84,18 +86,18 @@ pub fn place(servers: &[(String, String)], environments: &[(String, String)]) ->
 /// Checks that both belong to the organization and returns the server's database value.
 pub async fn check_place<'a>(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     server: &'a str,
     environment: &str,
 ) -> AppResult<Option<&'a str>> {
-    if !databases::environments(app, admin)
+    if !databases::environments(app, actor)
         .await?
         .iter()
         .any(|(id, _)| id == environment)
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(app, admin)
+    if !servers::options(app, actor)
         .await?
         .iter()
         .any(|(id, _)| id == server)
@@ -116,7 +118,7 @@ pub struct CreateInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<CreateInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&i.name)?;
@@ -125,7 +127,7 @@ pub async fn create(
     {
         return bad("Choose a source and a type.");
     }
-    let server = check_place(&app, &admin, &i.server, &i.environment).await?;
+    let server = check_place(&app, &actor, &i.server, &i.environment).await?;
     let id = random(21);
     sqlx::query(
         r#"insert into compose ("composeId", name, "appName", "createdAt", "environmentId", "serverId",
@@ -143,11 +145,12 @@ pub async fn create(
     .bind(random(21))
     .execute(&app.pool)
     .await?;
+    actor.created(&app, Created::Service, &id).await?;
     Ok(back(&id))
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Service> {
-    swarm::load(app, admin, "compose", id).await
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Service> {
+    swarm::load(app, actor, "compose", id).await
 }
 
 fn back(id: &str) -> Redirect {
@@ -183,8 +186,8 @@ async fn domains(pool: &PgPool, id: &str) -> AppResult<Vec<Value>> {
     .await?)
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let s = load(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
     let base = format!("/compose/{id}");
     let source = s.text("sourceType");
     let domains = domains(&app.pool, &id).await?;
@@ -198,11 +201,11 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
     let keys = sqlx::query(
         r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         s.name(),
         html! {
             p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) }
@@ -309,10 +312,12 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
             }
             p.muted { "Changes take effect with the next deployment." }
 
-            h2 { "Delete" }
-            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete {} and its containers?", s.name())) {
-                (check("volumes", false, "Also delete its Docker volumes and their data for good"))
-                button.quiet.danger { "Delete service" }
+            @if actor.may("delete_services") {
+                h2 { "Delete" }
+                form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete {} and its containers?", s.name())) {
+                    (check("volumes", false, "Also delete its Docker volumes and their data for good"))
+                    button.quiet.danger { "Delete service" }
+                }
             }
         },
     ))
@@ -329,11 +334,11 @@ pub struct RawInput {
 
 pub async fn save_raw(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<RawInput>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"update compose set "composeFile" = $1 where "composeId" = $2"#)
         .bind(i.content.replace('\r', ""))
         .bind(&id)
@@ -353,7 +358,7 @@ pub struct GitInput {
 
 pub async fn save_git(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<GitInput>,
 ) -> AppResult<Redirect> {
@@ -362,9 +367,9 @@ pub async fn save_git(
     if path.is_empty() || !build::is_repo_path(path) {
         return bad("Enter a Compose file path inside the repository.");
     }
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     if !i.key.is_empty() {
-        git_key(&app.pool, &admin, &i.key).await?;
+        git_key(&app.pool, &actor, &i.key).await?;
     }
     sqlx::query(
         r#"update compose set "customGitUrl" = $1, "customGitBranch" = $2, "composePath" = $3, "customGitSSHKeyId" = $4,
@@ -389,11 +394,11 @@ pub struct OptionsInput {
 
 pub async fn save_options(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<OptionsInput>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(
         r#"update compose set "createEnvFile" = $1, "pullImages" = $2 where "composeId" = $3"#,
     )
@@ -412,12 +417,12 @@ pub struct EnvInput {
 
 pub async fn save_env(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<EnvInput>,
 ) -> AppResult<Redirect> {
     let env = i.env.replace('\r', "");
-    load(&app, &admin, &id).await?.resolve(&env)?;
+    load(&app, &actor, &id).await?.resolve(&env)?;
     sqlx::query(r#"update compose set env = $1 where "composeId" = $2"#)
         .bind(crypto::encrypt(&env))
         .bind(&id)
@@ -428,7 +433,7 @@ pub async fn save_env(
 
 async fn save_domain(
     app: App,
-    admin: Admin,
+    actor: Actor,
     id: String,
     domain: Option<String>,
     i: DomainInput,
@@ -438,7 +443,7 @@ async fn save_domain(
     if !is_docker_name(service) {
         return bad("Enter the service name from the Compose file.");
     }
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
     let new = domain.is_none();
     let domain = domain.unwrap_or_else(|| random(21));
@@ -462,31 +467,31 @@ async fn save_domain(
 
 pub async fn add_domain(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<DomainInput>,
 ) -> AppResult<Redirect> {
-    save_domain(app, admin, id, None, i).await
+    save_domain(app, actor, id, None, i).await
 }
 
 pub async fn update_domain(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
     Form(i): Form<DomainInput>,
 ) -> AppResult<Redirect> {
-    save_domain(app, admin, id, Some(domain), i).await
+    save_domain(app, actor, id, Some(domain), i).await
 }
 
 /// Runs a statement that takes the service as `$1` and one of its rows as `$2`.
 async fn change(
     app: App,
-    admin: Admin,
+    actor: Actor,
     id: String,
     row: String,
     sql: &'static str,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     if sqlx::query(sql)
         .bind(&id)
         .bind(&row)
@@ -502,12 +507,12 @@ async fn change(
 
 pub async fn toggle_domain(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         domain,
         r#"update domain set enabled = not enabled where "composeId" = $1 and "domainId" = $2"#,
@@ -517,12 +522,12 @@ pub async fn toggle_domain(
 
 pub async fn delete_domain(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((id, domain)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         domain,
         r#"delete from domain where "composeId" = $1 and "domainId" = $2"#,
@@ -542,7 +547,7 @@ pub fn is_file_name(name: &str) -> bool {
 
 pub async fn add_file(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<FileInput>,
 ) -> AppResult<Redirect> {
@@ -550,7 +555,7 @@ pub async fn add_file(
     if !is_file_name(name) {
         return bad("Enter a relative file name such as config/app.conf.");
     }
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     if s.mounts.iter().any(|m| m["filePath"] == name) {
         return bad("A file with this name already exists. Delete it first.");
     }
@@ -584,13 +589,13 @@ pub struct IdInput {
 
 pub async fn delete_file(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<IdInput>,
 ) -> AppResult<Redirect> {
     change(
         app,
-        admin,
+        actor,
         id,
         i.id,
         r#"delete from mount where "composeId" = $1 and "mountId" = $2"#,
@@ -925,21 +930,21 @@ async fn set_status(pool: &PgPool, id: &str, status: &str) -> AppResult<()> {
 
 pub async fn deploy(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     check_supported(&app, &s).await?;
     let domains = domains(&app.pool, &id).await?;
     let key = match s.text("customGitSSHKeyId") {
         "" => None,
-        key => Some(git_key(&app.pool, &admin, key).await?),
+        key => Some(git_key(&app.pool, &actor, key).await?),
     };
     let script = deploy_script(&s, &domains, key.as_deref())?;
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
-    let url = jobs::spawn(&app, &admin, format!("Deploy {}", s.name()), |job: Arc<Job>| async move {
+    let url = jobs::spawn(&app, &actor, format!("Deploy {}", s.name()), |job: Arc<Job>| async move {
         let _lock = lock;
         let deployment = random(21);
         sqlx::query(
@@ -974,18 +979,18 @@ pub async fn deploy(
 
 async fn run(
     app: App,
-    admin: Admin,
+    actor: Actor,
     s: Service,
     verb: &str,
     script: String,
     status: &'static str,
 ) -> AppResult<Redirect> {
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
     let url = jobs::spawn(
         &app,
-        &admin,
+        &actor,
         format!("{verb} {}", s.name()),
         |job: Arc<Job>| async move {
             let _lock = lock;
@@ -1007,10 +1012,10 @@ async fn run(
 
 pub async fn start(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     if is_stack(&s) {
         return bad("A Swarm stack is removed when it is stopped. Use Deploy to start it again.");
     }
@@ -1019,7 +1024,7 @@ pub async fn start(
         quote(&format!("{}/code", s.dir()?)),
         compose_command(&s)?
     );
-    run(app, admin, s, "Start", script, "done").await
+    run(app, actor, s, "Start", script, "done").await
 }
 
 /// `docker stack deploy` succeeds even if no container ever starts. Finished one-time jobs
@@ -1053,16 +1058,16 @@ fn remove_stack(name: &str) -> String {
 
 pub async fn stop(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     let script = if is_stack(&s) {
         remove_stack(s.app_name()?)
     } else {
         format!("docker compose -p {} stop", quote(s.app_name()?))
     };
-    run(app, admin, s, "Stop", script, "idle").await
+    run(app, actor, s, "Stop", script, "idle").await
 }
 
 #[derive(Deserialize)]
@@ -1072,11 +1077,11 @@ pub struct DeleteInput {
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     let name = s.app_name()?;
     let (remove, label) = if is_stack(&s) {
         (remove_stack(name), "com.docker.stack.namespace")
@@ -1099,7 +1104,7 @@ pub async fn delete(
         );
     }
     script += &format!("rm -rf {}\n", quote(&s.dir()?));
-    run(app, admin, s, "Delete", script, "deleted").await
+    run(app, actor, s, "Delete", script, "deleted").await
 }
 
 async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<String>>> {
@@ -1122,9 +1127,9 @@ async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<String>>>
         .collect())
 }
 
-pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let s = load(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let rows = containers(&target, &s).await?;
     let text = if is_stack(&s) || rows.is_empty() {
         String::new()
@@ -1138,7 +1143,7 @@ pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
             .stdout
     };
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("{} containers", s.name()),
         html! {
             p { a href=(format!("/compose/{id}")) { "Back to the service" } }

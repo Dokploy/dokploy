@@ -8,7 +8,7 @@ use serde::Deserialize;
 use sqlx::Row;
 use x509_parser::prelude::*;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::orgs::clean_name;
 use crate::traefik::{self, DYNAMIC};
@@ -51,18 +51,18 @@ fn matches(chain: &str, key: &str) -> bool {
         .is_ok_and(|c| c.keys_match().is_ok())
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select c."certificateId", c.name, c."certificateData", coalesce(s.name, 'This server')
            from certificate c left join server s on s."serverId" = c."serverId"
            where c."organizationId" = $1 order by c.name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
-    let servers = servers::options(&app, &admin).await?;
+    let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Certificates",
         html! {
             p.muted { "Only needed for your own certificates. Let's Encrypt certificates are made and renewed by Traefik." }
@@ -107,7 +107,7 @@ pub struct CertInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<CertInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&i.name)?;
@@ -122,7 +122,7 @@ pub async fn create(
     if info.expires < chrono::Utc::now() {
         return bad("This certificate has already expired.");
     }
-    let (_, target) = servers::open(&app, &admin, &i.server).await?;
+    let (_, target) = servers::open(&app, &actor, &i.server).await?;
     let folder = app_name(name);
     let dir = format!("{DYNAMIC}/certificates/{folder}");
     let (crt, private) = (format!("{dir}/chain.crt"), format!("{dir}/privkey.key"));
@@ -146,7 +146,7 @@ pub async fn create(
     .bind(&key)
     .bind(&folder)
     .bind((i.server != "local").then_some(&i.server))
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to("/certificates"))
@@ -154,12 +154,12 @@ pub async fn create(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     let row = sqlx::query(r#"select "certificatePath", "serverId" from certificate where "certificateId" = $1 and "organizationId" = $2"#)
         .bind(&id)
-        .bind(&admin.org_id)
+        .bind(&actor.org_id)
         .fetch_one(&app.pool)
         .await?;
     let folder: String = row.get(0);
@@ -167,7 +167,7 @@ pub async fn delete(
         return bad("This certificate has an invalid folder name.");
     }
     let server: Option<String> = row.get(1);
-    let (_, target) = servers::open(&app, &admin, server.as_deref().unwrap_or("local")).await?;
+    let (_, target) = servers::open(&app, &actor, server.as_deref().unwrap_or("local")).await?;
     target
         .root(&format!(
             "rm -rf {}",

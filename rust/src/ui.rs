@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use maud::{DOCTYPE, Html, html};
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::servers::ServerView;
 
 fn shell(title: &str, body: Html) -> Html {
@@ -30,38 +30,40 @@ pub fn error_page(status: StatusCode, message: &str) -> Html {
         title,
         html! {
             p.error.pre role="alert" { (message) }
-            p { a href="/servers" { "Go to servers" } }
+            p { a href="/" { "Go to the start page" } }
         },
     )
 }
 
-pub fn page(admin: &Admin, title: &str, body: Html) -> Html {
+pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
     shell(
         title,
         html! {
             header.top {
                 strong { "Dokploy" }
                 nav {
-                    a href="/servers" { "Servers" }
+                    @if actor.may("docker") { a href="/servers" { "Servers" } }
                     a href="/projects" { "Projects" }
                     a href="/applications" { "Applications" }
                     a href="/compose" { "Compose" }
                     a href="/databases" { "Databases" }
                     a href="/backups" { "Backups" }
                     a href="/schedules" { "Schedules" }
-                    a href="/certificates" { "Certificates" }
-                    a href="/ssh-keys" { "SSH keys" }
+                    @if actor.is_admin() { a href="/certificates" { "Certificates" } }
+                    @if actor.may("ssh_keys") { a href="/ssh-keys" { "SSH keys" } }
+                    @if actor.is_admin() { a href="/members" { "Members" } }
                     a href="/organizations" { "Organizations" }
                     a href="/jobs" { "Activity" }
                 }
                 form.inline method="post" action="/organizations/switch" {
                     select name="id" aria-label="Active organization" data-autosubmit {
-                        @for (id, name) in &admin.orgs {
-                            option value=(id) selected[*id == admin.org_id] { (name) }
+                        @for (id, name) in &actor.orgs {
+                            option value=(id) selected[*id == actor.org_id] { (name) }
                         }
                     }
                     noscript { button { "Switch" } }
                 }
+                a href="/account" { "Account" }
                 form.inline method="post" action="/logout" { button.quiet { "Sign out" } }
             }
             main { h1 { (title) } (body) }
@@ -69,10 +71,10 @@ pub fn page(admin: &Admin, title: &str, body: Html) -> Html {
     )
 }
 
-pub fn server_page(admin: &Admin, server: &ServerView, tab: &str, body: Html) -> Html {
+pub fn server_page(actor: &Actor, server: &ServerView, tab: &str, body: Html) -> Html {
     let base = format!("/servers/{}", server.id);
     page(
-        admin,
+        actor,
         &server.name,
         html! {
             p.muted { (server.address) }
@@ -80,10 +82,10 @@ pub fn server_page(admin: &Admin, server: &ServerView, tab: &str, body: Html) ->
                 @for (path, label) in [
                     ("", "Overview"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"),
                     ("/services", "Services"), ("/docker", "Docker"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
-                ] {
+                ].into_iter().filter(|(_, label)| actor.is_admin() || *label == "Docker") {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
                 }
-                @if server.id != "local" {
+                @if server.id != "local" && actor.is_admin() {
                     a href=(format!("{base}/settings")) aria-current=[(tab == "Settings").then_some("page")] { "Settings" }
                 }
             }

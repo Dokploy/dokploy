@@ -6,7 +6,7 @@ use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::exec::Target;
 use crate::util::quote;
@@ -220,12 +220,12 @@ echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added",
     })
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let fw = load(&target).await?;
     let base = format!("/servers/{id}/firewall");
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Firewall",
         html! {
@@ -276,16 +276,16 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 pub async fn install(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let script = "command -v apt-get >/dev/null || { echo 'Automatic installation needs apt (Debian or Ubuntu).' >&2; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update && apt-get -y -o DPkg::Lock::Timeout=120 install ufw";
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("{}: install ufw", view.name),
         script.into(),
@@ -297,12 +297,12 @@ apt-get update && apt-get -y -o DPkg::Lock::Timeout=120 install ufw";
 
 async fn apply(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     title: &str,
     plan: impl FnOnce(&Firewall) -> AppResult<String>,
 ) -> AppResult<Redirect> {
-    let (view, target) = servers::open(app, admin, id).await?;
+    let (view, target) = servers::open(app, actor, id).await?;
     let fw = load(&target).await?;
     if !fw.installed {
         return bad("ufw is not installed on this server.");
@@ -310,7 +310,7 @@ async fn apply(
     let script = plan(&fw)?;
     let url = jobs::root_script(
         app,
-        admin,
+        actor,
         target,
         format!("{}: firewall {title}", view.name),
         script,
@@ -322,10 +322,10 @@ async fn apply(
 
 pub async fn enable(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    apply(&app, &admin, &id, "on", |fw| {
+    apply(&app, &actor, &id, "on", |fw| {
         if fw.access.ports.is_empty() {
             return bad("The SSH port could not be found, so turning the firewall on could lock you out.");
         }
@@ -346,10 +346,10 @@ pub async fn enable(
 
 pub async fn disable(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    apply(&app, &admin, &id, "off", |_| Ok("ufw disable".into())).await
+    apply(&app, &actor, &id, "off", |_| Ok("ufw disable".into())).await
 }
 
 #[derive(Deserialize)]
@@ -405,7 +405,7 @@ fn build_rule(input: &RuleInput) -> Result<Rule, &'static str> {
 
 pub async fn add(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<RuleInput>,
 ) -> AppResult<Redirect> {
@@ -414,7 +414,7 @@ pub async fn add(
         Err(message) => return bad(message),
     };
     let title = format!("add {}", rule.text());
-    apply(&app, &admin, &id, &title, |fw| {
+    apply(&app, &actor, &id, &title, |fw| {
         let mut rules = fw.rules.clone();
         // A block placed after a broader allow rule would never match, so blocks go first.
         let place = if rule.allows() {
@@ -454,13 +454,13 @@ fn delete_command(rule: &Rule) -> String {
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
     let rule = Rule::new(&input.rule);
     let title = format!("delete {}", rule.text());
-    apply(&app, &admin, &id, &title, |fw| {
+    apply(&app, &actor, &id, &title, |fw| {
         let Some(index) = fw.rules.iter().position(|r| *r == rule) else {
             return bad("That rule no longer exists.");
         };

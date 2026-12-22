@@ -8,8 +8,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use sqlx::AssertSqlSafe;
 
+use crate::access::Actor;
 use crate::apps::{check, optional};
-use crate::auth::Admin;
 use crate::backups::{check_prefix, chosen_file, keep_count, restore_form, storage_select};
 use crate::error::{AppResult, bad};
 use crate::jobs::Job;
@@ -149,7 +149,7 @@ echo 'The volume was restored. Start the service again.'",
     }
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
     let row: Value = sqlx::query_scalar(
         r#"select to_jsonb(v) from volume_backup v where "volumeBackupId" = $1"#,
     )
@@ -157,8 +157,8 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Plan> {
     .fetch_one(&app.pool)
     .await?;
     let (table, owner) = runs::owner(&row)?;
-    let service = swarm::load(app, admin, table, &owner).await?;
-    let storage = storage::load(app, admin, row["destinationId"].as_str().unwrap_or("")).await?;
+    let service = swarm::load(app, actor, table, &owner).await?;
+    let storage = storage::load(app, actor, row["destinationId"].as_str().unwrap_or("")).await?;
     let volume = row["volumeName"].as_str().unwrap_or("").to_string();
     if !is_docker_name(&volume) {
         return bad("The volume name of this backup is not valid.");
@@ -238,7 +238,7 @@ impl VolumeInput {
     async fn check(
         &self,
         app: &App,
-        admin: &Admin,
+        actor: &Actor,
         service: &Service,
         compose: bool,
     ) -> AppResult<()> {
@@ -252,21 +252,21 @@ impl VolumeInput {
         check_prefix(&self.prefix)?;
         keep_count(&self.keep)?;
         runs::check_cron(self.schedule.trim(), "UTC")?;
-        servers::open(app, admin, service.server_id()).await?;
-        storage::load(app, admin, &self.storage).await?;
+        servers::open(app, actor, service.server_id()).await?;
+        storage::load(app, actor, &self.storage).await?;
         Ok(())
     }
 }
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<VolumeInput>,
 ) -> AppResult<Redirect> {
     let (kind, target) = i.target.split_once(':').unwrap_or(("", ""));
     let table = runs::table(kind)?;
-    let service = swarm::load(&app, &admin, table, target).await?;
-    i.check(&app, &admin, &service, table == "compose").await?;
+    let service = swarm::load(&app, &actor, table, target).await?;
+    i.check(&app, &actor, &service, table == "compose").await?;
     let id = random(21);
     sqlx::query(AssertSqlSafe(format!(
         r#"insert into volume_backup ("volumeBackupId", name, "volumeName", "serviceName", "destinationId", "cronExpression", "keepLatestCount",
@@ -291,13 +291,13 @@ pub async fn create(
     Ok(Redirect::to(&format!("/volume-backups/{id}")))
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let plan = load(&app, &admin, &id).await?;
-    let storages = storage::options(&app, &admin).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let plan = load(&app, &actor, &id).await?;
+    let storages = storage::options(&app, &actor).await?;
     let base = format!("/volume-backups/{id}");
     let text = |key: &str| plan.row[key].as_str().unwrap_or("");
     Ok(ui::page(
-        &admin,
+        &actor,
         text("name"),
         html! {
             p { a href="/backups" { "All backups" } }
@@ -314,14 +314,14 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 pub async fn update(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<VolumeInput>,
 ) -> AppResult<Redirect> {
-    let plan = load(&app, &admin, &id).await?;
+    let plan = load(&app, &actor, &id).await?;
     i.check(
         &app,
-        &admin,
+        &actor,
         &plan.service,
         plan.row["composeId"].is_string(),
     )
@@ -347,10 +347,10 @@ pub async fn update(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from volume_backup where "volumeBackupId" = $1"#)
         .bind(&id)
         .execute(&app.pool)
@@ -360,19 +360,19 @@ pub async fn delete(
 
 async fn start(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     plan: Plan,
     verb: &str,
     script: String,
 ) -> AppResult<String> {
-    let (_, target) = servers::open(app, admin, plan.service.server_id()).await?;
+    let (_, target) = servers::open(app, actor, plan.service.server_id()).await?;
     // The same lock as a deployment, because both stop and start the service.
     let lock = swarm::lock(app, &plan.service.id)?;
     let title = format!("{verb} volume {}", plan.volume);
     tracked(
         app,
-        admin,
+        actor,
         title,
         "volumeBackupId",
         id,
@@ -384,27 +384,27 @@ async fn start(
     .await
 }
 
-pub async fn run(app: &App, admin: &Admin, id: &str) -> AppResult<String> {
-    let plan = load(app, admin, id).await?;
+pub async fn run(app: &App, actor: &Actor, id: &str) -> AppResult<String> {
+    let plan = load(app, actor, id).await?;
     let script = plan.backup_script()?;
-    start(app, admin, id, plan, "Back up", script).await
+    start(app, actor, id, plan, "Back up", script).await
 }
 
 pub async fn run_now(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    Ok(Redirect::to(&run(&app, &admin, &id).await?))
+    Ok(Redirect::to(&run(&app, &actor, &id).await?))
 }
 
 pub async fn files(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Html> {
-    let plan = load(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, plan.service.server_id()).await?;
+    let plan = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, plan.service.server_id()).await?;
     let include = format!("{}-*.tar", plan.volume);
     let files = storage::files(
         &target,
@@ -415,7 +415,7 @@ pub async fn files(
     .await?;
     let base = format!("/volume-backups/{id}");
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("Restore volume {}", plan.volume),
         html! {
             p { a href=(base) { "Back to the backup" } }
@@ -435,14 +435,14 @@ pub struct RestoreInput {
 
 pub async fn restore(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<RestoreInput>,
 ) -> AppResult<Redirect> {
-    let plan = load(&app, &admin, &id).await?;
+    let plan = load(&app, &actor, &id).await?;
     let key = chosen_file(&plan.folder, &i.file, &i.other)?;
     let script = plan.restore_script(&key)?;
     Ok(Redirect::to(
-        &start(&app, &admin, &id, plan, "Restore", script).await?,
+        &start(&app, &actor, &id, plan, "Restore", script).await?,
     ))
 }

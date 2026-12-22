@@ -5,9 +5,9 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use maud::{Html, html};
 use serde::Deserialize;
-use sqlx::Row;
+use sqlx::{AssertSqlSafe, Row};
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult};
 use crate::exec::Target;
 use crate::util::random;
@@ -47,7 +47,7 @@ impl Job {
 }
 
 /// Starts background work and returns the page that follows its log.
-pub async fn spawn<F, Fut>(app: &App, admin: &Admin, title: String, work: F) -> AppResult<String>
+pub async fn spawn<F, Fut>(app: &App, actor: &Actor, title: String, work: F) -> AppResult<String>
 where
     F: FnOnce(Arc<Job>) -> Fut,
     Fut: Future<Output = AppResult<()>> + Send + 'static,
@@ -58,14 +58,14 @@ where
          values ($1, $2, $3, $4, 'running')",
     )
     .bind(&id)
-    .bind(&admin.org_id)
-    .bind(&admin.email)
+    .bind(&actor.org_id)
+    .bind(&actor.email)
     .bind(&title)
     .execute(&app.pool)
     .await?;
     let job = Arc::new(Job {
         id: id.clone(),
-        organization_id: admin.org_id.clone(),
+        organization_id: actor.org_id.clone(),
         title,
         state: Mutex::new(JobState {
             output: String::new(),
@@ -125,13 +125,13 @@ fn describe(e: AppError) -> String {
 
 pub async fn root_script(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     target: Target,
     title: String,
     script: String,
     stdin: Option<Vec<u8>>,
 ) -> AppResult<String> {
-    spawn(app, admin, title, |job| async move {
+    spawn(app, actor, title, |job| async move {
         target.root_job(&script, stdin.as_deref(), &job).await
     })
     .await
@@ -161,9 +161,33 @@ struct Snapshot {
     output: String,
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Snapshot> {
+/// A member sees what they started themselves and the runs of services they may use.
+const VISIBLE: &str = r#"($2::text[] is null or j.user_email = $3 or exists (
+    select 1 from deployment d
+      left join backup b on b."backupId" = d."backupId"
+      left join volume_backup v on v."volumeBackupId" = d."volumeBackupId"
+      left join schedule s on s."scheduleId" = d."scheduleId"
+    where d."logPath" = 'job:' || j.id and coalesce(d."applicationId", d."composeId",
+      b."composeId", b."postgresId", b."mysqlId", b."mariadbId", b."mongoId",
+      v."applicationId", v."composeId", v."postgresId", v."mysqlId", v."mariadbId", v."mongoId", v."redisId",
+      s."applicationId", s."composeId") = any($2)))"#;
+
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Snapshot> {
+    if !actor.is_admin() {
+        let visible: bool = sqlx::query_scalar(AssertSqlSafe(format!(
+            "select {VISIBLE} from dokploy_rs.job j where j.id = $1"
+        )))
+        .bind(id)
+        .bind(actor.services())
+        .bind(&actor.email)
+        .fetch_one(&app.pool)
+        .await?;
+        if !visible {
+            return Err(AppError::NotFound);
+        }
+    }
     let live = app.jobs.lock().unwrap().get(id).cloned();
-    if let Some(job) = live.filter(|j| j.organization_id == admin.org_id) {
+    if let Some(job) = live.filter(|j| j.organization_id == actor.org_id) {
         let state = job.state.lock().unwrap();
         return Ok(Snapshot {
             title: job.title.clone(),
@@ -175,7 +199,7 @@ async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Snapshot> {
         "select title, status, output from dokploy_rs.job where id = $1 and organization_id = $2",
     )
     .bind(id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     Ok(Snapshot {
@@ -192,11 +216,11 @@ pub struct LogQuery {
 
 pub async fn log(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(q): Query<LogQuery>,
 ) -> AppResult<Json<serde_json::Value>> {
-    let snapshot = load(&app, &admin, &id).await?;
+    let snapshot = load(&app, &actor, &id).await?;
     let text = snapshot.output.get(q.from..).unwrap_or("");
     Ok(Json(serde_json::json!({
         "text": text,
@@ -205,10 +229,10 @@ pub async fn log(
     })))
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let job = load(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let job = load(&app, &actor, &id).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         &job.title,
         html! {
             p { a href="/jobs" { "All activity" } }
@@ -218,16 +242,18 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
     ))
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
-    let rows = sqlx::query(
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
         "select id, title, status, user_email, to_char(created_at at time zone 'utc', 'YYYY-MM-DD HH24:MI')
-         from dokploy_rs.job where organization_id = $1 order by created_at desc limit 200",
-    )
-    .bind(&admin.org_id)
+         from dokploy_rs.job j where organization_id = $1 and {VISIBLE} order by created_at desc limit 200"
+    )))
+    .bind(&actor.org_id)
+    .bind(actor.services())
+    .bind(&actor.email)
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Activity",
         html! {
             @if rows.is_empty() { p.muted { "Nothing has run yet." } }

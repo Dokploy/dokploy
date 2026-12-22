@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
 use crate::util::{is_host, quote};
@@ -320,15 +320,15 @@ pub async fn panel_host(pool: &PgPool) -> AppResult<Option<String>> {
     )
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let s = status(&target).await?;
     let missing = s.state == "missing";
     let base = format!("/servers/{id}/web");
     let email = Some(s.email.as_str()).filter(|e| *e != PLACEHOLDER_EMAIL);
     let host = panel_host(&app.pool).await?;
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Web server",
         html! {
@@ -363,7 +363,7 @@ pub struct InstallInput {
 
 pub async fn install(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<InstallInput>,
 ) -> AppResult<Redirect> {
@@ -371,10 +371,10 @@ pub async fn install(
     if !is_email(email) || email == PLACEHOLDER_EMAIL {
         return bad("Enter a real e-mail address.");
     }
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("Set up Traefik on {}", view.name),
         install_script(email),
@@ -386,14 +386,14 @@ pub async fn install(
 
 pub async fn restart(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let script = "docker restart dokploy-traefik".into();
     let url = jobs::root_script(
         &app,
-        &admin,
+        &actor,
         target,
         format!("Restart Traefik on {}", view.name),
         script,
@@ -403,13 +403,13 @@ pub async fn restart(
     Ok(Redirect::to(&url))
 }
 
-pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let out = target
         .root("docker logs --tail 300 dokploy-traefik 2>&1 || true")
         .await?;
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Web server",
         html! {
@@ -445,10 +445,10 @@ fn panel_config(host: &str, port: &str) -> Value {
 
 pub async fn set_panel_domain(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(i): Form<PanelInput>,
 ) -> AppResult<Redirect> {
-    let (_, target) = servers::open(&app, &admin, "local").await?;
+    let (_, target) = servers::open(&app, &actor, "local").await?;
     let file = format!("{DYNAMIC}/dokploy.yml");
     let host = i.host.trim();
     if host.is_empty() {

@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
-use crate::auth::Admin;
+use crate::access::{ASK, Actor, Created};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
@@ -106,18 +106,21 @@ impl Kind {
     }
 }
 
-async fn load(app: &App, admin: &Admin, kind: &str, id: &str) -> AppResult<(Kind, Service)> {
+async fn load(app: &App, actor: &Actor, kind: &str, id: &str) -> AppResult<(Kind, Service)> {
     let kind = Kind::parse(kind)?;
-    Ok((kind, swarm::load(app, admin, kind.slug(), id).await?))
+    Ok((kind, swarm::load(app, actor, kind.slug(), id).await?))
 }
 
-pub async fn environments(app: &App, admin: &Admin) -> AppResult<Vec<(String, String)>> {
+pub async fn environments(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     Ok(sqlx::query(
         r#"select e."environmentId", p.name || ' / ' || e.name from environment e
            join project p on p."projectId" = e."projectId"
-           where p."organizationId" = $1 order by p.name, e.name"#,
+           where p."organizationId" = $1 and ($2::text[] is null or p."projectId" = any($2))
+             and ($3::text[] is null or e."environmentId" = any($3)) order by p.name, e.name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.projects())
+    .bind(actor.environments())
     .fetch_all(&app.pool)
     .await?
     .iter()
@@ -125,7 +128,7 @@ pub async fn environments(app: &App, admin: &Admin) -> AppResult<Vec<(String, St
     .collect())
 }
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let union = Kind::ALL
         .map(|k| {
             let t = k.slug();
@@ -140,17 +143,18 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
            from ({union}) d join environment e on e."environmentId" = d."environmentId"
            join project p on p."projectId" = e."projectId"
            left join server s on s."serverId" = d."serverId"
-           where p."organizationId" = $1 order by d."createdAt" desc"#
+           where p."organizationId" = $1 and ($2::text[] is null or d.id = any($2)) order by d."createdAt" desc"#
     )))
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
     let (environments, servers) = (
-        environments(&app, &admin).await?,
-        servers::options(&app, &admin).await?,
+        environments(&app, &actor).await?,
+        servers::options(&app, &actor).await?,
     );
     Ok(ui::page(
-        &admin,
+        &actor,
         "Databases",
         html! {
             @if rows.is_empty() { p.muted { "No databases yet." } } @else {
@@ -168,7 +172,9 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                 }))
             }
             h2 { "New database" }
-            @if environments.is_empty() {
+            @if !actor.may("create_services") {
+                p.muted { (ASK) }
+            } @else if environments.is_empty() {
                 p { a href="/projects" { "Create a project" } " first." }
             } @else if servers.is_empty() {
                 p { a href="/servers" { "Add a server" } " first." }
@@ -208,7 +214,7 @@ pub struct CreateInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<CreateInput>,
 ) -> AppResult<Redirect> {
     let kind = Kind::parse(&input.kind)?;
@@ -226,14 +232,14 @@ pub async fn create(
     if matches!(kind, Kind::Mysql | Kind::Mariadb) && input.user == "root" {
         return bad("Choose a user other than root. The root account is always created too.");
     }
-    if !environments(&app, &admin)
+    if !environments(&app, &actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.environment)
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(&app, &admin)
+    if !servers::options(&app, &actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.server)
@@ -292,9 +298,10 @@ pub async fn create(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    actor.created(&app, Created::Service, &id).await?;
 
-    let (kind, db) = load(&app, &admin, table, &id).await?;
-    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
+    let (kind, db) = load(&app, &actor, table, &id).await?;
+    Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
 }
 
 fn variables(kind: Kind, db: &Service) -> AppResult<Vec<(String, String)>> {
@@ -382,19 +389,19 @@ async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppRes
     Ok(())
 }
 
-async fn start_deploy(app: &App, admin: &Admin, kind: Kind, db: Service) -> AppResult<String> {
+async fn start_deploy(app: &App, actor: &Actor, kind: Kind, db: Service) -> AppResult<String> {
     let spec = build_spec(kind, &db)?;
     let script = format!(
         "set -e\n{}docker pull {}",
         db.write_files()?,
         quote(image(kind, &db)?)
     );
-    let (_, target) = servers::open(app, admin, db.server_id()).await?;
+    let (_, target) = servers::open(app, actor, db.server_id()).await?;
     let lock = swarm::lock(app, &db.id)?;
     let pool = app.pool.clone();
     set_status(&pool, kind, &db.id, "running").await?;
     let title = format!("Deploy {} {}", kind.label(), db.name());
-    jobs::spawn(app, admin, title, |job: Arc<Job>| async move {
+    jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         let result = async {
             target.root_secret_job(&script, &job).await?;
@@ -428,10 +435,10 @@ fn connection_url(kind: Kind, db: &Service, host: &str, port: i64) -> String {
 
 pub async fn show(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Html> {
-    let (kind, db) = load(&app, &admin, &kind, &id).await?;
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
     let host: Option<String> =
         sqlx::query_scalar(r#"select "ipAddress" from server where "serverId" = $1"#)
             .bind(db.server_id())
@@ -440,7 +447,7 @@ pub async fn show(
     let base = format!("/databases/{}/{id}", kind.slug());
     let status = db.text("applicationStatus");
     Ok(ui::page(
-        &admin,
+        &actor,
         db.name(),
         html! {
             p { (kind.label()) " (" (image(kind, &db)?) ") in " (db.project.name) " / " (db.environment.name) " " (ui::badge(status)) }
@@ -469,10 +476,12 @@ pub async fn show(
                 label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (db.env) } }
                 button { "Save and redeploy" }
             }
-            h2 { "Delete" }
-            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the database {}?", db.name())) {
-                label.check { input type="checkbox" name="volumes" value="yes"; "Also delete its data for good" }
-                button.quiet.danger { "Delete database" }
+            @if actor.may("delete_services") {
+                h2 { "Delete" }
+                form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the database {}?", db.name())) {
+                    label.check { input type="checkbox" name="volumes" value="yes"; "Also delete its data for good" }
+                    button.quiet.danger { "Delete database" }
+                }
             }
         },
     ))
@@ -480,11 +489,11 @@ pub async fn show(
 
 pub async fn deploy(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
-    let (kind, db) = load(&app, &admin, &kind, &id).await?;
-    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
 }
 
 #[derive(Deserialize)]
@@ -494,7 +503,7 @@ pub struct PortInput {
 
 pub async fn set_port(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
     Form(input): Form<PortInput>,
 ) -> AppResult<Redirect> {
@@ -505,7 +514,7 @@ pub async fn set_port(
             _ => return bad("Enter a port from 1 to 65535."),
         },
     };
-    let (kind, mut db) = load(&app, &admin, &kind, &id).await?;
+    let (kind, mut db) = load(&app, &actor, &kind, &id).await?;
     let table = kind.slug();
     sqlx::query(AssertSqlSafe(format!(
         r#"update "{table}" set "externalPort" = $1 where "{table}Id" = $2"#
@@ -515,7 +524,7 @@ pub async fn set_port(
     .execute(&app.pool)
     .await?;
     db.row["externalPort"] = json!(port);
-    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
+    Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
 }
 
 #[derive(Deserialize)]
@@ -525,11 +534,11 @@ pub struct EnvInput {
 
 pub async fn set_env(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
     Form(input): Form<EnvInput>,
 ) -> AppResult<Redirect> {
-    let (kind, mut db) = load(&app, &admin, &kind, &id).await?;
+    let (kind, mut db) = load(&app, &actor, &kind, &id).await?;
     db.env = input.env.replace('\r', "");
     variables(kind, &db)?;
     let table = kind.slug();
@@ -540,16 +549,16 @@ pub async fn set_env(
     .bind(&id)
     .execute(&app.pool)
     .await?;
-    Ok(Redirect::to(&start_deploy(&app, &admin, kind, db).await?))
+    Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
 }
 
 pub async fn stop(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
-    let (kind, db) = load(&app, &admin, &kind, &id).await?;
-    let (_, target) = servers::open(&app, &admin, db.server_id()).await?;
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (_, target) = servers::open(&app, &actor, db.server_id()).await?;
     let script = format!(
         "docker service scale --detach {}",
         quote(&format!("{}=0", db.app_name()?))
@@ -557,7 +566,7 @@ pub async fn stop(
     let lock = swarm::lock(&app, &db.id)?;
     let pool = app.pool.clone();
     let title = format!("Stop {} {}", kind.label(), db.name());
-    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         target.root_job(&script, None, &job).await?;
         set_status(&pool, kind, &db.id, "idle").await
@@ -568,11 +577,11 @@ pub async fn stop(
 
 pub async fn logs(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Html> {
-    let (kind, db) = load(&app, &admin, &kind, &id).await?;
-    let (_, target): (_, Target) = servers::open(&app, &admin, db.server_id()).await?;
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (_, target): (_, Target) = servers::open(&app, &actor, db.server_id()).await?;
     let text = target
         .root(&format!(
             "docker service logs --raw --tail 500 {} 2>&1 || true",
@@ -581,7 +590,7 @@ pub async fn logs(
         .await?
         .ok()?;
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("{} logs", db.name()),
         html! {
             p { a href=(format!("/databases/{}/{id}", kind.slug())) { "Back to the database" } }
@@ -597,12 +606,12 @@ pub struct DeleteInput {
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path((kind, id)): Path<(String, String)>,
     Form(input): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
-    let (kind, db) = load(&app, &admin, &kind, &id).await?;
-    let (_, target) = servers::open(&app, &admin, db.server_id()).await?;
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (_, target) = servers::open(&app, &actor, db.server_id()).await?;
     let table = kind.slug();
     let mut script = format!("set -e\n{}", swarm::remove_script(db.app_name()?));
     if input.volumes.is_some() {
@@ -611,7 +620,7 @@ pub async fn delete(
     let lock = swarm::lock(&app, &db.id)?;
     let pool = app.pool.clone();
     let title = format!("Delete {} {}", kind.label(), db.name());
-    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         target.root_job(&script, None, &job).await?;
         sqlx::query(AssertSqlSafe(format!(

@@ -35,6 +35,22 @@ HTTPS before using it over the internet.
 
 Back up the database before pointing this build at an existing install.
 
+## Members
+
+Admins can do everything in their organization. Members see only the services they were given. Give
+access only to people you trust with the server: someone who can change a service, or who may use Docker,
+can also reach other data on the machine it runs on.
+
+Only the first organization and its owner can manage "this server". Every organization can add its own.
+
+If you cannot sign in, run one of these on the server with the same environment variables. Without an
+email address they act on the owner.
+
+```sh
+dokploy-rs reset-password [EMAIL]
+dokploy-rs reset-2fa [EMAIL]
+```
+
 ## Status
 
 | Area | State |
@@ -49,7 +65,7 @@ Back up the database before pointing this build at an existing install.
 | Docker containers, images, builds, volumes, clean-up | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
 | Encrypted environment variables, shared by project and environment | Done |
-| Projects | Basic |
+| Projects and their environments: create, delete, variables | Done; renaming and copying are not started |
 | Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
 | Applications: Nixpacks builds | Written; the build itself has not been run to the end yet |
 | Applications: GitHub, GitLab, Gitea and Bitbucket accounts, uploaded files | Not started |
@@ -67,12 +83,13 @@ Back up the database before pointing this build at an existing install.
 | Backup and restore of Dokploy itself, libSQL backups, automatic Docker clean-up | Not started; saved ones do not run |
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
-| Member invitations and permissions, two-factor sign-in, API keys | Not started |
+| Members: invitation links, admin and member roles, access per project, environment and service | Done; links are shown for copying, not emailed |
+| Your account: name, email, password, two-factor sign-in with backup codes | Done |
 | Notifications, monitoring | Not started |
-| Webhooks and the public API | Not started |
+| Webhooks, API keys and the public API | Not started |
 
-Until these exist, the build refuses rather than guesses: members without the owner or admin role cannot
-use it, accounts with two-factor authentication cannot sign in, and services that use a setting marked as
+Until these exist, the build refuses rather than guesses: members with a custom role can only
+open their own account, and services that use a setting marked as
 not started cannot be deployed.
 
 The terminal in the browser is [xterm.js](https://github.com/xtermjs/xterm.js) (MIT license), kept in

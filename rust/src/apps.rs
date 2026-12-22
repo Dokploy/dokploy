@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::json;
 use sqlx::{PgPool, Row};
 
-use crate::auth::Admin;
+use crate::access::{ASK, Actor, Created};
 use crate::build::{self, Build};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
@@ -21,21 +21,22 @@ use crate::{App, crypto, databases, jobs, servers, ui};
 const KEPT_IMAGES: i64 = 5;
 const MB: i64 = 1024 * 1024;
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select a."applicationId", a.name, a."applicationStatus"::text, coalesce(s.name, 'This server'), p.name || ' / ' || e.name
            from application a join environment e on e."environmentId" = a."environmentId"
            join project p on p."projectId" = e."projectId"
            left join server s on s."serverId" = a."serverId"
-           where p."organizationId" = $1 order by a."createdAt" desc"#,
+           where p."organizationId" = $1 and ($2::text[] is null or a."applicationId" = any($2)) order by a."createdAt" desc"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
-    let environments = databases::environments(&app, &admin).await?;
-    let servers = servers::options(&app, &admin).await?;
+    let environments = databases::environments(&app, &actor).await?;
+    let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "Applications",
         html! {
             @if rows.is_empty() { p.muted { "No applications yet." } } @else {
@@ -51,7 +52,9 @@ pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
                 }))
             }
             h2 { "New application" }
-            @if environments.is_empty() {
+            @if !actor.may("create_services") {
+                p.muted { (ASK) }
+            } @else if environments.is_empty() {
                 p { a href="/projects" { "Create a project" } " first." }
             } @else if servers.is_empty() {
                 p { a href="/servers" { "Add a server" } " first." }
@@ -81,21 +84,21 @@ pub struct CreateInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<CreateInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&input.name)?;
     if !matches!(input.source.as_str(), "git" | "docker") {
         return bad("Choose a source.");
     }
-    if !databases::environments(&app, &admin)
+    if !databases::environments(&app, &actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.environment)
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(&app, &admin)
+    if !servers::options(&app, &actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.server)
@@ -118,11 +121,12 @@ pub async fn create(
     .bind(random(21))
     .execute(&app.pool)
     .await?;
+    actor.created(&app, Created::Service, &id).await?;
     Ok(Redirect::to(&format!("/applications/{id}")))
 }
 
-async fn load(app: &App, admin: &Admin, id: &str) -> AppResult<Service> {
-    swarm::load(app, admin, "application", id).await
+async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Service> {
+    swarm::load(app, actor, "application", id).await
 }
 
 pub fn check(name: &'static str, on: bool, text: &str) -> Html {
@@ -134,8 +138,8 @@ pub fn code(name: &'static str, value: &str, text: &str) -> Html {
     html! { label { (text) textarea name=(name) spellcheck="false" autocomplete="off" { "\n" (value) } } }
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let s = load(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
     let base = format!("/applications/{id}");
     let status = s.text("applicationStatus");
     let source = s.text("sourceType");
@@ -149,7 +153,7 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
     let keys = sqlx::query(
         r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
     let megabytes = |column: &str| s.text(column).parse::<i64>().ok().map(|b| b / MB);
@@ -159,7 +163,7 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
         swarm::decrypt(s.row["buildSecrets"].as_str())?,
     );
     Ok(ui::page(
-        &admin,
+        &actor,
         s.name(),
         html! {
             p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) }
@@ -304,10 +308,12 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
             }
             p.muted { "Changes to settings take effect with the next deployment." }
 
-            h2 { "Delete" }
-            form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the application {}?", s.name())) {
-                (check("volumes", false, "Also delete its Docker volumes and their data for good"))
-                button.quiet.danger { "Delete application" }
+            @if actor.may("delete_services") {
+                h2 { "Delete" }
+                form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the application {}?", s.name())) {
+                    (check("volumes", false, "Also delete its Docker volumes and their data for good"))
+                    button.quiet.danger { "Delete application" }
+                }
             }
         },
     ))
@@ -315,11 +321,11 @@ pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
 
 async fn save(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     columns: serde_json::Value,
 ) -> AppResult<Redirect> {
-    load(app, admin, id).await?;
+    load(app, actor, id).await?;
     let object = columns.as_object().expect("callers pass an object");
     let list: Vec<String> = object.keys().map(|c| format!("\"{c}\"")).collect();
     let list = list.join(", ");
@@ -353,7 +359,7 @@ pub struct DockerInput {
 
 pub async fn save_docker(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<DockerInput>,
 ) -> AppResult<Redirect> {
@@ -376,7 +382,7 @@ pub async fn save_docker(
     } else if !i.password.is_empty() {
         columns["password"] = json!(i.password);
     }
-    save(&app, &admin, &id, columns).await
+    save(&app, &actor, &id, columns).await
 }
 
 #[derive(Deserialize)]
@@ -390,7 +396,7 @@ pub struct GitInput {
 
 pub async fn save_git(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<GitInput>,
 ) -> AppResult<Redirect> {
@@ -400,11 +406,11 @@ pub async fn save_git(
         return bad("Enter a valid folder.");
     }
     if !i.key.is_empty() {
-        git_key(&app.pool, &admin, &i.key).await?;
+        git_key(&app.pool, &actor, &i.key).await?;
     }
     save(
         &app,
-        &admin,
+        &actor,
         &id,
         json!({
             "customGitUrl": url, "customGitBranch": branch, "customGitBuildPath": optional(folder),
@@ -414,12 +420,12 @@ pub async fn save_git(
     .await
 }
 
-pub async fn git_key(pool: &PgPool, admin: &Admin, id: &str) -> AppResult<String> {
+pub async fn git_key(pool: &PgPool, actor: &Actor, id: &str) -> AppResult<String> {
     sqlx::query_scalar(
         r#"select "privateKey" from "ssh-key" where "sshKeyId" = $1 and "organizationId" = $2"#,
     )
     .bind(id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_optional(pool)
     .await?
     .ok_or(AppError::BadRequest(
@@ -443,7 +449,7 @@ pub struct BuildInput {
 
 pub async fn save_build(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<BuildInput>,
 ) -> AppResult<Redirect> {
@@ -459,14 +465,14 @@ pub async fn save_build(
     if !i.stage.trim().is_empty() && !is_docker_name(i.stage.trim()) {
         return bad("Enter a valid build stage name.");
     }
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     let (args, secrets) = (
         i.build_args.replace('\r', ""),
         i.build_secrets.replace('\r', ""),
     );
     s.resolve(&args)?;
     s.resolve(&secrets)?;
-    save(&app, &admin, &id, json!({
+    save(&app, &actor, &id, json!({
         "buildType": i.build_type, "dockerfile": optional(&i.dockerfile), "dockerContextPath": optional(&i.context),
         "dockerBuildStage": optional(&i.stage), "publishDirectory": optional(&i.publish),
         "isStaticSpa": i.spa.is_some(), "createEnvFile": i.env_file.is_some(), "cleanCache": i.no_cache.is_some(),
@@ -482,13 +488,13 @@ pub struct EnvInput {
 
 pub async fn save_env(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<EnvInput>,
 ) -> AppResult<Redirect> {
     let env = i.env.replace('\r', "");
-    load(&app, &admin, &id).await?.resolve(&env)?;
-    save(&app, &admin, &id, json!({"env": crypto::encrypt(&env)})).await
+    load(&app, &actor, &id).await?.resolve(&env)?;
+    save(&app, &actor, &id, json!({"env": crypto::encrypt(&env)})).await
 }
 
 #[derive(Deserialize)]
@@ -501,7 +507,7 @@ pub struct ResourceInput {
 
 pub async fn save_resources(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<ResourceInput>,
 ) -> AppResult<Redirect> {
@@ -518,7 +524,7 @@ pub async fn save_resources(
         Some(Ok(n)) if (0.01..=1024.0).contains(&n) => Some(((n * 1e9).round() as i64).to_string()),
         _ => return bad("Enter a CPU limit such as 0.5 or 2."),
     };
-    save(&app, &admin, &id, json!({
+    save(&app, &actor, &id, json!({
         "replicas": i.replicas, "memoryLimit": memory, "cpuLimit": cpu, "command": optional(&i.command),
     }))
     .await
@@ -533,14 +539,14 @@ pub struct PortInput {
 
 pub async fn add_port(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<PortInput>,
 ) -> AppResult<Redirect> {
     if i.published == 0 || i.target == 0 || !matches!(i.protocol.as_str(), "tcp" | "udp") {
         return bad("Enter ports from 1 to 65535.");
     }
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(
         r#"insert into port ("portId", "publishedPort", "targetPort", protocol, "applicationId")
            values ($1, $2, $3, $4::"protocolType", $5)"#,
@@ -562,11 +568,11 @@ pub struct IdInput {
 
 pub async fn delete_port(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<IdInput>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from port where "portId" = $1 and "applicationId" = $2"#)
         .bind(&i.id)
         .bind(&id)
@@ -585,7 +591,7 @@ pub struct MountInput {
 
 pub async fn add_mount(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<MountInput>,
 ) -> AppResult<Redirect> {
@@ -604,7 +610,7 @@ pub async fn add_mount(
             );
         }
     };
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"insert into mount ("mountId", type, "{column}", "mountPath", content, "serviceType", "applicationId")
            values ($1, $2::"mountType", $3, $4, $5, 'application', $6)"#
@@ -622,11 +628,11 @@ pub async fn add_mount(
 
 pub async fn delete_mount(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<IdInput>,
 ) -> AppResult<Redirect> {
-    load(&app, &admin, &id).await?;
+    load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from mount where "mountId" = $1 and "applicationId" = $2"#)
         .bind(&i.id)
         .bind(&id)
@@ -711,15 +717,15 @@ struct Plan {
     from_git: bool,
 }
 
-async fn start(app: &App, admin: &Admin, plan: Plan) -> AppResult<Redirect> {
+async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<Redirect> {
     let s = plan.service;
     let spec = build_spec(&s, &plan.image)?;
     let script = format!("{}\n{}", plan.script, s.write_files()?);
-    let (_, target) = servers::open(app, admin, s.server_id()).await?;
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let lock = swarm::lock(app, &s.id)?;
     let pool = app.pool.clone();
     let title = format!("Deploy {}", s.name());
-    let url = jobs::spawn(app, admin, title, |job: Arc<Job>| async move {
+    let url = jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         sqlx::query(
             r#"insert into deployment ("deploymentId", title, "logPath", "applicationId", "serverId", "createdAt", "startedAt")
@@ -827,10 +833,10 @@ done",
 
 pub async fn deploy(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     check_supported(&app, &s).await?;
     let deployment = random(21);
     let plan = if s.text("sourceType") == "docker" {
@@ -852,7 +858,7 @@ pub async fn deploy(
     } else {
         let key = match s.text("customGitSSHKeyId") {
             "" => None,
-            key => Some(git_key(&app.pool, &admin, key).await?),
+            key => Some(git_key(&app.pool, &actor, key).await?),
         };
         let image = image_tag(s.app_name()?, &deployment);
         let script = Build {
@@ -873,7 +879,7 @@ pub async fn deploy(
             service: s,
         }
     };
-    start(&app, &admin, plan).await
+    start(&app, &actor, plan).await
 }
 
 #[derive(Deserialize)]
@@ -883,11 +889,11 @@ pub struct RollbackInput {
 
 pub async fn rollback(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<RollbackInput>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
+    let s = load(&app, &actor, &id).await?;
     let title: String = sqlx::query_scalar(
         r#"select title from deployment where "deploymentId" = $1 and "applicationId" = $2 and status = 'done' and "logPath" like 'job:%'"#,
     )
@@ -908,7 +914,7 @@ docker tag {old} {}",
     let title = format!("Back to: {}", title.trim_start_matches("Back to: "));
     start(
         &app,
-        &admin,
+        &actor,
         Plan {
             service: s,
             deployment,
@@ -922,9 +928,9 @@ docker tag {old} {}",
     .await
 }
 
-async fn scale(app: App, admin: Admin, id: String, on: bool) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+async fn scale(app: App, actor: Actor, id: String, on: bool) -> AppResult<Redirect> {
+    let s = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let copies = if on {
         s.number("replicas").unwrap_or(1)
     } else {
@@ -937,7 +943,7 @@ async fn scale(app: App, admin: Admin, id: String, on: bool) -> AppResult<Redire
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
     let title = format!("{} {}", if on { "Start" } else { "Stop" }, s.name());
-    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         target.root_job(&script, None, &job).await?;
         set_status(&pool, &s.id, if on { "done" } else { "idle" }).await
@@ -948,23 +954,23 @@ async fn scale(app: App, admin: Admin, id: String, on: bool) -> AppResult<Redire
 
 pub async fn start_service(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    scale(app, admin, id, true).await
+    scale(app, actor, id, true).await
 }
 
 pub async fn stop_service(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    scale(app, admin, id, false).await
+    scale(app, actor, id, false).await
 }
 
-pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let s = load(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let text = target
         .root(&format!(
             "docker service logs --raw --tail 500 {} 2>&1 || true",
@@ -973,7 +979,7 @@ pub async fn logs(State(app): State<App>, admin: Admin, Path(id): Path<String>) 
         .await?
         .ok()?;
     Ok(ui::page(
-        &admin,
+        &actor,
         &format!("{} logs", s.name()),
         html! {
             p { a href=(format!("/applications/{id}")) { "Back to the application" } }
@@ -989,12 +995,12 @@ pub struct DeleteInput {
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(i): Form<DeleteInput>,
 ) -> AppResult<Redirect> {
-    let s = load(&app, &admin, &id).await?;
-    let (_, target) = servers::open(&app, &admin, s.server_id()).await?;
+    let s = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let name = s.app_name()?;
     let mut script = format!("set -e\n{}", swarm::remove_script(name));
     if i.volumes.is_some() {
@@ -1009,7 +1015,7 @@ pub async fn delete(
     let lock = swarm::lock(&app, &s.id)?;
     let pool = app.pool.clone();
     let title = format!("Delete {}", s.name());
-    let url = jobs::spawn(&app, &admin, title, |job: Arc<Job>| async move {
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
         target.root_job(&script, None, &job).await?;
         sqlx::query(r#"delete from application where "applicationId" = $1"#)

@@ -5,7 +5,7 @@ use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::util::{is_docker_name, is_image_ref, quote};
 use crate::{App, jobs, servers, ui};
@@ -21,8 +21,8 @@ fn field<'a>(row: &'a Value, name: &str) -> &'a str {
     row[name].as_str().unwrap_or("")
 }
 
-pub async fn show(State(app): State<App>, admin: Admin, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let text = target
         .root(
             "command -v docker >/dev/null || { echo 'Docker is not installed. Use Prepare server on the Overview tab.' >&2; exit 1; }
@@ -42,7 +42,7 @@ docker system df",
     let base = format!("/servers/{id}/docker");
     let container = format!("{base}/container");
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Docker",
         html! {
@@ -60,7 +60,7 @@ docker system df",
                                 a href=(format!("{base}/logs?id={cid}")) { "Logs" } " "
                                 @if field(c, "State") == "running" {
                                     a href=(format!("/servers/{id}/terminal?container={cid}")) { "Terminal" } " "
-                                    a href=(format!("/servers/{id}/files?container={cid}")) { "Files" } " "
+                                    @if actor.is_admin() { a href=(format!("/servers/{id}/files?container={cid}")) { "Files" } " " }
                                     (ui::action(&container, "Restart", None, &[("action", "restart"), ("id", cid)]))
                                     (ui::action(&container, "Stop", Some(&format!("Stop {name}?")), &[("action", "stop"), ("id", cid)]))
                                 } @else {
@@ -125,16 +125,16 @@ docker system df",
 
 async fn run(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     title: String,
     script: String,
     stdin: Option<Vec<u8>>,
 ) -> AppResult<Redirect> {
-    let (view, target) = servers::open(app, admin, id).await?;
+    let (view, target) = servers::open(app, actor, id).await?;
     let url = jobs::root_script(
         app,
-        admin,
+        actor,
         target,
         format!("{}: {title}", view.name),
         script,
@@ -152,7 +152,7 @@ pub struct ContainerInput {
 
 pub async fn container(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<ContainerInput>,
 ) -> AppResult<Redirect> {
@@ -166,7 +166,7 @@ pub async fn container(
     let script = format!("docker {}{force} {}", input.action, quote(&input.id));
     run(
         &app,
-        &admin,
+        &actor,
         &id,
         format!("{} container {}", input.action, input.id),
         script,
@@ -182,20 +182,20 @@ pub struct LogsQuery {
 
 pub async fn logs(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(q): Query<LogsQuery>,
 ) -> AppResult<Html> {
     if !is_docker_name(&q.id) {
         return bad("That is not a valid container.");
     }
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     let text = target
         .root(&format!("docker logs --tail 500 {} 2>&1", quote(&q.id)))
         .await?
         .ok()?;
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &view,
         "Docker",
         html! {
@@ -212,7 +212,7 @@ pub struct NameInput {
 
 pub async fn pull(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
@@ -222,7 +222,7 @@ pub async fn pull(
     }
     run(
         &app,
-        &admin,
+        &actor,
         &id,
         format!("pull {name}"),
         format!("docker pull {}", quote(name)),
@@ -233,7 +233,7 @@ pub async fn pull(
 
 pub async fn remove_image(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
@@ -242,7 +242,7 @@ pub async fn remove_image(
     }
     run(
         &app,
-        &admin,
+        &actor,
         &id,
         format!("delete image {}", input.name),
         format!("docker rmi {}", quote(&input.name)),
@@ -253,7 +253,7 @@ pub async fn remove_image(
 
 pub async fn remove_volume(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
@@ -262,7 +262,7 @@ pub async fn remove_volume(
     }
     run(
         &app,
-        &admin,
+        &actor,
         &id,
         format!("delete volume {}", input.name),
         format!("docker volume rm {}", quote(&input.name)),
@@ -273,12 +273,12 @@ pub async fn remove_volume(
 
 pub async fn prune(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     run(
         &app,
-        &admin,
+        &actor,
         &id,
         "Docker clean-up".into(),
         "docker system prune -af".into(),
@@ -365,7 +365,7 @@ fn build_script(input: &BuildInput) -> Result<(String, Option<Vec<u8>>), &'stati
 
 pub async fn build(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<BuildInput>,
 ) -> AppResult<Redirect> {
@@ -373,7 +373,7 @@ pub async fn build(
         Ok((script, stdin)) => {
             run(
                 &app,
-                &admin,
+                &actor,
                 &id,
                 format!("build {}", input.tag.trim()),
                 script,

@@ -8,22 +8,22 @@ use russh::keys::{Algorithm, PrivateKey, decode_secret_key};
 use serde::Deserialize;
 use sqlx::Row;
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::util::{now_iso, random};
 use crate::{App, ui};
 
-pub async fn list(State(app): State<App>, admin: Admin) -> AppResult<Html> {
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select "sshKeyId", name, "publicKey" from "ssh-key"
            where "organizationId" = $1 order by "createdAt" desc"#,
     )
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
-        &admin,
+        &actor,
         "SSH keys",
         html! {
             p.muted { "Add the public key to ~/.ssh/authorized_keys on each server you want to manage." }
@@ -59,7 +59,7 @@ pub struct KeyInput {
 
 pub async fn create(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Form(input): Form<KeyInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&input.name)?;
@@ -95,7 +95,7 @@ pub async fn create(
     .bind(public)
     .bind(name)
     .bind(now_iso())
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to("/ssh-keys"))
@@ -103,7 +103,7 @@ pub async fn create(
 
 pub async fn delete(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     let used: bool = sqlx::query_scalar(
@@ -113,7 +113,7 @@ pub async fn delete(
            from "ssh-key" k where "sshKeyId" = $1 and "organizationId" = $2"#,
     )
     .bind(&id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_optional(&app.pool)
     .await?
     .ok_or(AppError::NotFound)?;

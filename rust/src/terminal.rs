@@ -8,7 +8,8 @@ use axum::response::{IntoResponse, Response};
 use maud::html;
 use serde::Deserialize;
 
-use crate::auth::{self, Admin};
+use crate::access::{self, Actor};
+use crate::auth;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Event, Feed, Session, as_root};
 use crate::util::{is_docker_name, quote, random};
@@ -55,16 +56,16 @@ fn check_container(name: &str) -> AppResult<()> {
 
 pub async fn show(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(q): Query<ShowQuery>,
 ) -> AppResult<impl IntoResponse> {
     check_container(&q.container)?;
-    let (view, _) = servers::open(&app, &admin, &id).await?;
+    let (view, _) = servers::open(&app, &actor, &id).await?;
     let in_container = !q.container.is_empty();
     let url = format!("/servers/{id}/terminal/connect?container={}", q.container);
     let page = ui::server_page(
-        &admin,
+        &actor,
         &view,
         if in_container { "Docker" } else { "Terminal" },
         html! {
@@ -130,7 +131,7 @@ fn hang_up(container: &str, mark: &str) -> String {
 
 pub async fn connect(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(q): Query<ConnectQuery>,
     headers: HeaderMap,
@@ -141,7 +142,7 @@ pub async fn connect(
         return Err(AppError::Forbidden("Cross-site request rejected."));
     }
     check_container(&q.container)?;
-    let (view, target) = servers::open(&app, &admin, &id).await?;
+    let (view, target) = servers::open(&app, &actor, &id).await?;
     Ok(upgrade.on_upgrade(move |mut socket| async move {
         let size = size(q.cols, q.rows);
         let mark = random(16);
@@ -150,8 +151,8 @@ pub async fn connect(
             .await
         {
             Ok(session) => {
-                tracing::info!("{} opened a terminal on {}", admin.email, view.name);
-                talk(&app, &admin, socket, session).await;
+                tracing::info!("{} opened a terminal on {}", actor.email, view.name);
+                talk(&app, &actor, !q.container.is_empty(), socket, session).await;
                 if !q.container.is_empty() {
                     let _ = target.user(&hang_up(&q.container, &mark)).await;
                 }
@@ -177,7 +178,13 @@ fn parse_size(text: &str) -> Option<(u16, u16)> {
     Some(size(cols.parse().ok()?, rows.parse().ok()?))
 }
 
-async fn talk(app: &App, admin: &Admin, mut socket: WebSocket, session: Session) {
+async fn talk(
+    app: &App,
+    actor: &Actor,
+    in_container: bool,
+    mut socket: WebSocket,
+    session: Session,
+) {
     let Session { input, mut output } = session;
     if socket
         .send(Message::Text("Connected".into()))
@@ -213,8 +220,8 @@ async fn talk(app: &App, admin: &Admin, mut socket: WebSocket, session: Session)
                 None => break "The terminal ended.".into(),
             },
             _ = recheck.tick() => {
-                if matches!(auth::still_admin(app, admin).await, Ok(false)) {
-                    break "You are signed out.".to_string();
+                if matches!(access::still_allowed(app, actor, in_container).await, Ok(false)) {
+                    break "You are signed out or no longer have access.".to_string();
                 }
                 if socket.send(Message::Ping(Bytes::new())).await.is_err() {
                     return;

@@ -12,8 +12,8 @@ use maud::{Html, html};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
+use crate::access::Actor;
 use crate::apps::check;
-use crate::auth::Admin;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Event, Feed, Input, QUICK, Target, as_root};
 use crate::servers::{self, ServerView};
@@ -98,11 +98,11 @@ fn encode(s: &str) -> String {
 }
 
 impl Place {
-    async fn open(app: &App, admin: &Admin, id: &str, at: &At) -> AppResult<Self> {
+    async fn open(app: &App, actor: &Actor, id: &str, at: &At) -> AppResult<Self> {
         if !at.container.is_empty() && !is_docker_name(&at.container) {
             return bad("That is not a valid container.");
         }
-        let (view, target) = servers::open(app, admin, id).await?;
+        let (view, target) = servers::open(app, actor, id).await?;
         Ok(Self {
             view,
             target: Arc::new(target),
@@ -309,11 +309,11 @@ fn manage(place: &Place, entry: &Entry, act: &str, folder: bool) -> Html {
 
 pub async fn show(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(at): Query<At>,
 ) -> AppResult<Html> {
-    let place = Place::open(&app, &admin, &id, &at).await?;
+    let place = Place::open(&app, &actor, &id, &at).await?;
     let (entry, shown) = inspect(&place).await?;
     let act = format!("/servers/{id}/files/act");
     let body = match shown {
@@ -375,7 +375,7 @@ pub async fn show(
         "Docker"
     };
     Ok(ui::server_page(
-        &admin,
+        &actor,
         &place.view,
         tab,
         html! { (crumbs(&place)) (body) },
@@ -395,12 +395,12 @@ const REPLACE: &str = "mv -f \"$t\" \"$p\" 2>/dev/null || cat \"$t\" >\"$p\"";
 
 pub async fn save(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(at): Query<At>,
     Form(input): Form<SaveInput>,
 ) -> AppResult<Redirect> {
-    let place = Place::open(&app, &admin, &id, &at).await?;
+    let place = Place::open(&app, &actor, &id, &at).await?;
     if input.seen.len() != 64 || !input.seen.chars().all(|c| c.is_ascii_hexdigit()) {
         return bad("Open the file again before saving it.");
     }
@@ -440,7 +440,7 @@ const TAKEN: &str = "{ echo 'Something with this name already exists.' >&2; exit
 
 pub async fn act(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Form(input): Form<ActInput>,
 ) -> AppResult<Redirect> {
@@ -448,7 +448,7 @@ pub async fn act(
         container: input.container,
         path: input.path,
     };
-    let place = Place::open(&app, &admin, &id, &at).await?;
+    let place = Place::open(&app, &actor, &id, &at).await?;
     let here = quote(&place.path);
     let deep = if input.deep.is_some() { "-R " } else { "" };
     let (script, next) = match input.action.as_str() {
@@ -519,11 +519,11 @@ mv {here} \"$p\"",
 
 pub async fn download(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(at): Query<At>,
 ) -> AppResult<Response> {
-    let place = Place::open(&app, &admin, &id, &at).await?;
+    let place = Place::open(&app, &actor, &id, &at).await?;
     let q = quote(&place.path);
     let kind = place
         .run(
@@ -596,12 +596,12 @@ impl Drop for Unfinished {
 
 pub async fn upload(
     State(app): State<App>,
-    admin: Admin,
+    actor: Actor,
     Path(id): Path<String>,
     Query(at): Query<At>,
     mut form: Multipart,
 ) -> AppResult<Redirect> {
-    let result = receive(&app, &admin, &id, &at, &mut form).await;
+    let result = receive(&app, &actor, &id, &at, &mut form).await;
     if result.is_err() {
         // A browser that is still sending would show a broken connection instead of the message.
         let rest = async { while let Ok(Some(_)) = form.next_field().await {} };
@@ -612,13 +612,13 @@ pub async fn upload(
 
 async fn receive(
     app: &App,
-    admin: &Admin,
+    actor: &Actor,
     id: &str,
     at: &At,
     form: &mut Multipart,
 ) -> AppResult<Redirect> {
     let lost = |_| AppError::BadRequest("The upload was interrupted.".into());
-    let place = Place::open(app, admin, id, at).await?;
+    let place = Place::open(app, actor, id, at).await?;
     let mut replace = false;
     while let Some(mut field) = form.next_field().await.map_err(lost)? {
         if field.name() == Some("replace") {

@@ -8,7 +8,7 @@ use base64::engine::general_purpose::URL_SAFE;
 use serde_json::{Map, Value, json};
 use sqlx::{AssertSqlSafe, Row};
 
-use crate::auth::Admin;
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
 use crate::jobs::Job;
@@ -50,7 +50,10 @@ pub fn decrypt(value: Option<&str>) -> AppResult<String> {
 }
 
 /// `table` must be a constant, never user input.
-pub async fn load(app: &App, admin: &Admin, table: &'static str, id: &str) -> AppResult<Service> {
+pub async fn load(app: &App, actor: &Actor, table: &'static str, id: &str) -> AppResult<Service> {
+    if !actor.sees_service(id) {
+        return Err(AppError::NotFound);
+    }
     // Compose services list their networks per container instead.
     let networks = if table == "compose" {
         "array[]::text[]"
@@ -68,7 +71,7 @@ pub async fn load(app: &App, admin: &Admin, table: &'static str, id: &str) -> Ap
            where d."{table}Id" = $1 and p."organizationId" = $2"#
     )))
     .bind(id)
-    .bind(&admin.org_id)
+    .bind(&actor.org_id)
     .fetch_one(&app.pool)
     .await?;
     let ports: Value = if table == "application" {
