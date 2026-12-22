@@ -23,7 +23,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::util::{now_iso, random};
 use crate::{App, ui};
 
-static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
+pub static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
         // A redirect would carry the credentials to another server.
@@ -34,16 +34,16 @@ static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
 
 const MAX_NAMES: usize = 500;
 
-struct Field {
+pub struct Field {
     /// The key in the saved settings, which the TypeScript build shares.
-    key: &'static str,
-    label: &'static str,
-    secret: bool,
-    required: bool,
+    pub key: &'static str,
+    pub label: &'static str,
+    pub secret: bool,
+    pub required: bool,
     default: &'static str,
 }
 
-const fn field(key: &'static str, label: &'static str) -> Field {
+pub const fn field(key: &'static str, label: &'static str) -> Field {
     Field {
         key,
         label,
@@ -53,7 +53,7 @@ const fn field(key: &'static str, label: &'static str) -> Field {
     }
 }
 
-const fn secret(key: &'static str, label: &'static str) -> Field {
+pub const fn secret(key: &'static str, label: &'static str) -> Field {
     Field {
         secret: true,
         ..field(key, label)
@@ -67,7 +67,7 @@ const fn with_default(key: &'static str, label: &'static str, default: &'static 
     }
 }
 
-const fn optional(key: &'static str, label: &'static str) -> Field {
+pub const fn optional(key: &'static str, label: &'static str) -> Field {
     Field {
         required: false,
         ..field(key, label)
@@ -224,43 +224,53 @@ fn hmac(key: &[u8], text: &str) -> Vec<u8> {
     mac.finalize().into_bytes().to_vec()
 }
 
-struct AwsCall<'a> {
-    host: &'a str,
-    path: &'a str,
-    region: &'a str,
-    service: &'a str,
-    action: &'a str,
-    body: &'a str,
+/// A request to AWS, for Signature Version 4.
+pub struct Signed<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    /// Encoded and sorted.
+    pub query: &'a str,
+    /// Lower-case names, sorted.
+    pub headers: &'a [(&'a str, &'a str)],
+    pub body: &'a str,
+    pub region: &'a str,
+    pub service: &'a str,
     /// Such as 20260131T235959Z.
-    time: &'a str,
+    pub time: &'a str,
 }
 
-/// The `Authorization` header of AWS, Signature Version 4.
-fn aws_signature(call: &AwsCall, key: &str, secret: &str) -> String {
-    let names = "content-type;host;x-amz-date;x-amz-target";
-    let request = format!(
-        "POST\n{}\n\ncontent-type:application/x-amz-json-1.1\nhost:{}\nx-amz-date:{}\nx-amz-target:{}\n\n{names}\n{}",
-        call.path,
-        call.host,
-        call.time,
-        call.action,
-        hex::encode(Sha256::digest(call.body))
-    );
-    let day = &call.time[..8];
-    let scope = format!("{day}/{}/{}/aws4_request", call.region, call.service);
-    let text = format!(
-        "AWS4-HMAC-SHA256\n{}\n{scope}\n{}",
-        call.time,
-        hex::encode(Sha256::digest(request))
-    );
-    let mut signing = format!("AWS4{secret}").into_bytes();
-    for part in [day, call.region, call.service, "aws4_request"] {
-        signing = hmac(&signing, part);
+impl Signed<'_> {
+    pub fn authorization(&self, key: &str, secret: &str) -> String {
+        let names: Vec<&str> = self.headers.iter().map(|(name, _)| *name).collect();
+        let names = names.join(";");
+        let headers: String = self
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}:{value}\n"))
+            .collect();
+        let request = format!(
+            "{}\n{}\n{}\n{headers}\n{names}\n{}",
+            self.method,
+            self.path,
+            self.query,
+            hex::encode(Sha256::digest(self.body))
+        );
+        let day = &self.time[..8];
+        let scope = format!("{day}/{}/{}/aws4_request", self.region, self.service);
+        let text = format!(
+            "AWS4-HMAC-SHA256\n{}\n{scope}\n{}",
+            self.time,
+            hex::encode(Sha256::digest(request))
+        );
+        let mut signing = format!("AWS4{secret}").into_bytes();
+        for part in [day, self.region, self.service, "aws4_request"] {
+            signing = hmac(&signing, part);
+        }
+        format!(
+            "AWS4-HMAC-SHA256 Credential={key}/{scope}, SignedHeaders={names}, Signature={}",
+            hex::encode(hmac(&signing, &text))
+        )
     }
-    format!(
-        "AWS4-HMAC-SHA256 Credential={key}/{scope}, SignedHeaders={names}, Signature={}",
-        hex::encode(hmac(&signing, &text))
-    )
 }
 
 struct Vault {
@@ -351,16 +361,22 @@ impl Vault {
             body.to_string(),
             chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string(),
         );
-        let call = AwsCall {
-            host: &host,
+        let signature = Signed {
+            method: "POST",
             path: url.path(),
+            query: "",
+            headers: &[
+                ("content-type", "application/x-amz-json-1.1"),
+                ("host", &host),
+                ("x-amz-date", &time),
+                ("x-amz-target", action),
+            ],
+            body: &body,
             region,
             service,
-            action,
-            body: &body,
             time: &time,
-        };
-        let signature = aws_signature(&call, self.get("accessKeyId"), self.get("secretAccessKey"));
+        }
+        .authorization(self.get("accessKeyId"), self.get("secretAccessKey"));
         let request = HTTP
             .post(url.clone())
             .header("content-type", "application/x-amz-json-1.1")
@@ -1158,21 +1174,23 @@ mod tests {
 
     #[test]
     fn signatures_match_the_aws_library() {
-        let call = AwsCall {
-            host: "secretsmanager.eu-central-1.amazonaws.com",
+        let call = Signed {
+            method: "POST",
             path: "/",
+            query: "",
+            headers: &[
+                ("content-type", "application/x-amz-json-1.1"),
+                ("host", "secretsmanager.eu-central-1.amazonaws.com"),
+                ("x-amz-date", "20260131T235959Z"),
+                ("x-amz-target", "secretsmanager.GetSecretValue"),
+            ],
+            body: r#"{"SecretId":"a"}"#,
             region: "eu-central-1",
             service: "secretsmanager",
-            action: "secretsmanager.GetSecretValue",
-            body: r#"{"SecretId":"a"}"#,
             time: "20260131T235959Z",
         };
         assert_eq!(
-            aws_signature(
-                &call,
-                "AKIDEXAMPLE",
-                "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"
-            ),
+            call.authorization("AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY"),
             "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20260131/eu-central-1/secretsmanager/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-target, Signature=375f1137b7862c93c2c4d313b5e30311f0a0e3d2131d25fbbe89a59210553751"
         );
     }

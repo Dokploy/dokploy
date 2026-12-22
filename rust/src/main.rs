@@ -13,6 +13,7 @@ mod compose_file;
 mod copies;
 mod crypto;
 mod databases;
+mod dns;
 mod docker;
 mod domains;
 mod envs;
@@ -441,6 +442,12 @@ fn router(app: App) -> Router {
             "/registries",
             get(registries::list).post(registries::create),
         )
+        .route("/dns", get(dns::list_providers).post(dns::create))
+        .route("/dns/{id}", get(dns::zones).post(dns::update))
+        .route("/dns/{id}/delete", post(dns::delete))
+        .route("/dns/{id}/zone", get(dns::zone))
+        .route("/dns/{id}/records", post(dns::save_record))
+        .route("/dns/{id}/records/delete", post(dns::delete_record))
         .route("/vaults", get(vaults::list).post(vaults::create))
         .route("/vaults/{id}", post(vaults::update))
         .route("/vaults/{id}/test", post(vaults::test))

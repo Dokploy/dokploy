@@ -102,7 +102,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Machines of a Swarm: list with their containers, commands for joining, labels, drain, promote, remove | Done |
 | Moving a service with its data to another server | Done for applications, databases, Compose and stacks. It refuses to overwrite volumes and folders on the new server; previews must be deleted first |
 | Overview of all services, backups and domains; tags for projects | Done |
-| DNS records at a provider | Not started |
+| DNS records at Cloudflare, Route 53, Porkbun, Infomaniak and OVH | Done; tried with local stand-ins that follow the documentation, not with the real services. Aliases and routing rules of Route 53 are counted but not editable |
 | AI assistant: suggested templates, log analysis | Not started |
 | Sending server metrics and logs to a telemetry provider | Not started |
 | Terminal on a server and inside containers | Done |
