@@ -66,6 +66,7 @@
 			"effect": ">=3.20.0 <4.0.0",
 			"h3": ">=1.15.9 <2.0.0",
 			"tar-fs": ">=2.1.4 <3.0.0",
+			"cron-parser": ">=5.10.1 <6.0.0",
 			"uuid": ">=11.1.1 <12.0.0",
 			"valibot": ">=1.4.2 <2.0.0",
 			"proxy-addr": ">=2.0.8 <3.0.0",
@@ -119,6 +120,10 @@
 			"ssh2",
 			"tree-sitter",
 			"tree-sitter-json"
-		]
+		],
+		"patchedDependencies": {
+			"node-schedule@2.1.1": "patches/node-schedule@2.1.1.patch",
+			"bullmq@5.67.3": "patches/bullmq@5.67.3.patch"
+		}
 	}
 }
