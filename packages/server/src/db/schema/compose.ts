@@ -113,6 +113,8 @@ export const compose = pgTable("compose", {
 	overrideMemoryLimit: text("overrideMemoryLimit"),
 	overrideCpuLimit: text("overrideCpuLimit"),
 	icon: text("icon"),
+	autoIcon: text("autoIcon"),
+	autoIconHash: text("autoIconHash"),
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
@@ -320,6 +322,8 @@ export const apiUpdateCompose = createSchema
 		command: z.string().optional(),
 	})
 	.omit({
+		autoIcon: true,
+		autoIconHash: true,
 		serverId: true,
 		environmentId: true,
 		assignedTo: true,

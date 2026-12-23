@@ -67,6 +67,8 @@ const sourceTree = () => ({
 				{
 					applicationId: "a1",
 					name: "web",
+					icon: "user-selected",
+					autoIcon: "from-original-deployment",
 					appName: "shop-web-xyz789",
 					environmentId: "e1",
 					env: "DATABASE_URL=postgres://shop-db-abc123:5432/app",
@@ -343,6 +345,24 @@ describe("replaceAppNames", () => {
 
 describe("importBundle", () => {
 	beforeEach(() => vi.clearAllMocks());
+
+	it("transfers only the configured icon and ignores detected icons in bundles", async () => {
+		const payload = await exportedPayload();
+		const app = payload.services.find(
+			(service) => service.kind === "application",
+		)!;
+		expect(app).not.toHaveProperty("autoIcon");
+		app.autoIcon = "from-bundle";
+		const { db, insertsInto } = fakeImportDb({});
+		await importBundle(db, payload, {
+			organizationId: "org",
+			serverId: null,
+			assignedTo: "importer",
+		});
+		const [imported] = insertsInto(applications);
+		expect(imported?.icon).toBe("user-selected");
+		expect(imported).not.toHaveProperty("autoIcon");
+	});
 
 	it("assigns everything imported to the importer, ignoring any assignee inside the bundle", async () => {
 		const payload = await exportedPayload();

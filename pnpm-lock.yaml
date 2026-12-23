@@ -763,6 +763,9 @@ importers:
       drizzle-zod:
         specifier: 0.5.1
         version: 0.5.1(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(kysely@0.29.3)(postgres@3.4.10))(zod@4.6.7)
+      htmlparser2:
+        specifier: 8.0.2
+        version: 8.0.2
       lodash:
         specifier: 4.18.1
         version: 4.18.1

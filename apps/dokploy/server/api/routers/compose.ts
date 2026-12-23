@@ -201,8 +201,9 @@ export const composeRouter = createTRPCRouter({
 			}
 
 			const canDeploy = await hasPermission(ctx, { deployment: ["create"] });
+			const { autoIcon: _autoIcon, ...rest } = compose;
 			return {
-				...compose,
+				...rest,
 				refreshToken: canDeploy ? compose.refreshToken : null,
 				hasGitProviderAccess,
 				unauthorizedProvider,

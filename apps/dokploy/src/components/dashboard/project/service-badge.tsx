@@ -1,5 +1,6 @@
 import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { cn } from "~/lib/utils";
+import { api } from "~/utils/api";
 import type { CanvasService } from "./services";
 
 const TINT = {
@@ -13,22 +14,44 @@ export const ServiceBadge = ({
 	service,
 	className,
 }: {
-	service: Pick<CanvasService, "type" | "icon">;
+	service: Pick<CanvasService, "type"> &
+		Partial<Pick<CanvasService, "id" | "icon" | "autoIconHash">>;
 	className?: string;
-}) => (
-	<span
-		className={cn(
-			"flex size-8 flex-none items-center justify-center ring-1 ring-inset rounded-md",
-			service.type === "application" || service.type === "compose"
-				? TINT[service.type]
-				: TINT.database,
-			className,
-		)}
-	>
-		<ServiceTypeIcon
-			type={service.type}
-			icon={service.icon}
-			className="size-4"
-		/>
-	</span>
-);
+}) => {
+	const serviceType =
+		service.type === "application" || service.type === "compose"
+			? service.type
+			: null;
+	const version = service.autoIconHash ?? undefined;
+	// environment.one only carries a hash so its 5s poll stays small; the
+	// icon itself is fetched once per version.
+	const { data: autoIcon } = api.project.serviceIcon.useQuery(
+		{
+			serviceId: service.id ?? "",
+			serviceType: serviceType ?? "application",
+			version,
+		},
+		{
+			enabled: !!service.id && !!serviceType && !!version,
+			staleTime: Number.POSITIVE_INFINITY,
+			placeholderData: (previous) => previous,
+			retry: false,
+		},
+	);
+	return (
+		<span
+			className={cn(
+				"flex size-8 flex-none items-center justify-center ring-1 ring-inset rounded-md",
+				serviceType ? TINT[serviceType] : TINT.database,
+				className,
+			)}
+		>
+			<ServiceTypeIcon
+				type={service.type}
+				icon={service.icon}
+				autoIcon={version ? autoIcon : null}
+				className="size-4"
+			/>
+		</span>
+	);
+};

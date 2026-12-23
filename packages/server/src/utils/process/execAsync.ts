@@ -133,12 +133,15 @@ export const execAsyncStream = (
 export const execFileAsync = async (
 	command: string,
 	args: string[],
-	options: { input?: string; timeoutMs?: number } = {},
+	options: { input?: string; timeoutMs?: number; maxBuffer?: number } = {},
 ): Promise<{ stdout: string; stderr: string }> => {
-	const child =
-		options.timeoutMs === undefined
-			? execFile(command, args)
-			: execFile(command, args, { timeout: options.timeoutMs });
+	const execOptions = {
+		...(options.timeoutMs !== undefined && { timeout: options.timeoutMs }),
+		...(options.maxBuffer !== undefined && { maxBuffer: options.maxBuffer }),
+	};
+	const child = Object.keys(execOptions).length
+		? execFile(command, args, execOptions)
+		: execFile(command, args);
 
 	return new Promise((resolve, reject) => {
 		let stdout = "";
@@ -153,7 +156,13 @@ export const execFileAsync = async (
 		});
 
 		child.on("close", (code) => {
-			if (child.killed && options.timeoutMs !== undefined) {
+			if (
+				options.maxBuffer !== undefined &&
+				Math.max(Buffer.byteLength(stdout), Buffer.byteLength(stderr)) >
+					options.maxBuffer
+			) {
+				reject(new Error(`Output exceeded ${options.maxBuffer} bytes`));
+			} else if (child.killed && options.timeoutMs !== undefined) {
 				reject(new Error(`Command timed out after ${options.timeoutMs} ms`));
 			} else if (code === 0) {
 				resolve({ stdout, stderr });
