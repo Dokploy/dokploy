@@ -8,6 +8,7 @@ import {
 	createDefaultMiddlewares,
 	createDefaultServerTraefikConfig,
 	createDefaultTraefikConfig,
+	getMcpOAuthMetadata,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
 	initAgentMetricsJob,
@@ -114,6 +115,13 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 	if (first === "deploy" && second && segments.length === 3) {
 		return [() => import("./routes/deploy/refresh-token"), second];
 	}
+	if (
+		first === "mcp-oauth" &&
+		(second === "login" || second === "consent") &&
+		segments.length === 3
+	) {
+		return [() => import("./routes/mcp-oauth"), second];
+	}
 	if (first === "connect" && second && segments.length === 3) {
 		return [() => import("./routes/connect"), second];
 	}
@@ -123,6 +131,11 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 	}
 	return null;
 };
+
+// RFC 8414 puts the issuer's path after the well-known segment, outside /api.
+const isOAuthMetadataPath = (pathname: string) =>
+	pathname === "/.well-known/oauth-authorization-server/api/auth" ||
+	pathname === "/api/auth/.well-known/oauth-authorization-server";
 
 const isLoopback = (req: http.IncomingMessage) => {
 	const address = req.socket.remoteAddress ?? "";
@@ -276,6 +289,15 @@ const main = async () => {
 			}
 			try {
 				const url = new URL(req.url ?? "/", "http://localhost");
+				if (isOAuthMetadataPath(url.pathname)) {
+					const metadata = await getMcpOAuthMetadata();
+					sendJson(
+						res,
+						metadata ? 200 : 404,
+						metadata ?? { error: "Not Found" },
+					);
+					return;
+				}
 				if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
 					await handleApi(req, res, url);
 					return;

@@ -48,7 +48,8 @@ export default async function handler(
 	res: ServerResponse,
 	procedurePath: string,
 ) {
-	const result = await validateRequest(req);
+	// OAuth tokens are only good for this REST surface, not for tRPC or websockets.
+	const result = await validateRequest(req, { allowOAuth: true });
 
 	if ("rateLimited" in result && result.rateLimited) {
 		const { retryAfterSeconds } = result.rateLimited;

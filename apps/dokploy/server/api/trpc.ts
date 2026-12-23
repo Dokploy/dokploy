@@ -41,6 +41,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { isAllowedForOAuthClient } from "./utils/oauth-access";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -69,6 +70,7 @@ interface CreateContextOptions {
 				authMethod?: string | null;
 				authProviderId?: string | null;
 				signInBlock?: SignInBlock;
+				oauthClientId?: string;
 		  })
 		| null;
 	req: CreateNextContextOptions["req"];
@@ -199,6 +201,16 @@ const auditedProcedure = t.procedure.use(
 	},
 );
 
+const delegatedAccessProcedure = auditedProcedure.use(({ ctx, path, next }) => {
+	if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This action is not available to connected apps",
+		});
+	}
+	return next();
+});
+
 const ROUTERS_WITHOUT_PLAN = ["stripe.", "cloudServer.", "sensitiveAction."];
 
 const PATHS_WITHOUT_PLAN = new Set([
@@ -243,7 +255,7 @@ const PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED = new Set([
 	"organization.setDefault",
 ]);
 
-const signInRequirementProcedure = auditedProcedure.use(
+const signInRequirementProcedure = delegatedAccessProcedure.use(
 	({ ctx, path, next }) => {
 		const block = ctx.session?.signInBlock;
 		if (
@@ -288,7 +300,7 @@ const planProcedure = signInRequirementProcedure.use(
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = auditedProcedure;
+export const publicProcedure = delegatedAccessProcedure;
 
 /**
  * Protected (authenticated) procedure
@@ -445,6 +457,9 @@ export const requireSensitiveVerification = t.middleware(
 		const allowed = await isSensitiveActionAllowed({
 			sessionId: ctx.session?.id,
 			isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+			oauthOrganizationId: ctx.session?.oauthClientId
+				? ctx.session.activeOrganizationId
+				: undefined,
 		});
 		if (!allowed) {
 			throw new TRPCError({
