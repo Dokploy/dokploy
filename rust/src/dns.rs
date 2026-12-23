@@ -1,5 +1,7 @@
 //! DNS records at a provider: Cloudflare, Route 53, Porkbun, Infomaniak and OVH.
 
+pub mod api;
+
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use axum::Form;

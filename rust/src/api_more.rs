@@ -12,9 +12,10 @@ use crate::error::{AppError, AppResult, bad};
 use crate::runs::table as service_table;
 use crate::util::{is_docker_name, quote};
 use crate::{
-    App, apps, backups, certs, checks, compose, copies, databases, docker, domains, git, jobs,
-    keys, members, mounts, networks, nodes, notify, orgs, previews, registries, requests,
-    schedules, self_backup, servers, storage, swarm, tags, traefik, transfer, volumes,
+    App, ai, apps, backups, certs, checks, compose, copies, databases, dns, docker, domains, git,
+    jobs, keys, members, mounts, networks, nodes, notify, orgs, patches, previews, registries,
+    requests, schedules, self_backup, servers, storage, swarm, tags, telemetry, traefik, transfer,
+    vaults, volumes,
 };
 
 /// An empty route means that the operation checks the rights itself, once it knows the service.
@@ -894,7 +895,7 @@ fn typed<T: DeserializeOwned>(
 
 /// A row that belongs to a service, with the column and the ID of that service.
 /// The caller must still check the access to the service.
-async fn child(
+pub async fn child(
     app: &App,
     table: &str,
     key: &str,
@@ -945,7 +946,7 @@ async fn children(
 }
 
 /// The page of a service. Databases have their kind in the address.
-fn page(table: &str, rest: &str) -> String {
+pub fn page(table: &str, rest: &str) -> String {
     match table {
         "application" => format!("/applications/{{id}}/{rest}"),
         "compose" => format!("/compose/{{id}}/{rest}"),
@@ -969,6 +970,11 @@ pub async fn run(
     let (area, action) = name.split_once('.').expect("names have two parts");
     let state = State(app.clone());
     match area {
+        "dnsProvider" => Box::pin(dns::api::run(app, actor, action, id, i)).await,
+        "vaultProvider" => Box::pin(vaults::api::run(app, actor, action, id, i)).await,
+        "telemetryProvider" => Box::pin(telemetry::api::run(app, actor, action, id, i)).await,
+        "ai" => Box::pin(ai::api::run(app, actor, action, id, i)).await,
+        "patch" => Box::pin(patches::api::run(app, actor, action, id, i)).await,
         "port" | "redirects" | "security" | "mounts" | "domain" | "previewDeployment" => {
             Box::pin(of_service(app, actor, area, action, id, i)).await
         }

@@ -1,5 +1,7 @@
 //! Changes to files of a repository that are made again after every fetch.
 
+pub mod api;
+
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::response::Redirect;

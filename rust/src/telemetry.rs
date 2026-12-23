@@ -1,6 +1,8 @@
 //! Sends the logs and measurements of servers to a monitoring service. Vector collects and sends
 //! them; cAdvisor measures the containers.
 
+pub mod api;
+
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::response::Redirect;

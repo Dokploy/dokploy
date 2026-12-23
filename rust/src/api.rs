@@ -19,8 +19,8 @@ use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
 use crate::util::{is_image_ref, quote};
 use crate::{
-    App, api_more, apps, backups, compose, crypto, databases, domains, jobs, notify, projects,
-    schedules, servers, ui, volumes, webhook,
+    App, ai, api_more, apps, backups, compose, crypto, databases, dns, domains, jobs, notify,
+    patches, projects, schedules, servers, telemetry, ui, vaults, volumes, webhook,
 };
 
 pub struct Operation {
@@ -388,7 +388,17 @@ const OPERATIONS: &[Operation] = &[
 ];
 
 fn operations() -> impl Iterator<Item = &'static Operation> {
-    OPERATIONS.iter().chain(api_more::OPERATIONS)
+    [
+        OPERATIONS,
+        api_more::OPERATIONS,
+        patches::api::OPERATIONS,
+        dns::api::OPERATIONS,
+        vaults::api::OPERATIONS,
+        telemetry::api::OPERATIONS,
+        ai::api::OPERATIONS,
+    ]
+    .into_iter()
+    .flatten()
 }
 
 pub fn reference() -> Html {
@@ -692,7 +702,7 @@ async fn run(
     id: String,
     i: Input,
 ) -> AppResult<Value> {
-    if api_more::OPERATIONS.iter().any(|o| o.name == name) {
+    if !OPERATIONS.iter().any(|o| o.name == name) {
         return Box::pin(api_more::run(app, actor, name, table, id, i)).await;
     }
     let (area, action) = name.split_once('.').expect("names have two parts");

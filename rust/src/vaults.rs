@@ -1,6 +1,8 @@
 //! Secrets that stay in an external vault. Variables refer to them as `${{vault.NAME.SECRET}}` and
 //! get their value at every deployment.
 
+pub mod api;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 use std::time::Duration;
