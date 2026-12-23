@@ -273,7 +273,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
             }
             _ => service,
         },
-        "templates" => l.create_services,
+        "templates" | "deploy" => l.create_services,
         // These load the service they belong to, and `swarm::load` checks the access to it.
         "backups" | "volume-backups" | "schedules" => true,
         "ssh-keys" => l.ssh_keys,

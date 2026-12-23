@@ -1506,6 +1506,39 @@ async fn choose_page(
     ))
 }
 
+/// A repository that a connected account can read.
+pub struct Reached {
+    pub account: String,
+    pub path: String,
+    pub default_branch: String,
+}
+
+pub async fn account_for(app: &App, actor: &Actor, url: &str) -> AppResult<Option<Reached>> {
+    for account in accounts(app, actor).await? {
+        let Some(path) = url.strip_prefix(&format!("{}/", account.base())) else {
+            continue;
+        };
+        if !account.ready() {
+            continue;
+        }
+        let found = async {
+            Client::new(app, &account)
+                .await?
+                .repository(path.trim_end_matches(".git"))
+                .await
+        };
+        // Another account may reach it, and a public repository needs none.
+        if let Ok(r) = found.await {
+            return Ok(Some(Reached {
+                account: account.id,
+                path: r.path,
+                default_branch: r.default_branch,
+            }));
+        }
+    }
+    Ok(None)
+}
+
 fn base(table: &str, id: &str) -> String {
     match table {
         "application" => format!("/applications/{id}"),

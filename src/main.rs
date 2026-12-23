@@ -12,6 +12,7 @@ mod api_update;
 mod apps;
 mod archive;
 mod auth;
+mod auto;
 mod backups;
 mod build;
 mod bulk;
@@ -36,6 +37,7 @@ mod home;
 mod icons;
 mod jobs;
 mod keys;
+mod launch;
 mod logs;
 mod members;
 mod migrate;
@@ -430,6 +432,7 @@ fn router(app: App) -> Router {
         )
         .route("/projects", get(projects::list).post(projects::create))
         .route("/projects/{id}/delete", post(projects::delete))
+        .route("/deploy", get(launch::form).post(launch::create))
         .route("/applications", get(apps::list).post(apps::create))
         .route("/applications/{id}", get(apps::show))
         .route("/applications/{id}/docker", post(apps::save_docker))

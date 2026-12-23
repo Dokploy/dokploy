@@ -215,6 +215,23 @@ where
     Ok(format!("/jobs/{id}"))
 }
 
+/// Waits for the end of another job.
+pub async fn wait(app: &App, id: &str, job: &Job) -> AppResult<()> {
+    while app.jobs.lock().unwrap().contains_key(id) {
+        job.pause(Duration::from_millis(500)).await?;
+    }
+    let (status, output): (String, String) =
+        sqlx::query_as("select status, output from opendeploy.job where id = $1")
+            .bind(id)
+            .fetch_one(&app.pool)
+            .await?;
+    if status == "done" {
+        return Ok(());
+    }
+    job.write(&output);
+    bad("A part of this did not succeed. Its log is above.")
+}
+
 /// The text of a failure as people may see it.
 pub fn reason(e: &AppError) -> String {
     match e {

@@ -513,6 +513,26 @@ async fn finish(
     back(&s.id)
 }
 
+/// Gives an application an address that needs no domain of one's own.
+pub async fn add_free(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
+    let (s, _lock) = open(app, actor, id).await?;
+    let host = test_host(app, s.app_name()?, s.row["serverId"].as_str()).await?;
+    let port = crate::auto::known(app, id).await?.port;
+    let mut tx = app.pool.begin().await?;
+    sqlx::query(
+        r#"insert into domain ("domainId", host, "applicationId", "createdAt", "domainType", port, https, "certificateType", path)
+           values ($1, $2, $3, $4, 'application', $5, false, 'none', '/')"#,
+    )
+    .bind(random(21))
+    .bind(host)
+    .bind(id)
+    .bind(now_iso())
+    .bind(port)
+    .execute(&mut *tx)
+    .await?;
+    publish(app, actor, &s, tx).await
+}
+
 pub async fn create(
     State(app): State<App>,
     actor: Actor,

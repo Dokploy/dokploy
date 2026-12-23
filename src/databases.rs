@@ -261,6 +261,25 @@ pub struct CreateInput {
     namespaces: Option<String>,
 }
 
+impl CreateInput {
+    pub fn simple(kind: &str, name: &str, server: &str, environment: &str, image: &str) -> Self {
+        Self {
+            kind: kind.into(),
+            name: name.into(),
+            server: server.into(),
+            environment: environment.into(),
+            image: image.into(),
+            db_name: "app".into(),
+            user: "app".into(),
+            password: String::new(),
+            root_password: String::new(),
+            replica_set: None,
+            primary: String::new(),
+            namespaces: None,
+        }
+    }
+}
+
 pub async fn create(
     State(app): State<App>,
     actor: Actor,

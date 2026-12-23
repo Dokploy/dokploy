@@ -125,7 +125,19 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              memory real not null
            );
            create index if not exists service_load_idx on opendeploy.service_load (server_id, name, at);
-           create index if not exists service_load_at_idx on opendeploy.service_load (server_id, at);"#,
+           create index if not exists service_load_at_idx on opendeploy.service_load (server_id, at);
+           create table if not exists opendeploy.automatic (
+             application_id text primary key references public.application("applicationId") on delete cascade,
+             name text not null default '',
+             port integer not null default 3000,
+             services boolean not null default true
+           );
+           create table if not exists opendeploy.made_for (
+             database_id text primary key,
+             kind text not null,
+             origin text not null
+           );
+           alter type public."buildType" add value if not exists 'auto';"#,
     )
     .execute(&mut *tx)
     .await?;

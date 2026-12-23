@@ -10,6 +10,7 @@ use serde_json::json;
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::access::{ASK, Actor, Created};
+use crate::auto;
 use crate::build::{self, Build};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
@@ -93,23 +94,35 @@ pub struct CreateInput {
 pub async fn create(
     State(app): State<App>,
     actor: Actor,
-    Form(input): Form<CreateInput>,
+    Form(i): Form<CreateInput>,
 ) -> AppResult<Redirect> {
-    let name = clean_name(&input.name)?;
-    if !matches!(input.source.as_str(), "git" | "docker" | "drop") {
+    let id = insert(&app, &actor, &i.name, &i.server, &i.environment, &i.source).await?;
+    Ok(Redirect::to(&format!("/applications/{id}")))
+}
+
+pub async fn insert(
+    app: &App,
+    actor: &Actor,
+    name: &str,
+    server: &str,
+    environment: &str,
+    source: &str,
+) -> AppResult<String> {
+    let name = clean_name(name)?;
+    if !matches!(source, "git" | "docker" | "drop") {
         return bad("Choose a source.");
     }
-    if !databases::environments(&app, &actor)
+    if !databases::environments(app, actor)
         .await?
         .iter()
-        .any(|(id, _)| *id == input.environment)
+        .any(|(id, _)| *id == environment)
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::for_services(&app, &actor)
+    if !servers::for_services(app, actor)
         .await?
         .iter()
-        .any(|(id, _)| *id == input.server)
+        .any(|(id, _)| *id == server)
     {
         return bad("Choose one of this organization's servers.");
     }
@@ -117,20 +130,20 @@ pub async fn create(
     sqlx::query(
         r#"insert into application ("applicationId", name, "appName", "createdAt", "environmentId", "serverId",
              "sourceType", "buildType", "refreshToken", "autoDeploy", "customGitBranch")
-           values ($1, $2, $3, $4, $5, $6, $7::"sourceType", 'dockerfile', $8, true, 'main')"#,
+           values ($1, $2, $3, $4, $5, $6, $7::"sourceType", 'auto', $8, true, 'main')"#,
     )
     .bind(&id)
     .bind(name)
     .bind(app_name(name))
     .bind(now_iso())
-    .bind(&input.environment)
-    .bind((input.server != "local").then_some(&input.server))
-    .bind(&input.source)
+    .bind(environment)
+    .bind((server != "local").then_some(server))
+    .bind(source)
     .bind(random(21))
     .execute(&app.pool)
     .await?;
-    actor.created(&app, Created::Service, &id).await?;
-    Ok(Redirect::to(&format!("/applications/{id}")))
+    actor.created(app, Created::Service, &id).await?;
+    Ok(id)
 }
 
 pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Service> {
@@ -762,8 +775,10 @@ struct Plan {
     deployment: String,
     title: String,
     image: String,
-    /// Makes the image on the server that has the code.
+    /// Makes the image on the server that has the code. An automatic build only fetches the code
+    /// with it.
     script: String,
+    automatic: Option<(auto::Later, String)>,
     /// The other server that runs `script`, and the lines that bring the image from there.
     builder: Option<(Target, String)>,
     /// The names of this application's images, without their tags.
@@ -775,8 +790,8 @@ struct Plan {
 }
 
 async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
-    let s = plan.service;
-    let spec = build_spec(&s, &plan.image)?;
+    let mut s = plan.service;
+    let mut spec = build_spec(&s, &plan.image)?;
     let files = s.write_files()?;
     let (_, target) = servers::open(app, actor, s.server_id()).await?;
     let owner = plan.preview.as_ref().map_or(&s.id, |p| &p.id).clone();
@@ -800,9 +815,10 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
         .bind(plan.preview.as_ref().map(|p| &p.id))
         .execute(&pool)
         .await?;
+        let id = s.id.clone();
         let set_status = async |status| match &plan.preview {
             Some(p) => set_preview_status(&pool, &p.id, status).await,
-            None => set_status(&pool, &s.id, status).await,
+            None => set_status(&pool, &id, status).await,
         };
         set_status("running").await?;
         let result = async {
@@ -814,6 +830,13 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
                 true => Some(jobs::turn(&app_, build_server(&s), &job).await?),
                 false => None,
             };
+            if let Some((later, push)) = &plan.automatic {
+                let place = plan.builder.as_ref().map_or(&target, |(builder, _)| builder);
+                place.root_secret_job(&script, &job).await?;
+                let made = later.prepare(&app_, &actor_, &mut s, place, plan.preview.is_some(), &job).await?;
+                script = format!("{made}\n{push}");
+                spec = build_spec(&s, &plan.image)?;
+            }
             if let Some((builder, fetch)) = &plan.builder {
                 builder.root_secret_job(&script, &job).await?;
                 drop(turn);
@@ -824,7 +847,11 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
                 target.root_secret_job(&format!("{script}\n{files}"), &job).await?;
                 drop(turn);
             }
-            swarm::deploy(&target, spec, plan.auth.as_ref(), &job).await
+            swarm::deploy(&target, spec, plan.auth.as_ref(), &job).await?;
+            if plan.automatic.is_some() && plan.preview.is_none() {
+                auto::follow_port(&app_, &actor_, &s, &target, &job).await?;
+            }
+            Ok(())
         }
         .await;
         if plan.from_git {
@@ -852,6 +879,11 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
         }
         result?;
         job.line("The application is running.");
+        if plan.preview.is_none()
+            && let Some(address) = auto::address(&app_, &s).await?
+        {
+            job.line(&format!("Open it: {address}"));
+        }
         if plan.built {
             let builder = plan.builder.as_ref().map(|(builder, _)| builder);
             for server in [&target].into_iter().chain(builder) {
@@ -959,6 +991,7 @@ pub async fn start_deploy(
             image: s.text("dockerImage").into(),
             title: title.unwrap_or(s.text("dockerImage")).into(),
             built: false,
+            automatic: None,
             from_git: false,
             builder: None,
             repositories: Vec::new(),
@@ -1028,9 +1061,15 @@ async fn built(
             patches::apply_script(app, "application", &s).await?
         },
     };
-    let script = format!("{}\n{}", build.script()?, registries.push(&image));
+    let push = registries.push(&image);
+    let (script, automatic) = if build.is_automatic() {
+        (build.script()?, Some((auto::Later::of(&build), push)))
+    } else {
+        (format!("{}\n{push}", build.script()?), None)
+    };
     Ok(Plan {
         script,
+        automatic,
         image: registries.name(&image),
         repositories: repositories(&s, &registries)?,
         builder,
@@ -1138,6 +1177,7 @@ docker tag {old} {}
             script,
             auth: registries.main.map(|r| r.auth),
             built: false,
+            automatic: None,
             from_git: false,
             preview: None,
         },

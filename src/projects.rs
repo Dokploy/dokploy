@@ -92,6 +92,17 @@ pub async fn create(
     actor: Actor,
     Form(input): Form<ProjectInput>,
 ) -> AppResult<Redirect> {
+    let (id, _) = insert(&app, &actor, &input.name, &input.description).await?;
+    Ok(Redirect::to(&format!("/projects/{id}")))
+}
+
+/// Creates a project with its first environment and returns the IDs of both.
+pub async fn insert(
+    app: &App,
+    actor: &Actor,
+    name: &str,
+    description: &str,
+) -> AppResult<(String, String)> {
     let (id, environment, now) = (random(21), random(21), now_iso());
     let mut tx = app.pool.begin().await?;
     sqlx::query(
@@ -99,8 +110,8 @@ pub async fn create(
            values ($1, $2, $3, $4, $5)"#,
     )
     .bind(&id)
-    .bind(clean_name(&input.name)?)
-    .bind(input.description.trim())
+    .bind(clean_name(name)?)
+    .bind(description.trim())
     .bind(&now)
     .bind(&actor.org_id)
     .execute(&mut *tx)
@@ -115,11 +126,11 @@ pub async fn create(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    actor.created(&app, Created::Project, &id).await?;
+    actor.created(app, Created::Project, &id).await?;
     actor
-        .created(&app, Created::Environment, &environment)
+        .created(app, Created::Environment, &environment)
         .await?;
-    Ok(Redirect::to(&format!("/projects/{id}")))
+    Ok((id, environment))
 }
 
 pub async fn delete(

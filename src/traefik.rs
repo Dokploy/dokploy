@@ -9,6 +9,7 @@ use sqlx::PgPool;
 use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
+use crate::jobs::Job;
 use crate::logs::Choice;
 use crate::util::{is_host, quote};
 use crate::web_files::{self, Setup};
@@ -638,14 +639,62 @@ case "$own" in
   *) echo "$own" ;;
 esac"#;
 
+async fn find_address(target: &Target) -> AppResult<Option<String>> {
+    let ip = target.root(FIND_ADDRESS).await?.ok().unwrap_or_default();
+    let ip = ip.trim().parse::<std::net::IpAddr>();
+    Ok(ip.ok().map(|ip| ip.to_string()))
+}
+
 pub async fn detect_panel_address(State(app): State<App>, actor: Actor) -> AppResult<Redirect> {
     let (_, target) = servers::open(&app, &actor, "local").await?;
-    let found = target.root(FIND_ADDRESS).await?;
-    let ip = match found.ok() {
-        Ok(ip) if ip.trim().parse::<std::net::IpAddr>().is_ok() => ip,
-        _ => return bad("The address could not be found out. Enter it yourself."),
+    let Some(ip) = find_address(&target).await? else {
+        return bad("The address could not be found out. Enter it yourself.");
     };
     set_panel_address(State(app), actor, Form(AddressInput { ip })).await
+}
+
+/// Saves the address of this machine unless one is known.
+pub async fn learn_address(app: &App, target: &Target, job: &Job) -> AppResult<()> {
+    if servers::address(app, None).await?.is_some() {
+        return Ok(());
+    }
+    match find_address(target).await? {
+        Some(ip) => {
+            save_address(app, Some(&ip)).await?;
+            job.line(&format!("The address of this server is {ip}."));
+        }
+        None => job.line("The public address of this server could not be found out. Enter it on the Web server page."),
+    }
+    Ok(())
+}
+
+pub async fn install_if_missing(target: &Target, email: &str, job: &Job) -> AppResult<()> {
+    let there = "docker container inspect dokploy-traefik >/dev/null 2>&1 || docker service inspect dokploy-traefik >/dev/null 2>&1";
+    if target.root(there).await?.code == 0 {
+        job.line("Traefik is there already.");
+        return Ok(());
+    }
+    job.line("Setting up Traefik, which receives the visitors.");
+    let setup = Setup::read(target).await?;
+    let email = is_email(email).then_some(email);
+    target
+        .root_job(&install_script(email, &setup), Some(&setup.env_file()), job)
+        .await
+}
+
+async fn save_address(app: &App, ip: Option<&str>) -> AppResult<()> {
+    let saved = sqlx::query(r#"update "webServerSettings" set "serverIp" = $1"#)
+        .bind(ip)
+        .execute(&app.pool)
+        .await?;
+    if saved.rows_affected() == 0 {
+        sqlx::query(r#"insert into "webServerSettings" (id, "serverIp") values ($1, $2)"#)
+            .bind(crate::util::random(21))
+            .bind(ip)
+            .execute(&app.pool)
+            .await?;
+    }
+    Ok(())
 }
 
 pub async fn set_panel_address(
@@ -661,17 +710,7 @@ pub async fn set_panel_address(
             Err(_) => return bad("Enter an IP address such as 203.0.113.5."),
         },
     };
-    let saved = sqlx::query(r#"update "webServerSettings" set "serverIp" = $1"#)
-        .bind(&ip)
-        .execute(&app.pool)
-        .await?;
-    if saved.rows_affected() == 0 {
-        sqlx::query(r#"insert into "webServerSettings" (id, "serverIp") values ($1, $2)"#)
-            .bind(crate::util::random(21))
-            .bind(&ip)
-            .execute(&app.pool)
-            .await?;
-    }
+    save_address(&app, ip.as_deref()).await?;
     Ok(Redirect::to("/servers/local/web"))
 }
 

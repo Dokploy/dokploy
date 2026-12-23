@@ -1,5 +1,6 @@
 use sha2::{Digest, Sha256};
 
+use crate::auto::{self, Recipe};
 use crate::error::{AppResult, bad};
 use crate::registries::signed_in;
 use crate::swarm::{RegistryAuth, Service};
@@ -29,7 +30,8 @@ pub const RAILPACK_VERSION: &str = "0.15.4";
 pub const HEROKU_VERSION: &str = "24";
 
 /// Each build type with the text shown for it.
-pub const TYPES: [(&str, &str); 6] = [
+pub const TYPES: [(&str, &str); 7] = [
+    ("auto", "Automatic (detects the framework)"),
     ("dockerfile", "Dockerfile"),
     ("nixpacks", "Nixpacks (detects the language)"),
     ("railpack", "Railpack (detects the language)"),
@@ -129,11 +131,9 @@ pub struct Source {
 }
 
 /// Shell lines that fetch a service's Git source into its `code` folder.
-pub fn clone_script(app: &Service, source: &Source) -> AppResult<String> {
-    let (url, branch) = (source.url.as_str(), source.branch.as_str());
-    if !is_git_url(url) || !is_git_ref(branch) {
-        return bad("Set a valid repository address and branch first.");
-    }
+/// Lines that let `git` read a repository, and the options that it then needs.
+fn access_script(source: &Source) -> AppResult<(String, &'static str)> {
+    let url = source.url.as_str();
     let mut script = String::from(
             "command -v git >/dev/null || { echo 'Git is not installed. Install the package git on this server first.' >&2; exit 1; }
 export GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=http:https:ssh
@@ -167,6 +167,24 @@ export GIT_SSH_COMMAND=\"ssh -i $work/key -o IdentitiesOnly=yes -o BatchMode=yes
         }
         Access::Open => {}
     }
+    Ok((script, config))
+}
+
+/// Prints `ref: refs/heads/NAME HEAD` for the branch that the repository opens with.
+pub fn default_branch_script(source: &Source) -> AppResult<String> {
+    let (access, config) = access_script(source)?;
+    Ok(format!(
+        "{access}timeout 30 git {config}ls-remote --symref -- {} HEAD",
+        quote(&source.url)
+    ))
+}
+
+pub fn clone_script(app: &Service, source: &Source) -> AppResult<String> {
+    let (url, branch) = (source.url.as_str(), source.branch.as_str());
+    if !is_git_url(url) || !is_git_ref(branch) {
+        return bad("Set a valid repository address and branch first.");
+    }
+    let (mut script, config) = access_script(source)?;
     let submodules = if source.submodules {
         "--recurse-submodules --shallow-submodules "
     } else {
@@ -214,8 +232,79 @@ pub struct Build<'a> {
 }
 
 impl Build<'_> {
-    fn code_dir(&self) -> AppResult<String> {
+    pub fn code_dir(&self) -> AppResult<String> {
         Ok(format!("{}/code", self.app.dir()?))
+    }
+
+    /// Whether what follows depends on what `script` fetches.
+    pub fn is_automatic(&self) -> bool {
+        self.app.text("buildType") == "auto"
+    }
+
+    /// Builds the fetched code as `recipe` says, or with Nixpacks if there is none.
+    pub fn automatic_script(&self, recipe: Option<&Recipe>) -> AppResult<String> {
+        let app = self.app;
+        let code = self.code_dir()?;
+        let build = match recipe {
+            None => self.nixpacks(self.folder, app.text("publishDirectory"))?,
+            Some(recipe) => match &recipe.own {
+                Some(file) => self.docker(
+                    &join(&[&recipe.folder, file]),
+                    app.text("dockerContextPath"),
+                    app.text("dockerBuildStage"),
+                )?,
+                None => self.written(recipe, &code)?,
+            },
+        };
+        Ok(format!(
+            "set -e
+work=$(mktemp -d); trap 'rm -rf \"$work\"' EXIT
+{build}docker tag {} {}
+echo 'The image is ready.'",
+            quote(self.image),
+            quote(&format!("{}:latest", app.app_name()?))
+        ))
+    }
+
+    fn written(&self, recipe: &Recipe, code: &str) -> AppResult<String> {
+        let dir = format!("{code}/{}", auto::DIR);
+        let mut script = format!("rm -rf {d}; mkdir -p {d}\n", d = quote(&dir));
+        let own = [
+            ("Dockerfile", recipe.dockerfile.as_str()),
+            (
+                "Dockerfile.dockerignore",
+                ".git\n**/node_modules\n**/.next\n**/__pycache__\n**/.venv\n**/target\n",
+            ),
+        ];
+        let more = recipe.files.iter().map(|(n, t)| (*n, t.as_str()));
+        for (name, text) in own.into_iter().chain(more) {
+            script += &write_file(&dir, name, text);
+        }
+        let mut variables = String::new();
+        for (key, value) in self.app.resolve(&self.app.env)? {
+            if is_shell_name(&key) && !["PATH", "HOME", "IFS"].contains(&key.as_str()) {
+                variables += &format!("{key}={}\n", quote(&value));
+            }
+        }
+        // The builder does not see that a secret has changed, but it sees this.
+        let mark = hex::encode(Sha256::digest(&variables));
+        script += &format!(
+            "(umask 077; printf %s {} > \"$work/env\")\n",
+            quote(&variables)
+        );
+        let fresh = if self.app.flag("cleanCache") {
+            " --no-cache"
+        } else {
+            ""
+        };
+        script += &format!(
+            "echo 'Building the image.'\nDOCKER_BUILDKIT=1 docker build -t {} -f {} --secret id={},src=\"$work/env\" --build-arg OPENDEPLOY_ENV={mark}{fresh} {}\n",
+            quote(self.image),
+            quote(&format!("{dir}/Dockerfile")),
+            auto::SECRET,
+            quote(code)
+        );
+        Ok(script)
     }
 
     pub fn script(&self) -> AppResult<String> {
@@ -241,6 +330,9 @@ impl Build<'_> {
                 quote(&self.code_dir()?)
             ),
         };
+        if self.is_automatic() {
+            return Ok(format!("set -e\n{code}{}", self.patches));
+        }
         let build = match app.text("buildType") {
             "dockerfile" => {
                 let name = Some(app.text("dockerfile"))
@@ -518,6 +610,50 @@ mod tests {
             .unwrap()
             .extend(extra.as_object().unwrap().clone());
         service(row)
+    }
+
+    /// Not a test by itself: prints the script that builds the folder `SAMPLE`, for trying a recipe
+    /// on real code.
+    #[test]
+    #[ignore = "needs a folder to look at"]
+    fn sample() {
+        let folder = std::env::var("SAMPLE").unwrap();
+        let name = folder.rsplit('/').nth(1).unwrap().to_string();
+        let mut app = app(
+            json!({"appName": name, "buildType": "auto", "env": std::env::var("SAMPLE_ENV").unwrap_or_default()}),
+        );
+        app.folder = std::env::var("SAMPLES").unwrap().leak();
+        let out = std::process::Command::new("sh")
+            .args(["-c", &auto::facts_script(&folder)])
+            .output()
+            .unwrap();
+        let files = auto::Files::read(&String::from_utf8(out.stdout).unwrap());
+        let recipe = match auto::detect(&files, &auto::Choices::default()) {
+            auto::Found::Recipe(recipe) => recipe,
+            auto::Found::Unknown => panic!("unknown"),
+            auto::Found::Problem(problem) => panic!("{problem}"),
+        };
+        let wants = auto::Wants::read(&files, &recipe, &[]);
+        println!(
+            "NAME {} port {}\nNOTES {:?}\nWANTS {wants:#?}",
+            recipe.name, recipe.port, recipe.notes
+        );
+        let image = format!("sample-{name}:1");
+        let build = Build {
+            app: &app,
+            image: &image,
+            source: None,
+            folder: "",
+            build_args: String::new(),
+            build_secrets: String::new(),
+            patches: String::new(),
+        };
+        let dir = std::env::var("SAMPLES").unwrap();
+        std::fs::write(
+            format!("{dir}/{name}/build.sh"),
+            build.automatic_script(Some(&recipe)).unwrap(),
+        )
+        .unwrap();
     }
 
     fn script(app: &Service, key: Option<&str>) -> AppResult<String> {
