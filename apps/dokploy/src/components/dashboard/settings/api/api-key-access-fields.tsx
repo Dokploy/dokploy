@@ -6,6 +6,7 @@ import {
 import { useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { EnterpriseFeatureLocked } from "~/components/proprietary/enterprise-feature-gate";
+import { HandleCustomRole } from "~/components/proprietary/roles/manage-custom-roles";
 import {
 	FormControl,
 	FormDescription,
@@ -34,6 +35,12 @@ export const API_KEY_ACCESS_LABELS: Record<AccessType, string> = {
 	readOnly: "Read-only",
 	custom: "Custom",
 	role: "Custom role",
+};
+
+const ACCESS_TITLES: Record<AccessType, string> = {
+	...API_KEY_ACCESS_LABELS,
+	custom: "Choose permissions",
+	role: "Use a role",
 };
 
 const ACCESS_DESCRIPTIONS: Record<AccessType, string> = {
@@ -99,9 +106,11 @@ const RoleField = () => {
 	const form = useFormContext<{ access: AccessFormValues }>();
 	const { data: isLicensed, isPending } =
 		api.licenseKey.haveValidLicenseKey.useQuery();
-	const { data: roles = [] } = api.customRole.all.useQuery(undefined, {
+	const { data: roles, refetch } = api.customRole.all.useQuery(undefined, {
 		enabled: !!isLicensed,
 	});
+	const { data: member } = api.user.get.useQuery();
+	const canCreateRoles = member?.role === "owner" || member?.role === "admin";
 
 	if (isPending) return null;
 	if (!isLicensed) {
@@ -120,19 +129,33 @@ const RoleField = () => {
 			name="access.role"
 			render={({ field }) => (
 				<FormItem>
-					<FormLabel>Role</FormLabel>
-					<Select value={field.value} onValueChange={field.onChange}>
+					<div className="flex min-h-7 items-center justify-between gap-4">
+						<FormLabel>Role</FormLabel>
+						{canCreateRoles && (
+							<HandleCustomRole
+								onSuccess={async (role) => {
+									await refetch();
+									field.onChange(role);
+								}}
+							/>
+						)}
+					</div>
+					<Select
+						value={field.value}
+						onValueChange={field.onChange}
+						disabled={!roles?.length}
+					>
 						<FormControl>
 							<SelectTrigger>
 								<SelectValue
 									placeholder={
-										roles.length > 0 ? "Select a role" : "No custom roles yet"
+										roles?.length === 0 ? "No roles yet" : "Select a role"
 									}
 								/>
 							</SelectTrigger>
 						</FormControl>
 						<SelectContent>
-							{roles.map(({ role }) => (
+							{roles?.map(({ role }) => (
 								<SelectItem key={role} value={role}>
 									{role}
 								</SelectItem>
@@ -227,7 +250,7 @@ export const ApiKeyAccessFields = ({ isActiveOrganization }: Props) => {
 										/>
 										<span className="flex flex-col gap-0.5">
 											<span className="text-sm font-medium">
-												{API_KEY_ACCESS_LABELS[option]}
+												{ACCESS_TITLES[option]}
 											</span>
 											<span className="text-xs text-muted-foreground">
 												{ACCESS_DESCRIPTIONS[option]}

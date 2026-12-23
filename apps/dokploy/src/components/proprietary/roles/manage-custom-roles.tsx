@@ -698,10 +698,10 @@ interface HandleCustomRoleProps {
 	initialPermissions?: Record<string, string[]>;
 	initialAllowedDomains?: string[];
 	initialRequireHttps?: boolean;
-	onSuccess: () => void;
+	onSuccess: (roleName: string) => void;
 }
 
-function HandleCustomRole({
+export function HandleCustomRole({
 	roleName,
 	initialPermissions,
 	initialAllowedDomains,
@@ -790,7 +790,7 @@ function HandleCustomRole({
 			if (!isEdit) {
 				setOpen(false);
 			}
-			onSuccess();
+			onSuccess(data.roleName);
 		} catch (error) {
 			let message = `Error ${isEdit ? "updating" : "creating"} role`;
 			if (error instanceof Error) {
@@ -836,7 +836,11 @@ function HandleCustomRole({
 					<Form {...form}>
 						<form
 							id="handle-role-form"
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={(event) => {
+								// React bubbles submit through portals, into the form this dialog is opened from.
+								event.stopPropagation();
+								form.handleSubmit(handleSubmit)(event);
+							}}
 							className="space-y-4"
 						>
 							<FormField
@@ -1082,12 +1086,12 @@ const CustomRolesContent = () => {
 					icon={ShieldCheck}
 					title="No custom roles yet"
 					description="Create a role to define fine-grained access for your team."
-					action={<HandleCustomRole onSuccess={refetch} />}
+					action={<HandleCustomRole onSuccess={() => refetch()} />}
 				/>
 			) : (
 				<>
 					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">
-						<HandleCustomRole onSuccess={refetch} />
+						<HandleCustomRole onSuccess={() => refetch()} />
 					</ListToolbar>
 					<RowList>
 						{customRoles?.map((role) => {
@@ -1133,7 +1137,7 @@ const CustomRolesContent = () => {
 												initialPermissions={role.permissions}
 												initialAllowedDomains={role.allowedDomains}
 												initialRequireHttps={role.requireHttps}
-												onSuccess={refetch}
+												onSuccess={() => refetch()}
 											/>
 											<DialogAction
 												title="Delete role"
