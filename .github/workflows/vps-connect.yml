@@ -13,6 +13,12 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --no-self-update
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-vps-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v1
       - run: cargo +stable test --locked
         env:
           CARGO_PROFILE_DEV_BUILD_OVERRIDE_OPT_LEVEL: 0

@@ -822,9 +822,14 @@ const KINDS: [Kind; 8] = [
 /// Rows of the caller's organization; `id` may be empty for all of them.
 async fn rows(app: &App, actor: &Actor, kind: &Kind, id: &str) -> AppResult<Value> {
     Ok(sqlx::query_scalar(AssertSqlSafe(format!(
-        r#"select coalesce(jsonb_agg(to_jsonb(t) - $3::text[]), '[]') from "{}" t
+        r#"select coalesce(jsonb_agg(to_jsonb(t) - $3::text[]), '[]') from {} t
            where t."organizationId" = $1 and ($2 = '' or t."{}" = $2)"#,
-        kind.table, kind.key
+        if kind.table == "ssh-key" {
+            "opendeploy.shared_ssh_keys".to_owned()
+        } else {
+            format!(r#""{}""#, kind.table)
+        },
+        kind.key
     )))
     .bind(&actor.org_id)
     .bind(id)

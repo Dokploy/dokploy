@@ -95,7 +95,7 @@ impl Collector<'_> {
     }
 }
 
-struct HostKeyCheck {
+pub(crate) struct HostKeyCheck {
     pinned: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
 }
@@ -522,10 +522,7 @@ impl Remote {
         Ok(())
     }
 
-    async fn connect(&self) -> AppResult<client::Handle<HostKeyCheck>> {
-        let key = decode_secret_key(&self.private_key, None).map_err(|e| {
-            AppError::BadRequest(format!("The SSH private key could not be read: {e}"))
-        })?;
+    async fn handshake(&self) -> AppResult<(client::Handle<HostKeyCheck>, Option<String>)> {
         let seen = Arc::new(Mutex::new(None));
         let handler = HostKeyCheck {
             pinned: self.pinned_key.clone(),
@@ -546,7 +543,7 @@ impl Remote {
                 ))
             })?;
         let fingerprint = seen.lock().unwrap().clone();
-        let mut session = match result {
+        let session = match result {
             Ok(session) => session,
             Err(_)
                 if self.pinned_key.is_some()
@@ -568,6 +565,27 @@ impl Remote {
             }
         };
 
+        Ok((session, fingerprint))
+    }
+
+    pub(crate) async fn bootstrap(&self, password: String) -> AppResult<client::Handle<HostKeyCheck>> {
+        let (mut session, seen) = self.handshake().await?;
+        if self.pinned_key.is_none() || seen != self.pinned_key {
+            return Err(AppError::Remote("Server identity was not verified.".into()));
+        }
+        let auth = session.authenticate_password(self.user.clone(), password)
+            .await.map_err(|_| AppError::Remote("SSH password authentication failed.".into()))?;
+        if !auth.success() {
+            return Err(AppError::Remote("SSH rejected the login. Check the user or use the SSH key option.".into()));
+        }
+        Ok(session)
+    }
+
+    async fn connect(&self) -> AppResult<client::Handle<HostKeyCheck>> {
+        let key = decode_secret_key(&self.private_key, None).map_err(|e| {
+            AppError::BadRequest(format!("The SSH private key could not be read: {e}"))
+        })?;
+        let (mut session, fingerprint) = self.handshake().await?;
         let hash = session
             .best_supported_rsa_hash()
             .await
@@ -599,6 +617,17 @@ impl Remote {
 
     async fn run(&self, command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
         let session = self.connect().await?;
+        let result = Self::execute(&session, command, stdin, job).await;
+        let _ = session.disconnect(russh::Disconnect::ByApplication, "", "en").await;
+        result
+    }
+
+    pub(crate) async fn execute(
+        session: &client::Handle<HostKeyCheck>,
+        command: &str,
+        stdin: Input<'_>,
+        job: Option<&Job>,
+    ) -> AppResult<Output> {
         let mut channel = session.channel_open_session().await.map_err(ssh_error)?;
         channel.exec(true, command).await.map_err(ssh_error)?;
         match stdin {
@@ -623,9 +652,6 @@ impl Remote {
                 _ => {}
             }
         }
-        let _ = session
-            .disconnect(russh::Disconnect::ByApplication, "", "en")
-            .await;
         match code {
             Some(code) => Ok(collector.finish(code)),
             None => Err(AppError::Remote(

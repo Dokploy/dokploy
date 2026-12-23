@@ -164,7 +164,7 @@ pub async fn show(
     .fetch_all(&app.pool)
     .await?;
     let keys = sqlx::query(
-        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+        r#"select "sshKeyId", name from opendeploy.shared_ssh_keys where "organizationId" = $1 order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
@@ -484,8 +484,8 @@ pub async fn save_git(
 }
 
 pub async fn git_key(pool: &PgPool, actor: &Actor, id: &str) -> AppResult<String> {
-    sqlx::query_scalar(
-        r#"select "privateKey" from "ssh-key" where "sshKeyId" = $1 and "organizationId" = $2"#,
+    let stored: String = sqlx::query_scalar(
+        r#"select "privateKey" from opendeploy.shared_ssh_keys where "sshKeyId" = $1 and "organizationId" = $2"#,
     )
     .bind(id)
     .bind(&actor.org_id)
@@ -493,7 +493,8 @@ pub async fn git_key(pool: &PgPool, actor: &Actor, id: &str) -> AppResult<String
     .await?
     .ok_or(AppError::BadRequest(
         "Choose one of this organization's SSH keys.".into(),
-    ))
+    ))?;
+    Ok(crypto::decrypt(&stored)?)
 }
 
 #[derive(Deserialize)]

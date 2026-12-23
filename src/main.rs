@@ -127,6 +127,7 @@ async fn main() -> Result<()> {
         return account::command(&pool, command, args.get(1).map(String::as_str)).await;
     }
 
+    keys::protect_existing(&pool).await?;
     let app = App {
         pool,
         jobs: Default::default(),

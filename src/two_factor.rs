@@ -211,6 +211,20 @@ async fn check(app: &App, user: &str, code: &str) -> AppResult<Check> {
     Ok(if good { Check::Good } else { Check::Wrong })
 }
 
+pub async fn require_fresh(app: &App, actor: &Actor, code: &str) -> AppResult<()> {
+    if !is_on(app, actor).await? {
+        return bad("Enable two-factor authentication in Account first.");
+    }
+    if code.len() != 6 || !code.bytes().all(|c| c.is_ascii_digit()) {
+        return bad("Enter the six digits from your authenticator.");
+    }
+    match check(app, &actor.id, code).await? {
+        Check::Good => Ok(()),
+        Check::Locked => bad("Too many attempts. Try again in 15 minutes."),
+        _ => bad("Use a new authenticator code. Each code can be used once."),
+    }
+}
+
 pub async fn check_code(
     State(app): State<App>,
     headers: HeaderMap,

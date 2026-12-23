@@ -120,8 +120,9 @@ if [ ! -f "$settings" ]; then
    cat >"$settings.part" <<SETTINGS
 DATABASE_URL=postgres://opendeploy:$password@127.0.0.1:$database_port/opendeploy
 BETTER_AUTH_SECRET=$(secret)
+OPENDEPLOY_SETUP_TOKEN=$(secret)
 OPENDEPLOY_REPOSITORY=$repository
-HOST=0.0.0.0
+HOST=127.0.0.1
 PORT=$port
 SETTINGS
    printf 'POSTGRES_USER=opendeploy\nPOSTGRES_DB=opendeploy\nPOSTGRES_PASSWORD=%s\n' "$password" >"$work/database.env")
@@ -160,10 +161,9 @@ systemctl restart opendeploy
 
 for _ in $(seq 60); do
   if curl -fsS -o /dev/null --noproxy '*' "http://127.0.0.1:$port/login" 2>/dev/null; then
-    address=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
-    say "OpenDeploy $version is running at http://${address:-ADDRESS-OF-THIS-SERVER}:$port"
-    echo "Open it now and create the owner account: whoever does that first owns this install."
-    echo "If the page does not load, open TCP port $port in the firewall of this server and of its provider."
+    say "OpenDeploy $version is running on port $port"
+    echo "Use a local HTTPS reverse proxy or an SSH tunnel. Keep the backend port private."
+    echo "For a new install read OPENDEPLOY_SETUP_TOKEN from $settings as root."
     exit 0
   fi
   sleep 1

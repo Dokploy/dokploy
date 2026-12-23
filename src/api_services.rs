@@ -388,7 +388,7 @@ pub async fn run(
         "sshKey.allForApps" => {
             sqlx::query_scalar(
                 r#"select coalesce(jsonb_agg(jsonb_build_object('sshKeyId', "sshKeyId", 'name', name) order by name), '[]')
-                   from "ssh-key" where "organizationId" = $1"#,
+                   from opendeploy.shared_ssh_keys where "organizationId" = $1"#,
             )
             .bind(&actor.org_id)
             .fetch_one(&app.pool)

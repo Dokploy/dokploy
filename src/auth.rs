@@ -285,6 +285,7 @@ pub struct SetupInput {
     name: String,
     email: String,
     password: String,
+    setup_token: String,
 }
 
 pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
@@ -295,6 +296,8 @@ pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
         "Create the owner account",
         html! {
             form method="post" action="/setup" {
+                label { "Owner setup token" input name="setup_token" type="password" required autocomplete="off"; }
+                p.muted { "Use OPENDEPLOY_SETUP_TOKEN from the host configuration." }
                 label { "Name" input name="name" required autocomplete="name"; }
                 label { "Email" input name="email" type="email" required autocomplete="username"; }
                 label { "Password" input name="password" type="password" required minlength="8" autocomplete="new-password"; }
@@ -310,6 +313,10 @@ pub async fn setup(
     headers: HeaderMap,
     Form(input): Form<SetupInput>,
 ) -> AppResult<Response> {
+    let token = std::env::var("OPENDEPLOY_SETUP_TOKEN").unwrap_or_default();
+    if token.len() < 32 || input.setup_token != token {
+        return bad("Check OPENDEPLOY_SETUP_TOKEN on the host. Use a random token of at least 32 characters.");
+    }
     let email = input.email.trim().to_lowercase();
     if !email.contains('@') || input.name.trim().is_empty() {
         return bad("Enter your name and a valid email address.");

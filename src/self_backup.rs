@@ -31,7 +31,8 @@ use crate::{App, crypto, migrate, servers, ui};
 const BASE: &str = "/etc/dokploy";
 const PAGE: &str = "/opendeploy-backup";
 /// Encrypted columns, to find out whether the keys fit.
-const ENCRYPTED: [(&str, &str); 4] = [
+const ENCRYPTED: [(&str, &str); 5] = [
+    ("ssh-key", "privateKey"),
     ("project", "env"),
     ("environment", "env"),
     ("application", "env"),
