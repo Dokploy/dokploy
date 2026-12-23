@@ -46,9 +46,10 @@ static LEVEL: LazyLock<Regex> = LazyLock::new(|| {
         r#"(?i)"(?:level|severity|log\.level|loglevel)"\s*:\s*"?([a-z]+|\d{1,2})|(?:^|\s)(?:level|severity)=([a-z]+)"#,
     )
 });
+/// "error: none" and the like. After a colon a space may begin a sentence, as in "Error: no shop".
 static HARMLESS: LazyLock<Regex> = LazyLock::new(|| {
     regex(
-        r#"(?i)\b(?:errors?|err|failed|failures?)"?\s*[:=]\s*(?:none|null|nil|false|0|no|-|""|'')(?:[\s,;.)\]}]|$)"#,
+        r#"(?i)\b(?:errors?|err|failed|failures?)"?(?:\s*:\s*(?:none|null|nil|false|0|no|-|""|'')(?:[,;.)\]}]|$)|\s*=\s*(?:none|null|nil|false|0|no|-|""|'')(?:[\s,;.)\]}]|$))"#,
     )
 });
 static PROBLEM: LazyLock<Regex> = LazyLock::new(|| {

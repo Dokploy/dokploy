@@ -70,7 +70,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Firewall rules with ufw | Done |
 | Run a command as root | Done |
 | systemd services, server restart | Written, not yet tried on a systemd machine |
-| Docker containers, images, builds, volumes, clean-up, recent events | Done |
+| Docker containers and their details, images, builds, volumes, clean-up, recent events | Done |
 | Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
 | Health of a server (memory, disk, open files, addresses left in Docker networks, errors of Docker) | Done |

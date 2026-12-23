@@ -313,6 +313,7 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/docker/container", post(docker::container))
         .route("/servers/{id}/docker/events", get(docker::events))
         .route("/servers/{id}/docker/logs", get(docker::logs))
+        .route("/servers/{id}/docker/details", get(docker::details))
         .route("/servers/{id}/docker/nightly", post(docker::set_nightly))
         .route("/servers/{id}/docker/pull", post(docker::pull))
         .route("/servers/{id}/docker/build", post(docker::build))

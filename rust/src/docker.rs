@@ -65,6 +65,7 @@ docker system df",
                             td { (ui::badge(field(c, "State"))) " " (field(c, "Status")) }
                             td {
                                 a href=(format!("{base}/logs?id={cid}")) { "Logs" } " "
+                                a href=(format!("{base}/details?id={cid}")) { "Details" } " "
                                 @if field(c, "State") == "running" {
                                     a href=(format!("/servers/{id}/terminal?container={cid}")) { "Terminal" } " "
                                     @if actor.is_admin() { a href=(format!("/servers/{id}/files?container={cid}")) { "Files" } " " }
@@ -198,6 +199,78 @@ pub async fn container(
 #[derive(Deserialize)]
 pub struct LogsQuery {
     id: String,
+}
+
+pub async fn details(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(q): Query<LogsQuery>,
+) -> AppResult<Html> {
+    if !is_docker_name(&q.id) {
+        return bad("That is not a valid container.");
+    }
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    let text = target
+        .root(&format!(
+            "docker container inspect --format '{{{{json .}}}}' {}",
+            quote(&q.id)
+        ))
+        .await?
+        .ok()?;
+    let c: Value = serde_json::from_str(text.trim()).map_err(anyhow::Error::from)?;
+    let mounts = c["Mounts"].as_array().map_or(&[][..], Vec::as_slice);
+    let networks = c["NetworkSettings"]["Networks"].as_object();
+    let ports = c["NetworkSettings"]["Ports"].as_object();
+    let published = |to: &Value| {
+        let to = to.as_array().into_iter().flatten();
+        let to = to.map(|p| format!("{}:{}", field(p, "HostIp"), field(p, "HostPort")));
+        to.collect::<Vec<_>>().join(", ")
+    };
+    Ok(ui::server_page(
+        &actor,
+        &view,
+        "Docker",
+        html! {
+            h2 { (field(&c, "Name").trim_start_matches('/')) " " (ui::badge(field(&c["State"], "Status"))) }
+            p { (field(&c["Config"], "Image")) }
+            p.muted { "Started " (field(&c["State"], "StartedAt")) ". Restarts by Docker: " (c["RestartCount"]) "." }
+            h2 { "Storage" }
+            @if mounts.is_empty() { p.muted { "Nothing is mounted. Files that the container writes are lost when it is replaced." } } @else {
+                (ui::table(&["Kind", "On the server", "In the container", ""], html! {
+                    @for m in mounts {
+                        tr {
+                            td { (field(m, "Type")) }
+                            td { (m["Name"].as_str().unwrap_or(field(m, "Source"))) }
+                            td { code { (field(m, "Destination")) } }
+                            td { @if m["RW"] == false { "Read only" } }
+                        }
+                    }
+                }))
+            }
+            h2 { "Networks" }
+            (ui::table(&["Name", "Address", "Names in the network"], html! {
+                @for (name, n) in networks.into_iter().flatten() {
+                    tr {
+                        td { (name) }
+                        td { (field(n, "IPAddress")) " " (field(n, "GlobalIPv6Address")) }
+                        td { (n["DNSNames"].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")) }
+                    }
+                }
+            }))
+            @if let Some(ports) = ports.filter(|p| !p.is_empty()) {
+                h2 { "Ports" }
+                (ui::table(&["In the container", "On the server"], html! {
+                    @for (port, to) in ports { tr { td { (port) } td { (published(to)) } } }
+                }))
+            }
+            details {
+                summary { "Everything Docker knows" }
+                p.muted { "The variables can hold passwords." }
+                pre.log { (serde_json::to_string_pretty(&c).unwrap_or_default()) }
+            }
+        },
+    ))
 }
 
 pub async fn logs(

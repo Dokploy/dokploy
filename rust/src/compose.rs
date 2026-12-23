@@ -1579,7 +1579,8 @@ pub async fn logs(
                             td { (c[1]) }
                             td { (c[2]) }
                             td { (ui::badge(&c[3])) " " (c[4]) }
-                            td { a href=(format!("/servers/{}/docker/logs?id={}", s.server_id(), c[0])) { "Logs" } }
+                            td { a href=(format!("/servers/{}/docker/logs?id={}", s.server_id(), c[0])) { "Logs" } " "
+                                a href=(format!("/servers/{}/docker/details?id={}", s.server_id(), c[0])) { "Details" } }
                         }
                     }
                 }))
