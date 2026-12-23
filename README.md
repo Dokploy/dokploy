@@ -109,14 +109,15 @@ Both are good and have years of use behind them. This is where OpenDeploy differ
 | --- | --- | --- | --- |
 | Server it asks for | 1 GB memory, 20 GB disk | [2 GB, 30 GB](https://docs.dokploy.com/docs/core/installation) | [2 GB, 30 GB](https://coolify.io/docs/get-started/installation) |
 | Databases the code needs | Found in the code, started and connected | You create and connect them | You create and connect them |
-| Another server | IP address and password, or an SSH key | SSH key, added on that server first | [SSH key, added on that server first](https://coolify.io/docs/core/infrastructure/servers/add-server) |
+| Another server | IP address and password, or an SSH key | [A command that you run on that server](https://dokploy.com/blog/sandboxes-cloud-servers-project-export-import-security-hardening), or an SSH key | [SSH key, added on that server first](https://coolify.io/docs/core/infrastructure/servers/add-server) |
 | Firewall of the server | Rules in the web interface | Shows whether ufw is on | [Set up by hand](https://coolify.io/docs/core/infrastructure/servers/firewall) |
 | Package updates of the server | In the web interface | By hand | [In the web interface](https://coolify.io/docs/core/infrastructure/servers/server-patching) |
 | File manager | Servers and containers | No | [Containers](https://coolify.io/docs/core/container-file-browser) |
 | Experience | New, no release yet | Widely used | Widely used |
 
-Checked on 23 December 2026: Dokploy by its documentation and the code of version 0.30.11, Coolify by its
-documentation. If something here is wrong or out of date, please open an issue.
+Checked on 23 December 2026 against the documentation of both. What is said about firewall, package updates and
+files in Dokploy comes from the code of version 0.30.11; the code of 0.31 was not checked. If something here is wrong
+or out of date, please open an issue.
 
 ## Learn more
 
