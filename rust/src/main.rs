@@ -3,6 +3,7 @@ mod account;
 mod ai;
 mod api;
 mod api_keys;
+mod api_more;
 mod apps;
 mod archive;
 mod auth;

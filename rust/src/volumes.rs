@@ -26,7 +26,7 @@ pub const TAR_IMAGE: &str = "ubuntu:24.04";
 /// Without this, a lost connection would kill the script before its EXIT trap starts the service.
 pub const GUARD: &str = "trap '' PIPE; trap 'exit 1' HUP INT TERM\n";
 
-struct Plan {
+pub struct Plan {
     row: Value,
     service: Service,
     storage: Storage,
@@ -150,7 +150,7 @@ echo 'The volume was restored. Start the service again.'",
     }
 }
 
-async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
     let row: Value = sqlx::query_scalar(
         r#"select to_jsonb(v) from volume_backup v where "volumeBackupId" = $1"#,
     )

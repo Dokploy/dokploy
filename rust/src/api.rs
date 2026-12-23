@@ -19,12 +19,12 @@ use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
 use crate::util::{is_image_ref, quote};
 use crate::{
-    App, apps, backups, compose, crypto, databases, domains, jobs, projects, schedules, servers,
-    ui, volumes, webhook,
+    App, api_more, apps, backups, compose, crypto, databases, domains, jobs, notify, projects,
+    schedules, servers, ui, volumes, webhook,
 };
 
-struct Operation {
-    name: &'static str,
+pub struct Operation {
+    pub name: &'static str,
     /// GET instead of POST.
     reads: bool,
     /// The page that needs the same rights.
@@ -34,7 +34,7 @@ struct Operation {
     text: &'static str,
 }
 
-const fn get(
+pub const fn get(
     name: &'static str,
     route: &'static str,
     fields: &'static str,
@@ -49,7 +49,7 @@ const fn get(
     }
 }
 
-const fn post(
+pub const fn post(
     name: &'static str,
     route: &'static str,
     fields: &'static str,
@@ -387,6 +387,10 @@ const OPERATIONS: &[Operation] = &[
     get("server.one", "/servers/{id}", "serverId!", "One server"),
 ];
 
+fn operations() -> impl Iterator<Item = &'static Operation> {
+    OPERATIONS.iter().chain(api_more::OPERATIONS)
+}
+
 pub fn reference() -> Html {
     html! {
         h2 { "Using the API" }
@@ -397,7 +401,7 @@ pub fn reference() -> Html {
             summary { "All operations" }
             p { "DB stands for postgres, mysql, mariadb, mongo, redis or libsql. Fields in bold are required. Leave out " code { "serverId" } " for the machine Dokploy runs on." }
             (ui::table(&["Operation", "Fields", ""], html! {
-                @for o in OPERATIONS {
+                @for o in operations() {
                     tr {
                         td { (if o.reads { "GET" } else { "POST" }) " /api/" (o.name) }
                         td { @for f in o.fields.split_whitespace() {
@@ -411,15 +415,15 @@ pub fn reference() -> Html {
     }
 }
 
-struct Input(Map<String, Value>);
+pub struct Input(Map<String, Value>);
 
 impl Input {
-    fn has(&self, name: &str) -> bool {
+    pub fn has(&self, name: &str) -> bool {
         self.0.contains_key(name)
     }
 
     /// Numbers and flags may also come as text, because addresses know nothing else.
-    fn text(&self, name: &str) -> String {
+    pub fn text(&self, name: &str) -> String {
         match self.0.get(name) {
             None | Some(Value::Null) => String::new(),
             Some(Value::String(s)) => s.clone(),
@@ -427,16 +431,16 @@ impl Input {
         }
     }
 
-    fn flag(&self, name: &str) -> bool {
+    pub fn flag(&self, name: &str) -> bool {
         self.text(name) == "true"
     }
 
     /// The value a form sends for a checked box.
-    fn checked(&self, name: &str) -> Option<&'static str> {
+    pub fn checked(&self, name: &str) -> Option<&'static str> {
         self.flag(name).then_some("yes")
     }
 
-    fn number(&self, name: &str, default: i64) -> AppResult<i64> {
+    pub fn number(&self, name: &str, default: i64) -> AppResult<i64> {
         match self.text(name).as_str() {
             "" => Ok(default),
             text => text
@@ -445,7 +449,7 @@ impl Input {
         }
     }
 
-    fn list(&self, name: &str) -> AppResult<Vec<String>> {
+    pub fn list(&self, name: &str) -> AppResult<Vec<String>> {
         match self.0.get(name) {
             None | Some(Value::Null) => Ok(Vec::new()),
             Some(v) => serde_json::from_value(v.clone())
@@ -453,7 +457,27 @@ impl Input {
         }
     }
 
-    fn server(&self) -> String {
+    /// Text for a form; a list becomes one entry per line.
+    pub fn lines(&self, name: &str) -> String {
+        match self.0.get(name).and_then(Value::as_array) {
+            Some(list) => list
+                .iter()
+                .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_string))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            None => self.text(name),
+        }
+    }
+
+    pub fn object(&self, name: &str) -> Value {
+        self.0.get(name).cloned().unwrap_or_default()
+    }
+
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.0.keys()
+    }
+
+    pub fn server(&self) -> String {
         match self.text("serverId") {
             s if s.is_empty() => "local".into(),
             s => s,
@@ -462,13 +486,13 @@ impl Input {
 }
 
 /// Builds the input of a form handler, so the API obeys the same checks as the pages.
-fn form<T: DeserializeOwned>(value: Value) -> AppResult<Form<T>> {
+pub fn form<T: DeserializeOwned>(value: Value) -> AppResult<Form<T>> {
     serde_json::from_value(value)
         .map(Form)
         .map_err(|e| AppError::BadRequest(format!("The input is not valid: {e}.")))
 }
 
-fn last_part(to: &Redirect) -> String {
+pub fn last_part(to: &Redirect) -> String {
     let path = to.location();
     path.rsplit('/').next().unwrap_or(path).into()
 }
@@ -482,7 +506,7 @@ fn job(url: Option<String>) -> Value {
     json!({"success": true, "message": message, "jobId": id})
 }
 
-fn started(to: Redirect) -> Value {
+pub fn started(to: Redirect) -> Value {
     job(Some(to.location().into()))
 }
 
@@ -490,15 +514,27 @@ fn started(to: Redirect) -> Value {
 fn find(name: &str) -> Option<(&'static Operation, &'static str)> {
     let (area, action) = name.split_once('.')?;
     let name = if area == "backup" && action.starts_with("manualBackup") {
-        let known = ["Postgres", "MySql", "Mariadb", "Mongo", "Compose"];
-        known
-            .contains(&&action["manualBackup".len()..])
-            .then_some("backup.run")?
+        match &action["manualBackup".len()..] {
+            "Postgres" | "MySql" | "Mariadb" | "Mongo" | "Compose" | "Libsql" => "backup.run",
+            _ => name,
+        }
     } else {
         name
     };
+    if matches!(name, "notification.create" | "notification.update") {
+        return None;
+    }
+    if area == "notification"
+        && let Some((action, channel)) = action
+            .split_once(char::is_uppercase)
+            .map(|(action, rest)| (action, &name[name.len() - rest.len() - 1..]))
+    {
+        let channel = notify::channel_name(&channel.to_lowercase())?;
+        let o = operations().find(|o| o.name.strip_prefix("notification.") == Some(action))?;
+        return matches!(action, "create" | "update").then_some((o, channel));
+    }
     if area != "DB"
-        && let Some(o) = OPERATIONS.iter().find(|o| o.name == name)
+        && let Some(o) = operations().find(|o| o.name == name)
     {
         return Some((o, area_table(area)));
     }
@@ -511,9 +547,7 @@ fn find(name: &str) -> Option<(&'static Operation, &'static str)> {
     {
         return None;
     }
-    let own = OPERATIONS
-        .iter()
-        .find(|o| o.name.strip_prefix("DB.") == Some(action))?;
+    let own = operations().find(|o| o.name.strip_prefix("DB.") == Some(action))?;
     Some((own, table))
 }
 
@@ -606,7 +640,12 @@ async fn handle(
     let result = async {
         let id = check_fields(operation, table, &input)?;
         if !operation.route.is_empty() {
-            actor.check(reads, operation.route, &id)?;
+            // The first field names a service or a server, except where the server has its own field.
+            let own = match input.server() {
+                server if operation.fields.contains("serverId") => server,
+                _ => id.clone(),
+            };
+            actor.check(reads, operation.route, &own)?;
         }
         run(app, actor, operation.name, table, id, input).await
     }
@@ -653,6 +692,9 @@ async fn run(
     id: String,
     i: Input,
 ) -> AppResult<Value> {
+    if api_more::OPERATIONS.iter().any(|o| o.name == name) {
+        return Box::pin(api_more::run(app, actor, name, table, id, i)).await;
+    }
     let (area, action) = name.split_once('.').expect("names have two parts");
     match (area, action) {
         ("project", "all") => projects_json(&app, &actor, None).await,
@@ -872,11 +914,11 @@ async fn run(
     }
 }
 
-fn done() -> Value {
+pub fn done() -> Value {
     json!({"success": true})
 }
 
-fn one(mut list: Value) -> AppResult<Value> {
+pub fn one(mut list: Value) -> AppResult<Value> {
     list.get_mut(0).map(Value::take).ok_or(AppError::NotFound)
 }
 
@@ -889,14 +931,14 @@ fn environment(project: Value, id: &str) -> AppResult<Value> {
 }
 
 /// Loads the rights again, because creating something gives a member access to it.
-async fn fresh(app: &App, actor: Actor) -> AppResult<Actor> {
+pub async fn fresh(app: &App, actor: Actor) -> AppResult<Actor> {
     let user = actor.user;
     let limits = crate::access::limits(app, &user.id, &user.org_id, &user.role).await?;
     Ok(Actor { user, limits })
 }
 
 /// Changes the name and description of a row whose access was checked before. `table` is a constant.
-async fn rename(
+pub async fn rename(
     app: &App,
     actor: &Actor,
     table: &'static str,
@@ -1310,15 +1352,33 @@ mod tests {
             find("backup.manualBackupMySql").unwrap().0.name,
             "backup.run"
         );
+        assert_eq!(find("notification.createSlack").unwrap().1, "slack");
+        assert_eq!(find("redis.move").unwrap().1, "redis");
         for name in [
             "DB.deploy",
             "libsql.saveExternalPort",
             "application.saveExternalPort",
-            "backup.manualBackupWebServer",
+            "backup.manualBackupNothing",
             "nothing",
-            "server.remove",
+            "server.reboot",
+            "notification.createNothing",
+            "notification.create",
         ] {
             assert!(find(name).is_none(), "{name}");
+        }
+    }
+
+    #[test]
+    fn names_are_unique_and_routes_exist() {
+        let main = include_str!("main.rs");
+        let mut names = std::collections::HashSet::new();
+        for o in operations() {
+            assert!(names.insert(o.name), "{}", o.name);
+            assert!(
+                o.route.is_empty() || main.contains(&format!("\"{}\"", o.route)),
+                "{}",
+                o.name
+            );
         }
     }
 

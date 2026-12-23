@@ -199,7 +199,7 @@ async fn show(app: App, actor: Actor, area: &str, id: String, mount: String) -> 
     ))
 }
 
-async fn write(
+pub async fn write(
     app: App,
     actor: Actor,
     area: &str,
@@ -221,7 +221,7 @@ pub struct IdInput {
     id: String,
 }
 
-async fn remove(
+pub async fn remove(
     app: App,
     actor: Actor,
     area: &str,

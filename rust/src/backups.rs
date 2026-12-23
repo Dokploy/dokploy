@@ -285,7 +285,7 @@ echo 'The backup was restored.'",
     ))
 }
 
-async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<(Value, Service, &'static str)> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<(Value, Service, &'static str)> {
     let row: Value =
         sqlx::query_scalar(r#"select to_jsonb(b) from backup b where "backupId" = $1"#)
             .bind(id)

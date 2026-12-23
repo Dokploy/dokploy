@@ -170,7 +170,7 @@ pub async fn create(
     Ok(Redirect::to(&format!("/schedules/{id}")))
 }
 
-struct Plan {
+pub struct Plan {
     row: Value,
     /// The database id of the server, or `local`.
     server: String,
@@ -179,7 +179,7 @@ struct Plan {
     container: String,
 }
 
-async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
+pub async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<Plan> {
     let row: Value =
         sqlx::query_scalar(r#"select to_jsonb(s) from schedule s where "scheduleId" = $1"#)
             .bind(id)

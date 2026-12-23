@@ -795,7 +795,7 @@ pub async fn new(actor: Actor, Path(name): Path<String>) -> AppResult<Html> {
     ))
 }
 
-type Input = BTreeMap<String, String>;
+pub type Input = BTreeMap<String, String>;
 
 fn read_headers(text: &str) -> AppResult<Value> {
     let mut headers = Map::new();
@@ -917,6 +917,82 @@ async fn load(app: &App, actor: &Actor, id: &str) -> AppResult<(&'static Channel
         channel(row["notificationType"].as_str().unwrap_or(""))?,
         row,
     ))
+}
+
+pub fn channel_name(name: &str) -> Option<&'static str> {
+    channel(name).ok().map(|c| c.name)
+}
+
+/// The form of a channel, filled from an API call. What the caller leaves out keeps its value.
+pub async fn api_input(
+    app: &App,
+    actor: &Actor,
+    name: &str,
+    id: Option<&str>,
+    i: &crate::api::Input,
+) -> AppResult<Input> {
+    let c = channel(name)?;
+    let saved = match id {
+        Some(id) => {
+            let (known, row) = load(app, actor, id).await?;
+            if known.name != c.name {
+                return bad(format!("This is a {} channel.", known.name));
+            }
+            row
+        }
+        None => Value::Null,
+    };
+    let events = EVENTS.iter().map(|(_, column, _)| *column);
+    let common = |n: &str| n == "name" || n == "notificationId" || events.clone().any(|e| e == n);
+    let foreign = i.names().find(|n| {
+        let field = if *n == "toAddresses" { "toAddress" } else { n };
+        !common(n) && !i.lines(n).is_empty() && !c.fields.iter().any(|f| f.0 == field)
+    });
+    if let Some(n) = foreign {
+        return bad(format!("A {} channel has no field {n}.", c.name));
+    }
+    let mut input = Input::new();
+    for event in events.clone() {
+        let on = match i.has(event) {
+            true => i.flag(event),
+            false => saved[event] == true,
+        };
+        if on {
+            input.insert(event.into(), "yes".into());
+        }
+    }
+    let name = match i.has("name") {
+        true => i.text("name"),
+        false => text(&saved["name"]),
+    };
+    input.insert("name".into(), name);
+    for (field, _, kind) in c.fields {
+        let from = if *kind == Mails { "toAddresses" } else { field };
+        let value = match i.has(from) {
+            true if *kind == Headers => text(&i.object(from)),
+            true => i.lines(from),
+            // An empty field keeps the stored secret.
+            false if matches!(kind, Secret | OptionalSecret) => String::new(),
+            false => text(&saved["settings"][*field]),
+        };
+        input.insert((*field).into(), value);
+    }
+    Ok(input)
+}
+
+/// A stored value as its form field shows it.
+fn text(value: &Value) -> String {
+    match value {
+        Value::Null => String::new(),
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a.iter().map(text).collect::<Vec<_>>().join("\n"),
+        Value::Object(o) => o
+            .iter()
+            .map(|(name, value)| format!("{name}: {}", text(value)))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        other => other.to_string(),
+    }
 }
 
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {

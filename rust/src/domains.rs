@@ -167,14 +167,18 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     @for u in &users {
                         tr {
                             td { (text(u, "username")) }
-                            td { (ui::action(&format!("{base}/users/delete"), "Delete", Some("Delete this user? Without any user the site is open to everyone."), &[("id", text(u, "securityId"))])) }
+                            td {
+                                details { summary { "Change" }
+                                    form method="post" action=(format!("{base}/users")) { (user_fields(Some(u))) button { "Save user" } }
+                                }
+                                (ui::action(&format!("{base}/users/delete"), "Delete", Some("Delete this user? Without any user the site is open to everyone."), &[("id", text(u, "securityId"))]))
+                            }
                         }
                     }
                 }))
             }
             form method="post" action=(format!("{base}/users")) {
-                label { "User name" input name="username" required autocomplete="off" autocapitalize="off"; }
-                label { "Password" input name="password" type="password" required autocomplete="new-password"; }
+                (user_fields(None))
                 button { "Add user" }
             }
 
@@ -186,19 +190,41 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                             td { code { (text(r, "regex")) } }
                             td { code { (text(r, "replacement")) } }
                             td { @if r["permanent"] == true { "Permanent" } @else { "Temporary" } }
-                            td { (ui::action(&format!("{base}/redirects/delete"), "Delete", None, &[("id", text(r, "redirectId"))])) }
+                            td {
+                                details { summary { "Change" }
+                                    form method="post" action=(format!("{base}/redirects")) { (redirect_fields(Some(r))) button { "Save redirect" } }
+                                }
+                                (ui::action(&format!("{base}/redirects/delete"), "Delete", None, &[("id", text(r, "redirectId"))]))
+                            }
                         }
                     }
                 }))
             }
             form method="post" action=(format!("{base}/redirects")) {
-                label { "Address pattern (regular expression)" input name="regex" required placeholder="^https?://www\\.example\\.com/(.*)" autocapitalize="off"; }
-                label { "New address" input name="replacement" required placeholder="https://example.com/${1}" autocapitalize="off"; }
-                label.check { input type="checkbox" name="permanent" value="yes"; "Permanent" }
+                (redirect_fields(None))
                 button { "Add redirect" }
             }
         },
     ))
+}
+
+fn user_fields(u: Option<&Value>) -> Html {
+    let get = |key: &str| u.map_or("", |u| text(u, key));
+    html! {
+        input type="hidden" name="id" value=(get("securityId"));
+        label { "User name" input name="username" required value=(get("username")) autocomplete="off" autocapitalize="off"; }
+        label { "Password" input name="password" type="password" required autocomplete="new-password"; }
+    }
+}
+
+fn redirect_fields(r: Option<&Value>) -> Html {
+    let get = |key: &str| r.map_or("", |r| text(r, key));
+    html! {
+        input type="hidden" name="id" value=(get("redirectId"));
+        label { "Address pattern (regular expression)" input name="regex" required value=(get("regex")) placeholder="^https?://www\\.example\\.com/(.*)" autocapitalize="off"; }
+        label { "New address" input name="replacement" required value=(get("replacement")) placeholder="https://example.com/${1}" autocapitalize="off"; }
+        label.check { input type="checkbox" name="permanent" value="yes" checked[r.is_some_and(|r| r["permanent"] == true)]; "Permanent" }
+    }
 }
 
 #[derive(Deserialize)]
@@ -438,8 +464,15 @@ pub async fn delete_redirect(
 
 #[derive(Deserialize)]
 pub struct UserInput {
+    /// Empty for a new one.
+    #[serde(default)]
+    id: String,
     username: String,
     password: String,
+}
+
+fn new_or(id: String) -> String {
+    if id.is_empty() { random(21) } else { id }
 }
 
 pub async fn add_user(
@@ -458,10 +491,12 @@ pub async fn add_user(
     let (s, _lock) = open(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
     let added = sqlx::query(
-        r#"insert into security ("securityId", username, password, "createdAt", "applicationId") values ($1, $2, $3, $4, $5)
-           on conflict do nothing"#,
+        r#"with other as (select 1 from security where "applicationId" = $5 and username = $2 and "securityId" <> $1)
+           insert into security ("securityId", username, password, "createdAt", "applicationId")
+           select $1, $2, $3, $4, $5 where not exists (select 1 from other)
+           on conflict ("securityId") do update set username = $2, password = $3 where security."applicationId" = $5"#,
     )
-    .bind(random(21))
+    .bind(new_or(i.id))
     .bind(name)
     .bind(&i.password)
     .bind(now_iso())
@@ -469,13 +504,16 @@ pub async fn add_user(
     .execute(&mut *tx)
     .await?;
     if added.rows_affected() == 0 {
-        return bad("This user already exists. Delete it first to change its password.");
+        return bad("There is already a user with this name.");
     }
     finish(&app, &actor, &s, tx, 1).await
 }
 
 #[derive(Deserialize)]
 pub struct RedirectInput {
+    /// Empty for a new one.
+    #[serde(default)]
+    id: String,
     regex: String,
     replacement: String,
     permanent: Option<String>,
@@ -496,10 +534,11 @@ pub async fn add_redirect(
     }
     let (s, _lock) = open(&app, &actor, &id).await?;
     let mut tx = app.pool.begin().await?;
-    sqlx::query(
-        r#"insert into redirect ("redirectId", regex, replacement, permanent, "createdAt", "applicationId") values ($1, $2, $3, $4, $5, $6)"#,
+    let saved = sqlx::query(
+        r#"insert into redirect ("redirectId", regex, replacement, permanent, "createdAt", "applicationId") values ($1, $2, $3, $4, $5, $6)
+           on conflict ("redirectId") do update set regex = $2, replacement = $3, permanent = $4 where redirect."applicationId" = $6"#,
     )
-    .bind(random(21))
+    .bind(new_or(i.id))
     .bind(regex)
     .bind(replacement)
     .bind(i.permanent.is_some())
@@ -507,5 +546,5 @@ pub async fn add_redirect(
     .bind(&id)
     .execute(&mut *tx)
     .await?;
-    finish(&app, &actor, &s, tx, 1).await
+    finish(&app, &actor, &s, tx, saved.rows_affected()).await
 }
