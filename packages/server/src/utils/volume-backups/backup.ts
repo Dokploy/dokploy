@@ -55,12 +55,12 @@ export const createRestartSafeBackupCommand = ({
 	${stopCommand}
 	DOKPLOY_VOLUME_NEEDS_RESTART=1
 	set +e
-	set -m
+	set -m 2>/dev/null || true
 	(
 		${backupCommand}
 	) &
 	DOKPLOY_VOLUME_BACKUP_PID=$!
-	set +m
+	set +m 2>/dev/null || true
 	wait "$DOKPLOY_VOLUME_BACKUP_PID"
 	DOKPLOY_VOLUME_BACKUP_STATUS=$?
 	DOKPLOY_VOLUME_BACKUP_PID=""
@@ -141,7 +141,7 @@ export const backupVolume = async (
 	echo "Turning off volume backup: ${turnOff ? "Yes" : "No"}"
 	echo "Starting volume backup" 
 	echo ${quote([`Dir: ${volumeBackupPath}`])}
-    docker run --rm \
+    docker run --rm --init \
   -v ${quote([`${volumeName}:/volume_data`])} \
   -v ${quote([`${volumeBackupPath}:/backup`])} \
   ubuntu \

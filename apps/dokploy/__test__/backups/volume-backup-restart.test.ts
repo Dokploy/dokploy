@@ -12,26 +12,42 @@ const runCommandWithSignal = (
 	signal: NodeJS.Signals,
 	shell = "bash",
 ) =>
-	new Promise<{ status: number | null; stdout: string }>((resolve, reject) => {
-		const child = spawn(shell, ["-c", command], {
-			stdio: ["ignore", "pipe", "pipe"],
-		});
-		let stdout = "";
-		let signalSent = false;
+	new Promise<{ status: number | null; stdout: string; stderr: string }>(
+		(resolve, reject) => {
+			const child = spawn(shell, ["-c", command], {
+				stdio: ["ignore", "pipe", "pipe"],
+			});
+			let stdout = "";
+			let stderr = "";
+			let signalSent = false;
 
-		child.stdout.on("data", (chunk: Buffer) => {
-			stdout += chunk.toString("utf8");
-			if (!signalSent && stdout.includes("backup-started")) {
-				signalSent = true;
-				child.kill(signal);
-			}
-		});
+			child.stdout.on("data", (chunk: Buffer) => {
+				stdout += chunk.toString("utf8");
+				if (!signalSent && stdout.includes("backup-started")) {
+					signalSent = true;
+					child.kill(signal);
+				}
+			});
 
-		child.on("error", reject);
-		child.on("close", (code) => {
-			resolve({ status: code, stdout });
-		});
-	});
+			child.stderr.on("data", (chunk: Buffer) => {
+				stderr += chunk.toString("utf8");
+			});
+
+			child.on("error", reject);
+			child.on("close", (code) => {
+				resolve({ status: code, stdout, stderr });
+			});
+		},
+	);
+
+const isProcessAlive = (pid: number) => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
 
 const outputLines = (stdout: string) =>
 	stdout
@@ -151,7 +167,7 @@ describe("createRestartSafeBackupCommand", () => {
 			createRestartSafeBackupCommand({
 				stopCommand: 'echo "stop"',
 				backupCommand:
-					'echo "backup-started"; sleep 30; echo "backup-finished"',
+					'sleep 30 & CHILD_PID=$!; echo "child-pid:$CHILD_PID"; echo "backup-started"; wait "$CHILD_PID"; echo "backup-finished"',
 				startCommand: 'echo "start"',
 				uploadCommand: 'echo "upload"',
 			}),
@@ -159,8 +175,15 @@ describe("createRestartSafeBackupCommand", () => {
 			"sh",
 		);
 
+		const lines = outputLines(result.stdout);
+		const pidLine = lines.find((line) => line.startsWith("child-pid:"));
+		const childPid = Number(pidLine?.split(":")[1]);
+
 		expect(result.status).toBe(143);
-		expect(outputLines(result.stdout)).toEqual([
+		expect(result.stderr).not.toContain("can't access tty");
+		expect(Number.isInteger(childPid)).toBe(true);
+		expect(isProcessAlive(childPid)).toBe(false);
+		expect(lines.filter((line) => !line.startsWith("child-pid:"))).toEqual([
 			"stop",
 			"backup-started",
 			"start",
