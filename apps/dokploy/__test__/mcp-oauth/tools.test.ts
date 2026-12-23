@@ -1,5 +1,6 @@
 import { parse } from "dotenv";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { appRouter } from "@/server/api/root";
 import { isAllowedForOAuthClient } from "@/server/api/utils/oauth-access";
 import { mergeEnv, redactSecrets } from "@/server/mcp/redact";
 import { callTool, toolDefinitions } from "@/server/mcp/tools";
@@ -50,6 +51,66 @@ describe("calling a tool", () => {
 		const result = await callTool(ctx, name, args);
 		expect(result).toMatchObject({ isError: true });
 		expect(result.content[0]?.text).toContain(message);
+	});
+});
+
+describe("tool results", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	const mockCaller = (caller: unknown) =>
+		vi.spyOn(appRouter, "createCaller").mockReturnValue(caller as never);
+
+	it("hides credentials in logs and errors", async () => {
+		const line = "connecting to postgres://user:hunter2@db/app";
+		const readLogs = vi
+			.fn()
+			.mockResolvedValueOnce(line)
+			.mockRejectedValueOnce(new Error(line));
+		mockCaller({ application: { readLogs } });
+		for (const isError of [undefined, true]) {
+			const result = await callTool(ctx, "application-readLogs", {
+				applicationId: "a",
+			});
+			expect(result).toMatchObject(isError ? { isError } : {});
+			expect(result.content[0]?.text).toBe(
+				"connecting to postgres://[REDACTED]@db/app",
+			);
+		}
+	});
+
+	it.each([
+		["application", "applicationId"],
+		["compose", "composeId"],
+	])("keeps every parallel %s environment edit", async (type, idField) => {
+		let env = "KEEP=1";
+		const pause = () => new Promise((resolve) => setTimeout(resolve, 1));
+		mockCaller({
+			[type]: {
+				one: async () => {
+					const current = { env };
+					await pause();
+					return current;
+				},
+				saveEnvironment: async (input: { env: string }) => {
+					await pause();
+					if (input.env.includes("FAIL")) throw new Error("failed");
+					env = input.env;
+					return true;
+				},
+			},
+		});
+		const results = await Promise.all(
+			["A", "FAIL", "B", "C"].map((name) =>
+				callTool(ctx, `${type}-setEnvironment`, {
+					[idField]: "s",
+					set: { [name]: "1" },
+				}),
+			),
+		);
+		expect(results.filter((result) => "isError" in result)).toHaveLength(1);
+		expect(env).toBe("KEEP=1\nA=1\nB=1\nC=1");
 	});
 });
 

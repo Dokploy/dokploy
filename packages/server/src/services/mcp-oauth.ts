@@ -170,6 +170,15 @@ export const resolveOAuthAccessToken = async (bearer: string) => {
 			),
 		)
 		.innerJoin(organization, eq(organization.id, member.organizationId))
+		// A code issued before disconnecting can still be exchanged afterwards.
+		.innerJoin(
+			oauthConsent,
+			and(
+				eq(oauthConsent.clientId, oauthAccessToken.clientId),
+				eq(oauthConsent.userId, user.id),
+				eq(oauthConsent.referenceId, member.organizationId),
+			),
+		)
 		.where(
 			and(
 				eq(

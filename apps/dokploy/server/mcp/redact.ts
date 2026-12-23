@@ -26,7 +26,7 @@ const redactEnv = (env: string) =>
 		.map(([, key]) => `${key}=${REDACTED}`)
 		.join("\n");
 
-const redactUrlCredentials = (value: string) =>
+export const redactUrlCredentials = (value: string) =>
 	value.replace(/(:\/\/)[^/\s@]+@/g, `$1${REDACTED}@`);
 
 /** Tool results end up in a third-party model, so secret values are left out. */

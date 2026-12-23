@@ -3,7 +3,12 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { appRouter } from "@/server/api/root";
 import type { createTRPCContext } from "@/server/api/trpc";
-import { mergeEnv, REDACTED, redactSecrets } from "./redact";
+import {
+	mergeEnv,
+	REDACTED,
+	redactSecrets,
+	redactUrlCredentials,
+} from "./redact";
 
 type Context = Awaited<ReturnType<typeof createTRPCContext>>;
 type Caller = ReturnType<typeof appRouter.createCaller>;
@@ -98,6 +103,20 @@ const applicationEnvSchema = envChangesSchema.extend({
 const composeEnvSchema = envChangesSchema.extend({
 	composeId: z.string().min(1),
 });
+
+const envEdits = new Map<string, Promise<unknown>>();
+
+// Saving replaces the whole environment, so parallel edits would undo each other.
+const editEnvInTurn = async <T>(serviceId: string, edit: () => Promise<T>) => {
+	const previous = envEdits.get(serviceId);
+	const current = previous ? previous.then(edit, edit) : edit();
+	envEdits.set(serviceId, current);
+	try {
+		return await current;
+	} finally {
+		if (envEdits.get(serviceId) === current) envEdits.delete(serviceId);
+	}
+};
 
 const databaseSchema = z.object({
 	type: z.enum(["postgres", "mysql", "mariadb", "mongo", "redis"]),
@@ -217,13 +236,15 @@ const tools = [
 		applicationEnvSchema,
 		async (caller, args) => {
 			const { applicationId, set, unset } = applicationEnvSchema.parse(args);
-			const current = await caller.application.one({ applicationId });
-			return caller.application.saveEnvironment({
-				applicationId,
-				env: mergeEnv(current.env, set, unset),
-				buildArgs: current.buildArgs,
-				buildSecrets: current.buildSecrets,
-				createEnvFile: current.createEnvFile,
+			return editEnvInTurn(applicationId, async () => {
+				const current = await caller.application.one({ applicationId });
+				return caller.application.saveEnvironment({
+					applicationId,
+					env: mergeEnv(current.env, set, unset),
+					buildArgs: current.buildArgs,
+					buildSecrets: current.buildSecrets,
+					createEnvFile: current.createEnvFile,
+				});
 			});
 		},
 	),
@@ -273,11 +294,13 @@ const tools = [
 		composeEnvSchema,
 		async (caller, args) => {
 			const { composeId, set, unset } = composeEnvSchema.parse(args);
-			const current = await caller.compose.one({ composeId });
-			return caller.compose.saveEnvironment({
-				composeId,
-				env: mergeEnv(current.env, set, unset),
-				createEnvFile: current.createEnvFile,
+			return editEnvInTurn(composeId, async () => {
+				const current = await caller.compose.one({ composeId });
+				return caller.compose.saveEnvironment({
+					composeId,
+					env: mergeEnv(current.env, set, unset),
+					createEnvFile: current.createEnvFile,
+				});
 			});
 		},
 	),
@@ -411,7 +434,7 @@ const errorMessage = (error: unknown) => {
 const toText = (result: unknown) => {
 	const text =
 		typeof result === "string"
-			? result
+			? redactUrlCredentials(result)
 			: (JSON.stringify(redactSecrets(result)) ?? "Done");
 	return text.length > MAX_RESULT_LENGTH
 		? `${text.slice(0, MAX_RESULT_LENGTH)}\n[Cut: the result was ${text.length} characters long]`
@@ -435,6 +458,6 @@ export const callTool = async (ctx: Context, name: string, args: Args = {}) => {
 		const result = await tool.run(appRouter.createCaller(ctx), args);
 		return { content: [{ type: "text" as const, text: toText(result) }] };
 	} catch (error) {
-		return failure(errorMessage(error));
+		return failure(redactUrlCredentials(errorMessage(error)));
 	}
 };
