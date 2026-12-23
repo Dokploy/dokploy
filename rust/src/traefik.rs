@@ -373,6 +373,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     label { "IP address of this server" input name="ip" value=[servers::address(&app, None).await?] placeholder="203.0.113.5" autocapitalize="off"; }
                     button { "Save address" }
                 }
+                (ui::action("/panel-address/detect", "Find the address", None, &[]))
+                p.muted { "If this machine only knows a private address, api.ipify.org is asked how it is seen from outside." }
                 p.muted { "Templates and previews of pull requests build their free domains from it." }
             }
             @if let Some(more) = more { (more) }
@@ -523,6 +525,25 @@ pub async fn set_panel_domain(
 #[derive(Deserialize)]
 pub struct AddressInput {
     ip: String,
+}
+
+/// Prints the address used to reach the internet, or the one the internet sees behind a NAT.
+const FIND_ADDRESS: &str = r#"
+own=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+case "$own" in
+  ''|10.*|127.*|169.254.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*)
+    curl -4fsS --max-time 10 https://api.ipify.org || curl -6fsS --max-time 10 https://api6.ipify.org ;;
+  *) echo "$own" ;;
+esac"#;
+
+pub async fn detect_panel_address(State(app): State<App>, actor: Actor) -> AppResult<Redirect> {
+    let (_, target) = servers::open(&app, &actor, "local").await?;
+    let found = target.root(FIND_ADDRESS).await?;
+    let ip = match found.ok() {
+        Ok(ip) if ip.trim().parse::<std::net::IpAddr>().is_ok() => ip,
+        _ => return bad("The address could not be found out. Enter it yourself."),
+    };
+    set_panel_address(State(app), actor, Form(AddressInput { ip })).await
 }
 
 pub async fn set_panel_address(

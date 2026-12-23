@@ -70,7 +70,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Firewall rules with ufw | Done |
 | Run a command as root | Done |
 | systemd services, server restart | Written, not yet tried on a systemd machine |
-| Docker containers, images, builds, volumes, clean-up | Done |
+| Docker containers, images, builds, volumes, clean-up, recent events | Done |
 | Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
 | NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
@@ -122,7 +122,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Automatic Docker clean-up every night | Done; off on new installs |
 | Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
 | API keys | Done; keys of the TypeScript build keep working |
-| Public API | Part of it: projects, environments, applications, Compose, databases, domains, deployments, backups, schedules and servers. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
+| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members and settings. Still missing are AI, DNS, vaults, telemetry, patches, connecting Git accounts, Swarm settings and files. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as

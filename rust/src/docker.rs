@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
+use crate::exec::Target;
 use crate::notify::{self, Event, Message};
 use crate::util::{is_docker_name, is_image_ref, quote, random};
 use crate::{App, ai, jobs, servers, ui};
@@ -48,6 +49,7 @@ docker system df",
         &view,
         "Docker",
         html! {
+            p { a href=(format!("/servers/{id}/docker/events")) { "What happened lately" } }
             h2 { "Containers" }
             @if containers.is_empty() { p.muted { "No containers." } } @else {
                 (ui::table(&["Name", "Image", "Status", ""], html! {
@@ -208,6 +210,73 @@ pub async fn logs(
             h2 { "Last 500 log lines of " (q.id) }
             (explain)
             pre.log { (text) }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct EventsQuery {
+    minutes: Option<u32>,
+}
+
+const SPANS: [(u32, &str); 4] = [
+    (15, "15 minutes"),
+    (60, "1 hour"),
+    (360, "6 hours"),
+    (1440, "1 day"),
+];
+const SHOWN_EVENTS: usize = 500;
+
+/// The newest events, last one first.
+pub async fn events_of(target: &Target, minutes: u32) -> AppResult<Vec<Value>> {
+    // Health checks run a command in the container every few seconds and would hide the rest.
+    let script = format!(
+        "docker events --since {minutes}m --until 0s --format '{{{{json .}}}}' | grep -v '\"Action\":\"exec_' | tail -n {SHOWN_EVENTS} || true"
+    );
+    let text = target.root(&script).await?.ok()?;
+    let read = |line| serde_json::from_str(line).ok();
+    Ok(text.lines().rev().filter_map(read).collect())
+}
+
+pub async fn events(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(q): Query<EventsQuery>,
+) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    let minutes = q.minutes.unwrap_or(15).clamp(1, 1440);
+    let events = events_of(&target, minutes).await?;
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    Ok(ui::server_page(
+        &actor,
+        &view,
+        "Docker",
+        html! {
+            p { a href=(format!("/servers/{id}/docker")) { "Back to Docker" } }
+            h2 { "What happened lately" }
+            form {
+                label { "Time" select name="minutes" {
+                    @for (m, label) in SPANS { option value=(m) selected[m == minutes] { (label) } }
+                } }
+                button { "Show" }
+            }
+            @if events.is_empty() { p { "Nothing happened in this time." } } @else {
+                (ui::table(&["Time (UTC)", "What", "Event", "Name", "Details"], html! {
+                    @for e in &events {
+                        @let facts = &e["Actor"]["Attributes"];
+                        @let time = chrono::DateTime::from_timestamp(e["time"].as_i64().unwrap_or(0), 0);
+                        tr {
+                            td { (time.map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_default()) }
+                            td { (text(&e["Type"])) }
+                            td { (text(&e["Action"])) }
+                            td { (facts["name"].as_str().map_or_else(|| text(&e["Actor"]["ID"]).chars().take(20).collect(), str::to_string)) }
+                            td { (text(&facts["image"])) @if let Some(code) = facts["exitCode"].as_str() { " exit code " (code) } }
+                        }
+                    }
+                }))
+                @if events.len() == SHOWN_EVENTS { p.muted { "Only the newest " (SHOWN_EVENTS) " events are shown." } }
+            }
         },
     ))
 }

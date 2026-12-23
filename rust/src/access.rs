@@ -386,6 +386,7 @@ mod tests {
             "/certificates",
             "/panel-domain",
             "/panel-address",
+            "/panel-address/detect",
             "/ssh-keys",
             "/templates/{id}",
             "/servers",

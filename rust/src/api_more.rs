@@ -516,6 +516,12 @@ pub const OPERATIONS: &[Operation] = &[
         "Containers",
     ),
     get(
+        "docker.getEvents",
+        "/servers/{id}/docker/events",
+        "serverId minutes",
+        "What Docker did in the last minutes, newest first",
+    ),
+    get(
         "docker.getConfig",
         "/servers/{id}/docker",
         "containerId! serverId",
@@ -1495,6 +1501,11 @@ async fn machine(
         }
         ("dockerVolume", "getVolumes") => list("docker volume ls --format '{{json .}}'").await,
         ("cluster" | "swarm", "getNodes") => list("docker node ls --format '{{json .}}'").await,
+        ("docker", "getEvents") => {
+            let minutes = i.number("minutes", 15)?.clamp(1, 1440) as u32;
+            let (_, target) = servers::open(&app, &actor, &server).await?;
+            Ok(docker::events_of(&target, minutes).await?.into())
+        }
         ("docker", "getConfig") => {
             if !is_docker_name(&id) {
                 return bad("That is not a valid container.");
