@@ -35,12 +35,19 @@ import { Switch } from "~/components/ui/switch";
 import { API_KEY_NAME_MAX_LENGTH, apiKeyNameSchema } from "~/lib/api-keys";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import {
+	ApiKeyAccessFields,
+	apiKeyAccessFormSchema,
+	defaultApiKeyAccess,
+	toApiKeyAccess,
+} from "./api-key-access-fields";
 
 const formSchema = z.object({
 	name: apiKeyNameSchema,
 	prefix: z.string().optional(),
 	expiresIn: z.number().nullable(),
 	organizationId: z.string().min(1, "Organization is required"),
+	access: apiKeyAccessFormSchema,
 	rateLimitEnabled: z.boolean().optional(),
 	rateLimitTimeWindow: z.number().nullable(),
 	rateLimitMax: z.number().nullable(),
@@ -98,8 +105,10 @@ export const AddApiKey = () => {
 			form.reset();
 			void refetch();
 		},
-		onError: () => {
-			toast.error("Failed to generate API key");
+		onError: (error) => {
+			toast.error("Failed to generate API key", {
+				description: error.message,
+			});
 		},
 	});
 
@@ -110,6 +119,7 @@ export const AddApiKey = () => {
 			prefix: "",
 			expiresIn: null,
 			organizationId: "",
+			access: defaultApiKeyAccess,
 			rateLimitEnabled: false,
 			rateLimitTimeWindow: null,
 			rateLimitMax: null,
@@ -120,6 +130,8 @@ export const AddApiKey = () => {
 	});
 
 	const rateLimitEnabled = form.watch("rateLimitEnabled");
+	const access = form.watch("access");
+	const isRoleMissing = access.type === "role" && !access.role;
 	const [showLimits, setShowLimits] = useState(false);
 	const { data: activeOrganization } = api.organization.active.useQuery();
 
@@ -138,6 +150,7 @@ export const AddApiKey = () => {
 			metadata: {
 				organizationId: values.organizationId,
 			},
+			access: toApiKeyAccess(values.access),
 			// Rate limiting
 			rateLimitEnabled: values.rateLimitEnabled,
 			rateLimitTimeWindow: values.rateLimitTimeWindow || undefined,
@@ -263,6 +276,12 @@ export const AddApiKey = () => {
 									)}
 								/>
 							)}
+
+							<ApiKeyAccessFields
+								isActiveOrganization={
+									form.watch("organizationId") === activeOrganization?.id
+								}
+							/>
 
 							<div className="border-t pt-3">
 								<button
@@ -471,6 +490,7 @@ export const AddApiKey = () => {
 									type="submit"
 									size="sm"
 									isLoading={createApiKey.isPending}
+									disabled={isRoleMissing}
 								>
 									<Plus />
 									Create key

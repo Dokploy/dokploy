@@ -26,6 +26,7 @@ import {
 	getTrustedProviders,
 	getUserByToken,
 } from "../services/admin";
+import { restrictApiKey } from "../services/api-key-access";
 import { transferGitProvidersToOrganizationOwner } from "../services/git-provider";
 import { createAuditLog } from "../services/proprietary/audit-log";
 import { resolveOrganizationDefaultRole } from "../services/proprietary/license-key";
@@ -994,13 +995,21 @@ const validatedRequests = new WeakMap<
 	ReturnType<typeof resolveRequest>
 >();
 
-export const validateRequest = (request: IncomingMessage) => {
+/** Accepts restricted API keys: the caller must run through the tRPC middlewares that enforce them. */
+export const validateApiRequest = (request: IncomingMessage) => {
 	let result = validatedRequests.get(request);
 	if (!result) {
 		result = resolveRequest(request);
 		validatedRequests.set(request, result);
 	}
 	return result;
+};
+
+export const validateRequest = async (request: IncomingMessage) => {
+	const result = await validateApiRequest(request);
+	return result.session && "restrictedApiKey" in result.session
+		? { session: null, user: null }
+		: result;
 };
 
 const resolveRequest = async (request: IncomingMessage) => {
@@ -1069,10 +1078,21 @@ const resolveRequest = async (request: IncomingMessage) => {
 				),
 				with: {
 					organization: true,
+					user: true,
 				},
 			});
 
 			if (!member) {
+				return {
+					session: null,
+					user: null,
+				};
+			}
+
+			const restrictedApiKey =
+				apiKeyRecord.access &&
+				(await restrictApiKey(apiKeyRecord.id, apiKeyRecord.access, member));
+			if (apiKeyRecord.access && !restrictedApiKey) {
 				return {
 					session: null,
 					user: null,
@@ -1091,6 +1111,7 @@ const resolveRequest = async (request: IncomingMessage) => {
 					activeOrganizationId: organizationId || "",
 					apiKeyId: apiKeyRecord.id,
 					signInBlock: null as SignInBlock,
+					...(restrictedApiKey && { restrictedApiKey }),
 				},
 				user: {
 					id: userFromDb.id,
@@ -1101,7 +1122,7 @@ const resolveRequest = async (request: IncomingMessage) => {
 					createdAt: userFromDb.createdAt,
 					updatedAt: userFromDb.updatedAt,
 					twoFactorEnabled: userFromDb.twoFactorEnabled,
-					role: member?.role || "member",
+					role: restrictedApiKey?.member.role ?? member.role,
 					ownerId: member?.organization.ownerId || apiKeyRecord.user.id,
 					enableEnterpriseFeatures: userFromDb.enableEnterpriseFeatures,
 					isValidEnterpriseLicense: userFromDb.isValidEnterpriseLicense,

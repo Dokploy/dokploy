@@ -205,6 +205,23 @@ export const redactAuditValue = (
 	);
 };
 
+/** Blanks secrets while keeping the shape of a response, unlike redactAuditValue. */
+export const redactResponseSecrets = (value: unknown, key = ""): unknown => {
+	if (!value || typeof value === "boolean" || value instanceof Date) {
+		return value;
+	}
+	if (key && isSecretKey(key)) return "[redacted]";
+	if (typeof value === "string") {
+		return COMMAND_KEY.test(key) ? redactCommand(value) : redactUrl(value);
+	}
+	if (Array.isArray(value))
+		return value.map((item) => redactResponseSecrets(item));
+	if (typeof value !== "object") return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]) => [k, redactResponseSecrets(v, k)]),
+	);
+};
+
 type HeaderSource = Headers | IncomingHttpHeaders | undefined | null;
 
 const readHeader = (headers: HeaderSource, name: string) => {

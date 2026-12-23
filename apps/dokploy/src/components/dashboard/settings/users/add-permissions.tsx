@@ -26,9 +26,9 @@ import {
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
-import { Switch } from "~/components/ui/switch";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
+import { CapabilityFields } from "./capability-fields";
 
 /** Shape returned by project.allForPermissions (admin only). Used for the permissions UI. */
 type ProjectForPermissions =
@@ -197,52 +197,6 @@ const addPermissions = z.object({
 });
 
 type AddPermissions = z.infer<typeof addPermissions>;
-
-const RESOURCE_PERMISSIONS = [
-	{
-		label: "Projects",
-		create: "canCreateProjects",
-		remove: "canDeleteProjects",
-	},
-	{
-		label: "Environments",
-		create: "canCreateEnvironments",
-		remove: "canDeleteEnvironments",
-	},
-	{
-		label: "Services",
-		create: "canCreateServices",
-		remove: "canDeleteServices",
-	},
-] as const;
-
-const ACCESS_PERMISSIONS = [
-	{
-		name: "canAccessToDocker",
-		label: "Docker",
-		description: "Containers, images, volumes and networks.",
-	},
-	{
-		name: "canAccessToTraefikFiles",
-		label: "Traefik files",
-		description: "Read and edit the Traefik configuration.",
-	},
-	{
-		name: "canAccessToAPI",
-		label: "API & CLI",
-		description: "Create API keys and use the CLI.",
-	},
-	{
-		name: "canAccessToSSHKeys",
-		label: "SSH keys",
-		description: "Manage the organization's SSH keys.",
-	},
-	{
-		name: "canAccessToGitProviders",
-		label: "Git providers",
-		description: "Manage GitHub, GitLab, Bitbucket and Gitea connections.",
-	},
-] as const;
 
 const PERMISSION_TABS = [
 	{ id: "capabilities", label: "Capabilities" },
@@ -447,74 +401,10 @@ export const AddUserPermissions = ({ userId, role, onClose }: Props) => {
 									they can access in the other tabs.
 								</p>
 							) : (
-								<div className="flex flex-col gap-6">
-									<div className="flex flex-col gap-2">
-										<span className="text-sm font-medium">Resources</span>
-										<div className="overflow-hidden rounded-lg border">
-											<div className="grid grid-cols-[1fr_72px_72px] border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-												<span />
-												<span className="text-center">Create</span>
-												<span className="text-center">Delete</span>
-											</div>
-											{RESOURCE_PERMISSIONS.map((row) => (
-												<div
-													key={row.label}
-													className="grid grid-cols-[1fr_72px_72px] items-center border-b px-4 py-2.5 text-sm last:border-b-0"
-												>
-													<span>{row.label}</span>
-													{[row.create, row.remove].map((name) => (
-														<FormField
-															key={name}
-															control={form.control}
-															name={name}
-															render={({ field }) => (
-																<div className="flex justify-center">
-																	<Checkbox
-																		aria-label={`${name === row.create ? "Create" : "Delete"} ${row.label.toLowerCase()}`}
-																		checked={!!field.value}
-																		onCheckedChange={(checked) =>
-																			field.onChange(!!checked)
-																		}
-																	/>
-																</div>
-															)}
-														/>
-													))}
-												</div>
-											))}
-										</div>
-									</div>
-									<div className="flex flex-col gap-2">
-										<span className="text-sm font-medium">Access</span>
-										<div className="divide-y rounded-lg border">
-											{ACCESS_PERMISSIONS.map((item) => (
-												<FormField
-													key={item.name}
-													control={form.control}
-													name={item.name}
-													render={({ field }) => (
-														<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-2.5">
-															<div className="flex flex-col gap-0.5">
-																<FormLabel className="cursor-pointer">
-																	{item.label}
-																</FormLabel>
-																<FormDescription className="text-xs">
-																	{item.description}
-																</FormDescription>
-															</div>
-															<FormControl>
-																<Switch
-																	checked={!!field.value}
-																	onCheckedChange={field.onChange}
-																/>
-															</FormControl>
-														</FormItem>
-													)}
-												/>
-											))}
-										</div>
-									</div>
-								</div>
+								<CapabilityFields
+									value={form.watch()}
+									onChange={(name, checked) => form.setValue(name, checked)}
+								/>
 							))}
 						{tab === "projects" && (
 							<FormField

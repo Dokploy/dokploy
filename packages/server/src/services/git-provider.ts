@@ -1,5 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { gitProvider, member } from "@dokploy/server/db/schema";
+import { getApiKeyMember } from "@dokploy/server/services/api-key-access";
+import { hasPermission } from "@dokploy/server/services/permission";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { getOrganizationOwnerId } from "@dokploy/server/services/proprietary/sso";
 import { TRPCError } from "@trpc/server";
@@ -91,13 +93,15 @@ export const canEditDeployGitSource = async (
 ): Promise<boolean> => {
 	const { userId, activeOrganizationId } = session;
 
-	const memberRecord = await db.query.member.findFirst({
-		where: and(
-			eq(member.userId, userId),
-			eq(member.organizationId, activeOrganizationId),
-		),
-		columns: { role: true },
-	});
+	const memberRecord =
+		getApiKeyMember(userId, activeOrganizationId) ??
+		(await db.query.member.findFirst({
+			where: and(
+				eq(member.userId, userId),
+				eq(member.organizationId, activeOrganizationId),
+			),
+			columns: { role: true },
+		}));
 
 	if (memberRecord?.role === "owner") return true;
 
@@ -126,13 +130,15 @@ export const getAccessibleGitProviderIds = async (session: {
 		},
 	});
 
-	const memberRecord = await db.query.member.findFirst({
-		where: and(
-			eq(member.userId, userId),
-			eq(member.organizationId, activeOrganizationId),
-		),
-		columns: { accessedGitProviders: true, role: true },
-	});
+	const memberRecord =
+		getApiKeyMember(userId, activeOrganizationId) ??
+		(await db.query.member.findFirst({
+			where: and(
+				eq(member.userId, userId),
+				eq(member.organizationId, activeOrganizationId),
+			),
+			columns: { accessedGitProviders: true, role: true },
+		}));
 
 	if (memberRecord?.role === "owner" || memberRecord?.role === "admin") {
 		return new Set(allOrgProviders.map((p) => p.gitProviderId));
@@ -195,15 +201,31 @@ export const canViewGitProviderSecrets = async (
 	provider: { userId: string; organizationId: string },
 ): Promise<boolean> => {
 	if (provider.organizationId !== session.activeOrganizationId) return false;
+
+	const apiKeyMember = getApiKeyMember(
+		session.userId,
+		session.activeOrganizationId,
+	);
+	if (
+		apiKeyMember &&
+		!(await hasPermission(
+			{ user: { id: session.userId }, session },
+			{ gitProviders: ["read"] },
+		))
+	) {
+		return false;
+	}
 	if (provider.userId === session.userId) return true;
 
-	const memberRecord = await db.query.member.findFirst({
-		where: and(
-			eq(member.userId, session.userId),
-			eq(member.organizationId, session.activeOrganizationId),
-		),
-		columns: { role: true },
-	});
+	const memberRecord =
+		apiKeyMember ??
+		(await db.query.member.findFirst({
+			where: and(
+				eq(member.userId, session.userId),
+				eq(member.organizationId, session.activeOrganizationId),
+			),
+			columns: { role: true },
+		}));
 
 	return memberRecord?.role === "owner" || memberRecord?.role === "admin";
 };

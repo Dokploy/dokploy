@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AddApiKey } from "~/components/dashboard/settings/api/add-api-key";
+import { API_KEY_ACCESS_LABELS } from "~/components/dashboard/settings/api/api-key-access-fields";
 import { LinkingAccount } from "~/components/dashboard/settings/linking-account/linking-account";
 import { TransferOwnership } from "~/components/dashboard/settings/ownership/transfer-ownership";
 import { AvatarPicker } from "~/components/dashboard/settings/profile/avatar-picker";
@@ -439,6 +440,13 @@ function ApiKeysPanel() {
 										<span className="font-mono text-xs font-normal text-muted-foreground/70">
 											{key.prefix}…
 										</span>
+									)}
+									{key.access && (
+										<StatusPill tone="muted">
+											{key.access.type === "role"
+												? key.access.role
+												: API_KEY_ACCESS_LABELS[key.access.type]}
+										</StatusPill>
 									)}
 								</span>
 								<span className="text-xs text-muted-foreground">

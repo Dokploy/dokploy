@@ -6,6 +6,7 @@ import {
 	organization,
 	server,
 } from "@dokploy/server/db/schema";
+import { getApiKeyMember } from "@dokploy/server/services/api-key-access";
 import { isNotCloudServer } from "@dokploy/server/services/cloud-server";
 import {
 	checkPermission,
@@ -329,13 +330,15 @@ export const getAccessibleServerIds = async (session: {
 		},
 	});
 
-	const memberRecord = await db.query.member.findFirst({
-		where: and(
-			eq(member.userId, userId),
-			eq(member.organizationId, activeOrganizationId),
-		),
-		columns: { accessedServers: true, role: true },
-	});
+	const memberRecord =
+		getApiKeyMember(userId, activeOrganizationId) ??
+		(await db.query.member.findFirst({
+			where: and(
+				eq(member.userId, userId),
+				eq(member.organizationId, activeOrganizationId),
+			),
+			columns: { accessedServers: true, role: true },
+		}));
 
 	if (memberRecord?.role === "owner" || memberRecord?.role === "admin") {
 		return new Set(allOrgServers.map((s) => s.serverId));
