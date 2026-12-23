@@ -4,6 +4,7 @@ import { Import, Loader2, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "~/components/dashboard/settings/servers/security/section-header";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -180,9 +181,14 @@ export const SyncNetworks = ({ serverId }: Props) => {
 													)}
 												</div>
 											</div>
-											<span className="text-xs text-muted-foreground">
-												{dockerNetwork.driver}
-											</span>
+											<div className="flex items-center gap-1.5">
+												<span className="text-xs text-muted-foreground">
+													{dockerNetwork.driver}
+												</span>
+												{dockerNetwork.encrypted && (
+													<Badge variant="outline">Encrypted</Badge>
+												)}
+											</div>
 										</label>
 									))}
 								</div>
@@ -201,8 +207,8 @@ export const SyncNetworks = ({ serverId }: Props) => {
 										Changed ({data.changed.length})
 									</span>
 									<span className="text-xs text-muted-foreground">
-										These networks were deleted and recreated in Docker under
-										the same name — attributes in Dokploy are outdated.
+										These networks have outdated attributes or were recreated in
+										Docker under the same name.
 									</span>
 									{data.changed.map((changed) => (
 										<div
@@ -215,6 +221,9 @@ export const SyncNetworks = ({ serverId }: Props) => {
 													<span className="text-xs text-muted-foreground">
 														{changed.driver}
 													</span>
+												)}
+												{changed.encrypted && (
+													<Badge variant="outline">Encrypted</Badge>
 												)}
 											</div>
 											<Button

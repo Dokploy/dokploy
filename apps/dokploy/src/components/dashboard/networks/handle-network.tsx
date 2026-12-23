@@ -55,6 +55,7 @@ const networkFormSchema = z
 		driver: z.enum(networkDriverEnum),
 		internal: z.boolean(),
 		attachable: z.boolean(),
+		encrypted: z.boolean(),
 		enableIPv4: z.boolean(),
 		enableIPv6: z.boolean(),
 		mtu: z
@@ -94,6 +95,7 @@ const defaultValues: NetworkFormValues = {
 	driver: "bridge",
 	internal: false,
 	attachable: false,
+	encrypted: false,
 	enableIPv4: true,
 	enableIPv6: false,
 	mtu: "",
@@ -111,6 +113,12 @@ const toggleOptions = [
 		name: "attachable",
 		label: "Attachable",
 		description: "Containers can join (overlay).",
+	},
+	{
+		name: "encrypted",
+		label: "Encrypted",
+		description:
+			"Encrypt data traffic between nodes using IPsec (overlay networks only).",
 	},
 	{
 		name: "enableIPv4",
@@ -156,6 +164,7 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 				serverId,
 				internal: data.internal,
 				attachable: data.attachable,
+				encrypted: data.encrypted,
 				enableIPv4: data.enableIPv4,
 				enableIPv6: data.enableIPv6,
 				mtu: data.mtu ? Number(data.mtu) : undefined,
@@ -218,7 +227,18 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								render={({ field }) => (
 									<FormItem>
 										<FormLabel>Driver</FormLabel>
-										<Select onValueChange={field.onChange} value={field.value}>
+										<Select
+											onValueChange={(
+												val: (typeof networkDriverEnum)[number],
+											) => {
+												field.onChange(val);
+												if (val !== "overlay") {
+													form.setValue("attachable", false);
+													form.setValue("encrypted", false);
+												}
+											}}
+											value={field.value}
+										>
 											<FormControl>
 												<SelectTrigger>
 													<SelectValue placeholder="Select driver" />
@@ -255,6 +275,11 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 											</div>
 											<FormControl>
 												<Switch
+													disabled={
+														(option.name === "attachable" ||
+															option.name === "encrypted") &&
+														form.watch("driver") !== "overlay"
+													}
 													checked={field.value}
 													onCheckedChange={field.onChange}
 												/>

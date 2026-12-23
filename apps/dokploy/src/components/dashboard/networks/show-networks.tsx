@@ -16,6 +16,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import {
@@ -41,6 +42,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 	const utils = api.useUtils();
 	const [verified, setVerified] = useState(false);
 	const [globalFilter, setGlobalFilter] = useState("");
+	const [sortBy, setSortBy] = useState("newest");
 	const [driverFilter, setDriverFilter] = useState<string>("all");
 
 	const { data: networks, isLoading } = api.network.all.useQuery({ serverId });
@@ -57,6 +59,11 @@ export const ShowNetworks = ({ serverId }: Props) => {
 
 	const missingIds = useMemo(
 		() => new Set(syncStatus?.missing.map((m) => m.networkId) ?? []),
+		[syncStatus],
+	);
+
+	const changedIds = useMemo(
+		() => new Set(syncStatus?.changed.map((row) => row.networkId) ?? []),
 		[syncStatus],
 	);
 
@@ -125,9 +132,15 @@ export const ShowNetworks = ({ serverId }: Props) => {
 		}
 	};
 
-	const sorted = [...filteredData].sort(
-		(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-	);
+	const sorted = [...filteredData].sort((a, b) => {
+		if (sortBy !== "newest" && a.encrypted !== b.encrypted) {
+			return (
+				(Number(b.encrypted) - Number(a.encrypted)) *
+				(sortBy === "encrypted" ? 1 : -1)
+			);
+		}
+		return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+	});
 
 	return (
 		<div className="flex w-full flex-col gap-3">
@@ -149,6 +162,16 @@ export const ShowNetworks = ({ serverId }: Props) => {
 								<SelectItem value="all">All drivers</SelectItem>
 								<SelectItem value="bridge">bridge</SelectItem>
 								<SelectItem value="overlay">overlay</SelectItem>
+							</SelectContent>
+						</Select>
+						<Select value={sortBy} onValueChange={setSortBy}>
+							<SelectTrigger aria-label="Sort networks">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="newest">Newest first</SelectItem>
+								<SelectItem value="encrypted">Encrypted first</SelectItem>
+								<SelectItem value="unencrypted">Unencrypted first</SelectItem>
 							</SelectContent>
 						</Select>
 					</>
@@ -188,6 +211,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 					{sorted.map((network) => {
 						const subnet = getIpamEntries(network)[0];
 						const missing = missingIds.has(network.networkId);
+						const changed = changedIds.has(network.networkId);
 						return (
 							<Row
 								key={network.networkId}
@@ -209,11 +233,24 @@ export const ShowNetworks = ({ serverId }: Props) => {
 									.filter(Boolean)
 									.join(" · ")}
 								status={
-									verified && syncStatus ? (
-										<StatusPill tone={missing ? "error" : "success"}>
-											{missing ? "Missing" : "In sync"}
-										</StatusPill>
-									) : null
+									<>
+										<span className="w-28 text-center text-xs text-muted-foreground">
+											{network.encrypted ? (
+												<Badge variant="secondary">Encrypted</Badge>
+											) : (
+												"Unencrypted"
+											)}
+										</span>
+										{verified && syncStatus ? (
+											<StatusPill
+												tone={
+													missing ? "error" : changed ? "warning" : "success"
+												}
+											>
+												{missing ? "Missing" : changed ? "Changed" : "In sync"}
+											</StatusPill>
+										) : null}
+									</>
 								}
 								actions={
 									<>
