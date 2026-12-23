@@ -2,6 +2,7 @@ import {
 	assertCanAuthorizeMcpClient,
 	getMcpOAuthConfig,
 	getMcpOAuthMetadata,
+	getMcpResourceMetadata,
 	isMcpResource,
 } from "@dokploy/server/services/mcp-oauth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,21 +31,33 @@ const encode = (query: string) => Buffer.from(query).toString("base64url");
 
 beforeEach(() => {
 	delete process.env.BETTER_AUTH_URL;
-	delete process.env.DOKPLOY_MCP_RESOURCE_URL;
 	state.settings = {
 		host: "dokploy.example.com",
 		https: true,
-		mcpResourceUrl: "https://mcp.example.com/mcp",
+		mcpEnabled: true,
 	};
 	state.block = null;
 	state.hasApiPermission = true;
 });
 
 describe("MCP OAuth configuration", () => {
-	it("is off until an MCP URL is set", async () => {
-		state.settings.mcpResourceUrl = null;
+	it("is off until it is enabled", async () => {
+		state.settings.mcpEnabled = false;
 		expect(await getMcpOAuthConfig()).toBeNull();
 		expect(await getMcpOAuthMetadata()).toBeNull();
+		expect(await getMcpResourceMetadata()).toBeNull();
+	});
+
+	it("stays off without HTTPS", async () => {
+		state.settings.https = false;
+		expect(await getMcpOAuthConfig()).toBeNull();
+	});
+
+	it("points clients from the MCP server to the sign-in server", async () => {
+		expect(await getMcpResourceMetadata()).toMatchObject({
+			resource: "https://dokploy.example.com/api/mcp",
+			authorization_servers: ["https://dokploy.example.com/api/auth"],
+		});
 	});
 
 	it("builds every endpoint from the configured domain", async () => {

@@ -97,7 +97,7 @@ export const webServerSettings = pgTable("webServerSettings", {
 	buildsConcurrency: integer("buildsConcurrency").notNull().default(1),
 	// Auth Configuration (self-hosted only)
 	enforceSSO: boolean("enforceSSO").notNull().default(false),
-	mcpResourceUrl: text("mcpResourceUrl"),
+	mcpEnabled: boolean("mcpEnabled").notNull().default(false),
 	instanceOwnerId: text("instanceOwnerId").references(() => user.id, {
 		onDelete: "set null",
 	}),
@@ -151,7 +151,7 @@ export const apiUpdateWebServerSettings = createSchema
 		telemetryProviderIds: true,
 		vectorAgentOrganizationId: true,
 		s3EnvAuthOrganizationId: true,
-		mcpResourceUrl: true,
+		mcpEnabled: true,
 		instanceOwnerId: true,
 		pendingOwnerId: true,
 		pendingOwnerExpiresAt: true,

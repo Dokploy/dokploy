@@ -29,23 +29,49 @@ export const getCanonicalOrigin = async (): Promise<string | null> => {
 	return settings?.serverIp ? `http://${settings.serverIp}:3000` : null;
 };
 
-export const getMcpResourceUrl = async (): Promise<string | null> => {
-	if (process.env.DOKPLOY_MCP_RESOURCE_URL) {
-		return process.env.DOKPLOY_MCP_RESOURCE_URL;
-	}
-	if (IS_CLOUD) return null;
-	return (await getWebServerSettings())?.mcpResourceUrl || null;
+export const isSecureOrigin = (origin: string) => {
+	const { protocol, hostname } = new URL(origin);
+	return protocol === "https:" || ["localhost", "127.0.0.1"].includes(hostname);
 };
+
+export const isMcpEnabled = async () =>
+	IS_CLOUD
+		? process.env.DOKPLOY_MCP_ENABLED === "true"
+		: !!(await getWebServerSettings())?.mcpEnabled;
+
+export const getMcpUrl = (origin: string) =>
+	`${new URL(origin).origin}/api/mcp`;
 
 export type McpOAuthConfig = { resourceUrl: string; issuer: string };
 
-// Null means the feature is off and every OAuth endpoint answers 404.
+// Null means the feature is off: the MCP and OAuth endpoints answer 404.
 export const getMcpOAuthConfig = async (): Promise<McpOAuthConfig | null> => {
-	const resourceUrl = await getMcpResourceUrl();
-	if (!resourceUrl) return null;
+	if (!(await isMcpEnabled())) return null;
 	const origin = await getCanonicalOrigin();
-	if (!origin) return null;
-	return { resourceUrl, issuer: `${new URL(origin).origin}/api/auth` };
+	if (!origin || !isSecureOrigin(origin)) return null;
+	return {
+		resourceUrl: getMcpUrl(origin),
+		issuer: `${new URL(origin).origin}/api/auth`,
+	};
+};
+
+// RFC 9728 puts the resource's path after the well-known segment.
+export const getMcpResourceMetadataUrl = ({ resourceUrl }: McpOAuthConfig) => {
+	const { origin, pathname } = new URL(resourceUrl);
+	return `${origin}/.well-known/oauth-protected-resource${pathname}`;
+};
+
+export const getMcpResourceMetadata = async () => {
+	const config = await getMcpOAuthConfig();
+	return (
+		config && {
+			resource: config.resourceUrl,
+			authorization_servers: [config.issuer],
+			scopes_supported: ["dokploy"],
+			bearer_methods_supported: ["header"],
+			resource_name: "Dokploy",
+		}
+	);
 };
 
 const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, "");

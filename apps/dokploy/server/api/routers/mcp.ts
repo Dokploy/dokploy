@@ -1,7 +1,9 @@
 import {
 	findOAuthClientForConsent,
 	getCanonicalOrigin,
-	getMcpResourceUrl,
+	getMcpUrl,
+	isMcpEnabled,
+	isSecureOrigin,
 	listMcpConnections,
 	revokeMcpConnection,
 	updateWebServerSettings,
@@ -15,56 +17,30 @@ import {
 } from "../trpc";
 import { audit } from "../utils/audit";
 
-const isSecureUrl = (value: string) => {
-	const { protocol, hostname } = new URL(value);
-	return (
-		protocol === "https:" ||
-		(protocol === "http:" && ["localhost", "127.0.0.1"].includes(hostname))
-	);
-};
-
-const mcpResourceUrlSchema = z
-	.string()
-	.trim()
-	.url()
-	.refine((url) => isSecureUrl(url), "Use an https:// URL")
-	.refine((url) => {
-		const { search, hash } = new URL(url);
-		return !search && !hash;
-	}, "Remove the query string and fragment");
-
 export const mcpRouter = createTRPCRouter({
 	settings: instanceOwnerProcedure.query(async () => {
 		const origin = await getCanonicalOrigin();
 		return {
-			resourceUrl: await getMcpResourceUrl(),
-			isManagedByEnv: !!process.env.DOKPLOY_MCP_RESOURCE_URL,
-			dokployUrl: origin,
-			isDokployUrlSecure: !!origin && isSecureUrl(origin),
+			enabled: await isMcpEnabled(),
+			url: origin && isSecureOrigin(origin) ? getMcpUrl(origin) : null,
 		};
 	}),
 
 	updateSettings: instanceOwnerProcedure
-		.input(z.object({ resourceUrl: mcpResourceUrlSchema.nullable() }))
+		.input(z.object({ enabled: z.boolean() }))
 		.mutation(async ({ ctx, input }) => {
-			if (process.env.DOKPLOY_MCP_RESOURCE_URL) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "This is set by DOKPLOY_MCP_RESOURCE_URL",
-				});
-			}
 			const origin = await getCanonicalOrigin();
-			if (input.resourceUrl && !(origin && isSecureUrl(origin))) {
+			if (input.enabled && !(origin && isSecureOrigin(origin))) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Set a domain with HTTPS for Dokploy first",
 				});
 			}
-			await updateWebServerSettings({ mcpResourceUrl: input.resourceUrl });
+			await updateWebServerSettings({ mcpEnabled: input.enabled });
 			await audit(ctx, {
 				action: "update",
 				resourceType: "settings",
-				resourceName: "mcp-oauth",
+				resourceName: "mcp",
 			});
 			return true;
 		}),

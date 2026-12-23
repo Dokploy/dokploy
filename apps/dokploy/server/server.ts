@@ -9,6 +9,7 @@ import {
 	createDefaultServerTraefikConfig,
 	createDefaultTraefikConfig,
 	getMcpOAuthMetadata,
+	getMcpResourceMetadata,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
 	initAgentMetricsJob,
@@ -75,6 +76,7 @@ type ApiRoute = () => Promise<{
 }>;
 
 const staticApiRoutes: Record<string, ApiRoute> = {
+	"/api/mcp": () => import("./routes/mcp"),
 	"/api/health": () => import("./routes/health"),
 	"/api/agent/metrics": () => import("./routes/agent/metrics"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
@@ -132,10 +134,12 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 	return null;
 };
 
-// RFC 8414 puts the issuer's path after the well-known segment, outside /api.
-const isOAuthMetadataPath = (pathname: string) =>
-	pathname === "/.well-known/oauth-authorization-server/api/auth" ||
-	pathname === "/api/auth/.well-known/oauth-authorization-server";
+// RFC 8414 and RFC 9728 put the path after the well-known segment, outside /api.
+const oauthMetadataRoutes: Record<string, () => Promise<object | null>> = {
+	"/.well-known/oauth-authorization-server/api/auth": getMcpOAuthMetadata,
+	"/api/auth/.well-known/oauth-authorization-server": getMcpOAuthMetadata,
+	"/.well-known/oauth-protected-resource/api/mcp": getMcpResourceMetadata,
+};
 
 const isLoopback = (req: http.IncomingMessage) => {
 	const address = req.socket.remoteAddress ?? "";
@@ -289,8 +293,9 @@ const main = async () => {
 			}
 			try {
 				const url = new URL(req.url ?? "/", "http://localhost");
-				if (isOAuthMetadataPath(url.pathname)) {
-					const metadata = await getMcpOAuthMetadata();
+				const getMetadata = oauthMetadataRoutes[url.pathname];
+				if (getMetadata) {
+					const metadata = await getMetadata();
 					sendJson(
 						res,
 						metadata ? 200 : 404,

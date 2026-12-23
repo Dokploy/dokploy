@@ -10716,11 +10716,12 @@
           "notNull": true,
           "default": false
         },
-        "mcpResourceUrl": {
-          "name": "mcpResourceUrl",
-          "type": "text",
+        "mcpEnabled": {
+          "name": "mcpEnabled",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         },
         "instanceOwnerId": {
           "name": "instanceOwnerId",

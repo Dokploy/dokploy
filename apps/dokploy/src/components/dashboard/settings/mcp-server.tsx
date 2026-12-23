@@ -1,8 +1,6 @@
 import { PlugZap } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
-import { Button } from "~/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -12,33 +10,23 @@ import {
 } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
+import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
 export const McpServer = () => {
 	const { data, refetch } = api.mcp.settings.useQuery();
 	const { mutateAsync, isPending } = api.mcp.updateSettings.useMutation();
-	const [url, setUrl] = useState("");
-
-	useEffect(() => {
-		setUrl(data?.resourceUrl ?? "");
-	}, [data?.resourceUrl]);
 
 	if (!data) return null;
 
-	const canEdit = !data.isManagedByEnv;
-
-	const onSubmit = async (event: FormEvent) => {
-		event.preventDefault();
-		const resourceUrl = url.trim() || null;
+	const onToggle = async (enabled: boolean) => {
 		try {
-			await mutateAsync({ resourceUrl });
+			await mutateAsync({ enabled });
 			await refetch();
-			toast.success(
-				resourceUrl ? "MCP sign-in enabled" : "MCP sign-in disabled",
-			);
+			toast.success(enabled ? "MCP enabled" : "MCP disabled");
 		} catch (error) {
 			toast.error(
-				error instanceof Error ? error.message : "Error saving the MCP URL",
+				error instanceof Error ? error.message : "Error saving the MCP setting",
 			);
 		}
 	};
@@ -49,43 +37,37 @@ export const McpServer = () => {
 				<CardHeader>
 					<CardTitle className="flex flex-row gap-2 text-xl">
 						<PlugZap className="size-6 self-center text-muted-foreground" />
-						MCP sign-in
+						MCP
 					</CardTitle>
 					<CardDescription>
-						Let AI clients connect to your Dokploy MCP server by signing in,
-						without copying an API key.
+						Let AI clients like Claude or Cursor manage your services. Each user
+						signs in and chooses what to connect.
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4 border-t px-3 py-6 sm:px-6">
-					{!data.isDokployUrlSecure && (
+					{!data.url && (
 						<AlertBlock type="warning">
 							Set a domain with HTTPS for Dokploy above before enabling this.
 						</AlertBlock>
 					)}
-					<form onSubmit={onSubmit} className="flex flex-col gap-2">
-						<Label htmlFor="mcp-resource-url">MCP server URL</Label>
-						<div className="flex gap-2">
-							<Input
-								id="mcp-resource-url"
-								placeholder="https://mcp.example.com/mcp"
-								value={url}
-								onChange={(event) => setUrl(event.target.value)}
-								disabled={!canEdit}
-							/>
-							<Button
-								type="submit"
-								isLoading={isPending}
-								disabled={!canEdit || url.trim() === (data.resourceUrl ?? "")}
-							>
-								Save
-							</Button>
+					<div className="flex items-center gap-3">
+						<Switch
+							id="mcp-enabled"
+							checked={data.enabled}
+							onCheckedChange={onToggle}
+							disabled={isPending || (!data.url && !data.enabled)}
+						/>
+						<Label htmlFor="mcp-enabled">Enable MCP</Label>
+					</div>
+					{data.enabled && data.url && (
+						<div className="flex flex-col gap-2">
+							<Label htmlFor="mcp-url">URL for your AI client</Label>
+							<Input id="mcp-url" value={data.url} readOnly enableCopyButton />
+							<p className="text-xs text-muted-foreground">
+								Turning this off blocks every connected app.
+							</p>
 						</div>
-						<p className="text-xs text-muted-foreground">
-							{canEdit
-								? "The public address of the MCP server, exactly as clients enter it. Leave empty to turn this off and block every connected app."
-								: "Set by the DOKPLOY_MCP_RESOURCE_URL environment variable."}
-						</p>
-					</form>
+					)}
 				</CardContent>
 			</div>
 		</Card>
