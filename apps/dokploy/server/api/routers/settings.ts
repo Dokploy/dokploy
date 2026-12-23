@@ -14,6 +14,7 @@ import {
 	cleanupSystem,
 	cleanupVolumes,
 	DEFAULT_UPDATE_DATA,
+	findManagedDomainsForServer,
 	findServerById,
 	findShadowedHostsSafely,
 	findShadowedLetsEncryptHosts,
@@ -34,6 +35,7 @@ import {
 	POSTHOG_HOST,
 	parseRawConfig,
 	paths,
+	pendingDnsState,
 	prepareEnvironmentVariables,
 	processLogs,
 	pullDokployImage,
@@ -46,13 +48,16 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
+	releasePanelDns,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
+	resyncDomainsDns,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
 	startLogCleanup,
 	stopLogCleanup,
+	syncPanelDns,
 	togglePanelPort,
 	updateLetsEncryptEmail,
 	updateServerById,
@@ -71,6 +76,11 @@ import { scheduledJobs, scheduleJob } from "node-schedule";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
+import {
+	assertDnsLinkAllowed,
+	isProviderInActiveOrganization,
+	runPanelDnsSync,
+} from "@/server/api/utils/domain-dns";
 import {
 	apiAssignDomain,
 	apiEnableDashboard,
@@ -379,11 +389,59 @@ export const settingsRouter = createTRPCRouter({
 						"Port 3000 is disabled, enable it before changing or removing the panel domain",
 				});
 			}
+			const nextHost = input.host.trim();
+			const previousProviderId = currentSettings?.dnsProviderId ?? null;
+			// Another organization's record is left untouched: a host change only unlinks it.
+			const foreignProvider =
+				!!previousProviderId &&
+				!(await isProviderInActiveOrganization(ctx, previousProviderId));
+			const nextProviderId = nextHost
+				? input.dnsProviderId !== undefined
+					? input.dnsProviderId
+					: foreignProvider && hostChanged
+						? null
+						: previousProviderId
+				: null;
+			const providerChanged = nextProviderId !== previousProviderId;
+			const proxied =
+				input.dnsProxied ?? currentSettings?.dns?.proxied ?? false;
+			const proxiedChanged =
+				!foreignProvider &&
+				proxied !== (currentSettings?.dns?.proxied ?? false);
+			const relinking = !!nextProviderId && (providerChanged || hostChanged);
+			if (relinking) {
+				await assertDnsLinkAllowed(ctx, {
+					host: nextHost,
+					dnsProviderId: nextProviderId,
+				});
+			}
+			if (
+				previousProviderId &&
+				!foreignProvider &&
+				(providerChanged || hostChanged) &&
+				input.releaseDnsRecord !== false
+			) {
+				// Saving anyway would drop the only reference to the record Dokploy created.
+				await releasePanelDns().catch((error) => {
+					throw new TRPCError({
+						code: "CONFLICT",
+						message: `The DNS record of the panel couldn't be removed: ${error instanceof Error ? error.message : "unknown error"}. Try again, or stop managing it and keep the record.`,
+					});
+				});
+			}
+
 			const settings = await updateWebServerSettings({
 				host: input.host,
 				letsEncryptEmail: input.letsEncryptEmail,
 				certificateType: input.certificateType,
 				https: input.https,
+				...(!nextProviderId
+					? { dnsProviderId: null, dns: null }
+					: relinking
+						? { dnsProviderId: nextProviderId, dns: pendingDnsState(proxied) }
+						: proxiedChanged && currentSettings?.dns
+							? { dns: { ...currentSettings.dns, proxied } }
+							: {}),
 			});
 
 			if (!settings) {
@@ -403,12 +461,31 @@ export const settingsRouter = createTRPCRouter({
 				resourceType: "settings",
 				resourceName: "assign-domain-server",
 			});
+			const dnsSync =
+				nextProviderId && (relinking || proxiedChanged)
+					? await runPanelDnsSync(ctx)
+					: null;
 			return {
 				...settings,
+				dnsSync,
 				certificateConflicts: await findShadowedHostsSafely(null, {
 					host: input.host,
 				}),
 			};
+		}),
+	syncPanelDns: adminProcedure.mutation(async ({ ctx }) => {
+		if (IS_CLOUD) {
+			return null;
+		}
+		return await runPanelDnsSync(ctx);
+	}),
+	replacePanelDns: adminProcedure
+		.use(requireSensitiveVerification)
+		.mutation(async ({ ctx }) => {
+			if (IS_CLOUD) {
+				return null;
+			}
+			return await runPanelDnsSync(ctx, { replace: true });
 		}),
 	cleanSSHPrivateKey: adminProcedure
 		.use(requireSensitiveVerification)
@@ -858,9 +935,16 @@ export const settingsRouter = createTRPCRouter({
 			if (IS_CLOUD) {
 				return true;
 			}
+			const previous = await getWebServerSettings();
 			const settings = await updateWebServerSettings({
 				serverIp: input.serverIp,
 			});
+			if (previous?.serverIp !== input.serverIp) {
+				const linked = await findManagedDomainsForServer(null);
+				void resyncDomainsDns(linked.map((domain) => domain.domainId)).then(
+					() => syncPanelDns().catch(() => null),
+				);
+			}
 			await audit(ctx, {
 				action: "update",
 				resourceType: "settings",

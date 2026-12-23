@@ -9,7 +9,7 @@ import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { manageDomain } from "@dokploy/server/utils/traefik/domain";
 import { getPublicIpWithFallback } from "@dokploy/server/wss/utils";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { type apiCreateDomain, domains } from "../db/schema";
 import { findApplicationById } from "./application";
@@ -101,6 +101,7 @@ export const findDomainById = async (domainId: string) => {
 export const findDomainsByApplicationId = async (applicationId: string) => {
 	const domainsArray = await db.query.domains.findMany({
 		where: eq(domains.applicationId, applicationId),
+		orderBy: asc(domains.createdAt),
 		with: {
 			application: {
 				columns: { applicationId: true, appName: true, name: true },
@@ -114,6 +115,7 @@ export const findDomainsByApplicationId = async (applicationId: string) => {
 export const findDomainsByComposeId = async (composeId: string) => {
 	const domainsArray = await db.query.domains.findMany({
 		where: eq(domains.composeId, composeId),
+		orderBy: asc(domains.createdAt),
 		with: {
 			compose: {
 				columns: { composeId: true, appName: true, name: true },
@@ -299,7 +301,10 @@ const parseIpCandidates = (output?: string): string[] =>
 		.map((candidate) => candidate.trim())
 		.filter((candidate) => isIP(candidate) !== 0);
 
-const withTimeout = <T>(promise: Promise<T>, ms: number): Promise<T | null> => {
+export const withTimeout = <T>(
+	promise: Promise<T>,
+	ms: number,
+): Promise<T | null> => {
 	return Promise.race([
 		promise,
 		new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),

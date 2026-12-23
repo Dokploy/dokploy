@@ -36,6 +36,8 @@ describe("Host rule format regression tests", () => {
 		middlewares: null,
 		forwardAuthEnabled: false,
 		enabled: true,
+		dnsProviderId: null,
+		dns: null,
 	};
 
 	describe("Host rule format validation", () => {

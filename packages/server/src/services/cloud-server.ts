@@ -5,6 +5,7 @@ import {
 	type FirewallRule,
 } from "@dokploy/server/db/schema/cloud-server";
 import { removeDeploymentsByServerId } from "@dokploy/server/services/deployment";
+import { releaseDnsForServer } from "@dokploy/server/services/domain-dns";
 import {
 	createServer,
 	deleteServer,
@@ -553,6 +554,10 @@ export const terminateCloudServer = async (
 	options: { removeLinkedServer?: boolean } = {},
 ) => {
 	const record = await findCloudServerById(cloudServerId);
+	// The provider recycles the droplet IP, so records pointing at it must go first.
+	if (record.serverId) {
+		await releaseDnsForServer(record.serverId);
+	}
 	if (options.removeLinkedServer) {
 		await removeLinkedServer(record);
 	} else {

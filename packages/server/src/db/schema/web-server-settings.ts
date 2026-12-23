@@ -11,6 +11,8 @@ import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
 import { organization } from "./account";
+import { dnsProvider } from "./dns-provider";
+import type { DomainDnsState } from "./domain";
 import {
 	type AgentConfig,
 	agentConfigSchema,
@@ -29,6 +31,11 @@ export const webServerSettings = pgTable("webServerSettings", {
 	certificateType: certificateType("certificateType").notNull().default("none"),
 	https: boolean("https").notNull().default(false),
 	host: text("host"),
+	dnsProviderId: text("dnsProviderId").references(
+		() => dnsProvider.dnsProviderId,
+		{ onDelete: "set null" },
+	),
+	dns: jsonb("dns").$type<DomainDnsState>(),
 	letsEncryptEmail: text("letsEncryptEmail"),
 	sshPrivateKey: text("sshPrivateKey"),
 	enableDockerCleanup: boolean("enableDockerCleanup").notNull().default(true),
@@ -168,9 +175,15 @@ export const apiAssignDomain = z
 			.optional()
 			.nullable(),
 		https: z.boolean().optional(),
+		dnsProviderId: z.string().min(1).nullable().optional(),
+		dnsProxied: z.boolean().optional(),
+		releaseDnsRecord: z.boolean().optional(),
 	})
 	.required()
 	.partial({
+		dnsProviderId: true,
+		dnsProxied: true,
+		releaseDnsRecord: true,
 		letsEncryptEmail: true,
 		https: true,
 	});

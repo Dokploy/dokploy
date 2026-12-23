@@ -46,6 +46,7 @@ import {
 	stopCompose,
 	updateCompose,
 } from "./compose";
+import { findLinkedDomainsByService, resyncDomainsDns } from "./domain-dns";
 import { deployLibsql, findLibsqlById, updateLibsqlById } from "./libsql";
 import { deployMariadb, findMariadbById, updateMariadbById } from "./mariadb";
 import { deployMongo, findMongoById, updateMongoById } from "./mongo";
@@ -663,6 +664,18 @@ export const transferService = async (
 		await startOnSource(service, log);
 		await updateStatus(serviceType, serviceId, "error");
 		throw error;
+	}
+
+	if (serviceType === "application" || serviceType === "compose") {
+		void findLinkedDomainsByService(
+			serviceType === "application"
+				? { applicationIds: [serviceId] }
+				: { composeIds: [serviceId] },
+		)
+			.then((linked) =>
+				resyncDomainsDns(linked.map((domain) => domain.domainId)),
+			)
+			.catch(() => undefined);
 	}
 
 	try {

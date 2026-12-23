@@ -1,6 +1,10 @@
 import {
 	createDomain,
+	type DomainDnsSyncResult,
 	findApplicationById,
+	findComposeById,
+	findDnsProviderInOrganization,
+	findDnsProvidersByOrganizationId,
 	findDomainById,
 	findDomainCertificateConflicts,
 	findDomainsByApplicationId,
@@ -8,10 +12,18 @@ import {
 	findPreviewDeploymentById,
 	findServerById,
 	findServerInOrganization,
+	findZoneForHost,
 	generateTraefikMeDomain,
+	getProviderZones,
 	getServerIpCandidates,
 	getWebServerSettings,
+	IS_CLOUD,
+	isDnsAutomatableHost,
 	manageDomain,
+	normalizeDnsName,
+	pendingDnsState,
+	previewDomainDns,
+	releaseDomainDns,
 	removeDomain,
 	removeDomainById,
 	updateDomainById,
@@ -21,15 +33,22 @@ import {
 	assertDomainAllowed,
 	checkServicePermissionAndAccess,
 	getDomainRestriction,
+	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import {
+	assertCanManageDns,
+	assertDnsLinkAllowed,
+	runDomainDnsSync,
+} from "@/server/api/utils/domain-dns";
 import {
 	apiCreateDomain,
 	apiFindCompose,
@@ -37,6 +56,43 @@ import {
 	apiFindOneApplication,
 	apiUpdateDomain,
 } from "@/server/db/schema";
+
+const findLinkedDomainForDns = async (
+	ctx: Parameters<typeof assertCanManageDns>[0],
+	domainId: string,
+) => {
+	const domain = await findDomainById(domainId);
+	const serviceId = domain.applicationId || domain.composeId;
+	if (!serviceId || !domain.dnsProviderId) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "This domain doesn't manage a DNS record",
+		});
+	}
+	await checkServicePermissionAndAccess(ctx as never, serviceId, {
+		domain: ["create"],
+	});
+	await assertCanManageDns(ctx);
+	return domain;
+};
+
+// Without a service the target is the panel domain, which only instance admins edit.
+const assertDnsTargetAccess = async (
+	ctx: Parameters<typeof checkServicePermissionAndAccess>[0] & {
+		user: { role: string };
+	},
+	serviceId: string | undefined,
+) => {
+	if (serviceId) {
+		await checkServicePermissionAndAccess(ctx, serviceId, {
+			domain: ["read"],
+		});
+		return;
+	}
+	if (IS_CLOUD || (ctx.user.role !== "owner" && ctx.user.role !== "admin")) {
+		throw new TRPCError({ code: "FORBIDDEN", message: "Permission denied" });
+	}
+};
 
 export const domainRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -72,15 +128,30 @@ export const domainRouter = createTRPCRouter({
 					});
 				}
 				assertDomainAllowed(await getDomainRestriction(ctx), input);
-				const domain = await createDomain(input);
+				const { dnsProxied, ...domainInput } = input;
+				if (domainInput.dnsProviderId) {
+					await assertDnsLinkAllowed(ctx, {
+						...domainInput,
+						dnsProviderId: domainInput.dnsProviderId,
+					});
+				}
+				const domain = await createDomain(domainInput);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "domain",
 					resourceId: domain.domainId,
 					resourceName: domain.host,
 				});
+				let dnsSync: DomainDnsSyncResult | null = null;
+				if (domain.dnsProviderId) {
+					await updateDomainById(domain.domainId, {
+						dns: pendingDnsState(dnsProxied ?? false),
+					});
+					dnsSync = await runDomainDnsSync(ctx, domain);
+				}
 				return {
 					...domain,
+					dnsSync,
 					certificateConflicts: await findDomainCertificateConflicts(domain),
 				};
 			} catch (error) {
@@ -182,7 +253,62 @@ export const domainRouter = createTRPCRouter({
 				}
 			}
 
-			const result = await updateDomainById(input.domainId, input);
+			const { dnsProxied, releaseDnsRecord, ...domainInput } = input;
+			const nextHost = domainInput.host ?? currentDomain.host;
+			const nextProviderId =
+				domainInput.dnsProviderId !== undefined
+					? domainInput.dnsProviderId
+					: currentDomain.dnsProviderId;
+			const providerChanged = nextProviderId !== currentDomain.dnsProviderId;
+			const hostChanged =
+				normalizeDnsName(nextHost) !== normalizeDnsName(currentDomain.host);
+			const proxiedChanged =
+				dnsProxied !== undefined &&
+				dnsProxied !== (currentDomain.dns?.proxied ?? false);
+			const relinking = !!nextProviderId && (providerChanged || hostChanged);
+
+			if (currentDomain.dnsProviderId && (providerChanged || hostChanged)) {
+				await assertCanManageDns(ctx);
+			}
+			if (relinking) {
+				await assertDnsLinkAllowed(ctx, {
+					...currentDomain,
+					host: nextHost,
+					dnsProviderId: nextProviderId,
+				});
+			} else if (nextProviderId && proxiedChanged) {
+				await assertCanManageDns(ctx);
+			}
+
+			if (
+				currentDomain.dnsProviderId &&
+				(providerChanged || hostChanged) &&
+				releaseDnsRecord !== false
+			) {
+				// Saving anyway would drop the only reference to the record Dokploy created.
+				await releaseDomainDns(currentDomain.domainId).catch((error) => {
+					throw new TRPCError({
+						code: "CONFLICT",
+						message: `The DNS record ${currentDomain.dns?.record?.name ?? currentDomain.host} couldn't be removed: ${error instanceof Error ? error.message : "unknown error"}. Try again, or stop managing it and keep the record.`,
+					});
+				});
+			}
+
+			const proxied = dnsProxied ?? currentDomain.dns?.proxied ?? false;
+			const dnsUpdate = !nextProviderId
+				? providerChanged
+					? { dns: null }
+					: {}
+				: relinking
+					? { dnsProviderId: nextProviderId, dns: pendingDnsState(proxied) }
+					: proxiedChanged && currentDomain.dns
+						? { dns: { ...currentDomain.dns, proxied } }
+						: {};
+
+			const result = await updateDomainById(input.domainId, {
+				...domainInput,
+				...dnsUpdate,
+			});
 			const domain = await findDomainById(input.domainId);
 			await audit(ctx, {
 				action: "update",
@@ -203,8 +329,13 @@ export const domainRouter = createTRPCRouter({
 				application.appName = previewDeployment.appName;
 				await manageDomain(application, domain);
 			}
+			const dnsSync =
+				nextProviderId && (relinking || proxiedChanged)
+					? await runDomainDnsSync(ctx, domain)
+					: null;
 			return {
 				...result,
+				dnsSync,
 				certificateConflicts: await findDomainCertificateConflicts(domain),
 			};
 		}),
@@ -282,7 +413,7 @@ export const domainRouter = createTRPCRouter({
 		return domain;
 	}),
 	delete: protectedProcedure
-		.input(apiFindDomain)
+		.input(apiFindDomain.extend({ force: z.boolean().optional() }))
 		.mutation(async ({ input, ctx }) => {
 			const domain = await findDomainById(input.domainId);
 			const serviceId = domain.applicationId || domain.composeId;
@@ -299,6 +430,19 @@ export const domainRouter = createTRPCRouter({
 				});
 			}
 
+			if (domain.dnsProviderId) {
+				try {
+					await releaseDomainDns(domain.domainId);
+				} catch (error) {
+					if (!input.force) {
+						throw new TRPCError({
+							code: "CONFLICT",
+							message: `The DNS record ${domain.dns?.record?.name ?? domain.host} couldn't be deleted: ${error instanceof Error ? error.message : "unknown error"}`,
+						});
+					}
+				}
+			}
+
 			const result = await removeDomainById(input.domainId);
 			await audit(ctx, {
 				action: "delete",
@@ -313,6 +457,125 @@ export const domainRouter = createTRPCRouter({
 			}
 
 			return result;
+		}),
+
+	dnsCandidates: protectedProcedure
+		.input(
+			z.object({ host: z.string(), serviceId: z.string().min(1).optional() }),
+		)
+		.query(async ({ input, ctx }) => {
+			await assertDnsTargetAccess(ctx, input.serviceId);
+			if (
+				!isDnsAutomatableHost(input.host) ||
+				!(await hasPermission(ctx, { dnsProvider: ["read"] }))
+			) {
+				return [];
+			}
+			const providers = await findDnsProvidersByOrganizationId(
+				ctx.session.activeOrganizationId,
+			);
+			const results = await Promise.all(
+				providers.map(async (provider) => {
+					try {
+						const zone = findZoneForHost(
+							await getProviderZones(provider),
+							input.host,
+						);
+						return zone
+							? {
+									dnsProviderId: provider.dnsProviderId,
+									name: provider.name,
+									providerType: provider.providerType,
+									zoneName: normalizeDnsName(zone.name),
+									error: null,
+								}
+							: null;
+					} catch (error) {
+						return {
+							dnsProviderId: provider.dnsProviderId,
+							name: provider.name,
+							providerType: provider.providerType,
+							zoneName: null,
+							error:
+								error instanceof Error ? error.message : "Error listing zones",
+						};
+					}
+				}),
+			);
+			return results
+				.filter((result) => result !== null)
+				.sort(
+					(a, b) => (b.zoneName?.length ?? -1) - (a.zoneName?.length ?? -1),
+				);
+		}),
+
+	planDns: protectedProcedure
+		.input(
+			z.object({
+				host: z.string().min(1),
+				dnsProviderId: z.string().min(1),
+				serviceId: z.string().min(1).optional(),
+				serviceType: z.enum(["application", "compose"]).optional(),
+				domainId: z.string().optional(),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			await assertDnsTargetAccess(ctx, input.serviceId);
+			if (!(await hasPermission(ctx, { dnsProvider: ["read"] }))) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "Permission denied",
+				});
+			}
+			const provider = await findDnsProviderInOrganization(
+				input.dnsProviderId,
+				ctx.session.activeOrganizationId,
+			);
+			if (!input.serviceId) {
+				const settings = await getWebServerSettings();
+				return await previewDomainDns({
+					provider,
+					host: input.host,
+					serverId: null,
+					state:
+						settings?.dnsProviderId === provider.dnsProviderId
+							? settings.dns
+							: null,
+				});
+			}
+			const service =
+				input.serviceType === "application"
+					? await findApplicationById(input.serviceId)
+					: await findComposeById(input.serviceId);
+			const domain = input.domainId
+				? await findDomainById(input.domainId)
+				: null;
+			const ownsDomain =
+				domain &&
+				(domain.applicationId === input.serviceId ||
+					domain.composeId === input.serviceId) &&
+				domain.dnsProviderId === provider.dnsProviderId;
+			return await previewDomainDns({
+				provider,
+				host: input.host,
+				serverId: service.serverId ?? null,
+				state: ownsDomain ? domain.dns : null,
+			});
+		}),
+
+	syncDns: protectedProcedure
+		.input(apiFindDomain)
+		.mutation(async ({ input, ctx }) => {
+			const domain = await findLinkedDomainForDns(ctx, input.domainId);
+			return await runDomainDnsSync(ctx, domain);
+		}),
+
+	replaceDns: protectedProcedure
+		.use(requireSensitiveVerification)
+		.input(apiFindDomain)
+		.mutation(async ({ input, ctx }) => {
+			const domain = await findLinkedDomainForDns(ctx, input.domainId);
+			return await runDomainDnsSync(ctx, domain, { replace: true });
 		}),
 
 	validateDomain: withPermission("domain", "read")

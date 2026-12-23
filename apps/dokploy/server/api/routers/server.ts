@@ -10,6 +10,7 @@ import {
 	findAgentSettings,
 	findCloudServerByServerId,
 	findCloudServerIds,
+	findManagedDomainsForServer,
 	findPlanServersByUserId,
 	findServerById,
 	findUserById,
@@ -27,6 +28,7 @@ import {
 	redactServerSshKey,
 	removeDeploymentsByServerId,
 	removeServerVectorAgent,
+	resyncDomainsDns,
 	serverAudit,
 	serverSetup,
 	serverValidate,
@@ -694,6 +696,10 @@ export const serverRouter = createTRPCRouter({
 				const currentServer = await updateServerById(input.serverId, {
 					...input,
 				});
+				if (input.ipAddress !== server.ipAddress) {
+					const linked = await findManagedDomainsForServer(input.serverId);
+					void resyncDomainsDns(linked.map((domain) => domain.domainId));
+				}
 
 				await applyDockerCleanupSchedule(
 					input.serverId,

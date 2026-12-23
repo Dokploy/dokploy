@@ -80,6 +80,8 @@ const domain: Domain = {
 	middlewares: null,
 	forwardAuthEnabled: false,
 	enabled: true,
+	dnsProviderId: null,
+	dns: null,
 };
 
 describe("compose services using YAML merge keys (#5625)", () => {

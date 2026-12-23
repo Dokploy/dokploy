@@ -25,6 +25,8 @@ describe("createDomainLabels", () => {
 		middlewares: null,
 		forwardAuthEnabled: false,
 		enabled: true,
+		dnsProviderId: null,
+		dns: null,
 	};
 
 	it("should create basic labels for web entrypoint", async () => {

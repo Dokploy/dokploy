@@ -26,6 +26,8 @@ import {
 	loadServices,
 	randomizeComposeFile,
 	randomizeIsolatedDeploymentComposeFile,
+	releaseDnsForServices,
+	releaseDomainDns,
 	removeCompose,
 	removeComposeDirectory,
 	removeDeploymentsByComposeId,
@@ -271,6 +273,8 @@ export const composeRouter = createTRPCRouter({
 					message: "You are not authorized to delete this compose",
 				});
 			}
+
+			await releaseDnsForServices({ composeIds: [input.composeId] });
 
 			const result = await db
 				.delete(composeTable)
@@ -1060,6 +1064,7 @@ export const composeRouter = createTRPCRouter({
 				}
 				for (const domain of compose.domains) {
 					if (keptDomains.includes(domain)) continue;
+					await releaseDomainDns(domain.domainId).catch(() => undefined);
 					await removeDomainById(domain.domainId);
 				}
 

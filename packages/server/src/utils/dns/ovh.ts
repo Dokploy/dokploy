@@ -287,6 +287,29 @@ export const ovhClient: DnsClient<OvhConfig> = {
 		}));
 	},
 
+	async findRecordsByName(config, zoneId, name) {
+		assertZoneAllowed(config, zoneId);
+		const zone = encodeURIComponent(zoneId);
+		const subDomain = toSubDomain(name.toLowerCase(), zoneId.toLowerCase());
+		const ids = await ovhFetch<number[]>(
+			config,
+			`/domain/zone/${zone}/record?subDomain=${encodeURIComponent(subDomain)}`,
+		);
+		const records = await mapWithConcurrency(ids, RECORD_CONCURRENCY, (id) =>
+			ovhFetch<OvhRecord>(config, `/domain/zone/${zone}/record/${id}`),
+		);
+		// subDomain is an ILIKE filter, where "_" matches any character.
+		return records
+			.filter((record) => (record.subDomain ?? "").toLowerCase() === subDomain)
+			.map((record) => ({
+				id: String(record.id),
+				type: record.fieldType,
+				name: toFqdn(record.subDomain, zoneId).toLowerCase(),
+				content: record.target,
+				ttl: record.ttl ?? 0,
+			}));
+	},
+
 	async upsertRecord(config, record) {
 		assertZoneAllowed(config, record.zoneId);
 		const zone = encodeURIComponent(record.zoneId);

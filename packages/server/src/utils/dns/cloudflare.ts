@@ -3,7 +3,12 @@ import {
 	proxiableDnsRecordTypes,
 } from "@dokploy/server/db/schema";
 import type { z } from "zod";
-import { type DnsClient, dnsFetch } from "./types";
+import {
+	type DnsClient,
+	type DnsRecord,
+	type DnsZone,
+	dnsFetch,
+} from "./types";
 
 type CloudflareConfig = z.infer<typeof cloudflareDnsConfigSchema>;
 
@@ -102,16 +107,64 @@ const cfFetch = async <T>(
 	return body.result;
 };
 
+type CloudflareRecord = {
+	id: string;
+	type: string;
+	name: string;
+	content: string;
+	ttl: number;
+	priority?: number;
+	proxied?: boolean;
+};
+
+const toDnsRecord = (record: CloudflareRecord): DnsRecord => ({
+	id: record.id,
+	type: record.type,
+	name: record.name,
+	content: inlinePriority(record),
+	ttl: record.ttl,
+	proxied: record.proxied,
+});
+
+const listRecordPages = async (
+	config: CloudflareConfig,
+	zoneId: string,
+	query = "",
+) => {
+	const records: DnsRecord[] = [];
+	let page = 1;
+	while (true) {
+		const result = await cfFetch<CloudflareRecord[]>(
+			config,
+			`/zones/${zoneId}/dns_records?per_page=50&page=${page}${query}`,
+		);
+		records.push(...result.map(toDnsRecord));
+		if (result.length < 50) {
+			break;
+		}
+		page += 1;
+	}
+	return records;
+};
+
 export const cloudflareClient: DnsClient<CloudflareConfig> = {
 	async listZones(config) {
-		const zones: { id: string; name: string }[] = [];
+		const zones: DnsZone[] = [];
 		let page = 1;
 		while (true) {
-			const result = await cfFetch<{ id: string; name: string }[]>(
-				config,
-				`/zones?per_page=50&page=${page}`,
+			const result = await cfFetch<
+				{ id: string; name: string; status?: string }[]
+			>(config, `/zones?per_page=50&page=${page}`);
+			zones.push(
+				...result.map((zone) => ({
+					id: zone.id,
+					name: zone.name,
+					// Pending or moved zones are not delegated to Cloudflare, so records there resolve nowhere.
+					...(zone.status && zone.status !== "active"
+						? { servable: false }
+						: {}),
+				})),
 			);
-			zones.push(...result.map((zone) => ({ id: zone.id, name: zone.name })));
 			if (result.length < 50) {
 				break;
 			}
@@ -121,42 +174,19 @@ export const cloudflareClient: DnsClient<CloudflareConfig> = {
 	},
 
 	async listRecords(config, zoneId) {
-		const records: {
-			id: string;
-			type: string;
-			name: string;
-			content: string;
-			ttl: number;
-		}[] = [];
-		let page = 1;
-		while (true) {
-			const result = await cfFetch<
-				{
-					id: string;
-					type: string;
-					name: string;
-					content: string;
-					ttl: number;
-					priority?: number;
-					proxied?: boolean;
-				}[]
-			>(config, `/zones/${zoneId}/dns_records?per_page=50&page=${page}`);
-			records.push(
-				...result.map((record) => ({
-					id: record.id,
-					type: record.type,
-					name: record.name,
-					content: inlinePriority(record),
-					ttl: record.ttl,
-					proxied: record.proxied,
-				})),
-			);
-			if (result.length < 50) {
-				break;
-			}
-			page += 1;
-		}
-		return records;
+		return await listRecordPages(config, zoneId);
+	},
+
+	async findRecordsByName(config, zoneId, name) {
+		const fqdn = name.replace(/\.$/, "").toLowerCase();
+		const records = await listRecordPages(
+			config,
+			zoneId,
+			`&name=${encodeURIComponent(fqdn)}`,
+		);
+		return records
+			.map((record) => ({ ...record, name: record.name.toLowerCase() }))
+			.filter((record) => record.name === fqdn);
 	},
 
 	async upsertRecord(config, record) {
