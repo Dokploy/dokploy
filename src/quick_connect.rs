@@ -425,6 +425,71 @@ pub async fn disconnect(
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    #[ignore = "requires the disposable OpenSSH and PostgreSQL fixtures"]
+    async fn local_fixture() -> anyhow::Result<()> {
+        use crate::{auth, migrate};
+        let pool = sqlx::PgPool::connect(&std::env::var("VPS_FIXTURE_DB")?).await?;
+        migrate::run(&pool).await?;
+        migrate::run(&pool).await?;
+        let app = App {
+            pool: pool.clone(), jobs: Default::default(), logins: Default::default(),
+            two_factor: Default::default(), busy: Default::default(), waiting: Default::default(),
+            builds: Default::default(), passkeys: Default::default(),
+        };
+        let _router = crate::router(app.clone());
+        let mut db = pool.acquire().await?;
+        let user = auth::insert_user(&mut db, "Fixture", "test@example.org", "disabled").await.unwrap();
+        orgs::insert(&mut db, "fixture", "Fixture", &user, true).await.unwrap();
+        let secret = random(32);
+        sqlx::query("insert into two_factor (id,secret,backup_codes,user_id,verified) values ('fixture',$1,$2,$3,true)")
+            .bind(crypto::seal(&secret)).bind(crypto::seal("[]")).bind(&user).execute(&pool).await?;
+        sqlx::query(r#"update "user" set two_factor_enabled=true where id=$1"#)
+            .bind(&user).execute(&pool).await?;
+        let mut h = HeaderMap::new();
+        h.insert(header::HOST, "panel.example.org".parse()?);
+        h.insert(header::ORIGIN, "https://panel.example.org".parse()?);
+        h.insert("x-forwarded-proto", "https".parse()?);
+        auth::start_session(&app, &h, &user, "/").await.unwrap();
+        let token = sqlx::query_scalar("select token from session where user_id=$1")
+            .bind(&user).fetch_one(&pool).await?;
+        let actor = Actor {
+            user: auth::User { id: user, token, org_id: "fixture".into(), role: "owner".into(),
+                local: true, ..Default::default() }, limits: None,
+        };
+        let input = Connect {
+            name: "Fixture".into(), host: "127.0.0.1".into(), port: 20222, username: "root".into(),
+            fingerprint: std::env::var("VPS_FIXTURE_PIN")?, mode: "existing".into(),
+            kind: "deploy".into(), password: String::new(), code: String::new(),
+        };
+        let mut remote = Remote {
+            server_id: "fixture".into(), user: input.username.clone(), port: input.port,
+            host: input.host.clone(), private_key: String::new(), pool: pool.clone(),
+            pinned_key: Some(format!("SHA256:{}", STANDARD_NO_PAD.encode([1; 32]))),
+        };
+        let password = std::env::var("VPS_FIXTURE_PASSWORD")?;
+        assert!(remote.bootstrap(password.clone()).await.is_err());
+        remote.pinned_key = Some(input.fingerprint.clone());
+        let session = remote.bootstrap(password).await.unwrap();
+        assert!(run(&session, servers::FACTS).await.unwrap().contains("Hostname="));
+        assert_eq!(provision(&app, &actor, input, remote, session).await.unwrap(), "/servers/fixture");
+        let stored: String = sqlx::query_scalar(r#"select "privateKey" from "ssh-key""#)
+            .fetch_one(&pool).await?;
+        assert!(stored.starts_with("enc:v1:"));
+        let count: i64 = sqlx::query_scalar("select count(*) from opendeploy.shared_ssh_keys")
+            .fetch_one(&pool).await?;
+        assert_eq!(count, 0);
+        assert!(manual_only(&app, &actor, "fixture").await.is_err());
+        let (_, target) = servers::open(&app, &actor, "fixture").await.unwrap();
+        assert_eq!(target.user("id -u").await.unwrap().ok().unwrap().trim(), "0");
+        let code = two_factor::code_at(&secret, chrono::Utc::now().timestamp() / 30);
+        disconnect(State(app.clone()), actor.clone(), Path("fixture".into()),
+            ConnectInfo("127.0.0.1:8080".parse()?), h, Form(Confirm {code})).await.unwrap();
+        assert!(servers::open(&app, &actor, "fixture").await.is_err());
+        assert!(target.user("true").await.is_err());
+        Ok(())
+    }
+
     #[test]
     fn rejects_internal_and_special_addresses() {
         for host in ["::", "::1", "fe80::2", "fc00::1", "::ffff:127.0.0.1", "2001:db8::1",

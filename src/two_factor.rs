@@ -88,7 +88,7 @@ impl Pending {
     }
 }
 
-fn code_at(secret: &str, step: i64) -> String {
+pub(crate) fn code_at(secret: &str, step: i64) -> String {
     let mut mac =
         <Hmac<Sha1> as Mac>::new_from_slice(secret.as_bytes()).expect("any key length works");
     mac.update(&step.to_be_bytes());
