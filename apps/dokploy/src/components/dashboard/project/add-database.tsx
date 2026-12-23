@@ -32,6 +32,7 @@ import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -261,6 +262,7 @@ export const AddDatabase = ({
 		},
 		resolver: zodResolver(mySchema),
 	});
+	const appNameEdited = form.formState.dirtyFields.appName;
 	const sqldNode = form.watch("sqldNode");
 	const type = form.watch("type");
 	const activeMutation = {
@@ -426,7 +428,7 @@ export const AddDatabase = ({
 							)}
 						/>
 
-						<div className="grid gap-4 sm:grid-cols-2">
+						<div className="grid gap-4">
 							<FormField
 								control={form.control}
 								name="name"
@@ -439,8 +441,12 @@ export const AddDatabase = ({
 												{...field}
 												onChange={(e) => {
 													const val = e.target.value || "";
-													const serviceName = slugify(val.trim());
-													form.setValue("appName", `${slug}-${serviceName}`);
+													if (!appNameEdited) {
+														form.setValue(
+															"appName",
+															`${slug}-${slugify(val.trim())}`,
+														);
+													}
 													field.onChange(val);
 												}}
 											/>
@@ -462,6 +468,9 @@ export const AddDatabase = ({
 												{...field}
 											/>
 										</FormControl>
+										<FormDescription>
+											Docker service name. A random suffix is added.
+										</FormDescription>
 										<FormMessage />
 									</FormItem>
 								)}
@@ -471,7 +480,7 @@ export const AddDatabase = ({
 									control={form.control}
 									name="serverId"
 									render={({ field }) => (
-										<FormItem className="sm:col-span-2">
+										<FormItem>
 											<FormLabel>Server</FormLabel>
 											<Select
 												onValueChange={field.onChange}
@@ -511,7 +520,7 @@ export const AddDatabase = ({
 									control={form.control}
 									name="sqldNode"
 									render={({ field }) => (
-										<FormItem className="sm:col-span-2">
+										<FormItem>
 											<FormLabel>Node</FormLabel>
 											<Select
 												onValueChange={field.onChange}
@@ -535,7 +544,7 @@ export const AddDatabase = ({
 									control={form.control}
 									name="sqldPrimaryUrl"
 									render={({ field }) => (
-										<FormItem className="sm:col-span-2">
+										<FormItem>
 											<FormLabel>Primary URL</FormLabel>
 											<FormControl>
 												<Input

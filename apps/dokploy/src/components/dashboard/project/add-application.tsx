@@ -20,6 +20,7 @@ import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -98,6 +99,7 @@ export const AddApplication = ({
 		},
 		resolver: zodResolver(AddTemplateSchema),
 	});
+	const appNameEdited = form.formState.dirtyFields.appName;
 
 	const onSubmit = async (data: AddTemplate) => {
 		await mutateAsync({
@@ -153,50 +155,53 @@ export const AddApplication = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="grid gap-4 sm:grid-cols-2">
-							<FormField
-								control={form.control}
-								name="name"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input
-												autoFocus
-												placeholder="Frontend"
-												{...field}
-												onChange={(e) => {
-													const val = e.target.value || "";
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Name</FormLabel>
+									<FormControl>
+										<Input
+											autoFocus
+											placeholder="Frontend"
+											{...field}
+											onChange={(e) => {
+												const val = e.target.value || "";
+												if (!appNameEdited) {
 													form.setValue(
 														"appName",
 														`${slug}-${slugify(val.trim())}`,
 													);
-													field.onChange(val);
-												}}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="appName"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Service name</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="my-app"
-												className="font-mono"
-												{...field}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
+												}
+												field.onChange(val);
+											}}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="appName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Service name</FormLabel>
+									<FormControl>
+										<Input
+											placeholder="my-app"
+											className="font-mono"
+											{...field}
+										/>
+									</FormControl>
+									<FormDescription>
+										Docker service name. A random suffix is added.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 						{shouldShowServerDropdown && (
 							<FormField
 								control={form.control}
