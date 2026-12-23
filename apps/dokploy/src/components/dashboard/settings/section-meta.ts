@@ -196,8 +196,7 @@ export const SETTINGS_SECTION_META: {
 		icon: Boxes,
 		description:
 			"How deployments run: how many builds each server can run at the same time.",
-		isEnabled: ({ permissions, isCloud }) =>
-			!!permissions?.server.read && !isCloud,
+		isEnabled: ({ permissions }) => !!permissions?.server.read,
 	},
 	{
 		key: "billing",

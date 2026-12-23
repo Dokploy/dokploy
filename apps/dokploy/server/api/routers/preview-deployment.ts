@@ -90,9 +90,7 @@ export const previewDeploymentRouter = createTRPCRouter({
 			};
 
 			if (IS_CLOUD && application.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				await audit(ctx, {
 					action: "redeploy",
 					resourceType: "previewDeployment",

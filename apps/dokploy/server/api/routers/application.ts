@@ -250,9 +250,7 @@ export const applicationRouter = createTRPCRouter({
 			};
 
 			if (IS_CLOUD && input.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 			} else {
 				await myQueue.add(
 					"deployments",
@@ -491,9 +489,7 @@ export const applicationRouter = createTRPCRouter({
 			};
 
 			if (IS_CLOUD && application.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				await audit(ctx, {
 					action: "rebuild",
 					resourceType: "application",
@@ -959,9 +955,7 @@ export const applicationRouter = createTRPCRouter({
 				serverId: application.serverId ?? undefined,
 			};
 			if (IS_CLOUD && application.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				await audit(ctx, {
 					action: "deploy",
 					resourceType: "application",
@@ -1155,9 +1149,7 @@ export const applicationRouter = createTRPCRouter({
 				serverId: app.serverId ?? undefined,
 			};
 			if (IS_CLOUD && app.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				return true;
 			}
 

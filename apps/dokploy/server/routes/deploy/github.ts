@@ -160,9 +160,7 @@ export default async function handler(
 				};
 
 				if (IS_CLOUD && app.serverId) {
-					deploy(jobData).catch((error) => {
-						console.error("Background deployment failed:", error);
-					});
+					await deploy(jobData);
 					continue;
 				}
 				await myQueue.add(
@@ -199,9 +197,7 @@ export default async function handler(
 				};
 
 				if (IS_CLOUD && composeApp.serverId) {
-					deploy(jobData).catch((error) => {
-						console.error("Background deployment failed:", error);
-					});
+					await deploy(jobData);
 					continue;
 				}
 
@@ -280,9 +276,7 @@ export default async function handler(
 				}
 
 				if (IS_CLOUD && app.serverId) {
-					deploy(jobData).catch((error) => {
-						console.error("Background deployment failed:", error);
-					});
+					await deploy(jobData);
 					continue;
 				}
 				await myQueue.add(
@@ -327,9 +321,7 @@ export default async function handler(
 					continue;
 				}
 				if (IS_CLOUD && composeApp.serverId) {
-					deploy(jobData).catch((error) => {
-						console.error("Background deployment failed:", error);
-					});
+					await deploy(jobData);
 					continue;
 				}
 
@@ -541,9 +533,7 @@ export default async function handler(
 					};
 
 					if (IS_CLOUD && app.serverId) {
-						deploy(jobData).catch((error) => {
-							console.error("Background deployment failed:", error);
-						});
+						await deploy(jobData);
 						return;
 					}
 					await myQueue.add(

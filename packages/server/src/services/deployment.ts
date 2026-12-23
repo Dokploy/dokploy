@@ -26,7 +26,7 @@ import {
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -993,6 +993,37 @@ export const updateDeploymentStatus = async (
 	}
 
 	return application;
+};
+
+export const failStuckDeployments = async (
+	service:
+		| { applicationId: string }
+		| { composeId: string }
+		| { previewDeploymentId: string },
+	startedBefore: Date,
+	errorMessage: string,
+) => {
+	const serviceFilter =
+		"composeId" in service
+			? eq(deployments.composeId, service.composeId)
+			: "previewDeploymentId" in service
+				? eq(deployments.previewDeploymentId, service.previewDeploymentId)
+				: eq(deployments.applicationId, service.applicationId);
+
+	await db
+		.update(deployments)
+		.set({
+			status: "error",
+			errorMessage,
+			finishedAt: new Date().toISOString(),
+		})
+		.where(
+			and(
+				serviceFilter,
+				eq(deployments.status, "running"),
+				lt(deployments.createdAt, startedBefore.toISOString()),
+			),
+		);
 };
 
 export const writeDeploymentErrorLog = async (

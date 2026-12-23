@@ -7,12 +7,6 @@ npm run dev
 open http://localhost:3000
 ```
 
-## Inngest
+## Queue
 
-This service uses Inngest to queue deployments. Run the local dev server in a separate terminal:
-
-```
-npm run dev:inngest
-```
-
-It syncs with the app at `http://localhost:4000/api/inngest` and serves its dashboard at `http://localhost:8288`.
+Deployments are queued with [pg-boss](https://pgboss.io) in the Dokploy database (schema `pgboss`). Each service deploys one at a time, and each server runs up to its `buildsConcurrency` builds at once.

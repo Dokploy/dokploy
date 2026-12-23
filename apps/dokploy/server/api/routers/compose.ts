@@ -457,9 +457,7 @@ export const composeRouter = createTRPCRouter({
 			};
 
 			if (IS_CLOUD && compose.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				await audit(ctx, {
 					action: "deploy",
 					resourceType: "compose",
@@ -506,9 +504,7 @@ export const composeRouter = createTRPCRouter({
 				freshVolumes: input.freshVolumes,
 			};
 			if (IS_CLOUD && compose.serverId) {
-				deploy(jobData).catch((error) => {
-					console.error("Background deployment failed:", error);
-				});
+				await deploy(jobData);
 				await audit(ctx, {
 					action: "deploy",
 					resourceType: "compose",
