@@ -62,7 +62,7 @@ pub async fn list(State(app): State<App>, actor: Actor, headers: HeaderMap) -> A
     let mailers = notify::mailers(&app, &actor.org_id).await?;
     Ok(ui::page(
         &actor,
-        "Members",
+        "Users",
         html! {
             p.muted { "Admins can do everything in this organization. Members see only what you give them." }
             (ui::table(&["Name", "Email", "Role", "Two-factor", ""], html! {

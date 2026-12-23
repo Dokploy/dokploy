@@ -180,14 +180,13 @@ pub async fn show(
         &actor,
         s.name(),
         html! {
-            p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) " " (icons::link(&base, s.text("icon"))) }
-            (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
+            p.muted { a href=(format!("/projects/{}", s.project.id)) { (s.project.name) } " / " (s.environment.name) " " (ui::badge(status)) " " (icons::link(&base, s.text("icon"))) }
+            div.actions {
+            (ui::main_action(&format!("{base}/deploy"), "Deploy", None))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/restart"), "Restart", Some("Restart this application?"), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this application?"), &[]))
-            a href=(format!("{base}/logs")) { "Logs" } " "
-            a href=(format!("{base}/domains")) { "Domains" } " "
-            a href=(format!("{base}/monitoring")) { "Monitoring" }
+            }
 
             h2 { "Deployments" }
             @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {
@@ -1220,7 +1219,6 @@ pub async fn logs(
         &actor,
         &format!("{} logs", s.name()),
         html! {
-            p { a href=(format!("/applications/{id}")) { "Back to the application" } }
             (explain)
             (choice.show(&text, &[]))
         },

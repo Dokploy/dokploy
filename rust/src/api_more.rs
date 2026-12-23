@@ -664,7 +664,7 @@ pub const OPERATIONS: &[Operation] = &[
         "organization.inviteMember",
         "/members",
         "email! role!",
-        "Invite a person. The Members page has the link to send",
+        "Invite a person. The Users page has the link to send",
     ),
     post(
         "organization.removeInvitation",

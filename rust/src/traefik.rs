@@ -380,7 +380,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         html! {
             p { "Traefik receives web traffic on ports 80 and 443 and sends it to your applications." }
             @if missing { p { "Traefik is not installed on this server yet." } } @else {
-                p { (s.image) " " (ui::badge(&s.state)) }
+                p { (s.image) " " (ui::state(&s.state)) }
                 (ui::action(&format!("{base}/restart"), "Restart", Some("Restart Traefik? Websites on this server are briefly offline."), &[]))
                 a href=(format!("{base}/logs")) { "Logs" }
             }

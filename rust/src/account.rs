@@ -21,7 +21,7 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let password = html! { label { "Current password" input name="password" type="password" required autocomplete="current-password"; } };
     Ok(ui::page(
         &actor,
-        "Your account",
+        "Profile",
         html! {
             form method="post" action="/account" {
                 label { "Name" input name="name" value=(name) required maxlength="100" autocomplete="name"; }

@@ -498,7 +498,6 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         &actor,
         &format!("{}: previews", s.name()),
         html! {
-            p { a href=(format!("/applications/{id}")) { "Back to the application" } }
             p { "Every pull request to the branch " code { (s.text("branch")) } " gets its own copy of this application and its own address. It is updated with every push and deleted when the pull request is closed." }
             @if s.text("sourceType") != "github" {
                 p.error { "Previews need a repository at GitHub as the source." }

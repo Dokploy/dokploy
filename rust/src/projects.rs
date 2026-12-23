@@ -25,16 +25,19 @@ pub async fn list(
     Query(filter): Query<Filter>,
 ) -> AppResult<Html> {
     let tags = tags::all(&app, &actor.org_id).await?;
-    let rows = sqlx::query(
-        r#"select p."projectId", p.name, coalesce(p.description, ''),
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        r#"with svc as ({SERVICES}) select p."projectId", p.name, coalesce(p.description, ''),
              (select string_agg(e.name, ', ' order by e."createdAt") from environment e where e."projectId" = p."projectId"),
-             array(select t."tagId" from project_tag t where t."projectId" = p."projectId")
+             array(select t."tagId" from project_tag t where t."projectId" = p."projectId"),
+             (select count(*) from svc join environment e on e."environmentId" = svc."environmentId"
+              where e."projectId" = p."projectId" and ($4::text[] is null or svc.id = any($4)))
            from project p where p."organizationId" = $1 and ($2::text[] is null or p."projectId" = any($2))
-             and ($3 = '' or exists (select 1 from project_tag t where t."projectId" = p."projectId" and t."tagId" = $3)) order by p."createdAt" desc"#,
-    )
+             and ($3 = '' or exists (select 1 from project_tag t where t."projectId" = p."projectId" and t."tagId" = $3)) order by p."createdAt" desc"#
+    )))
     .bind(&actor.org_id)
     .bind(actor.projects())
     .bind(&filter.tag)
+    .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
     Ok(ui::page(
@@ -48,19 +51,22 @@ pub async fn list(
                 }
             }
             @if rows.is_empty() { p.muted { "No projects yet." } } @else {
-                (ui::table(&["Name", "Tags", "Description", "Environments", ""], html! {
+                div.grid {
                     @for r in &rows {
-                        @let name: String = r.get(1);
-                        tr {
-                            td { a href=(format!("/projects/{}", r.get::<String, _>(0))) { (name) } }
-                            td { @let own: Vec<String> = r.get(4); @for t in tags.iter().filter(|t| own.contains(&t.id)) { (t.label()) } }
-                            td { (r.get::<String, _>(2)) }
-                            td { (r.get::<Option<String>, _>(3).unwrap_or_default()) }
-                            td { @if actor.may("delete_projects") { (ui::action(&format!("/projects/{}/delete", r.get::<String, _>(0)), "Delete",
-                                Some(&format!("Delete the project {name}?")), &[])) } }
+                        @let (id, name): (String, String) = (r.get(0), r.get(1));
+                        @let services: i64 = r.get(5);
+                        div.tile {
+                            div.tile-head { a href=(format!("/projects/{id}")) { (name) } (ui::icon("folder")) }
+                            p.muted { (r.get::<String, _>(2)) }
+                            @let own: Vec<String> = r.get(4);
+                            @if !own.is_empty() { p { @for t in tags.iter().filter(|t| own.contains(&t.id)) { (t.label()) } } }
+                            div.tile-foot {
+                                span.muted { (services) @if services == 1 { " service in " } @else { " services in " } (r.get::<Option<String>, _>(3).unwrap_or_default()) }
+                                @if actor.may("delete_projects") { (ui::action(&format!("/projects/{id}/delete"), "Delete", Some(&format!("Delete the project {name}?")), &[])) }
+                            }
                         }
                     }
-                }))
+                }
             }
             @if actor.is_admin() { p { a href="/tags" { "Manage tags" } } }
             @if actor.may("create_projects") {
@@ -211,6 +217,13 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 @let (eid, name): (String, String) = (e.get(0), e.get(1));
                 h2 { (name) }
                 @let rows = of_environment(&eid);
+                @if actor.may("create_services") {
+                    div.actions {
+                        @for (url, label) in [("applications", "New application"), ("compose", "New Compose service"), ("databases", "New database")] {
+                            a.button.quiet href=(format!("/{url}?environment={eid}#new")) { (ui::icon("plus")) (label) }
+                        }
+                    }
+                }
                 @if !rows.is_empty() { (bulk::list(&actor, &id, &rows)) } @else {
                     p.muted { "Nothing here yet." }
                     @if !e.get::<bool, _>(3) && actor.may("delete_environments") {

@@ -32,6 +32,7 @@ mod files;
 mod firewall;
 mod git;
 mod health;
+mod home;
 mod icons;
 mod jobs;
 mod keys;
@@ -86,7 +87,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::header;
 use axum::middleware;
 use axum::response::Redirect;
-use axum::routing::{get, post};
+use axum::routing::{MethodRouter, get, post};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
@@ -155,17 +156,24 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn home(user: auth::User) -> Redirect {
+fn asset(kind: &'static str, content: &'static [u8]) -> MethodRouter<App> {
+    let head = [
+        (header::CONTENT_TYPE, kind),
+        (header::CACHE_CONTROL, "public, max-age=3600"),
+    ];
+    get(move || async move { (head, content) })
+}
+
+async fn start(user: auth::User) -> Redirect {
     Redirect::to(match user.role.as_str() {
-        "owner" | "admin" => "/servers",
-        "member" => "/projects",
+        "owner" | "admin" | "member" => "/home",
         _ => "/account",
     })
 }
 
 fn router(app: App) -> Router {
     Router::new()
-        .route("/", get(home))
+        .route("/", get(start))
         .route("/health", get(|| async { "ok" }))
         .route(
             "/style.css",
@@ -185,6 +193,39 @@ fn router(app: App) -> Router {
                 )
             }),
         )
+        .route(
+            "/theme.js",
+            asset("text/javascript", include_bytes!("../assets/theme.js")),
+        )
+        .route(
+            "/sprite.svg",
+            asset(
+                "image/svg+xml",
+                include_bytes!("../assets/icons/sprite.svg"),
+            ),
+        )
+        .route(
+            "/dokploy.svg",
+            asset(
+                "image/svg+xml",
+                include_bytes!("../assets/icons/dokploy.svg"),
+            ),
+        )
+        .route(
+            "/inter-latin.woff2",
+            asset(
+                "font/woff2",
+                include_bytes!("../assets/fonts/inter-latin.woff2"),
+            ),
+        )
+        .route(
+            "/inter-latin-ext.woff2",
+            asset(
+                "font/woff2",
+                include_bytes!("../assets/fonts/inter-latin-ext.woff2"),
+            ),
+        )
+        .route("/home", get(home::show))
         .route("/setup", get(auth::setup_form).post(auth::setup))
         .route("/login", get(auth::login_form).post(auth::login))
         .route("/login/passkey/start", post(passkeys::ask_login))

@@ -166,7 +166,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let servers = servers::options(&app, &actor).await?;
     Ok(ui::page(
         &actor,
-        "Backup storage",
+        "S3 Destinations",
         html! {
             p { a href="/backups" { "Back to backups" } }
             p.muted { "Backups go to an S3 bucket, for example at AWS, Cloudflare R2, Wasabi or your own MinIO." }
@@ -311,7 +311,7 @@ rclone deletefile $flags {probe}",
     target.root_secret(&script).await?.ok()?;
     Ok(ui::page(
         &actor,
-        "Backup storage",
+        "S3 Destinations",
         html! {
             p role="status" { "The connection from " (view.name) " works: a test file was written, read and deleted." }
             p { a href="/storage" { "Back to storage" } }

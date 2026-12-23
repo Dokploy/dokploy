@@ -222,13 +222,13 @@ pub async fn show(
         &actor,
         s.name(),
         html! {
-            p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) " " (icons::link(&base, s.text("icon"))) }
-            (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
+            p.muted { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " a href=(format!("/projects/{}", s.project.id)) { (s.project.name) } " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) " " (icons::link(&base, s.text("icon"))) }
+            div.actions {
+            (ui::main_action(&format!("{base}/deploy"), "Deploy", None))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/restart"), "Restart", Some("Restart all containers of this service?"), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop all containers of this service?"), &[]))
-            a href=(format!("{base}/logs")) { "Containers and logs" } " "
-            a href=(format!("{base}/monitoring")) { "Monitoring" }
+            }
 
             h2 { "Deployments" }
             @if deployments.is_empty() { p.muted { "Not deployed yet." } } @else {
@@ -747,7 +747,6 @@ pub async fn show_result(
         &actor,
         &format!("File of {}", s.name()),
         html! {
-            p { a href=(format!("/compose/{id}")) { "Back to the service" } }
             p { "Variables are filled in by Docker, so they still show their names here." }
             h2 { "Compose file" }
             pre.log { (file) }
@@ -1572,14 +1571,13 @@ pub async fn logs(
         &actor,
         &format!("{} containers", s.name()),
         html! {
-            p { a href=(format!("/compose/{id}")) { "Back to the service" } }
             @if rows.is_empty() { p.muted { "No containers. Deploy the service first." } } @else {
                 (ui::table(&["Container", "Image", "State", ""], html! {
                     @for c in &rows {
                         tr {
                             td { (c[1]) }
                             td { (c[2]) }
-                            td { (ui::badge(&c[3])) " " (c[4]) }
+                            td { (ui::state(&c[3])) " " (c[4]) }
                             td { a href=(format!("/servers/{}/docker/logs?id={}", s.server_id(), c[0])) { "Logs" } " "
                                 a href=(format!("/servers/{}/docker/details?id={}", s.server_id(), c[0])) { "Details" } }
                         }

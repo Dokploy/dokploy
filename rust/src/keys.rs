@@ -24,7 +24,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .await?;
     Ok(ui::page(
         &actor,
-        "SSH keys",
+        "SSH Keys",
         html! {
             p.muted { "Add the public key to ~/.ssh/authorized_keys on each server you want to manage." }
             @if !rows.is_empty() {

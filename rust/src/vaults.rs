@@ -926,7 +926,7 @@ pub async fn list(
     let places = places(&app, &actor.org_id).await?;
     Ok(ui::page(
         &actor,
-        "Vaults",
+        "Secrets",
         html! {
             p { "Variables can take their value from a vault at every deployment, so that the secret itself is not saved in Dokploy. Write " code { "PASSWORD=${{vault.NAME.SECRET}}" } "." }
             @for v in &vaults {

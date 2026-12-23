@@ -135,7 +135,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let servers = servers::all(&app, &actor).await?;
     Ok(ui::page(
         &actor,
-        "Registries",
+        "Registry",
         html! {
             p.muted { "A registry keeps the images Dokploy builds. An application needs one when it is built on another server than it runs on, or when it runs on several nodes of a Swarm." }
             @for (id, r) in &registries {

@@ -246,7 +246,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "organizations" => reads && matches!(rest, "" | "{id}/icon/image"),
         _ if l.unknown_role => false,
         "jobs" => reads || rest == "{id}/stop",
-        "overview" | "search" => reads,
+        "home" | "overview" | "search" => reads,
         "projects" => match rest {
             "" => reads || l.create_projects,
             "{id}"

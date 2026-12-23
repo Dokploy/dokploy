@@ -34,17 +34,22 @@ pub struct Row {
 pub fn list(actor: &Actor, project: &str, rows: &[Row]) -> Html {
     html! {
         form.services method="post" action=(format!("/projects/{project}/services")) data-confirm="Do this with all chosen services?" {
-            (ui::table(&["", "Name", "Kind", "State"], html! {
+            div.grid {
                 @for s in rows {
-                    tr {
-                        td { input type="checkbox" name="service" value=(format!("{}:{}", s.kind, s.id)) aria-label=(format!("Choose {}", s.name)); }
-                        @let url = service_url(&s.kind, s.id.clone());
-                        td { @if s.icon { (icons::image(&url)) " " } a href=(url) { (s.name) } }
-                        td { (s.kind) }
-                        td { (ui::badge(&s.status)) }
+                    @let url = service_url(&s.kind, s.id.clone());
+                    div.tile {
+                        div.tile-head {
+                            a href=(url) { (s.name) }
+                            @if s.icon { (icons::image(&url)) } @else { (icons::of_kind(&s.kind)) }
+                        }
+                        div.tile-foot {
+                            input type="checkbox" name="service" value=(format!("{}:{}", s.kind, s.id)) aria-label=(format!("Choose {}", s.name));
+                            span.muted { (s.kind) }
+                            (ui::badge(&s.status))
+                        }
                     }
                 }
-            }))
+            }
             details {
                 summary { "Change several at once" }
                 label { "With the chosen services" select name="action" {

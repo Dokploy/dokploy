@@ -107,6 +107,25 @@ pub fn image(base: &str) -> Html {
     html! { img.icon src=(format!("{base}/icon/image")) alt="" loading="lazy"; }
 }
 
+/// The picture of a kind of service: the mark of the database, or a plain symbol.
+pub fn of_kind(kind: &str) -> Html {
+    let slug = match kind {
+        "postgres" => "postgresql",
+        "mongo" => "mongodb",
+        other => other,
+    };
+    match PICTURES.iter().find(|p| p.slug == slug) {
+        Some(p) => {
+            html! { svg.mark viewBox="0 0 24 24" aria-hidden="true" { path fill=(format!("#{}", p.color)) d=(p.path) {} } }
+        }
+        None => match kind {
+            "application" => crate::ui::icon("globe"),
+            "compose" => crate::ui::icon("circuit-board"),
+            _ => crate::ui::icon("database"),
+        },
+    }
+}
+
 /// For the page of a service.
 pub fn link(base: &str, stored: &str) -> Html {
     html! {

@@ -381,33 +381,36 @@ pub async fn stop(
     Ok(Redirect::to(&format!("/jobs/{id}")))
 }
 
-pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+pub async fn recent(app: &App, actor: &Actor, count: i64) -> AppResult<Html> {
     let rows = sqlx::query(AssertSqlSafe(format!(
         "select id, title, status, user_email, to_char(created_at at time zone 'utc', 'YYYY-MM-DD HH24:MI')
-         from dokploy_rs.job j where organization_id = $1 and {VISIBLE} order by created_at desc limit 200"
+         from dokploy_rs.job j where organization_id = $1 and {VISIBLE} order by created_at desc limit $4"
     )))
     .bind(&actor.org_id)
     .bind(actor.services())
     .bind(&actor.email)
+    .bind(count)
     .fetch_all(&app.pool)
     .await?;
-    Ok(ui::page(
-        &actor,
-        "Activity",
+    if rows.is_empty() {
+        return Ok(html! { p.muted { "Nothing has run yet." } });
+    }
+    Ok(ui::table(
+        &["Action", "Status", "By", "Started (UTC)"],
         html! {
-            @if rows.is_empty() { p.muted { "Nothing has run yet." } }
-            @else {
-                (ui::table(&["Action", "Status", "By", "Started (UTC)"], html! {
-                    @for r in &rows {
-                        tr {
-                            td { a href=(format!("/jobs/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
-                            td { (ui::badge(r.get(2))) }
-                            td { (r.get::<String, _>(3)) }
-                            td { (r.get::<String, _>(4)) }
-                        }
-                    }
-                }))
+            @for r in &rows {
+                tr {
+                    td { a href=(format!("/jobs/{}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
+                    td { (ui::badge(r.get(2))) }
+                    td { (r.get::<String, _>(3)) }
+                    td { (r.get::<String, _>(4)) }
+                }
             }
         },
     ))
+}
+
+pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+    let rows = recent(&app, &actor, 200).await?;
+    Ok(ui::page(&actor, "Activity", rows))
 }

@@ -1132,7 +1132,7 @@ pub async fn list(
     }
     Ok(ui::page(
         &actor,
-        "Telemetry",
+        "Logs & Metrics",
         html! {
             p { "Your servers can send the logs of their containers and their load to a monitoring service. Add the service here, then choose what each server sends." }
             @if !providers.is_empty() && !rows.is_empty() {
@@ -1371,7 +1371,7 @@ pub async fn server(
         &format!("Telemetry of {}", view.name),
         html! {
             p { a href="/telemetry" { "All servers and services" } }
-            @if let Some(state) = state { p { "Agent: " (ui::badge(state)) } }
+            @if let Some(state) = state { p { "Agent: " (ui::state(state)) } }
             form method="post" action=(format!("/telemetry/servers/{id}")) {
                 fieldset {
                     legend { "Send to" }

@@ -789,7 +789,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let accounts = accounts(&app, &actor).await?;
     Ok(ui::page(
         &actor,
-        "Git accounts",
+        "Git",
         html! {
             p { "Connect an account to choose its repositories, private ones too, as the source of applications and Compose services." }
             @if accounts.is_empty() { p.muted { "No accounts yet." } } @else {

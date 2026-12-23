@@ -218,7 +218,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     };
     Ok(ui::page(
         &actor,
-        "Servers",
+        "Remote Servers",
         html! {
             @if rows.is_empty() && !actor.local {
                 p.muted { "This organization has no servers yet." }
@@ -468,7 +468,7 @@ pub async fn delete(
     }
     if telemetry::in_use(&app, &actor, &id).await? {
         return bad(
-            "This server still sends logs or its load. Remove its choice on the Telemetry page first.",
+            "This server still sends logs or its load. Remove its choice on the Logs & Metrics page first.",
         );
     }
     sqlx::query(r#"delete from server where "serverId" = $1"#)
@@ -533,7 +533,7 @@ pub async fn overview(
                         button { "Save" }
                     }
                     @if id == "local" {
-                        h2 { "New services" }
+                        h2 { "Services on this server" }
                         form method="post" action="/services-here" {
                             (apps::check("allow", here, "New services can be created on this server, not only on the others"))
                             button { "Save" }

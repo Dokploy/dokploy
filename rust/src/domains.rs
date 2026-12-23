@@ -138,7 +138,6 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         &actor,
         &format!("{} domains", s.name()),
         html! {
-            p { a href=(base) { "Back to the application" } }
             p.muted {
                 "Point the domain's DNS record to " (ip.as_deref().unwrap_or("this server")) " and install Traefik on the server's "
                 a href=(format!("/servers/{}/web", s.server_id())) { "Web server" } " tab. Changes here take effect at once."

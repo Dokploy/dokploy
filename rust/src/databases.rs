@@ -694,14 +694,13 @@ pub async fn show(
         &actor,
         db.name(),
         html! {
-            p { (kind.label()) " (" (image(kind, &db)?) ") in " (db.project.name) " / " (db.environment.name) " " (ui::badge(status)) }
-            (ui::action(&format!("{base}/deploy"), if status == "done" { "Redeploy" } else { "Start" },
-                (status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
+            p.muted { (kind.label()) " (" (image(kind, &db)?) ") in " a href=(format!("/projects/{}", db.project.id)) { (db.project.name) } " / " (db.environment.name) " " (ui::badge(status)) }
+            div.actions {
+            (ui::main_action(&format!("{base}/deploy"), if status == "done" { "Redeploy" } else { "Start" },
+                (status == "done").then_some("Redeploy? The database is offline for a few seconds.")))
             (ui::action(&format!("{base}/restart"), "Restart", Some("Restart this database? Applications lose their connections for a moment."), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this database? Its data is kept."), &[]))
-            a href=(format!("{base}/logs")) { "Logs" } " "
-            a href=(format!("{base}/monitoring")) { "Monitoring" } " "
-            a href=(format!("{base}/swarm")) { "Swarm settings" }
+            }
             h2 { "Connection" }
             p { "From other services on the same server:" }
             details { summary { "Show connection address and password" }
@@ -736,6 +735,7 @@ pub async fn show(
                 button { "Save and redeploy" }
             }
             (resources::form(&db, &format!("{base}/resources"), Some(image(kind, &db)?)))
+            p { a href=(format!("{base}/swarm")) { "Health check, restarts, updates and other Swarm settings" } }
             (mounts::section(kind.slug(), &db, &base))
             (networks)
             (place)
@@ -1001,7 +1001,7 @@ pub async fn logs(
     Path((kind, id)): Path<(String, String)>,
     Query(choice): Query<Choice>,
 ) -> AppResult<Response> {
-    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (_, db) = load(&app, &actor, &kind, &id).await?;
     let (_, target): (_, Target) = servers::open(&app, &actor, db.server_id()).await?;
     let text = target
         .root(&choice.of_service(db.app_name()?))
@@ -1016,7 +1016,6 @@ pub async fn logs(
         &actor,
         &format!("{} logs", db.name()),
         html! {
-            p { a href=(format!("/databases/{}/{id}", kind.slug())) { "Back to the database" } }
             (explain)
             (choice.show(&text, &[]))
         },

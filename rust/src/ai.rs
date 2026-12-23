@@ -308,7 +308,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let ready = assistants.iter().any(|a| a.enabled && !a.model.is_empty());
     Ok(ui::page(
         &actor,
-        "AI assistants",
+        "AI",
         html! {
             p { "An assistant explains logs and suggests services. What you send it goes to the service that you set up here, and logs can hold private data." }
             @if ready { p { a href="/ai/suggest" { "Suggest a service" } } }

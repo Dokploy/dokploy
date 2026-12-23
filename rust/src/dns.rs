@@ -972,7 +972,7 @@ pub async fn list_providers(
     let providers = all(&app, &actor.org_id).await?;
     Ok(ui::page(
         &actor,
-        "DNS",
+        "DNS Providers",
         html! {
             p { "Edit the DNS records of your domains here, without the website of the provider." }
             @for p in &providers {

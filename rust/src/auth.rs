@@ -72,6 +72,8 @@ pub struct User {
     /// Whether the machine Dokploy itself runs on can be used. That takes the first organization
     /// or its owner, because any admin can create an organization and become its owner.
     pub local: bool,
+    /// The address of the page that was asked for.
+    pub path: String,
 }
 
 fn session_token(headers: &HeaderMap) -> Option<String> {
@@ -115,7 +117,11 @@ impl FromRequestParts<App> for User {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> AppResult<Self> {
         let session = Session::from_request_parts(parts, app).await?;
-        User::load(app, session, None).await
+        let user = User::load(app, session, None).await?;
+        Ok(User {
+            path: parts.uri.path().into(),
+            ..user
+        })
     }
 }
 
@@ -154,6 +160,7 @@ impl User {
             id: session.id,
             email: session.email,
             token: session.token,
+            path: String::new(),
         })
     }
 }

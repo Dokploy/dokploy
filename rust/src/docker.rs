@@ -62,7 +62,7 @@ docker system df",
                         tr {
                             td { (name) }
                             td { (field(c, "Image")) }
-                            td { (ui::badge(field(c, "State"))) " " (field(c, "Status")) }
+                            td { (ui::state(field(c, "State"))) " " (field(c, "Status")) }
                             td {
                                 a href=(format!("{base}/logs?id={cid}")) { "Logs" } " "
                                 a href=(format!("{base}/details?id={cid}")) { "Details" } " "
@@ -232,7 +232,7 @@ pub async fn details(
         &view,
         "Docker",
         html! {
-            h2 { (field(&c, "Name").trim_start_matches('/')) " " (ui::badge(field(&c["State"], "Status"))) }
+            h2 { (field(&c, "Name").trim_start_matches('/')) " " (ui::state(field(&c["State"], "Status"))) }
             p { (field(&c["Config"], "Image")) }
             p.muted { "Started " (field(&c["State"], "StartedAt")) ". Restarts by Docker: " (c["RestartCount"]) "." }
             h2 { "Storage" }

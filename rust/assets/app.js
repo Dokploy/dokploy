@@ -1,6 +1,140 @@
+const element = (name, props = {}, ...children) => {
+	const node = Object.assign(document.createElement(name), props);
+	node.append(...children);
+	return node;
+};
+
+const agreed = new WeakSet();
 document.addEventListener("submit", (event) => {
-	const question = event.target.dataset.confirm;
-	if (question && !window.confirm(question)) event.preventDefault();
+	const form = event.target;
+	const button = event.submitter;
+	const question = form.dataset.confirm;
+	if (question && !agreed.has(form)) {
+		event.preventDefault();
+		const cancel = element("button", {
+			className: "quiet",
+			value: "",
+			textContent: "Cancel",
+		});
+		const go = element("button", {
+			value: "yes",
+			className: button?.classList.contains("danger") ? "danger" : "",
+			textContent: button?.textContent.trim() || "Continue",
+		});
+		const dialog = element(
+			"dialog",
+			{ ariaLabel: question },
+			element(
+				"form",
+				{ method: "dialog", className: "plain" },
+				element("p", { textContent: question }),
+				element("div", { className: "actions" }, cancel, go),
+			),
+		);
+		dialog.addEventListener("close", () => {
+			dialog.remove();
+			if (dialog.returnValue !== "yes") return;
+			agreed.add(form);
+			form.requestSubmit(button);
+			agreed.delete(form);
+		});
+		document.body.append(dialog);
+		dialog.showModal();
+		return;
+	}
+	if (event.defaultPrevented || form.method !== "post") return;
+	if (button && !form.dataset.passkey && document.getElementById("menu") && !form.closest("#menu")) {
+		sessionStorage.setItem("sent", button.textContent.trim());
+	}
+	// Later, because a disabled button would not be sent with the form.
+	setTimeout(() => {
+		if (button && !form.dataset.passkey) button.disabled = true;
+	});
+});
+// A page that comes back from the history would keep its buttons switched off.
+addEventListener("pageshow", (event) => {
+	if (!event.persisted) return;
+	for (const button of document.querySelectorAll("form button:disabled")) {
+		button.disabled = false;
+	}
+});
+
+const sent = sessionStorage.getItem("sent");
+sessionStorage.removeItem("sent");
+if (
+	sent &&
+	document.getElementById("menu") &&
+	!location.pathname.startsWith("/jobs/")
+) {
+	const toast = element("div", {
+		className: "toast",
+		role: "status",
+		textContent: sent.startsWith("Save") ? "Saved" : `Done: ${sent}`,
+	});
+	document.body.append(toast);
+	setTimeout(() => toast.remove(), 4000);
+}
+
+const back = document.querySelector("[data-back]");
+if (back && history.length > 1) {
+	back.hidden = false;
+	back.addEventListener("click", () => history.back());
+}
+
+const themeSwitch = document.querySelector("[data-theme-switch]");
+if (themeSwitch) {
+	themeSwitch.hidden = false;
+	themeSwitch.addEventListener("click", () => {
+		const root = document.documentElement;
+		const dark = root.dataset.theme
+			? root.dataset.theme === "dark"
+			: matchMedia("(prefers-color-scheme: dark)").matches;
+		root.dataset.theme = dark ? "light" : "dark";
+		localStorage.setItem("theme", root.dataset.theme);
+	});
+}
+
+const create = document.querySelector(".create");
+if (create && location.hash === "#new") {
+	create.open = true;
+	const place = new URLSearchParams(location.search).get("environment");
+	const choice = create.querySelector("select[name=environment]");
+	if (place && choice?.querySelector(`option[value="${CSS.escape(place)}"]`)) {
+		choice.value = place;
+	}
+	create.querySelector("input:not([type=hidden])")?.focus();
+}
+
+const tabs = [...document.querySelectorAll("a[data-tab]")];
+if (tabs.length > 0) {
+	const key = `tab:${location.pathname}`;
+	const open = (name) => {
+		if (!tabs.some((tab) => tab.dataset.tab === name)) return;
+		for (const tab of tabs) {
+			const chosen = tab.dataset.tab === name;
+			document
+				.getElementById(`tab-${tab.dataset.tab}`)
+				.classList.toggle("on", chosen);
+			if (chosen) tab.setAttribute("aria-current", "page");
+			else tab.removeAttribute("aria-current");
+		}
+		sessionStorage.setItem(key, name);
+	};
+	for (const tab of tabs) {
+		tab.addEventListener("click", (event) => {
+			if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+			event.preventDefault();
+			history.replaceState(null, "", tab.hash);
+			open(tab.dataset.tab);
+		});
+	}
+	// Saving a form comes back without the part of the address that names the tab.
+	open(location.hash.slice(1) || sessionStorage.getItem(key));
+	addEventListener("hashchange", () => open(location.hash.slice(1)));
+}
+document.querySelector(".tabs [aria-current]")?.scrollIntoView({
+	block: "nearest",
+	inline: "center",
 });
 
 for (const select of document.querySelectorAll("[data-autosubmit]")) {
