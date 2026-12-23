@@ -38,7 +38,8 @@ export const ProjectsHome = () => {
 	);
 
 	const term = q.trim().toLowerCase();
-	const shown = rows.filter(({ project, services }) => {
+	// Search and tags first, so the counts on the status filter match what picking it will show.
+	const matching = rows.filter(({ project }) => {
 		if (
 			term &&
 			!`${project.name} ${project.description ?? ""}`
@@ -47,20 +48,23 @@ export const ProjectsHome = () => {
 		) {
 			return false;
 		}
-		if (
-			filter === "deploying" &&
-			!services.some((s) => s.status === "running")
-		) {
-			return false;
-		}
-		if (filter === "failing" && !services.some((s) => s.status === "error")) {
-			return false;
-		}
 		return (
 			tagIds.length === 0 ||
 			project.projectTags.some((pt) => tagIds.includes(pt.tag.tagId))
 		);
 	});
+	const deploying = matching.filter(({ services }) =>
+		services.some((s) => s.status === "running"),
+	);
+	const failing = matching.filter(({ services }) =>
+		services.some((s) => s.status === "error"),
+	);
+	const shown =
+		filter === "deploying"
+			? deploying
+			: filter === "failing"
+				? failing
+				: matching;
 
 	const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
 	const currentPage = Math.min(page, pageCount - 1);
@@ -103,6 +107,11 @@ export const ProjectsHome = () => {
 						navigate({ search: { q: value || undefined }, replace: true });
 					}}
 					filter={filter}
+					counts={{
+						all: matching.length,
+						deploying: deploying.length,
+						failing: failing.length,
+					}}
 					onFilterChange={(value) => {
 						setPage(0);
 						setFilter(value);

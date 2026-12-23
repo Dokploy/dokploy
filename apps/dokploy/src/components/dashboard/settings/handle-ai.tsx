@@ -1,11 +1,15 @@
 "use client";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Check, ChevronDown, Pencil, PlugZap, Plus } from "lucide-react";
+import { Bot, Check, ChevronDown, Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
+import {
+	AiProviderIcon,
+	hasAiProviderIcon,
+} from "~/components/icons/ai-provider-icons";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -231,6 +235,14 @@ export const HandleAi = ({ aiId }: Props) => {
 												key={`${provider.name}-${provider.apiUrl}`}
 												value={provider.apiUrl}
 											>
+												{hasAiProviderIcon(provider.name) ? (
+													<AiProviderIcon
+														name={provider.name}
+														className="size-4 text-muted-foreground"
+													/>
+												) : (
+													<Bot className="size-4 text-muted-foreground" />
+												)}
 												{provider.name}
 											</SelectItem>
 										))}
