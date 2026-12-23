@@ -30,6 +30,7 @@ import {
 	findUserById,
 	hasActiveCloudServers,
 	IS_CLOUD,
+	releaseDnsForServices,
 	updateProjectById,
 	updateUser,
 } from "@dokploy/server";
@@ -763,6 +764,14 @@ export const projectRouter = createTRPCRouter({
 					});
 				}
 				await checkProjectAccess(ctx, "delete", input.projectId);
+				await releaseDnsForServices({
+					applicationIds: currentProject.environments.flatMap((env) =>
+						env.applications.map((app) => app.applicationId),
+					),
+					composeIds: currentProject.environments.flatMap((env) =>
+						env.compose.map((compose) => compose.composeId),
+					),
+				});
 				const deletedProject = await deleteProject(input.projectId);
 
 				await audit(ctx, {
@@ -987,7 +996,7 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									const { domainId, dnsProviderId, dns, ...rest } = domain;
 									await createDomain({
 										...rest,
 										applicationId: newApplication.applicationId,
@@ -1077,7 +1086,7 @@ export const projectRouter = createTRPCRouter({
 
 								for (const domain of domains) {
 									if (!isDomainAllowed(restriction, domain)) continue;
-									const { domainId, ...rest } = domain;
+									const { domainId, dnsProviderId, dns, ...rest } = domain;
 									await createDomain({
 										...rest,
 										composeId: newCompose.composeId,

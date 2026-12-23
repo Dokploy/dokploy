@@ -3,6 +3,7 @@ import {
 	type AnyPgColumn,
 	boolean,
 	integer,
+	jsonb,
 	pgEnum,
 	pgTable,
 	serial,
@@ -14,6 +15,7 @@ import { z } from "zod";
 import { domain } from "../validations/domain";
 import { applications } from "./application";
 import { compose } from "./compose";
+import { dnsProvider } from "./dns-provider";
 import { previewDeployments } from "./preview-deployments";
 import { certificateType } from "./shared";
 
@@ -22,6 +24,33 @@ export const domainType = pgEnum("domainType", [
 	"application",
 	"preview",
 ]);
+
+export type DomainDnsStatus =
+	| "pending"
+	| "synced"
+	| "adopted"
+	| "covered"
+	| "conflict"
+	| "error";
+
+export interface DomainDnsRecord {
+	recordId: string | null;
+	name: string;
+	type: "A";
+	content: string;
+	managed: boolean;
+}
+
+export interface DomainDnsState {
+	zoneId: string;
+	zoneName: string;
+	record: DomainDnsRecord | null;
+	status: DomainDnsStatus;
+	error: string | null;
+	syncedAt: string | null;
+	proxied: boolean;
+	replaceable?: boolean;
+}
 
 export const domains = pgTable("domain", {
 	domainId: text("domainId")
@@ -57,6 +86,11 @@ export const domains = pgTable("domain", {
 	middlewares: text("middlewares").array().default(sql`ARRAY[]::text[]`),
 	forwardAuthEnabled: boolean("forwardAuthEnabled").notNull().default(false),
 	enabled: boolean("enabled").notNull().default(true),
+	dnsProviderId: text("dnsProviderId").references(
+		() => dnsProvider.dnsProviderId,
+		{ onDelete: "set null" },
+	),
+	dns: jsonb("dns").$type<DomainDnsState>(),
 });
 
 export const domainsRelations = relations(domains, ({ one }) => ({
@@ -78,26 +112,32 @@ const createSchema = createInsertSchema(domains, {
 	...domain.shape,
 	// Override pgEnum so Zod 4 infers only string literals, not numeric enum index
 	domainType: z.enum(["compose", "application", "preview"]).optional(),
+	dnsProviderId: z.string().min(1).nullable().optional(),
 });
 
-export const apiCreateDomain = createSchema.pick({
-	host: true,
-	path: true,
-	port: true,
-	customEntrypoint: true,
-	https: true,
-	applicationId: true,
-	certificateType: true,
-	customCertResolver: true,
-	composeId: true,
-	serviceName: true,
-	domainType: true,
-	previewDeploymentId: true,
-	internalPath: true,
-	stripPath: true,
-	middlewares: true,
-	forwardAuthEnabled: true,
-});
+export const apiCreateDomain = createSchema
+	.pick({
+		host: true,
+		path: true,
+		port: true,
+		customEntrypoint: true,
+		https: true,
+		applicationId: true,
+		certificateType: true,
+		customCertResolver: true,
+		composeId: true,
+		serviceName: true,
+		domainType: true,
+		previewDeploymentId: true,
+		internalPath: true,
+		stripPath: true,
+		middlewares: true,
+		forwardAuthEnabled: true,
+		dnsProviderId: true,
+	})
+	.extend({
+		dnsProxied: z.boolean().optional(),
+	});
 
 export const apiFindDomain = z.object({
 	domainId: z.string().min(1),
@@ -131,5 +171,10 @@ export const apiUpdateDomain = createSchema
 		middlewares: true,
 		forwardAuthEnabled: true,
 		enabled: true,
+		dnsProviderId: true,
+	})
+	.extend({
+		dnsProxied: z.boolean().optional(),
+		releaseDnsRecord: z.boolean().optional(),
 	})
 	.merge(createSchema.pick({ domainId: true }).required());

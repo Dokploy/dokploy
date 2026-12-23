@@ -1,10 +1,13 @@
-import type { ResourceRecordSet } from "@aws-sdk/client-route-53";
+import type {
+	ListResourceRecordSetsCommandInput,
+	ResourceRecordSet,
+} from "@aws-sdk/client-route-53";
 import type {
 	DnsRecordType,
 	route53DnsConfigSchema,
 } from "@dokploy/server/db/schema";
 import type { z } from "zod";
-import type { DnsClient } from "./types";
+import type { DnsClient, DnsRecord, DnsZone } from "./types";
 
 type Route53Config = z.infer<typeof route53DnsConfigSchema>;
 
@@ -134,7 +137,7 @@ export const route53Client: DnsClient<Route53Config> = {
 	async listZones(config) {
 		const client = await createClient(config);
 		const { ListHostedZonesCommand } = await loadSdk();
-		const zones: { id: string; name: string }[] = [];
+		const zones: DnsZone[] = [];
 		let marker: string | undefined;
 		do {
 			const response = await client.send(
@@ -145,6 +148,7 @@ export const route53Client: DnsClient<Route53Config> = {
 					zones.push({
 						id: stripZonePrefix(zone.Id),
 						name: stripTrailingDot(zone.Name),
+						...(zone.Config?.PrivateZone ? { servable: false } : {}),
 					});
 				}
 			}
@@ -190,6 +194,60 @@ export const route53Client: DnsClient<Route53Config> = {
 			nextType = response.IsTruncated ? response.NextRecordType : undefined;
 		} while (nextName);
 		return records;
+	},
+
+	async findRecordsByName(config, zoneId, name) {
+		const client = await createClient(config);
+		const { ListResourceRecordSetsCommand } = await loadSdk();
+		const target = stripTrailingDot(name).toLowerCase();
+		const records: DnsRecord[] = [];
+		let start: Pick<
+			ListResourceRecordSetsCommandInput,
+			"StartRecordName" | "StartRecordType" | "StartRecordIdentifier"
+		> = {
+			// Route53 lists wildcards under their escaped form, so start from that.
+			StartRecordName: ensureTrailingDot(target.replace(/^\*\./, "\\052.")),
+		};
+		while (true) {
+			const response = await client.send(
+				new ListResourceRecordSetsCommand({ HostedZoneId: zoneId, ...start }),
+			);
+			// Sets come sorted by name, so the first other name ends the match.
+			for (const set of response.ResourceRecordSets ?? []) {
+				const setName = stripTrailingDot(
+					decodeRecordName(set.Name ?? ""),
+				).toLowerCase();
+				if (setName !== target) {
+					return records;
+				}
+				if (!set.Type) {
+					continue;
+				}
+				const kind = set.SetIdentifier
+					? "routing-policy"
+					: set.AliasTarget
+						? "alias"
+						: undefined;
+				records.push({
+					id: buildRecordId(set.Type, setName),
+					type: set.Type,
+					name: setName,
+					content: set.AliasTarget
+						? (set.AliasTarget.DNSName ?? "")
+						: (set.ResourceRecords ?? []).map((r) => r.Value).join("\n"),
+					ttl: set.TTL ?? 300,
+					...(kind ? { kind } : {}),
+				});
+			}
+			if (!response.IsTruncated) {
+				return records;
+			}
+			start = {
+				StartRecordName: response.NextRecordName,
+				StartRecordType: response.NextRecordType,
+				StartRecordIdentifier: response.NextRecordIdentifier,
+			};
+		}
 	},
 
 	async upsertRecord(config, record) {

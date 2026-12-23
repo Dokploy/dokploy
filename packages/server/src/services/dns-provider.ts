@@ -3,6 +3,8 @@ import {
 	type apiCreateDnsProvider,
 	type DnsProviderConfig,
 	dnsProvider,
+	domains,
+	webServerSettings,
 } from "@dokploy/server/db/schema";
 import type { DnsRecordInput } from "@dokploy/server/utils/dns";
 import { getDnsClient } from "@dokploy/server/utils/dns";
@@ -166,6 +168,14 @@ export const updateDnsProvider = async (
 };
 
 export const removeDnsProvider = async (dnsProviderId: string) => {
+	await db
+		.update(domains)
+		.set({ dns: null })
+		.where(eq(domains.dnsProviderId, dnsProviderId));
+	await db
+		.update(webServerSettings)
+		.set({ dns: null })
+		.where(eq(webServerSettings.dnsProviderId, dnsProviderId));
 	const removed = await db
 		.delete(dnsProvider)
 		.where(eq(dnsProvider.dnsProviderId, dnsProviderId))

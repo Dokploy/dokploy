@@ -484,3 +484,100 @@ describe("infomaniakClient.testConnection", () => {
 		);
 	});
 });
+
+describe("infomaniakClient.findRecordsByName", () => {
+	it("filters server-side by source, all types, and keeps exact matches only", async () => {
+		mockFetch.mockResolvedValue(
+			ikSuccess([
+				{ id: 1, type: "A", source: "app", target: "1.2.3.4", ttl: 300 },
+				{ id: 2, type: "AAAA", source: "app", target: "::1", ttl: 300 },
+				{ id: 3, type: "A", source: "myapp", target: "5.6.7.8", ttl: 300 },
+				{ id: 4, type: "A", source: "app.dev", target: "5.6.7.8", ttl: 300 },
+			]),
+		);
+
+		const records = await infomaniakClient.findRecordsByName(
+			config,
+			"example.com",
+			"App.Example.com.",
+		);
+
+		const [url] = lastCall();
+		expect(url).toContain("/2/zones/example.com/records?");
+		expect(url).toContain("filter%5Bsource%5D=app");
+		expect(url).not.toContain("filter%5Btypes%5D");
+		expect(mockFetch).toHaveBeenCalledTimes(1);
+		expect(records).toEqual([
+			{
+				id: "1",
+				type: "A",
+				name: "app.example.com",
+				content: "1.2.3.4",
+				ttl: 300,
+			},
+			{
+				id: "2",
+				type: "AAAA",
+				name: "app.example.com",
+				content: "::1",
+				ttl: 300,
+			},
+		]);
+	});
+
+	it.each([".", "", "@"])(
+		"finds apex records stored with a %s source",
+		async (source) => {
+			mockFetch.mockResolvedValue(
+				ikSuccess([
+					{ id: 5, type: "A", source, target: "1.2.3.4", ttl: 300 },
+					{ id: 6, type: "A", source: "www", target: "1.2.3.4", ttl: 300 },
+				]),
+			);
+
+			const records = await infomaniakClient.findRecordsByName(
+				config,
+				"example.com",
+				"example.com",
+			);
+
+			expect(lastCall()[0]).toContain("filter%5Bsource%5D=.");
+			expect(records).toEqual([
+				{
+					id: "5",
+					type: "A",
+					name: "example.com",
+					content: "1.2.3.4",
+					ttl: 300,
+				},
+			]);
+		},
+	);
+
+	it("finds a wildcard record and unquotes TXT targets", async () => {
+		mockFetch.mockResolvedValue(
+			ikSuccess([
+				{
+					id: 7,
+					type: "CNAME",
+					source: "*",
+					target: "lb.example.net",
+					ttl: 300,
+				},
+				{ id: 8, type: "TXT", source: "*", target: '"hello"', ttl: 300 },
+			]),
+		);
+
+		const records = await infomaniakClient.findRecordsByName(
+			config,
+			"example.com",
+			"*.example.com",
+		);
+
+		expect(lastCall()[0]).toContain("filter%5Bsource%5D=*");
+		expect(records.map((r) => [r.name, r.content])).toEqual([
+			["*.example.com", "lb.example.net"],
+			["*.example.com", "hello"],
+		]);
+	});
+});

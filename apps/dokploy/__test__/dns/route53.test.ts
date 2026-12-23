@@ -589,3 +589,227 @@ describe("route53Client.testConnection", () => {
 		);
 	});
 });
+
+describe("route53Client.listZones servable flag", () => {
+	it("marks private hosted zones as not servable", async () => {
+		send.mockResolvedValueOnce({
+			HostedZones: [
+				{
+					Id: "/hostedzone/Z1",
+					Name: "public.com.",
+					Config: { PrivateZone: false },
+				},
+				{
+					Id: "/hostedzone/Z2",
+					Name: "internal.com.",
+					Config: { PrivateZone: true },
+				},
+			],
+			IsTruncated: false,
+		});
+
+		const zones = await route53Client.listZones(config);
+
+		expect(zones[0]).not.toHaveProperty("servable");
+		expect(zones[1]).toEqual({
+			id: "Z2",
+			name: "internal.com",
+			servable: false,
+		});
+	});
+});
+
+describe("route53Client.findRecordsByName", () => {
+	it("starts at the name and stops at the first different name", async () => {
+		send.mockResolvedValueOnce({
+			ResourceRecordSets: [
+				{
+					Name: "app.example.com.",
+					Type: "A",
+					TTL: 60,
+					ResourceRecords: [{ Value: "1.2.3.4" }, { Value: "5.6.7.8" }],
+				},
+				{
+					Name: "app.example.com.",
+					Type: "AAAA",
+					TTL: 60,
+					ResourceRecords: [{ Value: "::1" }],
+				},
+				{
+					Name: "other.example.com.",
+					Type: "A",
+					TTL: 60,
+					ResourceRecords: [{ Value: "9.9.9.9" }],
+				},
+			],
+			IsTruncated: true,
+			NextRecordName: "zzz.example.com.",
+			NextRecordType: "A",
+		});
+
+		const records = await route53Client.findRecordsByName(
+			config,
+			"Z123",
+			"App.Example.com.",
+		);
+
+		expect(send).toHaveBeenCalledTimes(1);
+		const input = (send.mock.calls[0]?.[0] as HasInput).input;
+		expect(input).toMatchObject({
+			HostedZoneId: "Z123",
+			StartRecordName: "app.example.com.",
+		});
+		expect(input.StartRecordType).toBeUndefined();
+		expect(records).toEqual([
+			{
+				id: "A:app.example.com",
+				type: "A",
+				name: "app.example.com",
+				content: "1.2.3.4\n5.6.7.8",
+				ttl: 60,
+			},
+			{
+				id: "AAAA:app.example.com",
+				type: "AAAA",
+				name: "app.example.com",
+				content: "::1",
+				ttl: 60,
+			},
+		]);
+	});
+
+	it("returns nothing when the first set is already another name", async () => {
+		send.mockResolvedValueOnce({
+			ResourceRecordSets: [
+				{
+					Name: "b.example.com.",
+					Type: "A",
+					TTL: 60,
+					ResourceRecords: [{ Value: "1.1.1.1" }],
+				},
+			],
+			IsTruncated: true,
+			NextRecordName: "c.example.com.",
+		});
+
+		const records = await route53Client.findRecordsByName(
+			config,
+			"Z123",
+			"a.example.com",
+		);
+
+		expect(records).toEqual([]);
+		expect(send).toHaveBeenCalledTimes(1);
+	});
+
+	it("follows truncation, identifier included, while the name still matches", async () => {
+		const weighted = (id: string, value: string) => ({
+			Name: "app.example.com.",
+			Type: "A",
+			SetIdentifier: id,
+			Weight: 50,
+			TTL: 60,
+			ResourceRecords: [{ Value: value }],
+		});
+		send
+			.mockResolvedValueOnce({
+				ResourceRecordSets: [weighted("blue", "1.1.1.1")],
+				IsTruncated: true,
+				NextRecordName: "app.example.com.",
+				NextRecordType: "A",
+				NextRecordIdentifier: "green",
+			})
+			.mockResolvedValueOnce({
+				ResourceRecordSets: [weighted("green", "2.2.2.2")],
+				IsTruncated: false,
+			});
+
+		const records = await route53Client.findRecordsByName(
+			config,
+			"Z123",
+			"app.example.com",
+		);
+
+		expect(send).toHaveBeenCalledTimes(2);
+		expect((send.mock.calls[1]?.[0] as HasInput).input).toMatchObject({
+			StartRecordName: "app.example.com.",
+			StartRecordType: "A",
+			StartRecordIdentifier: "green",
+		});
+		expect(records).toHaveLength(2);
+		expect(records.every((r) => r.kind === "routing-policy")).toBe(true);
+		expect(records.map((r) => r.content)).toEqual(["1.1.1.1", "2.2.2.2"]);
+	});
+
+	it("reports alias sets with their target as content", async () => {
+		send.mockResolvedValueOnce({
+			ResourceRecordSets: [
+				{
+					Name: "example.com.",
+					Type: "A",
+					AliasTarget: {
+						HostedZoneId: "Z2FDTNDATAQYW2",
+						DNSName: "d111.cloudfront.net.",
+						EvaluateTargetHealth: false,
+					},
+				},
+				{
+					Name: "example.com.",
+					Type: "NS",
+					TTL: 172800,
+					ResourceRecords: [{ Value: "ns-1.awsdns-00.com." }],
+				},
+			],
+			IsTruncated: false,
+		});
+
+		const records = await route53Client.findRecordsByName(
+			config,
+			"Z123",
+			"example.com",
+		);
+
+		expect(records[0]).toMatchObject({
+			id: "A:example.com",
+			type: "A",
+			name: "example.com",
+			content: "d111.cloudfront.net.",
+			kind: "alias",
+		});
+		expect(records[1]).toMatchObject({ type: "NS" });
+		expect(records[1]).not.toHaveProperty("kind");
+	});
+
+	it("starts wildcard lookups from the escaped name and decodes the result", async () => {
+		send.mockResolvedValueOnce({
+			ResourceRecordSets: [
+				{
+					Name: "\\052.example.com.",
+					Type: "CNAME",
+					TTL: 300,
+					ResourceRecords: [{ Value: "lb.example.net" }],
+				},
+			],
+			IsTruncated: false,
+		});
+
+		const records = await route53Client.findRecordsByName(
+			config,
+			"Z123",
+			"*.example.com",
+		);
+
+		expect((send.mock.calls[0]?.[0] as HasInput).input.StartRecordName).toBe(
+			"\\052.example.com.",
+		);
+		expect(records).toEqual([
+			{
+				id: "CNAME:*.example.com",
+				type: "CNAME",
+				name: "*.example.com",
+				content: "lb.example.net",
+				ttl: 300,
+			},
+		]);
+	});
+});
