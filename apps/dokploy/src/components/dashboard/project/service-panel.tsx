@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { ServiceActions } from "./service-actions";
@@ -250,6 +251,7 @@ export const ServicePanel = ({
 							{s.label}
 						</button>
 					))}
+					<TabIndicator />
 				</div>
 			</div>
 			{current === "settings" ? (

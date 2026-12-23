@@ -5,10 +5,12 @@ import { ShowImages } from "~/components/dashboard/docker/images/show-images";
 import { ShowContainers } from "~/components/dashboard/docker/show/show-containers";
 import { ShowVolumes } from "~/components/dashboard/docker/volumes/show-volumes";
 import { ShowNodes } from "~/components/dashboard/settings/cluster/nodes/show-nodes";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
-const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
+const SUB_LIST =
+	"relative isolate h-auto max-w-full justify-start gap-1 bg-transparent p-0";
 const SUB_TRIGGER =
 	"h-7 flex-none px-2.5 text-[13px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
 
@@ -47,6 +49,7 @@ export const DockerSection = ({ serverId }: Props) => {
 						Health
 					</TabsTrigger>
 				)}
+				<TabIndicator variant="pill" />
 			</TabsList>
 			<TabsContent value="containers">
 				<ShowContainers serverId={serverId} />

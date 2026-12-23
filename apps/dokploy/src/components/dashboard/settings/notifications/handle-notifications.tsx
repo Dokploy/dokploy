@@ -1528,7 +1528,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={type}>
 				<DialogHeader>
 					<DialogTitle>
 						{notificationId ? "Edit notification" : "Add notification"}

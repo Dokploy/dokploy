@@ -33,6 +33,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -212,7 +213,7 @@ export const AddCompose = ({
 							render={({ field }) => (
 								<FormItem>
 									<FormLabel>Type</FormLabel>
-									<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+									<div className="relative isolate grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
 										{(
 											[
 												["docker-compose", "Docker Compose"],
@@ -222,6 +223,7 @@ export const AddCompose = ({
 											<button
 												key={value}
 												type="button"
+												aria-pressed={field.value === value}
 												onClick={() => field.onChange(value)}
 												className={
 													field.value === value
@@ -232,6 +234,7 @@ export const AddCompose = ({
 												{label}
 											</button>
 										))}
+										<TabIndicator variant="segment" />
 									</div>
 									<FormMessage />
 								</FormItem>

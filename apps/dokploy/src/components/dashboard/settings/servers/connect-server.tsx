@@ -25,6 +25,7 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { api } from "~/utils/api";
 
 const Schema = z.object({
@@ -331,7 +332,7 @@ export const ServerTypeField = ({
 		render={({ field }) => (
 			<FormItem>
 				<FormLabel>Type</FormLabel>
-				<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+				<div className="relative isolate grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
 					{(
 						[
 							["deploy", "Deploy"],
@@ -342,6 +343,7 @@ export const ServerTypeField = ({
 							key={value}
 							type="button"
 							disabled={disabled}
+							aria-pressed={field.value === value}
 							onClick={() => field.onChange(value)}
 							className={
 								field.value === value
@@ -352,6 +354,7 @@ export const ServerTypeField = ({
 							{label}
 						</button>
 					))}
+					<TabIndicator variant="segment" />
 				</div>
 				<p className="text-xs text-muted-foreground">
 					{field.value === "build"

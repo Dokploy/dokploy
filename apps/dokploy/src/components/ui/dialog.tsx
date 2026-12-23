@@ -6,6 +6,7 @@ import {
 	CloseOwnerMenuContext,
 	wasNestedPopupJustClosed,
 } from "~/components/ui/nested-popup-context";
+import { useAnimateHeight } from "~/hooks/use-animate-height";
 import { cn } from "~/lib/utils";
 
 function useCloseOwnerMenu(open: boolean | undefined) {
@@ -79,16 +80,21 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
+	resizeKey,
 	onPointerDownOutside,
 	onEscapeKeyDown,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
 	showCloseButton?: boolean;
+	/** Identifies the content currently shown; when it changes, the dialog eases to its new height instead of jumping. */
+	resizeKey?: string;
 }) {
+	const resizeRef = useAnimateHeight<HTMLDivElement>(resizeKey);
 	return (
 		<DialogPortal>
 			<DialogOverlay />
 			<DialogPrimitive.Content
+				ref={resizeRef}
 				data-slot="dialog-content"
 				className={cn(
 					"fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto overscroll-contain rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",

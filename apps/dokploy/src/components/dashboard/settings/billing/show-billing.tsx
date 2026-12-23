@@ -32,6 +32,7 @@ import { NumberInput } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Progress } from "~/components/ui/progress";
 import { Switch } from "~/components/ui/switch";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
@@ -765,9 +766,10 @@ export const ShowBilling = () => {
 							className="w-full"
 							onValueChange={(e) => setIsAnnual(e === "annual")}
 						>
-							<TabsList className="">
+							<TabsList className="relative isolate">
 								<TabsTrigger value="monthly">Monthly</TabsTrigger>
 								<TabsTrigger value="annual">Annual (20% off)</TabsTrigger>
+								<TabIndicator variant="tab" />
 							</TabsList>
 						</Tabs>
 						<div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -1065,9 +1067,10 @@ export const ShowBilling = () => {
 							className="w-full"
 							onValueChange={(e) => setIsAnnual(e === "annual")}
 						>
-							<TabsList className="grid w-full max-w-56 grid-cols-2">
+							<TabsList className="relative isolate grid w-full max-w-56 grid-cols-2">
 								<TabsTrigger value="monthly">Monthly</TabsTrigger>
 								<TabsTrigger value="annual">Annual (20% off)</TabsTrigger>
+								<TabIndicator variant="tab" />
 							</TabsList>
 						</Tabs>
 						{products?.map((product) => {

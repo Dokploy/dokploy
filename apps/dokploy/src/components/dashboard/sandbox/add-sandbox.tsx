@@ -137,7 +137,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 					New sandbox
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={source}>
 				<DialogHeader>
 					<DialogTitle>Create sandbox</DialogTitle>
 				</DialogHeader>

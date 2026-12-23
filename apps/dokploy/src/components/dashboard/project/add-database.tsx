@@ -386,7 +386,7 @@ export const AddDatabase = ({
 					</DropdownMenuItem>
 				</DialogTrigger>
 			)}
-			<DialogContent className="md:max-h-[90vh] sm:max-w-xl">
+			<DialogContent className="md:max-h-[90vh] sm:max-w-xl" resizeKey={type}>
 				<DialogHeader>
 					<DialogTitle>New database</DialogTitle>
 				</DialogHeader>

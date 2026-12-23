@@ -24,6 +24,8 @@
 	--animate-caret-blink: caret-blink 1.25s ease-out infinite;
 	--animate-accordion-down: accordion-down 0.2s ease-out;
 	--animate-accordion-up: accordion-up 0.2s ease-out;
+	--animate-collapsible-down: collapsible-down 0.2s ease-out;
+	--animate-collapsible-up: collapsible-up 0.2s ease-out;
 
 	@keyframes caret-blink {
 		0%,
@@ -50,6 +52,31 @@
 		}
 		to {
 			height: 0;
+		}
+	}
+	/* overflow lives in the keyframes so focus rings and popovers inside are only clipped while it moves; the padding collapses too because a border-box cannot get shorter than its padding. */
+	@keyframes collapsible-down {
+		from {
+			height: 0;
+			padding-block: 0;
+			overflow: hidden;
+			opacity: 0;
+		}
+		to {
+			height: var(--radix-collapsible-content-height);
+			overflow: hidden;
+		}
+	}
+	@keyframes collapsible-up {
+		from {
+			height: var(--radix-collapsible-content-height);
+			overflow: hidden;
+		}
+		to {
+			height: 0;
+			padding-block: 0;
+			overflow: hidden;
+			opacity: 0;
 		}
 	}
 }
@@ -407,6 +434,25 @@ html.light {
 
 @utility app-pulse {
 	animation: app-pulse 1.6s ease-in-out infinite;
+}
+
+/* A sliding TabIndicator draws the active state, so the active item drops its own copy (kept while focused, where the same properties draw the focus ring). */
+[data-tab-indicator="line"]
+> :is([aria-selected="true"], [aria-current="page"]):not(:focus-visible) {
+	box-shadow: none;
+}
+
+[data-tab-indicator="fill"]
+	> :is(
+		[aria-selected="true"],
+		[aria-current="page"],
+		[aria-pressed="true"]
+	):not(:focus-visible) {
+	border-color: transparent;
+	background-color: transparent;
+	box-shadow: none;
+	/* Otherwise the item's own background fades out on top of the marker and the two briefly add up to a brighter flash. */
+	transition: none;
 }
 
 @keyframes app-pulse {

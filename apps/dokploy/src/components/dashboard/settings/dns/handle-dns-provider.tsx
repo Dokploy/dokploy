@@ -35,6 +35,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -335,7 +336,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			<DialogContent className="sm:max-w-xl" resizeKey={providerType}>
 				<DialogHeader>
 					<DialogTitle>
 						{dnsProviderId
@@ -350,7 +351,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 						className="grid w-full gap-4"
 					>
 						{!dnsProviderId && (
-							<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
+							<div className="relative isolate grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
 								{(Object.keys(providerLabels) as ProviderType[]).map(
 									(value) => {
 										const ProviderIcon = dnsProviderIcons[value];
@@ -358,6 +359,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 											<button
 												key={value}
 												type="button"
+												aria-pressed={providerType === value}
 												onClick={() => form.setValue("providerType", value)}
 												className={cn(
 													"flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-xs transition-colors",
@@ -372,6 +374,7 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 										);
 									},
 								)}
+								<TabIndicator variant="segment" />
 							</div>
 						)}
 

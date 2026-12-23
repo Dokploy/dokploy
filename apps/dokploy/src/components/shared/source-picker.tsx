@@ -17,6 +17,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { TabIndicator } from "~/components/ui/tab-indicator";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -175,11 +176,12 @@ export const SourceKindTabs = <T extends string>({
 	options: { value: T; label: string; icon: ReactNode }[];
 	onChange: (value: T) => void;
 }) => (
-	<div className="inline-flex w-fit max-w-full gap-0.5 rounded-lg border border-border p-0.5">
+	<div className="relative isolate inline-flex w-fit max-w-full gap-0.5 rounded-lg border border-border p-0.5">
 		{options.map((o) => (
 			<button
 				key={o.value}
 				type="button"
+				aria-pressed={value === o.value}
 				onClick={() => onChange(o.value)}
 				className={cn(
 					"flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors max-sm:px-2.5 max-sm:[&_svg]:hidden",
@@ -192,6 +194,7 @@ export const SourceKindTabs = <T extends string>({
 				{o.label}
 			</button>
 		))}
+		<TabIndicator variant="segment" />
 	</div>
 );
 
