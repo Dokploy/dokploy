@@ -44,7 +44,7 @@ const { assertCanGrantApiKeyAccess, restrictApiKey, runWithApiKey } =
 const { findMemberByUserId, hasPermission, resolvePermissions } = await import(
 	"@dokploy/server/services/permission"
 );
-const { redactResponseSecrets } = await import(
+const { redactResponseSecrets, redactUnreadableEnv } = await import(
 	"@dokploy/server/lib/audit-stream"
 );
 
@@ -207,6 +207,36 @@ describe("assertCanGrantApiKeyAccess", () => {
 				},
 			}),
 		).rejects.toThrow(/don't have access/);
+	});
+});
+
+describe("redactUnreadableEnv", () => {
+	const service = {
+		applicationId: "app-1",
+		environmentId: "env-1",
+		env: "service",
+		previewBuildArgs: "service",
+		buildSecrets: null,
+		environment: {
+			environmentId: "env-1",
+			projectId: "project-1",
+			env: "environment",
+			project: { projectId: "project-1", env: "project" },
+		},
+	};
+
+	it.each([
+		["envVars", "service"],
+		["environmentEnvVars", "environment"],
+		["projectEnvVars", "project"],
+	])("only keeps what %s allows", (granted, visible) => {
+		const text = JSON.stringify(
+			redactUnreadableEnv([service], (permission) => permission === granted),
+		);
+		for (const value of ["service", "environment", "project"]) {
+			expect(text.includes(`:"${value}"`)).toBe(value === visible);
+		}
+		expect(text).toContain('"buildSecrets":null');
 	});
 });
 

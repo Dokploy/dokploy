@@ -17,6 +17,7 @@ import {
 	isAuditStreamEnabled,
 	redactAuditValue,
 	redactResponseSecrets,
+	redactUnreadableEnv,
 	requestAuditFields,
 } from "@dokploy/server/lib/audit-stream";
 import { validateApiRequest } from "@dokploy/server/lib/auth";
@@ -222,6 +223,12 @@ const PATHS_OPEN_TO_RESTRICTED_API_KEYS = new Set([
 	"organization.active",
 ]);
 
+// They return a file as plain text, where secrets can't be told apart.
+const PATHS_CLOSED_TO_READ_ONLY_API_KEYS = new Set([
+	"patch.readRepoFile",
+	"mounts.readFileContent",
+]);
+
 const restrictedApiKeyProcedure = auditedProcedure.use(
 	async ({ ctx, path, type, next }) => {
 		const apiKey = ctx.session?.restrictedApiKey;
@@ -240,17 +247,34 @@ const restrictedApiKeyProcedure = auditedProcedure.use(
 		}
 
 		const isReadOnly = apiKey.access.type === "readOnly";
-		if (isReadOnly && type !== "query") {
+		if (
+			isReadOnly &&
+			(type !== "query" || PATHS_CLOSED_TO_READ_ONLY_API_KEYS.has(path))
+		) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
-				message: "This API key is read-only",
+				message: "This action is not available to read-only API keys",
 			});
 		}
 
-		const result = await runWithApiKey(apiKey, () => next());
-		return isReadOnly && result.ok
-			? { ...result, data: redactResponseSecrets(result.data) }
-			: result;
+		return runWithApiKey(apiKey, async () => {
+			const result = await next();
+			if (!result.ok) return result;
+			if (isReadOnly) {
+				return { ...result, data: redactResponseSecrets(result.data) };
+			}
+			const permissions = await resolvePermissions({
+				user: { id: apiKey.member.userId },
+				session: { activeOrganizationId: apiKey.member.organizationId },
+			});
+			return {
+				...result,
+				data: redactUnreadableEnv(
+					result.data,
+					(permission) => permissions[permission].read,
+				),
+			};
+		});
 	},
 );
 

@@ -222,6 +222,37 @@ export const redactResponseSecrets = (value: unknown, key = ""): unknown => {
 	);
 };
 
+const ENV_KEY = /^(preview_?)?(env|build_?args|build_?secrets)$/i;
+
+type EnvPermission = "envVars" | "environmentEnvVars" | "projectEnvVars";
+
+const envPermissionFor = (record: object): EnvPermission => {
+	if (!("projectId" in record)) return "envVars";
+	return "environmentId" in record ? "environmentEnvVars" : "projectEnvVars";
+};
+
+/** Blanks the environment variables of services, environments and projects that can't be read. */
+export const redactUnreadableEnv = (
+	value: unknown,
+	canRead: (permission: EnvPermission) => boolean,
+): unknown => {
+	if (Array.isArray(value)) {
+		return value.map((item) => redactUnreadableEnv(item, canRead));
+	}
+	if (!value || Object.getPrototypeOf(value) !== Object.prototype) {
+		return value;
+	}
+	const isReadable = canRead(envPermissionFor(value));
+	return Object.fromEntries(
+		Object.entries(value).map(([key, item]) => [
+			key,
+			item && !isReadable && ENV_KEY.test(key)
+				? "[redacted]"
+				: redactUnreadableEnv(item, canRead),
+		]),
+	);
+};
+
 type HeaderSource = Headers | IncomingHttpHeaders | undefined | null;
 
 const readHeader = (headers: HeaderSource, name: string) => {

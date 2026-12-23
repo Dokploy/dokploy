@@ -455,15 +455,40 @@ export const checkServiceAccess = async (
 	}
 };
 
+/** Creating a service needs access to its environment, not just to the project. */
+export const checkServiceCreationAccess = async (
+	ctx: PermissionCtx,
+	environment: { projectId: string; environmentId: string },
+) => {
+	await checkServiceAccess(ctx, environment.projectId, "create");
+	await assertEnvironmentAccess(ctx, environment.environmentId);
+};
+
+export const assertEnvironmentAccess = async (
+	ctx: PermissionCtx,
+	environmentId: string,
+) => {
+	const memberRecord = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	if (
+		memberRecord.role !== "owner" &&
+		memberRecord.role !== "admin" &&
+		!memberRecord.accessedEnvironments.includes(environmentId)
+	) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You don't have access to this environment",
+		});
+	}
+};
+
 export const checkEnvironmentAccess = async (
 	ctx: PermissionCtx,
 	environmentId: string,
 	action: "read" | "create" | "delete" = "read",
 ) => {
-	const userId = ctx.user.id;
-	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
-
 	assertOrganizationOwns(
 		ctx,
 		"environment",
@@ -471,17 +496,8 @@ export const checkEnvironmentAccess = async (
 	);
 	await checkPermission(ctx, { environment: [action] });
 
-	if (
-		action !== "create" &&
-		memberRecord.role !== "owner" &&
-		memberRecord.role !== "admin"
-	) {
-		if (!memberRecord.accessedEnvironments.includes(environmentId)) {
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "You don't have access to this environment",
-			});
-		}
+	if (action !== "create") {
+		await assertEnvironmentAccess(ctx, environmentId);
 	}
 };
 
