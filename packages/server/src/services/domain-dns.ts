@@ -401,6 +401,8 @@ export interface DomainDnsSyncResult {
 	error: string | null;
 	warnings: string[];
 	changed: boolean;
+	// The host just started pointing at the server, so a certificate request may have failed before.
+	newlyRouted?: boolean;
 }
 
 const dnsLockKey = (provider: DnsProvider, host: string) =>
@@ -688,9 +690,16 @@ const syncTarget = async (
 					status: DomainDnsStatus,
 					record: DomainDnsRecord | null,
 					changed: boolean,
+					newlyRouted = false,
 				): Promise<DomainDnsSyncResult> => {
 					await save({ ...base, record, status, error: null, syncedAt: now });
-					return { status, error: null, warnings: plan.warnings, changed };
+					return {
+						status,
+						error: null,
+						warnings: plan.warnings,
+						changed,
+						newlyRouted,
+					};
 				};
 
 				switch (plan.action) {
@@ -736,6 +745,7 @@ const syncTarget = async (
 							plan.record.managed ? "synced" : "adopted",
 							{ ...plan.record, recordId: updated.id },
 							true,
+							replace,
 						);
 					}
 					case "create": {
@@ -764,6 +774,7 @@ const syncTarget = async (
 						return await done(
 							"synced",
 							{ ...intent, recordId: created.id },
+							true,
 							true,
 						);
 					}
@@ -883,6 +894,7 @@ const releaseTarget = async (
 							record.name,
 							provider.organizationId,
 							excludeDomainIds,
+							store !== panelStore,
 						))
 					) {
 						await deleteOwnRecord(provider, state, record);
@@ -904,7 +916,14 @@ const isHostUsedInOrganization = async (
 	host: string,
 	organizationId: string,
 	excludeDomainIds: string[],
+	includePanel: boolean,
 ) => {
+	if (includePanel) {
+		const panel = await getWebServerSettings();
+		if (panel?.host && normalizeDnsName(panel.host) === host) {
+			return true;
+		}
+	}
 	const sameHost = await db.query.domains.findMany({
 		where: and(
 			sql`lower(${domains.host}) = ${host}`,
@@ -950,7 +969,7 @@ export const findManagedDomainsForServer = async (
 export const resyncDomainsDns = async (domainIds: string[]) => {
 	for (const domainId of domainIds) {
 		const result = await syncDomainDns(domainId).catch(() => null);
-		if (result?.changed) {
+		if (result?.newlyRouted) {
 			void reapplyRouterWhenResolvable(domainId).catch(() => undefined);
 		}
 	}
@@ -1075,7 +1094,15 @@ const releaseDnsForDomains = async (
 export const releaseDnsForServices = async (services: {
 	applicationIds?: string[];
 	composeIds?: string[];
-}) => releaseDnsForDomains(await findLinkedDomainsByService(services));
+}) => {
+	const goingAway = await findLinkedDomainsByService(services, {
+		linkedOnly: false,
+	});
+	await releaseDnsForDomains(
+		goingAway.filter((domain) => domain.dnsProviderId),
+		goingAway.map((domain) => domain.domainId),
+	);
+};
 
 export const releaseDnsForServer = async (serverId: string) => {
 	const onServer = await findManagedDomainsForServer(serverId, {
@@ -1087,13 +1114,16 @@ export const releaseDnsForServer = async (serverId: string) => {
 	);
 };
 
-export const findLinkedDomainsByService = async ({
-	applicationIds = [],
-	composeIds = [],
-}: {
-	applicationIds?: string[];
-	composeIds?: string[];
-}) => {
+export const findLinkedDomainsByService = async (
+	{
+		applicationIds = [],
+		composeIds = [],
+	}: {
+		applicationIds?: string[];
+		composeIds?: string[];
+	},
+	{ linkedOnly = true } = {},
+) => {
 	const byService = [
 		...(applicationIds.length
 			? [inArray(domains.applicationId, applicationIds)]
@@ -1104,7 +1134,9 @@ export const findLinkedDomainsByService = async ({
 		return [];
 	}
 	return await db.query.domains.findMany({
-		where: and(isNotNull(domains.dnsProviderId), or(...byService)),
+		where: linkedOnly
+			? and(isNotNull(domains.dnsProviderId), or(...byService))
+			: or(...byService),
 	});
 };
 

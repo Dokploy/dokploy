@@ -96,6 +96,8 @@ export const runDomainDnsSync = (
 					resourceId: domain.domainId,
 					resourceName: domain.host,
 				});
+			}
+			if (result?.newlyRouted) {
 				void reapplyRouterWhenResolvable(domain.domainId).catch(
 					() => undefined,
 				);
@@ -139,6 +141,8 @@ export const runPanelDnsSync = async (
 					resourceType: "settings",
 					resourceName: "panel-dns-record",
 				});
+			}
+			if (result?.newlyRouted) {
 				void reapplyPanelWhenResolvable().catch(() => undefined);
 			}
 			return result;

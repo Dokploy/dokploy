@@ -142,7 +142,12 @@ export const ManageDnsRecord = ({
 		}
 	}, [enabled, selected, candidates]);
 
-	const { data: plan, isFetching: loadingPlan } = api.domain.planDns.useQuery(
+	const {
+		data: plan,
+		isFetching: loadingPlan,
+		error: planError,
+		refetch: retryPlan,
+	} = api.domain.planDns.useQuery(
 		{
 			host: debouncedHost,
 			dnsProviderId: providerId ?? "",
@@ -233,6 +238,20 @@ export const ManageDnsRecord = ({
 						{!selected ? (
 							<span className="text-muted-foreground">
 								Pick a host inside one of your DNS zones
+							</span>
+						) : planError && !loadingPlan ? (
+							<span className="flex items-start gap-1.5 text-destructive">
+								<AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+								<span>
+									Couldn't check the zone: {planError.message}{" "}
+									<button
+										type="button"
+										className="underline underline-offset-2"
+										onClick={() => void retryPlan()}
+									>
+										Retry
+									</button>
+								</span>
 							</span>
 						) : loadingPlan || !summary ? (
 							<span className="flex items-center gap-1.5 text-muted-foreground">
