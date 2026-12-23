@@ -835,6 +835,7 @@ pub struct NewQuery {
 }
 
 pub async fn new(
+    State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
     Query(query): Query<NewQuery>,
@@ -842,7 +843,8 @@ pub async fn new(
 ) -> AppResult<Response> {
     let kind = kind(&id).ok_or(AppError::NotFound)?;
     if kind.id == "github" {
-        return new_github(&actor, query, &headers);
+        let domain = crate::traefik::panel_host(&app.pool).await?;
+        return new_github(&actor, query, &headers, domain);
     }
     let title = format!("Connect {}", kind.name);
     Ok(ui::page(
@@ -922,9 +924,31 @@ fn fields(kind: &Kind, a: Option<&Account>) -> Html {
     }
 }
 
+/// Where GitHub reports pushes, if it can reach this OpenDeploy at all.
+fn hook_origin(origin: &str, domain: Option<String>) -> Option<String> {
+    let host = origin.split_once("://").map_or(origin, |(_, h)| h);
+    let host = host.strip_prefix('[').map_or_else(
+        || host.split(':').next().unwrap_or(""),
+        |h| h.split(']').next().unwrap_or(""),
+    );
+    let here = host == "localhost"
+        || host.ends_with(".localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback());
+    domain
+        .map(|d| format!("https://{d}"))
+        .or_else(|| (!here).then(|| origin.to_string()))
+}
+
 /// GitHub creates the app from a description that the browser sends, so two steps are needed:
 /// first where, then the button that goes there.
-fn new_github(actor: &Actor, query: NewQuery, headers: &HeaderMap) -> AppResult<Response> {
+fn new_github(
+    actor: &Actor,
+    query: NewQuery,
+    headers: &HeaderMap,
+    domain: Option<String>,
+) -> AppResult<Response> {
     let Some(url) = query.url else {
         return Ok(ui::page(actor, "Connect GitHub", html! {
             p { "OpenDeploy uses a GitHub app of your own. GitHub creates it for you, and then you choose which repositories it may read." }
@@ -946,12 +970,17 @@ fn new_github(actor: &Actor, query: NewQuery, headers: &HeaderMap) -> AppResult<
     }
     let origin = origin(headers);
     let setup = format!("{origin}/api/providers/github/setup");
+    let hook = hook_origin(&origin, domain);
     let manifest = json!({
         "name": format!("OpenDeploy-{}-{}", Utc::now().format("%Y-%m-%d"), random(6).to_lowercase()),
         "url": origin,
         "redirect_url": format!("{setup}?githubUrl={}", encode(&url)),
         "callback_urls": [setup],
-        "hook_attributes": {"url": format!("{origin}/api/deploy/github")},
+        // GitHub refuses the whole app if it could never reach this address, so it gets a stand-in.
+        "hook_attributes": {
+            "url": format!("{}/api/deploy/github", hook.as_deref().unwrap_or("https://example.com")),
+            "active": hook.is_some(),
+        },
         "public": false,
         "request_oauth_on_install": true,
         "default_permissions": {"contents": "read", "metadata": "read", "emails": "read", "pull_requests": "write"},
@@ -967,8 +996,10 @@ fn new_github(actor: &Actor, query: NewQuery, headers: &HeaderMap) -> AppResult<
     );
     let mut response = ui::page(actor, "Connect GitHub", html! {
         p { "GitHub now asks for the name of the app. Afterwards, come back here and press Install to choose the repositories." }
-        @if origin.starts_with("http://") {
-            p.muted { "You opened OpenDeploy without https. Pushes start deployments only if GitHub can reach " code { (origin) } "." }
+        @match &hook {
+            None => p.muted { "You opened OpenDeploy at an address that only this computer knows, so GitHub cannot report pushes. Deploying by hand works. To deploy on every push, open OpenDeploy at an address that GitHub can reach before you create the app." },
+            Some(hook) if hook.starts_with("http://") => p.muted { "Pushes start deployments only if GitHub can reach " code { (hook) } "." },
+            Some(_) => {},
         }
         form method="post" action=(action) {
             input type="hidden" name="manifest" value=(manifest);
@@ -1725,6 +1756,22 @@ pub async fn switch_compose(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_only_gets_addresses_that_it_can_reach() {
+        let hook = |origin, domain: Option<&str>| hook_origin(origin, domain.map(Into::into));
+        assert_eq!(hook("http://localhost:3000", None), None);
+        assert_eq!(hook("http://127.0.0.1:3000", None), None);
+        assert_eq!(hook("http://[::1]:3000", None), None);
+        assert_eq!(
+            hook("http://203.0.113.5:3000", None).as_deref(),
+            Some("http://203.0.113.5:3000")
+        );
+        assert_eq!(
+            hook("http://localhost:3000", Some("panel.example.com")).as_deref(),
+            Some("https://panel.example.com")
+        );
+    }
     use crate::swarm::tests::service;
 
     #[test]

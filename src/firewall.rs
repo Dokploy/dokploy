@@ -168,16 +168,23 @@ struct Firewall {
     status: String,
     rules: Vec<Rule>,
     access: Access,
+    ssh_known: bool,
 }
 
-fn panel_port() -> u16 {
+/// Prints the ports on which SSH listens. sshd does not answer without its folder, which is missing
+/// until the first login where systemd starts it on demand.
+pub const SSH_PORTS: &str = r#"{ mkdir -p /run/sshd 2>/dev/null; sshd=$(command -v sshd || echo /usr/sbin/sshd)
+"$sshd" -T 2>/dev/null | awk '$1=="port"{print $2}'
+if systemctl -q is-active ssh.socket 2>/dev/null; then systemctl show -p Listen --value ssh.socket | sed -n 's/^.*:\([0-9]*\) (Stream)$/\1/p'; fi; }"#;
+
+pub fn panel_port() -> u16 {
     std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(3000)
 }
 
-fn panel_is_closed() -> bool {
+pub fn panel_is_closed() -> bool {
     std::env::var("HOST").is_ok_and(|h| h.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
 }
 
@@ -191,19 +198,21 @@ async fn load(target: &Target) -> AppResult<Firewall> {
         .into_iter()
         .collect();
     let text = target
-        .root(
-            "sshd -T 2>/dev/null | awk '$1==\"port\"{print $2}' | tr '\\n' ' '; echo
-command -v ufw >/dev/null || { echo missing; exit 0; }
-echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added",
-        )
+        .root(&format!(
+            "{SSH_PORTS} | sort -un | tr '\\n' ' '; echo
+command -v ufw >/dev/null || {{ echo missing; exit 0; }}
+echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added"
+        ))
         .await?
         .ok()?;
     let (sshd, rest) = text.split_once('\n').unwrap_or(("", &text));
+    let sshd: Vec<u16> = sshd
+        .split_whitespace()
+        .filter_map(|p| p.parse().ok())
+        .collect();
+    let ssh_known = !ports.is_empty() || !sshd.is_empty();
     let client = if target.is_local() {
-        ports = sshd
-            .split_whitespace()
-            .filter_map(|p| p.parse().ok())
-            .collect();
+        ports = sshd.clone();
         // A panel that only this machine can reach needs no open port.
         if !panel_is_closed() {
             ports.push(panel_port());
@@ -213,10 +222,7 @@ echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added",
         client
     };
     if !target.is_local() && ports.is_empty() {
-        ports = sshd
-            .split_whitespace()
-            .filter_map(|p| p.parse().ok())
-            .collect();
+        ports = sshd;
     }
     let (status, rules) = rest.split_once("--rules--").unwrap_or((rest, ""));
     let status = status.strip_prefix("installed\n").unwrap_or("");
@@ -226,6 +232,7 @@ echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added",
         status: status.trim().into(),
         rules: rules.lines().filter_map(Rule::parse).collect(),
         access: Access { client, ports },
+        ssh_known,
     })
 }
 
@@ -335,7 +342,7 @@ pub async fn enable(
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     apply(&app, &actor, &id, "on", |fw| {
-        if fw.access.ports.is_empty() {
+        if !fw.ssh_known {
             return bad("The SSH port could not be found, so turning the firewall on could lock you out.");
         }
         let mut rules = fw.rules.clone();

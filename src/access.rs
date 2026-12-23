@@ -396,6 +396,7 @@ mod tests {
             "/opendeploy-backup/restore",
             "/certificates",
             "/panel-domain",
+            "/panel-close",
             "/panel-address",
             "/panel-address/detect",
             "/ssh-keys",

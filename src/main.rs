@@ -761,6 +761,7 @@ fn router(app: App) -> Router {
         .route("/panel-address", post(traefik::set_panel_address))
         .route("/panel-address/detect", post(traefik::detect_panel_address))
         .route("/panel-domain", post(traefik::set_panel_domain))
+        .route("/panel-close", post(traefik::close_panel))
         .route("/compose", get(compose::list).post(compose::create))
         .route("/compose/{id}", get(compose::show))
         .route("/compose/{id}/raw", post(compose::save_raw))

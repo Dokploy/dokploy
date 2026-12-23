@@ -1,5 +1,8 @@
+use std::net::SocketAddr;
+
 use axum::Form;
-use axum::extract::{Path, Query, State};
+use axum::extract::{ConnectInfo, Path, Query, State};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
@@ -13,10 +16,12 @@ use crate::jobs::Job;
 use crate::logs::Choice;
 use crate::util::{is_host, quote};
 use crate::web_files::{self, Setup};
-use crate::{App, jobs, servers, tunnel, ui};
+use crate::{App, firewall, jobs, servers, tunnel, ui};
 
 pub const VERSION: &str = "3.7.16";
 pub const DYNAMIC: &str = "/etc/dokploy/traefik/dynamic";
+/// Written by install.sh and read by systemd.
+const SETTINGS: &str = "/etc/opendeploy.env";
 /// The address the TypeScript build writes by default. Let's Encrypt refuses it.
 const PLACEHOLDER_EMAIL: &str = "test@localhost.com";
 
@@ -363,13 +368,27 @@ pub async fn panel_host(pool: &PgPool) -> AppResult<Option<String>> {
     )
 }
 
-pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn show(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> AppResult<Html> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
+    let https = crate::quick_connect::https(peer, &headers);
+    let open_port = (!firewall::panel_is_closed() && std::path::Path::new(SETTINGS).exists())
+        .then(firewall::panel_port);
     let s = status(&target).await?;
     let missing = s.state == "missing";
     let base = format!("/servers/{id}/web");
     let email = Some(s.email.as_str()).filter(|e| *e != PLACEHOLDER_EMAIL);
     let host = panel_host(&app.pool).await?;
+    let address = servers::address(&app, None).await?;
+    let free = address
+        .as_deref()
+        .filter(|ip| *ip != HERE)
+        .map(|ip| format!("opendeploy-{}.sslip.io", ip.replace(['.', ':'], "-")));
     let more = match missing {
         true => None,
         false => Some(html! {
@@ -401,11 +420,20 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     button { "Save domain" }
                 }
                 p.muted { "Point the domain's DNS record to this server first. The certificate is requested when the domain is first opened." }
+                @match (&host, &free) {
+                    (Some(host), _) if !https => p { "Open " a href=(format!("https://{host}/servers/local/web")) { "https://" (host) } ". " span.muted { "The first time can take a minute." @if let Some(port) = open_port { " Once it works, you can close port " (port) " there." } } },
+                    (Some(host), _) => @if let Some(port) = open_port {
+                        (ui::action("/panel-close", &format!("Close port {port}"), Some(&format!("Open OpenDeploy only at https://{host} from now on? To open the port again, run the installer with OPENDEPLOY_HOST=0.0.0.0.")), &[]))
+                        p.muted { "OpenDeploy also answers without HTTPS on port " (port) ". You no longer need that." }
+                    },
+                    (None, Some(free)) => { (ui::action("/panel-domain", "Use a free address with HTTPS", None, &[("host", free)])) },
+                    _ => {},
+                }
             }
             @if id == "local" {
                 h2 { "Public IP address" }
                 form method="post" action="/panel-address" {
-                    label { "IP address of this server" input name="ip" value=[servers::address(&app, None).await?] placeholder="203.0.113.5" autocapitalize="off"; }
+                    label { "IP address of this server" input name="ip" value=[address] placeholder="203.0.113.5" autocapitalize="off"; }
                     button { "Save address" }
                 }
                 (ui::action("/panel-address/detect", "Find the address", None, &[]))
@@ -632,6 +660,61 @@ pub async fn set_panel_domain(
             .await?;
     }
     Ok(Redirect::to("/servers/local/web"))
+}
+
+/// Leaves the domain as the only way in. Only a browser that came through it may ask for that.
+pub async fn close_panel(
+    State(app): State<App>,
+    actor: Actor,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> AppResult<Redirect> {
+    let (_, target) = servers::open(&app, &actor, "local").await?;
+    if !crate::quick_connect::https(peer, &headers) || panel_host(&app.pool).await?.is_none() {
+        return bad(
+            "Open OpenDeploy at its own domain with HTTPS first, so that it is certain to work.",
+        );
+    }
+    if !app.jobs.lock().unwrap().is_empty() {
+        return bad(
+            "OpenDeploy starts again for this, which would stop what is running now. Try again when it has finished.",
+        );
+    }
+    let port = firewall::panel_port();
+    let state = app.clone();
+    let url = jobs::spawn(
+        &app,
+        &actor,
+        format!("Close port {port}"),
+        move |job| async move {
+            target
+                .root_job(
+                    &format!(
+                        r"set -e
+grep -q '^HOST=' {SETTINGS} || echo HOST= >> {SETTINGS}
+sed -i 's/^HOST=.*/HOST=127.0.0.1/' {SETTINGS}
+if command -v ufw >/dev/null; then
+  ufw allow from 172.16.0.0/12 to any port {port} proto tcp
+  ufw delete allow {port}/tcp || true
+fi"
+                    ),
+                    None,
+                    &job,
+                )
+                .await?;
+            job.line("\nOpenDeploy starts again now. This page is back in a moment.");
+            // Leaves the page that shows this log the time to fetch the last line.
+            tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+            jobs::finish_early(&state, &job).await?;
+            target
+                .root("systemctl --no-block restart opendeploy")
+                .await?
+                .ok()?;
+            Ok(())
+        },
+    )
+    .await?;
+    Ok(Redirect::to(&url))
 }
 
 #[derive(Deserialize)]

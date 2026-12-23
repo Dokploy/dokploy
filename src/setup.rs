@@ -9,7 +9,7 @@ use crate::access::Actor;
 use crate::error::AppResult;
 use crate::exec::Target;
 use crate::jobs::{self, Job};
-use crate::{App, servers, traefik, ui};
+use crate::{App, firewall, servers, traefik, ui};
 
 /// Only for a server that was empty: a swap file for little memory, and limits for the log files
 /// and the build cache of Docker, which fill a small disk otherwise.
@@ -112,7 +112,7 @@ if [ -n "$missing" ]; then
   echo "Installing$missing."
   apt update; apt install -y --no-install-recommends $missing
 fi
-ssh=$( { echo "@SSH@"; sshd -T 2>/dev/null | awk '$1=="port"{print $2}'; } | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -un)
+ssh=$( { echo "@SSH@"; @SSH_PORTS@; } | tr ' ' '\n' | grep -E '^[0-9]+$' | sort -un)
 [ -n "$ssh" ] || { echo "The SSH port could not be found, so nothing was changed." >&2; exit 1; }
 
 if [ ! -e /etc/fail2ban/jail.d/opendeploy.conf ]; then
@@ -142,23 +142,31 @@ if [ -n "$used" ]; then
 fi
 for port in $ssh 80 443; do ufw allow "$port/tcp" >/dev/null; done
 ufw allow 443/udp >/dev/null
-[ -z "@PANEL@" ] || ufw allow from 172.16.0.0/12 to any port "@PANEL@" proto tcp >/dev/null
+[ -z "@PANEL@" ] || ufw allow from @VISITORS@ to any port "@PANEL@" proto tcp >/dev/null
 ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw --force enable >/dev/null
-echo "The firewall is on. Open: SSH ($(echo $ssh)), 80 and 443."
+echo "The firewall is on. Open: SSH ($(echo $ssh)), 80, 443@MORE@."
 "#;
 
 /// Firewall, SSH protection and security updates.
 pub fn protect_script(target: &Target) -> String {
+    let closed = firewall::panel_is_closed();
+    let visitors = if closed { "172.16.0.0/12" } else { "any" };
     let (ssh, panel) = match target {
         Target::Remote(remote) => (remote.port.to_string(), String::new()),
-        Target::Local => (
-            String::new(),
-            std::env::var("PORT").unwrap_or_else(|_| "3000".into()),
-        ),
+        Target::Local => (String::new(), firewall::panel_port().to_string()),
     };
-    PROTECT.replace("@SSH@", &ssh).replace("@PANEL@", &panel)
+    let more = match closed || panel.is_empty() {
+        true => String::new(),
+        false => format!(" and {panel} for OpenDeploy"),
+    };
+    PROTECT
+        .replace("@SSH_PORTS@", firewall::SSH_PORTS)
+        .replace("@SSH@", &ssh)
+        .replace("@PANEL@", &panel)
+        .replace("@VISITORS@", visitors)
+        .replace("@MORE@", &more)
 }
 
 async fn protect(target: &Target, job: &Job) -> AppResult<()> {

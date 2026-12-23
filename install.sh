@@ -5,6 +5,7 @@
 #   OPENDEPLOY_REPOSITORY     owner/name on GitHub
 #   OPENDEPLOY_BINARY         path of a finished program to install
 #   OPENDEPLOY_LEAVE_MACHINE  set it to 1 to keep the firewall, swap and updates of this machine as they are
+#   OPENDEPLOY_HOST           address the web interface listens on: 0.0.0.0 on a server, 127.0.0.1 on a computer with a desktop
 #   PORT                      port of the web interface, 3000 if not set
 set -euo pipefail
 
@@ -15,6 +16,9 @@ settings=/etc/opendeploy.env
 unit=/etc/systemd/system/opendeploy.service
 # The names from before this program was called OpenDeploy.
 old=dokploy-rs
+
+listen=${OPENDEPLOY_HOST:-}
+[[ -z $listen || $listen =~ ^[0-9.]+$ ]] || { echo "OPENDEPLOY_HOST must be an IPv4 address." >&2; exit 1; }
 
 say() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nError: %s\n' "$*" >&2; exit 1; }
@@ -92,7 +96,7 @@ lend_swap() {
 build() {
   local jobs
   if [ "$(memory)" -lt 3500 ]; then lend_swap $((4096 - $(memory))); fi
-  jobs=$(($(memory) / 2000)); [ "$jobs" -le "$(nproc)" ] || jobs=$(nproc)
+  jobs=$(($(memory) / 2000)); [ "$jobs" -le "$(nproc)" ] || jobs=$(nproc); [ "$jobs" -ge 1 ] || jobs=1
   say "Building from source. This takes a while."
   if command -v apt-get >/dev/null; then packages git gcc libc6-dev ca-certificates
   else packages git gcc glibc-devel; fi
@@ -131,6 +135,10 @@ if [ ! -f "$settings" ] && [ -f "/etc/$old.env" ]; then
   rm -f "/etc/$old.env" "/etc/systemd/system/$old.service"
 fi
 if [ ! -f "$settings" ]; then
+  if [ -z "$listen" ]; then
+    # On a computer with a desktop the browser runs on the same machine.
+    if [ -n "$wsl" ] || command -v Xorg Xwayland gnome-shell plasmashell >/dev/null; then listen=127.0.0.1; else listen=0.0.0.0; fi
+  fi
   say "Creating the database"
   if docker volume inspect opendeploy-postgres >/dev/null 2>&1; then
     fail "There is a database of an earlier install (Docker volume opendeploy-postgres), but its password in $settings is missing. Restore that file, or delete the container and the volume opendeploy-postgres if you do not need the data."
@@ -149,7 +157,7 @@ DATABASE_URL=postgres://opendeploy:$password@127.0.0.1:$database_port/opendeploy
 BETTER_AUTH_SECRET=$(secret)
 OPENDEPLOY_SETUP_TOKEN=$(secret)
 OPENDEPLOY_REPOSITORY=$repository
-HOST=127.0.0.1
+HOST=$listen
 PORT=$port
 ${OPENDEPLOY_LEAVE_MACHINE:+OPENDEPLOY_LEAVE_MACHINE=1}
 SETTINGS
@@ -158,6 +166,15 @@ SETTINGS
     -p "127.0.0.1:$database_port:5432" -v opendeploy-postgres:/var/lib/postgresql/data postgres:17-alpine \
     postgres -c shared_buffers=32MB -c max_connections=40 -c maintenance_work_mem=32MB -c min_wal_size=32MB -c max_wal_size=256MB -c jit=off >/dev/null
   mv "$settings.part" "$settings"
+fi
+if [ -n "$listen" ]; then
+  sed -i "s/^HOST=.*/HOST=$listen/" "$settings"
+  if [[ $listen != 127.* && -z ${OPENDEPLOY_LEAVE_MACHINE:-} ]]; then
+    if command -v ufw >/dev/null && LC_ALL=C ufw status | grep -q '^Status: active'; then ufw allow "$port/tcp" >/dev/null
+    elif command -v firewall-cmd >/dev/null && firewall-cmd -q --state 2>/dev/null; then
+      firewall-cmd -q --permanent --add-port="$port/tcp"; firewall-cmd -q --add-port="$port/tcp"
+    fi
+  fi
 fi
 if ! grep -q '^OPENDEPLOY_SETUP_TOKEN=' "$settings"; then
   printf '\nOPENDEPLOY_SETUP_TOKEN=%s\n' "$(secret)" >>"$settings"
@@ -204,21 +221,31 @@ systemctl restart opendeploy
 for _ in $(seq 60); do
   if curl -fsS -o /dev/null --noproxy '*' "http://127.0.0.1:$port/login" 2>/dev/null; then
     say "OpenDeploy $version is running"
-    link=http://localhost:$port
-    address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-    owner=$link/setup?token=$(sed -n 's/^OPENDEPLOY_SETUP_TOKEN=//p' "$settings")
+    page=/login
+    token=/setup?token=$(sed -n 's/^OPENDEPLOY_SETUP_TOKEN=//p' "$settings")
     # Once there is an owner, this page sends the browser to the login.
-    if [ "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' "${owner/localhost/127.0.0.1}")" = 200 ]; then
-      printf 'Create your account in the browser. The link works once:\n\n  %s\n' "$owner"
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' "http://127.0.0.1:$port$token")" = 200 ]; then
+      page=$token
+      printf 'Create your account in the browser. The link works once:\n'
     else
-      printf 'Open it in the browser:\n\n  %s\n' "$link"
+      printf 'Open it in the browser:\n'
     fi
-    if ! grep -q '^HOST=127\.' "$settings"; then
-      printf '\nOr as before:\n\n  http://%s:%s\n\nThat way has no HTTPS. Once you open it through a domain or the first link, set HOST=127.0.0.1 in %s and restart opendeploy.\n' "${address:-ADDRESS}" "$port" "$settings"
+    address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+    if grep -q '^HOST=127\.' "$settings"; then
+      printf '\n  http://localhost:%s%s\n' "$port" "$page"
+      if [ -z "$wsl" ]; then
+        printf '\nIt only opens on this machine. On a server, run this on your computer first and leave it open:\n\n  ssh -L %s:127.0.0.1:%s root@%s\n\nOr let everybody reach the login: run the installer again with OPENDEPLOY_HOST=0.0.0.0 in front of bash.\n' "$port" "$port" "${address:-ADDRESS}"
+      fi
+      exit 0
     fi
-    if [ -z "$wsl" ]; then
-      printf '\nIf this is a server and not the computer in front of you, run this on your computer first and leave it open:\n\n  ssh -L %s:127.0.0.1:%s root@%s\n' "$port" "$port" "${address:-ADDRESS}"
-    fi
+    case $address in
+      ''|10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.*)
+        outside=$(curl -4fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)
+        if [[ $outside =~ ^[0-9.]+$ ]]; then
+          printf '\n  http://%s:%s%s\n\nOr from the network of this machine:\n' "$outside" "$port" "$page"
+        fi ;;
+    esac
+    printf '\n  http://%s:%s%s\n\nIf it does not open, allow TCP port %s in the firewall of your provider.\n' "${address:-ADDRESS}" "$port" "$page" "$port"
     exit 0
   fi
   sleep 1

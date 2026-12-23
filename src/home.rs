@@ -1,4 +1,7 @@
-use axum::extract::State;
+use std::net::SocketAddr;
+
+use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use maud::{Html, html};
 use sqlx::{AssertSqlSafe, Row};
 
@@ -6,13 +9,18 @@ use crate::access::Actor;
 use crate::error::AppResult;
 use crate::overview::STATUSES;
 use crate::runs::SERVICES;
-use crate::{App, jobs, ui};
+use crate::{App, jobs, quick_connect, ui};
 
 fn count(n: i64, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+pub async fn show(
+    State(app): State<App>,
+    actor: Actor,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> AppResult<Html> {
     let s = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES}), statuses as ({STATUSES})
            select count(*), count(*) filter (where kind = 'application'), count(*) filter (where kind = 'compose'),
@@ -54,6 +62,9 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
         &actor,
         "Welcome back",
         html! {
+            @if actor.local && !quick_connect::confidential(peer, &headers) {
+                p.muted { "This connection is not encrypted. " a href="/servers/local/web" { "Open OpenDeploy with HTTPS" } }
+            }
             div.stats {
                 a.stat href="/projects" { span { "Projects" } strong { (projects) } small { (count(p.get(1), "environment", "environments")) } }
                 a.stat href="/overview" { span { "Services" } strong { (services) }
@@ -76,7 +87,7 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     @if servers == 0 && actor.is_admin() { p { a.button href="/servers" { "Connect a server" } } p.muted { "Your applications run there. Any VPS will do." } }
                     @else if actor.may("create_services") { p { a.button href="/deploy" { "Deploy a repository" } } p.muted { "Paste a Git address. OpenDeploy finds the framework, builds it, sets up its databases and gives it an address." } }
                     ol.steps {
-                        @if actor.is_admin() { li.done[servers > 0] { a href="/servers" { "Add a server" } p.muted { "Any VPS, with its IP address and password." @if actor.local { " Skip this to use the machine OpenDeploy runs on." } } } }
+                        @if actor.is_admin() && !actor.local { li.done[servers > 0] { a href="/servers" { "Add a server" } p.muted { "Any VPS, with its IP address and password." } } }
                         li.done[projects > 0] { a href="/projects" { "Create a project" } p.muted { "It keeps services that belong together in one place." } }
                         li { a href="/applications" { "Deploy an application" } ", " a href="/databases" { "a database" } " or " a href="/templates" { "a template" } p.muted { "From Git, a Docker image or a zip file." } }
                     }

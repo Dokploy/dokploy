@@ -330,15 +330,6 @@ pub struct SetupInput {
     setup_token: String,
 }
 
-fn setup_transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
-    if crate::quick_connect::confidential(peer, headers) {
-        return Ok(());
-    }
-    Err(AppError::Forbidden(
-        "The owner account is created over HTTPS or on this machine itself. On a server, run ssh -L 3000:127.0.0.1:3000 root@ITS-ADDRESS on your computer, leave it open and use http://localhost:3000.",
-    ))
-}
-
 #[derive(Default, Deserialize)]
 pub struct SetupQuery {
     #[serde(default)]
@@ -347,14 +338,11 @@ pub struct SetupQuery {
 
 pub async fn setup_form(
     State(app): State<App>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
     Query(query): Query<SetupQuery>,
 ) -> AppResult<Response> {
     if has_owner(&app).await? {
         return Ok(Redirect::to("/login").into_response());
     }
-    setup_transport(peer, &headers)?;
     Ok(ui::bare_page(
         "Create the owner account",
         html! {
@@ -377,11 +365,9 @@ pub async fn setup_form(
 
 pub async fn setup(
     State(app): State<App>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Form(input): Form<SetupInput>,
 ) -> AppResult<Response> {
-    setup_transport(peer, &headers)?;
     if Sha256::digest(&input.setup_token) != Sha256::digest(&*SETUP_TOKEN) {
         return bad(
             "The setup token is wrong. Use the link that the installer printed, or OPENDEPLOY_SETUP_TOKEN from /etc/opendeploy.env.",
