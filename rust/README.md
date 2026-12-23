@@ -77,6 +77,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Bookmarked templates; keeping new services off Dokploy's own server | Done |
 | Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
+| Storage of applications and databases, files of Compose services and published ports: add, change, remove | Done |
 | Databases: change the password, delete the data and start again | Done |
 | Encrypted environment variables, shared by project and environment | Done |
 | Projects and their environments: create, rename, copy, delete, variables; services can be renamed, copied and moved | Done; copies leave out stored data, domains, published ports and backup timetables, so that they cannot disturb the original |

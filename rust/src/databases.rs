@@ -18,7 +18,7 @@ use crate::jobs::Job;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, ai, copies, crypto, jobs, networks, runs, servers, ui};
+use crate::{App, ai, copies, crypto, jobs, mounts, networks, runs, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -114,7 +114,7 @@ impl Kind {
         }
     }
 
-    fn mount_path(self, image: &str) -> String {
+    pub fn mount_path(self, image: &str) -> String {
         match self {
             Kind::Postgres => {
                 let major = image
@@ -733,6 +733,7 @@ pub async fn show(
                 label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (db.env) } }
                 button { "Save and redeploy" }
             }
+            (mounts::section(kind.slug(), &db, &base))
             (networks)
             (place)
             @if actor.may("delete_services") {
@@ -905,12 +906,25 @@ pub async fn rebuild(
     actor: Actor,
     Path((kind, id)): Path<(String, String)>,
 ) -> AppResult<Redirect> {
-    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (kind, mut db) = load(&app, &actor, &kind, &id).await?;
+    // Other volumes may be shared with other services.
+    let all = db.mounts.clone();
+    db.mounts = all
+        .iter()
+        .filter(|m| mounts::is_data(kind.slug(), &db, m))
+        .cloned()
+        .collect();
+    if !db.mounts.iter().any(|m| m["type"] == "volume") {
+        return bad(
+            "The data of this database is not in a Docker volume, so it cannot be emptied here.",
+        );
+    }
     let script = format!(
         "set -e\n{}{}",
         swarm::remove_script(db.app_name()?),
         swarm::remove_volumes_script(&db)
     );
+    db.mounts = all;
     let url = deploy_after(&app, &actor, kind, db, "Empty", script, None).await?;
     Ok(Redirect::to(&url))
 }

@@ -23,7 +23,7 @@ use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
 use crate::{
-    App, apps, copies, crypto, databases, git, jobs, patches, servers, traefik, ui, webhook,
+    App, apps, copies, crypto, databases, git, jobs, mounts, patches, servers, traefik, ui, webhook,
 };
 
 const OVERRIDE: &str = "dokploy.override.yml";
@@ -363,7 +363,7 @@ pub async fn show(
                     @for m in files {
                         tr {
                             td { code { (m["filePath"].as_str().unwrap_or("")) } }
-                            td { (ui::action(&format!("{base}/files/delete"), "Delete", Some("Delete this file?"), &[("id", m["mountId"].as_str().unwrap_or(""))])) }
+                            td { a href=(format!("{base}/files/{}", m["mountId"].as_str().unwrap_or(""))) { "Change" } " " (ui::action(&format!("{base}/files/delete"), "Delete", Some("Delete this file?"), &[("id", m["mountId"].as_str().unwrap_or(""))])) }
                         }
                     }
                 }))
@@ -371,8 +371,7 @@ pub async fn show(
             details {
                 summary { "Add a file" }
                 form method="post" action=(format!("{base}/files")) {
-                    label { "File name" input name="name" required placeholder="config/app.conf" autocapitalize="off"; }
-                    (code("content", "", "Content"))
+                    (mounts::fields("compose", None))
                     button { "Add file" }
                 }
             }
@@ -687,32 +686,8 @@ pub async fn delete_domain(
     .await
 }
 
-#[derive(Deserialize)]
-pub struct FileInput {
-    name: String,
-    content: String,
-}
-
 pub fn is_file_name(name: &str) -> bool {
     !name.is_empty() && !name.starts_with('/') && build::is_repo_path(name)
-}
-
-pub async fn add_file(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-    Form(i): Form<FileInput>,
-) -> AppResult<Redirect> {
-    let name = i.name.trim();
-    if !is_file_name(name) {
-        return bad("Enter a relative file name such as config/app.conf.");
-    }
-    let s = load(&app, &actor, &id).await?;
-    if s.mounts.iter().any(|m| m["filePath"] == name) {
-        return bad("A file with this name already exists. Delete it first.");
-    }
-    insert_file(&app.pool, &id, name, &i.content.replace('\r', "")).await?;
-    Ok(back(&id))
 }
 
 pub async fn insert_file(
@@ -732,27 +707,6 @@ pub async fn insert_file(
     .execute(db)
     .await?;
     Ok(())
-}
-
-#[derive(Deserialize)]
-pub struct IdInput {
-    id: String,
-}
-
-pub async fn delete_file(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-    Form(i): Form<IdInput>,
-) -> AppResult<Redirect> {
-    change(
-        app,
-        actor,
-        id,
-        i.id,
-        r#"delete from mount where "composeId" = $1 and "mountId" = $2"#,
-    )
-    .await
 }
 
 /// The network that only this service and the web server share.

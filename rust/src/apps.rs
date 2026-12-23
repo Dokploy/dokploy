@@ -21,8 +21,8 @@ use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
 use crate::{
-    App, ai, copies, crypto, databases, git, jobs, networks, patches, previews, servers, ui,
-    uploads, webhook,
+    App, ai, copies, crypto, databases, git, jobs, mounts, networks, patches, previews, servers,
+    ui, uploads, webhook,
 };
 
 const KEPT_IMAGES: i64 = 5;
@@ -294,49 +294,29 @@ pub async fn show(
             h2 { "Published ports" }
             p.muted { "A published port is open to the whole internet, and ufw does not filter it." }
             @if !s.ports.is_empty() {
-                (ui::table(&["Server port", "Container port", "Protocol", ""], html! {
+                (ui::table(&["Server port", "Container port", "Protocol", "Way", ""], html! {
                     @for p in &s.ports {
                         tr {
                             td { (p["publishedPort"]) }
                             td { (p["targetPort"]) }
                             td { (p["protocol"].as_str().unwrap_or("")) }
-                            td { (ui::action(&format!("{base}/ports/delete"), "Delete", None, &[("id", p["portId"].as_str().unwrap_or(""))])) }
+                            td { @if p["publishMode"] == "host" { "Direct" } @else { "Through Swarm" } }
+                            td {
+                                (ui::action(&format!("{base}/ports/delete"), "Delete", None, &[("id", p["portId"].as_str().unwrap_or(""))]))
+                                details { summary { "Change" }
+                                    form method="post" action=(format!("{base}/ports")) { (port_fields(Some(p))) button { "Save port" } }
+                                }
+                            }
                         }
                     }
                 }))
             }
             form method="post" action=(format!("{base}/ports")) {
-                label { "Server port" input name="published" type="number" min="1" max="65535" required; }
-                label { "Container port" input name="target" type="number" min="1" max="65535" required; }
-                label { "Protocol" select name="protocol" { option value="tcp" { "TCP" } option value="udp" { "UDP" } } }
+                (port_fields(None))
                 button { "Add port" }
             }
 
-            h2 { "Storage" }
-            @if !s.mounts.is_empty() {
-                (ui::table(&["Type", "Source", "Path in the container", ""], html! {
-                    @for m in &s.mounts {
-                        tr {
-                            td { (m["type"].as_str().unwrap_or("")) }
-                            td { (["volumeName", "hostPath", "filePath"].iter().find_map(|k| m[k].as_str()).unwrap_or("")) }
-                            td { (m["mountPath"].as_str().unwrap_or("")) }
-                            td { (ui::action(&format!("{base}/mounts/delete"), "Detach", Some("Detach this storage? The data itself is kept."), &[("id", m["mountId"].as_str().unwrap_or(""))])) }
-                        }
-                    }
-                }))
-            }
-            form method="post" action=(format!("{base}/mounts")) {
-                label { "Type" select name="kind" {
-                    option value="volume" { "Docker volume" }
-                    option value="bind" { "Folder on the server" }
-                    option value="file" { "File with the content below" }
-                } }
-                label { "Volume name, server folder or file name" input name="source" required autocapitalize="off"; }
-                label { "Path in the container" input name="target" required placeholder="/data" autocapitalize="off"; }
-                (code("content", "", "File content"))
-                button { "Add storage" }
-            }
-            p.muted { "Changes to settings take effect with the next deployment." }
+            (mounts::section("application", &s, &base))
 
             (networks)
             (place)
@@ -639,6 +619,26 @@ pub struct PortInput {
     published: u16,
     target: u16,
     protocol: String,
+    #[serde(default)]
+    mode: String,
+    /// The port to change, or nothing for a new one.
+    #[serde(default)]
+    id: String,
+}
+
+fn port_fields(p: Option<&serde_json::Value>) -> Html {
+    let get = |key: &str| p.map(|p| p[key].clone()).unwrap_or_default();
+    let ingress = get("publishMode") == "ingress";
+    html! {
+        input type="hidden" name="id" value=(get("portId").as_str().unwrap_or(""));
+        label { "Server port" input name="published" type="number" min="1" max="65535" required value=[get("publishedPort").as_i64()]; }
+        label { "Container port" input name="target" type="number" min="1" max="65535" required value=[get("targetPort").as_i64()]; }
+        label { "Protocol" select name="protocol" { option value="tcp" { "TCP" } option value="udp" selected[get("protocol") == "udp"] { "UDP" } } }
+        label { "Way" select name="mode" {
+            option value="host" { "Direct: keeps the visitor's address, one copy per server" }
+            option value="ingress" selected[ingress] { "Through Swarm: spreads requests over all copies" }
+        } }
+    }
 }
 
 pub async fn add_port(
@@ -650,16 +650,33 @@ pub async fn add_port(
     if i.published == 0 || i.target == 0 || !matches!(i.protocol.as_str(), "tcp" | "udp") {
         return bad("Enter ports from 1 to 65535.");
     }
-    load(&app, &actor, &id).await?;
+    let mode = if i.mode.is_empty() { "host" } else { &i.mode };
+    if !matches!(mode, "host" | "ingress") {
+        return bad("Choose how the port is published.");
+    }
+    let s = load(&app, &actor, &id).await?;
+    let old = s.ports.iter().any(|p| p["portId"] == i.id);
+    if !i.id.is_empty() && !old {
+        return Err(AppError::NotFound);
+    }
+    let taken = s.ports.iter().any(|p| {
+        p["portId"] != i.id && p["publishedPort"] == i.published && p["protocol"] == i.protocol
+    });
+    if taken {
+        return bad("This application already publishes this server port.");
+    }
     sqlx::query(
-        r#"insert into port ("portId", "publishedPort", "targetPort", protocol, "applicationId")
-           values ($1, $2, $3, $4::"protocolType", $5)"#,
+        r#"insert into port ("portId", "publishedPort", "targetPort", protocol, "applicationId", "publishMode")
+           values ($1, $2, $3, $4::"protocolType", $5, $6::"publishModeType")
+           on conflict ("portId") do update set "publishedPort" = $2, "targetPort" = $3, protocol = $4::"protocolType",
+             "publishMode" = $6::"publishModeType""#,
     )
-    .bind(random(21))
+    .bind(if old { i.id } else { random(21) })
     .bind(i32::from(i.published))
     .bind(i32::from(i.target))
     .bind(&i.protocol)
     .bind(&id)
+    .bind(mode)
     .execute(&app.pool)
     .await?;
     Ok(back(&id))
@@ -678,66 +695,6 @@ pub async fn delete_port(
 ) -> AppResult<Redirect> {
     load(&app, &actor, &id).await?;
     sqlx::query(r#"delete from port where "portId" = $1 and "applicationId" = $2"#)
-        .bind(&i.id)
-        .bind(&id)
-        .execute(&app.pool)
-        .await?;
-    Ok(back(&id))
-}
-
-#[derive(Deserialize)]
-pub struct MountInput {
-    kind: String,
-    source: String,
-    target: String,
-    content: String,
-}
-
-pub async fn add_mount(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-    Form(i): Form<MountInput>,
-) -> AppResult<Redirect> {
-    let (source, target) = (i.source.trim(), i.target.trim());
-    let plain = |p: &str| !p.contains(char::is_control) && !p.split('/').any(|x| x == "..");
-    if !target.starts_with('/') || !plain(target) {
-        return bad("The path in the container must start with a slash.");
-    }
-    let column = match i.kind.as_str() {
-        "volume" if is_docker_name(source) => "volumeName",
-        "bind" if source.starts_with('/') && plain(source) => "hostPath",
-        "file" if !source.starts_with('/') && !source.is_empty() && plain(source) => "filePath",
-        _ => {
-            return bad(
-                "Enter a valid volume name, an absolute server folder, or a relative file name.",
-            );
-        }
-    };
-    load(&app, &actor, &id).await?;
-    sqlx::query(sqlx::AssertSqlSafe(format!(
-        r#"insert into mount ("mountId", type, "{column}", "mountPath", content, "serviceType", "applicationId")
-           values ($1, $2::"mountType", $3, $4, $5, 'application', $6)"#
-    )))
-    .bind(random(21))
-    .bind(&i.kind)
-    .bind(source)
-    .bind(target)
-    .bind((i.kind == "file").then(|| i.content.replace('\r', "")))
-    .bind(&id)
-    .execute(&app.pool)
-    .await?;
-    Ok(back(&id))
-}
-
-pub async fn delete_mount(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-    Form(i): Form<IdInput>,
-) -> AppResult<Redirect> {
-    load(&app, &actor, &id).await?;
-    sqlx::query(r#"delete from mount where "mountId" = $1 and "applicationId" = $2"#)
         .bind(&i.id)
         .bind(&id)
         .execute(&app.pool)

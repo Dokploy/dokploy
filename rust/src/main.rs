@@ -29,6 +29,7 @@ mod keys;
 mod members;
 mod migrate;
 mod monitor;
+mod mounts;
 mod networks;
 mod nodes;
 mod notify;
@@ -337,8 +338,24 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/resources", post(apps::save_resources))
         .route("/applications/{id}/ports", post(apps::add_port))
         .route("/applications/{id}/ports/delete", post(apps::delete_port))
-        .route("/applications/{id}/mounts", post(apps::add_mount))
-        .route("/applications/{id}/mounts/delete", post(apps::delete_mount))
+        .route("/applications/{id}/mounts", post(mounts::application::add))
+        .route(
+            "/applications/{id}/mounts/delete",
+            post(mounts::application::delete),
+        )
+        .route(
+            "/applications/{id}/mounts/{mount}",
+            get(mounts::application::show).post(mounts::application::change),
+        )
+        .route("/databases/{kind}/{id}/mounts", post(mounts::database::add))
+        .route(
+            "/databases/{kind}/{id}/mounts/delete",
+            post(mounts::database::delete),
+        )
+        .route(
+            "/databases/{kind}/{id}/mounts/{mount}",
+            get(mounts::database::show).post(mounts::database::change),
+        )
         .route("/applications/{id}/deploy", post(apps::deploy))
         .route("/git-accounts", get(git::list))
         .route("/git-accounts/new/{kind}", get(git::new).post(git::create))
@@ -584,8 +601,12 @@ fn router(app: App) -> Router {
             "/compose/{id}/domains/{domain}/delete",
             post(compose::delete_domain),
         )
-        .route("/compose/{id}/files", post(compose::add_file))
-        .route("/compose/{id}/files/delete", post(compose::delete_file))
+        .route("/compose/{id}/files", post(mounts::composed::add))
+        .route("/compose/{id}/files/delete", post(mounts::composed::delete))
+        .route(
+            "/compose/{id}/files/{mount}",
+            get(mounts::composed::show).post(mounts::composed::change),
+        )
         .route("/compose/{id}/logs", get(compose::logs))
         .route("/templates", get(templates::list))
         .route("/templates/{id}/bookmark", post(templates::bookmark))
