@@ -30,7 +30,10 @@ pub(crate) fn https(peer: SocketAddr, headers: &HeaderMap) -> bool {
             .ok()
             .and_then(|v| v.parse().ok())
             == Some(peer.ip());
-    trusted && headers.get("x-forwarded-proto").is_some_and(|v| v == "https")
+    trusted
+        && headers
+            .get("x-forwarded-proto")
+            .is_some_and(|v| v == "https")
 }
 
 pub(crate) fn transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
@@ -502,7 +505,8 @@ pub async fn rotate(
     two_factor::require_fresh(&app, &actor, &confirm.code).await?;
     let url = format!("/servers/{id}/settings");
     tokio::spawn(async move { rotate_key(&app, &actor, &id).await })
-        .await.context("key rotation stopped")??;
+        .await
+        .context("key rotation stopped")??;
     Ok(Redirect::to(&url))
 }
 
@@ -529,14 +533,21 @@ async fn rotate_key(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
         let Target::Remote(remote) = &mut target else {
             return Err(AppError::NotFound);
         };
-        let session = timeout(LIMIT, remote.connect()).await.map_err(timed_out)??;
+        let session = timeout(LIMIT, remote.connect())
+            .await
+            .map_err(timed_out)??;
         let next = generate(remote, &key_id)?;
         sqlx::query(r#"update "ssh-key" set "privateKey"=$1, "publicKey"=$2 where "sshKeyId"=$3"#)
             .bind(crypto::encrypt_ssh(&remote.private_key)?)
-            .bind(&next).bind(&key_id)
-            .execute(&mut *tx).await?;
+            .bind(&next)
+            .bind(&key_id)
+            .execute(&mut *tx)
+            .await?;
         sqlx::query("update opendeploy.managed_access set retired=$1 where server_id=$2")
-            .bind(&previous).bind(id).execute(&mut *tx).await?;
+            .bind(&previous)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
         run(&session, &add_key(&next)).await?;
         if let Err(e) = target.root("true").await.and_then(|o| o.ok()) {
             run(&session, &remove_key(&next)).await?;
@@ -552,8 +563,13 @@ async fn rotate_key(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
     }
     let cleanup = format!("sh -c {}", quote(&remove_key(&old)));
     target.user(&cleanup).await?.ok()?;
-    sqlx::query("update opendeploy.managed_access set retired=null where server_id=$1 and retired=$2")
-        .bind(id).bind(&old).execute(&app.pool).await?;
+    sqlx::query(
+        "update opendeploy.managed_access set retired=null where server_id=$1 and retired=$2",
+    )
+    .bind(id)
+    .bind(&old)
+    .execute(&app.pool)
+    .await?;
     tracing::info!(server = %id, user = %actor.id, "Dedicated key rotated");
     Ok(())
 }
@@ -693,6 +709,7 @@ mod tests {
         assert!(remote.bootstrap(password.clone()).await.is_err());
         remote.pinned_key = Some(input.fingerprint.clone());
         let session = remote.bootstrap(password).await.unwrap();
+        assert!(run(&session, &as_root(EMPTY)).await.is_err());
         assert!(
             run(&session, servers::FACTS)
                 .await
@@ -722,20 +739,63 @@ mod tests {
         rotate_key(&app, &actor, "fixture").await.unwrap();
         assert!(target.user("true").await.is_err());
         let (_, target) = servers::open(&app, &actor, "fixture").await.unwrap();
-        assert_eq!(target.user("id -u").await.unwrap().ok().unwrap().trim(), "0");
+        assert_eq!(
+            target.user("id -u").await.unwrap().ok().unwrap().trim(),
+            "0"
+        );
         let code = two_factor::code_at(&secret, chrono::Utc::now().timestamp() / 30);
         let _ = disconnect(
             State(app.clone()),
             actor.clone(),
             Path("fixture".into()),
             ConnectInfo("127.0.0.1:8080".parse()?),
-            h,
+            h.clone(),
             Form(Confirm { code }),
         )
         .await
         .unwrap();
         assert!(servers::open(&app, &actor, "fixture").await.is_err());
         assert!(target.user("true").await.is_err());
+        let panel = servers::list(
+            State(app.clone()),
+            actor.clone(),
+            ConnectInfo("127.0.0.1:8080".parse()?),
+            h.clone(),
+        )
+        .await
+        .unwrap()
+        .into_string();
+        assert!(panel.contains("/servers/quick-connect"));
+        let insecure = servers::list(
+            State(app.clone()),
+            actor.clone(),
+            ConnectInfo("127.0.0.1:8080".parse()?),
+            HeaderMap::new(),
+        )
+        .await
+        .unwrap()
+        .into_string();
+        assert!(!insecure.contains("/servers/quick-connect"));
+        let legacy = random(64);
+        sqlx::query(
+            r#"insert into "ssh-key" ("sshKeyId","privateKey","publicKey",name,"createdAt","organizationId")
+               values ('legacy',$1,'test','Legacy',$2,'fixture')"#,
+        )
+        .bind(&legacy)
+        .bind(now_iso())
+        .execute(&pool)
+        .await?;
+        crate::keys::protect_existing(&pool).await?;
+        crate::keys::protect_existing(&pool).await?;
+        let protected: String =
+            sqlx::query_scalar(r#"select "privateKey" from "ssh-key" where "sshKeyId"='legacy'"#)
+                .fetch_one(&pool)
+                .await?;
+        assert!(protected.starts_with("ssh:v1:"));
+        assert_eq!(
+            crate::apps::git_key(&pool, &actor, "legacy").await.unwrap(),
+            legacy
+        );
         Ok(())
     }
 

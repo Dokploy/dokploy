@@ -10,7 +10,10 @@ createdb vps_fixture
 export VPS_FIXTURE_DB="postgresql:///vps_fixture?host=/var/run/postgresql"
 docker build -q -t vps-fixture - <<'DOCKER'
 FROM ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server util-linux && mkdir -p /run/sshd && rm -f /etc/ssh/ssh_host_*
+RUN apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server util-linux iproute2 && \
+    apt-get -s install --no-install-recommends docker.io docker-compose-v2 >/dev/null && \
+    mkdir -p /run/sshd && rm -f /etc/ssh/ssh_host_*
 DOCKER
 docker run --rm -d --name vps-fixture -p 127.0.0.1:20222:22 vps-fixture sleep 300
 trap 'docker rm -f vps-fixture >/dev/null 2>&1 || true' EXIT

@@ -551,9 +551,8 @@ impl Remote {
                     && fingerprint != self.pinned_key =>
             {
                 return Err(AppError::Remote(
-                    "The server's SSH host key has changed since the first connection. \
-                     If you reinstalled the server, open its Settings tab and reset the host key. \
-                     Otherwise someone may be intercepting the connection."
+                    "The SSH host fingerprint does not match. No credentials were sent. \
+                     Verify the address and host key with the provider before reconnecting."
                         .into(),
                 ));
             }

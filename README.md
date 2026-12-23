@@ -67,7 +67,7 @@ Use Settings → Revoke access and disconnect after moving dependent services. T
 authenticator code and a reachable VPS. It removes only the dedicated key and the saved connection.
 It does not uninstall packages, undo deployments or kill running processes. Keep an independent
 recovery login. For a new host or changed fingerprint, disconnect before reprovisioning.
-The browser host terminal requires a fresh code per connection. This is a privileged management
+The browser host terminal and Run as root require a fresh code for each request on managed servers. This is a privileged management
 panel. Grant server, Docker and deployment permissions only to people trusted with the host.
 
 ## Releases and updates

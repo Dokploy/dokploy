@@ -320,7 +320,10 @@ mod tests {
 
     #[test]
     fn a_grant_is_single_use_and_scoped_to_the_session_and_host() {
-        let mut actor = Actor::default();
+        let mut actor = Actor {
+            user: auth::User::default(),
+            limits: None,
+        };
         actor.user.token = "test token".into();
         grant(&actor, "one", true, false);
         assert!(!grant(&actor, "two", false, true));

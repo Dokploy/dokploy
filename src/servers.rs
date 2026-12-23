@@ -518,10 +518,10 @@ pub(crate) async fn removable(app: &App, actor: &Actor, id: &str) -> AppResult<(
             "Applications are built on this server. Choose another build server for them first.",
         );
     }
-    if has_services(&app, &actor, &id).await? {
-        return bad("This server still has applications or databases. Delete them first.");
+    if has_services(app, actor, id).await? {
+        return bad("Move the applications and databases on this server before disconnecting.");
     }
-    if telemetry::in_use(&app, &actor, &id).await? {
+    if telemetry::in_use(app, actor, id).await? {
         return bad(
             "This server still sends logs or its load. Remove its choice on the Logs & Metrics page first.",
         );

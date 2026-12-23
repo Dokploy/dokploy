@@ -299,10 +299,28 @@ pub struct SetupInput {
     setup_token: String,
 }
 
-pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
+fn setup_transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
+    let local = peer.ip().is_loopback()
+        && headers
+            .get(header::HOST)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<axum::http::uri::Authority>().ok())
+            .is_some_and(|a| matches!(a.host(), "localhost" | "127.0.0.1" | "[::1]"));
+    if local || crate::quick_connect::https(peer, headers) {
+        return Ok(());
+    }
+    Err(AppError::Forbidden("Create the first owner over HTTPS or a local SSH tunnel."))
+}
+
+pub async fn setup_form(
+    State(app): State<App>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> AppResult<Response> {
     if has_owner(&app).await? {
         return Ok(Redirect::to("/login").into_response());
     }
+    setup_transport(peer, &headers)?;
     Ok(ui::bare_page(
         "Create the owner account",
         html! {
@@ -321,9 +339,11 @@ pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
 
 pub async fn setup(
     State(app): State<App>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Form(input): Form<SetupInput>,
 ) -> AppResult<Response> {
+    setup_transport(peer, &headers)?;
     let token = std::env::var("OPENDEPLOY_SETUP_TOKEN").unwrap_or_default();
     if token.len() < 32 || input.setup_token != token {
         return bad(
