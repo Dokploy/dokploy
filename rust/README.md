@@ -73,6 +73,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Docker containers, images, builds, volumes, clean-up, recent events | Done |
 | Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
+| Health of a server (memory, disk, open files, addresses left in Docker networks, errors of Docker) | Done |
 | NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
 | Bookmarked templates; keeping new services off Dokploy's own server | Done |
 | Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |

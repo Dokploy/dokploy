@@ -469,7 +469,7 @@ pub async fn delete(
     Ok(Redirect::to("/servers"))
 }
 
-const FACTS: &str = r#"
+pub const FACTS: &str = r#"
 . /etc/os-release 2>/dev/null
 echo "Hostname=$(uname -n)"
 echo "System=${PRETTY_NAME:-$(uname -s)}"

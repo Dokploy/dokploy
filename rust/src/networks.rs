@@ -110,6 +110,23 @@ struct Found {
     driver: String,
 }
 
+/// Networks that exist in Docker and could be imported.
+pub async fn unknown(
+    app: &App,
+    target: &Target,
+    org: &str,
+    server: &str,
+) -> AppResult<Vec<String>> {
+    let known = of_server(app, org, server).await?;
+    let found = docker_networks(target).await?.into_iter();
+    Ok(found
+        .filter(|f| matches!(f.driver.as_str(), "bridge" | "overlay"))
+        .filter(|f| !RESERVED.contains(&f.name.as_str()) && f.name != "ingress")
+        .filter(|f| !known.iter().any(|n| n.name == f.name))
+        .map(|f| f.name)
+        .collect())
+}
+
 async fn docker_networks(target: &Target) -> AppResult<Vec<Found>> {
     let out = target
         .root("docker network ls --no-trunc --format '{{.ID}}\t{{.Name}}\t{{.Driver}}'")

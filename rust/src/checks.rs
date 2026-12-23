@@ -160,6 +160,22 @@ impl Facts {
     }
 }
 
+/// The same checks for the public API.
+pub async fn json(app: &App, actor: &Actor, id: &str) -> AppResult<Value> {
+    let (_, target) = servers::open(app, actor, id).await?;
+    let facts = Facts::parse(&target.root(FACTS).await?.ok()?);
+    let checks = facts.security().into_iter();
+    let shared = facts.shared_cards();
+    Ok(json!({
+        "checks": checks.map(|(name, good, text)| json!({"name": name, "ok": good, "result": text})).collect::<Vec<_>>(),
+        "time": facts.get("time"), "timezone": facts.get("zone"),
+        "gpu": {
+            "cards": facts.cards, "cudaVersion": facts.get("cuda"), "toolkitInstalled": facts.get("toolkit") == "yes",
+            "runtimeConfigured": facts.get("runtime") == "nvidia", "sharedWithServices": shared,
+        },
+    }))
+}
+
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let facts = Facts::parse(&target.root(FACTS).await?.ok()?);

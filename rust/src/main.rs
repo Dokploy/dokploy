@@ -5,6 +5,7 @@ mod api;
 mod api_keys;
 mod api_more;
 mod api_people;
+mod api_servers;
 mod api_update;
 mod apps;
 mod archive;
@@ -27,6 +28,7 @@ mod exec;
 mod files;
 mod firewall;
 mod git;
+mod health;
 mod jobs;
 mod keys;
 mod members;
@@ -320,6 +322,7 @@ fn router(app: App) -> Router {
             post(docker::remove_volume),
         )
         .route("/servers/{id}/docker/prune", post(docker::prune))
+        .route("/servers/{id}/docker/clean", post(docker::clean))
         .route("/xterm-6.0.0/{file}", get(terminal::asset))
         .route("/terminal.js", get(terminal::script))
         .route("/servers/{id}/terminal", get(terminal::show))
@@ -575,6 +578,7 @@ fn router(app: App) -> Router {
             get(web_files::files).post(web_files::save),
         )
         .route("/servers/{id}/security", get(checks::show))
+        .route("/servers/{id}/health", get(health::show))
         .route("/servers/{id}/gpu", post(checks::set_up_gpu))
         .route(
             "/servers/{id}/web/requests",

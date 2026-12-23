@@ -20,9 +20,9 @@ use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
 use crate::util::quote;
 use crate::{
-    App, ai, api_more, api_people, api_update, apps, backups, build, compose, crypto, databases,
-    dns, domains, files, git, jobs, notify, patches, projects, schedules, servers, telemetry, ui,
-    vaults, volumes, web_files, webhook,
+    App, ai, api_more, api_people, api_servers, api_update, apps, backups, build, compose, crypto,
+    databases, dns, domains, files, git, jobs, notify, patches, projects, schedules, servers,
+    telemetry, ui, vaults, volumes, web_files, webhook,
 };
 
 pub struct Operation {
@@ -402,6 +402,7 @@ fn operations() -> impl Iterator<Item = &'static Operation> {
         files::api::OPERATIONS,
         web_files::api::OPERATIONS,
         api_people::OPERATIONS,
+        api_servers::OPERATIONS,
     ]
     .into_iter()
     .flatten()

@@ -4,11 +4,13 @@ use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::Value;
+use sqlx::AssertSqlSafe;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::exec::Target;
 use crate::notify::{self, Event, Message};
+use crate::runs::SERVICES;
 use crate::util::{is_docker_name, is_image_ref, quote, random};
 use crate::{App, ai, jobs, servers, ui};
 
@@ -123,6 +125,13 @@ docker system df",
             pre.log { (usage) }
             (ui::action(&format!("{base}/prune"), "Clean up",
                 Some("Delete stopped containers, unused images and build cache? Volumes and older versions of your applications are kept."), &[]))
+            details {
+                summary { "Clean up one kind only" }
+                (ui::action(&format!("{base}/clean"), "Stopped containers", Some("Delete stopped containers? Those of Compose services are kept."), &[("what", "containers")]))
+                (ui::action(&format!("{base}/clean"), "Unused images", Some("Delete unused images? Older versions of your applications are kept."), &[("what", "images")]))
+                (ui::action(&format!("{base}/clean"), "Build cache", Some("Delete the build cache? The next builds take longer."), &[("what", "cache")]))
+                (ui::action(&format!("{base}/clean"), "Unused volumes", Some("Delete all volumes that no container uses, with the data in them? Volumes of services in Dokploy are kept, also of stopped ones."), &[("what", "volumes")]))
+            }
             @if nightly { p { "This also runs every night at 23:50 UTC." }
                 (ui::action(&format!("{base}/nightly"), "Do not clean up every night", None, &[("on", "")]))
             } @else { (ui::action(&format!("{base}/nightly"), "Clean up every night", Some("Clean up Docker on this server every night at 23:50 UTC?"), &[("on", "1")])) }
@@ -166,7 +175,10 @@ pub async fn container(
     if !is_docker_name(&input.id) {
         return bad("That is not a valid container.");
     }
-    if !matches!(input.action.as_str(), "start" | "stop" | "restart" | "rm") {
+    if !matches!(
+        input.action.as_str(),
+        "start" | "stop" | "restart" | "kill" | "rm"
+    ) {
         return bad("Unknown action.");
     }
     let force = if input.action == "rm" { " -f" } else { "" };
@@ -347,10 +359,12 @@ pub async fn remove_volume(
     .await
 }
 
+const CLEAN_CONTAINERS: &str = r#"echo "Stopped containers:"; docker container prune -f --filter 'label!=com.docker.compose.project'
+"#;
+
 /// Images that Dokploy built for applications have tags starting with "d-". Swarm no longer uses the
 /// older ones, but "Go back" needs them, so a plain `docker system prune -a` would break that.
-const CLEAN: &str = r#"echo "Stopped containers:"; docker container prune -f --filter 'label!=com.docker.compose.project'
-echo "Unused images:"; docker image prune -f
+const CLEAN_IMAGES: &str = r#"echo "Unused images:"; docker image prune -f
 used=$( { docker ps -aq | xargs -r docker inspect -f '{{.Image}}'; docker service ls --format '{{.Image}}' 2>/dev/null; } )
 docker images --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}}' | while read -r id name tag; do
   case "$name $tag" in *"<none>"*|*" d-"*) continue ;; esac
@@ -358,10 +372,60 @@ docker images --no-trunc --format '{{.ID}} {{.Repository}} {{.Tag}}' | while rea
   printf '%s\n' "$used" | grep -qF "$name:$tag@" && continue
   docker rmi "$name:$tag" || true
 done
-echo "Build cache:"; docker builder prune -af
 "#;
 
-async fn is_nightly(app: &App, id: &str) -> AppResult<bool> {
+const CLEAN_CACHE: &str = "echo 'Build cache:'; docker builder prune -af\n";
+
+fn clean_all() -> String {
+    [CLEAN_CONTAINERS, CLEAN_IMAGES, CLEAN_CACHE].concat()
+}
+
+/// Deletes volumes that no container uses. A stopped service may have no container, so everything
+/// that Dokploy knows by name is kept.
+async fn clean_volumes(app: &App, id: &str) -> AppResult<String> {
+    let known: Vec<String> = sqlx::query_scalar(AssertSqlSafe(format!(
+        r#"with svc as ({SERVICES})
+           select "appName" from svc where coalesce("serverId", 'local') = $1 and "appName" <> ''
+           union select "volumeName" from mount where "volumeName" <> ''"#
+    )))
+    .bind(id)
+    .fetch_all(&app.pool)
+    .await?;
+    Ok(format!(
+        r#"set -e
+known={}
+used=$(docker service ls -q | xargs -r docker service inspect -f '{{{{range .Spec.TaskTemplate.ContainerSpec.Mounts}}}}{{{{println .Source}}}}{{{{end}}}}')
+docker volume ls -qf dangling=true | while read -r volume; do
+  printf '%s\n' "$used" | grep -qxF -e "$volume" && continue
+  printf '%s\n' "$known" | awk -v v="$volume" '$0 == v || index(v, $0 "-") == 1 || index(v, $0 "_") == 1 {{ found = 1 }} END {{ exit !found }}' && {{ echo "Kept, because a service of Dokploy uses it: $volume"; continue; }}
+  docker volume rm "$volume" || true
+done"#,
+        quote(&known.join("\n"))
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct CleanInput {
+    what: String,
+}
+
+pub async fn clean(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(input): Form<CleanInput>,
+) -> AppResult<Redirect> {
+    let (title, script) = match input.what.as_str() {
+        "containers" => ("delete stopped containers", CLEAN_CONTAINERS.to_string()),
+        "images" => ("delete unused images", CLEAN_IMAGES.to_string()),
+        "cache" => ("delete the build cache", CLEAN_CACHE.to_string()),
+        "volumes" => ("delete unused volumes", clean_volumes(&app, &id).await?),
+        _ => return bad("Choose what to delete."),
+    };
+    run(&app, &actor, &id, title.into(), script, None).await
+}
+
+pub async fn is_nightly(app: &App, id: &str) -> AppResult<bool> {
     let on: Option<bool> = if id == "local" {
         sqlx::query_scalar(r#"select "enableDockerCleanup" from "webServerSettings" limit 1"#)
             .fetch_optional(&app.pool)
@@ -417,7 +481,7 @@ pub async fn nightly(app: &App, actor: &Actor, id: &str) -> AppResult<String> {
     let (notifier, org) = (app.clone(), actor.org_id.clone());
     let title = format!("Docker clean-up on {}", view.name);
     jobs::spawn(app, actor, title.clone(), |job| async move {
-        let result = target.root_job(CLEAN, None, &job).await;
+        let result = target.root_job(&clean_all(), None, &job).await;
         let message = Message {
             title: match &result {
                 Ok(()) => title,
@@ -446,7 +510,7 @@ pub async fn prune(
         &actor,
         &id,
         "Docker clean-up".into(),
-        CLEAN.into(),
+        clean_all(),
         None,
     )
     .await

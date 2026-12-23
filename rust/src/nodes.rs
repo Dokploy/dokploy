@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
+use crate::exec::Target;
 use crate::storage::human_size;
 use crate::util::quote;
 use crate::{App, jobs, servers, ui};
@@ -146,18 +147,29 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     ))
 }
 
-pub async fn join(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
-    let (view, target) = servers::open(&app, &actor, &id).await?;
+/// The commands with which a machine joins, as a worker and as a manager, and the Docker version.
+pub async fn join_commands(target: &Target) -> AppResult<(String, String, String, String)> {
     let script = "docker swarm join-token -q worker && docker swarm join-token -q manager && docker info --format '{{.Swarm.NodeAddr}}' && docker version --format '{{.Server.Version}}'";
     let text = target.root_secret(script).await?.ok()?;
     let [worker, manager, address, version] = text.lines().collect::<Vec<_>>()[..] else {
         return bad("Docker gave no command for joining.");
     };
-    let port = |address: &str| match address.contains(':') {
+    let port = match address.contains(':') {
         true => format!("[{address}]:2377"),
         false => format!("{address}:2377"),
     };
-    let command = |token: &str| format!("docker swarm join --token {token} {}", port(address));
+    let command = |token: &str| format!("docker swarm join --token {token} {port}");
+    Ok((
+        command(worker),
+        command(manager),
+        address.into(),
+        version.into(),
+    ))
+}
+
+pub async fn join(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    let (worker, manager, address, version) = join_commands(&target).await?;
     Ok(ui::server_page(
         &actor,
         &view,
@@ -167,7 +179,7 @@ pub async fn join(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             ol {
                 li { "Install Docker on the new machine, best in version " (version) ":" pre.log { "curl -sSL https://get.docker.com | sh -s -- --version " (version) } }
                 li { "Open these ports between the machines only: 2377/tcp, 7946/tcp, 7946/udp and 4789/udp." }
-                li { "Run one of these commands on it as root. As a worker, which is right for most machines:" pre.log { (command(worker)) } "As a manager, which can control the whole Swarm:" pre.log { (command(manager)) } }
+                li { "Run one of these commands on it as root. As a worker, which is right for most machines:" pre.log { (worker) } "As a manager, which can control the whole Swarm:" pre.log { (manager) } }
             }
             @if address.starts_with("127.") { p.error { "This Swarm uses an address that other machines cannot reach, so they cannot join it." } }
             p.muted { "Whoever has a command can join the Swarm, and a manager gets full control. Keep them to yourself." }

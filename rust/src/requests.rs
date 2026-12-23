@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
+use crate::exec::Target;
 use crate::monitor::{Chart, Unit, chart};
 use crate::web_files::{self, MAIN};
 use crate::{App, jobs, runs, servers, ui};
@@ -130,6 +131,21 @@ const TIMES: [(i64, &str); 4] = [
 ];
 
 impl Filter {
+    /// The matching requests, oldest first.
+    async fn read(&self, target: &Target) -> AppResult<Vec<Request>> {
+        let out = target
+            .root(&format!(
+                "[ ! -f {LOG} ] || tail -n {NEWEST} {LOG} | tail -c 30000000"
+            ))
+            .await?
+            .ok()?;
+        let mut requests: Vec<Request> = out.lines().filter_map(parse).collect();
+        let now = Utc::now();
+        requests.retain(|r| self.keeps(r, now));
+        requests.sort_by_key(|r| r.at);
+        Ok(requests)
+    }
+
     fn keeps(&self, r: &Request, now: DateTime<Utc>) -> bool {
         let host = self.host.trim().to_lowercase();
         r.host.to_lowercase().contains(&host)
@@ -158,19 +174,11 @@ pub async fn show(
     let base = format!("/servers/{id}/web/requests");
     let main = web_files::read(&target, MAIN).await?;
     let on = main.as_deref().is_some_and(is_on);
-    let mut requests: Vec<Request> = Vec::new();
-    if on {
-        let out = target
-            .root(&format!(
-                "[ ! -f {LOG} ] || tail -n {NEWEST} {LOG} | tail -c 30000000"
-            ))
-            .await?
-            .ok()?;
-        requests = out.lines().filter_map(parse).collect();
-    }
-    let now = Utc::now();
-    requests.retain(|r| filter.keeps(r, now));
-    requests.sort_by_key(|r| r.at);
+    let requests = if on {
+        filter.read(&target).await?
+    } else {
+        Vec::new()
+    };
     let (times, counts) = per_hour(&requests);
     let failed = requests.iter().filter(|r| r.status >= 500).count();
     let hourly = Chart {
@@ -242,6 +250,38 @@ pub async fn show(
             }
         },
     ))
+}
+
+/// The requests for the public API, with the number in each hour.
+pub async fn json(app: &App, actor: &Actor, server: &str, filter: Filter) -> AppResult<Value> {
+    let (_, target) = servers::open(app, actor, server).await?;
+    let on = is_logged(&target).await?;
+    let requests = if on {
+        filter.read(&target).await?
+    } else {
+        Vec::new()
+    };
+    let (times, counts) = per_hour(&requests);
+    let page = requests
+        .iter()
+        .rev()
+        .skip(filter.page * PER_PAGE)
+        .take(PER_PAGE);
+    Ok(json!({
+        "enabled": on, "total": requests.len(),
+        "hours": times.iter().zip(&counts).map(|(t, c)| json!({"hour": t, "count": c})).collect::<Vec<_>>(),
+        "requests": page.map(|r| json!({
+            "at": r.at.to_rfc3339(), "host": r.host, "method": r.method, "path": r.path, "status": r.status, "milliseconds": r.millis,
+            "client": r.client, "service": r.service, "userAgent": r.agent,
+        })).collect::<Vec<_>>(),
+    }))
+}
+
+pub async fn is_logged(target: &Target) -> AppResult<bool> {
+    Ok(web_files::read(target, MAIN)
+        .await?
+        .as_deref()
+        .is_some_and(is_on))
 }
 
 #[derive(Deserialize)]

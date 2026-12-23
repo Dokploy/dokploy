@@ -10,6 +10,7 @@ use axum::extract::{Path, Query, State};
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
+use serde_json::Value;
 use sqlx::Row;
 
 use crate::access::Actor;
@@ -581,6 +582,35 @@ pub async fn server(
     ))
 }
 
+/// Measurements for the public API: of a server, or of one of its services when `name` is given.
+pub async fn json(app: &App, server: &str, name: Option<&str>, hours: i32) -> AppResult<Value> {
+    let (hours, seconds) = range(&RangeQuery { hours });
+    let (table, columns) = match name {
+        Some(_) => (
+            "service_load",
+            "'cpu', avg(cpu)::real, 'memoryBytes', avg(memory)::real",
+        ),
+        None => (
+            "load",
+            "'cpu', avg(cpu)::real, 'memory', avg(memory)::real, 'disk', avg(disk)::real,
+             'receivedPerSecond', avg(received)::real, 'sentPerSecond', avg(sent)::real",
+        ),
+    };
+    let of_name = name.map_or("$4::text is null", |_| "l.name = $4");
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "select coalesce(jsonb_agg(x order by x->>'at'), '[]') from (
+           select jsonb_build_object('at', to_timestamp(floor(extract(epoch from l.at) / $2) * $2), {columns}) as x
+           from dokploy_rs.{table} l where l.server_id = $1 and {of_name} and l.at > now() - make_interval(hours => $3)
+           group by floor(extract(epoch from l.at) / $2)) y"
+    )))
+    .bind(server)
+    .bind(seconds)
+    .bind(hours)
+    .bind(name)
+    .fetch_one(&app.pool)
+    .await?)
+}
+
 #[derive(Deserialize)]
 pub struct LimitInput {
     cpu: i16,
@@ -614,21 +644,27 @@ pub async fn save_limits(
     Ok(Redirect::to(&format!("/servers/{id}/monitoring")))
 }
 
+pub async fn clear(app: &App, server: &str) -> AppResult<()> {
+    for sql in [
+        "delete from dokploy_rs.load where server_id = $1",
+        "delete from dokploy_rs.service_load where server_id = $1",
+    ] {
+        sqlx::query(sql).bind(server).execute(&app.pool).await?;
+    }
+    Ok(())
+}
+
 pub async fn turn_off(
     State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     servers::open(&app, &actor, &id).await?;
-    let mut tx = app.pool.begin().await?;
-    for sql in [
-        "delete from dokploy_rs.monitor where server_id = $1",
-        "delete from dokploy_rs.load where server_id = $1",
-        "delete from dokploy_rs.service_load where server_id = $1",
-    ] {
-        sqlx::query(sql).bind(&id).execute(&mut *tx).await?;
-    }
-    tx.commit().await?;
+    sqlx::query("delete from dokploy_rs.monitor where server_id = $1")
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    clear(&app, &id).await?;
     Ok(Redirect::to(&format!("/servers/{id}/monitoring")))
 }
 
