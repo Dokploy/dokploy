@@ -410,9 +410,10 @@ img.icon {
 }
 form.icons {
 	max-width: none;
-	grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
 }
 .icons button {
+	justify-self: stretch;
 	display: flex;
 	gap: 0.5rem;
 	align-items: center;
