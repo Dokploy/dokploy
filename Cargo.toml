@@ -1,0 +1,59 @@
+[package]
+name = "opendeploy"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+build = "build_script.rs"
+
+[dependencies]
+aes-gcm = "0.10"
+anyhow = "1"
+axum = { version = "0.8", features = ["macros", "multipart", "ws"] }
+base64 = "0.22"
+bcrypt = "0.19"
+chacha20poly1305 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono-tz = "0.10.4"
+croner = "3"
+data-encoding = "2.11.1"
+futures-util = { version = "0.3.34", default-features = false }
+globset = "0.4.22"
+hex = "0.4"
+hmac = "0.12"
+idna = "1.1.0"
+include_dir = "0.7"
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "rustls-native-certs"] }
+libc = "0.2.192"
+maud = { version = "0.28", features = ["axum"] }
+pty-process = { version = "0.5.4", features = ["async"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+rand = "0.10"
+regex = "1.13.2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
+ring = "0.17"
+russh = { version = "0.66", default-features = false, features = ["ring", "rsa", "flate2"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+serde_urlencoded = "0.7.1"
+sha1 = "0.10"
+sha2 = "0.10"
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-ring", "chrono", "json"] }
+tar = { version = "0.4.47", default-features = false }
+tokio = { version = "1", features = ["full"] }
+toml = { version = "1.2.3", features = ["preserve_order"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+x509-parser = "0.18.1"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+roxmltree = "0.21.3"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+strip = true

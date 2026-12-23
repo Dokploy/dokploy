@@ -1,0 +1,11 @@
+OpenDeploy
+
+This product is derived from Dokploy (https://github.com/Dokploy/dokploy),
+Copyright 2026-present Dokploy Technology, Inc., licensed under the Apache License, Version 2.0.
+
+It was rewritten in Rust and changed. The files in "migrations" are taken from Dokploy unchanged; the
+design of the web interface follows it. No code from its "proprietary" directories is included.
+OpenDeploy is not affiliated with or endorsed by Dokploy Technology, Inc.
+
+Third-party parts keep their own licenses: the Inter font (assets/fonts/LICENSE), Lucide icons
+(assets/icons/LICENSE-lucide), Simple Icons (CC0) and xterm.js (assets/xterm).

@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test and build
+        env:
+          OPENDEPLOY_REPOSITORY: ${{ github.repository }}
+        run: |
+          export OPENDEPLOY_VERSION="${GITHUB_REF_NAME#v}"
+          rustup toolchain install stable --profile minimal --no-self-update
+          cargo +stable test --release --locked
+          cargo +stable build --release --locked
+          test "$(target/release/opendeploy version)" = "$OPENDEPLOY_VERSION"
+          cp target/release/opendeploy "opendeploy-${{ matrix.arch }}-linux"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: opendeploy-*-linux
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum opendeploy-*-linux > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "OpenDeploy ${GITHUB_REF_NAME#v}" --generate-notes opendeploy-*-linux SHA256SUMS
