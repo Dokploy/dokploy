@@ -377,3 +377,7 @@ form + .scroll,
 details + .scroll {
   margin-top: 1rem;
 }
+
+[hidden] {
+	display: none !important;
+}

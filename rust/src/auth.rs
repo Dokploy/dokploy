@@ -352,7 +352,7 @@ pub struct LoginQuery {
 }
 
 /// Where to go after signing in.
-fn landing(invitation: &str) -> String {
+pub fn landing(invitation: &str) -> String {
     if is_docker_name(invitation) {
         format!("/invitation?token={invitation}")
     } else {
@@ -380,6 +380,10 @@ fn login_page(error: Option<&str>, invitation: &str) -> maud::Html {
                 label { "Email" input name="email" type="email" required autocomplete="username"; }
                 label { "Password" input name="password" type="password" required autocomplete="current-password"; }
                 button { "Sign in" }
+            }
+            form method="post" action="/login/passkey/start" data-passkey="use" data-invitation=(invitation) hidden {
+                p.error role="alert" hidden {}
+                button.quiet { "Sign in with a passkey" }
             }
         },
     )

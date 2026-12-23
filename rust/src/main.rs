@@ -35,6 +35,7 @@ mod notify;
 mod orgs;
 mod overview;
 mod packages;
+mod passkeys;
 mod patches;
 mod previews;
 mod projects;
@@ -84,6 +85,7 @@ pub struct App {
     pub busy: swarm::Busy,
     pub waiting: webhook::Waiting,
     pub builds: jobs::Queues,
+    pub passkeys: passkeys::Challenges,
 }
 
 #[tokio::main]
@@ -118,6 +120,7 @@ async fn main() -> Result<()> {
         busy: Default::default(),
         waiting: Default::default(),
         builds: Default::default(),
+        passkeys: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
     tokio::spawn(runs::scheduler(app.clone()));
@@ -170,6 +173,11 @@ fn router(app: App) -> Router {
         )
         .route("/setup", get(auth::setup_form).post(auth::setup))
         .route("/login", get(auth::login_form).post(auth::login))
+        .route("/login/passkey/start", post(passkeys::ask_login))
+        .route("/login/passkey", post(passkeys::login))
+        .route("/account/passkeys/start", post(passkeys::begin))
+        .route("/account/passkeys", post(passkeys::finish))
+        .route("/account/passkeys/delete", post(passkeys::delete))
         .route(
             "/login/code",
             get(two_factor::code_form).post(two_factor::check_code),

@@ -79,3 +79,91 @@ for (const figure of document.querySelectorAll("[data-chart]")) {
 		show(at + step);
 	});
 }
+
+const toBytes = (text) =>
+	Uint8Array.from(
+		atob(text.replaceAll("-", "+").replaceAll("_", "/")),
+		(c) => c.charCodeAt(0),
+	);
+const toText = (buffer) =>
+	btoa(String.fromCharCode(...new Uint8Array(buffer)))
+		.replaceAll("+", "-")
+		.replaceAll("/", "_")
+		.replaceAll("=", "");
+
+const send = async (url, options) => {
+	const response = await fetch(url, { method: "POST", ...options });
+	const answer = await response.json();
+	if (!response.ok) throw new Error(answer.error);
+	return answer;
+};
+const sendJson = (url, body) =>
+	send(url, {
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+
+const addPasskey = async (form) => {
+	const options = await send(form.action, {
+		body: new URLSearchParams(new FormData(form)),
+	});
+	options.challenge = toBytes(options.challenge);
+	options.user.id = toBytes(options.user.id);
+	for (const known of options.excludeCredentials) known.id = toBytes(known.id);
+	const { response } = await navigator.credentials.create({
+		publicKey: options,
+	});
+	return sendJson("/account/passkeys", {
+		client: toText(response.clientDataJSON),
+		attestation: toText(response.attestationObject),
+		transports: response.getTransports?.() ?? [],
+	});
+};
+
+const usePasskey = async (form) => {
+	const options = await send(form.action);
+	options.challenge = toBytes(options.challenge);
+	const { id, response } = await navigator.credentials.get({
+		publicKey: options,
+	});
+	return sendJson("/login/passkey", {
+		id,
+		client: toText(response.clientDataJSON),
+		data: toText(response.authenticatorData),
+		signature: toText(response.signature),
+		invitation: form.dataset.invitation ?? "",
+	});
+};
+
+for (const form of document.querySelectorAll("[data-passkey]")) {
+	const message = form.querySelector("[role=alert]");
+	const button = form.querySelector("button");
+	if (!window.PublicKeyCredential) {
+		if (form.dataset.passkey === "add") {
+			button.disabled = true;
+			message.textContent =
+				"This browser offers passkeys only on pages with HTTPS.";
+			message.hidden = false;
+		}
+		continue;
+	}
+	form.hidden = false;
+	form.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		message.hidden = true;
+		button.disabled = true;
+		try {
+			const work = form.dataset.passkey === "add" ? addPasskey : usePasskey;
+			location.href = (await work(form)).next;
+		} catch (error) {
+			message.textContent =
+				error.name === "NotAllowedError"
+					? "Cancelled, or no passkey was found."
+					: error.name === "InvalidStateError"
+						? "This device already has a passkey for your account."
+						: error.message;
+			message.hidden = false;
+		}
+		button.disabled = false;
+	});
+}

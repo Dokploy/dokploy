@@ -10,7 +10,7 @@ use crate::auth::{confirm_password, hash_password};
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::util::random;
-use crate::{App, two_factor, ui};
+use crate::{App, passkeys, two_factor, ui};
 
 pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let name: String = sqlx::query_scalar(r#"select "firstName" from "user" where id = $1"#)
@@ -36,6 +36,7 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
             }
             p.muted { "Changing it signs you out everywhere else." }
             (two_factor::section(&app, &actor).await?)
+            (passkeys::section(&app, &actor).await?)
             h2 { "Sessions" }
             p { "See where you are signed in and sign out other browsers. " a href="/account/sessions" { "Manage sessions" } }
             h2 { "API keys" }

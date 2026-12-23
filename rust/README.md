@@ -114,7 +114,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
 | Members: invitation links, admin and member roles, access per project, environment and service | Done; links are shown for copying, not emailed |
-| Your account: name, email, password, two-factor sign-in with backup codes, list of sessions with sign-out | Done; passkeys are missing |
+| Your account: name, email, password, two-factor sign-in with backup codes, list of sessions with sign-out, passkeys | Done |
 | Notifications: email, Discord, Slack, Teams, Mattermost, Lark, Gotify, ntfy, custom webhook | Done; tried with local test servers, not with the real services |
 | Notifications: Telegram, Pushover, Resend | Written; only the content of the requests is tested |
 | Monitoring: CPU, memory, disk and network per server, CPU and memory per service, limits, messages when a server is overloaded or cannot be reached | Done; measured over SSH, so the monitoring container is not needed |
