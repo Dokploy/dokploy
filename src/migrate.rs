@@ -85,6 +85,7 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              key_id text unique not null references public."ssh-key"("sshKeyId") on delete restrict,
              mode text not null check (mode in ('existing','fresh'))
            );
+           alter table opendeploy.managed_access add column if not exists retired text;
            create or replace view opendeploy.shared_ssh_keys as
              select k.* from public."ssh-key" k where not exists (
                select 1 from opendeploy.managed_access a where a.key_id = k."sshKeyId"

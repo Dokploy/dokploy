@@ -24,25 +24,40 @@ use crate::{App, crypto, jobs, orgs, servers, two_factor, ui};
 type Session = russh::client::Handle<HostKeyCheck>;
 const LIMIT: Duration = Duration::from_secs(25);
 
-pub(crate) fn transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
+pub(crate) fn https(peer: SocketAddr, headers: &HeaderMap) -> bool {
     let trusted = peer.ip().is_loopback()
         || std::env::var("OPENDEPLOY_TRUSTED_PROXY")
-            .ok().and_then(|v| v.parse().ok()) == Some(peer.ip());
-    if trusted && headers.get("x-forwarded-proto").is_some_and(|v| v == "https")
-        && headers.get(header::ORIGIN).is_some_and(|v| v.as_bytes().starts_with(b"https://"))
+            .ok()
+            .and_then(|v| v.parse().ok())
+            == Some(peer.ip());
+    trusted && headers.get("x-forwarded-proto").is_some_and(|v| v == "https")
+}
+
+pub(crate) fn transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
+    if https(peer, headers)
+        && headers
+            .get(header::ORIGIN)
+            .is_some_and(|v| v.as_bytes().starts_with(b"https://"))
         && crate::auth::same_origin(headers)
     {
         return Ok(());
     }
-    Err(AppError::Forbidden("Use HTTPS through the trusted reverse proxy."))
+    Err(AppError::Forbidden(
+        "Use HTTPS through the trusted reverse proxy.",
+    ))
 }
 
 fn destination(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v) => {
             let [a, b, c, _] = v.octets();
-            !v.is_private() && !v.is_loopback() && !v.is_link_local()
-                && !v.is_documentation() && !v.is_multicast() && a != 0 && a < 240
+            !v.is_private()
+                && !v.is_loopback()
+                && !v.is_link_local()
+                && !v.is_documentation()
+                && !v.is_multicast()
+                && a != 0
+                && a < 240
                 && !(a == 100 && (64..128).contains(&b))
                 && !(a == 198 && (18..=19).contains(&b))
                 && !(a == 192 && (b == 0 && c == 0 || b == 88 && c == 99))
@@ -50,7 +65,8 @@ fn destination(ip: IpAddr) -> bool {
         }
         IpAddr::V6(v) => {
             let [a, b, ..] = v.segments();
-            (0x2000..=0x3fff).contains(&a) && a != 0x2002
+            (0x2000..=0x3fff).contains(&a)
+                && a != 0x2002
                 && !(a == 0x2001 && (b < 0x200 || b == 0xdb8))
                 && !(0x3ff0..=0x3fff).contains(&a)
         }
@@ -58,7 +74,8 @@ fn destination(ip: IpAddr) -> bool {
 }
 
 fn pin(value: &str) -> bool {
-    value.strip_prefix("SHA256:")
+    value
+        .strip_prefix("SHA256:")
         .and_then(|v| STANDARD_NO_PAD.decode(v).ok())
         .is_some_and(|bytes| bytes.len() == 32)
 }
@@ -135,7 +152,8 @@ impl Connect {
         }
         if !matches!(self.kind.as_str(), "deploy" | "build")
             || !matches!(self.mode.as_str(), "existing" | "fresh" | "inspect")
-            || self.password.is_empty() || self.password.len() > 4096
+            || self.password.is_empty()
+            || self.password.len() > 4096
         {
             return bad("Check the connection mode, role and password.");
         }
@@ -150,9 +168,12 @@ fn timed_out(_: tokio::time::error::Elapsed) -> AppError {
 async fn run(session: &Session, script: &str) -> AppResult<String> {
     let command = format!("sh -c {}", quote(script));
     let result = timeout(LIMIT, Remote::execute(session, &command, Input::None, None))
-        .await.map_err(timed_out)??;
+        .await
+        .map_err(timed_out)??;
     if result.code != 0 {
-        return bad("The remote check failed. Verify the selected mode, SSH permissions and operating system.");
+        return bad(
+            "The remote check failed. Verify the selected mode, SSH permissions and operating system.",
+        );
     }
     Ok(result.stdout)
 }
@@ -171,7 +192,8 @@ flock -w 8 9
 "#;
 
 fn add_key(line: &str) -> String {
-    format!("{KEY_FILE}key={}\n", quote(line)) + r#"
+    format!("{KEY_FILE}key={}\n", quote(line))
+        + r#"
 if ! grep -Fqx -- "$key" authorized_keys 2>/dev/null; then
     if test -s authorized_keys && test -n "$(tail -c 1 authorized_keys)"; then
         printf '\n' >> authorized_keys
@@ -182,11 +204,18 @@ fi
 }
 
 fn remove_key(line: &str) -> String {
-    format!("{KEY_FILE}key={}\n", quote(line)) + r#"
+    format!("{KEY_FILE}key={}\n", quote(line))
+        + r#"
 test -f authorized_keys || exit 0
 tmp=$(mktemp .opendeploy.XXXXXXXX)
 trap 'rm -f "$tmp"' EXIT
 awk -v key="$key" '$0 != key' authorized_keys > "$tmp"
+material=$(printf '%s\n' "$key" | awk '{print $(NF-1)}')
+if grep -Fq -- "$material" "$tmp"; then
+    echo 'Another entry uses the same public key. Reconcile it before disconnecting.' >&2
+    exit 1
+fi
+if cmp -s authorized_keys "$tmp"; then exit 0; fi
 chmod --reference=authorized_keys "$tmp"
 mv -f "$tmp" authorized_keys
 "#
@@ -226,12 +255,33 @@ echo 'Server ready'
 "#;
 
 async fn register(
-    app: &App, actor: &Actor, input: &Connect, remote: &Remote, line: &str, key_id: &str,
+    app: &App,
+    actor: &Actor,
+    input: &Connect,
+    remote: &Remote,
+    line: &str,
+    key_id: &str,
 ) -> AppResult<()> {
     if !access::still_allowed(app, actor, false).await? {
         return Err(AppError::LoginRequired);
     }
     let mut tx = app.pool.begin().await?;
+    // The early duplicate check is only a convenience. Serialize concurrent saves as well.
+    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1, 724003))")
+        .bind(format!("{}:{}:{}", actor.org_id, remote.host, remote.port))
+        .execute(&mut *tx)
+        .await?;
+    let exists: bool = sqlx::query_scalar(
+        r#"select exists(select 1 from server where "organizationId"=$1 and "ipAddress"=$2 and port=$3)"#,
+    )
+    .bind(&actor.org_id)
+    .bind(&remote.host)
+    .bind(i32::from(remote.port))
+    .fetch_one(&mut *tx)
+    .await?;
+    if exists {
+        return bad("This VPS is already connected.");
+    }
     sqlx::query(
         r#"insert into "ssh-key" ("sshKeyId","privateKey","publicKey",name,"createdAt","organizationId")
            values ($1,$2,$3,$4,$5,$6)"#,
@@ -275,34 +325,61 @@ async fn register(
     Ok(())
 }
 
+fn generate(remote: &mut Remote, key_id: &str) -> AppResult<String> {
+    let key = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519)
+        .context("generating server key")?;
+    remote.private_key = key
+        .to_openssh(LineEnding::LF)
+        .context("encoding server key")?
+        .to_string();
+    let public = key
+        .public_key()
+        .to_openssh()
+        .context("encoding public key")?;
+    let line = format!(
+        "no-agent-forwarding,no-port-forwarding,no-X11-forwarding {public} opendeploy-{key_id}"
+    );
+    Ok(line)
+}
+
 async fn provision(
-    app: &App, actor: &Actor, input: Connect, mut remote: Remote, session: Session,
+    app: &App,
+    actor: &Actor,
+    input: Connect,
+    mut remote: Remote,
+    session: Session,
 ) -> AppResult<String> {
-    run(&session, &as_root("test \"$(id -u)\" = 0")).await
-        .map_err(|_| AppError::BadRequest("Management needs root or passwordless sudo. No key was added.".into()))?;
+    run(&session, &as_root("test \"$(id -u)\" = 0"))
+        .await
+        .map_err(|_| {
+            AppError::BadRequest(
+                "Management needs root or passwordless sudo. No key was added.".into(),
+            )
+        })?;
     if input.mode == "fresh" {
         run(&session, &as_root(EMPTY)).await.map_err(|_| AppError::BadRequest(
             "Fresh setup needs an empty Ubuntu 24.04 host with systemd and free ports. Use Existing to connect without installing.".into()
         ))?;
     }
     let key_id = random(21);
-    let key = PrivateKey::random(&mut rand::rng(), Algorithm::Ed25519)
-        .context("generating server key")?;
-    remote.private_key = key.to_openssh(LineEnding::LF).context("encoding server key")?.to_string();
-    let public = key.public_key().to_openssh().context("encoding public key")?;
-    let line = format!("no-agent-forwarding,no-port-forwarding,no-X11-forwarding {public} opendeploy-{key_id}");
+    let line = generate(&mut remote, &key_id)?;
     let id = remote.server_id.clone();
     let target = Target::Remote(Box::new(remote));
     let result = async {
         run(&session, &add_key(&line)).await?;
         target.root("test \"$(id -u)\" = 0").await?.ok()?;
-        let Target::Remote(remote) = &target else { unreachable!() };
+        let Target::Remote(remote) = &target else {
+            unreachable!()
+        };
         register(app, actor, &input, remote, &line, &key_id).await
-    }.await;
+    }
+    .await;
     if let Err(error) = result {
         if run(&session, &remove_key(&line)).await.is_err() {
             tracing::warn!(%id, %key_id, "SSH key cleanup could not be confirmed");
-            return bad(format!("Connection failed. Verify removal of opendeploy-{key_id} in authorized_keys."));
+            return bad(format!(
+                "Connection failed. Verify removal of opendeploy-{key_id} in authorized_keys."
+            ));
         }
         return Err(error);
     }
@@ -310,7 +387,15 @@ async fn provision(
     tracing::info!(server = %id, user = %actor.id, mode = %input.mode, "VPS connected");
     if input.mode == "fresh" {
         let script = format!("{EMPTY}{INSTALL}");
-        return jobs::root_script(app, actor, target, format!("Prepare {}", input.name), script, None).await;
+        return jobs::root_script(
+            app,
+            actor,
+            target,
+            format!("Prepare {}", input.name),
+            script,
+            None,
+        )
+        .await;
     }
     Ok(format!("/servers/{id}"))
 }
@@ -324,7 +409,9 @@ pub async fn connect(
 ) -> AppResult<Response> {
     transport(peer, &headers)?;
     if !actor.is_admin() || !actor.local {
-        return Err(AppError::Forbidden("Only administrators trusted with this host can connect by password."));
+        return Err(AppError::Forbidden(
+            "Only administrators trusted with this host can connect by password.",
+        ));
     }
     let ip = input.validate()?;
     if !crypto::ssh_ready() {
@@ -335,8 +422,12 @@ pub async fn connect(
     let host = ip.to_string();
     let id = random(21);
     let remote = Remote {
-        server_id: id, user: input.username.clone(), port: input.port, host,
-        private_key: String::new(), pinned_key: Some(input.fingerprint.trim().to_owned()),
+        server_id: id,
+        user: input.username.clone(),
+        port: input.port,
+        host,
+        private_key: String::new(),
+        pinned_key: Some(input.fingerprint.trim().to_owned()),
         pool: app.pool.clone(),
     };
     if input.mode != "inspect" {
@@ -348,19 +439,27 @@ pub async fn connect(
         }
     }
     let password = std::mem::take(&mut input.password);
-    let session = timeout(LIMIT, remote.bootstrap(password)).await.map_err(timed_out)??;
+    let session = timeout(LIMIT, remote.bootstrap(password))
+        .await
+        .map_err(timed_out)??;
     if input.mode == "inspect" {
         let facts = run(&session, servers::FACTS).await?;
-        return Ok(ui::page(&actor, "Server inspection", html! {
-            p { (input.name) " · " (remote.host) }
-            pre { (facts) }
-            p.muted { "Snapshot only. No key was added and no connection was saved." }
-            a href="/servers" { "Back to servers" }
-        }).into_response());
+        return Ok(ui::page(
+            &actor,
+            "Server inspection",
+            html! {
+                p { (input.name) " · " (remote.host) }
+                pre { (facts) }
+                p.muted { "Snapshot only. No key was added and no connection was saved." }
+                a href="/servers" { "Back to servers" }
+            },
+        )
+        .into_response());
     }
     // Once remote state can change, finish verification or cleanup even if the tab closes.
     let url = tokio::spawn(async move { provision(&app, &actor, input, remote, session).await })
-        .await.context("VPS setup task stopped")??;
+        .await
+        .context("VPS setup task stopped")??;
     Ok(Redirect::to(&url).into_response())
 }
 
@@ -369,7 +468,11 @@ pub async fn managed(app: &App, actor: &Actor, id: &str) -> AppResult<bool> {
         r#"select exists(select 1 from opendeploy.managed_access a
            join server s on s."serverId"=a.server_id
            where a.server_id=$1 and s."organizationId"=$2)"#,
-    ).bind(id).bind(&actor.org_id).fetch_one(&app.pool).await?)
+    )
+    .bind(id)
+    .bind(&actor.org_id)
+    .fetch_one(&app.pool)
+    .await?)
 }
 
 pub async fn manual_only(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
@@ -384,6 +487,77 @@ pub struct Confirm {
     pub code: String,
 }
 
+pub async fn rotate(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Form(confirm): Form<Confirm>,
+) -> AppResult<Redirect> {
+    transport(peer, &headers)?;
+    if !actor.local || !actor.is_admin() || !managed(&app, &actor, &id).await? {
+        return Err(AppError::NotFound);
+    }
+    two_factor::require_fresh(&app, &actor, &confirm.code).await?;
+    let url = format!("/servers/{id}/settings");
+    tokio::spawn(async move { rotate_key(&app, &actor, &id).await })
+        .await.context("key rotation stopped")??;
+    Ok(Redirect::to(&url))
+}
+
+async fn rotate_key(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
+    let mut tx = app.pool.begin().await?;
+    let row = sqlx::query(
+        r#"select a.key_id, k."publicKey", a.retired from opendeploy.managed_access a
+           join server s on s."serverId"=a.server_id and s."sshKeyId"=a.key_id
+           join "ssh-key" k on k."sshKeyId"=a.key_id and k."organizationId"=s."organizationId"
+           where a.server_id=$1 and s."organizationId"=$2 for update nowait"#,
+    )
+    .bind(id)
+    .bind(&actor.org_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let (_, mut target) = servers::open(app, actor, id).await?;
+    let key_id: String = row.get(0);
+    let previous: String = row.get(1);
+    let pending: Option<String> = row.get(2);
+    let old = if let Some(retired) = pending {
+        tx.rollback().await?;
+        retired
+    } else {
+        let Target::Remote(remote) = &mut target else {
+            return Err(AppError::NotFound);
+        };
+        let session = timeout(LIMIT, remote.connect()).await.map_err(timed_out)??;
+        let next = generate(remote, &key_id)?;
+        sqlx::query(r#"update "ssh-key" set "privateKey"=$1, "publicKey"=$2 where "sshKeyId"=$3"#)
+            .bind(crypto::encrypt_ssh(&remote.private_key)?)
+            .bind(&next).bind(&key_id)
+            .execute(&mut *tx).await?;
+        sqlx::query("update opendeploy.managed_access set retired=$1 where server_id=$2")
+            .bind(&previous).bind(id).execute(&mut *tx).await?;
+        run(&session, &add_key(&next)).await?;
+        if let Err(e) = target.root("true").await.and_then(|o| o.ok()) {
+            run(&session, &remove_key(&next)).await?;
+            return Err(e);
+        }
+        // Commit the working replacement before removing the old key. A retry
+        // after a network failure needs the original public line, never its secret.
+        tx.commit().await?;
+        previous
+    };
+    if !old.ends_with(&format!(" opendeploy-{key_id}")) {
+        return bad("Verify the original SSH key in the provider console.");
+    }
+    let cleanup = format!("sh -c {}", quote(&remove_key(&old)));
+    target.user(&cleanup).await?.ok()?;
+    sqlx::query("update opendeploy.managed_access set retired=null where server_id=$1 and retired=$2")
+        .bind(id).bind(&old).execute(&app.pool).await?;
+    tracing::info!(server = %id, user = %actor.id, "Dedicated key rotated");
+    Ok(())
+}
+
 pub async fn disconnect(
     State(app): State<App>,
     actor: Actor,
@@ -394,28 +568,46 @@ pub async fn disconnect(
 ) -> AppResult<Redirect> {
     transport(peer, &headers)?;
     if !actor.is_admin() || !actor.local {
-        return Err(AppError::Forbidden("Only host administrators may disconnect."));
+        return Err(AppError::Forbidden(
+            "Only host administrators may disconnect.",
+        ));
     }
     let (_, target) = servers::open(&app, &actor, &id).await?;
     servers::removable(&app, &actor, &id).await?;
     two_factor::require_fresh(&app, &actor, &confirm.code).await?;
     let mut tx = app.pool.begin().await?;
     let row = sqlx::query(
-        r#"select a.key_id, k."publicKey" from opendeploy.managed_access a
+        r#"select a.key_id, k."publicKey", a.retired from opendeploy.managed_access a
            join server s on s."serverId"=a.server_id and s."sshKeyId"=a.key_id
            join "ssh-key" k on k."sshKeyId"=a.key_id and k."organizationId"=s."organizationId"
            where a.server_id=$1 and s."organizationId"=$2 for update"#,
-    ).bind(&id).bind(&actor.org_id).fetch_one(&mut *tx).await?;
+    )
+    .bind(&id)
+    .bind(&actor.org_id)
+    .fetch_one(&mut *tx)
+    .await?;
     let key_id: String = row.get(0);
     let line: String = row.get(1);
+    if row.get::<Option<String>, _>(2).is_some() {
+        return bad("Complete pending key rotation in Settings before disconnecting.");
+    }
     if !line.ends_with(&format!(" opendeploy-{key_id}")) {
         return bad("The dedicated key could not be identified. No changes made.");
     }
     sqlx::query(r#"delete from server where "serverId"=$1 and "organizationId"=$2"#)
-        .bind(&id).bind(&actor.org_id).execute(&mut *tx).await?;
+        .bind(&id)
+        .bind(&actor.org_id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(r#"delete from "ssh-key" where "sshKeyId"=$1 and "organizationId"=$2"#)
-        .bind(&key_id).bind(&actor.org_id).execute(&mut *tx).await?;
-    target.user(&format!("sh -c {}", quote(&remove_key(&line)))).await?.ok()?;
+        .bind(&key_id)
+        .bind(&actor.org_id)
+        .execute(&mut *tx)
+        .await?;
+    target
+        .user(&format!("sh -c {}", quote(&remove_key(&line))))
+        .await?
+        .ok()?;
     tx.commit().await?;
     tracing::info!(server = %id, user = %actor.id, "Dedicated key revoked");
     Ok(Redirect::to("/servers"))
@@ -433,58 +625,115 @@ mod tests {
         migrate::run(&pool).await?;
         migrate::run(&pool).await?;
         let app = App {
-            pool: pool.clone(), jobs: Default::default(), logins: Default::default(),
-            two_factor: Default::default(), busy: Default::default(), waiting: Default::default(),
-            builds: Default::default(), passkeys: Default::default(),
+            pool: pool.clone(),
+            jobs: Default::default(),
+            logins: Default::default(),
+            two_factor: Default::default(),
+            busy: Default::default(),
+            waiting: Default::default(),
+            builds: Default::default(),
+            passkeys: Default::default(),
         };
         let _router = crate::router(app.clone());
         let mut db = pool.acquire().await?;
-        let user = auth::insert_user(&mut db, "Fixture", "test@example.org", "disabled".into()).await.unwrap();
-        orgs::insert(&mut db, "fixture", "Fixture", &user, true).await.unwrap();
+        let user = auth::insert_user(&mut db, "Fixture", "test@example.org", "disabled".into())
+            .await
+            .unwrap();
+        orgs::insert(&mut db, "fixture", "Fixture", &user, true)
+            .await
+            .unwrap();
         let secret = random(32);
         sqlx::query("insert into two_factor (id,secret,backup_codes,user_id,verified) values ('fixture',$1,$2,$3,true)")
             .bind(crypto::seal(&secret)).bind(crypto::seal("[]")).bind(&user).execute(&pool).await?;
         sqlx::query(r#"update "user" set two_factor_enabled=true where id=$1"#)
-            .bind(&user).execute(&pool).await?;
+            .bind(&user)
+            .execute(&pool)
+            .await?;
         let mut h = HeaderMap::new();
         h.insert(header::HOST, "panel.example.org".parse()?);
         h.insert(header::ORIGIN, "https://panel.example.org".parse()?);
         h.insert("x-forwarded-proto", "https".parse()?);
         auth::start_session(&app, &h, &user, "/").await.unwrap();
         let token = sqlx::query_scalar("select token from session where user_id=$1")
-            .bind(&user).fetch_one(&pool).await?;
+            .bind(&user)
+            .fetch_one(&pool)
+            .await?;
         let actor = Actor {
-            user: auth::User { id: user, token, org_id: "fixture".into(), role: "owner".into(),
-                local: true, ..Default::default() }, limits: None,
+            user: auth::User {
+                id: user,
+                token,
+                org_id: "fixture".into(),
+                role: "owner".into(),
+                local: true,
+                ..Default::default()
+            },
+            limits: None,
         };
         let input = Connect {
-            name: "Fixture".into(), host: "127.0.0.1".into(), port: 20222, username: "root".into(),
-            fingerprint: std::env::var("VPS_FIXTURE_PIN")?, mode: "existing".into(),
-            kind: "deploy".into(), password: String::new(), code: String::new(),
+            name: "Fixture".into(),
+            host: "127.0.0.1".into(),
+            port: 20222,
+            username: "root".into(),
+            fingerprint: std::env::var("VPS_FIXTURE_PIN")?,
+            mode: "existing".into(),
+            kind: "deploy".into(),
+            password: String::new(),
+            code: String::new(),
         };
         let mut remote = Remote {
-            server_id: "fixture".into(), user: input.username.clone(), port: input.port,
-            host: input.host.clone(), private_key: String::new(), pool: pool.clone(),
+            server_id: "fixture".into(),
+            user: input.username.clone(),
+            port: input.port,
+            host: input.host.clone(),
+            private_key: String::new(),
+            pool: pool.clone(),
             pinned_key: Some(format!("SHA256:{}", STANDARD_NO_PAD.encode([1; 32]))),
         };
         let password = std::env::var("VPS_FIXTURE_PASSWORD")?;
         assert!(remote.bootstrap(password.clone()).await.is_err());
         remote.pinned_key = Some(input.fingerprint.clone());
         let session = remote.bootstrap(password).await.unwrap();
-        assert!(run(&session, servers::FACTS).await.unwrap().contains("Hostname="));
-        assert_eq!(provision(&app, &actor, input, remote, session).await.unwrap(), "/servers/fixture");
+        assert!(
+            run(&session, servers::FACTS)
+                .await
+                .unwrap()
+                .contains("Hostname=")
+        );
+        assert_eq!(
+            provision(&app, &actor, input, remote, session)
+                .await
+                .unwrap(),
+            "/servers/fixture"
+        );
         let stored: String = sqlx::query_scalar(r#"select "privateKey" from "ssh-key""#)
-            .fetch_one(&pool).await?;
+            .fetch_one(&pool)
+            .await?;
         assert!(stored.starts_with("ssh:v1:"));
         let count: i64 = sqlx::query_scalar("select count(*) from opendeploy.shared_ssh_keys")
-            .fetch_one(&pool).await?;
+            .fetch_one(&pool)
+            .await?;
         assert_eq!(count, 0);
         assert!(manual_only(&app, &actor, "fixture").await.is_err());
         let (_, target) = servers::open(&app, &actor, "fixture").await.unwrap();
+        assert_eq!(
+            target.user("id -u").await.unwrap().ok().unwrap().trim(),
+            "0"
+        );
+        rotate_key(&app, &actor, "fixture").await.unwrap();
+        assert!(target.user("true").await.is_err());
+        let (_, target) = servers::open(&app, &actor, "fixture").await.unwrap();
         assert_eq!(target.user("id -u").await.unwrap().ok().unwrap().trim(), "0");
         let code = two_factor::code_at(&secret, chrono::Utc::now().timestamp() / 30);
-        disconnect(State(app.clone()), actor.clone(), Path("fixture".into()),
-            ConnectInfo("127.0.0.1:8080".parse()?), h, Form(Confirm {code})).await.unwrap();
+        let _ = disconnect(
+            State(app.clone()),
+            actor.clone(),
+            Path("fixture".into()),
+            ConnectInfo("127.0.0.1:8080".parse()?),
+            h,
+            Form(Confirm { code }),
+        )
+        .await
+        .unwrap();
         assert!(servers::open(&app, &actor, "fixture").await.is_err());
         assert!(target.user("true").await.is_err());
         Ok(())
@@ -492,9 +741,24 @@ mod tests {
 
     #[test]
     fn rejects_internal_and_special_addresses() {
-        for host in ["::", "::1", "fe80::2", "fc00::1", "::ffff:127.0.0.1", "2001:db8::1",
-            "0.0.0.0", "127.1.2.3", "10.0.0.1", "192.168.2.1", "172.18.0.2", "100.64.0.2",
-            "169.254.169.254", "168.63.129.16", "224.0.0.1", "255.255.255.255"] {
+        for host in [
+            "::",
+            "::1",
+            "fe80::2",
+            "fc00::1",
+            "::ffff:127.0.0.1",
+            "2001:db8::1",
+            "0.0.0.0",
+            "127.1.2.3",
+            "10.0.0.1",
+            "192.168.2.1",
+            "172.18.0.2",
+            "100.64.0.2",
+            "169.254.169.254",
+            "168.63.129.16",
+            "224.0.0.1",
+            "255.255.255.255",
+        ] {
             assert!(!destination(host.parse().unwrap()), "{host}");
         }
         assert!(destination("1.1.1.1".parse().unwrap()));
@@ -525,11 +789,21 @@ mod tests {
         let other = "ssh-ed25519 original owner";
         fs::write(&file, other).unwrap();
         let key = "ssh-ed25519 small opendeploy-test";
-        let run = |s: String| Command::new("sh").arg("-c").arg(s).env("HOME", &home)
-            .status().unwrap().success();
+        let run = |s: String| {
+            Command::new("sh")
+                .arg("-c")
+                .arg(s)
+                .env("HOME", &home)
+                .status()
+                .unwrap()
+                .success()
+        };
         assert!(run(add_key(key)));
         assert!(run(add_key(key)));
-        assert_eq!(fs::read_to_string(&file).unwrap(), format!("{other}\n{key}\n"));
+        assert_eq!(
+            fs::read_to_string(&file).unwrap(),
+            format!("{other}\n{key}\n")
+        );
         assert!(run(remove_key(key)));
         assert_eq!(fs::read_to_string(&file).unwrap(), format!("{other}\n"));
         fs::remove_dir_all(home).unwrap();

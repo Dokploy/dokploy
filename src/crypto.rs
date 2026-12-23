@@ -96,7 +96,9 @@ pub fn ssh_ready() -> bool {
 
 pub fn encrypt_ssh(private: &str) -> Result<String> {
     if !ssh_ready() {
-        bail!("SSH key storage requires a random BETTER_AUTH_SECRET and, if configured, ENCRYPTION_KEY of at least 32 bytes");
+        bail!(
+            "SSH key storage requires a random BETTER_AUTH_SECRET and, if configured, ENCRYPTION_KEY of at least 32 bytes"
+        );
     }
     if private.is_empty() || private.starts_with(PREFIX) {
         bail!("expected an unencrypted OpenSSH key");

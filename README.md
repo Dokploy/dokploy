@@ -14,18 +14,61 @@ TypeScript code it came from is on the `canary` branch. "The TypeScript build" b
 On an empty Linux server with systemd, as root:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/mh-miyad/dokploy/main/install.sh -o install.sh
-bash install.sh
+git clone --branch feature/secure-vps-connect --single-branch https://github.com/mh-miyad/dokploy.git
+cd dokploy
+OPENDEPLOY_REF="$(git rev-parse HEAD)" bash install.sh
 ```
 
 It installs Docker if it is missing, starts PostgreSQL in a container that only this machine can reach,
 and runs OpenDeploy as the systemd service `opendeploy`. The settings with the encryption key are in
-`/etc/opendeploy.env`: keep a copy of that file. Open the address that it prints straight away, because
-whoever comes first becomes the owner. Running it again updates the program and keeps everything else.
+`/etc/opendeploy.env`: keep a copy of that file. New installations listen on loopback. Put a trusted HTTPS proxy in front of the panel.
+Read OPENDEPLOY_SETUP_TOKEN from the host settings to create the first owner. Once an owner exists
+the token cannot create another. Remove the token from the settings after setup. Do not expose port 3000.
+The commands above select this feature branch explicitly. An ordinary release update can replace it.
 
 It downloads the newest release. Without a release, or when `OPENDEPLOY_REF` names a branch, tag or commit,
 it builds from source, which needs 4 GB of memory and swap together. `OPENDEPLOY_BINARY` installs a program you built yourself, and `PORT` changes
 the port from 3000. The other servers need nothing but SSH: add them in the web interface.
+
+## Quick Connect
+
+Back up PostgreSQL and keep the original BETTER_AUTH_SECRET separately before trying this branch.
+Use a staging instance first. Startup migrates existing SSH private keys to encrypted storage.
+Choose a random secret of at least 32 bytes. The same minimum applies to ENCRYPTION_KEY when set.
+Environment-variable key exports do not unlock SSH keys. Restores require the original auth secret.
+Older releases cannot read the new SSH records. Restore the pre-upgrade snapshot to roll back.
+
+1. Serve the dashboard over HTTPS. Forward the original Host and overwrite X-Forwarded-Proto with
+   https at the proxy. The panel accepts Quick Connect from a loopback proxy or the single proxy IP
+   set in OPENDEPLOY_TRUSTED_PROXY. Limit backend traffic to that proxy.
+2. Sign in as an owner or administrator trusted with the local host. Set up two-factor authentication
+   under Account. Select Remote Servers → Quick Connect.
+3. Enter the public IP, SSH port, Linux username and the trusted SHA256 host fingerprint.
+   Ask the provider for the fingerprint of the host key negotiated by SSH, usually Ed25519.
+   Never accept an unverified fingerprint. Private addresses and hostnames are excluded from this form.
+4. Enter the VPS password and a fresh authenticator code. This uses SSH password authentication once.
+   An SSH key-only server should use the existing key form. Management requires root or passwordless
+   sudo and standard Linux tools including flock. It does not change sshd, passwords or sudoers.
+
+| Mode | What happens |
+| --- | --- |
+| Inspect once | Reads a system snapshot as the SSH user. Saves no connection or key. |
+| Existing VPS | Adds one dedicated Ed25519 public key, verifies an independent key login and saves the pinned connection. Leaves packages, containers, volumes and proxy settings alone. |
+| Fresh Ubuntu 24.04 | Performs the same enrollment, then starts an Activity job for the Ubuntu Docker and Compose packages, Swarm and dokploy-network. Needs an empty systemd VPS with IPv4 routing and free ports. |
+
+A failed key check triggers cleanup. If the server becomes unreachable, verify the indicated key
+in authorized_keys from the provider console. Package installation can partially complete. Review
+Activity before retrying and do not reset an existing Swarm. Web routing and ongoing monitoring
+remain separate opt-in actions. Existing services are not imported automatically.
+
+Use Settings → Rotate SSH key to replace a managed key without entering the VPS password again.
+If cleanup is interrupted, repeat that action to retire the previous public key.
+Use Settings → Revoke access and disconnect after moving dependent services. This requires a fresh
+authenticator code and a reachable VPS. It removes only the dedicated key and the saved connection.
+It does not uninstall packages, undo deployments or kill running processes. Keep an independent
+recovery login. For a new host or changed fingerprint, disconnect before reprovisioning.
+The browser host terminal requires a fresh code per connection. This is a privileged management
+panel. Grant server, Docker and deployment permissions only to people trusted with the host.
 
 ## Releases and updates
 
@@ -50,11 +93,12 @@ Needs Rust (built and tested with 1.97) and PostgreSQL.
 
 ```sh
 cargo build --release
-DATABASE_URL=postgres://user:password@127.0.0.1:5432/opendeploy ./target/release/opendeploy
+# Supply DATABASE_URL and a persistent random BETTER_AUTH_SECRET through your secret manager.
+# On an empty database also set a random OPENDEPLOY_SETUP_TOKEN (32+ characters).
+HOST=127.0.0.1 ./target/release/opendeploy
 ```
 
-`HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Open the address and create the
-owner account. Do this straight away: whoever opens a new install first becomes its owner.
+`HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Use the setup token over a trusted connection to register the owner.
 
 Do not run this and the TypeScript build against the same database at the same time: both would run
 every backup and schedule. Backups need Docker on the server they run on, because they use the

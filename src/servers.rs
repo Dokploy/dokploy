@@ -206,7 +206,12 @@ fn server_fields(keys: &[(String, String)], v: Fields) -> Html {
     }
 }
 
-pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+pub async fn list(
+    State(app): State<App>,
+    actor: Actor,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    headers: axum::http::HeaderMap,
+) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select "serverId", name, username || '@' || "ipAddress" || ':' || port, "serverType"::text
            from server where "organizationId" = $1 order by "createdAt""#,
@@ -244,7 +249,14 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     }
                 }))
             }
-            @if actor.is_admin() && actor.local { (quick_connect::form()) }
+            @if actor.is_admin() && actor.local {
+                @if quick_connect::https(peer, &headers) {
+                    (quick_connect::form())
+                } @else {
+                    h2 { "Quick Connect" }
+                    p.muted { "Use HTTPS through a trusted proxy to connect a VPS with a password." }
+                }
+            }
             @if actor.is_admin() { h2 { "Add a server with an SSH key" } }
             @if !actor.is_admin() {}
             @else if keys.is_empty() {
@@ -348,18 +360,29 @@ pub async fn settings(
         address: format!("{user}@{host}:{}", row.get::<i32, _>(2)),
     };
     if quick_connect::managed(&app, &actor, &id).await? {
-        return Ok(ui::server_page(&actor, &view, "Settings", html! {
-            h2 { "Verified SSH connection" }
-            p { (view.address) }
-            p { code { (row.get::<Option<String>, _>(5).unwrap_or_default()) } }
-            p.muted { "Disconnect before changing the address, account or host fingerprint." }
-            h2 { "Disconnect" }
-            p { "Revoke the dedicated key on this VPS, then remove this connection. Installed software stays on the host." }
-            form method="post" action=(format!("/servers/{id}/disconnect")) data-confirm="Revoke this server key and disconnect?" {
-                (quick_connect::code_field())
-                button { "Revoke access and disconnect" }
-            }
-        }));
+        return Ok(ui::server_page(
+            &actor,
+            &view,
+            "Settings",
+            html! {
+                h2 { "Verified SSH connection" }
+                p { (view.address) }
+                p { code { (row.get::<Option<String>, _>(5).unwrap_or_default()) } }
+                p.muted { "Disconnect before changing the address, account or host fingerprint." }
+                h2 { "Rotate SSH key" }
+                p.muted { "Verify a replacement before revoking the old key. Retry here to complete interrupted cleanup." }
+                form method="post" action=(format!("/servers/{id}/rotate-key")) {
+                    (quick_connect::code_field())
+                    button { "Rotate key or finish cleanup" }
+                }
+                h2 { "Disconnect" }
+                p { "Revoke the dedicated key on this VPS, then remove this connection. Installed software stays on the host." }
+                form method="post" action=(format!("/servers/{id}/disconnect")) data-confirm="Revoke this server key and disconnect?" {
+                    (quick_connect::code_field())
+                    button { "Revoke access and disconnect" }
+                }
+            },
+        ));
     }
     let keys = key_options(&app, &actor).await?;
     Ok(ui::server_page(
@@ -679,6 +702,7 @@ pub async fn command_form(
     Path(id): Path<String>,
 ) -> AppResult<Html> {
     let (view, _) = open(&app, &actor, &id).await?;
+    let managed = quick_connect::managed(&app, &actor, &id).await?;
     Ok(ui::server_page(
         &actor,
         &view,
@@ -687,6 +711,7 @@ pub async fn command_form(
             p.muted { "Runs as root and cannot ask for input. The command and its output are kept in Activity, so do not type passwords here." }
             form method="post" action=(format!("/servers/{id}/command")) {
                 label { "Command or script" textarea name="command" required spellcheck="false" {} }
+                @if managed { (quick_connect::code_field()) }
                 button { "Run as root" }
             }
         },
@@ -697,8 +722,15 @@ pub async fn command(
     State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    headers: axum::http::HeaderMap,
     Form(input): Form<HashMap<String, String>>,
 ) -> AppResult<Redirect> {
+    if quick_connect::managed(&app, &actor, &id).await? {
+        quick_connect::transport(peer, &headers)?;
+        let code = input.get("code").map_or("", String::as_str);
+        crate::two_factor::require_fresh(&app, &actor, code).await?;
+    }
     let command = input
         .get("command")
         .map(|c| c.replace('\r', ""))

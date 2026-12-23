@@ -326,7 +326,9 @@ pub async fn setup(
 ) -> AppResult<Response> {
     let token = std::env::var("OPENDEPLOY_SETUP_TOKEN").unwrap_or_default();
     if token.len() < 32 || input.setup_token != token {
-        return bad("Check OPENDEPLOY_SETUP_TOKEN on the host. Use a random token of at least 32 characters.");
+        return bad(
+            "Check OPENDEPLOY_SETUP_TOKEN on the host. Use a random token of at least 32 characters.",
+        );
     }
     let email = input.email.trim().to_lowercase();
     if !email.contains('@') || input.name.trim().is_empty() {

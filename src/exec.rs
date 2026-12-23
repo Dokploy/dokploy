@@ -568,20 +568,27 @@ impl Remote {
         Ok((session, fingerprint))
     }
 
-    pub(crate) async fn bootstrap(&self, password: String) -> AppResult<client::Handle<HostKeyCheck>> {
+    pub(crate) async fn bootstrap(
+        &self,
+        password: String,
+    ) -> AppResult<client::Handle<HostKeyCheck>> {
         let (mut session, seen) = self.handshake().await?;
         if self.pinned_key.is_none() || seen != self.pinned_key {
             return Err(AppError::Remote("Server identity was not verified.".into()));
         }
-        let auth = session.authenticate_password(self.user.clone(), password)
-            .await.map_err(|_| AppError::Remote("SSH password authentication failed.".into()))?;
+        let auth = session
+            .authenticate_password(self.user.clone(), password)
+            .await
+            .map_err(|_| AppError::Remote("SSH password authentication failed.".into()))?;
         if !auth.success() {
-            return Err(AppError::Remote("SSH rejected the login. Check the user or use the SSH key option.".into()));
+            return Err(AppError::Remote(
+                "SSH rejected the login. Check the user or use the SSH key option.".into(),
+            ));
         }
         Ok(session)
     }
 
-    async fn connect(&self) -> AppResult<client::Handle<HostKeyCheck>> {
+    pub(crate) async fn connect(&self) -> AppResult<client::Handle<HostKeyCheck>> {
         let key = decode_secret_key(&self.private_key, None).map_err(|e| {
             AppError::BadRequest(format!("The SSH private key could not be read: {e}"))
         })?;
@@ -618,7 +625,9 @@ impl Remote {
     async fn run(&self, command: &str, stdin: Input<'_>, job: Option<&Job>) -> AppResult<Output> {
         let session = self.connect().await?;
         let result = Self::execute(&session, command, stdin, job).await;
-        let _ = session.disconnect(russh::Disconnect::ByApplication, "", "en").await;
+        let _ = session
+            .disconnect(russh::Disconnect::ByApplication, "", "en")
+            .await;
         result
     }
 
