@@ -13,9 +13,9 @@ use crate::runs::table as service_table;
 use crate::util::{is_docker_name, quote};
 use crate::{
     App, ai, api_people, api_servers, api_services, apps, backups, certs, checks, compose, copies,
-    databases, dns, docker, domains, files, git, jobs, keys, members, mounts, networks, nodes,
-    notify, orgs, patches, previews, registries, requests, schedules, self_backup, servers,
-    storage, swarm, tags, telemetry, traefik, transfer, vaults, volumes, web_files,
+    databases, dns, docker, domains, files, git, icons, jobs, keys, members, mounts, networks,
+    nodes, notify, orgs, patches, previews, registries, requests, schedules, self_backup, servers,
+    storage, swarm, tags, telemetry, traefik, transfer, update, vaults, volumes, web_files,
 };
 
 /// An empty route means that the operation checks the rights itself, once it knows the service.
@@ -645,8 +645,8 @@ pub const OPERATIONS: &[Operation] = &[
     post(
         "organization.update",
         "/organizations/{id}/rename",
-        "organizationId! name!",
-        "Rename an organization you own",
+        "organizationId! name! logo",
+        "Change the name and logo of an organization you own",
     ),
     post(
         "organization.delete",
@@ -739,6 +739,18 @@ pub const OPERATIONS: &[Operation] = &[
         "/account",
         "",
         "Version of this build",
+    ),
+    get(
+        "settings.getUpdateData",
+        "/dokploy-update",
+        "",
+        "Whether there is a newer version",
+    ),
+    post(
+        "settings.updateServer",
+        "/dokploy-update",
+        "version",
+        "Update Dokploy, to the newest version if none is named",
     ),
     get("settings.health", "/account", "", "Whether Dokploy answers"),
 ];
@@ -1637,7 +1649,15 @@ async fn machine(
                     .await?;
             Ok(ip.flatten().unwrap_or_default().into())
         }
-        ("settings", "getDokployVersion") => Ok(env!("CARGO_PKG_VERSION").into()),
+        ("settings", "getDokployVersion") => Ok(update::VERSION.into()),
+        ("settings", "getUpdateData") => update::data(&actor).await,
+        ("settings", "updateServer") => {
+            let version = Some(id).filter(|v| !v.is_empty());
+            let version = version.as_deref();
+            Ok(crate::api::job(Some(
+                update::run(&app, &actor, version).await?,
+            )))
+        }
         ("settings", "health") => Ok(json!({"status": "ok"})),
         _ => Err(AppError::NotFound),
     }
@@ -1688,6 +1708,10 @@ async fn people(
     }
     let _ = match (area, action) {
         ("organization", "update") => {
+            if i.has("logo") {
+                let logo = icons::from_api(&i.text("logo"))?;
+                let _ = icons::set_logo(&app, &actor, &id, logo).await?;
+            }
             let input = form(json!({"name": i.text("name")}))?;
             orgs::rename(state, actor, Path(id), input).await?
         }

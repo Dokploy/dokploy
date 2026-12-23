@@ -9,7 +9,7 @@ use crate::access::Actor;
 use crate::auth::Session;
 use crate::error::{AppError, AppResult, bad};
 use crate::util::random;
-use crate::{App, ui};
+use crate::{App, icons, ui};
 
 pub async fn insert(
     conn: &mut PgConnection,
@@ -45,7 +45,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select o.id, o.name, m.role,
              (select count(*) from server s where s."organizationId" = o.id),
-             (select count(*) from project p where p."organizationId" = o.id), m.is_default
+             (select count(*) from project p where p."organizationId" = o.id), m.is_default, coalesce(o.logo, '') <> ''
            from organization o join member m on m.organization_id = o.id
            where m.user_id = $1 order by o.created_at"#,
     )
@@ -70,7 +70,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     @let name: String = r.get(1);
                     @let role: String = r.get(2);
                     tr {
-                        td { (name) @if id == actor.org_id { " " (ui::badge("active")) } @if rows.len() > 1 && r.get(5) { " " span class="badge plain" { "Opens first" } } }
+                        td { @if r.get(6) { (icons::image(&format!("/organizations/{id}"))) " " } (name) @if id == actor.org_id { " " (ui::badge("active")) } @if rows.len() > 1 && r.get(5) { " " span class="badge plain" { "Opens first" } } }
                         td { (role) }
                         td { (r.get::<i64, _>(3)) }
                         td { (r.get::<i64, _>(4)) }
@@ -80,6 +80,14 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                                 form.inline method="post" action=(format!("/organizations/{id}/rename")) {
                                     input name="name" value=(name) required maxlength="100" aria-label="New name";
                                     button.quiet { "Rename" }
+                                }
+                                details {
+                                    summary { "Logo" }
+                                    form method="post" enctype="multipart/form-data" action=(format!("/organizations/{id}/icon/upload")) {
+                                        label { "PNG, JPEG, WebP or SVG, up to 1 MB" input type="file" name="file" accept=".png,.jpg,.jpeg,.webp,.svg" required; }
+                                        button { "Upload" }
+                                    }
+                                    @if r.get(6) { (ui::action(&format!("/organizations/{id}/icon/remove"), "Remove logo", None, &[])) }
                                 }
                                 (ui::action(&format!("/organizations/{id}/delete"), "Delete",
                                     Some(&format!("Delete the organization {name}?")), &[]))

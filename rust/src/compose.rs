@@ -24,7 +24,8 @@ use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
 use crate::{
-    App, apps, copies, crypto, databases, git, jobs, mounts, patches, servers, traefik, ui, webhook,
+    App, apps, copies, crypto, databases, git, icons, jobs, mounts, patches, servers, traefik, ui,
+    webhook,
 };
 
 const OVERRIDE: &str = "dokploy.override.yml";
@@ -221,7 +222,7 @@ pub async fn show(
         &actor,
         s.name(),
         html! {
-            p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) }
+            p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) " " (icons::link(&base, s.text("icon"))) }
             (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/restart"), "Restart", Some("Restart all containers of this service?"), &[]))

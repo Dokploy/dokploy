@@ -1,6 +1,7 @@
 //! Backup and restore of Dokploy itself: its database and the files in /etc/dokploy.
 
 use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -37,12 +38,12 @@ const ENCRYPTED: [(&str, &str); 4] = [
     ("compose", "env"),
 ];
 
-fn owner_only(actor: &Actor) -> AppResult<()> {
+pub fn owner_only(actor: &Actor) -> AppResult<()> {
     if actor.local && actor.is_admin() {
         return Ok(());
     }
     Err(AppError::Forbidden(
-        "A backup of Dokploy holds the data of every organization, so only its owner can use it.",
+        "This concerns Dokploy as a whole, with every organization in it, so only its owner can do it.",
     ))
 }
 
@@ -62,16 +63,16 @@ fn unescape(text: &str) -> String {
 }
 
 /// How to reach the database of Dokploy.
-struct Database {
+pub struct Database {
     options: PgConnectOptions,
-    name: String,
+    pub name: String,
     password: String,
     /// The client tools must not be older than the server.
     major: i32,
 }
 
 impl Database {
-    async fn new(app: &App) -> AppResult<Self> {
+    pub async fn new(app: &App) -> AppResult<Self> {
         let url = std::env::var("DATABASE_URL").map_err(anyhow::Error::from)?;
         let options: PgConnectOptions = url.parse()?;
         let version: i32 =
@@ -96,7 +97,7 @@ impl Database {
     }
 
     /// Shell lines that define `pg`, which runs a PostgreSQL client with this login.
-    fn client(&self) -> String {
+    pub fn client(&self) -> String {
         let host = self.options.get_host();
         let image = format!("postgres:{}-alpine", self.major);
         let mut script = String::new();
@@ -645,7 +646,7 @@ docker restart dokploy-traefik >/dev/null 2>&1 || true"
         for script in [&*clean, traefik] {
             let _ = target.root(script).await;
         }
-        Err(start_again().into())
+        Err(start_again(None).into())
     })
     .await?;
     Ok(Redirect::to(&url))
@@ -653,12 +654,13 @@ docker restart dokploy-traefik >/dev/null 2>&1 || true"
 
 /// Replaces this process by a new one, which reads the restored database and files. Returns only
 /// if that fails.
-fn start_again() -> anyhow::Error {
-    let path = std::env::current_exe().ok().filter(|p| p.exists());
+pub fn start_again(path: Option<PathBuf>) -> anyhow::Error {
+    let path = path.or_else(|| std::env::current_exe().ok());
+    let path = path.filter(|p| p.exists());
     let error = std::process::Command::new(path.unwrap_or_else(|| program().into()))
         .args(std::env::args_os().skip(1))
         .exec();
-    anyhow::Error::from(error).context("Dokploy could not start again after the restore")
+    anyhow::Error::from(error).context("Dokploy could not start again")
 }
 
 /// The plans that are due, for the scheduler: id, cron expression, organization.

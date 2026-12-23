@@ -198,6 +198,15 @@ fn unpack(archive: &Path, out: &Path) -> Result<()> {
 }
 
 /// Handles `pack BASE DATABASE`, which writes to its output, and `unpack FILE FOLDER`.
+/// For the installer, which needs Docker before there is a database.
+fn prepare() -> Result<()> {
+    let status = std::process::Command::new("sh")
+        .args(["-c", crate::servers::PREPARE])
+        .status()?;
+    anyhow::ensure!(status.success(), "the server could not be prepared");
+    Ok(())
+}
+
 pub fn command(args: &[String]) -> Option<Result<()>> {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
@@ -210,6 +219,11 @@ pub fn command(args: &[String]) -> Option<Result<()>> {
                 io::stdout().lock(),
             ))
         }
+        ["version"] => {
+            println!("{}", crate::update::VERSION);
+            Some(Ok(()))
+        }
+        ["prepare"] => Some(prepare()),
         ["unpack", archive, out] => Some(unpack(Path::new(archive), Path::new(out))),
         _ => None,
     }

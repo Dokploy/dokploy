@@ -250,6 +250,25 @@ fn is_email(email: &str) -> bool {
         && host.contains('.')
 }
 
+/// Runs a script that stops, starts or replaces Traefik. Two at once would start the old container
+/// while the new one needs its ports.
+pub async fn change(
+    app: &App,
+    actor: &Actor,
+    server: &str,
+    target: Target,
+    title: String,
+    script: String,
+    stdin: Option<Vec<u8>>,
+) -> AppResult<String> {
+    let lock = crate::swarm::lock(app, &format!("traefik:{server}"))?;
+    jobs::spawn(app, actor, title, move |job| async move {
+        let _lock = lock;
+        target.root_job(&script, stdin.as_deref(), &job).await
+    })
+    .await
+}
+
 /// Creates the Traefik container anew. The variables of `setup` are expected on stdin.
 pub fn install_script(email: Option<&str>, setup: &Setup) -> String {
     let config = quote(&format!(
@@ -411,9 +430,10 @@ pub async fn install(
     }
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let setup = Setup::read(&target).await?;
-    let url = jobs::root_script(
+    let url = change(
         &app,
         &actor,
+        &id,
         target,
         format!("Set up Traefik on {}", view.name),
         install_script(Some(email), &setup),
@@ -466,9 +486,10 @@ pub async fn renew(
         return bad(format!("Traefik is not older than version {VERSION}."));
     }
     let setup = Setup::read(&target).await?;
-    let url = jobs::root_script(
+    let url = change(
         &app,
         &actor,
+        &id,
         target,
         format!("Update Traefik on {}", view.name),
         install_script(None, &setup),
@@ -485,9 +506,10 @@ pub async fn restart(
 ) -> AppResult<Redirect> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let script = "docker restart dokploy-traefik".into();
-    let url = jobs::root_script(
+    let url = change(
         &app,
         &actor,
+        &id,
         target,
         format!("Restart Traefik on {}", view.name),
         script,

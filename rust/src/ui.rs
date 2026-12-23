@@ -54,6 +54,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
                     @if actor.may("git") { a href="/git-accounts" { "Git accounts" } }
                     @if actor.may("ssh_keys") { a href="/ssh-keys" { "SSH keys" } }
                     @if actor.is_admin() { a href="/members" { "Members" } a href="/notifications" { "Notifications" } }
+                    @if actor.local && actor.is_admin() { a href="/dokploy-update" { "Updates" } }
                     a href="/organizations" { "Organizations" }
                     a href="/jobs" { "Activity" }
                 }

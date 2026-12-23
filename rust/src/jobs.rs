@@ -33,6 +33,20 @@ struct JobState {
 
 pub type Jobs = Arc<Mutex<HashMap<String, Arc<Job>>>>;
 
+/// Records the success of a job that ends with a restart of Dokploy, which would otherwise show it as
+/// interrupted.
+pub async fn finish_early(app: &App, job: &Job) -> AppResult<()> {
+    let output = job.state.lock().unwrap().output.replace('\0', "");
+    sqlx::query(
+        "update dokploy_rs.job set status = 'done', output = $2, finished_at = now() where id = $1",
+    )
+    .bind(&job.id)
+    .bind(output)
+    .execute(&app.pool)
+    .await?;
+    Ok(())
+}
+
 impl Job {
     pub fn write(&self, text: &str) {
         let mut state = self.state.lock().unwrap();

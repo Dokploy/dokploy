@@ -12,7 +12,7 @@ use crate::api::form;
 use crate::error::{AppError, AppResult, bad};
 use crate::projects::service_url;
 use crate::runs::{SERVICES, table};
-use crate::{App, apps, compose, databases, ui};
+use crate::{App, apps, compose, databases, icons, ui};
 
 const ACTIONS: [(&str, &str); 5] = [
     ("deploy", "Deploy"),
@@ -27,6 +27,7 @@ pub struct Row {
     pub id: String,
     pub name: String,
     pub status: String,
+    pub icon: bool,
 }
 
 /// The services of one environment with a form to choose from them.
@@ -37,7 +38,8 @@ pub fn list(actor: &Actor, project: &str, rows: &[Row]) -> Html {
                 @for s in rows {
                     tr {
                         td { input type="checkbox" name="service" value=(format!("{}:{}", s.kind, s.id)) aria-label=(format!("Choose {}", s.name)); }
-                        td { a href=(service_url(&s.kind, s.id.clone())) { (s.name) } }
+                        @let url = service_url(&s.kind, s.id.clone());
+                        td { @if s.icon { (icons::image(&url)) " " } a href=(url) { (s.name) } }
                         td { (s.kind) }
                         td { (ui::badge(&s.status)) }
                     }

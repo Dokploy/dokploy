@@ -10,9 +10,11 @@ use axum::http::header;
 use axum::response::{IntoResponse, Redirect, Response};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use futures_util::{Stream, StreamExt, TryStreamExt};
 use maud::{Html, html};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+use tokio::io::AsyncReadExt;
 
 use crate::access::Actor;
 use crate::apps::check;
@@ -622,66 +624,115 @@ async fn receive(
     let lost = |_| AppError::BadRequest("The upload was interrupted.".into());
     let place = Place::open(app, actor, id, at).await?;
     let mut replace = false;
-    while let Some(mut field) = form.next_field().await.map_err(lost)? {
-        if field.name() == Some("replace") {
-            replace = true;
-            continue;
+    while let Some(field) = form.next_field().await.map_err(lost)? {
+        match field.name() {
+            Some("replace") => replace = true,
+            Some("file") => {
+                let name = field.file_name().unwrap_or("").to_string();
+                store(&place, &name, replace, field.map_err(lost)).await?;
+                return Ok(Redirect::to(&place.url("", &place.path)));
+            }
+            _ => {}
         }
-        if field.name() != Some("file") {
-            continue;
-        }
-        let name = field.file_name().unwrap_or("").to_string();
-        let path = join(&place.path, check_name(&name)?);
-        let guard = if replace {
-            ""
-        } else {
-            "[ ! -e \"$p\" ] && [ ! -L \"$p\" ] || "
-        };
-        let taken = if replace { "" } else { TAKEN };
-        let refuse = format!(
-            "p={}; {guard}{taken}
-[ ! -d \"$p\" ] || {TAKEN}",
-            quote(&path)
-        );
-        place.run(&refuse, Input::None).await?;
+    }
+    bad("Choose a file to upload.")
+}
 
-        let temporary = quote(&join(
-            &place.path,
-            &format!(".dokploy-upload-{}", random(12)),
-        ));
-        let mut unfinished = Unfinished {
-            target: place.target.clone(),
-            command: Some(place.command(&format!("rm -f {temporary}"))),
-        };
-        let write = place.command(&format!("umask 077; cat >{temporary}"));
-        let mut session = place.target.start(&write, None).await?;
-        let mut size = 0;
-        while let Some(piece) = field.chunk().await.map_err(lost)? {
-            size += piece.len();
-            if session.input.send(Feed::Data(piece)).await.is_err() {
-                break;
-            }
+/// Puts a file into a container, for the public API. Like `docker cp`, a path that is a folder
+/// takes the file under its own name, and an existing file is replaced.
+pub async fn put(
+    app: &App,
+    actor: &Actor,
+    server: &str,
+    container: &str,
+    to: &str,
+    name: &str,
+    file: std::path::PathBuf,
+) -> AppResult<()> {
+    let at = At {
+        container: container.into(),
+        path: to.into(),
+    };
+    let mut place = Place::open(app, actor, server, &at).await?;
+    let is_folder = format!("[ -d {} ] && echo yes || true", quote(&place.path));
+    let mut name = name.to_string();
+    if place.run(&is_folder, Input::None).await?.trim() != "yes" {
+        if to.ends_with('/') {
+            return bad("There is no such folder in the container.");
         }
-        let _ = session.input.send(Feed::End).await;
-        let mut errors = String::new();
-        let code = loop {
-            match session.output.recv().await {
-                Some(Event::Exit(code)) => break code,
-                Some(Event::Error(text)) if errors.len() < 4096 => {
-                    errors += &String::from_utf8_lossy(&text)
-                }
-                Some(_) => {}
-                None => break 255,
-            }
-        };
-        if code != 0 {
-            return Err(AppError::Remote(format!(
-                "The upload failed.\n{}",
-                errors.trim()
-            )));
+        let (folder, last) = place.path.rsplit_once('/').unwrap_or(("", ""));
+        name = last.to_string();
+        place.path = normal(&format!("/{folder}"))?;
+    }
+    let file = tokio::fs::File::open(file).await?;
+    let pieces = futures_util::stream::try_unfold(file, |mut file| async move {
+        let mut piece = vec![0; 64 * 1024];
+        let size = file.read(&mut piece).await?;
+        piece.truncate(size);
+        Ok::<_, AppError>((size > 0).then_some((Bytes::from(piece), file)))
+    });
+    store(&place, &name, true, pieces).await
+}
+
+async fn store(
+    place: &Place,
+    name: &str,
+    replace: bool,
+    pieces: impl Stream<Item = AppResult<Bytes>>,
+) -> AppResult<()> {
+    let mut pieces = std::pin::pin!(pieces);
+    let path = join(&place.path, check_name(name)?);
+    let guard = if replace {
+        ""
+    } else {
+        "[ ! -e \"$p\" ] && [ ! -L \"$p\" ] || "
+    };
+    let taken = if replace { "" } else { TAKEN };
+    let refuse = format!(
+        "p={}; {guard}{taken}
+[ ! -d \"$p\" ] || {TAKEN}",
+        quote(&path)
+    );
+    place.run(&refuse, Input::None).await?;
+
+    let temporary = quote(&join(
+        &place.path,
+        &format!(".dokploy-upload-{}", random(12)),
+    ));
+    let mut unfinished = Unfinished {
+        target: place.target.clone(),
+        command: Some(place.command(&format!("rm -f {temporary}"))),
+    };
+    let write = place.command(&format!("umask 077; cat >{temporary}"));
+    let mut session = place.target.start(&write, None).await?;
+    let mut size = 0;
+    while let Some(piece) = pieces.next().await {
+        let piece = piece?;
+        size += piece.len();
+        if session.input.send(Feed::Data(piece)).await.is_err() {
+            break;
         }
-        let finish = format!(
-            "set -e
+    }
+    let _ = session.input.send(Feed::End).await;
+    let mut errors = String::new();
+    let code = loop {
+        match session.output.recv().await {
+            Some(Event::Exit(code)) => break code,
+            Some(Event::Error(text)) if errors.len() < 4096 => {
+                errors += &String::from_utf8_lossy(&text)
+            }
+            Some(_) => {}
+            None => break 255,
+        }
+    };
+    if code != 0 {
+        return Err(AppError::Remote(format!(
+            "The upload failed.\n{}",
+            errors.trim()
+        )));
+    }
+    let finish = format!(
+        "set -e
 {refuse}
 t={temporary}
 [ \"$(wc -c <\"$t\")\" -eq {size} ] || {{ echo 'The file did not arrive completely.' >&2; exit 1; }}
@@ -693,13 +744,11 @@ else
 fi
 {REPLACE}
 rm -f \"$t\"",
-            quote(&place.path)
-        );
-        place.run(&finish, Input::None).await?;
-        unfinished.command = None;
-        return Ok(Redirect::to(&place.url("", &place.path)));
-    }
-    bad("Choose a file to upload.")
+        quote(&place.path)
+    );
+    place.run(&finish, Input::None).await?;
+    unfinished.command = None;
+    Ok(())
 }
 
 #[cfg(test)]

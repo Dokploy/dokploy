@@ -20,10 +20,13 @@ use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
 use crate::util::quote;
 use crate::{
-    App, ai, api_more, api_people, api_servers, api_services, api_update, apps, backups, build,
-    compose, crypto, databases, dns, domains, files, git, jobs, notify, patches, projects,
-    schedules, servers, telemetry, ui, vaults, volumes, web_files, webhook,
+    App, ai, api_files, api_more, api_people, api_servers, api_services, api_update, apps, backups,
+    build, compose, crypto, databases, dns, domains, files, git, jobs, notify, patches, projects,
+    schedules, servers, telemetry, ui, update, vaults, volumes, web_files, webhook,
 };
+
+/// Room for an icon of the largest size.
+pub const BODY_LIMIT: usize = 3 << 20;
 
 pub struct Operation {
     pub name: &'static str,
@@ -139,7 +142,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "application.update",
         "/applications/{id}/env",
-        "applicationId! name description dockerImage env autoDeploy watchPaths replicas memoryLimit memoryReservation cpuLimit cpuReservation command args networkIds detachDokployNetwork sourceType cleanCache createEnvFile enableSubmodules registryId buildServerId rollbackRegistryId isPreviewDeploymentsActive previewRequireCollaboratorPermissions previewWildcard previewPort previewPath previewHttps previewCertificateType previewLimit previewLabels previewEnv previewBuildArgs previewBuildSecrets healthCheckSwarm restartPolicySwarm stopGracePeriodSwarm updateConfigSwarm rollbackConfigSwarm modeSwarm placementSwarm endpointSpecSwarm networkSwarm labelsSwarm ulimitsSwarm",
+        "applicationId! name description icon dockerImage env autoDeploy watchPaths replicas memoryLimit memoryReservation cpuLimit cpuReservation command args networkIds detachDokployNetwork sourceType cleanCache createEnvFile enableSubmodules registryId buildServerId rollbackRegistryId isPreviewDeploymentsActive previewRequireCollaboratorPermissions previewWildcard previewPort previewPath previewHttps previewCertificateType previewLimit previewLabels previewEnv previewBuildArgs previewBuildSecrets healthCheckSwarm restartPolicySwarm stopGracePeriodSwarm updateConfigSwarm rollbackConfigSwarm modeSwarm placementSwarm endpointSpecSwarm networkSwarm labelsSwarm ulimitsSwarm",
         "Change an application",
     ),
     post(
@@ -229,7 +232,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "compose.update",
         "/compose/{id}/env",
-        "composeId! name description env autoDeploy watchPaths sourceType composeFile composePath customGitUrl customGitBranch customGitSSHKeyId enableSubmodules command suffix randomize isolatedDeployment isolatedDeploymentsVolume createEnvFile pullImages triggerType githubId owner repository branch gitlabId gitlabOwner gitlabRepository gitlabBranch gitlabProjectId gitlabPathNamespace giteaId giteaOwner giteaRepository giteaBranch bitbucketId bitbucketOwner bitbucketRepository bitbucketRepositorySlug bitbucketBranch",
+        "composeId! name description icon env autoDeploy watchPaths sourceType composeFile composePath customGitUrl customGitBranch customGitSSHKeyId enableSubmodules command suffix randomize isolatedDeployment isolatedDeploymentsVolume createEnvFile pullImages triggerType githubId owner repository branch gitlabId gitlabOwner gitlabRepository gitlabBranch gitlabProjectId gitlabPathNamespace giteaId giteaOwner giteaRepository giteaBranch bitbucketId bitbucketOwner bitbucketRepository bitbucketRepositorySlug bitbucketBranch",
         "Change a Compose service",
     ),
     post(
@@ -404,6 +407,7 @@ fn operations() -> impl Iterator<Item = &'static Operation> {
         api_people::OPERATIONS,
         api_servers::OPERATIONS,
         api_services::OPERATIONS,
+        api_files::OPERATIONS,
     ]
     .into_iter()
     .flatten()
@@ -438,12 +442,21 @@ pub fn document() -> Value {
                 let (all, needed): (Vec<_>, Vec<_>) = fields.unzip();
                 let required: Vec<_> = all.iter().zip(needed).filter(|(_, n)| *n).collect();
                 let required: Vec<_> = required.into_iter().map(|(name, _)| name).collect();
-                let properties: Map<_, _> = all.iter().map(|f| (f.clone(), json!({}))).collect();
+                let file = api_files::file_field(o.name);
+                let kind = |f: &String| match file == Some(f.as_str()) {
+                    true => json!({"type": "string", "format": "binary"}),
+                    false => json!({}),
+                };
+                let properties: Map<_, _> = all.iter().map(|f| (f.clone(), kind(f))).collect();
                 let mut schema = json!({"type": "object", "properties": properties});
                 if !required.is_empty() {
                     schema["required"] = json!(required);
                 }
-                call["requestBody"] = json!({"content": {"application/json": {"schema": schema}}});
+                let media = match file {
+                    Some(_) => "multipart/form-data",
+                    None => "application/json",
+                };
+                call["requestBody"] = json!({"content": {media: {"schema": schema}}});
             }
             let method = if o.reads { "get" } else { "post" };
             paths.insert(format!("/{name}"), json!({method: call}));
@@ -451,7 +464,7 @@ pub fn document() -> Value {
     }
     json!({
         "openapi": "3.1.0",
-        "info": {"title": "Dokploy API", "version": env!("CARGO_PKG_VERSION")},
+        "info": {"title": "Dokploy API", "version": update::VERSION},
         "servers": [{"url": "/api"}],
         "security": [{"key": []}],
         "components": {"securitySchemes": {"key": {"type": "apiKey", "in": "header", "name": "x-api-key"}}},
@@ -566,7 +579,7 @@ pub fn last_part(to: &Redirect) -> String {
     path.rsplit('/').next().unwrap_or(path).into()
 }
 
-fn job(url: Option<String>) -> Value {
+pub fn job(url: Option<String>) -> Value {
     let id = url.as_deref().and_then(|u| u.strip_prefix("/jobs/"));
     let message = match id {
         Some(_) => "Started.",
@@ -681,6 +694,26 @@ fn failure(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({"message": message, "code": code}))).into_response()
 }
 
+pub fn refusal(e: AppError) -> Response {
+    failure(e.status(), &jobs::describe(e))
+}
+
+/// Whom the key of a request belongs to, or the answer to a request without a usable key.
+#[allow(clippy::result_large_err)]
+pub async fn actor(app: &App, headers: &HeaderMap) -> Result<Actor, Response> {
+    authenticate(app, headers).await.map_err(|e| match e {
+        Refused::Invalid => failure(
+            StatusCode::UNAUTHORIZED,
+            "The API key is missing, wrong or expired.",
+        ),
+        Refused::TooMany => failure(
+            StatusCode::TOO_MANY_REQUESTS,
+            "This API key has reached its limit.",
+        ),
+        Refused::Failed(e) => refusal(e),
+    })
+}
+
 async fn handle(
     app: App,
     headers: HeaderMap,
@@ -688,21 +721,9 @@ async fn handle(
     name: String,
     input: Map<String, Value>,
 ) -> Response {
-    let actor = match authenticate(&app, &headers).await {
+    let actor = match actor(&app, &headers).await {
         Ok(actor) => actor,
-        Err(Refused::Invalid) => {
-            return failure(
-                StatusCode::UNAUTHORIZED,
-                "The API key is missing, wrong or expired.",
-            );
-        }
-        Err(Refused::TooMany) => {
-            return failure(
-                StatusCode::TOO_MANY_REQUESTS,
-                "This API key has reached its limit.",
-            );
-        }
-        Err(Refused::Failed(e)) => return failure(e.status(), &jobs::describe(e)),
+        Err(answer) => return answer,
     };
     let Some((operation, table)) = find(&name) else {
         return failure(StatusCode::NOT_FOUND, "This version has no such operation.");
@@ -729,7 +750,7 @@ async fn handle(
     .await;
     match result {
         Ok(value) => Json(value).into_response(),
-        Err(e) => failure(e.status(), &jobs::describe(e)),
+        Err(e) => refusal(e),
     }
 }
 

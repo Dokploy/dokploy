@@ -20,7 +20,7 @@ use crate::compose::{check_place, insert_file, is_file_name, place};
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::util::{app_name, is_docker_name, now_iso, random};
-use crate::{App, compose, crypto, databases, servers, traefik, ui};
+use crate::{App, compose, crypto, databases, icons, servers, swarm, traefik, ui};
 
 const DEFAULT_SOURCE: &str = "https://templates.dokploy.com";
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -35,6 +35,12 @@ static HTTP: LazyLock<reqwest::Client> = LazyLock::new(|| {
 static VARIABLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([^}]+)\}").unwrap());
 
 async fn fetch(path: &str) -> AppResult<String> {
+    let data = fetch_bytes(path).await?;
+    String::from_utf8(data)
+        .map_err(|_| AppError::Remote(format!("The template file {path} is not text.")))
+}
+
+async fn fetch_bytes(path: &str) -> AppResult<Vec<u8>> {
     let base = std::env::var("TEMPLATES_URL").unwrap_or_else(|_| DEFAULT_SOURCE.into());
     let url = format!("{}/{path}", base.trim_end_matches('/'));
     let load = async {
@@ -44,7 +50,7 @@ async fn fetch(path: &str) -> AppResult<String> {
             body.extend_from_slice(&part);
             anyhow::ensure!(body.len() <= MAX_BYTES, "the answer is too large");
         }
-        anyhow::Ok(String::from_utf8(body)?)
+        anyhow::Ok(body)
     };
     load.await.map_err(|e| {
         AppError::Remote(format!(
@@ -61,6 +67,18 @@ pub struct Entry {
     description: String,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    logo: String,
+}
+
+/// Nothing if there is no usable picture: a service works without one.
+async fn logo(id: &str) -> Option<String> {
+    let entry = entries().await.ok()?.into_iter().find(|e| e.id == id)?;
+    if entry.logo.is_empty() || entry.logo.contains(['/', '?', '#']) {
+        return None;
+    }
+    let data = fetch_bytes(&format!("blueprints/{id}/{}", entry.logo)).await;
+    icons::encode(&data.ok()?).ok()
 }
 
 pub async fn entries() -> AppResult<Vec<Entry>> {
@@ -405,7 +423,18 @@ pub async fn create(
         server,
         file: &file,
     };
-    add_service(&app, &actor, new, &filled).await
+    let to = add_service(&app, &actor, new, &filled).await?;
+    if let (Some(icon), Some(service)) = (logo(&id).await, to.location().strip_prefix("/compose/"))
+    {
+        swarm::update(
+            &app,
+            "compose",
+            service,
+            &serde_json::json!({ "icon": icon }),
+        )
+        .await?;
+    }
+    Ok(to)
 }
 
 /// A template that travels as text: base64 of JSON with the Compose file and the settings.

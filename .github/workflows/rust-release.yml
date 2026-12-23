@@ -1,0 +1,55 @@
+name: Rust release
+
+on:
+  push:
+    tags: ["rust-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test and build
+        working-directory: rust
+        env:
+          DOKPLOY_REPOSITORY: ${{ github.repository }}
+        run: |
+          export DOKPLOY_VERSION="${GITHUB_REF_NAME#rust-v}"
+          rustup toolchain install stable --profile minimal --no-self-update
+          cargo +stable test --release --locked
+          cargo +stable build --release --locked
+          test "$(target/release/dokploy-rs version)" = "$DOKPLOY_VERSION"
+          cp target/release/dokploy-rs "dokploy-rs-${{ matrix.arch }}-linux"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arch }}
+          path: rust/dokploy-rs-*-linux
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum dokploy-rs-*-linux > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "Rust ${GITHUB_REF_NAME#rust-v}" --generate-notes dokploy-rs-*-linux SHA256SUMS

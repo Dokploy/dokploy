@@ -8,7 +8,7 @@ use sqlx::AssertSqlSafe;
 use crate::access::{Actor, RIGHTS, limits};
 use crate::api::{Input, Operation, done, form, get, post};
 use crate::error::{AppError, AppResult, bad};
-use crate::{App, account, api_keys, members, notify, orgs, overview, templates};
+use crate::{App, account, api_keys, icons, members, notify, orgs, overview, templates};
 
 pub const OPERATIONS: &[Operation] = &[
     get(
@@ -100,7 +100,7 @@ pub const OPERATIONS: &[Operation] = &[
     post(
         "organization.create",
         "/organizations",
-        "name!",
+        "name! logo",
         "Create an organization. The key keeps working for its own one",
     ),
     get(
@@ -365,7 +365,9 @@ pub async fn run(app: App, actor: Actor, name: &str, id: String, i: Input) -> Ap
             json!({"isBookmarked": marked})
         }
         "organization.create" => {
+            let logo = icons::from_api(&i.text("logo"))?;
             let to = orgs::make(&app, &actor, &id).await?;
+            let _ = icons::set_logo(&app, &actor, &to, logo).await?;
             json!({"id": to, "name": id.trim()})
         }
         "organization.one" => sqlx::query_scalar(

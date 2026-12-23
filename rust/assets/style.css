@@ -402,3 +402,24 @@ form.filter {
 form.services {
 	max-width: none;
 }
+img.icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	object-fit: contain;
+	vertical-align: middle;
+}
+form.icons {
+	max-width: none;
+	grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+.icons button {
+	display: flex;
+	gap: 0.5rem;
+	align-items: center;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.icons svg {
+	width: 1.4rem;
+	flex: none;
+}

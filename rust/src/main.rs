@@ -2,6 +2,7 @@ mod access;
 mod account;
 mod ai;
 mod api;
+mod api_files;
 mod api_keys;
 mod api_more;
 mod api_people;
@@ -31,6 +32,7 @@ mod files;
 mod firewall;
 mod git;
 mod health;
+mod icons;
 mod jobs;
 mod keys;
 mod logs;
@@ -68,6 +70,7 @@ mod traefik;
 mod transfer;
 mod two_factor;
 mod ui;
+mod update;
 mod uploads;
 mod util;
 mod vaults;
@@ -222,11 +225,51 @@ fn router(app: App) -> Router {
             get(api_keys::list).post(api_keys::create),
         )
         .route("/account/api-keys/delete", post(api_keys::delete))
-        .route("/api/{operation}", get(api::read).post(api::write))
+        .route(
+            "/api/application.dropDeployment",
+            post(api_files::deploy).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/docker.uploadFileToContainer",
+            post(api_files::to_container).layer(DefaultBodyLimit::disable()),
+        )
+        .route(
+            "/api/{operation}",
+            get(api::read)
+                .post(api::write)
+                .layer(DefaultBodyLimit::max(api::BODY_LIMIT)),
+        )
         .route("/organizations", get(orgs::list).post(orgs::create))
         .route("/organizations/default", post(orgs::default))
         .route("/organizations/switch", post(orgs::switch))
         .route("/organizations/{id}/rename", post(orgs::rename))
+        .route("/organizations/{id}/icon/image", get(icons::logo))
+        .route(
+            "/organizations/{id}/icon/upload",
+            post(icons::upload_logo).layer(DefaultBodyLimit::max(icons::UPLOAD_LIMIT)),
+        )
+        .route("/organizations/{id}/icon/remove", post(icons::remove_logo))
+        .route(
+            "/applications/{id}/icon",
+            get(icons::application::page).post(icons::application::choose),
+        )
+        .route(
+            "/applications/{id}/icon/image",
+            get(icons::application::show),
+        )
+        .route(
+            "/applications/{id}/icon/upload",
+            post(icons::application::upload).layer(DefaultBodyLimit::max(icons::UPLOAD_LIMIT)),
+        )
+        .route(
+            "/compose/{id}/icon",
+            get(icons::compose::page).post(icons::compose::choose),
+        )
+        .route("/compose/{id}/icon/image", get(icons::compose::show))
+        .route(
+            "/compose/{id}/icon/upload",
+            post(icons::compose::upload).layer(DefaultBodyLimit::max(icons::UPLOAD_LIMIT)),
+        )
         .route("/organizations/{id}/delete", post(orgs::delete))
         .route("/notifications", get(notify::list))
         .route(
@@ -659,6 +702,7 @@ fn router(app: App) -> Router {
             "/dokploy-backup",
             get(self_backup::page).post(self_backup::create),
         )
+        .route("/dokploy-update", get(update::page).post(update::start))
         .route("/dokploy-backup/restore", post(self_backup::restore))
         .route("/dokploy-backup/{id}", post(self_backup::update))
         .route("/dokploy-backup/{id}/run", post(self_backup::run_now))

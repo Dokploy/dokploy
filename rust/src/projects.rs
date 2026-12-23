@@ -166,7 +166,9 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     .await?;
     let services = sqlx::query(AssertSqlSafe(format!(
         r#"with svc as ({SERVICES}), statuses as ({STATUSES})
-           select svc.kind, svc.id, svc.name, svc."environmentId", coalesce(t.status, '') from svc
+           select svc.kind, svc.id, svc.name, svc."environmentId", coalesce(t.status, ''),
+             svc.id in (select "applicationId" from application where icon <> '' union all select "composeId" from compose where icon <> '')
+           from svc
            left join statuses t on t.id = svc.id
            join environment e on e."environmentId" = svc."environmentId"
            where e."projectId" = $1 and ($2::text[] is null or svc.id = any($2)) order by svc.name"#
@@ -182,6 +184,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             id: s.get(1),
             name: s.get(2),
             status: s.get(4),
+            icon: s.get(5),
         })
         .collect()
     };

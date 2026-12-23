@@ -243,7 +243,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
     let service = l.services.iter().any(|s| s == id);
     match area {
         "account" => true,
-        "organizations" => reads && rest.is_empty(),
+        "organizations" => reads && matches!(rest, "" | "{id}/icon/image"),
         _ if l.unknown_role => false,
         "jobs" => reads || rest == "{id}/stop",
         "overview" | "search" => reads,

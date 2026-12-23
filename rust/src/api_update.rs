@@ -8,7 +8,7 @@ use crate::access::Actor;
 use crate::api::{Input, form};
 use crate::error::{AppResult, bad};
 use crate::swarm::{self, Service};
-use crate::{App, apps, compose, git, networks, previews, resources, swarm_settings};
+use crate::{App, apps, compose, git, icons, networks, previews, resources, swarm_settings};
 
 fn given(i: &Input, fields: &[&str]) -> bool {
     fields.iter().any(|f| i.has(f))
@@ -101,6 +101,9 @@ pub async fn application(app: &App, actor: &Actor, s: &Service, i: &Input) -> Ap
         let _ = previews::save(State(app.clone()), actor.clone(), path(), input).await?;
     }
     let mut columns = json!({});
+    if i.has("icon") {
+        columns["icon"] = json!(icons::from_api(&i.text("icon"))?);
+    }
     for field in ["cleanCache", "createEnvFile", "enableSubmodules"] {
         if i.has(field) {
             columns[field] = i.flag(field).into();
@@ -142,6 +145,10 @@ pub const COMPOSE: [&str; 5] = [
 ];
 
 pub async fn compose(app: &App, actor: &Actor, s: &Service, i: &Input) -> AppResult<()> {
+    if i.has("icon") {
+        let icon = json!({"icon": icons::from_api(&i.text("icon"))?});
+        swarm::update(app, "compose", &s.id, &icon).await?;
+    }
     let path = || Path(s.id.clone());
     if given(i, &COMPOSE) {
         let mode = if checked(i, s, "isolatedDeployment").is_some() {

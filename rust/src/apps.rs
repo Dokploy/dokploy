@@ -22,8 +22,8 @@ use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
 use crate::{
-    App, ai, copies, crypto, databases, git, jobs, mounts, networks, patches, previews, resources,
-    servers, ui, uploads, webhook,
+    App, ai, copies, crypto, databases, git, icons, jobs, mounts, networks, patches, previews,
+    resources, servers, ui, uploads, webhook,
 };
 
 const KEPT_IMAGES: i64 = 5;
@@ -180,7 +180,7 @@ pub async fn show(
         &actor,
         s.name(),
         html! {
-            p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) }
+            p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) " " (icons::link(&base, s.text("icon"))) }
             (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
             (ui::action(&format!("{base}/restart"), "Restart", Some("Restart this application?"), &[]))

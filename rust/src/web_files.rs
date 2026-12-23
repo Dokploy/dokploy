@@ -17,7 +17,7 @@ use crate::error::{AppResult, bad};
 use crate::exec::Target;
 use crate::traefik::{self, MARK};
 use crate::util::quote;
-use crate::{App, jobs, servers, ui};
+use crate::{App, servers, ui};
 
 const ROOT: &str = "/etc/dokploy/traefik";
 pub const MAIN: &str = "traefik.yml";
@@ -296,9 +296,10 @@ pub async fn save(
         );
     }
     if i.file == MAIN {
-        let url = jobs::root_script(
+        let url = traefik::change(
             &app,
             &actor,
+            &id,
             target,
             format!("Change the Traefik settings on {}", view.name),
             MAIN_SCRIPT.into(),
@@ -411,9 +412,10 @@ pub async fn save_setup(
 ) -> AppResult<Redirect> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let setup = Setup::parse(&i.ports, &i.env)?;
-    let url = jobs::root_script(
+    let url = traefik::change(
         &app,
         &actor,
+        &id,
         target,
         format!("Change the ports and variables of Traefik on {}", view.name),
         traefik::install_script(None, &setup),
@@ -516,9 +518,10 @@ pub async fn save_dashboard(
     let Some(main) = main else {
         return Ok(back);
     };
-    let url = jobs::root_script(
+    let url = traefik::change(
         &app,
         &actor,
+        &id,
         target,
         format!("Turn on the Traefik dashboard on {}", view.name),
         MAIN_SCRIPT.into(),

@@ -599,7 +599,7 @@ echo 'Restarting in 3 seconds.'";
     Ok(Redirect::to(&url))
 }
 
-const PREPARE: &str = r#"set -e
+pub const PREPARE: &str = r#"set -e
 if command -v snap >/dev/null && snap list docker >/dev/null 2>&1; then
   echo "Docker is installed through snap, which Dokploy does not support. Remove it and try again." >&2; exit 1
 fi

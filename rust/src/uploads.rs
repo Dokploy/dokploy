@@ -1,5 +1,6 @@
 //! Applications whose code is uploaded as a zip file.
 
+use std::collections::HashMap;
 use std::io::{self, Read, Seek, Write};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -24,6 +25,8 @@ use crate::{App, servers};
 
 const MAX_UPLOAD: u64 = 2 << 30;
 const MAX_UNPACKED: u64 = 10 << 30;
+const MAX_TEXT: usize = 64 * 1024;
+const MAX_FIELDS: usize = 20;
 const MAX_FILES: usize = 300_000;
 const COMPLETE: &str = ".dokploy-complete";
 
@@ -39,7 +42,7 @@ pub fn form(s: &Service, base: &str) -> Html {
 }
 
 /// A file of this machine that disappears with the value.
-struct Temporary(PathBuf);
+pub struct Temporary(pub PathBuf);
 
 impl Drop for Temporary {
     fn drop(&mut self) {
@@ -62,39 +65,79 @@ pub async fn upload(
     result
 }
 
-async fn receive(app: &App, actor: &Actor, id: &str, form: &mut Multipart) -> AppResult<Redirect> {
+/// What a form brought: its fields, and its file on this machine.
+pub struct Received {
+    pub fields: HashMap<String, String>,
+    pub file_name: String,
+    pub file: Option<Temporary>,
+}
+
+/// Keeps the file on disk first, because the fields that say where it belongs may come after it.
+pub async fn collect(form: &mut Multipart, file_field: &str) -> AppResult<Received> {
     let lost = |_| AppError::BadRequest("The upload was interrupted.".into());
+    let mut received = Received {
+        fields: HashMap::new(),
+        file_name: String::new(),
+        file: None,
+    };
+    while let Some(mut field) = form.next_field().await.map_err(lost)? {
+        let name = field.name().unwrap_or("").to_string();
+        if name != file_field {
+            let mut text = Vec::new();
+            while let Some(piece) = field.chunk().await.map_err(lost)? {
+                text.extend_from_slice(&piece);
+                if text.len() > MAX_TEXT || received.fields.len() > MAX_FIELDS {
+                    return bad("A field of the form is too long.");
+                }
+            }
+            let text = String::from_utf8_lossy(&text).trim().to_string();
+            received.fields.insert(name, text);
+            continue;
+        }
+        received.file_name = field.file_name().unwrap_or("").to_string();
+        let path = std::env::temp_dir().join(format!("dokploy-upload-{}", random(20)));
+        let mut options = tokio::fs::OpenOptions::new();
+        options.write(true).create_new(true).mode(0o600);
+        let mut file = options.open(&path).await?;
+        let temporary = Temporary(path);
+        let mut size = 0;
+        while let Some(piece) = field.chunk().await.map_err(lost)? {
+            size += piece.len() as u64;
+            if size > MAX_UPLOAD {
+                return bad("The file is larger than 2 GB.");
+            }
+            file.write_all(&piece).await?;
+        }
+        file.flush().await?;
+        received.file = Some(temporary);
+    }
+    Ok(received)
+}
+
+async fn receive(app: &App, actor: &Actor, id: &str, form: &mut Multipart) -> AppResult<Redirect> {
+    let s = load(app, actor, id).await?;
+    servers::open(app, actor, build_server(&s)).await?;
+    let mut form = collect(form, "zip").await?;
+    let folder = form.fields.remove("folder").unwrap_or_default();
+    Ok(Redirect::to(
+        &deploy(app, actor, id, &folder, form.file).await?,
+    ))
+}
+
+/// Puts the code of the zip file on the server and deploys it. Returns the address of the job.
+pub async fn deploy(
+    app: &App,
+    actor: &Actor,
+    id: &str,
+    folder: &str,
+    zip: Option<Temporary>,
+) -> AppResult<String> {
     let s = load(app, actor, id).await?;
     let (_, target) = servers::open(app, actor, build_server(&s)).await?;
-    let mut folder = String::new();
-    let mut zip = None;
-    while let Some(mut field) = form.next_field().await.map_err(lost)? {
-        match field.name() {
-            Some("folder") => folder = field.text().await.map_err(lost)?.trim().to_string(),
-            Some("zip") => {
-                let path = std::env::temp_dir().join(format!("dokploy-upload-{}", random(20)));
-                let mut options = tokio::fs::OpenOptions::new();
-                options.write(true).create_new(true).mode(0o600);
-                let mut file = options.open(&path).await?;
-                let temporary = Temporary(path);
-                let mut size = 0;
-                while let Some(piece) = field.chunk().await.map_err(lost)? {
-                    size += piece.len() as u64;
-                    if size > MAX_UPLOAD {
-                        return bad("The zip file is larger than 2 GB.");
-                    }
-                    file.write_all(&piece).await?;
-                }
-                file.flush().await?;
-                zip = Some(temporary);
-            }
-            _ => {}
-        }
-    }
     let Some(zip) = zip else {
         return bad("Choose a zip file.");
     };
-    if !is_repo_path(&folder) {
+    if !is_repo_path(folder) {
         return bad("Enter a path inside the zip file.");
     }
 
@@ -146,8 +189,7 @@ rm -rf {dir}/code; mv \"$new\" {dir}/code"
     )
     .await?;
     drop(lock);
-    let job = start_deploy(app, actor, id, Some("Uploaded code")).await?;
-    Ok(Redirect::to(&job))
+    start_deploy(app, actor, id, Some("Uploaded code")).await
 }
 
 struct Pipe(mpsc::Sender<Feed>);

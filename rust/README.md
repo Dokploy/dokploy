@@ -4,9 +4,44 @@ A port of Dokploy to a single Rust binary. The web interface is rendered on the 
 [maud](https://maud.lambda.xyz); there is no Node.js at runtime. It uses the same PostgreSQL schema as
 the TypeScript build and applies the same migrations from `apps/dokploy/drizzle`.
 
-The port is not complete. The TypeScript build stays the reference until every row below is done.
+The TypeScript build stays the reference. The table below says what is done and how it was tested.
 
-## Run it
+## Install it on a server
+
+On an empty Linux server with systemd, as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/OWNER/dokploy/BRANCH/rust/install.sh -o install.sh
+DOKPLOY_REPOSITORY=OWNER/dokploy DOKPLOY_REF=BRANCH bash install.sh
+```
+
+It installs Docker if it is missing, starts PostgreSQL in a container that only this machine can reach,
+and runs Dokploy as the systemd service `dokploy-rs`. The settings with the encryption key are in
+`/etc/dokploy-rs.env`: keep a copy of that file. Open the address that it prints straight away, because
+whoever comes first becomes the owner. Running it again updates the program and keeps everything else.
+
+With `DOKPLOY_REF` it builds from source, which needs 4 GB of memory and swap together. Without it, it
+downloads the newest release. `DOKPLOY_BINARY` installs a program you built yourself, and `PORT` changes
+the port from 3000. The other servers need nothing but SSH: add them in the web interface.
+
+## Releases and updates
+
+Pushing a tag such as `rust-v0.2.0` builds that version for x86_64 and aarch64 and publishes it with
+`.github/workflows/rust-release.yml`. The Updates page then offers it. An update checks the download,
+keeps the program and the database from before in `/var/lib/dokploy-rs/before-update`, and starts Dokploy
+again. To go back:
+
+```sh
+systemctl stop dokploy-rs
+cd /var/lib/dokploy-rs/before-update
+cp dokploy-rs /usr/local/bin/dokploy-rs
+docker exec -i dokploy-rs-postgres pg_restore -U dokploy -d dokploy --clean --if-exists <database.dump
+systemctl start dokploy-rs
+```
+
+A program built from source looks for releases in `DOKPLOY_REPOSITORY`.
+
+## Run it by hand
 
 Needs Rust (built and tested with 1.97) and PostgreSQL.
 
@@ -69,7 +104,9 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Package updates, install and removal (apt tested; dnf, yum and apk untested) | Done |
 | Firewall rules with ufw | Done |
 | Run a command as root | Done |
-| systemd services, server restart | Written, not yet tried on a systemd machine |
+| systemd services, server restart | Done; tried on Ubuntu 24.04 with systemd in a container |
+| Installer, updates from the web interface | Done; tried on the same machine, updates with a local release server. The release workflow has not run yet |
+| Icons of applications and Compose services, logos of organizations | Done; icons that are only an address on another site are not shown |
 | Docker containers and their details, images, builds, volumes, clean-up, recent events | Done |
 | Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
@@ -98,7 +135,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Applications: a preview for every pull request at GitHub | Done; tried with a local stand-in for GitHub. Previews get no volumes, server folders or published ports of the application, and labels start a preview but do not rebuild it |
 | Domains, paths, redirects, password protection, own certificates, a domain for Dokploy itself | Done |
 | Traefik: install, update, restart, logs | Done; not tried on a remote server |
-| Let's Encrypt certificates | Written; no certificate has been issued in a test yet |
+| Let's Encrypt certificates | Done; tried with Pebble, the test server of Let's Encrypt, not with the public one |
 | Traefik: editing its files, more ports, variables, dashboard behind a password | Done |
 | Single sign-on in front of a domain | Not part of this port: it belongs to the enterprise edition. Domains that use it are refused, so that they do not become public |
 | Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
@@ -128,14 +165,11 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Automatic Docker clean-up every night | Done; off on new installs |
 | Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
 | API keys | Done; members need the right to use the API, and keys stop working when it is taken away; keys of the TypeScript build keep working |
-| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables, restoring and downloading backups, connection tests, templates, the list of deployments, and monitoring values. `settings.getOpenApiDocument` describes it as OpenAPI. Still missing are uploads (which need a form instead of JSON) and updates of Dokploy itself. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
+| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables, restoring and downloading backups, connection tests, templates, the list of deployments, and monitoring values. `settings.getOpenApiDocument` describes it as OpenAPI. The two operations that take a file, `application.dropDeployment` and `docker.uploadFileToContainer`, need a multipart form instead of JSON. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as
 not started cannot be deployed.
-
-Not there yet: updating Dokploy from its own UI (this version has no releases), uploads through the
-public API, and icons and logos of services and organizations.
 
 The terminal in the browser is [xterm.js](https://github.com/xtermjs/xterm.js) (MIT license), kept in
 `assets/xterm`. It is the only third-party script.
