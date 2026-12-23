@@ -55,6 +55,10 @@ import {
 	findOrganizationProjectTree,
 	serviceColumns,
 } from "@dokploy/server/services/project";
+import {
+	findServiceAutoIcon,
+	refreshServiceIcon,
+} from "@dokploy/server/services/service-icon";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
@@ -437,6 +441,49 @@ export const projectRouter = createTRPCRouter({
 		});
 	}),
 
+	serviceIcon: protectedProcedure
+		.input(
+			z.object({
+				serviceId: z.string().min(1),
+				serviceType: z.enum(["application", "compose"]),
+				version: z.string().optional(),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			// Mirrors environment.one, which hands out the hash this is keyed by.
+			const row = await findServiceAutoIcon(input.serviceId, input.serviceType);
+			if (row?.organizationId !== ctx.session.activeOrganizationId) {
+				throw new TRPCError({ code: "NOT_FOUND" });
+			}
+			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+				const { accessedServices } = await findMemberByUserId(
+					ctx.user.id,
+					ctx.session.activeOrganizationId,
+				);
+				if (!accessedServices.includes(input.serviceId)) {
+					throw new TRPCError({ code: "NOT_FOUND" });
+				}
+			}
+			return row.autoIcon;
+		}),
+
+	refreshServiceIcon: protectedProcedure
+		.input(
+			z.object({
+				serviceId: z.string().min(1),
+				serviceType: z.enum(["application", "compose"]),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.serviceId, {
+				service: ["create"],
+			});
+			const service =
+				input.serviceType === "application"
+					? await findApplicationById(input.serviceId)
+					: await findComposeById(input.serviceId);
+			return refreshServiceIcon(service);
+		}),
 	reassign: adminProcedure
 		.input(
 			z.object({
@@ -955,6 +1002,8 @@ export const projectRouter = createTRPCRouter({
 									mounts,
 									appName,
 									refreshToken,
+									autoIcon: _autoIcon,
+									autoIconHash: _autoIconHash,
 									...application
 								} = await findApplicationById(id);
 								const newAppName = appName.substring(
@@ -1048,6 +1097,8 @@ export const projectRouter = createTRPCRouter({
 									domains,
 									appName,
 									refreshToken,
+									autoIcon: _autoIcon,
+									autoIconHash: _autoIconHash,
 									...compose
 								} = await findComposeById(id);
 

@@ -111,6 +111,8 @@ const baseApp: ApplicationNested = {
 	enabled: null,
 	env: null,
 	icon: null,
+	autoIcon: null,
+	autoIconHash: null,
 	healthCheckSwarm: null,
 	labelsSwarm: null,
 	memoryLimit: null,

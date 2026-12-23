@@ -9,6 +9,7 @@ export interface CanvasService {
 	status?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
+	autoIconHash?: string | null;
 	domain?: string;
 }
 
@@ -57,6 +58,7 @@ export const getEnvironmentServices = (
 			status: s.applicationStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
+			autoIconHash: s.autoIconHash,
 			domain: s.domains[0]?.host,
 		})),
 		...environment.compose.map((s) => ({
@@ -67,6 +69,7 @@ export const getEnvironmentServices = (
 			status: s.composeStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
+			autoIconHash: s.autoIconHash,
 			domain: s.domains[0]?.host,
 		})),
 		...databases.map((s) => ({

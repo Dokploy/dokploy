@@ -46,6 +46,7 @@ export const ServiceActions = ({
 	const { runServiceAction } = useServiceActions();
 	const redeployApplication = api.application.redeploy.useMutation();
 	const redeployCompose = api.compose.redeploy.useMutation();
+	const refreshIcon = api.project.refreshServiceIcon.useMutation();
 	const reloadMutations = {
 		application: api.application.reload.useMutation(),
 		postgres: api.postgres.reload.useMutation(),
@@ -102,6 +103,33 @@ export const ServiceActions = ({
 	const canDelete = !!permissions?.service.delete;
 	const canMove = !!permissions?.service.create;
 	const canDuplicate = !!permissions?.project.create;
+	const canRefreshIcon =
+		canMove && (service.type === "application" || service.type === "compose");
+
+	const refreshFavicon = async () => {
+		const toastId = toast.loading("Looking for a favicon…");
+		const result = await refreshIcon
+			.mutateAsync({
+				serviceId: service.id,
+				serviceType: service.type as "application" | "compose",
+			})
+			.catch((error: Error) => {
+				toast.error(error.message, { id: toastId });
+				return null;
+			});
+		if (result === "found") toast.success("Favicon updated", { id: toastId });
+		else if (result === "missing")
+			toast.info("No favicon found", { id: toastId });
+		else if (result === "unavailable")
+			toast.error(
+				"Couldn't load the favicon, try again once the service is up",
+				{ id: toastId },
+			);
+		await Promise.all([
+			utils.environment.one.invalidate(),
+			utils.project.serviceIcon.invalidate({ serviceId: service.id }),
+		]);
+	};
 
 	if (!canDeploy && !canDelete && !canMove && !canDuplicate) {
 		return null;
@@ -202,6 +230,14 @@ export const ServiceActions = ({
 							{canDuplicate && (
 								<DropdownMenuItem onSelect={() => setRelocating("duplicate")}>
 									Duplicate…
+								</DropdownMenuItem>
+							)}
+							{canRefreshIcon && (
+								<DropdownMenuItem
+									disabled={refreshIcon.isPending}
+									onSelect={() => void refreshFavicon()}
+								>
+									Refresh favicon
 								</DropdownMenuItem>
 							)}
 						</>

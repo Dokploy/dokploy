@@ -53,6 +53,7 @@ import {
 } from "./preview-deployment";
 import { validUniqueServerAppName } from "./project";
 import { resolveServiceResources } from "./resource-limit-profile";
+import { refreshServiceIcon } from "./service-icon";
 export type Application = typeof applications.$inferSelect;
 
 export const createApplication = async (
@@ -250,6 +251,7 @@ export const deployApplication = async ({
 		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
+		void refreshServiceIcon(application, deployment.deploymentId);
 
 		await sendBuildSuccessNotifications({
 			projectName: application.environment.project.name,
@@ -344,6 +346,7 @@ export const rebuildApplication = async ({
 		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
+		void refreshServiceIcon(application, deployment.deploymentId);
 
 		await sendBuildSuccessNotifications({
 			projectName: application.environment.project.name,

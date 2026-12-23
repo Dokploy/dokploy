@@ -324,8 +324,9 @@ export const applicationRouter = createTRPCRouter({
 
 			const canEdit = await hasPermission(ctx, { service: ["create"] });
 			const canDeploy = await hasPermission(ctx, { deployment: ["create"] });
+			const { autoIcon: _autoIcon, ...rest } = application;
 			return {
-				...application,
+				...rest,
 				password: canEdit ? application.password : null,
 				refreshToken: canDeploy ? application.refreshToken : null,
 				hasGitProviderAccess,
