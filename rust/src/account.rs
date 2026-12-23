@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
+use serde_json::Value;
 use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::access::Actor;
@@ -119,6 +120,19 @@ pub async fn set_password(
 const SESSIONS: &str = r#"from session s join "user" u on u.id = s.user_id
     join member m on m.user_id = u.id and m.organization_id = $1
     where s.expires_at > now() at time zone 'utc' and (u.id = $2 or $3)"#;
+
+pub async fn sessions_json(app: &App, actor: &Actor) -> AppResult<Value> {
+    Ok(sqlx::query_scalar(AssertSqlSafe(format!(
+        r#"select coalesce(jsonb_agg(to_jsonb(x) order by "createdAt" desc), '[]') from (
+             select s.id, u.id as "userId", u.email, u."firstName", u."lastName", s.ip_address as "ipAddress",
+               s.user_agent as "userAgent", s.created_at as "createdAt", s.expires_at as "expiresAt" {SESSIONS}) x"#
+    )))
+    .bind(&actor.org_id)
+    .bind(&actor.id)
+    .bind(actor.role == "owner")
+    .fetch_one(&app.pool)
+    .await?)
+}
 
 pub async fn sessions(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(AssertSqlSafe(format!(

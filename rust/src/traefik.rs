@@ -50,6 +50,17 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
 
+/// Traefik only notices changes in the folder itself, not in the folders of the certificates.
+pub async fn reload(target: &Target) -> AppResult<()> {
+    target
+        .root(&format!(
+            "touch {DYNAMIC}/.changed && rm -f {DYNAMIC}/.changed"
+        ))
+        .await?
+        .ok()?;
+    Ok(())
+}
+
 pub fn is_path(path: &str) -> bool {
     path.starts_with('/')
         && path

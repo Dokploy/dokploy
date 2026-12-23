@@ -12,10 +12,10 @@ use crate::error::{AppError, AppResult, bad};
 use crate::runs::table as service_table;
 use crate::util::{is_docker_name, quote};
 use crate::{
-    App, ai, apps, backups, certs, checks, compose, copies, databases, dns, docker, domains, files,
-    git, jobs, keys, members, mounts, networks, nodes, notify, orgs, patches, previews, registries,
-    requests, schedules, self_backup, servers, storage, swarm, tags, telemetry, traefik, transfer,
-    vaults, volumes, web_files,
+    App, ai, api_people, apps, backups, certs, checks, compose, copies, databases, dns, docker,
+    domains, files, git, jobs, keys, members, mounts, networks, nodes, notify, orgs, patches,
+    previews, registries, requests, schedules, self_backup, servers, storage, swarm, tags,
+    telemetry, traefik, transfer, vaults, volumes, web_files,
 };
 
 /// An empty route means that the operation checks the rights itself, once it knows the service.
@@ -951,6 +951,9 @@ pub async fn run(
 ) -> AppResult<Value> {
     let (area, action) = name.split_once('.').expect("names have two parts");
     let state = State(app.clone());
+    if api_people::OPERATIONS.iter().any(|o| o.name == name) {
+        return Box::pin(api_people::run(app, actor, name, id, i)).await;
+    }
     match area {
         "dnsProvider" => Box::pin(dns::api::run(app, actor, action, id, i)).await,
         "vaultProvider" => Box::pin(vaults::api::run(app, actor, action, id, i)).await,

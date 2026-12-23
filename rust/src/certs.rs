@@ -5,11 +5,13 @@ use maud::{Html, html};
 use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use serde::Deserialize;
+use serde_json::json;
 use sqlx::Row;
 use x509_parser::prelude::*;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
+use crate::exec::Target;
 use crate::orgs::clean_name;
 use crate::traefik::{self, DYNAMIC};
 use crate::util::{app_name, is_docker_name, quote, random};
@@ -51,6 +53,13 @@ fn matches(chain: &str, key: &str) -> bool {
         .is_ok_and(|c| c.keys_match().is_ok())
 }
 
+fn pem_fields() -> Html {
+    html! {
+        label { "Certificate chain (PEM)" textarea name="chain" required spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" {} }
+        label { "Private key (PEM)" textarea name="key" required spellcheck="false" autocomplete="off" {} }
+    }
+}
+
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select c."certificateId", c.name, c."certificateData", coalesce(s.name, 'This server')
@@ -78,7 +87,17 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                                 @if i.expires < chrono::Utc::now() { span class="badge bad" { "expired" } }
                             } }
                             td { (r.get::<String, _>(3)) }
-                            td { (ui::action(&format!("/certificates/{}/delete", r.get::<String, _>(0)), "Delete", Some("Delete this certificate? Domains that use it stop working over HTTPS."), &[])) }
+                            td {
+                                details {
+                                    summary { "Replace" }
+                                    form method="post" action=(format!("/certificates/{}", r.get::<String, _>(0))) {
+                                        label { "Name" input name="name" required maxlength="100" value=(r.get::<String, _>(1)); }
+                                        (pem_fields())
+                                        button { "Replace certificate" }
+                                    }
+                                }
+                                (ui::action(&format!("/certificates/{}/delete", r.get::<String, _>(0)), "Delete", Some("Delete this certificate? Domains that use it stop working over HTTPS."), &[]))
+                            }
                         }
                     }
                 }))
@@ -88,13 +107,44 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                 form method="post" action="/certificates" {
                     label { "Name" input name="name" required maxlength="100"; }
                     label { "Server" select name="server" { @for (id, name) in &servers { option value=(id) { (name) } } } }
-                    label { "Certificate chain (PEM)" textarea name="chain" required spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" {} }
-                    label { "Private key (PEM)" textarea name="key" required spellcheck="false" autocomplete="off" {} }
+                    (pem_fields())
                     button { "Add certificate" }
                 }
             }
         },
     ))
+}
+
+/// The cleaned texts of a certificate and its key, if they fit together and are still valid.
+fn check(chain: &str, key: &str) -> AppResult<(String, String)> {
+    let clean = |s: &str| format!("{}\n", s.replace('\r', "").trim());
+    let (chain, key) = (clean(chain), clean(key));
+    let Some(info) = read(&chain) else {
+        return bad("The certificate is not valid PEM text.");
+    };
+    if !matches(&chain, &key) {
+        return bad("The private key is not valid or does not belong to this certificate.");
+    }
+    if info.expires < chrono::Utc::now() {
+        return bad("This certificate has already expired.");
+    }
+    Ok((chain, key))
+}
+
+/// The folder of a certificate and the server it is on.
+async fn place(app: &App, actor: &Actor, id: &str) -> AppResult<(String, Target)> {
+    let row = sqlx::query(r#"select "certificatePath", "serverId" from certificate where "certificateId" = $1 and "organizationId" = $2"#)
+        .bind(id)
+        .bind(&actor.org_id)
+        .fetch_one(&app.pool)
+        .await?;
+    let folder: String = row.get(0);
+    if !is_docker_name(&folder) {
+        return bad("This certificate has an invalid folder name.");
+    }
+    let server: Option<String> = row.get(1);
+    let (_, target) = servers::open(app, actor, server.as_deref().unwrap_or("local")).await?;
+    Ok((folder, target))
 }
 
 #[derive(Deserialize)]
@@ -111,31 +161,21 @@ pub async fn create(
     Form(i): Form<CertInput>,
 ) -> AppResult<Redirect> {
     let name = clean_name(&i.name)?;
-    let clean = |s: &str| format!("{}\n", s.replace('\r', "").trim());
-    let (chain, key) = (clean(&i.chain), clean(&i.key));
-    let Some(info) = read(&chain) else {
-        return bad("The certificate is not valid PEM text.");
-    };
-    if !matches(&chain, &key) {
-        return bad("The private key is not valid or does not belong to this certificate.");
-    }
-    if info.expires < chrono::Utc::now() {
-        return bad("This certificate has already expired.");
-    }
+    let (chain, key) = check(&i.chain, &i.key)?;
     let (_, target) = servers::open(&app, &actor, &i.server).await?;
     let folder = app_name(name);
     let dir = format!("{DYNAMIC}/certificates/{folder}");
     let (crt, private) = (format!("{dir}/chain.crt"), format!("{dir}/privkey.key"));
     traefik::write(&target, &crt, &chain).await?;
     traefik::write(&target, &private, &key).await?;
-    let config =
-        serde_json::json!({"tls": {"certificates": [{"certFile": crt, "keyFile": private}]}});
+    let config = json!({"tls": {"certificates": [{"certFile": crt, "keyFile": private}]}});
     traefik::write(
         &target,
         &format!("{dir}/certificate.yml"),
         &config.to_string(),
     )
     .await?;
+    traefik::reload(&target).await?;
     sqlx::query(
         r#"insert into certificate ("certificateId", name, "certificateData", "privateKey", "certificatePath", "autoRenew", "serverId", "organizationId")
            values ($1, $2, $3, $4, $5, false, $6, $7)"#,
@@ -152,22 +192,42 @@ pub async fn create(
     Ok(Redirect::to("/certificates"))
 }
 
+#[derive(Deserialize)]
+pub struct ReplaceInput {
+    name: String,
+    chain: String,
+    key: String,
+}
+
+pub async fn replace(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<ReplaceInput>,
+) -> AppResult<Redirect> {
+    let name = clean_name(&i.name)?;
+    let (chain, key) = check(&i.chain, &i.key)?;
+    let (folder, target) = place(&app, &actor, &id).await?;
+    let dir = format!("{DYNAMIC}/certificates/{folder}");
+    traefik::write(&target, &format!("{dir}/chain.crt"), &chain).await?;
+    traefik::write(&target, &format!("{dir}/privkey.key"), &key).await?;
+    traefik::reload(&target).await?;
+    sqlx::query(r#"update certificate set name = $1, "certificateData" = $2, "privateKey" = $3 where "certificateId" = $4"#)
+        .bind(name)
+        .bind(&chain)
+        .bind(&key)
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/certificates"))
+}
+
 pub async fn delete(
     State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
-    let row = sqlx::query(r#"select "certificatePath", "serverId" from certificate where "certificateId" = $1 and "organizationId" = $2"#)
-        .bind(&id)
-        .bind(&actor.org_id)
-        .fetch_one(&app.pool)
-        .await?;
-    let folder: String = row.get(0);
-    if !is_docker_name(&folder) {
-        return bad("This certificate has an invalid folder name.");
-    }
-    let server: Option<String> = row.get(1);
-    let (_, target) = servers::open(&app, &actor, server.as_deref().unwrap_or("local")).await?;
+    let (folder, target) = place(&app, &actor, &id).await?;
     target
         .root(&format!(
             "rm -rf {}",
@@ -175,6 +235,7 @@ pub async fn delete(
         ))
         .await?
         .ok()?;
+    traefik::reload(&target).await?;
     sqlx::query(r#"delete from certificate where "certificateId" = $1"#)
         .bind(&id)
         .execute(&app.pool)

@@ -45,7 +45,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
         r#"select o.id, o.name, m.role,
              (select count(*) from server s where s."organizationId" = o.id),
-             (select count(*) from project p where p."organizationId" = o.id)
+             (select count(*) from project p where p."organizationId" = o.id), m.is_default
            from organization o join member m on m.organization_id = o.id
            where m.user_id = $1 order by o.created_at"#,
     )
@@ -70,11 +70,12 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     @let name: String = r.get(1);
                     @let role: String = r.get(2);
                     tr {
-                        td { (name) @if id == actor.org_id { " " (ui::badge("active")) } }
+                        td { (name) @if id == actor.org_id { " " (ui::badge("active")) } @if rows.len() > 1 && r.get(5) { " " span class="badge plain" { "Opens first" } } }
                         td { (role) }
                         td { (r.get::<i64, _>(3)) }
                         td { (r.get::<i64, _>(4)) }
                         td {
+                            @if !r.get::<bool, _>(5) { (ui::action("/organizations/default", "Open first after signing in", None, &[("id", &id)])) }
                             @if role == "owner" {
                                 form.inline method="post" action=(format!("/organizations/{id}/rename")) {
                                     input name="name" value=(name) required maxlength="100" aria-label="New name";
@@ -122,16 +123,46 @@ pub async fn create(
     actor: Actor,
     Form(input): Form<NameInput>,
 ) -> AppResult<Redirect> {
-    let id = random(21);
-    let mut tx = app.pool.begin().await?;
-    insert(&mut tx, &id, clean_name(&input.name)?, &actor.id, false).await?;
+    let id = make(&app, &actor, &input.name).await?;
     sqlx::query("update session set active_organization_id = $1 where token = $2")
         .bind(&id)
         .bind(&actor.token)
-        .execute(&mut *tx)
+        .execute(&app.pool)
         .await?;
-    tx.commit().await?;
     Ok(Redirect::to("/organizations"))
+}
+
+pub async fn make(app: &App, actor: &Actor, name: &str) -> AppResult<String> {
+    let id = random(21);
+    let mut tx = app.pool.begin().await?;
+    insert(&mut tx, &id, clean_name(name)?, &actor.id, false).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// Takes a session, because every member may choose, whatever their rights are.
+pub async fn default(
+    State(app): State<App>,
+    session: Session,
+    Form(input): Form<SwitchInput>,
+) -> AppResult<Redirect> {
+    set_default(&app, &session.id, &input.id).await?;
+    Ok(Redirect::to("/organizations"))
+}
+
+pub async fn set_default(app: &App, user: &str, id: &str) -> AppResult<()> {
+    let changed = sqlx::query(
+        "update member set is_default = (organization_id = $1) where user_id = $2
+           and exists (select 1 from member where organization_id = $1 and user_id = $2)",
+    )
+    .bind(id)
+    .bind(user)
+    .execute(&app.pool)
+    .await?;
+    if changed.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]

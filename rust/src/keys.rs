@@ -34,8 +34,12 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                         tr {
                             td { (name) }
                             td { code { (r.get::<String, _>(2)) } }
-                            td { (ui::action(&format!("/ssh-keys/{}/delete", r.get::<String, _>(0)), "Delete",
-                                Some(&format!("Delete the SSH key {name}?")), &[])) }
+                            td {
+                                details { summary { "Rename" } form method="post" action=(format!("/ssh-keys/{}", r.get::<String, _>(0))) {
+                                    label { "Name" input name="name" required maxlength="100" value=(name); } button { "Save name" } } }
+                                (ui::action(&format!("/ssh-keys/{}/delete", r.get::<String, _>(0)), "Delete",
+                                Some(&format!("Delete the SSH key {name}?")), &[]))
+                            }
                         }
                     }
                 }))
@@ -98,6 +102,31 @@ pub async fn create(
     .bind(&actor.org_id)
     .execute(&app.pool)
     .await?;
+    Ok(Redirect::to("/ssh-keys"))
+}
+
+#[derive(Deserialize)]
+pub struct NameInput {
+    name: String,
+}
+
+pub async fn rename(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<NameInput>,
+) -> AppResult<Redirect> {
+    let changed = sqlx::query(
+        r#"update "ssh-key" set name = $1 where "sshKeyId" = $2 and "organizationId" = $3"#,
+    )
+    .bind(clean_name(&i.name)?)
+    .bind(&id)
+    .bind(&actor.org_id)
+    .execute(&app.pool)
+    .await?;
+    if changed.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
     Ok(Redirect::to("/ssh-keys"))
 }
 

@@ -73,7 +73,7 @@ pub struct Search {
     q: String,
 }
 
-async fn bookmarks(app: &App, actor: &Actor) -> AppResult<Vec<String>> {
+pub async fn bookmarks(app: &App, actor: &Actor) -> AppResult<Vec<String>> {
     let ids: Option<Vec<String>> =
         sqlx::query_scalar(r#"select "bookmarkedTemplates" from "user" where id = $1"#)
             .bind(&actor.id)

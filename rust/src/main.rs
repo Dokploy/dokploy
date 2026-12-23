@@ -4,6 +4,7 @@ mod ai;
 mod api;
 mod api_keys;
 mod api_more;
+mod api_people;
 mod api_update;
 mod apps;
 mod archive;
@@ -193,6 +194,8 @@ fn router(app: App) -> Router {
         )
         .route("/invitation/accept", post(members::accept))
         .route("/members", get(members::list).post(members::invite))
+        .route("/members/create", post(members::create))
+        .route("/members/invitations/send", post(members::send_invitation))
         .route("/members/invitations/delete", post(members::uninvite))
         .route(
             "/members/{id}",
@@ -215,6 +218,7 @@ fn router(app: App) -> Router {
         .route("/account/api-keys/delete", post(api_keys::delete))
         .route("/api/{operation}", get(api::read).post(api::write))
         .route("/organizations", get(orgs::list).post(orgs::create))
+        .route("/organizations/default", post(orgs::default))
         .route("/organizations/switch", post(orgs::switch))
         .route("/organizations/{id}/rename", post(orgs::rename))
         .route("/organizations/{id}/delete", post(orgs::delete))
@@ -238,6 +242,7 @@ fn router(app: App) -> Router {
         .route("/compose/{id}/monitoring", get(monitor::compose_service))
         .route("/databases/{kind}/{id}/monitoring", get(monitor::database))
         .route("/ssh-keys", get(keys::list).post(keys::create))
+        .route("/ssh-keys/{id}", post(keys::rename))
         .route("/ssh-keys/{id}/delete", post(keys::delete))
         .route("/servers", get(servers::list).post(servers::create))
         .route("/servers/{id}", get(servers::overview))
@@ -560,6 +565,7 @@ fn router(app: App) -> Router {
             post(patches::compose::delete),
         )
         .route("/certificates", get(certs::list).post(certs::create))
+        .route("/certificates/{id}", post(certs::replace))
         .route("/certificates/{id}/delete", post(certs::delete))
         .route("/servers/{id}/web", get(traefik::show))
         .route("/servers/{id}/web/install", post(traefik::install))

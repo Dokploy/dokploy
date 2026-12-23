@@ -163,6 +163,11 @@ pub async fn create(
     actor: Actor,
     Form(i): Form<KeyInput>,
 ) -> AppResult<Html> {
+    let key = make(&app, &actor, &i).await?;
+    page(&app, &actor, Some(&key)).await
+}
+
+pub async fn make(app: &App, actor: &Actor, i: &KeyInput) -> AppResult<String> {
     let name = i.name.trim();
     if name.is_empty() || name.chars().count() > 32 {
         return bad("Enter a name of at most 32 characters.");
@@ -187,7 +192,7 @@ pub async fn create(
     .bind(json!({"organizationId": actor.org_id}).to_string())
     .execute(&app.pool)
     .await?;
-    page(&app, &actor, Some(&key)).await
+    Ok(key)
 }
 
 #[derive(Deserialize)]

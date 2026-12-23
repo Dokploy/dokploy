@@ -4,6 +4,7 @@ use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
+use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, Row};
 
 use crate::access::{Actor, RIGHTS, limits};
@@ -13,7 +14,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::runs::SERVICES;
 use crate::util::random;
-use crate::{App, ui};
+use crate::{App, notify, ui};
 
 fn role_select(current: &str) -> Html {
     html! {
@@ -58,6 +59,7 @@ pub async fn list(State(app): State<App>, actor: Actor, headers: HeaderMap) -> A
     .fetch_all(&app.pool)
     .await?;
     let origin = origin(&headers);
+    let mailers = notify::mailers(&app, &actor.org_id).await?;
     Ok(ui::page(
         &actor,
         "Members",
@@ -90,7 +92,8 @@ pub async fn list(State(app): State<App>, actor: Actor, headers: HeaderMap) -> A
             }))
             @if !invitations.is_empty() {
                 h2 { "Open invitations" }
-                p.muted { "Send the link to the person yourself. It works for 48 hours and only for that email address." }
+                p.muted { "Send the link to the person yourself. It works for 48 hours and only for that email address."
+                    @if mailers.is_empty() { " To send it from here, " a href="/notifications" { "add an email channel" } "." } }
                 (ui::table(&["Email", "Role", "Link", ""], html! {
                     @for i in &invitations {
                         @let id: String = i.get(0);
@@ -98,7 +101,12 @@ pub async fn list(State(app): State<App>, actor: Actor, headers: HeaderMap) -> A
                             td { (i.get::<String, _>(1)) }
                             td { (i.get::<String, _>(2)) }
                             td { @if i.get(3) { "Expired" } @else { code { (origin) "/invitation?token=" (id) } } }
-                            td { (ui::action("/members/invitations/delete", "Cancel", Some("Cancel this invitation?"), &[("id", &id)])) }
+                            td {
+                                @if !i.get::<bool, _>(3) { @for (channel, name) in &mailers {
+                                    (ui::action("/members/invitations/send", &format!("Send with {name}"), None, &[("id", &id), ("channel", channel)]))
+                                } }
+                                (ui::action("/members/invitations/delete", "Cancel", Some("Cancel this invitation?"), &[("id", &id)]))
+                            }
                         }
                     }
                 }))
@@ -108,6 +116,17 @@ pub async fn list(State(app): State<App>, actor: Actor, headers: HeaderMap) -> A
                 label { "Email" input name="email" type="email" required autocomplete="off"; }
                 label { "Role" (role_select("member")) }
                 button { "Create invitation" }
+            }
+            details {
+                summary { "Create an account with a password" }
+                p.muted { "The person can sign in at once, without an invitation. Tell them the password and ask them to change it." }
+                form method="post" action="/members/create" {
+                    label { "Name" input name="name" required maxlength="100" autocomplete="off"; }
+                    label { "Email" input name="email" type="email" required autocomplete="off"; }
+                    label { "Password" input name="password" type="password" required minlength="8" autocomplete="new-password"; }
+                    label { "Role" (role_select("member")) }
+                    button { "Create account" }
+                }
             }
         },
     ))
@@ -158,6 +177,89 @@ pub async fn invite(
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to("/members"))
+}
+
+#[derive(Deserialize)]
+pub struct CreateInput {
+    name: String,
+    email: String,
+    password: String,
+    role: String,
+}
+
+pub async fn create(
+    State(app): State<App>,
+    actor: Actor,
+    Form(input): Form<CreateInput>,
+) -> AppResult<Redirect> {
+    let email = clean_email(&input.email)?;
+    let role = check_role(&input.role)?;
+    let name = clean_name(&input.name)?;
+    let taken: bool =
+        sqlx::query_scalar(r#"select exists (select 1 from "user" where lower(email) = $1)"#)
+            .bind(&email)
+            .fetch_one(&app.pool)
+            .await?;
+    if taken {
+        return bad(
+            "There is already an account for this email address. Send an invitation instead.",
+        );
+    }
+    let hash = auth::hash_password(input.password).await?;
+    let mut tx = app.pool.begin().await?;
+    let user = auth::insert_user(&mut tx, name, &email, hash).await?;
+    sqlx::query(
+        "insert into member (id, organization_id, user_id, role, created_at, is_default)
+         values ($1, $2, $3, $4, now() at time zone 'utc', true)",
+    )
+    .bind(random(21))
+    .bind(&actor.org_id)
+    .bind(&user)
+    .bind(role)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "delete from invitation where organization_id = $1 and email = $2 and status = 'pending'",
+    )
+    .bind(&actor.org_id)
+    .bind(&email)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Redirect::to("/members"))
+}
+
+#[derive(Deserialize)]
+pub struct SendInput {
+    id: String,
+    channel: String,
+}
+
+pub async fn send_invitation(
+    State(app): State<App>,
+    actor: Actor,
+    headers: HeaderMap,
+    Form(input): Form<SendInput>,
+) -> AppResult<Redirect> {
+    mail_invitation(&app, &actor, &input.id, &input.channel, &origin(&headers)).await?;
+    Ok(Redirect::to("/members"))
+}
+
+/// Returns the link that was sent.
+pub async fn mail_invitation(
+    app: &App,
+    actor: &Actor,
+    id: &str,
+    channel: &str,
+    origin: &str,
+) -> AppResult<String> {
+    let i = open_invitation(app, id).await?;
+    if i.organization_id != actor.org_id {
+        return Err(AppError::NotFound);
+    }
+    let link = format!("{origin}/invitation?token={id}");
+    notify::invite(app, actor, channel, &i.email, &i.organization, link.clone()).await?;
+    Ok(link)
 }
 
 #[derive(Deserialize)]
@@ -288,6 +390,29 @@ async fn places(app: &App, actor: &Actor) -> AppResult<Vec<Place>> {
         .collect())
 }
 
+pub async fn places_json(app: &App, actor: &Actor) -> AppResult<Value> {
+    let places = places(app, actor).await?;
+    let inside = |kind: &str, parent: &str| -> Vec<&Place> {
+        places
+            .iter()
+            .filter(|p| p.parent == parent && (p.kind == kind || kind.is_empty()))
+            .collect()
+    };
+    Ok(inside("project", "")
+        .into_iter()
+        .map(|p| {
+            let environments = inside("environment", &p.id).into_iter().map(|e| {
+                let services = inside("", &e.id).into_iter();
+                json!({
+                    "environmentId": e.id, "name": e.name,
+                    "services": services.map(|s| json!({"id": s.id, "name": s.name, "type": s.kind})).collect::<Vec<_>>(),
+                })
+            });
+            json!({"projectId": p.id, "name": p.name, "environments": environments.collect::<Vec<_>>()})
+        })
+        .collect())
+}
+
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let member = load(&app, &actor, &id).await?;
     let Some(limits) = limits(&app, &member.user, &actor.org_id, &member.role).await? else {
@@ -392,6 +517,7 @@ pub struct TokenInput {
 struct Invitation {
     email: String,
     organization: String,
+    organization_id: String,
     has_account: bool,
 }
 
@@ -399,7 +525,7 @@ const GONE: &str = "This invitation has expired or was already used. Ask for a n
 
 async fn open_invitation(app: &App, token: &str) -> AppResult<Invitation> {
     let row = sqlx::query(
-        r#"select i.email, o.name, exists (select 1 from "user" u where lower(u.email) = i.email)
+        r#"select i.email, o.name, exists (select 1 from "user" u where lower(u.email) = i.email), o.id
            from invitation i join organization o on o.id = i.organization_id
            where i.id = $1 and i.status = 'pending' and i.expires_at > now() at time zone 'utc'"#,
     )
@@ -411,6 +537,7 @@ async fn open_invitation(app: &App, token: &str) -> AppResult<Invitation> {
             email: r.get(0),
             organization: r.get(1),
             has_account: r.get(2),
+            organization_id: r.get(3),
         }),
         None => bad(GONE),
     }

@@ -586,7 +586,7 @@ async fn deliver(name: &str, s: &Value, m: &Message) -> AppResult<()> {
     Ok(())
 }
 
-async fn panel_url(app: &App) -> AppResult<Option<String>> {
+pub async fn panel_url(app: &App) -> AppResult<Option<String>> {
     let row =
         sqlx::query(r#"select host, https from "webServerSettings" where host <> '' limit 1"#)
             .fetch_optional(&app.pool)
@@ -616,6 +616,46 @@ async fn channels(app: &App, org: &str, event: Option<&'static str>) -> AppResul
     .bind(org)
     .fetch_all(&app.pool)
     .await?)
+}
+
+/// The channels that can write to any address.
+pub async fn mailers(app: &App, org: &str) -> AppResult<Vec<(String, String)>> {
+    Ok(sqlx::query_as(
+        r#"select "notificationId", name from notification
+           where "organizationId" = $1 and "notificationType"::text in ('email', 'resend') order by name"#,
+    )
+    .bind(org)
+    .fetch_all(&app.pool)
+    .await?)
+}
+
+/// Mails an invitation through a channel, to the invited person instead of its usual readers.
+pub async fn invite(
+    app: &App,
+    actor: &Actor,
+    channel: &str,
+    to: &str,
+    organization: &str,
+    link: String,
+) -> AppResult<()> {
+    let (c, mut row) = load(app, actor, channel).await?;
+    if !matches!(c.name, "email" | "resend") {
+        return bad("Choose a channel that sends email.");
+    }
+    row["settings"]["toAddress"] = json!([to]);
+    let message = Message {
+        title: format!("Join {organization} on Dokploy"),
+        good: true,
+        facts: vec![
+            ("Organization", "organization", organization.into()),
+            ("Invited by", "invitedBy", actor.email.clone()),
+        ],
+        detail: "The link works for 48 hours and only for this email address.".into(),
+        kind: "invitation",
+        path: String::new(),
+        link: Some(link),
+    };
+    deliver(c.name, &row["settings"], &message).await
 }
 
 /// Sends a message in the background to every channel that asked for this event.
