@@ -309,7 +309,9 @@ fn setup_transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
     if local || crate::quick_connect::https(peer, headers) {
         return Ok(());
     }
-    Err(AppError::Forbidden("Create the first owner over HTTPS or a local SSH tunnel."))
+    Err(AppError::Forbidden(
+        "Create the first owner over HTTPS or a local SSH tunnel.",
+    ))
 }
 
 pub async fn setup_form(
