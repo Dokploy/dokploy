@@ -330,9 +330,9 @@ impl Wants {
         let mut known: BTreeSet<String> = own.variables.iter().cloned().collect();
         known.extend(examples.iter().map(|(k, _)| k.clone()));
         known.extend(recipe.reads.iter().map(ToString::to_string));
+        let names = Regex::new(r#"env\("([A-Z0-9_]+)"\)"#).unwrap();
         for schema in scope.ending("schema.prisma") {
             let text = scope.text(schema);
-            let names = Regex::new(r#"env\("([A-Z0-9_]+)"\)"#).unwrap();
             known.extend(names.captures_iter(text).map(|c| c[1].to_string()));
             if !words(text, &["env"]) && text.contains("datasource") {
                 known.insert("DATABASE_URL".into());

@@ -133,6 +133,11 @@ fn stdin_script(script: &str) -> String {
     format!("main() {{\n{script}\n}}\nmain </dev/null\n")
 }
 
+/// Whether there is a machine around this program that it can manage. In a container there is not.
+pub fn has_machine() -> bool {
+    std::env::var_os("OPENDEPLOY_IN_CONTAINER").is_none()
+}
+
 impl Target {
     pub fn is_local(&self) -> bool {
         matches!(self, Self::Local)

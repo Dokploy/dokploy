@@ -596,7 +596,7 @@ END
                 "npx --yes tsx"
             };
             Some(format!("exec {run} {file}"))
-        } else if !build.is_empty() && !plain.iter().any(|n| exists(n)) {
+        } else if !build.is_empty() && !plain.iter().any(&exists) {
             Some(format!(
                 "for f in {}; do [ ! -f $f ] || exec node $f; done; echo 'Nothing to start was found. Add a start script to package.json.' >&2; exit 1",
                 built.join(" ")

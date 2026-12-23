@@ -171,7 +171,7 @@ pub async fn check(
     Form(i): Form<Check>,
 ) -> AppResult<Html> {
     transport(peer, &headers)?;
-    if !actor.is_admin() || !actor.local {
+    if !actor.is_admin() || !actor.first {
         return Err(AppError::Forbidden(
             "Only administrators trusted with this host can connect by password.",
         ));
@@ -312,7 +312,7 @@ cd .ssh
 test ! -L authorized_keys
 test ! -e authorized_keys || test -f authorized_keys
 command -v flock >/dev/null
-exec 9>>.opendeploy.lock
+exec 9<.
 flock -w 8 9
 "#;
 
@@ -343,7 +343,6 @@ fi
 if cmp -s authorized_keys "$tmp"; then exit 0; fi
 chmod --reference=authorized_keys "$tmp"
 mv -f "$tmp" authorized_keys
-rm -f .opendeploy.lock
 "#
 }
 
@@ -534,7 +533,7 @@ pub async fn connect(
     Form(mut input): Form<Connect>,
 ) -> AppResult<Response> {
     transport(peer, &headers)?;
-    if !actor.is_admin() || !actor.local {
+    if !actor.is_admin() || !actor.first {
         return Err(AppError::Forbidden(
             "Only administrators trusted with this host can connect by password.",
         ));
@@ -624,7 +623,7 @@ pub async fn set_mode(
     Form(i): Form<ModeInput>,
 ) -> AppResult<Redirect> {
     transport(peer, &headers)?;
-    if !actor.local || !actor.is_admin() || !managed(&app, &actor, &id).await? {
+    if !actor.first || !actor.is_admin() || !managed(&app, &actor, &id).await? {
         return Err(AppError::NotFound);
     }
     if !matches!(i.mode.as_str(), "existing" | "monitor") {
@@ -664,7 +663,7 @@ pub async fn rotate(
     Form(confirm): Form<Confirm>,
 ) -> AppResult<Redirect> {
     transport(peer, &headers)?;
-    if !actor.local || !actor.is_admin() || !managed(&app, &actor, &id).await? {
+    if !actor.first || !actor.is_admin() || !managed(&app, &actor, &id).await? {
         return Err(AppError::NotFound);
     }
     two_factor::require_fresh(&app, &actor, &confirm.code).await?;
@@ -748,7 +747,7 @@ pub async fn disconnect(
     Form(confirm): Form<Confirm>,
 ) -> AppResult<Redirect> {
     transport(peer, &headers)?;
-    if !actor.is_admin() || !actor.local {
+    if !actor.is_admin() || !actor.first {
         return Err(AppError::Forbidden(
             "Only host administrators may disconnect.",
         ));
@@ -845,6 +844,7 @@ mod tests {
                 token,
                 org_id: "fixture".into(),
                 role: "owner".into(),
+                first: true,
                 local: true,
                 ..Default::default()
             },

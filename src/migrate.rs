@@ -143,6 +143,9 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              port integer not null default 3000,
              services boolean not null default true
            );
+           create table if not exists opendeploy.public_link (
+             application_id text primary key references public.application("applicationId") on delete cascade
+           );
            create table if not exists opendeploy.made_for (
              database_id text primary key,
              kind text not null,

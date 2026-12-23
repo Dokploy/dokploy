@@ -82,7 +82,7 @@ fn origin(s: &Service) -> String {
 pub async fn address(app: &App, s: &Service) -> AppResult<Option<String>> {
     Ok(sqlx::query_scalar(
         r#"select case when https then 'https://' else 'http://' end || host from domain
-           where "applicationId" = $1 and enabled order by host like '%.sslip.io', "createdAt" limit 1"#,
+           where "applicationId" = $1 and enabled order by host ~ '\.(sslip\.io|localhost)$', "createdAt" limit 1"#,
     )
     .bind(&s.id)
     .fetch_optional(&app.pool)
@@ -232,8 +232,8 @@ impl Work<'_> {
             lines.extend(wants.addresses.iter().map(|n| (n.clone(), address.clone())));
             // A free address that the application no longer has was filled in here earlier.
             for (name, value) in &set {
-                let old =
-                    value.starts_with("http") && value.ends_with(".sslip.io") && *value != address;
+                let free = value.ends_with(".sslip.io") || value.ends_with(".localhost");
+                let old = value.starts_with("http") && free && *value != address;
                 if old && value.contains(&s.name().to_lowercase().replace([' ', '_', '.'], "-")) {
                     env = env.replace(&format!("{name}={value}"), &format!("{name}={address}"));
                 }

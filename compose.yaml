@@ -1,0 +1,60 @@
+# Runs OpenDeploy on any computer that has Docker, to manage servers from there:
+#
+#   docker compose up -d
+#   docker compose logs opendeploy
+#
+# The log shows the link that creates your account. On Linux, install.sh can do more: it also deploys
+# applications on the computer itself.
+name: opendeploy
+
+services:
+  opendeploy:
+    build: .
+    restart: unless-stopped
+    # OPENDEPLOY_LOCAL_ONLY is a promise that only this computer reaches the port. Without 127.0.0.1
+    # in front, passwords of servers could cross the network in the clear.
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      OPENDEPLOY_LOCAL_ONLY: "yes"
+    command:
+      - sh
+      - -c
+      - |
+        export DATABASE_URL="postgres://opendeploy:$$(cat /secrets/database)@database/opendeploy"
+        export BETTER_AUTH_SECRET="$$(cat /secrets/auth)"
+        exec opendeploy
+    volumes: ["secrets:/secrets:ro"]
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: opendeploy
+      POSTGRES_PASSWORD_FILE: /secrets/database
+    command: postgres -c shared_buffers=32MB -c max_connections=40 -c jit=off
+    healthcheck:
+      test: pg_isready -q -h 127.0.0.1 -U opendeploy
+      interval: 2s
+      retries: 60
+    volumes: ["database:/var/lib/postgresql/data", "secrets:/secrets:ro"]
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+
+  secrets:
+    image: postgres:17-alpine
+    command:
+      - sh
+      - -c
+      - |
+        for name in database auth; do
+          [ -s /secrets/$$name ] || head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >/secrets/$$name
+        done
+    volumes: ["secrets:/secrets"]
+
+volumes:
+  database:
+  secrets:

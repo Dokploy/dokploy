@@ -120,6 +120,7 @@ pub async fn show(
             &view,
             "Terminal",
             html! {
+                p { "A terminal can do anything on this server, so each one opens with a new code from your authenticator app." }
                 form method="post" action=(format!("/servers/{id}/terminal/unlock")) {
                     (quick_connect::code_field())
                     button { "Open one terminal session" }

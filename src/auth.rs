@@ -104,8 +104,10 @@ pub struct User {
     pub org_id: String,
     pub role: String,
     pub orgs: Vec<(String, String)>,
-    /// Whether the machine OpenDeploy itself runs on can be used. That takes the first organization
-    /// or its owner, because any admin can create an organization and become its owner.
+    /// Whether this is the first organization or its owner. Others may be anybody, because any admin
+    /// can create an organization and become its owner.
+    pub first: bool,
+    /// Whether the machine OpenDeploy itself runs on can be used.
     pub local: bool,
     /// The address of the page that was asked for.
     pub path: String,
@@ -187,8 +189,10 @@ impl User {
         let mut orgs: Vec<(String, String)> =
             memberships.iter().map(|m| (m.get(0), m.get(1))).collect();
         orgs.sort_by(|a, b| a.1.cmp(&b.1));
+        let first = first.get::<String, _>(0) == org_id || first.get::<String, _>(1) == session.id;
         Ok(User {
-            local: first.get::<String, _>(0) == org_id || first.get::<String, _>(1) == session.id,
+            first,
+            local: first && crate::exec::has_machine(),
             role: current.get(2),
             orgs,
             org_id,
@@ -420,12 +424,13 @@ pub async fn setup(
             email,
             org_id,
             role: "owner".into(),
+            first: true,
             local: true,
             ..Default::default()
         },
         limits: None,
     };
-    if std::env::var("OPENDEPLOY_LEAVE_MACHINE").is_err() {
+    if crate::exec::has_machine() && std::env::var("OPENDEPLOY_LEAVE_MACHINE").is_err() {
         tokio::spawn(crate::setup::first_steps(app.clone(), owner));
     }
     start_session(&app, &headers, &user_id, "/").await

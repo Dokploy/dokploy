@@ -252,6 +252,7 @@ form.search {
 
 main {
 	padding: 0 1rem 1rem;
+	overflow-wrap: break-word;
 }
 .sheet {
 	min-height: calc(100dvh - 5rem);
@@ -308,6 +309,10 @@ h3 {
 p {
 	margin: 0 0 0.75rem;
 	max-width: 48rem;
+}
+.scroll + p,
+form:not(.inline) + p {
+	margin-top: 0.75rem;
 }
 .muted {
 	color: var(--muted);

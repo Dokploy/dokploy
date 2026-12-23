@@ -496,6 +496,26 @@ fn message(value: &Value) -> String {
         .to_string()
 }
 
+/// Without IPVS in its kernel, as on some small servers and home computers, nothing answers at the
+/// address that the containers of a service share. Their own addresses work everywhere.
+async fn avoid_shared_address(target: &Target, spec: &mut Value, job: &Job) -> AppResult<()> {
+    let endpoint = &mut spec["EndpointSpec"];
+    if !endpoint["Mode"].is_null() {
+        return Ok(());
+    }
+    let check = "[ -e /proc/net/ip_vs ] || modprobe ip_vs 2>/dev/null; [ -e /proc/net/ip_vs ] || echo missing";
+    if target.root(check).await?.stdout.trim() != "missing" {
+        return Ok(());
+    }
+    let ports = endpoint["Ports"].as_array();
+    if ports.is_some_and(|p| p.iter().any(|p| p["PublishMode"] != "host")) {
+        job.line("Note: The kernel of this server lacks IPVS, so ports in ingress mode do not work here. Use host mode for them.");
+    } else {
+        endpoint["Mode"] = "dnsrr".into();
+    }
+    Ok(())
+}
+
 /// Creates or updates the Swarm service and waits until the new version runs.
 pub async fn deploy(
     target: &Target,
@@ -515,7 +535,19 @@ pub async fn deploy(
     {
         return bad("This server is not ready. Use Prepare server on its Overview tab first.");
     }
-    let (status, current) = api(target, "GET", &format!("/services/{name}"), None, None).await?;
+    avoid_shared_address(target, &mut spec, job).await?;
+    let path = format!("/services/{name}");
+    let (mut status, current) = api(target, "GET", &path, None, None).await?;
+    let shared = current["Endpoint"]["VirtualIPs"].as_array();
+    if spec["EndpointSpec"]["Mode"] == "dnsrr" && shared.is_some_and(|a| !a.is_empty()) {
+        // After an update Docker would still hand out the shared address, where nothing answers now.
+        job.line("Replacing the service, because containers now reach it in another way.");
+        spec["Labels"] = current["Spec"]["Labels"].clone();
+        (status, _) = api(target, "DELETE", &path, None, None).await?;
+        if status < 300 {
+            status = 404;
+        }
+    }
     let mut version = 0;
     let (status, reply) = match status {
         200 => {
@@ -653,13 +685,14 @@ pub fn remove_script(name: &str) -> String {
     let q = quote(name);
     let filter = quote(&format!("label=com.docker.swarm.service.name={name}"));
     format!(
-        "if docker service inspect {q} >/dev/null 2>&1; then docker service rm {q}; fi
+        "{}if docker service inspect {q} >/dev/null 2>&1; then docker service rm {q}; fi
 i=0
 while [ -n \"$(docker ps -q --filter {filter})\" ]; do
   i=$((i+1)); [ $i -gt 60 ] && {{ echo 'The container did not stop in time.' >&2; exit 1; }}; sleep 1
 done
 old=$(docker ps -aq --filter {filter}); [ -z \"$old\" ] || docker rm -f $old >/dev/null
-"
+",
+        crate::tunnel::remove_script(name)
     )
 }
 

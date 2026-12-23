@@ -255,13 +255,14 @@ pub async fn list(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> AppResult<Html> {
-    let quick = if actor.is_admin() && actor.local {
+    let quick = if actor.is_admin() && actor.first {
         quick_connect::section(&app, &actor, peer, &headers).await?
     } else {
         html! {}
     };
     let rows = sqlx::query(
-        r#"select "serverId", name, username || '@' || "ipAddress" || ':' || port, "serverType"::text
+        r#"select "serverId", name, username || '@' || "ipAddress" || ':' || port, "serverType"::text,
+                  exists(select 1 from opendeploy.managed_access where server_id = "serverId" and mode = 'monitor')
            from server where "organizationId" = $1 order by "createdAt""#,
     )
     .bind(&actor.org_id)
@@ -292,7 +293,7 @@ pub async fn list(
                         tr {
                             td { a href=(format!("/servers/{}{tab}", r.get::<String, _>(0))) { (r.get::<String, _>(1)) } }
                             td { (r.get::<String, _>(2)) }
-                            td { (r.get::<String, _>(3)) }
+                            td { @if r.get(4) { span class="badge busy" { "Monitor only" } } @else { (r.get::<String, _>(3)) } }
                         }
                     }
                 }))
@@ -570,7 +571,7 @@ pub(crate) async fn removable(app: &App, actor: &Actor, id: &str) -> AppResult<(
     let builds: bool = sqlx::query_scalar(
         r#"select exists(select 1 from application where "buildServerId" = $1)"#,
     )
-    .bind(&id)
+    .bind(id)
     .fetch_one(&app.pool)
     .await?;
     if builds {

@@ -73,9 +73,10 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
             @if services == 0 && (actor.may("create_services") || actor.may("create_projects")) {
                 div.card {
                     h2 { "Put your first service online" }
-                    @if actor.may("create_services") { p { a.button href="/deploy" { "Deploy a repository" } } p.muted { "Paste a Git address. OpenDeploy finds the framework, builds it, sets up its databases and gives it an address." } }
+                    @if servers == 0 && actor.is_admin() { p { a.button href="/servers" { "Connect a server" } } p.muted { "Your applications run there. Any VPS will do." } }
+                    @else if actor.may("create_services") { p { a.button href="/deploy" { "Deploy a repository" } } p.muted { "Paste a Git address. OpenDeploy finds the framework, builds it, sets up its databases and gives it an address." } }
                     ol.steps {
-                        @if actor.is_admin() { li.done[servers > 0] { a href="/servers" { "Add a server" } p.muted { "Any VPS, with its IP address and password. Skip this to use the machine OpenDeploy runs on." } } }
+                        @if actor.is_admin() { li.done[servers > 0] { a href="/servers" { "Add a server" } p.muted { "Any VPS, with its IP address and password." @if actor.local { " Skip this to use the machine OpenDeploy runs on." } } } }
                         li.done[projects > 0] { a href="/projects" { "Create a project" } p.muted { "It keeps services that belong together in one place." } }
                         li { a href="/applications" { "Deploy an application" } ", " a href="/databases" { "a database" } " or " a href="/templates" { "a template" } p.muted { "From Git, a Docker image or a zip file." } }
                     }

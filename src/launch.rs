@@ -113,28 +113,33 @@ pub async fn form(State(app): State<App>, actor: Actor, Query(q): Query<Asked>) 
         &actor,
         "Deploy a repository",
         html! {
-            p.muted { "Paste its address. The framework, the build, the databases and a free web address are set up for you." }
-            form.big method="post" action="/deploy" {
-                label { "Repository" input name="repository" value=(q.repository) required autofocus autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/name"; }
-                @if servers.len() > 1 { label { "Server" select name="server" { @for (id, name) in &servers { option value=(id) { (name) } } } } }
-                (apps::check("services", true, "Set up the databases that the code needs"))
-                (apps::check("address", true, "Give it a free web address"))
-                details {
-                    summary { "More settings" }
-                    label { "Name (empty for the name of the repository)" input name="name" maxlength="100"; }
-                    label { "Project" select name="environment" {
-                        @if actor.may("create_projects") { option value="" { "A new project" } }
-                        @for (id, name) in &environments { option value=(id) selected[*id == q.environment] { (name) } }
-                    } }
-                    label { "Branch (empty for the default one)" input name="branch" autocapitalize="off"; }
-                    label { "Folder in the repository" input name="folder" autocapitalize="off" placeholder="/"; }
-                    label { "SSH key, for a private repository" select name="key" {
-                        option value="" { "None" }
-                        @for k in &keys { option value=(k.get::<String, _>(0)) { (k.get::<String, _>(1)) } }
-                    } }
-                    label { "Variables, one NAME=value per line" textarea name="env" rows="6" spellcheck="false" autocapitalize="off" {} }
+            p.muted { "OpenDeploy finds the framework, builds the code and sets up its databases and a free web address." }
+            @if servers.is_empty() {
+                p { a.button href="/servers" { "Connect a server" } }
+                p.muted { "Your applications run there. Any VPS will do." }
+            } @else {
+                form.big method="post" action="/deploy" {
+                    label { "Repository" input name="repository" value=(q.repository) required autofocus autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/name"; }
+                    @if servers.len() > 1 { label { "Server" select name="server" { @for (id, name) in &servers { option value=(id) { (name) } } } } }
+                    (apps::check("services", true, "Set up the databases that the code needs"))
+                    (apps::check("address", true, "Give it a free web address"))
+                    details {
+                        summary { "More settings" }
+                        label { "Name (empty for the name of the repository)" input name="name" maxlength="100"; }
+                        label { "Project" select name="environment" {
+                            @if actor.may("create_projects") { option value="" { "A new project" } }
+                            @for (id, name) in &environments { option value=(id) selected[*id == q.environment] { (name) } }
+                        } }
+                        label { "Branch (empty for the default one)" input name="branch" autocapitalize="off"; }
+                        label { "Folder in the repository" input name="folder" autocapitalize="off" placeholder="/"; }
+                        label { "SSH key, for a private repository" select name="key" {
+                            option value="" { "None" }
+                            @for k in &keys { option value=(k.get::<String, _>(0)) { (k.get::<String, _>(1)) } }
+                        } }
+                        label { "Variables, one NAME=value per line" textarea name="env" rows="6" spellcheck="false" autocapitalize="off" {} }
+                    }
+                    button { "Deploy" }
                 }
-                button { "Deploy" }
             }
             p.muted {
                 "For private repositories, "

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Installs OpenDeploy on a Linux server with systemd, or updates it. Run it as root.
+# Installs OpenDeploy on a Linux computer or server with systemd, or updates it. Run it as root.
 #
-#   OPENDEPLOY_REF         branch, tag or commit to build from source instead of using a release
-#   OPENDEPLOY_REPOSITORY  owner/name on GitHub
-#   OPENDEPLOY_BINARY      path of a finished program to install
-#   PORT                port of the web interface, 3000 if not set
+#   OPENDEPLOY_REF            branch, tag or commit to build from source instead of using a release
+#   OPENDEPLOY_REPOSITORY     owner/name on GitHub
+#   OPENDEPLOY_BINARY         path of a finished program to install
+#   OPENDEPLOY_LEAVE_MACHINE  set it to 1 to keep the firewall, swap and updates of this machine as they are
+#   PORT                      port of the web interface, 3000 if not set
 set -euo pipefail
 
 repository=${OPENDEPLOY_REPOSITORY:-mh-miyad/dokploy}
@@ -20,7 +21,14 @@ fail() { printf '\nError: %s\n' "$*" >&2; exit 1; }
 secret() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 
 [ "$(id -u)" = 0 ] || fail "Run this as root, for example with sudo."
-[ -d /run/systemd/system ] || fail "This needs a Linux server that runs systemd."
+wsl=
+if grep -qi microsoft /proc/version; then wsl=yes; fi
+if [ ! -d /run/systemd/system ]; then
+  [ -z "$wsl" ] || fail "Turn on systemd first. Run this here:
+  printf '[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf
+Then run  wsl --shutdown  in PowerShell, open this window again and repeat the install."
+  fail "This needs Linux with systemd. On other systems use compose.yaml of $repository."
+fi
 if command -v docker >/dev/null && docker service inspect dokploy >/dev/null 2>&1; then
   fail "Dokploy runs on this server. Use an empty server, so that the two do not manage the same services."
 fi
@@ -37,7 +45,7 @@ else
 fi
 
 work=$(mktemp -d /var/tmp/opendeploy-install-XXXXXX)
-trap 'rm -rf "$work"' EXIT
+trap 'swapoff "$work/swap" 2>/dev/null || true; rm -rf "$work"' EXIT
 
 packages() {
   if command -v apt-get >/dev/null; then
@@ -66,11 +74,25 @@ download() {
   install -m 755 "$work/$file" "$program.new"
 }
 
+# In MB, with swap.
+memory() { awk '/^(MemTotal|SwapTotal):/ { sum += $2 } END { print int(sum / 1024) }' /proc/meminfo; }
+
+# Lends the machine swap until the program is built.
+lend_swap() {
+  local free
+  free=$(df --output=avail -m "$work" | tail -n 1)
+  if [ "$free" -ge $(($1 + 4000)) ]; then
+    say "Adding $1 MB of swap until the program is built, because this machine has little memory"
+    (umask 077; dd if=/dev/zero of="$work/swap" bs=1M count="$1" status=none)
+    if mkswap "$work/swap" >/dev/null && swapon "$work/swap"; then return; fi
+  fi
+  fail "Building from source needs 4 GB of memory and swap together, and this machine has $(memory) MB. Add a swap file, or build the program on another machine and pass its path as OPENDEPLOY_BINARY."
+}
+
 build() {
-  local memory jobs
-  memory=$(awk '/^(MemTotal|SwapTotal):/ { sum += $2 } END { print int(sum / 1024) }' /proc/meminfo)
-  [ "$memory" -ge 3500 ] || fail "Building from source needs 4 GB of memory and swap together, and this server has $memory MB. Add a swap file, or build the program on another machine and pass its path as OPENDEPLOY_BINARY."
-  jobs=$((memory / 2000)); [ "$jobs" -le "$(nproc)" ] || jobs=$(nproc)
+  local jobs
+  if [ "$(memory)" -lt 3500 ]; then lend_swap $((4096 - $(memory))); fi
+  jobs=$(($(memory) / 2000)); [ "$jobs" -le "$(nproc)" ] || jobs=$(nproc)
   say "Building from source. This takes a while."
   if command -v apt-get >/dev/null; then packages git gcc libc6-dev ca-certificates
   else packages git gcc glibc-devel; fi
@@ -124,11 +146,16 @@ OPENDEPLOY_SETUP_TOKEN=$(secret)
 OPENDEPLOY_REPOSITORY=$repository
 HOST=127.0.0.1
 PORT=$port
+${OPENDEPLOY_LEAVE_MACHINE:+OPENDEPLOY_LEAVE_MACHINE=1}
 SETTINGS
    printf 'POSTGRES_USER=opendeploy\nPOSTGRES_DB=opendeploy\nPOSTGRES_PASSWORD=%s\n' "$password" >"$work/database.env")
   docker run -d --name opendeploy-postgres --restart unless-stopped --env-file "$work/database.env" \
-    -p "127.0.0.1:$database_port:5432" -v opendeploy-postgres:/var/lib/postgresql/data postgres:17-alpine >/dev/null
+    -p "127.0.0.1:$database_port:5432" -v opendeploy-postgres:/var/lib/postgresql/data postgres:17-alpine \
+    postgres -c shared_buffers=32MB -c max_connections=40 -c maintenance_work_mem=32MB -c min_wal_size=32MB -c max_wal_size=256MB -c jit=off >/dev/null
   mv "$settings.part" "$settings"
+fi
+if ! grep -q '^OPENDEPLOY_SETUP_TOKEN=' "$settings"; then
+  printf '\nOPENDEPLOY_SETUP_TOKEN=%s\n' "$(secret)" >>"$settings"
 fi
 # The server that only sets up the files of a new database answers on its socket, not on this address.
 ready=
@@ -161,9 +188,19 @@ systemctl restart opendeploy
 
 for _ in $(seq 60); do
   if curl -fsS -o /dev/null --noproxy '*' "http://127.0.0.1:$port/login" 2>/dev/null; then
-    say "OpenDeploy $version is running on port $port"
-    echo "Use a local HTTPS reverse proxy or an SSH tunnel. Keep the backend port private."
-    echo "For a new install read OPENDEPLOY_SETUP_TOKEN from $settings as root."
+    say "OpenDeploy $version is running"
+    link=http://localhost:$port
+    owner=$link/setup?token=$(sed -n 's/^OPENDEPLOY_SETUP_TOKEN=//p' "$settings")
+    # Once there is an owner, this page sends the browser to the login.
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' "${owner/localhost/127.0.0.1}")" = 200 ]; then
+      printf 'Create your account in the browser. The link works once:\n\n  %s\n' "$owner"
+    else
+      printf 'Open it in the browser:\n\n  %s\n' "$link"
+    fi
+    if [ -z "$wsl" ]; then
+      address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+      printf '\nIf this is a server and not the computer in front of you, run this on your computer first and leave it open:\n\n  ssh -L %s:127.0.0.1:%s root@%s\n' "$port" "$port" "${address:-ADDRESS}"
+    fi
     exit 0
   fi
   sleep 1

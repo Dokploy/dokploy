@@ -13,7 +13,7 @@ use crate::previews::Preview;
 use crate::swarm::{self, Service};
 use crate::traefik::{self, Routes};
 use crate::util::{is_docker_name, now_iso, random};
-use crate::{App, previews, servers, ui};
+use crate::{App, previews, servers, tunnel, ui};
 
 async fn rows(
     db: impl sqlx::PgExecutor<'_>,
@@ -133,6 +133,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             .bind(s.server_id())
             .fetch_optional(&app.pool)
             .await?;
+    let link = tunnel::section(&app, &actor, &s, !users.is_empty()).await?;
     let base = format!("/applications/{id}");
     Ok(ui::page(
         &actor,
@@ -161,6 +162,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             }
             h2 { "Add a domain" }
             form method="post" action=(format!("{base}/domains")) { (fields(None)) button { "Add domain" } }
+
+            (link)
 
             h2 { "Password protection" }
             @if !users.is_empty() {
@@ -248,13 +251,13 @@ pub async fn test_host(app: &App, name: &str, server: Option<&str>) -> AppResult
         );
     };
     let name: String = name.chars().take(30).collect();
-    Ok(format!(
-        "{}-{}-{}.sslip.io",
-        name.trim_end_matches(['-', '.']).replace(['_', '.'], "-"),
-        random(6),
-        ip.replace(['.', ':'], "-")
-    )
-    .to_lowercase())
+    let name = name.trim_end_matches(['-', '.']).replace(['_', '.'], "-");
+    // Browsers look for these on their own computer, without asking anyone on the internet.
+    let end = match ip.as_str() {
+        traefik::HERE => ".localhost".to_string(),
+        ip => format!("-{}.sslip.io", ip.replace(['.', ':'], "-")),
+    };
+    Ok(format!("{name}-{}{end}", random(6)).to_lowercase())
 }
 
 /// From https://www.cloudflare.com/ips-v4 and https://api.fastly.com/public-ip-list
@@ -663,6 +666,8 @@ pub async fn add_user(
         return bad("The password must have 1 to 72 bytes.");
     }
     let (s, _lock) = open(&app, &actor, &id).await?;
+    // It would lead around the password.
+    tunnel::close(&app, &actor, &s).await?;
     let mut tx = app.pool.begin().await?;
     let added = sqlx::query(
         r#"with other as (select 1 from security where "applicationId" = $5 and username = $2 and "securityId" <> $1)

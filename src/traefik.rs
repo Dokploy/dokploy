@@ -13,7 +13,7 @@ use crate::jobs::Job;
 use crate::logs::Choice;
 use crate::util::{is_host, quote};
 use crate::web_files::{self, Setup};
-use crate::{App, jobs, servers, ui};
+use crate::{App, jobs, servers, tunnel, ui};
 
 pub const VERSION: &str = "3.7.16";
 pub const DYNAMIC: &str = "/etc/dokploy/traefik/dynamic";
@@ -372,7 +372,10 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     let host = panel_host(&app.pool).await?;
     let more = match missing {
         true => None,
-        false => Some(web_files::section(&target, &base).await?),
+        false => Some(html! {
+            (tunnel::server_section(&target, &id).await?)
+            (web_files::section(&target, &base).await?)
+        }),
     };
     Ok(ui::server_page(
         &actor,
@@ -641,6 +644,36 @@ pub const OWN_ADDRESS: &str =
     r"ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'";
 pub const PRIVATE: &str = "10.*|127.*|169.254.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*";
 
+/// Saved as the address of a machine that only its own user reaches, such as a computer at home.
+pub const HERE: &str = "127.0.0.1";
+
+/// Prints yes if this machine is behind the public address that the internet sees, and not just some
+/// router. Only a server gets an answer from its own Traefik there.
+fn reaches_itself(ip: &str) -> String {
+    let check = json!({"http": {
+        "routers": {"opendeploy-check": {
+            "rule": "Path(`/.well-known/opendeploy-WORD`)", "entryPoints": ["web"],
+            "service": "noop@internal", "middlewares": ["opendeploy-check"],
+        }},
+        "middlewares": {"opendeploy-check": {
+            "redirectRegex": {"regex": ".*", "replacement": "http://WORD.invalid/"},
+        }},
+    }});
+    format!(
+        r#"case "$({OWN_ADDRESS})" in ''|{PRIVATE}) ;; *) echo yes; exit 0 ;; esac
+word=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+file={DYNAMIC}/opendeploy-check.yml
+trap 'rm -f "$file"' EXIT
+printf %s {} | sed "s/WORD/$word/g" > "$file"
+answers() {{ curl -s --noproxy '*' --max-time 4 -o /dev/null -w '%{{redirect_url}}' "http://$1/.well-known/opendeploy-$word" | grep -q "$word"; }}
+i=0
+until answers 127.0.0.1; do i=$((i+1)); [ $i -lt 15 ] || exit 0; sleep 1; done
+if answers {}; then echo yes; fi"#,
+        quote(&check.to_string()),
+        quote(ip)
+    )
+}
+
 async fn find_address(target: &Target) -> AppResult<Option<String>> {
     let script = format!(
         r#"own=$({OWN_ADDRESS})
@@ -668,13 +701,15 @@ pub async fn learn_address(app: &App, target: &Target, job: &Job) -> AppResult<(
     if servers::address(app, None).await?.is_some() {
         return Ok(());
     }
-    match find_address(target).await? {
-        Some(ip) => {
-            save_address(app, Some(&ip)).await?;
-            job.line(&format!("The address of this server is {ip}."));
-        }
-        None => job.line("The public address of this server could not be found out. Enter it on the Web server page."),
+    if let Some(ip) = find_address(target).await?
+        && target.root(&reaches_itself(&ip)).await?.stdout.trim() == "yes"
+    {
+        save_address(app, Some(&ip)).await?;
+        job.line(&format!("The address of this server is {ip}."));
+        return Ok(());
     }
+    save_address(app, Some(HERE)).await?;
+    job.line("Nobody outside can reach this machine directly, which is normal for a computer at home or in an office. Free addresses of applications end in .localhost and work on this computer. To show an application to others, turn on its public link on the Domains page. If this is a server after all, enter its address on the Web server tab.");
     Ok(())
 }
 

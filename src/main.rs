@@ -73,6 +73,7 @@ mod templates;
 mod terminal;
 mod traefik;
 mod transfer;
+mod tunnel;
 mod two_factor;
 mod ui;
 mod update;
@@ -116,7 +117,8 @@ async fn main() -> Result<()> {
     }
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "info,sqlx::postgres::notice=warn".into()),
         )
         .init();
 
@@ -149,7 +151,9 @@ async fn main() -> Result<()> {
     tokio::spawn(runs::scheduler(app.clone()));
     tokio::spawn(monitor::watch(app.clone()));
 
-    if let Err(e) = traefik::refresh_panel(&app).await {
+    if exec::has_machine()
+        && let Err(e) = traefik::refresh_panel(&app).await
+    {
         tracing::warn!("the domain of this panel was not checked: {e:?}");
     }
 
@@ -633,6 +637,8 @@ fn router(app: App) -> Router {
             "/applications/{id}/domains/{domain}/delete",
             post(domains::delete),
         )
+        .route("/applications/{id}/link", post(tunnel::open_link))
+        .route("/applications/{id}/link/delete", post(tunnel::close_link))
         .route("/applications/{id}/users", post(domains::add_user))
         .route(
             "/applications/{id}/users/delete",
@@ -725,6 +731,11 @@ fn router(app: App) -> Router {
         .route("/servers/{id}/web", get(traefik::show))
         .route("/servers/{id}/web/install", post(traefik::install))
         .route("/servers/{id}/web/restart", post(traefik::restart))
+        .route("/servers/{id}/web/tunnel", post(tunnel::open_server))
+        .route(
+            "/servers/{id}/web/tunnel/delete",
+            post(tunnel::close_server),
+        )
         .route(
             "/servers/{id}/web/files",
             get(web_files::files).post(web_files::save),

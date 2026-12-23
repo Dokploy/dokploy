@@ -18,7 +18,7 @@ pub fn script(code: &str) -> String {
         r#"cd {code} || exit 1
 names=$(mktemp); trap 'rm -f "$names"' EXIT
 {{ find . -maxdepth 2 \( {SKIP} \) -prune -o -type f ! -name '*[[:cntrl:]]*' -print | head -n 3000
-   find . -mindepth 3 -maxdepth 6 \( {SKIP} \) -prune -o -type f ! -name '*[[:cntrl:]]*' -print | head -n 6000; }} | sed 's#^\./##' > "$names"
+   find . -maxdepth 6 \( {SKIP} \) -prune -o -type f -path './*/*/*' ! -name '*[[:cntrl:]]*' -print | head -n 6000; }} | sed 's#^\./##' > "$names"
 sed 's/^/N /' "$names"
 grep -E '(^|/)(package\.json|\.nvmrc|\.node-version|netlify\.toml|vercel\.json|(next|nuxt|astro|svelte|vite|react-router)\.config\.[a-z]+|angular\.json|pnpm-lock\.yaml|\.python-version|runtime\.txt|requirements[^/]*\.txt|pyproject\.toml|Pipfile|[^/]+\.(cs|fs|vb)proj|Directory\.Build\.props|global\.json|appsettings\.json|go\.mod|Cargo\.toml|composer\.json|Gemfile|Gemfile\.lock|\.ruby-version|pom\.xml|build\.gradle(\.kts)?|deno\.jsonc?|Procfile|\.env\.(example|sample|template|dist)|env\.example|schema\.prisma|drizzle\.config\.[a-z]+|_redirects|_headers|hugo\.(toml|yaml)|config\.toml|Dockerfile|main\.go)$' "$names" | head -n 200 |
 while IFS= read -r f; do printf 'T %s %s\n' "$(printf %s "$f" | base64 | tr -d '\n')" "$(head -c 60000 "$f" | base64 | tr -d '\n')"; done
