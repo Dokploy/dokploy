@@ -18,7 +18,7 @@ use crate::jobs::Job;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, ai, copies, crypto, jobs, networks, servers, ui};
+use crate::{App, ai, copies, crypto, jobs, networks, runs, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -268,6 +268,23 @@ pub async fn create(
     Ok(Redirect::to(&insert(&app, &actor, input).await?.1))
 }
 
+/// Checks a password, or makes one if none is given.
+fn secret(given: &str) -> AppResult<String> {
+    match given {
+        "" => Ok(random(32)),
+        // Anything else would need escaping in the connection address.
+        g if (8..=128).contains(&g.len())
+            && g.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c)) =>
+        {
+            Ok(g.to_string())
+        }
+        _ => {
+            bad("Use 8 to 128 letters, digits, dashes, dots, underscores or tildes for a password.")
+        }
+    }
+}
+
 /// Creates a database and starts it. Returns its ID and the page of the job.
 pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(String, String)> {
     let kind = Kind::parse(&input.kind)?;
@@ -303,19 +320,6 @@ pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(
     let (id, service) = (random(21), app_name(name));
     let table = kind.slug();
 
-    let secret = |given: &str| match given {
-        "" => Ok(random(32)),
-        // Anything else would need escaping in the connection address.
-        g if (8..=128).contains(&g.len())
-            && g.chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c)) =>
-        {
-            Ok(g.to_string())
-        }
-        _ => {
-            bad("Use 8 to 128 letters, digits, dashes, dots, underscores or tildes for a password.")
-        }
-    };
     let password = secret(&input.password)?;
     let primary = input.primary.trim();
     if input.replica_set.is_some() && kind != Kind::Mongo {
@@ -578,8 +582,25 @@ async fn set_status(pool: &PgPool, kind: Kind, id: &str, status: &str) -> AppRes
     Ok(())
 }
 
-async fn start_deploy(app: &App, actor: &Actor, kind: Kind, mut db: Service) -> AppResult<String> {
+async fn start_deploy(app: &App, actor: &Actor, kind: Kind, db: Service) -> AppResult<String> {
+    deploy_after(app, actor, kind, db, "Deploy", String::new(), None).await
+}
+
+/// Runs a script and deploys the database afterwards. `saved` is a column to change in between,
+/// when the script has succeeded.
+async fn deploy_after(
+    app: &App,
+    actor: &Actor,
+    kind: Kind,
+    mut db: Service,
+    verb: &str,
+    first: String,
+    saved: Option<(&'static str, String)>,
+) -> AppResult<String> {
     db.unlock(app).await?;
+    if let Some((column, value)) = &saved {
+        db.row[*column] = value.as_str().into();
+    }
     let spec = build_spec(kind, &db)?;
     let script = format!(
         "set -e\n{}docker pull {}",
@@ -589,16 +610,34 @@ async fn start_deploy(app: &App, actor: &Actor, kind: Kind, mut db: Service) -> 
     let (_, target) = servers::open(app, actor, db.server_id()).await?;
     let lock = swarm::lock(app, &db.id)?;
     let pool = app.pool.clone();
+    let before = db.text("applicationStatus").to_string();
     set_status(&pool, kind, &db.id, "running").await?;
-    let title = format!("Deploy {} {}", kind.label(), db.name());
+    let title = format!("{verb} {} {}", kind.label(), db.name());
+    let app_ = app.clone();
     jobs::spawn(app, actor, title, |job: Arc<Job>| async move {
         let _lock = lock;
+        let mut changed = true;
         let result = async {
+            if !first.is_empty() {
+                let done = target.root_secret_job(&first, &job).await;
+                if done.is_err() && saved.is_some() {
+                    // The database itself was left as it was.
+                    changed = false;
+                }
+                done?;
+            }
+            if let Some((column, value)) = saved {
+                swarm::update(&app_, kind.slug(), &db.id, &json!({column: value})).await?;
+            }
             target.root_secret_job(&script, &job).await?;
             swarm::deploy(&target, spec, None, &job).await
         }
         .await;
-        let status = if result.is_ok() { "done" } else { "error" };
+        let status = match &result {
+            Ok(()) => "done",
+            Err(_) if changed => "error",
+            Err(_) => &before,
+        };
         set_status(&pool, kind, &db.id, status).await?;
         result?;
         job.line("The database is running.");
@@ -671,6 +710,13 @@ pub async fn show(
                 }
                 @if !db.text("rootPassword").is_empty() { p { "Root password: " code { (db.text("rootPassword")) } } }
             }
+            details { summary { "Change the password" }
+                form method="post" action=(format!("{base}/password")) data-confirm="Change the password? The database restarts, and services that use the old password lose their connection until you change it there too." {
+                    label { "New password (empty for a generated one)" input name="password" type="password" autocomplete="new-password"; }
+                    @if matches!(kind, Kind::Mysql | Kind::Mariadb) { (check("root", false, "Change the root password instead")) }
+                    button { "Change password" }
+                }
+            }
             h2 { "Outside access" }
             p.muted { "A public port makes the database reachable from the whole internet. ufw does not filter it. Leave it empty to keep the database private." }
             form method="post" action=(format!("{base}/port")) {
@@ -690,6 +736,9 @@ pub async fn show(
             (networks)
             (place)
             @if actor.may("delete_services") {
+                h2 { "Start again empty" }
+                p { "Deletes all data of this database for good and creates it again with the same settings." }
+                (ui::action(&format!("{base}/rebuild"), "Delete the data", Some(&format!("Delete all data of {}? This cannot be undone.", db.name())), &[]))
                 h2 { "Delete" }
                 form method="post" action=(format!("{base}/delete")) data-confirm=(format!("Delete the database {}?", db.name())) {
                     label.check { input type="checkbox" name="volumes" value="yes"; "Also delete its data for good" }
@@ -755,6 +804,115 @@ pub async fn set_port(
     }
     swarm::update(&app, kind.slug(), &id, &columns).await?;
     Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
+}
+
+#[derive(Deserialize)]
+pub struct PasswordInput {
+    password: String,
+    /// The account called root of MySQL and MariaDB, instead of the own user.
+    root: Option<String>,
+}
+
+/// Changes a password inside the running database, which reads the variables only when it is new.
+fn password_script(kind: Kind, db: &Service, root: bool, new: &str) -> AppResult<String> {
+    let user = db.text("databaseUser");
+    let find = || -> AppResult<String> {
+        let mut script = runs::find_container(db.app_name()?, None);
+        script += &format!("export DB_USER={}\n", quote(user));
+        Ok(script)
+    };
+    let double = |text: &str, sign: char| text.replace(sign, &format!("{sign}{sign}"));
+    Ok(match kind {
+        // They take the password from the variables at every start.
+        Kind::Redis | Kind::Libsql => String::new(),
+        Kind::Postgres => format!(
+            "{}export PGPASSWORD={}
+docker exec -i -e DB_USER -e PGPASSWORD \"$c\" sh -c 'exec psql -q -v ON_ERROR_STOP=1 -U \"$DB_USER\" -d postgres' <<'SQL'
+alter user \"{}\" with password '{new}';
+SQL
+",
+            find()?,
+            quote(db.text("databasePassword")),
+            double(user, '"')
+        ),
+        Kind::Mysql | Kind::Mariadb => {
+            let program = if kind == Kind::Mysql { "mysql" } else { "mariadb" };
+            let account = if root { "root" } else { user };
+            let hosts = if root { ["%", "localhost"].as_slice() } else { &["%"] };
+            let changes: String = hosts
+                .iter()
+                .map(|host| {
+                    let exists = if root { "if exists " } else { "" };
+                    let account = account.replace('\\', "\\\\");
+                    format!(
+                        "alter user {exists}'{}'@'{host}' identified by '{new}';\n",
+                        double(&account, '\'')
+                    )
+                })
+                .collect();
+            format!(
+                "{}export MYSQL_PWD={}
+docker exec -i -e MYSQL_PWD \"$c\" {program} -u root <<'SQL'
+{changes}SQL
+",
+                find()?,
+                quote(db.text("rootPassword"))
+            )
+        }
+        Kind::Mongo => format!(
+            "{}export DB_PASS={} DB_NEW={new}
+docker exec -i -e DB_USER -e DB_PASS -e DB_NEW \"$c\" sh -c 'cat >/tmp/password.js; mongosh --quiet /tmp/password.js; s=$?; rm -f /tmp/password.js; exit $s' <<'JS'
+const admin = db.getSiblingDB(\"admin\");
+admin.auth(process.env.DB_USER, process.env.DB_PASS);
+admin.changeUserPassword(process.env.DB_USER, process.env.DB_NEW);
+JS
+",
+            find()?,
+            quote(db.text("databasePassword"))
+        ),
+    })
+}
+
+pub async fn set_password(
+    State(app): State<App>,
+    actor: Actor,
+    Path((kind, id)): Path<(String, String)>,
+    Form(input): Form<PasswordInput>,
+) -> AppResult<Redirect> {
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let root = input.root.is_some();
+    if root && !matches!(kind, Kind::Mysql | Kind::Mariadb) {
+        return bad("Only MySQL and MariaDB have a separate root password.");
+    }
+    if kind == Kind::Mysql && !root && db.text("databaseUser") == "root" {
+        return bad("This database has only the root account. Change the root password instead.");
+    }
+    let new = secret(input.password.trim())?;
+    let script = password_script(kind, &db, root, &new)?;
+    let column = match kind {
+        _ if root => "rootPassword",
+        Kind::Redis => "password",
+        _ => "databasePassword",
+    };
+    let verb = "Change the password of";
+    let url = deploy_after(&app, &actor, kind, db, verb, script, Some((column, new))).await?;
+    Ok(Redirect::to(&url))
+}
+
+/// Deletes the data and starts the database empty.
+pub async fn rebuild(
+    State(app): State<App>,
+    actor: Actor,
+    Path((kind, id)): Path<(String, String)>,
+) -> AppResult<Redirect> {
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let script = format!(
+        "set -e\n{}{}",
+        swarm::remove_script(db.app_name()?),
+        swarm::remove_volumes_script(&db)
+    );
+    let url = deploy_after(&app, &actor, kind, db, "Empty", script, None).await?;
+    Ok(Redirect::to(&url))
 }
 
 #[derive(Deserialize)]

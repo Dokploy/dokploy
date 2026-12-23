@@ -71,7 +71,9 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Run a command as root | Done |
 | systemd services, server restart | Written, not yet tried on a systemd machine |
 | Docker containers, images, builds, volumes, clean-up | Done |
+| Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
+| Databases: change the password, delete the data and start again | Done |
 | Encrypted environment variables, shared by project and environment | Done |
 | Projects and their environments: create, rename, copy, delete, variables; services can be renamed, copied and moved | Done; copies leave out stored data, domains, published ports and backup timetables, so that they cannot disturb the original |
 | Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
@@ -108,7 +110,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Terminal on a server and inside containers | Done |
 | File manager on a server and inside containers: browse, edit text, upload, download, move, permissions, delete | Done |
 | Members: invitation links, admin and member roles, access per project, environment and service | Done; links are shown for copying, not emailed |
-| Your account: name, email, password, two-factor sign-in with backup codes | Done |
+| Your account: name, email, password, two-factor sign-in with backup codes, list of sessions with sign-out | Done; passkeys are missing |
 | Notifications: email, Discord, Slack, Teams, Mattermost, Lark, Gotify, ntfy, custom webhook | Done; tried with local test servers, not with the real services |
 | Notifications: Telegram, Pushover, Resend | Written; only the content of the requests is tested |
 | Monitoring: CPU, memory, disk and network per server, CPU and memory per service, limits, messages when a server is overloaded or cannot be reached | Done; measured over SSH, so the monitoring container is not needed |

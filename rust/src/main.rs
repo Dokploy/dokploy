@@ -81,6 +81,7 @@ pub struct App {
     pub two_factor: two_factor::Pending,
     pub busy: swarm::Busy,
     pub waiting: webhook::Waiting,
+    pub builds: jobs::Queues,
 }
 
 #[tokio::main]
@@ -114,6 +115,7 @@ async fn main() -> Result<()> {
         two_factor: Default::default(),
         busy: Default::default(),
         waiting: Default::default(),
+        builds: Default::default(),
     };
     jobs::mark_interrupted(&app).await?;
     tokio::spawn(runs::scheduler(app.clone()));
@@ -185,6 +187,8 @@ fn router(app: App) -> Router {
         .route("/members/{id}/role", post(members::set_role))
         .route("/members/{id}/delete", post(members::remove))
         .route("/account", get(account::show).post(account::update))
+        .route("/account/sessions", get(account::sessions))
+        .route("/account/sessions/end", post(account::end_session))
         .route("/account/password", post(account::set_password))
         .route("/account/two-factor", post(two_factor::begin))
         .route("/account/two-factor/confirm", post(two_factor::confirm))
@@ -372,6 +376,11 @@ fn router(app: App) -> Router {
             "/api/deploy/compose/{token}",
             post(webhook::compose_service).layer(DefaultBodyLimit::max(webhook::BODY_LIMIT)),
         )
+        .route(
+            "/applications/{id}/history/delete",
+            post(apps::clear_history),
+        )
+        .route("/compose/{id}/history/delete", post(compose::clear_history))
         .route("/applications/{id}/rollback", post(apps::rollback))
         .route("/applications/{id}/start", post(apps::start_service))
         .route("/applications/{id}/stop", post(apps::stop_service))
@@ -457,6 +466,7 @@ fn router(app: App) -> Router {
         .route("/ai/{id}/models", get(ai::models).post(ai::save_model))
         .route("/ai/{id}/test", post(ai::test))
         .route("/telemetry", get(telemetry::list).post(telemetry::create))
+        .route("/servers/{id}/builds", post(servers::set_builds))
         .route(
             "/telemetry/servers/{id}",
             get(telemetry::server).post(telemetry::save_server),
@@ -609,12 +619,18 @@ fn router(app: App) -> Router {
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))
         .route("/databases/{kind}/{id}/stop", post(databases::stop))
         .route("/databases/{kind}/{id}/port", post(databases::set_port))
+        .route(
+            "/databases/{kind}/{id}/password",
+            post(databases::set_password),
+        )
+        .route("/databases/{kind}/{id}/rebuild", post(databases::rebuild))
         .route("/databases/{kind}/{id}/env", post(databases::set_env))
         .route("/databases/{kind}/{id}/logs", get(databases::logs))
         .route("/databases/{kind}/{id}/delete", post(databases::delete))
         .route("/jobs", get(jobs::list))
         .route("/jobs/{id}", get(jobs::show))
         .route("/jobs/{id}/log", get(jobs::log))
+        .route("/jobs/{id}/stop", post(jobs::stop))
         .layer(middleware::from_fn(auth::guard))
         .with_state(app)
 }

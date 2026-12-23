@@ -7,7 +7,7 @@ use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::{PgPool, Row};
+use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::access::{ASK, Actor, Created};
 use crate::build::{self, Build};
@@ -214,6 +214,8 @@ pub async fn show(
                     }
                 }))
             }
+
+            (history_section(&base, deployments.len()))
 
             h2 { "Source" }
             @match source {
@@ -893,12 +895,20 @@ async fn start(app: &App, actor: &Actor, plan: Plan) -> AppResult<String> {
                 previews::begin(&app_, &actor_, &s, p, &job).await?;
             }
             let mut script = plan.script;
+            let turn = match plan.built {
+                true => Some(jobs::turn(&app_, build_server(&s), &job).await?),
+                false => None,
+            };
             if let Some((builder, fetch)) = &plan.builder {
                 builder.root_secret_job(&script, &job).await?;
+                drop(turn);
                 job.line("Fetching the image on the server that runs it.");
                 script = format!("set -e\n{fetch}");
+                target.root_secret_job(&format!("{script}\n{files}"), &job).await?;
+            } else {
+                target.root_secret_job(&format!("{script}\n{files}"), &job).await?;
+                drop(turn);
             }
-            target.root_secret_job(&format!("{script}\n{files}"), &job).await?;
             swarm::deploy(&target, spec, plan.auth.as_ref(), &job).await
         }
         .await;
@@ -1117,6 +1127,39 @@ async fn built(
         service: s,
         preview,
     })
+}
+
+pub fn history_section(base: &str, count: usize) -> Html {
+    html! {
+        @if count > 1 {
+            (ui::action(&format!("{base}/history/delete"), "Clear history",
+                Some("Delete the list and logs of all deployments except the newest? You cannot go back to those versions afterwards."), &[]))
+        }
+    }
+}
+
+/// Forgets all finished deployments but the newest. `table` must be a constant.
+pub async fn forget(app: &App, table: &'static str, id: &str) -> AppResult<()> {
+    sqlx::query(AssertSqlSafe(format!(
+        r#"with old as (delete from deployment d where d."{table}Id" = $1 and d.status <> 'running'
+               and d."deploymentId" <> (select "deploymentId" from deployment where "{table}Id" = $1 order by "createdAt" desc limit 1)
+             returning "logPath")
+           delete from dokploy_rs.job where id in (select substr("logPath", 5) from old where "logPath" like 'job:%')"#
+    )))
+    .bind(id)
+    .execute(&app.pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn clear_history(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    load(&app, &actor, &id).await?;
+    forget(&app, "application", &id).await?;
+    Ok(Redirect::to(&format!("/applications/{id}")))
 }
 
 #[derive(Deserialize)]

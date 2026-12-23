@@ -458,6 +458,7 @@ pub async fn overview(
         Err(AppError::Remote(m) | AppError::BadRequest(m)) => Err(m),
         Err(e) => return Err(e),
     };
+    let builds = jobs::builds_at_once(&app, &id).await?;
     let ready = facts.as_ref().is_ok_and(|f| f.contains("Swarm=active"));
     Ok(ui::server_page(
         &actor,
@@ -478,6 +479,11 @@ pub async fn overview(
                         (ui::action(&format!("/servers/{id}/prepare"), "Prepare server",
                             Some("Install Docker and turn on Swarm mode on this server?"), &[]))
                     }
+                    h2 { "Builds at the same time" }
+                    form method="post" action=(format!("/servers/{id}/builds")) {
+                        label { "Further deployments wait until there is room" input name="count" type="number" min="1" max="100" required value=(builds); }
+                        button { "Save" }
+                    }
                     h2 { "Power" }
                     (ui::action(&format!("/servers/{id}/reboot"), "Restart server",
                         Some(&format!("Restart {}? Everything running on it goes offline until it is back.", view.name)), &[]))
@@ -485,6 +491,34 @@ pub async fn overview(
             }
         },
     ))
+}
+
+#[derive(Deserialize)]
+pub struct BuildsInput {
+    count: i32,
+}
+
+pub async fn set_builds(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(input): Form<BuildsInput>,
+) -> AppResult<Redirect> {
+    open(&app, &actor, &id).await?;
+    if !(1..=100).contains(&input.count) {
+        return bad("Choose between 1 and 100 builds.");
+    }
+    let query = if id == "local" {
+        r#"update "webServerSettings" set "buildsConcurrency" = $1 where $2 = 'local'"#
+    } else {
+        r#"update server set "buildsConcurrency" = $1 where "serverId" = $2"#
+    };
+    sqlx::query(query)
+        .bind(input.count)
+        .bind(&id)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to(&format!("/servers/{id}")))
 }
 
 pub async fn reboot(

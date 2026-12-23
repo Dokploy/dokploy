@@ -12,9 +12,10 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 use crate::error::{AppError, AppResult};
-use crate::jobs::Job;
+use crate::jobs::{Job, stopped};
 use crate::util::quote;
 
+const JOB_MARK: &str = "DOKPLOY_JOB";
 pub const QUICK: Duration = Duration::from_secs(40);
 pub const LONG: Duration = Duration::from_secs(6 * 60 * 60);
 
@@ -147,7 +148,9 @@ impl Target {
 
     pub async fn root_job(&self, script: &str, stdin: Option<&[u8]>, job: &Job) -> AppResult<()> {
         let stdin = stdin.map_or(Input::None, Input::Data);
-        let out = self.run(&as_root(script), stdin, Some(job), LONG).await?;
+        // All processes of the job inherit this mark, by which `stop` finds them.
+        let script = format!("exec env {JOB_MARK}={} sh -c {}", job.id, quote(script));
+        let out = self.run(&as_root(&script), stdin, Some(job), LONG).await?;
         if out.code != 0 {
             return Err(AppError::Remote(format!("exit code {}", out.code)));
         }
@@ -168,7 +171,42 @@ impl Target {
             .await
     }
 
+    /// Runs a command until it ends, or until someone stops its job.
     pub async fn run(
+        &self,
+        command: &str,
+        stdin: Input<'_>,
+        job: Option<&Job>,
+        limit: Duration,
+    ) -> AppResult<Output> {
+        // On the heap, because work with many steps would otherwise outgrow the stack.
+        let mut work = Box::pin(self.finish(command, stdin, job, limit));
+        let Some(job) = job else {
+            return work.await;
+        };
+        tokio::select! {
+            out = &mut work => return out,
+            () = job.stopped() => {}
+        }
+        // Closing the connection would leave the processes running on another server.
+        let script = format!(
+            "find_all() {{ grep -lzx {JOB_MARK}={} /proc/[0-9]*/environ 2>/dev/null | cut -d/ -f3; }}
+kill -TERM $(find_all) 2>/dev/null
+i=0; while [ -n \"$(find_all)\" ] && [ $i -lt 10 ]; do i=$((i+1)); sleep 1; done
+kill -KILL $(find_all) 2>/dev/null; true",
+            job.id
+        );
+        let script = as_root(&script);
+        let kill = Box::pin(self.finish(&script, Input::None, None, QUICK));
+        // Goes on reading, so that the log shows what the processes said at the end.
+        tokio::select! {
+            _ = async { tokio::join!(kill, &mut work) } => {}
+            () = tokio::time::sleep(QUICK) => {}
+        }
+        Err(stopped())
+    }
+
+    async fn finish(
         &self,
         command: &str,
         stdin: Input<'_>,

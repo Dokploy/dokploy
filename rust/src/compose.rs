@@ -22,7 +22,9 @@ use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::swarm::{self, Service};
 use crate::util::{app_name, is_docker_name, now_iso, quote, random};
-use crate::{App, copies, crypto, databases, git, jobs, patches, servers, traefik, ui, webhook};
+use crate::{
+    App, apps, copies, crypto, databases, git, jobs, patches, servers, traefik, ui, webhook,
+};
 
 const OVERRIDE: &str = "dokploy.override.yml";
 const LABELS: &str = "dokploy.labels.json";
@@ -245,6 +247,8 @@ pub async fn show(
                     }
                 }))
             }
+
+            (apps::history_section(&base, deployments.len()))
 
             h2 { "Source" }
             @match source {
@@ -1279,6 +1283,7 @@ pub async fn start_deploy(
                 None => None,
             };
             let up = up_script(&s, &domains, changed.as_deref())?;
+            let _turn = jobs::turn(&notifier, s.server_id(), &job).await?;
             target.root_secret_job(&up, &job).await
         }
         .await;
@@ -1302,6 +1307,16 @@ pub async fn start_deploy(
         result
     })
     .await
+}
+
+pub async fn clear_history(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    load(&app, &actor, &id).await?;
+    apps::forget(&app, "compose", &id).await?;
+    Ok(Redirect::to(&format!("/compose/{id}")))
 }
 
 async fn run(

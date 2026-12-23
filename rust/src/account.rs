@@ -3,11 +3,11 @@ use axum::extract::State;
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
-use sqlx::PgPool;
+use sqlx::{AssertSqlSafe, PgPool, Row};
 
 use crate::access::Actor;
 use crate::auth::{confirm_password, hash_password};
-use crate::error::{AppResult, bad};
+use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::util::random;
 use crate::{App, two_factor, ui};
@@ -36,6 +36,8 @@ pub async fn show(State(app): State<App>, actor: Actor) -> AppResult<Html> {
             }
             p.muted { "Changing it signs you out everywhere else." }
             (two_factor::section(&app, &actor).await?)
+            h2 { "Sessions" }
+            p { "See where you are signed in and sign out other browsers. " a href="/account/sessions" { "Manage sessions" } }
             h2 { "API keys" }
             p { "Keys let scripts and other programs use Dokploy in your name. " a href="/account/api-keys" { "Manage API keys" } }
         },
@@ -110,6 +112,71 @@ pub async fn set_password(
         .await?;
     tx.commit().await?;
     Ok(Redirect::to("/account"))
+}
+
+/// Sessions the person may see: their own, and for the owner those of all members.
+const SESSIONS: &str = r#"from session s join "user" u on u.id = s.user_id
+    join member m on m.user_id = u.id and m.organization_id = $1
+    where s.expires_at > now() at time zone 'utc' and (u.id = $2 or $3)"#;
+
+pub async fn sessions(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+    let rows = sqlx::query(AssertSqlSafe(format!(
+        "select s.id, u.email, coalesce(s.user_agent, ''), coalesce(s.ip_address, ''),
+           to_char(s.created_at, 'YYYY-MM-DD HH24:MI'), s.token = $4 {SESSIONS} order by s.created_at desc"
+    )))
+    .bind(&actor.org_id)
+    .bind(&actor.id)
+    .bind(actor.role == "owner")
+    .bind(&actor.token)
+    .fetch_all(&app.pool)
+    .await?;
+    Ok(ui::page(
+        &actor,
+        "Sessions",
+        html! {
+            p { a href="/account" { "Your account" } }
+            (ui::table(&["Person", "Browser", "Address", "Signed in (UTC)", ""], html! {
+                @for r in &rows {
+                    tr {
+                        td { (r.get::<String, _>(1)) }
+                        td { (r.get::<String, _>(2)) }
+                        td { (r.get::<String, _>(3)) }
+                        td { (r.get::<String, _>(4)) }
+                        td {
+                            @if r.get::<bool, _>(5) { "This one" }
+                            @else { (ui::action("/account/sessions/end", "Sign out", Some("Sign this browser out?"), &[("id", r.get(0))])) }
+                        }
+                    }
+                }
+            }))
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct SessionInput {
+    id: String,
+}
+
+pub async fn end_session(
+    State(app): State<App>,
+    actor: Actor,
+    Form(input): Form<SessionInput>,
+) -> AppResult<Redirect> {
+    let ended = sqlx::query(AssertSqlSafe(format!(
+        "delete from session where id = $4 and token <> $5 and id in (select s.id {SESSIONS})"
+    )))
+    .bind(&actor.org_id)
+    .bind(&actor.id)
+    .bind(actor.role == "owner")
+    .bind(&input.id)
+    .bind(&actor.token)
+    .execute(&app.pool)
+    .await?;
+    if ended.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(Redirect::to("/account/sessions"))
 }
 
 /// Ways back in for someone with a shell on the server. Without an email they act on the owner.

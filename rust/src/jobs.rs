@@ -1,14 +1,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
+use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
 use sqlx::{AssertSqlSafe, Row};
+use tokio::sync::Notify;
 
 use crate::access::Actor;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::util::random;
 use crate::{App, ai, ui};
@@ -20,6 +23,7 @@ pub struct Job {
     organization_id: String,
     title: String,
     state: Mutex<JobState>,
+    stop: Notify,
 }
 
 struct JobState {
@@ -51,6 +55,85 @@ impl Job {
     pub fn line(&self, text: &str) {
         self.write(&format!("{text}\n"));
     }
+
+    /// Returns when someone asks to stop the job. Every request ends one step only, so that a job
+    /// can still tidy up after itself.
+    pub async fn stopped(&self) {
+        self.stop.notified().await;
+    }
+
+    pub async fn pause(&self, time: Duration) -> AppResult<()> {
+        tokio::select! {
+            () = tokio::time::sleep(time) => Ok(()),
+            () = self.stopped() => Err(stopped()),
+        }
+    }
+}
+
+pub fn stopped() -> AppError {
+    AppError::BadRequest("It was stopped.".into())
+}
+
+/// Jobs that build on a server, in the order they came.
+pub type Queues = Arc<Mutex<HashMap<String, Vec<String>>>>;
+
+/// The right to build on a server. Dropping it lets the next job in.
+pub struct Turn {
+    queues: Queues,
+    server: String,
+    job: String,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut queues = self.queues.lock().unwrap();
+        if let Some(queue) = queues.get_mut(&self.server) {
+            queue.retain(|j| *j != self.job);
+        }
+    }
+}
+
+pub async fn builds_at_once(app: &App, server: &str) -> AppResult<i32> {
+    let limit: Option<i32> = if server == "local" {
+        sqlx::query_scalar(r#"select "buildsConcurrency" from "webServerSettings" limit 1"#)
+            .fetch_optional(&app.pool)
+            .await?
+    } else {
+        sqlx::query_scalar(r#"select "buildsConcurrency" from server where "serverId" = $1"#)
+            .bind(server)
+            .fetch_optional(&app.pool)
+            .await?
+    };
+    Ok(limit.unwrap_or(1).max(1))
+}
+
+/// Waits until the server has room for another build.
+pub async fn turn(app: &App, server: &str, job: &Job) -> AppResult<Turn> {
+    let turn = Turn {
+        queues: app.builds.clone(),
+        server: server.into(),
+        job: job.id.clone(),
+    };
+    let place = || {
+        let queues = app.builds.lock().unwrap();
+        let queue = queues.get(server);
+        queue.and_then(|q| q.iter().position(|j| *j == job.id))
+    };
+    app.builds
+        .lock()
+        .unwrap()
+        .entry(server.into())
+        .or_default()
+        .push(job.id.clone());
+    let mut told = false;
+    while place().unwrap_or(0) >= builds_at_once(app, server).await? as usize {
+        if !told {
+            job.line("Waiting for another build on this server to finish.");
+            told = true;
+        }
+        job.pause(Duration::from_secs(1)).await?;
+    }
+    Ok(turn)
 }
 
 /// Starts background work and returns the page that follows its log.
@@ -78,6 +161,7 @@ where
             output: String::new(),
             status: "running",
         }),
+        stop: Notify::new(),
     });
     app.jobs.lock().unwrap().insert(id.clone(), job.clone());
 
@@ -259,10 +343,28 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         &job.title,
         html! {
             p { a href="/jobs" { "All activity" } }
+            @if job.status == "running" {
+                (ui::action(&format!("/jobs/{id}/stop"), "Stop", Some("Stop this now? What it was changing may stay half done."), &[]))
+            }
             (live_log(&id, &job))
             @if job.status != "running" { (explain) }
         },
     ))
+}
+
+pub async fn stop(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    load(&app, &actor, &id).await?;
+    let live = app.jobs.lock().unwrap().get(&id).cloned();
+    let Some(job) = live.filter(|j| j.organization_id == actor.org_id) else {
+        return bad("This has already finished.");
+    };
+    job.line(&format!("\nStopped by {}.", actor.email));
+    job.stop.notify_one();
+    Ok(Redirect::to(&format!("/jobs/{id}")))
 }
 
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {

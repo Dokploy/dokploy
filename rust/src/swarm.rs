@@ -539,7 +539,7 @@ pub async fn deploy(
             message(&reply)
         )));
     }
-    let result = wait(target, &spec, &name, version).await;
+    let result = wait(target, &spec, &name, version, job).await;
     if result.is_err() {
         job.line("\nRecent log lines:");
         let script = format!(
@@ -551,7 +551,7 @@ pub async fn deploy(
     result
 }
 
-async fn wait(target: &Target, spec: &Value, name: &str, version: i64) -> AppResult<()> {
+async fn wait(target: &Target, spec: &Value, name: &str, version: i64, job: &Job) -> AppResult<()> {
     let wanted = spec["Mode"]["Replicated"]["Replicas"].as_u64().unwrap_or(1) as usize;
     if wanted == 0 {
         return Ok(());
@@ -561,7 +561,7 @@ async fn wait(target: &Target, spec: &Value, name: &str, version: i64) -> AppRes
     let mut stable = 0;
     let mut problem = String::from("it did not become ready");
     while started.elapsed() < Duration::from_secs(300) {
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        job.pause(Duration::from_secs(2)).await?;
         let (_, service) = api(target, "GET", &format!("/services/{name}"), None, None).await?;
         let filter = format!("%7B%22service%22%3A%5B%22{name}%22%5D%7D");
         let (_, tasks) = api(

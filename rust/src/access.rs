@@ -237,7 +237,8 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "account" => true,
         "organizations" => reads && rest.is_empty(),
         _ if l.unknown_role => false,
-        "jobs" | "overview" => reads,
+        "jobs" => reads || rest == "{id}/stop",
+        "overview" => reads,
         "projects" => match rest {
             "" => reads || l.create_projects,
             "{id}" | "{id}/env" | "{id}/tags" | "{id}/rename" | "{id}/environments/rename" => {
@@ -252,7 +253,9 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         },
         "applications" | "compose" | "databases" => match rest {
             "" => reads || l.create_services,
-            "{id}/delete" | "{kind}/{id}/delete" => service && l.delete_services,
+            "{id}/delete" | "{kind}/{id}/delete" | "{kind}/{id}/rebuild" => {
+                service && l.delete_services
+            }
             "{id}/images" => false,
             "{id}/copy" | "{kind}/{id}/copy" | "{id}/move" | "{kind}/{id}/move" => {
                 service && l.create_services
@@ -361,6 +364,8 @@ mod tests {
             "/vaults/{id}",
             "/vaults/{id}/names",
             "/databases/{kind}/{id}/delete",
+            "/databases/{kind}/{id}/rebuild",
+            "/servers/{id}/builds",
             "/projects",
             "/projects/{id}/delete",
             "/projects/{id}/environments",
