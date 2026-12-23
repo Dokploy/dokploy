@@ -8,9 +8,10 @@ use sqlx::{AssertSqlSafe, Row};
 use crate::access::{Actor, Created};
 use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
+use crate::overview::STATUSES;
 use crate::runs::SERVICES;
 use crate::util::{now_iso, random};
-use crate::{App, copies, crypto, envs, swarm, tags, ui};
+use crate::{App, bulk, copies, crypto, envs, swarm, tags, ui};
 
 #[derive(Deserialize)]
 pub struct Filter {
@@ -164,7 +165,9 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     .fetch_all(&app.pool)
     .await?;
     let services = sqlx::query(AssertSqlSafe(format!(
-        r#"with svc as ({SERVICES}) select svc.kind, svc.id, svc.name, svc."environmentId" from svc
+        r#"with svc as ({SERVICES}), statuses as ({STATUSES})
+           select svc.kind, svc.id, svc.name, svc."environmentId", coalesce(t.status, '') from svc
+           left join statuses t on t.id = svc.id
            join environment e on e."environmentId" = svc."environmentId"
            where e."projectId" = $1 and ($2::text[] is null or svc.id = any($2)) order by svc.name"#
     )))
@@ -172,6 +175,16 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     .bind(actor.services())
     .fetch_all(&app.pool)
     .await?;
+    let of_environment = |id: &str| -> Vec<bulk::Row> {
+        let own = services.iter().filter(|s| s.get::<&str, _>(3) == id);
+        own.map(|s| bulk::Row {
+            kind: s.get(0),
+            id: s.get(1),
+            name: s.get(2),
+            status: s.get(4),
+        })
+        .collect()
+    };
     let tags = tags::all(&app, &actor.org_id).await?;
     let own_tags = tags::of_project(&app, &id).await?;
     let mut scopes = vec![(
@@ -194,14 +207,8 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
             @for e in &environments {
                 @let (eid, name): (String, String) = (e.get(0), e.get(1));
                 h2 { (name) }
-                @if services.iter().any(|s| s.get::<String, _>(3) == eid) {
-                    ul {
-                        @for s in services.iter().filter(|s| s.get::<String, _>(3) == eid) {
-                            @let kind: String = s.get(0);
-                            li { a href=(service_url(&kind, s.get(1))) { (s.get::<String, _>(2)) } " " span.muted { (kind) } }
-                        }
-                    }
-                } @else {
+                @let rows = of_environment(&eid);
+                @if !rows.is_empty() { (bulk::list(&actor, &id, &rows)) } @else {
                     p.muted { "Nothing here yet." }
                     @if !e.get::<bool, _>(3) && actor.may("delete_environments") {
                         (ui::action(&format!("/projects/{id}/environments/delete"), "Delete environment", Some(&format!("Delete the environment {name}?")), &[("id", &eid)]))

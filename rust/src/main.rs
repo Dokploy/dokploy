@@ -13,6 +13,7 @@ mod archive;
 mod auth;
 mod backups;
 mod build;
+mod bulk;
 mod certs;
 mod checks;
 mod compose;
@@ -452,6 +453,7 @@ fn router(app: App) -> Router {
         .route("/tags/{id}", post(tags::update))
         .route("/tags/{id}/delete", post(tags::delete))
         .route("/projects/{id}/tags", post(tags::choose))
+        .route("/projects/{id}/services", post(bulk::apply))
         .route("/compose/{id}/rename", post(copies::rename_compose))
         .route("/compose/{id}/copy", post(copies::copy_compose))
         .route(

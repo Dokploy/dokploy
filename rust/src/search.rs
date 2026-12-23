@@ -7,6 +7,7 @@ use sqlx::{AssertSqlSafe, Row};
 
 use crate::access::Actor;
 use crate::error::AppResult;
+use crate::projects::service_url;
 use crate::runs::SERVICES;
 use crate::{App, ui};
 
@@ -75,13 +76,8 @@ pub async fn show(
                 (ui::table(&["Name", "Kind", "Project", "Environment"], html! {
                     @for r in &services {
                         @let (kind, id): (&str, &str) = (r.get(0), r.get(1));
-                        @let link = match kind {
-                            "application" => format!("/applications/{id}"),
-                            "compose" => format!("/compose/{id}"),
-                            kind => format!("/databases/{kind}/{id}"),
-                        };
                         tr {
-                            td { a href=(link) { (r.get::<&str, _>(2)) } div.muted { (r.get::<&str, _>(3)) } }
+                            td { a href=(service_url(kind, id.into())) { (r.get::<&str, _>(2)) } div.muted { (r.get::<&str, _>(3)) } }
                             td { (kind) }
                             td { (r.get::<&str, _>(4)) }
                             td { (r.get::<&str, _>(5)) }

@@ -21,7 +21,7 @@ pub struct Filter {
 }
 
 /// All statuses, because the list of services does not hold them.
-const STATUSES: &str = r#"
+pub const STATUSES: &str = r#"
     select "applicationId" as id, "applicationStatus"::text as status from application
     union all select "composeId", "composeStatus"::text from compose
     union all select "postgresId", "applicationStatus"::text from postgres

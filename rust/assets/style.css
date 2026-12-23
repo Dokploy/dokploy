@@ -399,3 +399,6 @@ form.filter {
 .top [role="search"] {
 	margin-left: auto;
 }
+form.services {
+	max-width: none;
+}

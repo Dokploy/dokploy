@@ -76,6 +76,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Health of a server (memory, disk, open files, addresses left in Docker networks, errors of Docker) | Done |
 | NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
 | Logs of services and containers: search, time span, only errors and warnings, live, download | Done |
+| Deploying, starting, restarting, stopping or deleting several services of a project at once | Done |
 | Search across projects, services and domains | Done |
 | Restarting services; checking whether a domain leads to the server; free test addresses from sslip.io | Done |
 | Downloading a backup file by a link that ends after 15 minutes | Done; tried with a local S3 server |
@@ -132,6 +133,9 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as
 not started cannot be deployed.
+
+Not there yet: updating Dokploy from its own UI (this version has no releases), uploads through the
+public API, and icons and logos of services and organizations.
 
 The terminal in the browser is [xterm.js](https://github.com/xtermjs/xterm.js) (MIT license), kept in
 `assets/xterm`. It is the only third-party script.

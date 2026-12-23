@@ -249,9 +249,12 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "overview" | "search" => reads,
         "projects" => match rest {
             "" => reads || l.create_projects,
-            "{id}" | "{id}/env" | "{id}/tags" | "{id}/rename" | "{id}/environments/rename" => {
-                project
-            }
+            "{id}"
+            | "{id}/env"
+            | "{id}/services"
+            | "{id}/tags"
+            | "{id}/rename"
+            | "{id}/environments/rename" => project,
             "{id}/copy" => project && l.create_projects,
             "{id}/environments/copy" => project && l.create_environments,
             "{id}/delete" => project && l.delete_projects,
