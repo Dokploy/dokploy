@@ -14,6 +14,7 @@ import {
 	TRAEFIK_SSL_PORT,
 	TRAEFIK_VERSION,
 } from "@dokploy/server/setup/traefik-setup";
+import { execAsync } from "@dokploy/server/utils/process/execAsync";
 import slug from "slugify";
 import { Client } from "ssh2";
 import { recreateDirectory } from "../utils/filesystem/directory";
@@ -813,6 +814,59 @@ EOF
 		echo "Traefik start at boot skipped, systemd not found"
 	fi
 `;
+
+const TRAEFIK_BOOT_START_HELPER_IMAGE = "alpine";
+
+// Read-only check: is dokploy-traefik.timer installed and enabled on the host?
+// A unit file without the timers.target.wants link (an install that stopped
+// half way) counts as missing, so the next startup tries again. The bind mount
+// fails when the host has no /etc/systemd/system, so non-systemd hosts are
+// skipped.
+export const getTraefikBootStartCheckCommand = () =>
+	`docker run --rm --mount type=bind,source=/etc/systemd/system,target=/host-systemd,readonly ${TRAEFIK_BOOT_START_HELPER_IMAGE} sh -c 'test -f /host-systemd/dokploy-traefik.timer && test -L /host-systemd/timers.target.wants/dokploy-traefik.timer && echo present || echo missing'`;
+
+// Fails the install when systemd is there but the timer did not end up
+// enabled and active, so the error is logged instead of the success message.
+const verifyTraefikBootStart = () => `
+	if [ -d /run/systemd/system ]; then
+		if ! systemctl is-enabled --quiet dokploy-traefik.timer || ! systemctl is-active --quiet dokploy-traefik.timer; then
+			echo "dokploy-traefik.timer is not enabled and active" >&2
+			exit 1
+		fi
+	fi
+`;
+
+// Runs enableTraefikBootStart() on the host, in the host's namespaces, from a
+// short-lived container. The script goes in as base64 so no quoting can break it.
+export const getTraefikBootStartInstallCommand = () => {
+	const script = `SUDO_CMD=""\n${enableTraefikBootStart()}\n${verifyTraefikBootStart()}`;
+	const encoded = Buffer.from(script).toString("base64");
+	return `docker run --rm --privileged --pid=host ${TRAEFIK_BOOT_START_HELPER_IMAGE} nsenter -t 1 -m -u -i -n -- sh -c "echo ${encoded} | base64 -d | sh"`;
+};
+
+/**
+ * Main server only. The installer writes dokploy-traefik.service and
+ * dokploy-traefik.timer on install and on `install.sh update`, but a server
+ * that is only ever updated from the UI never runs the installer again, so it
+ * never gets them, and Traefik is not started again after a failed start at
+ * boot or after a crash. Install them on startup when the timer is missing.
+ * Dokploy already has full access to the host through the Docker socket.
+ */
+export const ensureTraefikBootStart = async () => {
+	try {
+		const { stdout } = await execAsync(getTraefikBootStartCheckCommand());
+		if (stdout.trim() !== "missing") {
+			return;
+		}
+		const result = await execAsync(getTraefikBootStartInstallCommand());
+		console.log(result.stdout.trim());
+	} catch (error) {
+		console.error(
+			"Could not enable Traefik start at boot:",
+			error instanceof Error ? error.message : error,
+		);
+	}
+};
 
 const installNixpacks = () => `
 	if command_exists nixpacks; then

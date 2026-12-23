@@ -8,6 +8,7 @@ import {
 	createDefaultMiddlewares,
 	createDefaultServerTraefikConfig,
 	createDefaultTraefikConfig,
+	ensureTraefikBootStart,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
 	initAgentMetricsJob,
@@ -338,6 +339,7 @@ const main = async () => {
 	if (isProd && !IS_CLOUD) {
 		createDefaultMiddlewares();
 		await initializeNetwork();
+		void ensureTraefikBootStart();
 		reloadTraefikDynamicConfig();
 		await initCronJobs();
 		await initSchedules();
