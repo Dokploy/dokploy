@@ -42,9 +42,9 @@ It also runs on [your own computer](docs/guide.md#on-your-own-computer) with Lin
 </picture>
 
 > [!NOTE]
-> OpenDeploy is new. There is no release yet, so the installer builds it from source, which takes several minutes.
-> It has been tested on Ubuntu 24.04 machines in containers, not on rented servers. Try it on an empty server before
-> you trust it with something important. [What has been tested, part by part](docs/status.md)
+> OpenDeploy is new. As long as there is no release for your machine, the installer builds it from source, which
+> takes several minutes. It has been tested on Ubuntu 24.04 machines in containers, not on rented servers. Try it on
+> an empty server before you trust it with something important. [What has been tested, part by part](docs/status.md)
 
 ## Why OpenDeploy
 
@@ -113,7 +113,7 @@ Both are good and have years of use behind them. This is where OpenDeploy differ
 | Firewall of the server | Rules in the web interface | Shows whether ufw is on | [Set up by hand](https://coolify.io/docs/core/infrastructure/servers/firewall) |
 | Package updates of the server | In the web interface | By hand | [In the web interface](https://coolify.io/docs/core/infrastructure/servers/server-patching) |
 | File manager | Servers and containers | No | [Containers](https://coolify.io/docs/core/container-file-browser) |
-| Experience | New, no release yet | Widely used | Widely used |
+| Experience | New | Widely used | Widely used |
 
 Checked on 23 December 2026 against the documentation of both. What is said about firewall, package updates and
 files in Dokploy comes from the code of version 0.30.11; the code of 0.31 was not checked. If something here is wrong

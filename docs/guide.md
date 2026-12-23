@@ -45,9 +45,9 @@ Or leave it closed, run `ssh -L 3000:127.0.0.1:3000 root@YOUR-SERVER` on your co
 A server with 1 GB of memory and 20 GB of disk is enough. Docker, the database, the web server, OpenDeploy
 and one application with its own PostgreSQL and Redis took 640 MB together in a test.
 
-The installer downloads the newest release. Until there is one, it builds OpenDeploy from source. That needs
-4 GB of memory and swap together, and with less the installer adds swap for that time. It took 12 minutes on a
-server with one processor core and 1 GB of memory.
+The installer downloads the newest release, for x86_64 or aarch64, and checks it. Without a release, or with
+`OPENDEPLOY_REF`, it builds OpenDeploy from source. That needs 4 GB of memory and swap together, and with less the installer adds swap
+for that time. It took 12 minutes on a server with one processor core and 1 GB of memory.
 
 Do the same again to update. The program and the database from before are kept, see
 [Releases and updates](#releases-and-updates). The settings with the encryption key are in `/etc/opendeploy.env`.
@@ -143,9 +143,10 @@ server tab of the server.
 
 ## Releases and updates
 
-Pushing a tag such as `v0.2.0` builds that version for x86_64 and aarch64 and publishes it with
-`.github/workflows/release.yml`. The Updates page then offers it. An update checks the download,
-keeps the program and the database from before in `/var/lib/opendeploy/before-update`, and starts OpenDeploy
+To publish a release, raise `version` in `Cargo.toml` and `Cargo.lock` on `main`. Then open Actions on GitHub, choose
+Release and press "Run workflow". It tests and builds that version for x86_64 and aarch64, and publishes it with its
+tag. Pushing a tag such as `v0.2.0` does the same. The Updates page then offers the release. An update checks the
+download, keeps the program and the database from before in `/var/lib/opendeploy/before-update`, and starts OpenDeploy
 again. The installer keeps them too. To go back:
 
 ```sh

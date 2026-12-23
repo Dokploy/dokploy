@@ -3,12 +3,14 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     strategy:
       matrix:
         include:
@@ -18,20 +20,22 @@ jobs:
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test and build
         env:
           OPENDEPLOY_REPOSITORY: ${{ github.repository }}
         run: |
-          export OPENDEPLOY_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then OPENDEPLOY_VERSION=${GITHUB_REF_NAME#v}
+          else OPENDEPLOY_VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1); fi
+          export OPENDEPLOY_VERSION
           rustup toolchain install stable --profile minimal --no-self-update
           cargo +stable test --release --locked
           cargo +stable build --release --locked
           test "$(target/release/opendeploy version)" = "$OPENDEPLOY_VERSION"
           cp target/release/opendeploy "opendeploy-${{ matrix.arch }}-linux"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.arch }}
           path: opendeploy-*-linux
@@ -42,7 +46,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           merge-multiple: true
       - name: Publish
@@ -51,4 +55,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum opendeploy-*-linux > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "OpenDeploy ${GITHUB_REF_NAME#v}" --generate-notes opendeploy-*-linux SHA256SUMS
+          chmod +x opendeploy-x86_64-linux
+          version=$(./opendeploy-x86_64-linux version)
+          gh release create "v$version" --target "$GITHUB_SHA" --title "OpenDeploy $version" \
+            --notes "Install or update: https://github.com/$GH_REPO#install" --generate-notes \
+            opendeploy-*-linux SHA256SUMS
