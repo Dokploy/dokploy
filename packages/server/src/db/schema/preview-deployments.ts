@@ -36,7 +36,6 @@ export const previewDeployments = pgTable("preview_deployments", {
 	createdAt: text("createdAt")
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
-	expiresAt: text("expiresAt"),
 });
 
 export const previewDeploymentsRelations = relations(

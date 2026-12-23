@@ -104,16 +104,6 @@ export const webServerSettings = pgTable("webServerSettings", {
 		onDelete: "set null",
 	}),
 	pendingOwnerExpiresAt: timestamp("pendingOwnerExpiresAt"),
-	// Cache Cleanup Configuration
-	cleanupCacheApplications: boolean("cleanupCacheApplications")
-		.notNull()
-		.default(false),
-	cleanupCacheOnPreviews: boolean("cleanupCacheOnPreviews")
-		.notNull()
-		.default(false),
-	cleanupCacheOnCompose: boolean("cleanupCacheOnCompose")
-		.notNull()
-		.default(false),
 	createdAt: timestamp("created_at").defaultNow(),
 	updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -139,9 +129,6 @@ export const apiUpdateWebServerSettings = createSchema
 		enableDockerCleanup: z.boolean().optional(),
 		logCleanupCron: z.string().optional().nullable(),
 		agentConfig: agentConfigSchema.optional(),
-		cleanupCacheApplications: z.boolean().optional(),
-		cleanupCacheOnPreviews: z.boolean().optional(),
-		cleanupCacheOnCompose: z.boolean().optional(),
 		remoteServersOnly: z.boolean().optional(),
 		enforceSSO: z.boolean().optional(),
 		buildsConcurrency: z.number().int().min(1).max(100).optional(),

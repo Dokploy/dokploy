@@ -49,7 +49,6 @@ const AddTemplateSchema = z.object({
 		.regex(APP_NAME_REGEX, {
 			message: APP_NAME_MESSAGE,
 		}),
-	description: z.string().optional(),
 	serverId: z.string().optional(),
 });
 
@@ -96,7 +95,6 @@ export const AddApplication = ({
 		defaultValues: {
 			name: "",
 			appName: `${slug}-`,
-			description: "",
 		},
 		resolver: zodResolver(AddTemplateSchema),
 	});
@@ -105,7 +103,6 @@ export const AddApplication = ({
 		await mutateAsync({
 			name: data.name,
 			appName: data.appName,
-			description: data.description,
 			serverId: data.serverId === "dokploy" ? undefined : data.serverId,
 			environmentId,
 		})
@@ -238,23 +235,6 @@ export const AddApplication = ({
 								)}
 							/>
 						)}
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="Optional"
-											{...field}
-											value={field.value ?? ""}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
 						{isError && (
 							<p className="app-error">
 								{error?.message}

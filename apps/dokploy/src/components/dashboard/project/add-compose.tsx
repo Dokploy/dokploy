@@ -50,7 +50,6 @@ const AddComposeSchema = z.object({
 		.regex(APP_NAME_REGEX, {
 			message: APP_NAME_MESSAGE,
 		}),
-	description: z.string().optional(),
 	serverId: z.string().optional(),
 });
 
@@ -95,7 +94,6 @@ export const AddCompose = ({
 	const form = useForm<AddCompose>({
 		defaultValues: {
 			name: "",
-			description: "",
 			composeType: "docker-compose",
 			appName: `${slug}-`,
 		},
@@ -109,7 +107,6 @@ export const AddCompose = ({
 	const onSubmit = async (data: AddCompose) => {
 		await mutateAsync({
 			name: data.name,
-			description: data.description,
 			environmentId,
 			composeType: data.composeType,
 			appName: data.appName,
@@ -275,23 +272,6 @@ export const AddCompose = ({
 								)}
 							/>
 						)}
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="Optional"
-											{...field}
-											value={field.value ?? ""}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
 						{isError && (
 							<p className="app-error">
 								{error?.message}

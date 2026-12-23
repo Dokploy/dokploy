@@ -38,11 +38,6 @@ const loginSchema = z.object({
 
 type Login = z.infer<typeof loginSchema>;
 
-type AuthResponse = {
-	is2FAEnabled: boolean;
-	authId: string;
-};
-
 export const Route = createFileRoute("/send-reset-password")({
 	beforeLoad: async ({ context }) => {
 		if (!(await context.trpc.settings.isCloud.fetch())) {
@@ -56,11 +51,6 @@ export const Route = createFileRoute("/send-reset-password")({
 });
 
 function SendResetPassword() {
-	const [temp, _setTemp] = useState<AuthResponse>({
-		is2FAEnabled: false,
-		authId: "",
-	});
-
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(false);
 	const form = useForm<Login>({
@@ -101,38 +91,36 @@ function SendResetPassword() {
 			}
 		>
 			{error && <AuthError>{error}</AuthError>}
-			{!temp.is2FAEnabled ? (
-				<Form {...form}>
-					<form
-						method="post"
-						onSubmit={form.handleSubmit(onSubmit)}
-						className="flex flex-col gap-4"
-					>
-						<FormField
-							control={form.control}
-							name="email"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Email</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="you@example.com"
-											autoComplete="email"
-											maxLength={255}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<Button type="submit" isLoading={isLoading} className="w-full">
-							<Send />
-							Send reset link
-						</Button>
-					</form>
-				</Form>
-			) : null}
+			<Form {...form}>
+				<form
+					method="post"
+					onSubmit={form.handleSubmit(onSubmit)}
+					className="flex flex-col gap-4"
+				>
+					<FormField
+						control={form.control}
+						name="email"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Email</FormLabel>
+								<FormControl>
+									<Input
+										placeholder="you@example.com"
+										autoComplete="email"
+										maxLength={255}
+										{...field}
+									/>
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<Button type="submit" isLoading={isLoading} className="w-full">
+						<Send />
+						Send reset link
+					</Button>
+				</form>
+			</Form>
 		</OnboardingLayout>
 	);
 }

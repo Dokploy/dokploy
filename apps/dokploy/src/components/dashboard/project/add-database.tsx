@@ -48,7 +48,6 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
-import { Textarea } from "~/components/ui/textarea";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -92,7 +91,6 @@ const baseDatabaseSchema = z.object({
 				"Password contains invalid characters. Please avoid: $ ! ' \" \\ / and space characters for database compatibility",
 		}),
 	dockerImage: z.string(),
-	description: z.string().nullable(),
 	serverId: z.string().nullable(),
 });
 
@@ -257,7 +255,6 @@ export const AddDatabase = ({
 			name: "",
 			appName: `${slug}-`,
 			databasePassword: "",
-			description: "",
 			databaseName: "",
 			databaseUser: "",
 			serverId: null,
@@ -286,7 +283,6 @@ export const AddDatabase = ({
 			dockerImage: defaultDockerImage,
 			serverId: data.serverId === "dokploy" ? undefined : data.serverId,
 			environmentId,
-			description: data.description,
 		};
 
 		if (data.type === "libsql") {
@@ -356,7 +352,6 @@ export const AddDatabase = ({
 						name: "",
 						appName: `${slug}-`,
 						databasePassword: "",
-						description: "",
 						databaseName: "",
 						databaseUser: "",
 					});
@@ -561,7 +556,7 @@ export const AddDatabase = ({
 								<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
 								Advanced
 								<span className="ml-auto text-xs font-normal text-muted-foreground">
-									Credentials, image, description
+									Credentials, image
 								</span>
 							</CollapsibleTrigger>
 							<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
@@ -653,24 +648,6 @@ export const AddDatabase = ({
 													placeholder={dockerImageDefaultPlaceholder[type]}
 													className="font-mono"
 													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="description"
-									render={({ field }) => (
-										<FormItem className="sm:col-span-2">
-											<FormLabel>Description</FormLabel>
-											<FormControl>
-												<Textarea
-													className="min-h-16"
-													placeholder="Optional"
-													{...field}
-													value={field.value || ""}
 												/>
 											</FormControl>
 											<FormMessage />
