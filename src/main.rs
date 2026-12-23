@@ -419,6 +419,7 @@ fn router(app: App) -> Router {
         .route("/xterm-6.0.0/{file}", get(terminal::asset))
         .route("/terminal.js", get(terminal::script))
         .route("/servers/{id}/terminal", get(terminal::show))
+        .route("/servers/{id}/terminal/unlock", post(terminal::unlock))
         .route("/servers/{id}/terminal/connect", get(terminal::connect))
         .route(
             "/servers/{id}/files",

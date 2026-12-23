@@ -24,7 +24,7 @@ use crate::{App, crypto, jobs, orgs, servers, two_factor, ui};
 type Session = russh::client::Handle<HostKeyCheck>;
 const LIMIT: Duration = Duration::from_secs(25);
 
-fn transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
+pub(crate) fn transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
     let trusted = peer.ip().is_loopback()
         || std::env::var("OPENDEPLOY_TRUSTED_PROXY")
             .ok().and_then(|v| v.parse().ok()) == Some(peer.ip());
@@ -439,7 +439,7 @@ mod tests {
         };
         let _router = crate::router(app.clone());
         let mut db = pool.acquire().await?;
-        let user = auth::insert_user(&mut db, "Fixture", "test@example.org", "disabled").await.unwrap();
+        let user = auth::insert_user(&mut db, "Fixture", "test@example.org", "disabled".into()).await.unwrap();
         orgs::insert(&mut db, "fixture", "Fixture", &user, true).await.unwrap();
         let secret = random(32);
         sqlx::query("insert into two_factor (id,secret,backup_codes,user_id,verified) values ('fixture',$1,$2,$3,true)")
@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(provision(&app, &actor, input, remote, session).await.unwrap(), "/servers/fixture");
         let stored: String = sqlx::query_scalar(r#"select "privateKey" from "ssh-key""#)
             .fetch_one(&pool).await?;
-        assert!(stored.starts_with("enc:v1:"));
+        assert!(stored.starts_with("ssh:v1:"));
         let count: i64 = sqlx::query_scalar("select count(*) from opendeploy.shared_ssh_keys")
             .fetch_one(&pool).await?;
         assert_eq!(count, 0);

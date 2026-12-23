@@ -59,7 +59,7 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
         host,
         port: port as u16,
         user,
-        private_key: crate::crypto::decrypt(row.get::<Option<&str>, _>(4).unwrap_or_default())?,
+        private_key: crate::crypto::decrypt_ssh(row.get::<Option<&str>, _>(4).unwrap_or_default())?,
         pinned_key: row.get(5),
         pool: app.pool.clone(),
     }));

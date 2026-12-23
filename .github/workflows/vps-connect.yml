@@ -19,6 +19,11 @@ jobs:
             ~/.cargo/registry
             target
           key: rust-vps-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-v1
+      - name: Show formatting changes
+        run: |
+          rustup component add rustfmt --toolchain stable
+          cargo +stable fmt
+          git diff -- src
       - run: cargo +stable test --locked
       - name: Exercise the SSH lifecycle against a disposable localhost container
         run: bash tests/quick-connect.sh

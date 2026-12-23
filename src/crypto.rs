@@ -101,7 +101,16 @@ pub fn encrypt_ssh(private: &str) -> Result<String> {
     if private.is_empty() || private.starts_with(PREFIX) {
         bail!("expected an unencrypted OpenSSH key");
     }
-    Ok(encrypt(private))
+    // Variable backup exports may include the variable decryption keys.
+    // Use the same separate secret store as two-factor credentials instead.
+    Ok(format!("ssh:v1:{}", seal(private)))
+}
+
+pub fn decrypt_ssh(stored: &str) -> Result<String> {
+    match stored.strip_prefix("ssh:v1:") {
+        Some(ciphertext) => unseal(ciphertext),
+        None => decrypt(stored),
+    }
 }
 
 pub fn encrypt(value: &str) -> String {

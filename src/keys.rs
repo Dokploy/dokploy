@@ -19,12 +19,12 @@ pub async fn protect_existing(pool: &sqlx::PgPool) -> anyhow::Result<()> {
     let mut tx = pool.begin().await?;
     let rows = sqlx::query(
         r#"select "sshKeyId", "privateKey" from "ssh-key"
-           where "privateKey" <> '' and "privateKey" not like 'enc:v1:%' for update"#,
+           where "privateKey" <> '' and "privateKey" not like 'ssh:v1:%' for update"#,
     )
     .fetch_all(&mut *tx)
     .await?;
     for row in rows {
-        let private: String = row.get(1);
+        let private = crate::crypto::decrypt_ssh(row.get(1))?;
         sqlx::query(r#"update "ssh-key" set "privateKey" = $1 where "sshKeyId" = $2"#)
             .bind(crate::crypto::encrypt_ssh(&private)?)
             .bind(row.get::<String, _>(0))

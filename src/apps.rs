@@ -494,7 +494,7 @@ pub async fn git_key(pool: &PgPool, actor: &Actor, id: &str) -> AppResult<String
     .ok_or(AppError::BadRequest(
         "Choose one of this organization's SSH keys.".into(),
     ))?;
-    Ok(crypto::decrypt(&stored)?)
+    Ok(crypto::decrypt_ssh(&stored)?)
 }
 
 #[derive(Deserialize)]

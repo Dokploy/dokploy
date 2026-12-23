@@ -31,8 +31,7 @@ use crate::{App, crypto, migrate, servers, ui};
 const BASE: &str = "/etc/dokploy";
 const PAGE: &str = "/opendeploy-backup";
 /// Encrypted columns, to find out whether the keys fit.
-const ENCRYPTED: [(&str, &str); 5] = [
-    ("ssh-key", "privateKey"),
+const ENCRYPTED: [(&str, &str); 4] = [
     ("project", "env"),
     ("environment", "env"),
     ("application", "env"),
@@ -605,6 +604,12 @@ pg pg_restore --no-password --no-owner --no-acl --exit-on-error -d {} <{BASE}/{s
                 .await?
                 .ok()?;
             let mut connection = pool.acquire().await?;
+            let ssh_keys: Vec<String> = sqlx::query_scalar(
+                r#"select "privateKey" from "ssh-key" where "privateKey" like 'ssh:v1:%'"#
+            ).fetch_all(&mut *connection).await?;
+            if ssh_keys.iter().any(|k| crypto::decrypt_ssh(k).is_err()) {
+                return bad("The SSH keys require the original BETTER_AUTH_SECRET. No data was replaced.");
+            }
             if !force && !readable(&mut connection, &keys).await? {
                 return bad("The saved variables in this backup were encrypted with another key. Start OpenDeploy with the BETTER_AUTH_SECRET or ENCRYPTION_KEY of the old server, or choose to restore without them.");
             }
