@@ -20,9 +20,9 @@ use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
 use crate::util::quote;
 use crate::{
-    App, ai, api_more, api_people, api_servers, api_update, apps, backups, build, compose, crypto,
-    databases, dns, domains, files, git, jobs, notify, patches, projects, schedules, servers,
-    telemetry, ui, vaults, volumes, web_files, webhook,
+    App, ai, api_more, api_people, api_servers, api_services, api_update, apps, backups, build,
+    compose, crypto, databases, dns, domains, files, git, jobs, notify, patches, projects,
+    schedules, servers, telemetry, ui, vaults, volumes, web_files, webhook,
 };
 
 pub struct Operation {
@@ -403,6 +403,7 @@ fn operations() -> impl Iterator<Item = &'static Operation> {
         web_files::api::OPERATIONS,
         api_people::OPERATIONS,
         api_servers::OPERATIONS,
+        api_services::OPERATIONS,
     ]
     .into_iter()
     .flatten()
@@ -539,17 +540,25 @@ fn find(name: &str) -> Option<(&'static Operation, &'static str)> {
     } else {
         name
     };
-    if matches!(name, "notification.create" | "notification.update") {
+    if matches!(
+        name,
+        "notification.create" | "notification.update" | "notification.test"
+    ) {
         return None;
     }
     if area == "notification"
         && let Some((action, channel)) = action
             .split_once(char::is_uppercase)
             .map(|(action, rest)| (action, &name[name.len() - rest.len() - 1..]))
+            .filter(|(action, _)| matches!(*action, "create" | "update" | "test"))
     {
+        let channel = match action {
+            "test" => channel.strip_suffix("Connection")?,
+            _ => channel,
+        };
         let channel = notify::channel_name(&channel.to_lowercase())?;
         let o = operations().find(|o| o.name.strip_prefix("notification.") == Some(action))?;
-        return matches!(action, "create" | "update").then_some((o, channel));
+        return Some((o, channel));
     }
     if area != "DB"
         && let Some(o) = operations().find(|o| o.name == name)

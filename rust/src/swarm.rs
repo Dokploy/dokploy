@@ -405,6 +405,17 @@ if [ \"$mode\" = copies ]; then docker service scale --detach {scale}; else {oth
     )
 }
 
+/// Starts the containers again without any other change.
+pub fn restart_script(name: &str) -> String {
+    let service = quote(name);
+    format!(
+        "set -e
+copies=$(docker service inspect --format '{{{{if .Spec.Mode.Replicated}}}}{{{{.Spec.Mode.Replicated.Replicas}}}}{{{{end}}}}' {service})
+[ \"$copies\" != 0 ] || {{ echo 'The service is stopped. Start it instead.' >&2; exit 1; }}
+timeout 300 docker service update --force --quiet {service}"
+    )
+}
+
 pub struct RegistryAuth {
     pub server: String,
     pub username: String,

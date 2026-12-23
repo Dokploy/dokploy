@@ -18,8 +18,9 @@ use sha2::Sha256;
 use crate::access::{Actor, Created};
 use crate::compose::{check_place, insert_file, is_file_name, place};
 use crate::error::{AppError, AppResult, bad};
+use crate::orgs::clean_name;
 use crate::util::{app_name, is_docker_name, now_iso, random};
-use crate::{App, crypto, databases, servers, traefik, ui};
+use crate::{App, compose, crypto, databases, servers, traefik, ui};
 
 const DEFAULT_SOURCE: &str = "https://templates.dokploy.com";
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -52,17 +53,17 @@ async fn fetch(path: &str) -> AppResult<String> {
     })
 }
 
-#[derive(Deserialize)]
-struct Entry {
+#[derive(Deserialize, serde::Serialize)]
+pub struct Entry {
     id: String,
     name: String,
     #[serde(default)]
     description: String,
     #[serde(default)]
-    tags: Vec<String>,
+    pub tags: Vec<String>,
 }
 
-async fn entries() -> AppResult<Vec<Entry>> {
+pub async fn entries() -> AppResult<Vec<Entry>> {
     let text = fetch("meta.json").await?;
     Ok(serde_json::from_str(&text).context("the template list is not valid")?)
 }
@@ -126,6 +127,7 @@ pub async fn list(
                 label { "Search" input name="q" value=(search.q) type="search"; }
                 button { "Search" }
             }
+            p { a href="/templates/import" { "Import a template" } " that you exported or got as text." }
             p.muted { (found.len()) " templates. They are written by the community, so check what one runs before you deploy it." }
             (ui::table(&["Name", "Description"], html! {
                 @for e in &found {
@@ -279,6 +281,7 @@ fn plain(value: &toml::Value) -> String {
     }
 }
 
+#[derive(serde::Serialize)]
 pub struct Filled {
     pub env: String,
     pub files: Vec<(String, String)>,
@@ -405,6 +408,129 @@ pub async fn create(
     add_service(&app, &actor, new, &filled).await
 }
 
+/// A template that travels as text: base64 of JSON with the Compose file and the settings.
+#[derive(Deserialize)]
+pub struct Exported {
+    pub compose: String,
+    config: String,
+}
+
+pub fn decode(text: &str) -> AppResult<Exported> {
+    let compact: String = text.split_whitespace().collect();
+    let decoded = STANDARD.decode(compact).ok();
+    decoded
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .filter(|e: &Exported| !e.compose.trim().is_empty())
+        .ok_or_else(|| {
+            AppError::BadRequest(
+                "This is not an exported template. Paste the whole text, without anything around it."
+                    .into(),
+            )
+        })
+}
+
+impl Exported {
+    /// New passwords and domains for a service with this `app_name`.
+    pub async fn fill(&self, app: &App, server: Option<&str>, name: &str) -> AppResult<Filled> {
+        let template: toml::Table = self
+            .config
+            .parse()
+            .map_err(|e| AppError::BadRequest(format!("The template is not valid: {e}")))?;
+        let ip = servers::address(app, server).await?;
+        let context = Place {
+            slug: name.to_lowercase().replace(['_', '.'], "-"),
+            ip: ip.unwrap_or_else(|| "127.0.0.1".into()),
+        };
+        fill(&template, name, &context).map_err(AppError::BadRequest)
+    }
+}
+
+pub async fn import_form(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+    let environments = databases::environments(&app, &actor).await?;
+    let servers = servers::for_services(&app, &actor).await?;
+    Ok(ui::page(
+        &actor,
+        "Import a template",
+        html! {
+            @if environments.is_empty() { p { a href="/projects" { "Create a project" } " first." } }
+            @else if servers.is_empty() { p { a href="/servers" { "Add a server" } " first." } }
+            @else {
+                form method="post" {
+                    label { "Name" input name="name" required maxlength="60"; }
+                    (place(&servers, &environments))
+                    label { "Exported template (base64)" textarea name="template" required spellcheck="false" {} }
+                    button { "Create service" }
+                }
+                p.muted { "Creates the service with new passwords. Check its Compose file before you deploy it." }
+            }
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct ImportInput {
+    name: String,
+    server: String,
+    environment: String,
+    template: String,
+}
+
+pub async fn import(
+    State(app): State<App>,
+    actor: Actor,
+    Form(i): Form<ImportInput>,
+) -> AppResult<Redirect> {
+    let name = clean_name(&i.name)?;
+    let server = check_place(&app, &actor, &i.server, &i.environment).await?;
+    let exported = decode(&i.template)?;
+    let app_name = app_name(name);
+    let filled = exported.fill(&app, server, &app_name).await?;
+    let new = NewService {
+        name,
+        app_name: &app_name,
+        environment: &i.environment,
+        server,
+        file: &exported.compose,
+    };
+    add_service(&app, &actor, new, &filled).await
+}
+
+#[derive(Deserialize)]
+pub struct ReplaceInput {
+    template: String,
+}
+
+/// Puts a template in the place of what a service has now.
+pub async fn replace(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<ReplaceInput>,
+) -> AppResult<Redirect> {
+    let s = compose::load(&app, &actor, &id).await?;
+    let exported = decode(&i.template)?;
+    let server = s.row["serverId"].as_str();
+    let filled = exported.fill(&app, server, s.app_name()?).await?;
+    let mut tx = app.pool.begin().await?;
+    for sql in [
+        r#"delete from mount where "composeId" = $1"#,
+        r#"delete from domain where "composeId" = $1"#,
+    ] {
+        sqlx::query(sql).bind(&id).execute(&mut *tx).await?;
+    }
+    sqlx::query(
+        r#"update compose set "composeFile" = $2, "sourceType" = 'raw', env = $3 where "composeId" = $1"#,
+    )
+    .bind(&id)
+    .bind(&exported.compose)
+    .bind(crypto::encrypt(&filled.env))
+    .execute(&mut *tx)
+    .await?;
+    add_parts(&app, &mut tx, &id, server, &filled).await?;
+    tx.commit().await?;
+    Ok(Redirect::to(&format!("/compose/{id}")))
+}
+
 pub struct NewService<'a> {
     pub name: &'a str,
     pub app_name: &'a str,
@@ -439,11 +565,24 @@ pub async fn add_service(
     .bind(crypto::encrypt(&filled.env))
     .execute(&mut *tx)
     .await?;
+    add_parts(app, &mut tx, &compose, new.server, filled).await?;
+    tx.commit().await?;
+    actor.created(app, Created::Service, &compose).await?;
+    Ok(Redirect::to(&format!("/compose/{compose}")))
+}
+
+async fn add_parts(
+    app: &App,
+    tx: &mut sqlx::PgConnection,
+    compose: &str,
+    server: Option<&str>,
+    filled: &Filled,
+) -> AppResult<()> {
     for (file, content) in &filled.files {
-        insert_file(&mut *tx, &compose, file, content).await?;
+        insert_file(&mut *tx, compose, file, content).await?;
     }
     for (host, path, service, port) in &filled.domains {
-        if traefik::in_use(&app.pool, new.server, host, path, "new").await? {
+        if traefik::in_use(&app.pool, server, host, path, "new").await? {
             return bad(format!(
                 "The domain {host} is already in use on this server."
             ));
@@ -457,14 +596,12 @@ pub async fn add_service(
         .bind(path)
         .bind(service)
         .bind(port)
-        .bind(&compose)
+        .bind(compose)
         .bind(now_iso())
         .execute(&mut *tx)
         .await?;
     }
-    tx.commit().await?;
-    actor.created(app, Created::Service, &compose).await?;
-    Ok(Redirect::to(&format!("/compose/{compose}")))
+    Ok(())
 }
 
 #[cfg(test)]

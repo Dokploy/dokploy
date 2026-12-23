@@ -6,6 +6,7 @@ mod api_keys;
 mod api_more;
 mod api_people;
 mod api_servers;
+mod api_services;
 mod api_update;
 mod apps;
 mod archive;
@@ -426,6 +427,11 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/rollback", post(apps::rollback))
         .route("/applications/{id}/start", post(apps::start_service))
         .route("/applications/{id}/stop", post(apps::stop_service))
+        .route("/applications/{id}/restart", post(apps::restart))
+        .route(
+            "/applications/{id}/domains/{domain}/check",
+            get(domains::check),
+        )
         .route("/applications/{id}/delete", post(apps::delete))
         .route("/applications/{id}/logs", get(apps::logs))
         .route("/projects/{id}", get(projects::show))
@@ -605,6 +611,11 @@ fn router(app: App) -> Router {
         .route("/compose/{id}/deploy", post(compose::deploy))
         .route("/compose/{id}/start", post(compose::start))
         .route("/compose/{id}/stop", post(compose::stop))
+        .route("/compose/{id}/restart", post(compose::restart))
+        .route(
+            "/compose/{id}/domains/{domain}/check",
+            get(compose::check_domain),
+        )
         .route("/compose/{id}/delete", post(compose::delete))
         .route("/compose/{id}/domains", post(compose::add_domain))
         .route(
@@ -626,7 +637,13 @@ fn router(app: App) -> Router {
             get(mounts::composed::show).post(mounts::composed::change),
         )
         .route("/compose/{id}/logs", get(compose::logs))
+        .route("/compose/{id}/result", get(compose::show_result))
+        .route("/compose/{id}/import", post(templates::replace))
         .route("/templates", get(templates::list))
+        .route(
+            "/templates/import",
+            get(templates::import_form).post(templates::import),
+        )
         .route("/templates/{id}/bookmark", post(templates::bookmark))
         .route(
             "/templates/{id}",
@@ -649,6 +666,11 @@ fn router(app: App) -> Router {
         .route(
             "/backups/{id}/restore",
             get(backups::files).post(backups::restore),
+        )
+        .route("/backups/{id}/download", post(backups::download_link))
+        .route(
+            "/volume-backups/{id}/download",
+            post(volumes::download_link),
         )
         .route("/volume-backups", post(volumes::create))
         .route(
@@ -676,6 +698,7 @@ fn router(app: App) -> Router {
         .route("/databases/{kind}/{id}", get(databases::show))
         .route("/databases/{kind}/{id}/deploy", post(databases::deploy))
         .route("/databases/{kind}/{id}/stop", post(databases::stop))
+        .route("/databases/{kind}/{id}/restart", post(databases::restart))
         .route("/databases/{kind}/{id}/port", post(databases::set_port))
         .route(
             "/databases/{kind}/{id}/password",

@@ -105,6 +105,15 @@ pub async fn for_services(app: &App, actor: &Actor) -> AppResult<Vec<(String, St
     Ok(servers)
 }
 
+/// Whether the caller may put services on this server.
+pub async fn check(app: &App, actor: &Actor, server: &str) -> AppResult<()> {
+    let allowed = for_services(app, actor).await?;
+    if allowed.iter().any(|(id, _)| id == server) {
+        return Ok(());
+    }
+    bad("Choose one of this organization's servers.")
+}
+
 #[derive(Deserialize)]
 pub struct HereInput {
     allow: Option<String>,

@@ -75,6 +75,8 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
 | Health of a server (memory, disk, open files, addresses left in Docker networks, errors of Docker) | Done |
 | NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
+| Restarting services; checking whether a domain leads to the server; free test addresses from sslip.io | Done |
+| Downloading a backup file by a link that ends after 15 minutes | Done; tried with a local S3 server |
 | Bookmarked templates; keeping new services off Dokploy's own server | Done |
 | Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
@@ -97,7 +99,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Traefik: editing its files, more ports, variables, dashboard behind a password | Done |
 | Single sign-on in front of a domain | Not part of this port: it belongs to the enterprise edition. Domains that use it are refused, so that they do not become public |
 | Docker Compose and Swarm stacks: written in the UI or from Git, variables, files, domains, logs | Done |
-| Templates | Done; tried with a local template source, not with templates.dokploy.com |
+| Templates, importing an exported template, showing the Compose file as it will be deployed | Done; tried with a local template source, not with templates.dokploy.com |
 | Compose: isolated deployments, suffix on all names, extra networks, own command | Done; Docker's own YAML tags such as `!reset` are refused in combination with these |
 | Docker networks: create, import, delete; join applications, databases and Compose services to them | Done |
 | Forms for Swarm settings: health checks, restarts, updates, placement, networks, labels, limits | Done; jobs that were saved before are kept, but cannot be created |
@@ -123,7 +125,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Automatic Docker clean-up every night | Done; off on new installs |
 | Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
 | API keys | Done; keys of the TypeScript build keep working |
-| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables. Still missing are restoring backups, connection tests, Compose templates, monitoring values, checks and updates of servers, sessions and API keys, and some smaller operations. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
+| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables, restoring and downloading backups, connection tests, templates, the list of deployments, and monitoring values. Still missing are a few settings of the web server, uploads (which need a form instead of JSON), and updates of Dokploy itself. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as

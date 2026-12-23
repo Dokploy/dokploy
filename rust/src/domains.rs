@@ -4,7 +4,7 @@ use axum::response::Redirect;
 use maud::{Html, html};
 use regex::Regex;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use sqlx::{PgConnection, Postgres, Transaction};
 
 use crate::access::Actor;
@@ -105,7 +105,8 @@ pub fn fields(d: Option<&Value>) -> Html {
         _ => "letsencrypt",
     };
     html! {
-        label { "Domain" input name="host" required value=(get("host")) placeholder="shop.example.com" autocapitalize="off"; }
+        label { "Domain" input name="host" required[d.is_some()] value=(get("host")) placeholder="shop.example.com" autocapitalize="off"; }
+        @if d.is_none() { p.muted { "Leave it empty for a free test address. Turn HTTPS off for that one." } }
         label { "Container port" input name="port" type="number" min="1" max="65535" required value=(d.and_then(|d| d["port"].as_i64()).unwrap_or(3000)); }
         label { "HTTPS" select name="https" {
             option value="letsencrypt" selected[mode == "letsencrypt"] { "Free certificate from Let's Encrypt" }
@@ -150,6 +151,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 section {
                     h2 { a href=(url) rel="noreferrer" { (text(d, "host")) (text(d, "path").trim_end_matches('/')) } " " (ui::badge(if on { "active" } else { "off" })) }
                     p { "Port " (d["port"]) ". " @if d["https"] == true { "HTTPS." } @else { "HTTP only." } }
+                    a href=(format!("{base}/domains/{did}/check")) { "Check DNS" } " "
                     (ui::action(&format!("{base}/domains/{did}/toggle"), if on { "Turn off" } else { "Turn on" }, None, &[]))
                     (ui::action(&format!("{base}/domains/{did}/delete"), "Delete", Some("Delete this domain?"), &[]))
                     details {
@@ -231,12 +233,162 @@ fn redirect_fields(r: Option<&Value>) -> Html {
 pub struct DomainInput {
     #[serde(default)]
     pub service: String,
-    host: String,
+    pub host: String,
     port: u16,
     https: String,
     path: String,
     strip: Option<String>,
     internal: String,
+}
+
+/// A name that leads to the server without any DNS record of one's own.
+pub async fn test_host(app: &App, name: &str, server: Option<&str>) -> AppResult<String> {
+    let Some(ip) = servers::address(app, server).await? else {
+        return bad(
+            "The public IP address of the server is not known. Enter it on the Web server page first.",
+        );
+    };
+    let name: String = name.chars().take(30).collect();
+    Ok(format!(
+        "{}-{}-{}.sslip.io",
+        name.trim_end_matches(['-', '.']).replace(['_', '.'], "-"),
+        random(6),
+        ip.replace(['.', ':'], "-")
+    )
+    .to_lowercase())
+}
+
+/// From https://www.cloudflare.com/ips-v4 and https://api.fastly.com/public-ip-list
+const PROXIES: [(&str, &[&str]); 2] = [
+    (
+        "Cloudflare",
+        &[
+            "173.245.48.0/20",
+            "103.21.244.0/22",
+            "103.22.200.0/22",
+            "103.31.4.0/22",
+            "141.101.64.0/18",
+            "108.162.192.0/18",
+            "190.93.240.0/20",
+            "188.114.96.0/20",
+            "197.234.240.0/22",
+            "198.41.128.0/17",
+            "162.158.0.0/15",
+            "104.16.0.0/13",
+            "104.24.0.0/14",
+            "172.64.0.0/13",
+            "131.0.72.0/22",
+        ],
+    ),
+    (
+        "Fastly",
+        &[
+            "23.235.32.0/20",
+            "43.249.72.0/22",
+            "103.244.50.0/24",
+            "103.245.222.0/23",
+            "103.245.224.0/24",
+            "104.156.80.0/20",
+            "140.248.64.0/18",
+            "140.248.128.0/17",
+            "146.75.0.0/17",
+            "151.101.0.0/16",
+            "157.52.64.0/18",
+            "167.82.0.0/17",
+            "167.82.128.0/20",
+            "167.82.160.0/20",
+            "167.82.224.0/20",
+            "172.111.64.0/18",
+            "185.31.16.0/22",
+            "199.27.72.0/21",
+            "199.232.0.0/16",
+        ],
+    ),
+];
+
+fn proxy_of(ip: std::net::IpAddr) -> Option<&'static str> {
+    let std::net::IpAddr::V4(ip) = ip else {
+        return None;
+    };
+    let within = |range: &str| {
+        let (net, bits) = range.split_once('/').expect("a range");
+        let net: std::net::Ipv4Addr = net.parse().expect("an address");
+        let bits: u32 = bits.parse().expect("a number");
+        (u32::from(ip) ^ u32::from(net)) >> (32 - bits) == 0
+    };
+    PROXIES
+        .iter()
+        .find(|(_, ranges)| ranges.iter().any(|r| within(r)))
+        .map(|(name, _)| *name)
+}
+
+/// Whether the name leads to `expected`, the address of the server when it is known.
+pub async fn look_up(host: &str, expected: Option<&str>) -> Value {
+    let found = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::net::lookup_host((host, 80)),
+    )
+    .await;
+    let mut ips: Vec<_> = match found {
+        Ok(Ok(found)) => found.map(|a| a.ip()).collect(),
+        _ => Vec::new(),
+    };
+    ips.sort();
+    ips.dedup();
+    let list = ips.iter().map(ToString::to_string).collect::<Vec<_>>();
+    let list = list.join(", ");
+    let proxy = ips.iter().find_map(|ip| proxy_of(*ip));
+    let good = expected.is_some_and(|e| ips.iter().any(|ip| ip.to_string() == e));
+    let message = match (proxy, expected) {
+        _ if ips.is_empty() => format!("{host} has no DNS record yet. A new one can take a while."),
+        (Some(proxy), _) => format!(
+            "{host} goes through {proxy} ({list}). That works if {proxy} sends it on to this server."
+        ),
+        _ if good => format!("{host} points to this server ({list})."),
+        (_, Some(expected)) => {
+            format!("{host} points to {list}, but the server has the address {expected}.")
+        }
+        _ => format!(
+            "{host} points to {list}. The address of the server is not known, so compare it yourself."
+        ),
+    };
+    json!({"isValid": good || proxy.is_some(), "resolvedIp": list, "cdnProvider": proxy, "message": message})
+}
+
+pub async fn check_page(
+    app: &App,
+    actor: &Actor,
+    s: &Service,
+    domain: &str,
+    back: &str,
+) -> AppResult<Html> {
+    let host: String = sqlx::query_scalar(
+        r#"select host from domain where "domainId" = $1 and coalesce("applicationId", "composeId") = $2"#,
+    )
+    .bind(domain)
+    .bind(&s.id)
+    .fetch_one(&app.pool)
+    .await?;
+    let ip = servers::address(app, s.row["serverId"].as_str()).await?;
+    let found = look_up(&host, ip.as_deref()).await;
+    Ok(ui::page(
+        actor,
+        &host,
+        html! {
+            p { (ui::badge(if found["isValid"] == true { "done" } else { "error" })) " " (text(&found, "message")) }
+            p { a href=(back) { "Back" } }
+        },
+    ))
+}
+
+pub async fn check(
+    State(app): State<App>,
+    actor: Actor,
+    Path((id, domain)): Path<(String, String)>,
+) -> AppResult<Html> {
+    let s = swarm::load(&app, &actor, "application", &id).await?;
+    let back = format!("/applications/{id}/domains");
+    check_page(&app, &actor, &s, &domain, &back).await
 }
 
 /// A checked form, ready to be stored.
@@ -332,11 +484,14 @@ async fn save(
     actor: Actor,
     id: String,
     domain: Option<String>,
-    i: DomainInput,
+    mut i: DomainInput,
 ) -> AppResult<Redirect> {
     let new = domain.is_none();
-    let parsed = Parsed::new(&i, !new)?;
     let (s, _lock) = open(&app, &actor, &id).await?;
+    if new && i.host.trim().is_empty() {
+        i.host = test_host(&app, s.app_name()?, s.row["serverId"].as_str()).await?;
+    }
+    let parsed = Parsed::new(&i, !new)?;
     let domain = domain.unwrap_or_else(|| random(21));
     let mut tx = app.pool.begin().await?;
     let changed = parsed

@@ -9,6 +9,7 @@ use sqlx::Row;
 
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
+use crate::exec::Target;
 use crate::orgs::clean_name;
 use crate::swarm::RegistryAuth;
 use crate::util::{is_host, now_iso, quote, random};
@@ -289,6 +290,39 @@ pub async fn delete(
         .execute(&app.pool)
         .await?;
     Ok(Redirect::to("/registries"))
+}
+
+/// Credentials that are not saved, checked like those of the form.
+pub fn typed(server: &str, username: &str, password: &str) -> AppResult<RegistryAuth> {
+    let input = RegistryInput {
+        name: "test".into(),
+        url: server.into(),
+        username: username.into(),
+        password: password.into(),
+        prefix: String::new(),
+    };
+    let (server, _) = input.check()?;
+    Ok(RegistryAuth {
+        server: server.into(),
+        username: username.trim().into(),
+        password: password.into(),
+    })
+}
+
+/// Signs in with a folder of its own, so the server keeps its own credentials.
+pub async fn test(target: &Target, auth: &RegistryAuth) -> AppResult<()> {
+    let script = format!(
+        "set -e
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
+trap 'rm -rf \"$DOCKER_CONFIG\"' EXIT
+printf %s {} | docker login --username {} --password-stdin -- {} >/dev/null",
+        quote(&auth.password),
+        quote(&auth.username),
+        address(auth)
+    );
+    target.root_secret(&script).await?.ok()?;
+    Ok(())
 }
 
 #[derive(Deserialize)]

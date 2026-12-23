@@ -1111,19 +1111,40 @@ pub async fn delete(
     Ok(Redirect::to("/notifications"))
 }
 
-pub async fn test(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
-    let (c, row) = load(&app, &actor, &id).await?;
-    let message = Message {
+fn test_message(actor: &Actor, link: Option<String>) -> Message {
+    Message {
         title: "Test from Dokploy".into(),
         good: true,
         facts: vec![("Sent by", "sentBy", actor.email.clone())],
         detail: "This channel works.".into(),
         kind: "test",
         path: "/notifications".into(),
-        link: panel_url(&app)
-            .await?
-            .map(|base| format!("{base}/notifications")),
+        link: link.map(|base| format!("{base}/notifications")),
+    }
+}
+
+/// Sends a test with settings that are not saved, or only in part.
+pub async fn test_input(
+    app: &App,
+    actor: &Actor,
+    name: &str,
+    id: Option<&str>,
+    i: &crate::api::Input,
+) -> AppResult<()> {
+    let c = channel(name)?;
+    let saved = match id {
+        Some(id) => Some(load(app, actor, id).await?.1["settings"].take()),
+        None => None,
     };
+    let input = api_input(app, actor, name, id, i).await?;
+    let settings = read(c, &input, saved.as_ref())?;
+    let message = test_message(actor, panel_url(app).await?);
+    deliver(c.name, &settings, &message).await
+}
+
+pub async fn test(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+    let (c, row) = load(&app, &actor, &id).await?;
+    let message = test_message(&actor, panel_url(&app).await?);
     deliver(c.name, &row["settings"], &message).await?;
     Ok(ui::page(
         &actor,

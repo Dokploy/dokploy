@@ -182,6 +182,7 @@ pub async fn show(
             p { (s.project.name) " / " (s.environment.name) " " (ui::badge(status)) }
             (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
+            (ui::action(&format!("{base}/restart"), "Restart", Some("Restart this application?"), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this application?"), &[]))
             a href=(format!("{base}/logs")) { "Logs" } " "
             a href=(format!("{base}/domains")) { "Domains" } " "
@@ -1172,6 +1173,24 @@ pub async fn start_service(
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
     scale(app, actor, id, true).await
+}
+
+pub async fn restart(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &actor, &id).await?;
+    let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
+    let script = swarm::restart_script(s.app_name()?);
+    let lock = swarm::lock(&app, &s.id)?;
+    let title = format!("Restart {}", s.name());
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
+        let _lock = lock;
+        target.root_job(&script, None, &job).await
+    })
+    .await?;
+    Ok(Redirect::to(&url))
 }
 
 pub async fn stop_service(

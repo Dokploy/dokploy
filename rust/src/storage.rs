@@ -217,8 +217,14 @@ async fn save(app: App, actor: Actor, id: Option<String>, i: StorageInput) -> Ap
     if !flags.iter().all(|f| is_extra_flag(f)) {
         return bad("Additional options must look like --s3-sign-accept-encoding=false.");
     }
-    if id.is_none() && i.secret.trim().is_empty() {
-        return bad("Enter the secret key.");
+    if i.secret.trim().is_empty() {
+        let Some(id) = &id else {
+            return bad("Enter the secret key.");
+        };
+        // Otherwise a new address would receive the key that was saved for the old one.
+        if load(&app, &actor, id).await?.0["endpoint"] != endpoint {
+            return bad("Enter the secret key again, because the endpoint has changed.");
+        }
     }
     let saved = sqlx::query(
         r#"insert into destination ("destinationId", name, provider, endpoint, region, bucket, "accessKey", "secretAccessKey", "additionalFlags", "organizationId")
@@ -346,6 +352,23 @@ rclone lsjson --stat {source} </dev/null 2>/dev/null | grep -q '\"IsDir\": *fals
 rclone cat {source} </dev/null >\"{file}\"
 "
     )
+}
+
+/// An address from which anyone can download the file for the next 15 minutes.
+pub async fn link(target: &crate::exec::Target, storage: &Storage, key: &str) -> AppResult<String> {
+    let path = quote(&storage.path(key));
+    // The address could be made for a file that does not exist, too.
+    let script = format!(
+        "{}rclone lsjson --stat {path} </dev/null 2>/dev/null | grep -q '\"IsDir\": *false' || {{ echo 'This file was not found in the storage.' >&2; exit 1; }}
+rclone link --expire 15m {path}",
+        storage.script()?
+    );
+    let out = target.root_secret(&script).await?.ok()?;
+    let url = out.trim().lines().last().unwrap_or("");
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return bad("The storage gave no address for the download.");
+    }
+    Ok(url.into())
 }
 
 /// Files below `folder`, newest first: time, size, and path relative to the folder.

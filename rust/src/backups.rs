@@ -11,6 +11,7 @@ use sqlx::{AssertSqlSafe, Row};
 use crate::access::Actor;
 use crate::apps::{check, optional};
 use crate::error::{AppResult, bad};
+use crate::exec::Target;
 use crate::jobs::{self, Job};
 use crate::notify::{self, Event};
 use crate::runs::{self, SERVICES, cron_field, find_container, next_run, tracked};
@@ -687,6 +688,15 @@ pub fn restore_form(
             p.error { (warning) }
             button.danger { "Restore" }
         }
+        @if !files.is_empty() {
+            h2 { "Download a file" }
+            form method="post" action=(action.replace("/restore", "/download")) {
+                label { "Backup" select name="file" {
+                    @for (time, size, name) in files { option value=(name) { (time) ", " (size) ", " (name) } }
+                } }
+                button.quiet { "Get a link" }
+            }
+        }
     }
 }
 
@@ -703,6 +713,20 @@ pub fn chosen_file(folder: &str, file: &str, other: &str) -> AppResult<String> {
     Ok(key)
 }
 
+type Files = Vec<(String, String, String)>;
+
+async fn in_folder(target: &Target, source: &Source, storage: &Storage) -> AppResult<Files> {
+    let include = format!("*.{}", source.engine.extension());
+    storage::files(target, storage, &format!("{}/", source.folder), &include).await
+}
+
+/// The files that a backup has written: time, size and name.
+pub async fn stored(app: &App, actor: &Actor, id: &str) -> AppResult<Files> {
+    let (_, source, storage) = open(app, actor, id).await?;
+    let (_, target) = servers::open(app, actor, source.service.server_id()).await?;
+    in_folder(&target, &source, &storage).await
+}
+
 pub async fn files(
     State(app): State<App>,
     actor: Actor,
@@ -710,8 +734,7 @@ pub async fn files(
 ) -> AppResult<Html> {
     let (row, source, storage) = open(&app, &actor, &id).await?;
     let (_, target) = servers::open(&app, &actor, source.service.server_id()).await?;
-    let include = format!("*.{}", source.engine.extension());
-    let files = storage::files(&target, &storage, &format!("{}/", source.folder), &include).await?;
+    let files = in_folder(&target, &source, &storage).await?;
     let base = format!("/backups/{id}");
     Ok(ui::page(
         &actor,
@@ -746,6 +769,42 @@ pub async fn restore(
     Ok(Redirect::to(
         &start(&app, &actor, &id, source, "Restore", script).await?,
     ))
+}
+
+/// Only files in the service's own folder, because the bucket may hold those of others.
+pub async fn link(app: &App, actor: &Actor, id: &str, file: &str) -> AppResult<String> {
+    let (_, source, storage) = open(app, actor, id).await?;
+    let (_, target) = servers::open(app, actor, source.service.server_id()).await?;
+    storage::link(&target, &storage, &chosen_file(&source.folder, file, "")?).await
+}
+
+#[derive(Deserialize)]
+pub struct DownloadInput {
+    #[serde(default)]
+    pub file: String,
+}
+
+pub async fn download_link(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<DownloadInput>,
+) -> AppResult<Html> {
+    let url = link(&app, &actor, &id, &i.file).await?;
+    Ok(link_page(&actor, &url, &format!("/backups/{id}/restore")))
+}
+
+/// A page and not a redirect, because the policy of the forms page allows only this server.
+pub fn link_page(actor: &Actor, url: &str, back: &str) -> Html {
+    ui::page(
+        actor,
+        "Download a backup",
+        html! {
+            p { a href=(url) rel="noreferrer" { "Download the file" } }
+            p.muted { "The link works for 15 minutes, for everyone who has it." }
+            p { a href=(back) { "Back" } }
+        },
+    )
 }
 
 #[cfg(test)]

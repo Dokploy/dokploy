@@ -12,10 +12,10 @@ use crate::error::{AppError, AppResult, bad};
 use crate::runs::table as service_table;
 use crate::util::{is_docker_name, quote};
 use crate::{
-    App, ai, api_people, api_servers, apps, backups, certs, checks, compose, copies, databases,
-    dns, docker, domains, files, git, jobs, keys, members, mounts, networks, nodes, notify, orgs,
-    patches, previews, registries, requests, schedules, self_backup, servers, storage, swarm, tags,
-    telemetry, traefik, transfer, vaults, volumes, web_files,
+    App, ai, api_people, api_servers, api_services, apps, backups, certs, checks, compose, copies,
+    databases, dns, docker, domains, files, git, jobs, keys, members, mounts, networks, nodes,
+    notify, orgs, patches, previews, registries, requests, schedules, self_backup, servers,
+    storage, swarm, tags, telemetry, traefik, transfer, vaults, volumes, web_files,
 };
 
 /// An empty route means that the operation checks the rights itself, once it knows the service.
@@ -956,6 +956,14 @@ pub async fn run(
     }
     if api_servers::OPERATIONS.iter().any(|o| o.name == name) {
         return Box::pin(api_servers::run(app, actor, name, id, i)).await;
+    }
+    let own = match table {
+        "" | "application" | "compose" => name.to_string(),
+        _ if area == "notification" => name.to_string(),
+        _ => format!("DB.{action}"),
+    };
+    if api_services::OPERATIONS.iter().any(|o| o.name == own) {
+        return Box::pin(api_services::run(app, actor, name, table, id, i)).await;
     }
     match area {
         "dnsProvider" => Box::pin(dns::api::run(app, actor, action, id, i)).await,

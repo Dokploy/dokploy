@@ -696,6 +696,7 @@ pub async fn show(
             p { (kind.label()) " (" (image(kind, &db)?) ") in " (db.project.name) " / " (db.environment.name) " " (ui::badge(status)) }
             (ui::action(&format!("{base}/deploy"), if status == "done" { "Redeploy" } else { "Start" },
                 (status == "done").then_some("Redeploy? The database is offline for a few seconds."), &[]))
+            (ui::action(&format!("{base}/restart"), "Restart", Some("Restart this database? Applications lose their connections for a moment."), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop this database? Its data is kept."), &[]))
             a href=(format!("{base}/logs")) { "Logs" } " "
             a href=(format!("{base}/monitoring")) { "Monitoring" } " "
@@ -953,6 +954,24 @@ pub async fn set_env(
     .execute(&app.pool)
     .await?;
     Ok(Redirect::to(&start_deploy(&app, &actor, kind, db).await?))
+}
+
+pub async fn restart(
+    State(app): State<App>,
+    actor: Actor,
+    Path((kind, id)): Path<(String, String)>,
+) -> AppResult<Redirect> {
+    let (kind, db) = load(&app, &actor, &kind, &id).await?;
+    let (_, target) = servers::open(&app, &actor, db.server_id()).await?;
+    let script = swarm::restart_script(db.app_name()?);
+    let lock = swarm::lock(&app, &db.id)?;
+    let title = format!("Restart {} {}", kind.label(), db.name());
+    let url = jobs::spawn(&app, &actor, title, |job: Arc<Job>| async move {
+        let _lock = lock;
+        target.root_job(&script, None, &job).await
+    })
+    .await?;
+    Ok(Redirect::to(&url))
 }
 
 pub async fn stop(

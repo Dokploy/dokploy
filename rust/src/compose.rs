@@ -13,7 +13,7 @@ use crate::access::{ASK, Actor, Created};
 use crate::apps::{check, code, describe_commit, git_key, optional};
 use crate::build::{self, Source, clone_script, write_file};
 use crate::compose_file::{self, Change, Extra, SHARED, command_line};
-use crate::domains::{DomainInput, Parsed, fields};
+use crate::domains::{DomainInput, Parsed, check_page, fields, test_host};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
@@ -104,13 +104,7 @@ pub async fn check_place<'a>(
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::for_services(app, actor)
-        .await?
-        .iter()
-        .any(|(id, _)| id == server)
-    {
-        return bad("Choose one of this organization's servers.");
-    }
+    servers::check(app, actor, server).await?;
     Ok((server != "local").then_some(server))
 }
 
@@ -229,6 +223,7 @@ pub async fn show(
             p { @if is_stack(&s) { "Swarm stack" } @else { "Docker Compose" } " in " (s.project.name) " / " (s.environment.name) " " (ui::badge(s.text("composeStatus"))) }
             (ui::action(&format!("{base}/deploy"), "Deploy", None, &[]))
             (ui::action(&format!("{base}/start"), "Start", None, &[]))
+            (ui::action(&format!("{base}/restart"), "Restart", Some("Restart all containers of this service?"), &[]))
             (ui::action(&format!("{base}/stop"), "Stop", Some("Stop all containers of this service?"), &[]))
             a href=(format!("{base}/logs")) { "Containers and logs" } " "
             a href=(format!("{base}/monitoring")) { "Monitoring" }
@@ -274,6 +269,15 @@ pub async fn show(
                 other => p.error { "This service uses " (other) " as its source, which this version cannot deploy yet." }
             }
             (git::switch_form(&s, &base))
+            p { a href=(format!("{base}/result")) { "Show the file as it will be deployed" } }
+            details {
+                summary { "Replace with an exported template" }
+                form method="post" action=(format!("{base}/import")) data-confirm="Replace the Compose file, variables, files and domains of this service?" {
+                    label { "Exported template (base64)" textarea name="template" required spellcheck="false" {} }
+                    p.error { "The Compose file, variables, files and domains of this service are replaced. The volumes stay." }
+                    button.danger { "Replace" }
+                }
+            }
 
             (patches::link(&s, &base))
             (webhook::section(&s, "compose", &headers))
@@ -342,6 +346,7 @@ pub async fn show(
                         " " (ui::badge(if on { "active" } else { "off" }))
                     }
                     p { "Service " (service) ", port " (d["port"]) }
+                    a href=(format!("{base}/domains/{did}/check")) { "Check DNS" } " "
                     (ui::action(&format!("{base}/domains/{did}/toggle"), if on { "Turn off" } else { "Turn on" }, None, &[]))
                     (ui::action(&format!("{base}/domains/{did}/delete"), "Delete", Some("Delete this domain?"), &[]))
                     details {
@@ -587,16 +592,20 @@ async fn save_domain(
     actor: Actor,
     id: String,
     domain: Option<String>,
-    i: DomainInput,
+    mut i: DomainInput,
 ) -> AppResult<Redirect> {
-    let parsed = Parsed::new(&i, domain.is_some())?;
-    let service = i.service.trim();
+    let service = i.service.trim().to_string();
+    let service = service.as_str();
     if !is_docker_name(service) {
         return bad("Enter the service name from the Compose file.");
     }
     let s = load(&app, &actor, &id).await?;
-    let mut tx = app.pool.begin().await?;
     let new = domain.is_none();
+    if new && i.host.trim().is_empty() {
+        i.host = test_host(&app, s.app_name()?, s.row["serverId"].as_str()).await?;
+    }
+    let parsed = Parsed::new(&i, !new)?;
+    let mut tx = app.pool.begin().await?;
     let domain = domain.unwrap_or_else(|| random(21));
     let stored = parsed
         .store(&app, &mut tx, &s, "compose", &domain, new)
@@ -656,6 +665,15 @@ async fn change(
     Ok(back(&id))
 }
 
+pub async fn check_domain(
+    State(app): State<App>,
+    actor: Actor,
+    Path((id, domain)): Path<(String, String)>,
+) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
+    check_page(&app, &actor, &s, &domain, &format!("/compose/{id}")).await
+}
+
 pub async fn toggle_domain(
     State(app): State<App>,
     actor: Actor,
@@ -684,6 +702,59 @@ pub async fn delete_domain(
         r#"delete from domain where "composeId" = $1 and "domainId" = $2"#,
     )
     .await
+}
+
+/// The Compose file of a service. One from a repository is there only after a deployment.
+pub async fn current_file(app: &App, actor: &Actor, s: &Service) -> AppResult<String> {
+    if s.text("sourceType") == "raw" {
+        return Ok(s.text("composeFile").into());
+    }
+    let (_, target) = servers::open(app, actor, s.server_id()).await?;
+    let path = quote(&format!("{}/code/{}", s.dir()?, file(s)?));
+    let out = target
+        .root(&format!("[ ! -f {path} ] || cat {path}"))
+        .await?
+        .ok()?;
+    if out.is_empty() {
+        return bad("The file is not on the server yet. Deploy the service once first.");
+    }
+    Ok(out)
+}
+
+/// The file with everything that a deployment changes in it, and the second file that it adds.
+pub async fn result(app: &App, actor: &Actor, s: &Service) -> AppResult<(String, Option<Value>)> {
+    let text = current_file(app, actor, s).await?;
+    let domains = domains(&app.pool, &s.id).await?;
+    Ok(match changes(app, s, &domains).await? {
+        Some(change) => (
+            compose_file::change(&text, &change).map_err(AppError::BadRequest)?,
+            None,
+        ),
+        None => (text, override_file(s, &domains)?),
+    })
+}
+
+pub async fn show_result(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Html> {
+    let s = load(&app, &actor, &id).await?;
+    let (file, second) = result(&app, &actor, &s).await?;
+    Ok(ui::page(
+        &actor,
+        &format!("File of {}", s.name()),
+        html! {
+            p { a href=(format!("/compose/{id}")) { "Back to the service" } }
+            p { "Variables are filled in by Docker, so they still show their names here." }
+            h2 { "Compose file" }
+            pre.log { (file) }
+            @if let Some(second) = second {
+                h2 { "Added by Dokploy" }
+                pre.log { (format!("{second:#}")) }
+            }
+        },
+    ))
 }
 
 pub fn is_file_name(name: &str) -> bool {
@@ -1353,6 +1424,27 @@ pub fn remove_stack(name: &str) -> String {
     )
 }
 
+pub async fn restart(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let s = load(&app, &actor, &id).await?;
+    let name = quote(s.app_name()?);
+    let script = if is_stack(&s) {
+        format!(
+            "set -e
+services=$(docker stack services -q {name})
+for s in $services; do docker service update --force --detach \"$s\" >/dev/null; done
+{}",
+            wait_for_stack(&name)
+        )
+    } else {
+        format!("docker compose -p {name} restart")
+    };
+    run(app, actor, s, "Restart", script, "done").await
+}
+
 pub async fn stop(
     State(app): State<App>,
     actor: Actor,
@@ -1413,7 +1505,7 @@ pub async fn delete(
     run(app, actor, s, "Delete", script, "deleted").await
 }
 
-async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<String>>> {
+pub async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<String>>> {
     let label = if is_stack(s) {
         "com.docker.stack.namespace"
     } else {

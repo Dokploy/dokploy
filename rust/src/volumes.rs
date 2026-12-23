@@ -10,7 +10,9 @@ use sqlx::AssertSqlSafe;
 
 use crate::access::Actor;
 use crate::apps::{check, optional};
-use crate::backups::{check_prefix, chosen_file, keep_count, restore_form, storage_select};
+use crate::backups::{
+    DownloadInput, check_prefix, chosen_file, keep_count, link_page, restore_form, storage_select,
+};
 use crate::error::{AppResult, bad};
 use crate::jobs::{self, Job};
 use crate::notify::{self, Event};
@@ -458,6 +460,31 @@ pub struct RestoreInput {
     file: String,
     #[serde(default)]
     other: String,
+}
+
+pub async fn link(app: &App, actor: &Actor, id: &str, file: &str) -> AppResult<String> {
+    let plan = load(app, actor, id).await?;
+    let (_, target) = servers::open(app, actor, plan.service.server_id()).await?;
+    storage::link(
+        &target,
+        &plan.storage,
+        &chosen_file(&plan.folder, file, "")?,
+    )
+    .await
+}
+
+pub async fn download_link(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Form(i): Form<DownloadInput>,
+) -> AppResult<Html> {
+    let url = link(&app, &actor, &id, &i.file).await?;
+    Ok(link_page(
+        &actor,
+        &url,
+        &format!("/volume-backups/{id}/restore"),
+    ))
 }
 
 pub async fn restore(
