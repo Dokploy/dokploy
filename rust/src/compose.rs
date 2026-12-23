@@ -1065,6 +1065,22 @@ fn env_value(value: &str) -> String {
 }
 
 /// `docker compose` with this service's files, run inside its `code` folder.
+/// The main command of a deployment, for people who want to replace it.
+pub fn deploy_command(s: &Service) -> AppResult<String> {
+    if is_stack(s) {
+        return Ok(format!(
+            "docker stack deploy --detach=true --prune --with-registry-auth -c {} {}",
+            quote(&file(s)?),
+            quote(s.app_name()?)
+        ));
+    }
+    let command = compose_command(s)?;
+    Ok(format!(
+        "{} up -d --build --remove-orphans",
+        command.trim_end_matches(" $override")
+    ))
+}
+
 fn compose_command(s: &Service) -> AppResult<String> {
     let file = file(s)?;
     let folder = file.rsplit_once('/').map_or(".", |(f, _)| f);

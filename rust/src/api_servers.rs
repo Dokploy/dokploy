@@ -330,13 +330,22 @@ async fn rows(target: &crate::exec::Target, script: &str) -> AppResult<Value> {
 }
 
 /// Leaves out jobs that cannot be loaded, because they belong to other organizations.
-async fn cancel_waiting(app: &App, actor: &Actor) -> AppResult<Value> {
+/// Stops builds that have not begun yet, of one service or of all.
+pub async fn cancel_waiting(app: &App, actor: &Actor, service: Option<&str>) -> AppResult<Value> {
+    let own: Vec<String> = sqlx::query_scalar(
+        r#"select substr("logPath", 5) from deployment
+           where "logPath" like 'job:%' and status = 'running' and coalesce("applicationId", "composeId") = $1"#,
+    )
+    .bind(service)
+    .fetch_all(&app.pool)
+    .await?;
     let queues = app.builds.lock().unwrap().clone();
     let mut stopped = 0;
     for (server, queue) in queues {
         let running = jobs::builds_at_once(app, &server).await? as usize;
         for job in queue.into_iter().skip(running) {
-            if jobs::load(app, actor, &job).await.is_ok() {
+            let wanted = service.is_none() || own.contains(&job);
+            if wanted && jobs::load(app, actor, &job).await.is_ok() {
                 let _ = jobs::stop(State(app.clone()), actor.clone(), Path(job)).await?;
                 stopped += 1;
             }
@@ -363,7 +372,7 @@ pub async fn run(app: App, actor: Actor, name: &str, id: String, i: Input) -> Ap
         "server.allForPermissions" => return list(&app, &actor, None).await,
         "server.withSSHKey" => return list(&app, &actor, Some(false)).await,
         "server.buildServers" => return list(&app, &actor, Some(true)).await,
-        "settings.cleanAllDeploymentQueue" => return cancel_waiting(&app, &actor).await,
+        "settings.cleanAllDeploymentQueue" => return cancel_waiting(&app, &actor, None).await,
         _ => {}
     }
     // Every other operation is about one server; opening it checks the organization.

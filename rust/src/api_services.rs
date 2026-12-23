@@ -10,8 +10,8 @@ use crate::error::{AppError, AppResult, bad};
 use crate::runs::SERVICES;
 use crate::util::{is_docker_name, quote};
 use crate::{
-    App, api, apps, backups, certs, compose, databases, domains, jobs, keys, monitor, notify,
-    registries, servers, storage, swarm, templates, traefik, volumes,
+    App, api, api_servers, apps, backups, certs, compose, databases, domains, jobs, keys, monitor,
+    notify, registries, servers, storage, swarm, templates, traefik, volumes,
 };
 
 const TEMPLATES: &str = "/templates";
@@ -162,6 +162,42 @@ pub const OPERATIONS: &[Operation] = &[
         "/compose/{id}/isolation",
         "composeId! suffix",
         "Give the service a network of its own",
+    ),
+    get(
+        "compose.getDefaultCommand",
+        "",
+        "composeId!",
+        "The command that a deployment runs",
+    ),
+    post(
+        "compose.cleanQueues",
+        "/compose/{id}/stop",
+        "composeId!",
+        "Stop builds of this service that still wait",
+    ),
+    post(
+        "application.cleanQueues",
+        "/applications/{id}/stop",
+        "applicationId!",
+        "Stop builds of this application that still wait",
+    ),
+    get(
+        "settings.getTraefikOverview",
+        "/servers/{id}/web",
+        "serverId",
+        "State and version of Traefik",
+    ),
+    post(
+        "settings.updateTraefik",
+        "/servers/{id}/web",
+        "serverId",
+        "Update Traefik. Websites on the server are offline for some seconds",
+    ),
+    get(
+        "settings.getOpenApiDocument",
+        "/account",
+        "",
+        "This list as an OpenAPI document",
     ),
     get("compose.templates", TEMPLATES, "", "All templates"),
     get("compose.getTags", TEMPLATES, "", "Tags of the templates"),
@@ -423,6 +459,16 @@ pub async fn run(
             let hours = i.number("hours", 24)?.clamp(1, 720) as i32;
             monitor::json(&app, s.server_id(), Some(s.app_name()?), hours).await?
         }
+        "application.cleanQueues" => {
+            swarm::load(&app, &actor, "application", &id).await?;
+            api_servers::cancel_waiting(&app, &actor, Some(&id)).await?
+        }
+        "settings.getTraefikOverview" => {
+            let (_, target) = servers::open(&app, &actor, &server).await?;
+            traefik::json(&target).await?
+        }
+        "settings.updateTraefik" => started(traefik::renew(state, actor, Path(server)).await?),
+        "settings.getOpenApiDocument" => api::document(),
         "compose.templates" => json!(templates::entries().await?),
         "compose.getTags" => {
             let all = templates::entries().await?;
@@ -552,6 +598,8 @@ async fn of_compose(
             let (file, added) = compose::result(&app, &actor, &s).await?;
             json!({"file": file, "added": added})
         }
+        "getDefaultCommand" => compose::deploy_command(&s)?.into(),
+        "cleanQueues" => api_servers::cancel_waiting(&app, &actor, Some(&s.id)).await?,
         "readLogs" => {
             let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
             let wanted = i.text("containerId");

@@ -422,6 +422,61 @@ pub async fn install(
     Ok(Redirect::to(&url))
 }
 
+fn version(image: &str) -> Option<Vec<u32>> {
+    let (_, tag) = image.rsplit_once(':')?;
+    let parts = tag.strip_prefix('v').unwrap_or(tag).split('.');
+    parts.map(|p| p.parse().ok()).collect()
+}
+
+/// Whether the image is older than the version this Dokploy installs. `None` when it does not say.
+fn outdated(image: &str) -> Option<bool> {
+    let ours = version(&format!(":{VERSION}")).expect("a version");
+    let theirs = version(image).filter(|v| v.len() == ours.len())?;
+    Some(theirs < ours)
+}
+
+pub async fn json(target: &Target) -> AppResult<Value> {
+    let s = status(target).await?;
+    let missing = s.state == "missing";
+    let status = match outdated(&s.image) {
+        _ if missing => "not-found",
+        Some(true) => "outdated",
+        Some(false) => "up-to-date",
+        None => "unknown",
+    };
+    Ok(json!({
+        "state": (!missing).then_some(s.state), "image": (!missing).then_some(s.image),
+        "recommendedVersion": VERSION, "versionStatus": status,
+    }))
+}
+
+/// Updates an existing Traefik and keeps its settings.
+pub async fn renew(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    let s = status(&target).await?;
+    if s.state != "running" {
+        return bad("Traefik is not running on this server.");
+    }
+    if outdated(&s.image) != Some(true) {
+        return bad(format!("Traefik is not older than version {VERSION}."));
+    }
+    let setup = Setup::read(&target).await?;
+    let url = jobs::root_script(
+        &app,
+        &actor,
+        target,
+        format!("Update Traefik on {}", view.name),
+        install_script(None, &setup),
+        Some(setup.env_file()),
+    )
+    .await?;
+    Ok(Redirect::to(&url))
+}
+
 pub async fn restart(
     State(app): State<App>,
     actor: Actor,
@@ -617,6 +672,21 @@ pub async fn in_use(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_versions_are_recognized() {
+        for (image, expected) in [
+            ("traefik:v3.6.99", Some(true)),
+            ("docker.io/library/traefik:2.11.0", Some(true)),
+            ("traefik:v3.10.0", Some(false)),
+            ("traefik:v3", None),
+            ("traefik:latest", None),
+            ("localhost:5000/traefik", None),
+        ] {
+            assert_eq!(outdated(image), expected, "{image}");
+        }
+        assert_eq!(outdated(&format!("traefik:v{VERSION}")), Some(false));
+    }
 
     fn domain(extra: Value) -> Value {
         let mut d = json!({

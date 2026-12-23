@@ -409,6 +409,56 @@ fn operations() -> impl Iterator<Item = &'static Operation> {
     .flatten()
 }
 
+/// OpenAPI cannot say more about most fields than their names, so any value is allowed.
+pub fn document() -> Value {
+    let kinds = ["postgres", "mysql", "mariadb", "mongo", "redis", "libsql"];
+    let mut paths = Map::new();
+    for o in operations() {
+        let kinds: &[&str] = match o.name.starts_with("DB.") {
+            true => &kinds,
+            false => &["DB"],
+        };
+        for kind in kinds {
+            let name = o.name.replacen("DB.", &format!("{kind}."), 1);
+            let fields = o.fields.split_whitespace().map(|f| {
+                let plain = f
+                    .trim_end_matches('!')
+                    .replacen("DBId", &format!("{kind}Id"), 1);
+                (plain, f.ends_with('!'))
+            });
+            let mut call = json!({
+                "operationId": name.replace('.', "-"), "summary": o.text, "tags": [name.split('.').next()],
+                "responses": {"200": {"description": "Done"}, "400": {"description": "The input was refused"}},
+            });
+            if o.reads {
+                call["parameters"] = fields
+                    .map(|(name, required)| json!({"name": name, "in": "query", "required": required, "schema": {"type": "string"}}))
+                    .collect();
+            } else {
+                let (all, needed): (Vec<_>, Vec<_>) = fields.unzip();
+                let required: Vec<_> = all.iter().zip(needed).filter(|(_, n)| *n).collect();
+                let required: Vec<_> = required.into_iter().map(|(name, _)| name).collect();
+                let properties: Map<_, _> = all.iter().map(|f| (f.clone(), json!({}))).collect();
+                let mut schema = json!({"type": "object", "properties": properties});
+                if !required.is_empty() {
+                    schema["required"] = json!(required);
+                }
+                call["requestBody"] = json!({"content": {"application/json": {"schema": schema}}});
+            }
+            let method = if o.reads { "get" } else { "post" };
+            paths.insert(format!("/{name}"), json!({method: call}));
+        }
+    }
+    json!({
+        "openapi": "3.1.0",
+        "info": {"title": "Dokploy API", "version": env!("CARGO_PKG_VERSION")},
+        "servers": [{"url": "/api"}],
+        "security": [{"key": []}],
+        "components": {"securitySchemes": {"key": {"type": "apiKey", "in": "header", "name": "x-api-key"}}},
+        "paths": paths,
+    })
+}
+
 pub fn reference() -> Html {
     html! {
         h2 { "Using the API" }
