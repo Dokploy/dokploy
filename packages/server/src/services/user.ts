@@ -562,6 +562,38 @@ const resolveApiKeyRateLimit = (input: {
 	};
 };
 
+export const updateApiKey = async (
+	userId: string,
+	apiKeyId: string,
+	changes: Partial<
+		Pick<
+			typeof apikey.$inferInsert,
+			| "name"
+			| "enabled"
+			| "expiresAt"
+			| "rateLimitEnabled"
+			| "rateLimitTimeWindow"
+			| "rateLimitMax"
+			| "remaining"
+			| "refillAmount"
+			| "refillInterval"
+		>
+	>,
+) => {
+	const { rateLimitEnabled, rateLimitTimeWindow, rateLimitMax, ...settings } =
+		changes;
+	const [updated] = await db
+		.update(apikey)
+		.set({
+			...settings,
+			...(!IS_CLOUD && { rateLimitEnabled, rateLimitTimeWindow, rateLimitMax }),
+			updatedAt: new Date(),
+		})
+		.where(and(eq(apikey.id, apiKeyId), eq(apikey.referenceId, userId)))
+		.returning({ id: apikey.id, name: apikey.name });
+	return updated;
+};
+
 export const createApiKey = async (
 	userId: string,
 	input: {

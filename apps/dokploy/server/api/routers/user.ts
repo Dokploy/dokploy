@@ -23,6 +23,7 @@ import {
 	sendEmailNotification,
 	sendResendNotification,
 	transferGitProvidersToOrganizationOwner,
+	updateApiKey,
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
@@ -60,7 +61,7 @@ import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, asc, desc, eq, gt, ilike, ne } from "drizzle-orm";
 import { z } from "zod";
-import { apiKeyNameSchema } from "@/lib/api-keys";
+import { apiKeyNameSchema, apiKeyUpdateSchema } from "@/lib/api-keys";
 import { audit } from "@/server/api/utils/audit";
 import { deleteAccount } from "@/server/utils/account-deletion";
 import {
@@ -255,6 +256,12 @@ export const userRouter = createTRPCRouter({
 								name: true,
 								prefix: true,
 								enabled: true,
+								rateLimitEnabled: true,
+								rateLimitTimeWindow: true,
+								rateLimitMax: true,
+								remaining: true,
+								refillAmount: true,
+								refillInterval: true,
 								expiresAt: true,
 								createdAt: true,
 							},
@@ -826,6 +833,89 @@ export const userRouter = createTRPCRouter({
 	generateToken: protectedProcedure.mutation(async () => {
 		return "token";
 	}),
+
+	updateApiKey: protectedProcedure
+		.input(apiKeyUpdateSchema)
+		.mutation(async ({ input, ctx }) => {
+			const { apiKeyId, ...changes } = input;
+			if (ctx.req?.headers?.["x-api-key"])
+				throw new TRPCError({ code: "FORBIDDEN" });
+			if (
+				IS_CLOUD &&
+				(changes.rateLimitEnabled !== undefined ||
+					changes.rateLimitMax !== undefined ||
+					changes.rateLimitTimeWindow !== undefined)
+			)
+				throw new TRPCError({ code: "FORBIDDEN" });
+
+			const disableOnly =
+				changes.enabled === false && Object.keys(changes).length === 1;
+
+			const existing = await db.query.apikey.findFirst({
+				columns: { metadata: true },
+				where: and(
+					eq(apikey.id, apiKeyId),
+					eq(apikey.referenceId, ctx.user.id),
+				),
+			});
+			if (!existing) {
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "API key not found",
+				});
+			}
+			const organizationId = JSON.parse(
+				existing.metadata || "{}",
+			)?.organizationId;
+			if (typeof organizationId !== "string" || !organizationId) {
+				throw new TRPCError({ code: "FORBIDDEN" });
+			}
+			const allowed = await isSensitiveActionAllowed({
+				sessionId: ctx.session.id,
+				isApiKeyRequest: false,
+				organizationId,
+			});
+			if (!allowed)
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: SENSITIVE_VERIFICATION_REQUIRED,
+				});
+			const membership = await db.query.member.findFirst({
+				columns: { role: true },
+				where: and(
+					eq(member.userId, ctx.user.id),
+					eq(member.organizationId, organizationId),
+				),
+			});
+			// Former members can revoke access but cannot extend or restore it.
+			if (!disableOnly) {
+				if (!membership) throw new TRPCError({ code: "FORBIDDEN" });
+				await assertSignInRequirementForOrganization(ctx, organizationId);
+				await checkPermission(
+					{ user: ctx.user, session: { activeOrganizationId: organizationId } },
+					{ api: ["read"] },
+				);
+			}
+			const key = await updateApiKey(ctx.user.id, apiKeyId, changes);
+			if (!key)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "API key not found",
+				});
+			await audit(
+				{
+					...ctx,
+					session: { activeOrganizationId: organizationId },
+					user: { ...ctx.user, role: membership?.role ?? "non-member" },
+				},
+				{
+					action: "update",
+					resourceType: "user",
+					resourceId: key.id,
+					resourceName: key.name || undefined,
+				},
+			);
+		}),
 
 	deleteApiKey: protectedProcedure
 		.use(requireSensitiveVerification)

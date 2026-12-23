@@ -32,9 +32,11 @@ const isRequiredForOrganization = async (organizationId: string | null) => {
 export const isSensitiveActionAllowed = async ({
 	sessionId,
 	isApiKeyRequest,
+	organizationId,
 }: {
 	sessionId: string | undefined;
 	isApiKeyRequest: boolean;
+	organizationId?: string;
 }) => {
 	if (isApiKeyRequest) return true;
 	if (!sessionId) return false;
@@ -49,7 +51,12 @@ export const isSensitiveActionAllowed = async ({
 		},
 	});
 	if (!row) return false;
-	if (!(await isRequiredForOrganization(row.activeOrganizationId))) return true;
+	if (
+		!(await isRequiredForOrganization(
+			organizationId ?? row.activeOrganizationId,
+		))
+	)
+		return true;
 	return !row.impersonatedBy && isSessionFresh(row);
 };
 
