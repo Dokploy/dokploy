@@ -1,7 +1,8 @@
-name: VPS onboarding checks
+name: Tests
 on:
   push:
-    branches: ["feature/secure-vps-connect"]
+    branches: [main, "feature/**"]
+  pull_request:
 permissions:
   contents: read
 jobs:

@@ -1,7 +1,9 @@
 # OpenDeploy
 
-Deploy applications, databases and Docker Compose services on your own servers. Install it on one VPS
-and manage all the others from there over SSH: domains, backups, firewall, packages, files, terminal.
+Deploy applications, databases and Docker Compose services, and manage all your servers from one place:
+domains, backups, firewall, packages, files, terminal. Install it on your own computer or on one server.
+The other servers need nothing but SSH. Enter the IP address and the password of a server once, and
+OpenDeploy does the rest.
 
 OpenDeploy is a single Rust program. The web interface is rendered on the server with
 [maud](https://maud.lambda.xyz); there is no Node.js at runtime. Its data is in PostgreSQL.
@@ -9,73 +11,125 @@ OpenDeploy is a single Rust program. The web interface is rendered on the server
 It began as a port of [Dokploy](https://github.com/Dokploy/dokploy) and is not affiliated with it. The
 TypeScript code it came from is on the `canary` branch. "The TypeScript build" below means that one.
 
-## Install it on a server
+## Install it
 
-On an empty Linux server with systemd, as root:
+### Linux: your computer or a server
 
 ```sh
-git clone --branch feature/secure-vps-connect --single-branch https://github.com/mh-miyad/dokploy.git
-cd dokploy
-OPENDEPLOY_REF="$(git rev-parse HEAD)" bash install.sh
+curl -fsSL https://raw.githubusercontent.com/mh-miyad/dokploy/main/install.sh -o install.sh
+sudo bash install.sh
 ```
 
-It installs Docker if it is missing, starts PostgreSQL in a container that only this machine can reach,
-and runs OpenDeploy as the systemd service `opendeploy`. The settings with the encryption key are in
-`/etc/opendeploy.env`: keep a copy of that file. New installations listen on loopback. Put a trusted HTTPS proxy in front of the panel.
-Read OPENDEPLOY_SETUP_TOKEN from the host settings to create the first owner. Once an owner exists
-the token cannot create another. Remove the token from the settings after setup. Do not expose port 3000.
-The commands above select this feature branch explicitly. An ordinary release update can replace it.
+There is nothing to set up before or after this. The installer brings Docker and the database, runs
+OpenDeploy as the systemd service `opendeploy`, and prints a link that creates your account. The link works
+once. When you have an account, OpenDeploy sets up the web server for your applications. On a server with a
+public address it also turns on the firewall, blocks addresses that guess SSH passwords, and lets security
+updates install themselves. On your own computer the firewall stays as it is.
 
-It downloads the newest release. Without a release, or when `OPENDEPLOY_REF` names a branch, tag or commit,
-it builds from source, which needs 4 GB of memory and swap together. `OPENDEPLOY_BINARY` installs a program you built yourself, and `PORT` changes
-the port from 3000. The other servers need nothing but SSH: add them in the web interface.
+On a server the web interface can only be reached from that server at first. The installer prints an
+`ssh -L` command: run it on your computer, leave it open and open the link. Later you can give OpenDeploy a
+domain with HTTPS on its Web Server page.
 
-## Quick Connect
+A server with 1 GB of memory and 20 GB of disk is enough. Docker, the database, the web server, OpenDeploy
+and one application with its own PostgreSQL and Redis took 640 MB together in a test.
 
-Back up PostgreSQL and keep the original BETTER_AUTH_SECRET separately before trying this branch.
-Use a staging instance first. Startup migrates existing SSH private keys to encrypted storage.
-Choose a random secret of at least 32 bytes. The same minimum applies to ENCRYPTION_KEY when set.
-Environment-variable key exports do not unlock SSH keys. Restores require the original auth secret.
-Older releases cannot read the new SSH records. Restore the pre-upgrade snapshot to roll back.
+The installer downloads the newest release. Until there is one, it builds OpenDeploy from source, which
+takes several minutes and needs 4 GB of memory and swap together. With less it adds swap for that time.
 
-1. Serve the dashboard over HTTPS. Forward the original Host and overwrite X-Forwarded-Proto with
-   https at the proxy. The panel accepts Quick Connect from a loopback proxy or the single proxy IP
-   set in OPENDEPLOY_TRUSTED_PROXY. Limit backend traffic to that proxy.
-2. Sign in as an owner or administrator trusted with the local host. Set up two-factor authentication
-   under Account. Select Remote Servers → Quick Connect.
-3. Enter the public IP, SSH port, Linux username and the trusted SHA256 host fingerprint.
-   Ask the provider for the fingerprint of the host key negotiated by SSH, usually Ed25519.
-   Never accept an unverified fingerprint. Private addresses and hostnames are excluded from this form.
-4. Enter the VPS password and a fresh authenticator code. This uses SSH password authentication once.
-   An SSH key-only server should use the existing key form. Management requires root or passwordless
-   sudo and standard Linux tools including flock. It does not change sshd, passwords or sudoers.
+Do the same again to update. The program and the database from before are kept, see "Releases and updates".
+The settings with the encryption key are in `/etc/opendeploy.env`. Keep a copy of that file: without it the
+saved SSH keys and variables cannot be read.
 
-| Mode | What happens |
+| Variable | Meaning |
 | --- | --- |
-| Inspect once | Reads a system snapshot as the SSH user. Saves no connection or key. |
-| Existing VPS | Adds one dedicated Ed25519 public key, verifies an independent key login and saves the pinned connection. Leaves packages, containers, volumes and proxy settings alone. |
-| Fresh Ubuntu 24.04 | Performs the same enrollment, then starts an Activity job for the Ubuntu Docker and Compose packages, Swarm and dokploy-network. Needs an empty systemd VPS with IPv4 routing and free ports. |
+| `PORT` | Port of the web interface, 3000 if it is not set |
+| `OPENDEPLOY_LEAVE_MACHINE=1` | Leaves the firewall, swap and updates of the machine as they are |
+| `OPENDEPLOY_REF` | Branch, tag or commit to build from source |
+| `OPENDEPLOY_BINARY` | Path of a program that you built yourself |
 
-A failed key check triggers cleanup. If the server becomes unreachable, verify the indicated key
-in authorized_keys from the provider console. Package installation can partially complete. Review
-Activity before retrying and do not reset an existing Swarm. Web routing and ongoing monitoring
-remain separate opt-in actions. Existing services are not imported automatically.
+### Windows
 
-Use Settings → Rotate SSH key to replace a managed key without entering the VPS password again.
-If cleanup is interrupted, repeat that action to retire the previous public key.
-Use Settings → Revoke access and disconnect after moving dependent services. This requires a fresh
-authenticator code and a reachable VPS. It removes only the dedicated key and the saved connection.
-It does not uninstall packages, undo deployments or kill running processes. Keep an independent
-recovery login. For a new host or changed fingerprint, disconnect before reprovisioning.
-The browser host terminal and Run as root require a fresh code for each request on managed servers. This is a privileged management
-panel. Grant server, Docker and deployment permissions only to people trusted with the host.
+Install [WSL](https://learn.microsoft.com/windows/wsl/install) with Ubuntu and run the two commands above
+in its window. WSL stops soon after its last window is closed, and OpenDeploy with it.
+
+### Mac, and every computer with Docker
+
+```sh
+git clone https://github.com/mh-miyad/dokploy.git opendeploy
+cd opendeploy
+docker compose up -d
+docker compose logs opendeploy
+```
+
+The first start builds the program, which takes several minutes. The log shows the link that creates your
+account. This version manages your servers and deploys to them. It
+does not deploy to the computer it runs on. Only programs on that computer can open it.
+
+## Connect a server
+
+Open Remote Servers → Quick Connect. It asks you to turn on two-factor authentication first, because whoever
+gets into your account controls your servers.
+
+1. Enter the name, IP address, SSH port and user name of the server.
+2. OpenDeploy shows the fingerprint of what answers there. Compare it in the console on your provider's
+   website. The password is only sent to the machine with this fingerprint.
+3. Choose what to do with the server and enter its password.
+
+| Choice | What happens |
+| --- | --- |
+| New server: set up everything | Docker from the packages of Ubuntu, Swarm mode, the web server, firewall, protection against guessed passwords, security updates. For Ubuntu 22.04, 24.04 and 26.04. It stops if Docker or a web server is there already |
+| Server in use: connect and change nothing on it | Adds one SSH key and shows the containers, volumes and ports. Packages, containers, databases, firewall rules and Traefik stay as they are until you change them yourself |
+| Server in use: only watch it | The same, and OpenDeploy refuses every change until you allow them on its Settings tab |
+| Only look at it once | Shows the same overview, adds no key and saves nothing |
+
+The password is used once. It is not saved, and it is in no log. OpenDeploy makes a key for this server
+alone, checks that it can sign in with it, and uses only that key from then on. The user has to be root or
+have `sudo` without a password.
+
+Everything else is on the pages of the server: updates, any command, terminal, files, firewall, services,
+Docker, restart. A terminal or a command on a server connected this way asks for a new code from your
+authenticator app each time. The Security tab turns on the protection of a new server for one in use, and
+turns off signing in over SSH by password. The Settings tab changes the key, and disconnects: that removes
+the key from the server and leaves everything else as it is.
+
+For a server that accepts no passwords, add a key under SSH Keys and then the server under Remote Servers.
+
+## Deploy an application
+
+Open Deploy and paste the address of a Git repository. If it has no Dockerfile, OpenDeploy finds out what it
+is and how to build and start it: Node.js (Next.js, Nuxt, SvelteKit, Astro, Vite, NestJS and others), .NET,
+PHP (Laravel, Symfony, WordPress), Python (Django, FastAPI, Flask, Streamlit), Ruby on Rails, Java (Spring
+Boot), Go, Rust, Deno, Hugo and plain HTML. The redirects and headers of `netlify.toml`, `_redirects`,
+`_headers` and `vercel.json` work for static sites.
+
+If the code uses PostgreSQL, MySQL, MariaDB, MongoDB or Redis, OpenDeploy starts that database on the same
+server and passes its address in the variable the code reads. It also makes up secrets such as `JWT_SECRET`,
+and says which variables only you can fill in.
+
+### On a computer that nobody can reach from outside
+
+Free addresses end in `.localhost` there and work on that computer. "Public link" on the Domains tab of an
+application gives it an address that everybody can open. Cloudflare runs these links for free and for tests:
+the address changes when the computer restarts. For your own domain, connect a Cloudflare Tunnel on the Web
+server tab of the server.
+
+## Security
+
+- The first account needs the link that the installer prints.
+- Creating the first account and connecting servers by password work only over HTTPS, or in a browser on the
+  computer where OpenDeploy runs. If your own reverse proxy handles HTTPS, set `OPENDEPLOY_TRUSTED_PROXY` to
+  its IP address, and let it overwrite `X-Forwarded-Proto` and pass on `Host`.
+- SSH keys are encrypted in the database. The key for that is only in `/etc/opendeploy.env`. A backup of
+  OpenDeploy therefore holds no readable SSH key, and a restore needs that file.
+- OpenDeploy controls your servers. Give rights for servers, Docker and deployments only to people whom you
+  trust with those machines.
 
 ## Releases and updates
 
 Pushing a tag such as `v0.2.0` builds that version for x86_64 and aarch64 and publishes it with
 `.github/workflows/release.yml`. The Updates page then offers it. An update checks the download,
 keeps the program and the database from before in `/var/lib/opendeploy/before-update`, and starts OpenDeploy
-again. To go back:
+again. The installer keeps them too. To go back:
 
 ```sh
 systemctl stop opendeploy
@@ -85,6 +139,9 @@ docker exec -i opendeploy-postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$PO
 systemctl start opendeploy
 ```
 
+Restore the database together with the program: since SSH keys are encrypted, older programs cannot read
+the newer database.
+
 A program built from source looks for releases in `OPENDEPLOY_REPOSITORY`.
 
 ## Run it by hand
@@ -93,12 +150,13 @@ Needs Rust (built and tested with 1.97) and PostgreSQL.
 
 ```sh
 cargo build --release
-# Supply DATABASE_URL and a persistent random BETTER_AUTH_SECRET through your secret manager.
-# On an empty database also set a random OPENDEPLOY_SETUP_TOKEN (32+ characters).
+export DATABASE_URL=postgres://USER:PASSWORD@127.0.0.1/DATABASE
+export BETTER_AUTH_SECRET=...  # 32 characters or more, always the same
 HOST=127.0.0.1 ./target/release/opendeploy
 ```
 
-`HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. Use the setup token over a trusted connection to register the owner.
+`HOST` (default `0.0.0.0`) and `PORT` (default `3000`) are optional. With an empty database the log shows
+the link that creates your account.
 
 Do not run this and the TypeScript build against the same database at the same time: both would run
 every backup and schedule. Backups need Docker on the server they run on, because they use the
@@ -159,11 +217,16 @@ Templates come from `templates.dokploy.com` unless `TEMPLATES_URL` names another
 | Migrations, owner account, sign-in, sessions | Done |
 | Organizations: create, rename, switch, delete | Done |
 | Several servers from one install, over SSH with pinned host keys | Done |
+| Quick Connect: a server by IP address and password, with a key of its own, checks of what runs there, a mode that only watches, key change, disconnect | Done; tried with Ubuntu 24.04 machines in containers, an empty one and one in use, not yet with a rented server |
+| Setting up an empty server: Docker, web server, firewall, Fail2ban, security updates, swap for little memory | Done; tried on Ubuntu 24.04. The steps for Debian and Fedora are written but have not been run |
+| Building a repository without a Dockerfile, with its databases and secrets | Done; tried with 20 sample applications |
+| Public links and Cloudflare Tunnel for machines without a public address | Written after the documentation of Cloudflare; tried with a local stand-in, because the test network cannot reach Cloudflare |
+| Docker version for Mac and Windows | Done; tried on Linux only |
 | Package updates, install and removal (apt tested; dnf, yum and apk untested) | Done |
 | Firewall rules with ufw | Done |
 | Run a command as root | Done |
 | systemd services, server restart | Done; tried on Ubuntu 24.04 with systemd in a container |
-| Installer, updates from the web interface | Done; tried on the same machine, updates with a local release server. The release workflow has not run yet |
+| Installer, updates from the web interface | Done; tried on Ubuntu 24.04 with 1 GB of memory, on a machine behind a router, and as an update of the version before Quick Connect; updates from the web interface with a local release server. The release workflow has not run yet, and WSL is untested |
 | Icons of applications and Compose services, logos of organizations | Done; icons that are only an address on another site are not shown |
 | Docker containers and their details, images, builds, volumes, clean-up, recent events | Done |
 | Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
@@ -237,6 +300,9 @@ The terminal in the browser is [xterm.js](https://github.com/xtermjs/xterm.js) (
 ```sh
 cargo test
 ```
+
+`tests/quick-connect.sh` connects to an SSH server in a container. It needs PostgreSQL and Docker, and runs on
+GitHub for every push to `main`.
 
 ## License
 

@@ -45,7 +45,7 @@ else
 fi
 
 work=$(mktemp -d /var/tmp/opendeploy-install-XXXXXX)
-trap 'swapoff "$work/swap" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap 'swapoff "$work/swap" 2>/dev/null || true; rm -rf "$work" "$program.new"' EXIT
 
 packages() {
   if command -v apt-get >/dev/null; then
@@ -116,10 +116,9 @@ else
   build
 fi
 version=$("$program.new" version) || fail "The program does not run on this server."
-mv -f "$program.new" "$program"
 
 say "Preparing Docker"
-"$program" prepare
+"$program.new" prepare
 
 if [ ! -f "$settings" ] && [ -f "/etc/$old.env" ]; then
   say "Taking over the install named $old"
@@ -128,13 +127,19 @@ if [ ! -f "$settings" ] && [ -f "/etc/$old.env" ]; then
   if [ -d "/var/lib/$old" ]; then mv "/var/lib/$old" /var/lib/opendeploy; fi
   (umask 077; sed 's/^DOKPLOY_REPOSITORY=/OPENDEPLOY_REPOSITORY=/' "/etc/$old.env" >"$settings.part")
   mv "$settings.part" "$settings"
-  rm -f "/etc/$old.env" "/etc/systemd/system/$old.service" "/usr/local/bin/$old"
+  mv -f "/usr/local/bin/$old" "$program"
+  rm -f "/etc/$old.env" "/etc/systemd/system/$old.service"
 fi
 if [ ! -f "$settings" ]; then
   say "Creating the database"
   if docker volume inspect opendeploy-postgres >/dev/null 2>&1; then
     fail "There is a database of an earlier install (Docker volume opendeploy-postgres), but its password in $settings is missing. Restore that file, or delete the container and the volume opendeploy-postgres if you do not need the data."
   fi
+  for try in 1 2 3; do
+    if docker pull -q postgres:17-alpine >/dev/null; then break; fi
+    [ "$try" -lt 3 ] || fail "Docker could not download the database. Check the internet connection of this machine and run this again."
+    sleep 5
+  done
   database_port=5432
   while (exec 3<>"/dev/tcp/127.0.0.1/$database_port") 2>/dev/null; do database_port=$((database_port + 1)); done
   password=$(secret)
@@ -165,6 +170,16 @@ for _ in $(seq 60); do
 done
 [ -n "$ready" ] || fail "The database does not start. Look at: docker logs opendeploy-postgres"
 
+if [ -x "$program" ] && ! cmp -s "$program.new" "$program"; then
+  before=/var/lib/opendeploy/before-update
+  say "Keeping the program and the database from before in $before"
+  (umask 077; mkdir -p "$before"
+   docker exec opendeploy-postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' >"$before/database.dump.part")
+  mv "$before/database.dump.part" "$before/database.dump"
+  cp "$program" "$before/opendeploy"
+fi
+mv -f "$program.new" "$program"
+
 cat >"$unit" <<UNIT
 [Unit]
 Description=OpenDeploy
@@ -190,6 +205,7 @@ for _ in $(seq 60); do
   if curl -fsS -o /dev/null --noproxy '*' "http://127.0.0.1:$port/login" 2>/dev/null; then
     say "OpenDeploy $version is running"
     link=http://localhost:$port
+    address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
     owner=$link/setup?token=$(sed -n 's/^OPENDEPLOY_SETUP_TOKEN=//p' "$settings")
     # Once there is an owner, this page sends the browser to the login.
     if [ "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' "${owner/localhost/127.0.0.1}")" = 200 ]; then
@@ -197,8 +213,10 @@ for _ in $(seq 60); do
     else
       printf 'Open it in the browser:\n\n  %s\n' "$link"
     fi
+    if ! grep -q '^HOST=127\.' "$settings"; then
+      printf '\nOr as before:\n\n  http://%s:%s\n\nThat way has no HTTPS. Once you open it through a domain or the first link, set HOST=127.0.0.1 in %s and restart opendeploy.\n' "${address:-ADDRESS}" "$port" "$settings"
+    fi
     if [ -z "$wsl" ]; then
-      address=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
       printf '\nIf this is a server and not the computer in front of you, run this on your computer first and leave it open:\n\n  ssh -L %s:127.0.0.1:%s root@%s\n' "$port" "$port" "${address:-ADDRESS}"
     fi
     exit 0

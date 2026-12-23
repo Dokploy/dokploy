@@ -161,11 +161,19 @@ pub fn protect_script(target: &Target) -> String {
     PROTECT.replace("@SSH@", &ssh).replace("@PANEL@", &panel)
 }
 
+async fn protect(target: &Target, job: &Job) -> AppResult<()> {
+    let done = target.root_job(&protect_script(target), None, job).await;
+    if done.is_err() {
+        job.line("\nThe server can be used, but its protection is not complete. Press \"Turn on protection\" on its Security tab to try again.");
+    }
+    done
+}
+
 /// Everything for a server on which nothing ran before.
 pub async fn fresh(target: &Target, email: &str, web: bool, job: &Job) -> AppResult<()> {
     target.root_job(SMALL, None, job).await?;
     missing(target, email, web, job).await?;
-    target.root_job(&protect_script(target), None, job).await?;
+    protect(target, job).await?;
     job.line("\nThe server is ready.");
     Ok(())
 }
@@ -201,7 +209,7 @@ pub async fn first_steps(app: App, actor: Actor) {
                 missing(&target, &email, true, &job).await?;
                 traefik::learn_address(&inner, &target, &job).await?;
                 if is_server(&target).await? {
-                    target.root_job(&protect_script(&target), None, &job).await?;
+                    protect(&target, &job).await?;
                 } else {
                     job.line("This looks like your own computer or a machine behind a router, so its firewall stays as it is. The Security tab can turn protection on.");
                 }
