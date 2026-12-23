@@ -21,12 +21,11 @@ use crate::registries::{self, Registry};
 use crate::swarm::{self, APPS_DIR, Defaults, RegistryAuth, Service};
 use crate::util::{app_name, is_docker_name, is_image_ref, now_iso, quote, random};
 use crate::{
-    App, ai, copies, crypto, databases, git, jobs, mounts, networks, patches, previews, servers,
-    ui, uploads, webhook,
+    App, ai, copies, crypto, databases, git, jobs, mounts, networks, patches, previews, resources,
+    servers, ui, uploads, webhook,
 };
 
 const KEPT_IMAGES: i64 = 5;
-const MB: i64 = 1024 * 1024;
 
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
@@ -169,8 +168,6 @@ pub async fn show(
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
     .await?;
-    let megabytes = |column: &str| s.text(column).parse::<i64>().ok().map(|b| b / MB);
-    let cpus = |column: &str| s.text(column).parse::<f64>().ok().map(|n| n / 1e9);
     let (build_args, build_secrets) = (
         swarm::decrypt(s.row["buildArgs"].as_str())?,
         swarm::decrypt(s.row["buildSecrets"].as_str())?,
@@ -281,14 +278,7 @@ pub async fn show(
                 button { "Save variables" }
             }
 
-            h2 { "Resources" }
-            form method="post" action=(format!("{base}/resources")) {
-                label { "Copies to run" input name="replicas" type="number" min="1" max="100" value=(s.number("replicas").unwrap_or(1)) required; }
-                label { "Memory limit in MB (empty for none)" input name="memory" type="number" min="6" value=[megabytes("memoryLimit")]; }
-                label { "CPU limit in cores (empty for none)" input name="cpu" type="number" min="0.01" step="0.01" value=[cpus("cpuLimit")]; }
-                label { "Start command (empty for the image's own)" input name="command" value=(s.text("command")) autocapitalize="off"; }
-                button { "Save resources" }
-            }
+            (resources::form(&s, &format!("{base}/resources"), None))
             p { a href=(format!("{base}/swarm")) { "Health check, restarts, updates and other Swarm settings" } }
 
             h2 { "Published ports" }
@@ -579,39 +569,6 @@ pub async fn save_env(
     let env = i.env.replace('\r', "");
     load(&app, &actor, &id).await?.check(&env)?;
     save(&app, &actor, &id, json!({"env": crypto::encrypt(&env)})).await
-}
-
-#[derive(Deserialize)]
-pub struct ResourceInput {
-    replicas: i32,
-    memory: String,
-    cpu: String,
-    command: String,
-}
-
-pub async fn save_resources(
-    State(app): State<App>,
-    actor: Actor,
-    Path(id): Path<String>,
-    Form(i): Form<ResourceInput>,
-) -> AppResult<Redirect> {
-    if !(1..=100).contains(&i.replicas) {
-        return bad("Choose between 1 and 100 copies.");
-    }
-    let memory = match optional(&i.memory).map(str::parse::<i64>) {
-        None => None,
-        Some(Ok(mb)) if (6..=16_777_216).contains(&mb) => Some((mb * MB).to_string()),
-        _ => return bad("Enter a memory limit of at least 6 MB."),
-    };
-    let cpu = match optional(&i.cpu).map(str::parse::<f64>) {
-        None => None,
-        Some(Ok(n)) if (0.01..=1024.0).contains(&n) => Some(((n * 1e9).round() as i64).to_string()),
-        _ => return bad("Enter a CPU limit such as 0.5 or 2."),
-    };
-    save(&app, &actor, &id, json!({
-        "replicas": i.replicas, "memoryLimit": memory, "cpuLimit": cpu, "command": optional(&i.command),
-    }))
-    .await
 }
 
 #[derive(Deserialize)]

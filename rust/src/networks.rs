@@ -549,7 +549,7 @@ pub async fn section(app: &App, s: &Service, base: &str) -> AppResult<Html> {
     })
 }
 
-async fn save(
+pub async fn save(
     app: &App,
     actor: &Actor,
     table: &'static str,

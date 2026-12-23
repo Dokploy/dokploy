@@ -18,7 +18,7 @@ use crate::jobs::Job;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
-use crate::{App, ai, copies, crypto, jobs, mounts, networks, runs, servers, ui};
+use crate::{App, ai, copies, crypto, jobs, mounts, networks, resources, runs, servers, ui};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
@@ -466,7 +466,7 @@ fn variables(kind: Kind, db: &Service) -> AppResult<Vec<(String, String)>> {
     db.resolve(&(own + &db.env))
 }
 
-fn image(kind: Kind, db: &Service) -> AppResult<&str> {
+pub fn image(kind: Kind, db: &Service) -> AppResult<&str> {
     match db.text("dockerImage") {
         "" => Ok(kind.image()),
         image if is_image_ref(image) => Ok(image),
@@ -733,6 +733,7 @@ pub async fn show(
                 label { "One NAME=value per line" textarea name="env" spellcheck="false" autocomplete="off" { "\n" (db.env) } }
                 button { "Save and redeploy" }
             }
+            (resources::form(&db, &format!("{base}/resources"), Some(image(kind, &db)?)))
             (mounts::section(kind.slug(), &db, &base))
             (networks)
             (place)

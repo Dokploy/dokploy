@@ -78,7 +78,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
 | Storage of applications and databases, files of Compose services and published ports: add, change, remove | Done |
-| Databases: change the password, delete the data and start again | Done |
+| Databases: change the image, the password, limits and the start command; delete the data and start again | Done. PostgreSQL cannot move to another major version in place, so that change is refused with a hint to restore a backup into a new database |
 | Encrypted environment variables, shared by project and environment | Done |
 | Projects and their environments: create, rename, copy, delete, variables; services can be renamed, copied and moved | Done; copies leave out stored data, domains, published ports and backup timetables, so that they cannot disturb the original |
 | Applications from a Docker image or a Git address: Dockerfile and static builds, variables, ports, storage, limits, deployment history, going back to an older version | Done |
@@ -122,7 +122,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Automatic Docker clean-up every night | Done; off on new installs |
 | Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
 | API keys | Done; keys of the TypeScript build keep working |
-| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members and settings. Still missing are AI, DNS, vaults, telemetry, patches, connecting Git accounts, Swarm settings and files. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
+| Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables. Still missing are restoring backups, connection tests, Compose templates, monitoring values, checks and updates of servers, sessions and API keys, and some smaller operations. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only
 open their own account, and services that use a setting marked as

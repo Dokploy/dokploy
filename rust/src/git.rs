@@ -2,6 +2,8 @@
 //! The addresses the services call back stay those of the TypeScript build, because they are
 //! registered there.
 
+pub mod api;
+
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -1654,7 +1656,7 @@ pub fn switch_form(s: &Service, base: &str) -> Html {
     }
 }
 
-async fn switch(
+pub async fn switch(
     app: App,
     actor: Actor,
     table: &'static str,

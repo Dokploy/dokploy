@@ -4,6 +4,7 @@ mod ai;
 mod api;
 mod api_keys;
 mod api_more;
+mod api_update;
 mod apps;
 mod archive;
 mod auth;
@@ -43,6 +44,7 @@ mod previews;
 mod projects;
 mod registries;
 mod requests;
+mod resources;
 mod runs;
 mod schedules;
 mod self_backup;
@@ -337,7 +339,10 @@ fn router(app: App) -> Router {
         .route("/applications/{id}/git", post(apps::save_git))
         .route("/applications/{id}/build", post(apps::save_build))
         .route("/applications/{id}/env", post(apps::save_env))
-        .route("/applications/{id}/resources", post(apps::save_resources))
+        .route(
+            "/applications/{id}/resources",
+            post(resources::save_application),
+        )
         .route("/applications/{id}/ports", post(apps::add_port))
         .route("/applications/{id}/ports/delete", post(apps::delete_port))
         .route("/applications/{id}/mounts", post(mounts::application::add))
@@ -668,6 +673,10 @@ fn router(app: App) -> Router {
         )
         .route("/databases/{kind}/{id}/rebuild", post(databases::rebuild))
         .route("/databases/{kind}/{id}/env", post(databases::set_env))
+        .route(
+            "/databases/{kind}/{id}/resources",
+            post(resources::save_database),
+        )
         .route("/databases/{kind}/{id}/logs", get(databases::logs))
         .route("/databases/{kind}/{id}/delete", post(databases::delete))
         .route("/jobs", get(jobs::list))

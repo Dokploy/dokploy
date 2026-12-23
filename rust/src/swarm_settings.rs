@@ -1,6 +1,8 @@
 //! The settings of a service that go straight to Docker Swarm. Whatever stays empty follows the
 //! defaults in `swarm::spec`.
 
+pub mod api;
+
 use std::collections::HashMap;
 
 use axum::Form;
@@ -461,14 +463,17 @@ async fn page(
     ))
 }
 
+async fn known_networks(app: &App, s: &Service) -> AppResult<Vec<String>> {
+    let networks = networks::of_server(app, &s.organization_id, s.server_id()).await?;
+    let known = networks::for_swarm(&networks);
+    let mut names: Vec<String> = known.iter().map(|n| n.name.clone()).collect();
+    names.push(SHARED.into());
+    Ok(names)
+}
+
 async fn save(app: &App, actor: &Actor, table: &'static str, id: &str, i: &Input) -> AppResult<()> {
     let s = swarm::load(app, actor, table, id).await?;
-    let networks = networks::of_server(app, &s.organization_id, s.server_id()).await?;
-    let mut known: Vec<String> = networks::for_swarm(&networks)
-        .iter()
-        .map(|n| n.name.clone())
-        .collect();
-    known.push(SHARED.into());
+    let known = known_networks(app, &s).await?;
     let columns = read(i, &s.row, &known, table != "application")?;
     swarm::update(app, table, id, &columns).await
 }

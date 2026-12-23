@@ -1,5 +1,7 @@
 //! Traefik settings beyond the domains: its files, more ports, variables and its dashboard.
 
+pub mod api;
+
 use axum::Form;
 use axum::extract::{Path, Query, State};
 use axum::response::Redirect;
@@ -184,6 +186,20 @@ pub struct FileQuery {
     file: Option<String>,
 }
 
+async fn names(target: &Target) -> AppResult<Vec<String>> {
+    let out = target
+        .root(&format!(
+            "cd {ROOT} 2>/dev/null || exit 0; find {MAIN} dynamic -maxdepth 4 -type f \\( -name '*.yml' -o -name '*.yaml' -o -name '*.toml' \\) 2>/dev/null | sort"
+        ))
+        .await?
+        .ok()?;
+    Ok(out
+        .lines()
+        .filter(|n| is_file(n))
+        .map(str::to_string)
+        .collect())
+}
+
 pub async fn files(
     State(app): State<App>,
     actor: Actor,
@@ -221,13 +237,7 @@ pub async fn files(
             },
         ));
     }
-    let out = target
-        .root(&format!(
-            "cd {ROOT} 2>/dev/null || exit 0; find {MAIN} dynamic -maxdepth 4 -type f \\( -name '*.yml' -o -name '*.yaml' -o -name '*.toml' \\) 2>/dev/null | sort"
-        ))
-        .await?
-        .ok()?;
-    let names: Vec<&str> = out.lines().filter(|n| is_file(n)).collect();
+    let names = names(&target).await?;
     Ok(ui::server_page(
         &actor,
         &view,

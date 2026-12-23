@@ -7,6 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use sqlx::{AssertSqlSafe, Row};
@@ -17,10 +18,11 @@ use crate::error::{AppError, AppResult, bad};
 use crate::orgs::clean_name;
 use crate::runs::{SERVICES, table as service_table};
 use crate::swarm::{self, Service};
-use crate::util::{is_image_ref, quote};
+use crate::util::quote;
 use crate::{
-    App, ai, api_more, apps, backups, compose, crypto, databases, dns, domains, jobs, notify,
-    patches, projects, schedules, servers, telemetry, ui, vaults, volumes, webhook,
+    App, ai, api_more, api_update, apps, backups, build, compose, crypto, databases, dns, domains,
+    files, git, jobs, notify, patches, projects, schedules, servers, telemetry, ui, vaults,
+    volumes, web_files, webhook,
 };
 
 pub struct Operation {
@@ -137,7 +139,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "application.update",
         "/applications/{id}/env",
-        "applicationId! name description dockerImage env autoDeploy watchPaths replicas",
+        "applicationId! name description dockerImage env autoDeploy watchPaths replicas memoryLimit memoryReservation cpuLimit cpuReservation command args networkIds detachDokployNetwork sourceType cleanCache createEnvFile enableSubmodules registryId buildServerId rollbackRegistryId isPreviewDeploymentsActive previewRequireCollaboratorPermissions previewWildcard previewPort previewPath previewHttps previewCertificateType previewLimit previewLabels previewEnv previewBuildArgs previewBuildSecrets healthCheckSwarm restartPolicySwarm stopGracePeriodSwarm updateConfigSwarm rollbackConfigSwarm modeSwarm placementSwarm endpointSpecSwarm networkSwarm labelsSwarm ulimitsSwarm",
         "Change an application",
     ),
     post(
@@ -227,7 +229,7 @@ const OPERATIONS: &[Operation] = &[
     post(
         "compose.update",
         "/compose/{id}/env",
-        "composeId! name description env autoDeploy watchPaths sourceType composeFile composePath customGitUrl customGitBranch customGitSSHKeyId enableSubmodules",
+        "composeId! name description env autoDeploy watchPaths sourceType composeFile composePath customGitUrl customGitBranch customGitSSHKeyId enableSubmodules command suffix randomize isolatedDeployment isolatedDeploymentsVolume createEnvFile pullImages triggerType githubId owner repository branch gitlabId gitlabOwner gitlabRepository gitlabBranch gitlabProjectId gitlabPathNamespace giteaId giteaOwner giteaRepository giteaBranch bitbucketId bitbucketOwner bitbucketRepository bitbucketRepositorySlug bitbucketBranch",
         "Change a Compose service",
     ),
     post(
@@ -396,6 +398,9 @@ fn operations() -> impl Iterator<Item = &'static Operation> {
         vaults::api::OPERATIONS,
         telemetry::api::OPERATIONS,
         ai::api::OPERATIONS,
+        git::api::OPERATIONS,
+        files::api::OPERATIONS,
+        web_files::api::OPERATIONS,
     ]
     .into_iter()
     .flatten()
@@ -425,6 +430,7 @@ pub fn reference() -> Html {
     }
 }
 
+#[derive(Deserialize)]
 pub struct Input(Map<String, Value>);
 
 impl Input {
@@ -1175,21 +1181,8 @@ async fn application(
             return Ok(started(apps::delete(state, actor, path, input).await?));
         }
         "update" => {
-            let mut columns = common_columns(&s, &i)?;
-            if i.has("dockerImage") {
-                let image = i.text("dockerImage");
-                if !is_image_ref(image.trim()) {
-                    return bad("Enter a valid image name.");
-                }
-                columns["dockerImage"] = image.trim().into();
-            }
-            if i.has("replicas") {
-                let copies = i.number("replicas", 1)?;
-                if !(1..=100).contains(&copies) {
-                    return bad("Choose between 1 and 100 copies.");
-                }
-                columns["replicas"] = copies.into();
-            }
+            let columns = common_columns(&s, &i)?;
+            api_update::application(&app, &actor, &s, &i).await?;
             swarm::update(&app, "application", &id, &columns).await?;
         }
         "saveDockerProvider" => {
@@ -1271,20 +1264,9 @@ async fn compose_service(
             if i.has("composeFile") {
                 columns["composeFile"] = i.text("composeFile").replace('\r', "").into();
             }
-            if i.has("sourceType") {
-                let source = i.text("sourceType");
-                if !matches!(source.as_str(), "raw" | "git") {
-                    return bad("sourceType must be raw or git.");
-                }
-                columns["sourceType"] = source.into();
-            }
-            let git = [
-                "customGitUrl",
-                "customGitBranch",
-                "customGitSSHKeyId",
-                "composePath",
-            ];
-            if git.iter().any(|f| i.has(f)) || i.has("enableSubmodules") {
+            let own = ["customGitUrl", "customGitBranch", "customGitSSHKeyId"];
+            let shared = i.has("composePath") || i.has("enableSubmodules");
+            if own.iter().any(|f| i.has(f)) || (shared && s.text("sourceType") == "git") {
                 let or = |field: &str| match i.has(field) {
                     true => i.text(field),
                     false => s.text(field).to_string(),
@@ -1298,8 +1280,15 @@ async fn compose_service(
                     "url": or("customGitUrl"), "branch": or("customGitBranch"), "path": or("composePath"),
                     "key": or("customGitSSHKeyId"), "submodules": submodules.then_some("yes"),
                 }))?;
-                let _ = compose::save_git(state, actor, path, input).await?;
+                let _ = compose::save_git(state, actor.clone(), path, input).await?;
+            } else if i.has("composePath") {
+                let path = i.text("composePath");
+                if path.is_empty() || !build::is_repo_path(&path) {
+                    return bad("Enter the path of the Compose file inside the repository.");
+                }
+                columns["composePath"] = path.into();
             }
+            api_update::compose(&app, &actor, &s, &i).await?;
             swarm::update(&app, "compose", &id, &columns).await?;
         }
         _ => return Err(AppError::NotFound),

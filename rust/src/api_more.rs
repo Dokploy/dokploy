@@ -12,10 +12,10 @@ use crate::error::{AppError, AppResult, bad};
 use crate::runs::table as service_table;
 use crate::util::{is_docker_name, quote};
 use crate::{
-    App, ai, apps, backups, certs, checks, compose, copies, databases, dns, docker, domains, git,
-    jobs, keys, members, mounts, networks, nodes, notify, orgs, patches, previews, registries,
+    App, ai, apps, backups, certs, checks, compose, copies, databases, dns, docker, domains, files,
+    git, jobs, keys, members, mounts, networks, nodes, notify, orgs, patches, previews, registries,
     requests, schedules, self_backup, servers, storage, swarm, tags, telemetry, traefik, transfer,
-    vaults, volumes,
+    vaults, volumes, web_files,
 };
 
 /// An empty route means that the operation checks the rights itself, once it knows the service.
@@ -181,8 +181,8 @@ pub const OPERATIONS: &[Operation] = &[
     post(
         "DB.update",
         "/databases/{kind}/{id}/rename",
-        "DBId! name description",
-        "Change the name and description",
+        "DBId! name description dockerImage memoryLimit memoryReservation cpuLimit cpuReservation command args networkIds detachDokployNetwork healthCheckSwarm restartPolicySwarm stopGracePeriodSwarm updateConfigSwarm rollbackConfigSwarm modeSwarm placementSwarm endpointSpecSwarm networkSwarm labelsSwarm ulimitsSwarm",
+        "Change a database. Everything but the name takes effect with the next deployment",
     ),
     post(
         "DB.move",
@@ -686,18 +686,6 @@ pub const OPERATIONS: &[Operation] = &[
         "memberId!",
         "Remove a member. This version takes the memberId",
     ),
-    get(
-        "gitProvider.getAll",
-        "/git-accounts",
-        "",
-        "Connected Git accounts",
-    ),
-    post(
-        "gitProvider.remove",
-        "/git-accounts/{id}/delete",
-        "gitProviderId!",
-        "Remove a Git account",
-    ),
     post(
         "settings.cleanAll",
         "/servers/{id}/docker/prune",
@@ -763,7 +751,7 @@ struct Kind {
     secret: &'static [&'static str],
 }
 
-const KINDS: [Kind; 9] = [
+const KINDS: [Kind; 8] = [
     Kind {
         area: "registry",
         table: "registry",
@@ -811,12 +799,6 @@ const KINDS: [Kind; 9] = [
         table: "server",
         key: "serverId",
         secret: &["metricsConfig"],
-    },
-    Kind {
-        area: "gitProvider",
-        table: "git_provider",
-        key: "gitProviderId",
-        secret: &[],
     },
 ];
 
@@ -975,6 +957,23 @@ pub async fn run(
         "telemetryProvider" => Box::pin(telemetry::api::run(app, actor, action, id, i)).await,
         "ai" => Box::pin(ai::api::run(app, actor, action, id, i)).await,
         "patch" => Box::pin(patches::api::run(app, actor, action, id, i)).await,
+        "gitProvider" | "github" | "gitlab" | "gitea" | "bitbucket" => {
+            Box::pin(git::api::run(app, actor, area, action, id, i)).await
+        }
+        "docker" | "dockerVolume" if action.ends_with("File") || action.ends_with("Files") => {
+            Box::pin(files::api::run(app, actor, action, id, i)).await
+        }
+        "settings" if web_files::api::OPERATIONS.iter().any(|o| o.name == name) => {
+            Box::pin(web_files::api::run(app, actor, action, i)).await
+        }
+        "application" if action.ends_with("TraefikConfig") => {
+            Box::pin(web_files::api::application(app, actor, action, &id, i)).await
+        }
+        "application" | "compose"
+            if action.ends_with("GitProvider") || action.starts_with("save") =>
+        {
+            git::api::service(&app, &actor, table, action, &id, &i).await
+        }
         "port" | "redirects" | "security" | "mounts" | "domain" | "previewDeployment" => {
             Box::pin(of_service(app, actor, area, action, id, i)).await
         }
@@ -1068,7 +1067,10 @@ async fn service(
             let _ = match table {
                 "application" => copies::rename_application(state, actor, Path(id), input).await?,
                 "compose" => copies::rename_compose(state, actor, Path(id), input).await?,
-                _ => copies::rename_database(state, actor, Path((table.into(), id)), input).await?,
+                _ => {
+                    crate::api_update::database(&app, &actor, table, &s, &i).await?;
+                    copies::rename_database(state, actor, Path((table.into(), id)), input).await?
+                }
             };
             Ok(done())
         }
@@ -1748,7 +1750,7 @@ async fn shared(
                 "tag" => tags::delete(state, actor, path).await?,
                 "notification" => notify::delete(state, actor, path).await?,
                 "server" => servers::delete(state, actor, path).await?,
-                _ => git::delete(state, actor, path).await?,
+                _ => return Err(AppError::NotFound),
             };
             return Ok(done());
         }
