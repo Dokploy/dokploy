@@ -57,6 +57,7 @@ pub fn page(actor: &Actor, title: &str, body: Html) -> Html {
                     a href="/organizations" { "Organizations" }
                     a href="/jobs" { "Activity" }
                 }
+                form.inline method="get" action="/search" role="search" { input type="search" name="q" placeholder="Search" aria-label="Search"; }
                 form.inline method="post" action="/organizations/switch" {
                     select name="id" aria-label="Active organization" data-autosubmit {
                         @for (id, name) in &actor.orgs {

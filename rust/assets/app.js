@@ -32,6 +32,31 @@ if (log && log.dataset.status === "running") {
 	poll();
 }
 
+const live = document.querySelector("#live-log[data-live]");
+if (live) {
+	const address = new URL(location.href);
+	address.searchParams.set("raw", "text");
+	live.scrollTop = live.scrollHeight;
+	const update = async () => {
+		try {
+			const reading = String(getSelection()) !== "";
+			if (!document.hidden && !reading) {
+				const response = await fetch(address);
+				if (!response.ok || response.redirected) return;
+				const text = await response.text();
+				const atBottom =
+					live.scrollHeight - live.scrollTop - live.clientHeight < 40;
+				if (live.textContent !== text) live.textContent = text;
+				if (atBottom) live.scrollTop = live.scrollHeight;
+			}
+		} catch {
+			// The server may be restarting; keep trying.
+		}
+		setTimeout(update, 3000);
+	};
+	setTimeout(update, 3000);
+}
+
 for (const figure of document.querySelectorAll("[data-chart]")) {
 	const { times, series } = JSON.parse(figure.dataset.chart);
 	const plot = figure.querySelector(".plot");

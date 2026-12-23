@@ -75,6 +75,8 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
 | Health of a server (memory, disk, open files, addresses left in Docker networks, errors of Docker) | Done |
 | NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
+| Logs of services and containers: search, time span, only errors and warnings, live, download | Done |
+| Search across projects, services and domains | Done |
 | Restarting services; checking whether a domain leads to the server; free test addresses from sslip.io | Done |
 | Downloading a backup file by a link that ends after 15 minutes | Done; tried with a local S3 server |
 | Bookmarked templates; keeping new services off Dokploy's own server | Done |
@@ -124,7 +126,7 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Monitoring: CPU, memory, disk and network per server, CPU and memory per service, limits, messages when a server is overloaded or cannot be reached | Done; measured over SSH, so the monitoring container is not needed |
 | Automatic Docker clean-up every night | Done; off on new installs |
 | Deploying on a push or a new image, by a webhook: GitHub, GitLab, Gitea, Bitbucket, Soft Serve, Docker Hub, GitHub packages | Done; tried with the messages these services document, not with the services |
-| API keys | Done; keys of the TypeScript build keep working |
+| API keys | Done; members need the right to use the API, and keys stop working when it is taken away; keys of the TypeScript build keep working |
 | Public API | Most of it: projects, services and what belongs to them, databases, backups, schedules, servers, Docker, networks, registries, storage, keys, certificates, tags, notifications, members, DNS, vaults, telemetry, AI, patches, Git accounts and their repositories, resources and Swarm settings, files of containers and volumes, and Traefik's files, ports and variables, restoring and downloading backups, connection tests, templates, the list of deployments, and monitoring values. `settings.getOpenApiDocument` describes it as OpenAPI. Still missing are uploads (which need a form instead of JSON) and updates of Dokploy itself. The page Account → API keys lists every operation. Others answer 404, and a field that is not supported is refused |
 
 Until these exist, the build refuses rather than guesses: members with a custom role can only

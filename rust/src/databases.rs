@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
-use axum::response::Redirect;
+use axum::extract::{Path, Query, State};
+use axum::response::{IntoResponse, Redirect, Response};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use maud::{Html, html};
@@ -15,6 +15,7 @@ use crate::apps::check;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
+use crate::logs::Choice;
 use crate::orgs::clean_name;
 use crate::swarm::{self, Defaults, Service};
 use crate::util::{app_name, is_identifier, is_image_ref, now_iso, quote, random};
@@ -998,16 +999,18 @@ pub async fn logs(
     State(app): State<App>,
     actor: Actor,
     Path((kind, id)): Path<(String, String)>,
-) -> AppResult<Html> {
+    Query(choice): Query<Choice>,
+) -> AppResult<Response> {
     let (kind, db) = load(&app, &actor, &kind, &id).await?;
     let (_, target): (_, Target) = servers::open(&app, &actor, db.server_id()).await?;
     let text = target
-        .root(&format!(
-            "docker service logs --raw --tail 500 {} 2>&1 || true",
-            quote(db.app_name()?)
-        ))
+        .root(&choice.of_service(db.app_name()?))
         .await?
         .ok()?;
+    let text = choice.in_order(&text);
+    if let Some(answer) = choice.plain(db.app_name()?, &text) {
+        return Ok(answer);
+    }
     let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::page(
         &actor,
@@ -1015,9 +1018,10 @@ pub async fn logs(
         html! {
             p { a href=(format!("/databases/{}/{id}", kind.slug())) { "Back to the database" } }
             (explain)
-            pre.log { (text) }
+            (choice.show(&text, &[]))
         },
-    ))
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]

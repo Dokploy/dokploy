@@ -63,7 +63,7 @@ pub const OPERATIONS: &[Operation] = &[
     post(
         "user.assignPermissions",
         "/members/{id}",
-        "id! accessedProjects accessedEnvironments accessedServices canCreateProjects canDeleteProjects canCreateEnvironments canDeleteEnvironments canCreateServices canDeleteServices canAccessToDocker canAccessToSSHKeys canAccessToGitProviders canAccessToTraefikFiles",
+        "id! accessedProjects accessedEnvironments accessedServices canCreateProjects canDeleteProjects canCreateEnvironments canDeleteEnvironments canCreateServices canDeleteServices canAccessToDocker canAccessToSSHKeys canAccessToGitProviders canAccessToTraefikFiles canAccessToAPI",
         "Set what a member may do and see. id is the userId",
     ),
     post(

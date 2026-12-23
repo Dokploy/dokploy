@@ -91,8 +91,15 @@ pub async fn authenticate(app: &App, headers: &HeaderMap) -> Result<Actor, Refus
         return Err(Refused::TooMany);
     }
     let limits = access::limits(app, &user.id, &user.org_id, &user.role).await?;
-    Ok(Actor { user, limits })
+    let actor = Actor { user, limits };
+    if !actor.may("api") {
+        return Err(Refused::Invalid);
+    }
+    Ok(actor)
 }
+
+const NO_API: &str =
+    "Only members with the right to use the API can have keys. Ask an owner or admin.";
 
 async fn page(app: &App, actor: &Actor, new: Option<&str>) -> AppResult<Html> {
     let rows = sqlx::query(
@@ -133,6 +140,7 @@ async fn page(app: &App, actor: &Actor, new: Option<&str>) -> AppResult<Html> {
                 }))
             }
             h2 { "New key" }
+            @if !actor.may("api") { p { (NO_API) } } @else {
             p.muted { "A key works for this organization only and can do what you can do in it." }
             form method="post" action="/account/api-keys" {
                 label { "Name" input name="name" required maxlength="32" placeholder="GitHub Actions"; }
@@ -144,6 +152,7 @@ async fn page(app: &App, actor: &Actor, new: Option<&str>) -> AppResult<Html> {
                 button { "Create key" }
             }
             (api::reference())
+            }
         },
     ))
 }
@@ -168,6 +177,9 @@ pub async fn create(
 }
 
 pub async fn make(app: &App, actor: &Actor, i: &KeyInput) -> AppResult<String> {
+    if !actor.may("api") {
+        return Err(AppError::Forbidden(NO_API));
+    }
     let name = i.name.trim();
     if name.is_empty() || name.chars().count() > 32 {
         return bad("Enter a name of at most 32 characters.");

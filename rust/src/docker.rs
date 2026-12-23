@@ -1,6 +1,6 @@
 use axum::Form;
 use axum::extract::{Path, Query, State};
-use axum::response::Redirect;
+use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::Value;
@@ -9,6 +9,7 @@ use sqlx::AssertSqlSafe;
 use crate::access::Actor;
 use crate::error::{AppResult, bad};
 use crate::exec::Target;
+use crate::logs::Choice;
 use crate::notify::{self, Event, Message};
 use crate::runs::SERVICES;
 use crate::util::{is_docker_name, is_image_ref, quote, random};
@@ -204,26 +205,36 @@ pub async fn logs(
     actor: Actor,
     Path(id): Path<String>,
     Query(q): Query<LogsQuery>,
-) -> AppResult<Html> {
+    Query(choice): Query<Choice>,
+) -> AppResult<Response> {
     if !is_docker_name(&q.id) {
         return bad("That is not a valid container.");
     }
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let text = target
-        .root(&format!("docker logs --tail 500 {} 2>&1", quote(&q.id)))
+        .root(&format!(
+            "docker logs {} {} 2>&1",
+            choice.options(),
+            quote(&q.id)
+        ))
         .await?
         .ok()?;
+    let text = choice.filter(&text);
+    if let Some(answer) = choice.plain(&q.id, &text) {
+        return Ok(answer);
+    }
     let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::server_page(
         &actor,
         &view,
         "Docker",
         html! {
-            h2 { "Last 500 log lines of " (q.id) }
+            h2 { "Log of " (q.id) }
             (explain)
-            pre.log { (text) }
+            (choice.show(&text, &[("id", &q.id)]))
         },
-    ))
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]

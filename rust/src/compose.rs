@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::Redirect;
+use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -17,6 +17,7 @@ use crate::domains::{DomainInput, Parsed, check_page, fields, test_host};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
+use crate::logs::Choice;
 use crate::networks::{self, Chosen, Network};
 use crate::notify::{self, Event};
 use crate::orgs::clean_name;
@@ -1541,7 +1542,12 @@ pub async fn containers(target: &Target, s: &Service) -> AppResult<Vec<Vec<Strin
         .collect())
 }
 
-pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn logs(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(choice): Query<Choice>,
+) -> AppResult<Response> {
     let s = load(&app, &actor, &id).await?;
     let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
     let rows = containers(&target, &s).await?;
@@ -1550,12 +1556,17 @@ pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
     } else {
         target
             .root(&format!(
-                "docker compose -p {} logs --no-color --tail 200 2>&1 || true",
-                quote(s.app_name()?)
+                "docker compose -p {} logs --no-color {} 2>&1 || true",
+                quote(s.app_name()?),
+                choice.options()
             ))
             .await?
             .stdout
     };
+    let text = choice.filter(&text);
+    if let Some(answer) = choice.plain(s.app_name()?, &text) {
+        return Ok(answer);
+    }
     Ok(ui::page(
         &actor,
         &format!("{} containers", s.name()),
@@ -1573,9 +1584,10 @@ pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     }
                 }))
             }
-            @if !text.is_empty() { h2 { "Last log lines" } pre.log { (text) } }
+            @if !is_stack(&s) && !rows.is_empty() { h2 { "Log of all containers" } (choice.show(&text, &[])) }
         },
-    ))
+    )
+    .into_response())
 }
 
 #[cfg(test)]

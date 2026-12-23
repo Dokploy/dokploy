@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::Redirect;
+use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::json;
@@ -14,6 +14,7 @@ use crate::build::{self, Build};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
 use crate::jobs::Job;
+use crate::logs::Choice;
 use crate::notify::{self, Event};
 use crate::orgs::clean_name;
 use crate::previews::Preview;
@@ -1201,16 +1202,19 @@ pub async fn stop_service(
     scale(app, actor, id, false).await
 }
 
-pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn logs(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(choice): Query<Choice>,
+) -> AppResult<Response> {
     let s = load(&app, &actor, &id).await?;
     let (_, target) = servers::open(&app, &actor, s.server_id()).await?;
-    let text = target
-        .root(&format!(
-            "docker service logs --raw --tail 500 {} 2>&1 || true",
-            quote(s.app_name()?)
-        ))
-        .await?
-        .ok()?;
+    let text = target.root(&choice.of_service(s.app_name()?)).await?.ok()?;
+    let text = choice.in_order(&text);
+    if let Some(answer) = choice.plain(s.app_name()?, &text) {
+        return Ok(answer);
+    }
     let explain = ai::explain_form(&app, &actor, ai::Log::Service(&text)).await?;
     Ok(ui::page(
         &actor,
@@ -1218,9 +1222,10 @@ pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
         html! {
             p { a href=(format!("/applications/{id}")) { "Back to the application" } }
             (explain)
-            pre.log { (text) }
+            (choice.show(&text, &[]))
         },
-    ))
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]

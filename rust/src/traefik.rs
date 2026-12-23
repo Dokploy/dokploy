@@ -1,6 +1,6 @@
 use axum::Form;
-use axum::extract::{Path, State};
-use axum::response::Redirect;
+use axum::extract::{Path, Query, State};
+use axum::response::{IntoResponse, Redirect, Response};
 use maud::{Html, html};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -9,6 +9,7 @@ use sqlx::PgPool;
 use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Input, QUICK, Target, as_root};
+use crate::logs::Choice;
 use crate::util::{is_host, quote};
 use crate::web_files::{self, Setup};
 use crate::{App, jobs, servers, ui};
@@ -496,20 +497,33 @@ pub async fn restart(
     Ok(Redirect::to(&url))
 }
 
-pub async fn logs(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
+pub async fn logs(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    Query(choice): Query<Choice>,
+) -> AppResult<Response> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let out = target
-        .root("docker logs --tail 300 dokploy-traefik 2>&1 || true")
+        .root(&format!(
+            "docker logs {} dokploy-traefik 2>&1 || true",
+            choice.options()
+        ))
         .await?;
+    let text = choice.filter(&out.stdout);
+    if let Some(answer) = choice.plain("traefik", &text) {
+        return Ok(answer);
+    }
     Ok(ui::server_page(
         &actor,
         &view,
         "Web server",
         html! {
             p { a href=(format!("/servers/{id}/web")) { "Back" } }
-            pre.log { (out.stdout) }
+            (choice.show(&text, &[]))
         },
-    ))
+    )
+    .into_response())
 }
 
 #[derive(Deserialize)]

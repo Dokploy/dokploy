@@ -29,12 +29,13 @@ pub struct Limits {
     pub ssh_keys: bool,
     pub git: bool,
     pub traefik_files: bool,
+    pub api: bool,
     /// The role comes from the enterprise edition, whose rules are not known here.
     unknown_role: bool,
 }
 
 /// The rights an admin can give to a member: form name, database column and text.
-pub const RIGHTS: [(&str, &str, &str); 10] = [
+pub const RIGHTS: [(&str, &str, &str); 11] = [
     ("create_projects", "canCreateProjects", "Create projects"),
     ("delete_projects", "canDeleteProjects", "Delete projects"),
     (
@@ -69,6 +70,11 @@ pub const RIGHTS: [(&str, &str, &str); 10] = [
         "canAccessToTraefikFiles",
         "Read the files of the web server",
     ),
+    (
+        "api",
+        "canAccessToAPI",
+        "Use the API with keys of their own",
+    ),
 ];
 
 /// Shown in place of a form that a member may not use.
@@ -87,6 +93,7 @@ impl Limits {
             "ssh_keys" => self.ssh_keys,
             "git" => self.git,
             "traefik_files" => self.traefik_files,
+            "api" => self.api,
             _ => false,
         }
     }
@@ -138,6 +145,7 @@ pub async fn limits(
         ssh_keys: right("ssh_keys"),
         git: right("git"),
         traefik_files: right("traefik_files"),
+        api: right("api"),
         unknown_role: false,
     }))
 }
@@ -238,7 +246,7 @@ fn permits(l: &Limits, reads: bool, route: &str, id: &str, in_container: bool) -
         "organizations" => reads && rest.is_empty(),
         _ if l.unknown_role => false,
         "jobs" => reads || rest == "{id}/stop",
-        "overview" => reads,
+        "overview" | "search" => reads,
         "projects" => match rest {
             "" => reads || l.create_projects,
             "{id}" | "{id}/env" | "{id}/tags" | "{id}/rename" | "{id}/environments/rename" => {

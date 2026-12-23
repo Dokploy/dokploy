@@ -381,3 +381,21 @@ details + .scroll {
 [hidden] {
 	display: none !important;
 }
+form.filter {
+	max-width: none;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 0.5rem 1rem;
+	margin-bottom: 1rem;
+}
+.filter label {
+	margin: 0;
+}
+.top nav {
+	order: 1;
+	flex-basis: 100%;
+}
+.top [role="search"] {
+	margin-left: auto;
+}
