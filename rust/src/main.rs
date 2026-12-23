@@ -47,6 +47,7 @@ mod storage;
 mod swarm;
 mod swarm_settings;
 mod tags;
+mod telemetry;
 mod templates;
 mod terminal;
 mod traefik;
@@ -455,6 +456,14 @@ fn router(app: App) -> Router {
         .route("/ai/{id}/delete", post(ai::delete))
         .route("/ai/{id}/models", get(ai::models).post(ai::save_model))
         .route("/ai/{id}/test", post(ai::test))
+        .route("/telemetry", get(telemetry::list).post(telemetry::create))
+        .route(
+            "/telemetry/servers/{id}",
+            get(telemetry::server).post(telemetry::save_server),
+        )
+        .route("/telemetry/{id}", post(telemetry::update))
+        .route("/telemetry/{id}/delete", post(telemetry::delete))
+        .route("/telemetry/{id}/test", post(telemetry::test))
         .route("/dns", get(dns::list_providers).post(dns::create))
         .route("/dns/{id}", get(dns::zones).post(dns::update))
         .route("/dns/{id}/delete", post(dns::delete))

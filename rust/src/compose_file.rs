@@ -16,6 +16,8 @@ pub struct Change {
     /// The service of every domain, with its labels unless the domain is turned off.
     pub domains: Vec<(String, Option<Map<String, Value>>)>,
     pub stack: bool,
+    /// For the containers of every service.
+    pub labels: Map<String, Value>,
 }
 
 /// More networks for one service.
@@ -44,6 +46,15 @@ pub fn change(text: &str, c: &Change) -> Result<String, String> {
     }
     if let Some(suffix) = c.suffix.as_ref().or(c.volume_suffix.as_ref()) {
         rename_volumes(&mut doc, suffix);
+    }
+    for (name, service) in services(&mut doc) {
+        let place = &mut service["labels"];
+        to_map(place, "=", Value::String(String::new()));
+        // Labels of an unknown form are left for Docker to complain about.
+        if let Some(labels) = place.as_object_mut() {
+            labels.extend(c.labels.clone());
+            labels.insert("dokploy.service".into(), name.as_str().into());
+        }
     }
     let mut used: Vec<&str> = Vec::new();
     if let Some(network) = &c.isolated {
@@ -535,7 +546,7 @@ secrets: {key: {file: ./k}}
         );
         assert_eq!(
             web["labels"],
-            json!({"a": "b=c", "flag": "", "traefik.enable": "true"})
+            json!({"a": "b=c", "dokploy.service": "web", "flag": "", "traefik.enable": "true"})
         );
         assert!(d["services"]["db"]["networks"].is_null());
         assert_eq!(

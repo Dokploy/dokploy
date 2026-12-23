@@ -12,7 +12,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Remote, Target};
 use crate::orgs::clean_name;
 use crate::util::{app_name, is_host, is_username, now_iso, random};
-use crate::{App, jobs, ui};
+use crate::{App, jobs, telemetry, ui};
 
 pub struct ServerView {
     pub id: String,
@@ -418,6 +418,11 @@ pub async fn delete(
     }
     if has_services(&app, &actor, &id).await? {
         return bad("This server still has applications or databases. Delete them first.");
+    }
+    if telemetry::in_use(&app, &actor, &id).await? {
+        return bad(
+            "This server still sends logs or its load. Remove its choice on the Telemetry page first.",
+        );
     }
     sqlx::query(r#"delete from server where "serverId" = $1"#)
         .bind(&id)

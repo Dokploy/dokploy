@@ -168,6 +168,21 @@ impl Service {
         Ok(format!("{}/{}", self.folder, self.app_name()?))
     }
 
+    /// Container labels that say what a container belongs to.
+    pub fn labels(&self) -> impl Iterator<Item = (String, Value)> {
+        [
+            ("organization.id", self.organization_id.as_str()),
+            ("project.id", &self.project.id),
+            ("project", &self.project.name),
+            ("environment.id", &self.environment.id),
+            ("environment", &self.environment.name),
+            ("application.id", &self.id),
+            ("application", self.name()),
+        ]
+        .into_iter()
+        .map(|(key, value)| (format!("dokploy.{key}"), value.into()))
+    }
+
     pub fn server_id(&self) -> &str {
         self.row["serverId"].as_str().unwrap_or("local")
     }
@@ -284,17 +299,7 @@ pub fn spec(service: &Service, d: Defaults) -> AppResult<Value> {
         .collect::<AppResult<Vec<_>>>()?;
 
     let mut labels = row["labelsSwarm"].as_object().cloned().unwrap_or_default();
-    for (key, value) in [
-        ("organization.id", service.organization_id.as_str()),
-        ("project.id", &service.project.id),
-        ("project", &service.project.name),
-        ("environment.id", &service.environment.id),
-        ("environment", &service.environment.name),
-        ("application.id", &service.id),
-        ("application", service.name()),
-    ] {
-        labels.insert(format!("dokploy.{key}"), value.into());
-    }
+    labels.extend(service.labels());
 
     let mut networks: Vec<&str> = service.networks.iter().map(String::as_str).collect();
     // A copy on another server loses its networks and would otherwise have none at all.

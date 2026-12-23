@@ -25,6 +25,7 @@ use crate::util::{app_name, is_docker_name, now_iso, quote, random};
 use crate::{App, copies, crypto, databases, git, jobs, patches, servers, traefik, ui, webhook};
 
 const OVERRIDE: &str = "dokploy.override.yml";
+const LABELS: &str = "dokploy.labels.json";
 
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
@@ -815,6 +816,7 @@ async fn changes(app: &App, s: &Service, domains: &[Value]) -> AppResult<Option<
         networks,
         domains,
         stack: is_stack(s),
+        labels: origin(s),
     }))
 }
 
@@ -1050,8 +1052,35 @@ fn compose_command(s: &Service) -> AppResult<String> {
     Ok(format!("{command} -f {} $override", quote(&file)))
 }
 
-const FIND_OVERRIDE: &str =
-    "override=; [ ! -f ../dokploy.override.yml ] || override='-f ../dokploy.override.yml'\n";
+/// Collects the files that are merged into the user's own, each behind the option `flag`.
+fn find_override(flag: &str) -> String {
+    format!(
+        "override=; for f in ../{OVERRIDE} ../{LABELS}; do [ ! -f \"$f\" ] || override=\"$override {flag} $f\"; done\n"
+    )
+}
+
+/// Labels that say what a container belongs to. Compose fills in `$` itself.
+fn origin(s: &Service) -> Map<String, Value> {
+    let literal = |v: Value| v.as_str().unwrap_or("").replace('$', "$$").into();
+    s.labels().map(|(k, v)| (k, literal(v))).collect()
+}
+
+/// Only Docker knows the services of a file that came from Git, so the server writes this one.
+fn labels_script(s: &Service, list: &str) -> String {
+    let labels = Value::Object(origin(s)).to_string();
+    let labels = labels.trim_end_matches('}');
+    format!(
+        "rm -f ../{LABELS}
+if names=$({list} config --services 2>/dev/null) && [ -n \"$names\" ]; then
+  sep=
+  {{ printf '{{\"services\":{{'
+  for n in $names; do printf '%s\"%s\":{{\"labels\":%s,\"dokploy.service\":\"%s\"}}}}' \"$sep\" \"$n\" {} \"$n\"; sep=,; done
+  printf '}}}}'; }} > ../{LABELS}
+fi
+",
+        quote(labels)
+    )
+}
 
 /// Shell lines that bring the service's files to the server.
 fn fetch_script(s: &Service, source: Option<(&Source, &str)>) -> AppResult<String> {
@@ -1116,7 +1145,6 @@ fn up_script(s: &Service, domains: &[Value], changed: Option<&str>) -> AppResult
         Some(content) => script += &write_file(&dir, OVERRIDE, &format!("{content:#}\n")),
         None => script += &format!("rm -f {}\n", quote(&format!("{dir}/{OVERRIDE}"))),
     }
-    script += FIND_OVERRIDE;
     let app = quote(s.app_name()?);
     let network = own_network(s)?;
     if let Some(network) = &network {
@@ -1135,16 +1163,26 @@ fn up_script(s: &Service, domains: &[Value], changed: Option<&str>) -> AppResult
             }
             script += &format!("export {key}={}\n", quote(&value));
         }
+        script += &match changed {
+            Some(_) => format!("rm -f ../{LABELS}\n"),
+            None => labels_script(s, &format!("docker compose -f {}", quote(&file))),
+        };
+        script += &find_override("-c");
         script += &match command {
             Some(command) => format!("{command}\n"),
             None => format!(
-                "docker stack deploy --detach=true --prune --with-registry-auth -c {} ${{override:+-c ../{OVERRIDE}}} {app}\n",
+                "docker stack deploy --detach=true --prune --with-registry-auth -c {} $override {app}\n",
                 quote(&file)
             ),
         };
         return Ok(script + &wait_for_stack(&app));
     }
     let compose = compose_command(s)?;
+    script += &match changed {
+        Some(_) => format!("rm -f ../{LABELS}\n"),
+        None => labels_script(s, compose.trim_end_matches(" $override")),
+    };
+    script += &find_override("-f");
     // Without this check a misspelt name would surface as "neither an image nor a build context".
     for d in domains.iter().filter(|_| changed.is_none()) {
         let name = d["serviceName"].as_str().unwrap_or("");
@@ -1309,8 +1347,9 @@ pub async fn start(
         return bad("A Swarm stack is removed when it is stopped. Use Deploy to start it again.");
     }
     let script = format!(
-        "set -e\ncd {} 2>/dev/null || {{ echo 'Deploy this service first.' >&2; exit 1; }}\n{FIND_OVERRIDE}{} up -d",
+        "set -e\ncd {} 2>/dev/null || {{ echo 'Deploy this service first.' >&2; exit 1; }}\n{}{} up -d",
         quote(&format!("{}/code", s.dir()?)),
+        find_override("-f"),
         compose_command(&s)?
     );
     run(app, actor, s, "Start", script, "done").await

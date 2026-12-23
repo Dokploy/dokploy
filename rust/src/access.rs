@@ -352,6 +352,8 @@ mod tests {
             "/ai",
             "/ai/explain",
             "/ai/suggestions/{id}",
+            "/telemetry",
+            "/telemetry/servers/{id}",
             "/dns",
             "/dns/{id}",
             "/dns/{id}/records",
