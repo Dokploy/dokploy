@@ -88,6 +88,39 @@ pub fn init() {
     LazyLock::force(&KEYS);
 }
 
+/// What Traefik adds to requests for this panel, so that they can be told from others that claim
+/// to have come through it. There is none while the secret is a known one.
+pub fn proxy_mark() -> Option<String> {
+    ssh_ready().then(|| hex::encode(Sha256::digest(format!("panel proxy {}", *AUTH_SECRET))))
+}
+
+pub fn ssh_ready() -> bool {
+    AUTH_SECRET.len() >= 32
+        && *AUTH_SECRET != LEGACY_SECRET
+        && read_secret("ENCRYPTION_KEY").is_none_or(|key| key.len() >= 32 && key != LEGACY_SECRET)
+}
+
+pub fn encrypt_ssh(private: &str) -> Result<String> {
+    if !ssh_ready() {
+        bail!(
+            "SSH key storage requires a random BETTER_AUTH_SECRET and, if configured, ENCRYPTION_KEY of at least 32 bytes"
+        );
+    }
+    if private.is_empty() || private.starts_with(PREFIX) {
+        bail!("expected an unencrypted OpenSSH key");
+    }
+    // Variable backup exports may include the variable decryption keys.
+    // Use the same separate secret store as two-factor credentials instead.
+    Ok(format!("ssh:v1:{}", seal(private)))
+}
+
+pub fn decrypt_ssh(stored: &str) -> Result<String> {
+    match stored.strip_prefix("ssh:v1:") {
+        Some(ciphertext) => unseal(ciphertext),
+        None => decrypt(stored),
+    }
+}
+
 pub fn encrypt(value: &str) -> String {
     if value.is_empty() || value.starts_with(PREFIX) {
         return value.into();

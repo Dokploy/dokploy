@@ -1,4 +1,12 @@
-use std::time::Duration;
+use crate::{quick_connect, two_factor};
+use axum::Form;
+use axum::extract::ConnectInfo;
+use axum::response::Redirect;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -54,6 +62,45 @@ fn check_container(name: &str) -> AppResult<()> {
     bad("That is not a valid container.")
 }
 
+type Grants = HashMap<([u8; 32], String, String), Instant>;
+static GRANTS: LazyLock<Mutex<Grants>> = LazyLock::new(Mutex::default);
+
+fn grant(actor: &Actor, server: &str, issue: bool, consume: bool) -> bool {
+    let mut grants = GRANTS.lock().unwrap();
+    grants.retain(|_, when| when.elapsed() < Duration::from_secs(90));
+    let key = (
+        Sha256::digest(actor.token.as_bytes()).into(),
+        actor.org_id.clone(),
+        server.to_owned(),
+    );
+    if issue {
+        grants.insert(key, Instant::now());
+        true
+    } else if consume {
+        grants.remove(&key).is_some()
+    } else {
+        grants.contains_key(&key)
+    }
+}
+
+pub async fn unlock(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Form(confirm): Form<quick_connect::Confirm>,
+) -> AppResult<Redirect> {
+    quick_connect::transport(peer, &headers)?;
+    if !actor.is_admin() || !quick_connect::managed(&app, &actor, &id).await? {
+        return Err(AppError::NotFound);
+    }
+    servers::open(&app, &actor, &id).await?;
+    two_factor::require_fresh(&app, &actor, &confirm.code).await?;
+    grant(&actor, &id, true, false);
+    Ok(Redirect::to(&format!("/servers/{id}/terminal")))
+}
+
 pub async fn show(
     State(app): State<App>,
     actor: Actor,
@@ -62,7 +109,31 @@ pub async fn show(
 ) -> AppResult<impl IntoResponse> {
     check_container(&q.container)?;
     let (view, _) = servers::open(&app, &actor, &id).await?;
+    view.changeable()?;
     let in_container = !q.container.is_empty();
+    if !in_container
+        && quick_connect::managed(&app, &actor, &id).await?
+        && !grant(&actor, &id, false, false)
+    {
+        let page = ui::server_page(
+            &actor,
+            &view,
+            "Terminal",
+            html! {
+                form method="post" action=(format!("/servers/{id}/terminal/unlock")) {
+                    (quick_connect::code_field())
+                    button { "Open one terminal session" }
+                }
+            },
+        );
+        return Ok((
+            [(
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
+            )],
+            page,
+        ));
+    }
     let url = format!("/servers/{id}/terminal/connect?container={}", q.container);
     let page = ui::server_page(
         &actor,
@@ -143,6 +214,15 @@ pub async fn connect(
     }
     check_container(&q.container)?;
     let (view, target) = servers::open(&app, &actor, &id).await?;
+    view.changeable()?;
+    if q.container.is_empty()
+        && quick_connect::managed(&app, &actor, &id).await?
+        && !grant(&actor, &id, false, true)
+    {
+        return Err(AppError::Forbidden(
+            "Reload Terminal and enter a new authenticator code.",
+        ));
+    }
     Ok(upgrade.on_upgrade(move |mut socket| async move {
         let size = size(q.cols, q.rows);
         let mark = random(16);
@@ -152,7 +232,7 @@ pub async fn connect(
         {
             Ok(session) => {
                 tracing::info!("{} opened a terminal on {}", actor.email, view.name);
-                talk(&app, &actor, !q.container.is_empty(), socket, session).await;
+                talk(&app, &actor, &id, !q.container.is_empty(), socket, session).await;
                 if !q.container.is_empty() {
                     let _ = target.user(&hang_up(&q.container, &mark)).await;
                 }
@@ -181,6 +261,7 @@ fn parse_size(text: &str) -> Option<(u16, u16)> {
 async fn talk(
     app: &App,
     actor: &Actor,
+    server: &str,
     in_container: bool,
     mut socket: WebSocket,
     session: Session,
@@ -220,7 +301,10 @@ async fn talk(
                 None => break "The terminal ended.".into(),
             },
             _ = recheck.tick() => {
-                if matches!(access::still_allowed(app, actor, in_container).await, Ok(false)) {
+                let present = server == "local" || sqlx::query_scalar::<_, bool>(
+                    r#"select exists(select 1 from server where "serverId"=$1 and "organizationId"=$2)"#
+                ).bind(server).bind(&actor.org_id).fetch_one(&app.pool).await.unwrap_or(false);
+                if !present || !access::still_allowed(app, actor, in_container).await.unwrap_or(false) {
                     break "You are signed out or no longer have access.".to_string();
                 }
                 if socket.send(Message::Ping(Bytes::new())).await.is_err() {
@@ -236,6 +320,22 @@ async fn talk(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grant_is_single_use_and_scoped_to_the_session_and_host() {
+        let mut actor = Actor {
+            user: auth::User::default(),
+            limits: None,
+        };
+        actor.user.token = "test token".into();
+        grant(&actor, "one", true, false);
+        assert!(!grant(&actor, "two", false, true));
+        let mut other = actor.clone();
+        other.user.token = "another token".into();
+        assert!(!grant(&other, "one", false, true));
+        assert!(grant(&actor, "one", false, true));
+        assert!(!grant(&actor, "one", false, true));
+    }
 
     #[test]
     fn sizes_are_kept_sane() {

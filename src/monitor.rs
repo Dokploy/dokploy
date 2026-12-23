@@ -176,7 +176,7 @@ async fn save(app: &App, server: &str, s: &Sample) -> AppResult<()> {
 
 async fn measure(app: App, plan: Plan, counts: Counts) {
     let actor = runs::timetable(plan.org.clone());
-    let (view, result) = match servers::open(&app, &actor, &plan.server).await {
+    let (view, result) = match servers::reach(&app, &actor, &plan.server).await {
         Ok((view, target)) => (view, target.root(SAMPLE).await.and_then(|o| o.ok())),
         Err(e) => return tracing::warn!("monitoring {}: {e:?}", plan.server),
     };

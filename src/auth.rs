@@ -12,8 +12,10 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use maud::html;
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, Row};
 
+use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::util::{is_docker_name, now_iso, random};
 use crate::{App, two_factor, ui};
@@ -25,12 +27,45 @@ const FAILURE_WINDOW: Duration = Duration::from_secs(15 * 60);
 static DUMMY_HASH: LazyLock<String> =
     LazyLock::new(|| bcrypt::hash("no such account", 10).expect("bcrypt cost is valid"));
 
+/// Whoever knows this may create the owner account, once.
+static SETUP_TOKEN: LazyLock<String> = LazyLock::new(|| {
+    std::env::var("OPENDEPLOY_SETUP_TOKEN")
+        .ok()
+        .filter(|t| t.len() >= 32)
+        .unwrap_or_else(|| random(48))
+});
+
+/// The page that creates the owner account, while there is none.
+pub async fn setup_link(app: &App) -> AppResult<Option<String>> {
+    Ok((!has_owner(app).await?).then(|| format!("/setup?token={}", *SETUP_TOKEN)))
+}
+
 type Failures = HashMap<(IpAddr, String), Vec<Instant>>;
 
 #[derive(Clone, Default)]
 pub struct LoginLimiter(Arc<Mutex<Failures>>);
 
 impl LoginLimiter {
+    pub(crate) fn ssh_attempt(&self, ip: IpAddr, user: &str) -> AppResult<()> {
+        let by_host = (ip, "vps".to_owned());
+        let by_user = (IpAddr::from([0; 4]), format!("vps:{user}"));
+        if self.blocked(&by_host) || self.blocked(&by_user) {
+            return bad("Too many VPS connections. Wait 15 minutes.");
+        }
+        self.fail(by_host);
+        self.fail(by_user);
+        Ok(())
+    }
+
+    pub(crate) fn ssh_look(&self, ip: IpAddr, user: &str) -> AppResult<()> {
+        let key = (ip, format!("look:{user}"));
+        if self.blocked(&key) {
+            return bad("Too many attempts. Wait 15 minutes.");
+        }
+        self.fail(key);
+        Ok(())
+    }
+
     fn blocked(&self, key: &(IpAddr, String)) -> bool {
         let mut map = self.0.lock().unwrap();
         map.retain(|_, times| {
@@ -183,7 +218,10 @@ pub async fn guard(request: Request, next: Next) -> Response {
     {
         return (StatusCode::FORBIDDEN, "Cross-site request rejected").into_response();
     }
-    let mut response = next.run(request).await;
+    let mut response = match *request.method() {
+        Method::GET | Method::HEAD => crate::servers::looking(next.run(request)).await,
+        _ => next.run(request).await,
+    };
     let headers = response.headers_mut();
     for (name, value) in [
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
@@ -285,16 +323,44 @@ pub struct SetupInput {
     name: String,
     email: String,
     password: String,
+    setup_token: String,
 }
 
-pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
+fn setup_transport(peer: SocketAddr, headers: &HeaderMap) -> AppResult<()> {
+    if crate::quick_connect::confidential(peer, headers) {
+        return Ok(());
+    }
+    Err(AppError::Forbidden(
+        "The owner account is created over HTTPS or on this machine itself. On a server, run ssh -L 3000:127.0.0.1:3000 root@ITS-ADDRESS on your computer, leave it open and use http://localhost:3000.",
+    ))
+}
+
+#[derive(Default, Deserialize)]
+pub struct SetupQuery {
+    #[serde(default)]
+    token: String,
+}
+
+pub async fn setup_form(
+    State(app): State<App>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Query(query): Query<SetupQuery>,
+) -> AppResult<Response> {
     if has_owner(&app).await? {
         return Ok(Redirect::to("/login").into_response());
     }
+    setup_transport(peer, &headers)?;
     Ok(ui::bare_page(
         "Create the owner account",
         html! {
             form method="post" action="/setup" {
+                @if query.token.is_empty() {
+                    label { "Setup token" input name="setup_token" type="password" required autocomplete="off"; }
+                    p.muted { "The installer printed a link that fills it in. It is also in /etc/opendeploy.env as OPENDEPLOY_SETUP_TOKEN." }
+                } @else {
+                    input type="hidden" name="setup_token" value=(query.token);
+                }
                 label { "Name" input name="name" required autocomplete="name"; }
                 label { "Email" input name="email" type="email" required autocomplete="username"; }
                 label { "Password" input name="password" type="password" required minlength="8" autocomplete="new-password"; }
@@ -307,9 +373,16 @@ pub async fn setup_form(State(app): State<App>) -> AppResult<Response> {
 
 pub async fn setup(
     State(app): State<App>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Form(input): Form<SetupInput>,
 ) -> AppResult<Response> {
+    setup_transport(peer, &headers)?;
+    if Sha256::digest(&input.setup_token) != Sha256::digest(&*SETUP_TOKEN) {
+        return bad(
+            "The setup token is wrong. Use the link that the installer printed, or OPENDEPLOY_SETUP_TOKEN from /etc/opendeploy.env.",
+        );
+    }
     let email = input.email.trim().to_lowercase();
     if !email.contains('@') || input.name.trim().is_empty() {
         return bad("Enter your name and a valid email address.");
@@ -341,6 +414,20 @@ pub async fn setup(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+    let owner = Actor {
+        user: User {
+            id: user_id.clone(),
+            email,
+            org_id,
+            role: "owner".into(),
+            local: true,
+            ..Default::default()
+        },
+        limits: None,
+    };
+    if std::env::var("OPENDEPLOY_LEAVE_MACHINE").is_err() {
+        tokio::spawn(crate::setup::first_steps(app.clone(), owner));
+    }
     start_session(&app, &headers, &user_id, "/").await
 }
 

@@ -1300,7 +1300,7 @@ async fn application(
                 "build_type": i.text("buildType"), "dockerfile": or("dockerfile"), "context": or("dockerContextPath"),
                 "railpack": or("railpackVersion"), "heroku": or("herokuVersion"),
                 "stage": or("dockerBuildStage"), "publish": or("publishDirectory"), "spa": yes(spa),
-                "env_file": yes(s.flag("createEnvFile")), "no_cache": yes(s.flag("cleanCache")),
+                "env_file": yes(s.flag("createEnvFile")), "no_cache": yes(s.flag("cleanCache")), "services": yes(crate::auto::known(&app, &id).await?.services),
                 "build_args": swarm::decrypt(s.row["buildArgs"].as_str())?,
                 "build_secrets": swarm::decrypt(s.row["buildSecrets"].as_str())?,
             }))?;

@@ -80,6 +80,17 @@ pub async fn run(pool: &PgPool) -> Result<()> {
              server_id text primary key references public.server("serverId") on delete cascade,
              fingerprint text not null
            );
+           create table if not exists opendeploy.managed_access (
+             server_id text primary key references public.server("serverId") on delete cascade,
+             key_id text unique not null references public."ssh-key"("sshKeyId") on delete restrict,
+             mode text not null
+           );
+           alter table opendeploy.managed_access add column if not exists retired text;
+           alter table opendeploy.managed_access drop constraint if exists managed_access_mode_check;
+           create or replace view opendeploy.shared_ssh_keys as
+             select k.* from public."ssh-key" k where not exists (
+               select 1 from opendeploy.managed_access a where a.key_id = k."sshKeyId"
+             );
            create table if not exists opendeploy.job (
              id text primary key,
              organization_id text not null references public.organization(id) on delete cascade,

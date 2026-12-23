@@ -9,11 +9,12 @@ use serde_json::{Value, json};
 
 use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
-use crate::{App, jobs, servers, ui};
+use crate::{App, jobs, servers, setup, ui};
 
 /// `sshd -T` prints the settings in effect, whichever file they come from.
 const FACTS: &str = r#"
 has() { command -v "$1" >/dev/null 2>&1; }
+has apt-get && echo apt=yes
 if has ufw; then
   echo "firewall=$(LC_ALL=C ufw status verbose 2>/dev/null | awk '/^Status:/{print $2}')"
   echo "incoming=$(LC_ALL=C ufw status verbose 2>/dev/null | awk '/^Default:/{print $2}')"
@@ -79,6 +80,17 @@ impl Facts {
         found.unwrap_or(0)
     }
 
+    fn can_be_protected(&self) -> bool {
+        self.get("apt") == "yes"
+            && (!matches!(self.get("firewall"), "active" | "running")
+                || self.get("jail") != "yes"
+                || self.get("updates") != "yes")
+    }
+
+    fn takes_passwords(&self) -> bool {
+        self.get("passwordauthentication") == "yes" && self.get("pubkeyauthentication") == "yes"
+    }
+
     /// What was checked, whether it is fine, and what it means.
     fn security(&self) -> Vec<(&'static str, bool, String)> {
         let mut rows = Vec::new();
@@ -115,10 +127,14 @@ impl Facts {
             rows.push(("SSH sign-in with a key", keys, text.into()));
             // PAM asks for the password through this second way when it is on.
             let password = password == "yes" || self.get("kbdinteractiveauthentication") == "yes";
-            rows.push(("SSH sign-in with a password", !password, match password {
-                true => "Allowed, so passwords can be guessed. Set PasswordAuthentication and KbdInteractiveAuthentication to no once your key works.".into(),
-                false => "Not allowed.".into(),
-            }));
+            rows.push((
+                "SSH sign-in with a password",
+                !password,
+                match password {
+                    true => "Allowed, so passwords can be guessed.".into(),
+                    false => "Not allowed.".into(),
+                },
+            ));
             let root = self.get("permitrootlogin");
             rows.push((
                 "SSH sign-in as root",
@@ -138,11 +154,7 @@ impl Facts {
             ),
             ("active", _) => ("Fail2ban", false, "Runs, but does not watch SSH.".into()),
             ("stopped", _) => ("Fail2ban", false, "Installed, but not running.".into()),
-            _ => (
-                "Fail2ban",
-                false,
-                "Not installed. You can add the package fail2ban in Updates and packages.".into(),
-            ),
+            _ => ("Fail2ban", false, "Not installed.".into()),
         });
         let updates = self.get("updates") == "yes";
         rows.push((
@@ -176,6 +188,32 @@ pub async fn json(app: &App, actor: &Actor, id: &str) -> AppResult<Value> {
     }))
 }
 
+pub async fn protect(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    let script = setup::protect_script(&target);
+    let title = format!("Protect {}", view.name);
+    let url = jobs::root_script(&app, &actor, target, title, script, None).await?;
+    Ok(Redirect::to(&url))
+}
+
+pub async fn keys_only(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    let (view, target) = servers::open(&app, &actor, &id).await?;
+    // OpenDeploy itself signs in with a key, so for other servers one is known to work.
+    let works = if target.is_local() { "" } else { "yes" };
+    let script = format!("SSH_KEY_WORKS={works}\n{}", setup::KEYS_ONLY);
+    let title = format!("Turn off SSH passwords on {}", view.name);
+    let url = jobs::root_script(&app, &actor, target, title, script, None).await?;
+    Ok(Redirect::to(&url))
+}
+
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let (view, target) = servers::open(&app, &actor, &id).await?;
     let facts = Facts::parse(&target.root(FACTS).await?.ok()?);
@@ -192,6 +230,14 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                     tr { td { (name) } td { @if good { span class="badge good" { "OK" } } @else { span class="badge bad" { "Check" } } } td { (text) } }
                 }
             }))
+            @if facts.can_be_protected() {
+                (ui::main_action(&format!("/servers/{id}/security/protect"), "Turn on protection", Some("Set up the firewall, SSH protection and security updates on this server?")))
+                p.muted { "Installs ufw, fail2ban and unattended-upgrades where they are missing. The firewall keeps SSH, 80 and 443 open, and stays off if another port is in use." }
+            }
+            @if facts.takes_passwords() {
+                (ui::action(&format!("/servers/{id}/security/keys-only"), "Turn off SSH passwords",
+                    Some("From now on SSH accepts only keys, for you as well. If you have no key of your own, only the console of your provider lets you in without OpenDeploy. Continue?"), &[]))
+            }
             p { "Clock of the server: " (facts.get("time")) ". Its time zone is " (facts.get("zone")) "." }
             h2 { "Graphics cards" }
             @if cards == 0 {

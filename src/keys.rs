@@ -14,9 +14,30 @@ use crate::orgs::clean_name;
 use crate::util::{now_iso, random};
 use crate::{App, ui};
 
+/// A shared database may have keys written by a previous version.
+pub async fn protect_existing(pool: &sqlx::PgPool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    let rows = sqlx::query(
+        r#"select "sshKeyId", "privateKey" from "ssh-key"
+           where "privateKey" <> '' and "privateKey" not like 'ssh:v1:%' for update"#,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for row in rows {
+        let private = crate::crypto::decrypt_ssh(row.get(1))?;
+        sqlx::query(r#"update "ssh-key" set "privateKey" = $1 where "sshKeyId" = $2"#)
+            .bind(crate::crypto::encrypt_ssh(&private)?)
+            .bind(row.get::<String, _>(0))
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let rows = sqlx::query(
-        r#"select "sshKeyId", name, "publicKey" from "ssh-key"
+        r#"select "sshKeyId", name, "publicKey" from opendeploy.shared_ssh_keys
            where "organizationId" = $1 order by "createdAt" desc"#,
     )
     .bind(&actor.org_id)
@@ -66,6 +87,9 @@ pub async fn create(
     actor: Actor,
     Form(input): Form<KeyInput>,
 ) -> AppResult<Redirect> {
+    if !crate::crypto::ssh_ready() {
+        return bad("Set a strong BETTER_AUTH_SECRET before saving SSH keys.");
+    }
     let name = clean_name(&input.name)?;
     let pasted = input.private_key.replace('\r', "");
     let (private, key) = if pasted.trim().is_empty() {
@@ -95,7 +119,7 @@ pub async fn create(
            values ($1, $2, $3, $4, $5, $6)"#,
     )
     .bind(random(21))
-    .bind(private)
+    .bind(crate::crypto::encrypt_ssh(&private)?)
     .bind(public)
     .bind(name)
     .bind(now_iso())
@@ -117,7 +141,7 @@ pub async fn rename(
     Form(i): Form<NameInput>,
 ) -> AppResult<Redirect> {
     let changed = sqlx::query(
-        r#"update "ssh-key" set name = $1 where "sshKeyId" = $2 and "organizationId" = $3"#,
+        r#"update opendeploy.shared_ssh_keys set name = $1 where "sshKeyId" = $2 and "organizationId" = $3"#,
     )
     .bind(clean_name(&i.name)?)
     .bind(&id)

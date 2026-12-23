@@ -567,7 +567,7 @@ done | sort -u"#
             .fetch_one(&app.pool)
             .await?
         }
-        "server.setupWithLogs" => started(servers::prepare(state, actor, path).await?),
+        "server.setupWithLogs" => started(servers::api_prepare(&app, &actor, &server).await?),
         "server.setupMonitoring" => {
             let limit = |name: &str| i.number(name, 0);
             let input = json!({"cpu": limit("cpu")?, "memory": limit("memory")?, "disk": limit("disk")?});

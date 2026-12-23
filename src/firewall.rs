@@ -170,6 +170,17 @@ struct Firewall {
     access: Access,
 }
 
+fn panel_port() -> u16 {
+    std::env::var("PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(3000)
+}
+
+fn panel_is_closed() -> bool {
+    std::env::var("HOST").is_ok_and(|h| h.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
+}
+
 async fn load(target: &Target) -> AppResult<Firewall> {
     let connection = target.user("echo \"$SSH_CONNECTION\"").await?.ok()?;
     let mut parts = connection.split_whitespace();
@@ -193,12 +204,10 @@ echo installed; ufw status verbose || exit 1; echo '--rules--'; ufw show added",
             .split_whitespace()
             .filter_map(|p| p.parse().ok())
             .collect();
-        ports.push(
-            std::env::var("PORT")
-                .ok()
-                .and_then(|p| p.parse().ok())
-                .unwrap_or(3000),
-        );
+        // A panel that only this machine can reach needs no open port.
+        if !panel_is_closed() {
+            ports.push(panel_port());
+        }
         None
     } else {
         client
@@ -335,6 +344,10 @@ pub async fn enable(
             let rule = Rule::new(&format!("allow {port}/tcp"));
             script += &format!("ufw {}\n", rule.shell());
             rules.push(rule);
+        }
+        if id == "local" && panel_is_closed() {
+            let port = panel_port();
+            script += &format!("ufw allow from 172.16.0.0/12 to any port {port} proto tcp\n");
         }
         if !fw.access.survives(&rules) {
             return bad("An existing rule blocks the port OpenDeploy uses to reach this server. Delete that rule first.");

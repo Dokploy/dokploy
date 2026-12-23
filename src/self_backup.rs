@@ -604,6 +604,15 @@ pg pg_restore --no-password --no-owner --no-acl --exit-on-error -d {} <{BASE}/{s
                 .await?
                 .ok()?;
             let mut connection = pool.acquire().await?;
+            let ssh_keys: Vec<String> = sqlx::query_scalar(
+                r#"select "privateKey" from "ssh-key" where "privateKey" like 'ssh:v1:%'"#
+            ).fetch_all(&mut *connection).await?;
+            if ssh_keys.iter().any(|k| crypto::decrypt_ssh(k).is_err()) {
+                if !force {
+                    return bad("The SSH keys in this backup need the BETTER_AUTH_SECRET of the old server. Start OpenDeploy with it, or choose to restore without them.");
+                }
+                job.line("The SSH keys in this backup cannot be read, so the servers have to be connected again.");
+            }
             if !force && !readable(&mut connection, &keys).await? {
                 return bad("The saved variables in this backup were encrypted with another key. Start OpenDeploy with the BETTER_AUTH_SECRET or ENCRYPTION_KEY of the old server, or choose to restore without them.");
             }

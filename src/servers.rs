@@ -1,7 +1,9 @@
 use std::collections::HashMap;
+use std::net::SocketAddr;
 
 use axum::Form;
-use axum::extract::{Path, State};
+use axum::extract::{ConnectInfo, Path, State};
+use axum::http::HeaderMap;
 use axum::response::Redirect;
 use maud::{Html, html};
 use serde::Deserialize;
@@ -11,17 +13,49 @@ use crate::access::Actor;
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Remote, Target};
 use crate::orgs::clean_name;
+use crate::setup::{self, Found};
 use crate::util::{app_name, is_host, is_username, now_iso, random};
-use crate::{App, apps, jobs, telemetry, ui};
+use crate::{App, apps, jobs, quick_connect, telemetry, ui};
 
 pub struct ServerView {
     pub id: String,
     pub name: String,
     pub address: String,
+    /// Nothing on it may be changed.
+    pub watched: bool,
 }
 
-/// Resolves a server id for the active organization. "local" is the machine OpenDeploy runs on.
+tokio::task_local!(static LOOKING: ());
+
+/// Marks everything in `work` as only looking at servers.
+pub async fn looking<T>(work: impl Future<Output = T>) -> T {
+    LOOKING.scope((), work).await
+}
+
+/// A server that somebody only wants to watch opens for requests that read and for measurements.
+/// Every change goes through here first, whether it comes from a page, the API or a schedule.
 pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, Target)> {
+    let (view, target) = reach(app, actor, id).await?;
+    if LOOKING.try_with(|()| ()).is_err() {
+        view.changeable()?;
+    }
+    Ok((view, target))
+}
+
+impl ServerView {
+    pub fn changeable(&self) -> AppResult<()> {
+        if self.watched {
+            return bad(
+                "This server is only being watched, so nothing on it can be changed. An administrator can allow changes on its Settings tab.",
+            );
+        }
+        Ok(())
+    }
+}
+
+/// Resolves a server id for the active organization, also of a server that is only watched.
+/// "local" is the machine OpenDeploy runs on.
+pub async fn reach(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, Target)> {
     if id == "local" {
         if !actor.local {
             return Err(AppError::NotFound);
@@ -30,12 +64,15 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
             id: "local".into(),
             name: "This server".into(),
             address: "The machine OpenDeploy runs on".into(),
+            watched: false,
         };
         return Ok((view, Target::Local));
     }
     let row = sqlx::query(
-        r#"select s.name, s."ipAddress", s.port, s.username, k."privateKey", h.fingerprint
+        r#"select s.name, s."ipAddress", s.port, s.username, k."privateKey", h.fingerprint,
+                  a.mode
            from server s
+           left join opendeploy.managed_access a on a.server_id = s."serverId"
            left join "ssh-key" k on k."sshKeyId" = s."sshKeyId" and k."organizationId" = s."organizationId"
            left join opendeploy.host_key h on h.server_id = s."serverId"
            where s."serverId" = $1 and s."organizationId" = $2"#,
@@ -45,17 +82,25 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
     .fetch_one(&app.pool)
     .await?;
     let (host, port, user): (String, i32, String) = (row.get(1), row.get(2), row.get(3));
+    let mode: Option<String> = row.get(6);
     let view = ServerView {
         id: id.into(),
         name: row.get(0),
         address: format!("{user}@{host}:{port}"),
+        watched: mode.as_deref() == Some("monitor"),
     };
+    if mode.is_some() && row.get::<Option<String>, _>(5).is_none() {
+        return bad("This server needs a verified host key.");
+    }
     let target = Target::Remote(Box::new(Remote {
         server_id: id.into(),
         host,
         port: port as u16,
         user,
-        private_key: row.get::<Option<String>, _>(4).unwrap_or_default(),
+        private_key: crate::crypto::decrypt_ssh(row.get::<Option<&str>, _>(4).unwrap_or_default())
+            .map_err(|_| AppError::BadRequest(
+                "The SSH key of this server was saved with another BETTER_AUTH_SECRET. Start OpenDeploy with that one, or connect the server again.".into(),
+            ))?,
         pinned_key: row.get(5),
         pool: app.pool.clone(),
     }));
@@ -64,7 +109,7 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
 
 async fn key_options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     Ok(sqlx::query(
-        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+        r#"select "sshKeyId", name from opendeploy.shared_ssh_keys where "organizationId" = $1 order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
@@ -77,7 +122,8 @@ async fn key_options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)
 /// Servers that only build images, as (id, name).
 pub async fn builders(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     Ok(sqlx::query(
-        r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'build' order by name"#,
+        r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'build'
+             and not exists (select 1 from opendeploy.managed_access a where a.server_id = "serverId" and a.mode = 'monitor') order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
@@ -161,7 +207,8 @@ pub async fn address(app: &App, server: Option<&str>) -> AppResult<Option<String
 /// Servers the current user can deploy to, as (id, name).
 pub async fn options(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
     let mut servers: Vec<(String, String)> = sqlx::query(
-        r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'deploy' order by name"#,
+        r#"select "serverId", name from server where "organizationId" = $1 and "serverType" = 'deploy'
+             and not exists (select 1 from opendeploy.managed_access a where a.server_id = "serverId" and a.mode = 'monitor') order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
@@ -202,7 +249,17 @@ fn server_fields(keys: &[(String, String)], v: Fields) -> Html {
     }
 }
 
-pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
+pub async fn list(
+    State(app): State<App>,
+    actor: Actor,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> AppResult<Html> {
+    let quick = if actor.is_admin() && actor.local {
+        quick_connect::section(&app, &actor, peer, &headers).await?
+    } else {
+        html! {}
+    };
     let rows = sqlx::query(
         r#"select "serverId", name, username || '@' || "ipAddress" || ':' || port, "serverType"::text
            from server where "organizationId" = $1 order by "createdAt""#,
@@ -240,7 +297,8 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     }
                 }))
             }
-            @if actor.is_admin() { h2 { "Add a server" } }
+            (quick)
+            @if actor.is_admin() { h2 { "Add a server with an SSH key" } }
             @if !actor.is_admin() {}
             @else if keys.is_empty() {
                 p { a href="/ssh-keys" { "Create an SSH key" } " first, and add its public key to the server." }
@@ -337,11 +395,55 @@ pub async fn settings(
     .await?;
     let (name, host, user): (String, String, String) = (row.get(0), row.get(1), row.get(3));
     let key: Option<String> = row.get(4);
+    let mode = quick_connect::mode(&app, &actor, &id).await?;
+    let watched = mode.as_deref() == Some("monitor");
     let view = ServerView {
         id: id.clone(),
         name: name.clone(),
         address: format!("{user}@{host}:{}", row.get::<i32, _>(2)),
+        watched,
     };
+    if mode.is_some() {
+        return Ok(ui::server_page(
+            &actor,
+            &view,
+            "Settings",
+            html! {
+                h2 { "Connection" }
+                p { "Fingerprint of the server: " code { (row.get::<Option<String>, _>(5).unwrap_or_default()) } }
+                p.muted { "OpenDeploy talks only to the server with this fingerprint. If you reinstalled the server or its address changed, disconnect it and connect it again." }
+                @if watched {
+                    h2 { "Monitor only" }
+                    p { "OpenDeploy shows this server and changes nothing on it. Allow changes to deploy here and to manage it. Even then nothing changes until you do something yourself." }
+                    form method="post" action=(format!("/servers/{id}/mode")) {
+                        input type="hidden" name="mode" value="existing";
+                        (quick_connect::code_field())
+                        button { "Allow changes" }
+                    }
+                } @else {
+                    h2 { "Monitor only" }
+                    p { "Keep OpenDeploy from changing anything on this server. This works while no application or database of OpenDeploy runs on it." }
+                    form method="post" action=(format!("/servers/{id}/mode")) {
+                        input type="hidden" name="mode" value="monitor";
+                        (quick_connect::code_field())
+                        button { "Only watch it" }
+                    }
+                }
+                h2 { "SSH key" }
+                p { "OpenDeploy signs in with a key that was made for this server only. Replace it if somebody may have seen it. The old key is removed once the new one works." }
+                form method="post" action=(format!("/servers/{id}/rotate-key")) {
+                    (quick_connect::code_field())
+                    button { "Replace the key" }
+                }
+                h2 { "Disconnect" }
+                p { "Removes the key of OpenDeploy from the server and forgets the connection. Whatever is installed there stays and keeps running." }
+                form method="post" action=(format!("/servers/{id}/disconnect")) data-confirm=(format!("Disconnect {name}?")) {
+                    (quick_connect::code_field())
+                    button.danger { "Disconnect" }
+                }
+            },
+        ));
+    }
     let keys = key_options(&app, &actor).await?;
     Ok(ui::server_page(
         &actor,
@@ -377,6 +479,7 @@ pub async fn update(
     Path(id): Path<String>,
     Form(input): Form<ServerInput>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
     input.check(&app, &actor).await?;
     if input.kind == "build" && has_services(&app, &actor, &id).await? {
         return bad("This server runs applications or databases, so it cannot be only for builds.");
@@ -418,6 +521,7 @@ pub async fn reset_host_key(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
     sqlx::query(
         r#"delete from opendeploy.host_key h using server s
            where h.server_id = s."serverId" and s."serverId" = $1 and s."organizationId" = $2"#,
@@ -429,7 +533,7 @@ pub async fn reset_host_key(
     Ok(Redirect::to(&format!("/servers/{id}/settings")))
 }
 
-async fn has_services(app: &App, actor: &Actor, id: &str) -> AppResult<bool> {
+pub async fn has_services(app: &App, actor: &Actor, id: &str) -> AppResult<bool> {
     Ok(sqlx::query_scalar(
         r#"select exists(select 1 from application where "serverId" = s."serverId")
                or exists(select 1 from compose where "serverId" = s."serverId")
@@ -452,6 +556,17 @@ pub async fn delete(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
+    removable(&app, &actor, &id).await?;
+    sqlx::query(r#"delete from server where "serverId" = $1 and "organizationId" = $2"#)
+        .bind(&id)
+        .bind(&actor.org_id)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/servers"))
+}
+
+pub(crate) async fn removable(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
     let builds: bool = sqlx::query_scalar(
         r#"select exists(select 1 from application where "buildServerId" = $1)"#,
     )
@@ -463,19 +578,15 @@ pub async fn delete(
             "Applications are built on this server. Choose another build server for them first.",
         );
     }
-    if has_services(&app, &actor, &id).await? {
-        return bad("This server still has applications or databases. Delete them first.");
+    if has_services(app, actor, id).await? {
+        return bad("Move the applications and databases on this server before disconnecting.");
     }
-    if telemetry::in_use(&app, &actor, &id).await? {
+    if telemetry::in_use(app, actor, id).await? {
         return bad(
             "This server still sends logs or its load. Remove its choice on the Logs & Metrics page first.",
         );
     }
-    sqlx::query(r#"delete from server where "serverId" = $1"#)
-        .bind(&id)
-        .execute(&app.pool)
-        .await?;
-    Ok(Redirect::to("/servers"))
+    Ok(())
 }
 
 pub const FACTS: &str = r#"
@@ -500,14 +611,20 @@ pub async fn overview(
     Path(id): Path<String>,
 ) -> AppResult<Html> {
     let (view, target) = open(&app, &actor, &id).await?;
-    let facts = match target.root(FACTS).await.and_then(|o| o.ok()) {
-        Ok(text) => Ok(text),
+    let both = format!("{FACTS}\necho --found--\n{}", Found::script());
+    let facts = match target.root(&both).await.and_then(|o| o.ok()) {
+        Ok(text) => {
+            let (facts, found) = text.split_once("--found--").unwrap_or((&text, ""));
+            Ok((facts.to_string(), Found::parse(found)))
+        }
         Err(AppError::Remote(m) | AppError::BadRequest(m)) => Err(m),
         Err(e) => return Err(e),
     };
     let builds = jobs::builds_at_once(&app, &id).await?;
     let here = services_here(&app).await?;
-    let ready = facts.as_ref().is_ok_and(|f| f.contains("Swarm=active"));
+    let mode = quick_connect::mode(&app, &actor, &id).await?;
+    let watched = view.watched;
+    let builds_only = only_builds(&app, &id).await?;
     Ok(ui::server_page(
         &actor,
         &view,
@@ -515,17 +632,26 @@ pub async fn overview(
         html! {
             @match &facts {
                 Err(message) => p.error.pre role="alert" { (message) }
-                Ok(text) => {
+                Ok((text, found)) => {
                     (ui::table(&["", ""], html! {
                         @for (k, v) in text.lines().filter_map(|l| l.split_once('=')) {
                             tr { th { (k) } td { @if v.is_empty() { "Not available" } @else { (v) } } }
                         }
                     }))
-                    @if !ready {
-                        h2 { "Prepare for deployments" }
-                        p { "Installs Docker if it is missing, turns on Swarm mode and creates the shared network." }
-                        (ui::action(&format!("/servers/{id}/prepare"), "Prepare server",
-                            Some("Install Docker and turn on Swarm mode on this server?"), &[]))
+                    @if watched || (mode.is_some() && !found.ready(builds_only)) { (found.inventory()) }
+                    @if !watched {
+                    h2 { "Ready for deployments" }
+                    (found.needs_table(builds_only))
+                    @if found.can_be_completed(builds_only) {
+                        p { "Adds only what is missing: Docker, Swarm mode, the shared network and the web server. Containers, volumes, databases and settings that are there already stay as they are." }
+                        @if mode.is_some() {
+                            form method="post" action=(format!("/servers/{id}/prepare")) data-confirm="Add what is missing to this server?" {
+                                (quick_connect::code_field())
+                                button { "Prepare server" }
+                            }
+                        } @else {
+                            (ui::main_action(&format!("/servers/{id}/prepare"), "Prepare server", Some("Add what is missing to this server?")))
+                        }
                     }
                     h2 { "Builds at the same time" }
                     form method="post" action=(format!("/servers/{id}/builds")) {
@@ -542,6 +668,7 @@ pub async fn overview(
                     h2 { "Power" }
                     (ui::action(&format!("/servers/{id}/reboot"), "Restart server",
                         Some(&format!("Restart {}? Everything running on it goes offline until it is back.", view.name)), &[]))
+                    }
                 }
             }
         },
@@ -599,45 +726,51 @@ echo 'Restarting in 3 seconds.'";
     Ok(Redirect::to(&url))
 }
 
-pub const PREPARE: &str = r#"set -e
-if command -v snap >/dev/null && snap list docker >/dev/null 2>&1; then
-  echo "Docker is installed through snap, which OpenDeploy does not support. Remove it and try again." >&2; exit 1
-fi
-if command -v docker >/dev/null; then echo "Docker is already installed."
-else
-  echo "Installing Docker."
-  command -v curl >/dev/null || { command -v apt-get >/dev/null && apt-get update && apt-get install -y curl ca-certificates; }
-  tmp=$(mktemp); curl -fsSL https://get.docker.com -o "$tmp"; sh "$tmp"; rm -f "$tmp"
-fi
-docker info >/dev/null 2>&1 || systemctl enable --now docker
-state=$(docker info --format '{{.Swarm.LocalNodeState}}')
-if [ "$state" = active ]; then echo "Swarm mode is already on."
-else
-  addr=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p')
-  docker swarm init --advertise-addr "${addr:-127.0.0.1}" >/dev/null
-  echo "Swarm mode is on."
-fi
-if docker network inspect dokploy-network >/dev/null 2>&1; then echo "The network already exists."
-else docker network create --driver overlay --attachable dokploy-network >/dev/null; echo "Network created."; fi
-echo "The server is ready."
-"#;
-
 pub async fn prepare(
     State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Form(input): Form<HashMap<String, String>>,
 ) -> AppResult<Redirect> {
-    let (view, target) = open(&app, &actor, &id).await?;
-    let url = jobs::root_script(
-        &app,
-        &actor,
-        target,
-        format!("Prepare {}", view.name),
-        PREPARE.into(),
-        None,
-    )
+    if quick_connect::managed(&app, &actor, &id).await? {
+        quick_connect::transport(peer, &headers)?;
+        let code = input.get("code").map_or("", String::as_str);
+        crate::two_factor::require_fresh(&app, &actor, code).await?;
+    }
+    start_prepare(&app, &actor, &id).await
+}
+
+/// The API has no authenticator codes to ask for.
+pub async fn api_prepare(app: &App, actor: &Actor, id: &str) -> AppResult<Redirect> {
+    quick_connect::manual_only(app, actor, id).await?;
+    start_prepare(app, actor, id).await
+}
+
+async fn start_prepare(app: &App, actor: &Actor, id: &str) -> AppResult<Redirect> {
+    let (view, target) = open(app, actor, id).await?;
+    let web = !only_builds(app, id).await?;
+    let fresh = quick_connect::mode(app, actor, id).await?.as_deref() == Some("fresh");
+    let email = actor.email.clone();
+    let title = format!("Prepare {}", view.name);
+    let url = jobs::spawn(app, actor, title, |job| async move {
+        match fresh {
+            true => setup::fresh(&target, &email, web, &job).await,
+            false => setup::missing(&target, &email, web, &job).await,
+        }
+    })
     .await?;
     Ok(Redirect::to(&url))
+}
+
+async fn only_builds(app: &App, id: &str) -> AppResult<bool> {
+    let found: Option<bool> =
+        sqlx::query_scalar(r#"select "serverType" = 'build' from server where "serverId" = $1"#)
+            .bind(id)
+            .fetch_optional(&app.pool)
+            .await?;
+    Ok(found.unwrap_or(false))
 }
 
 pub async fn command_form(
@@ -646,6 +779,7 @@ pub async fn command_form(
     Path(id): Path<String>,
 ) -> AppResult<Html> {
     let (view, _) = open(&app, &actor, &id).await?;
+    let managed = quick_connect::managed(&app, &actor, &id).await?;
     Ok(ui::server_page(
         &actor,
         &view,
@@ -654,6 +788,7 @@ pub async fn command_form(
             p.muted { "Runs as root and cannot ask for input. The command and its output are kept in Activity, so do not type passwords here." }
             form method="post" action=(format!("/servers/{id}/command")) {
                 label { "Command or script" textarea name="command" required spellcheck="false" {} }
+                @if managed { (quick_connect::code_field()) }
                 button { "Run as root" }
             }
         },
@@ -664,8 +799,15 @@ pub async fn command(
     State(app): State<App>,
     actor: Actor,
     Path(id): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(input): Form<HashMap<String, String>>,
 ) -> AppResult<Redirect> {
+    if quick_connect::managed(&app, &actor, &id).await? {
+        quick_connect::transport(peer, &headers)?;
+        let code = input.get("code").map_or("", String::as_str);
+        crate::two_factor::require_fresh(&app, &actor, code).await?;
+    }
     let command = input
         .get("command")
         .map(|c| c.replace('\r', ""))

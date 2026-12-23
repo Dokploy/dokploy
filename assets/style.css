@@ -681,6 +681,7 @@ td:first-child > a:first-child {
 
 form:not(.inline) {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 1rem;
 	max-width: 36rem;
 }

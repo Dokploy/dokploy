@@ -43,7 +43,8 @@ document.addEventListener("submit", (event) => {
 		return;
 	}
 	if (event.defaultPrevented || form.method !== "post") return;
-	if (button && !form.dataset.passkey && document.getElementById("menu") && !form.closest("#menu")) {
+	const silent = "passkey" in form.dataset || "step" in form.dataset || form.closest("#menu");
+	if (button && !silent && document.getElementById("menu")) {
 		sessionStorage.setItem("sent", button.textContent.trim());
 	}
 	// Later, because a disabled button would not be sent with the form.

@@ -12,11 +12,8 @@ use crate::access::{ASK, Actor};
 use crate::build::{self, Access, Source};
 use crate::error::{AppError, AppResult, bad};
 use crate::exec::Target;
-use crate::jobs::Job;
 use crate::orgs::clean_name;
-use crate::{
-    App, apps, auto, crypto, databases, domains, git, jobs, projects, servers, swarm, traefik, ui,
-};
+use crate::{App, apps, auto, crypto, databases, domains, git, projects, servers, swarm, ui};
 
 #[derive(Default, Deserialize)]
 pub struct Asked {
@@ -107,7 +104,7 @@ pub async fn form(State(app): State<App>, actor: Actor, Query(q): Query<Asked>) 
     let environments = databases::environments(&app, &actor).await?;
     let servers = servers::for_services(&app, &actor).await?;
     let keys = sqlx::query(
-        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+        r#"select "sshKeyId", name from opendeploy.shared_ssh_keys where "organizationId" = $1 order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
@@ -295,35 +292,6 @@ pub async fn create(
         Err(AppError::NotFound) => Ok(Redirect::to(&base)),
         Err(e) => Err(e),
     }
-}
-
-/// What is left to do on this machine once somebody owns the install: the web server and the
-/// address that free domains are made from.
-pub async fn first_steps(app: App, actor: Actor) {
-    let email = actor.email.clone();
-    let result = async {
-        let (_, target) = servers::open(&app, &actor, "local").await?;
-        let app_ = app.clone();
-        jobs::spawn(
-            &app,
-            &actor,
-            "Set up this server".into(),
-            |job| async move {
-                finish_server(&target, &email, &job).await?;
-                traefik::learn_address(&app_, &target, &job).await
-            },
-        )
-        .await
-    };
-    if let Err(e) = result.await {
-        tracing::warn!("this server was not set up: {e:?}");
-    }
-}
-
-/// Makes a server ready for everything that OpenDeploy does. What is there already stays.
-pub async fn finish_server(target: &Target, email: &str, job: &Job) -> AppResult<()> {
-    target.root_job(servers::PREPARE, None, job).await?;
-    traefik::install_if_missing(target, email, job).await
 }
 
 #[cfg(test)]

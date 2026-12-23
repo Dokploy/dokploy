@@ -53,6 +53,7 @@ mod passkeys;
 mod patches;
 mod previews;
 mod projects;
+mod quick_connect;
 mod registries;
 mod requests;
 mod resources;
@@ -62,6 +63,7 @@ mod search;
 mod self_backup;
 mod servers;
 mod services;
+mod setup;
 mod storage;
 mod swarm;
 mod swarm_settings;
@@ -86,6 +88,7 @@ use std::net::SocketAddr;
 use anyhow::{Context, Result};
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
+use axum::extract::connect_info::IntoMakeServiceWithConnectInfo;
 use axum::http::header;
 use axum::middleware;
 use axum::response::Redirect;
@@ -129,6 +132,9 @@ async fn main() -> Result<()> {
         return account::command(&pool, command, args.get(1).map(String::as_str)).await;
     }
 
+    if let Err(e) = keys::protect_existing(&pool).await {
+        tracing::warn!("The SSH keys in the database stay as they are: {e:#}");
+    }
     let app = App {
         pool,
         jobs: Default::default(),
@@ -143,19 +149,54 @@ async fn main() -> Result<()> {
     tokio::spawn(runs::scheduler(app.clone()));
     tokio::spawn(monitor::watch(app.clone()));
 
+    if let Err(e) = traefik::refresh_panel(&app).await {
+        tracing::warn!("the domain of this panel was not checked: {e:?}");
+    }
+
     let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
-    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
+    let port: u16 = match std::env::var("PORT") {
+        Ok(port) => port.parse().context("PORT is not a port")?,
+        Err(_) => 3000,
+    };
     let listener = tokio::net::TcpListener::bind(format!("{host}:{port}")).await?;
     if let Err(e) = notify::started(&app).await {
         tracing::warn!("nobody was told about the start: {e:?}");
     }
     tracing::info!("listening on http://{}", listener.local_addr()?);
-    axum::serve(
-        listener,
-        router(app).into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await?;
+    if let Ok(Some(link)) = auth::setup_link(&app).await {
+        tracing::info!("Create the owner account at http://localhost:{port}{link}");
+    }
+    let service = router(app).into_make_service_with_connect_info::<SocketAddr>();
+    if listener.local_addr()?.ip().is_loopback() {
+        tokio::spawn(serve_docker(port, service.clone()));
+    }
+    axum::serve(listener, service).await?;
     Ok(())
+}
+
+/// Traefik runs in a container and cannot reach the loopback address, so a panel that is closed to
+/// the network also listens where only containers of this machine arrive.
+async fn serve_docker(port: u16, service: IntoMakeServiceWithConnectInfo<Router, SocketAddr>) {
+    const GATEWAY: &str =
+        "docker network inspect bridge --format '{{range .IPAM.Config}}{{.Gateway}} {{end}}'";
+    loop {
+        let found = exec::Target::Local.root(GATEWAY).await;
+        let gateway = found.ok().and_then(|o| {
+            o.stdout
+                .split_whitespace()
+                .find_map(|ip| ip.parse::<std::net::Ipv4Addr>().ok())
+        });
+        if let Some(ip) = gateway
+            && let Ok(listener) = tokio::net::TcpListener::bind((ip, port)).await
+        {
+            tracing::info!("listening on http://{ip}:{port} for the web server in Docker");
+            if let Err(e) = axum::serve(listener, service.clone()).await {
+                tracing::warn!("no longer listening on {ip}: {e}");
+            }
+        }
+        // Docker may start later than this program, or get installed by it.
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+    }
 }
 
 fn asset(kind: &'static str, content: &'static [u8]) -> MethodRouter<App> {
@@ -337,6 +378,17 @@ fn router(app: App) -> Router {
         .route("/ssh-keys/{id}", post(keys::rename))
         .route("/ssh-keys/{id}/delete", post(keys::delete))
         .route("/servers", get(servers::list).post(servers::create))
+        .route(
+            "/servers/quick-connect",
+            post(quick_connect::connect).layer(DefaultBodyLimit::max(16384)),
+        )
+        .route(
+            "/servers/quick-connect/check",
+            post(quick_connect::check).layer(DefaultBodyLimit::max(16384)),
+        )
+        .route("/servers/{id}/disconnect", post(quick_connect::disconnect))
+        .route("/servers/{id}/mode", post(quick_connect::set_mode))
+        .route("/servers/{id}/rotate-key", post(quick_connect::rotate))
         .route("/servers/{id}", get(servers::overview))
         .route(
             "/servers/{id}/settings",
@@ -417,6 +469,7 @@ fn router(app: App) -> Router {
         .route("/xterm-6.0.0/{file}", get(terminal::asset))
         .route("/terminal.js", get(terminal::script))
         .route("/servers/{id}/terminal", get(terminal::show))
+        .route("/servers/{id}/terminal/unlock", post(terminal::unlock))
         .route("/servers/{id}/terminal/connect", get(terminal::connect))
         .route(
             "/servers/{id}/files",
@@ -677,6 +730,8 @@ fn router(app: App) -> Router {
             get(web_files::files).post(web_files::save),
         )
         .route("/servers/{id}/security", get(checks::show))
+        .route("/servers/{id}/security/protect", post(checks::protect))
+        .route("/servers/{id}/security/keys-only", post(checks::keys_only))
         .route("/servers/{id}/health", get(health::show))
         .route("/servers/{id}/gpu", post(checks::set_up_gpu))
         .route(

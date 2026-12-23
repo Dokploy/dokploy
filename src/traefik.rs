@@ -563,10 +563,16 @@ fn panel_config(host: &str, port: &str) -> Value {
             },
             "dokploy-router-app-secure": {
                 "rule": rule, "service": "dokploy-service-app", "entryPoints": ["websecure"],
+                "middlewares": ["dokploy-panel-mark"],
                 "tls": {"certResolver": "letsencrypt"},
             },
         },
-        "middlewares": {"dokploy-panel-https": {"redirectScheme": {"scheme": "https", "permanent": true}}},
+        "middlewares": {
+            "dokploy-panel-https": {"redirectScheme": {"scheme": "https", "permanent": true}},
+            "dokploy-panel-mark": {"headers": {"customRequestHeaders": {
+                (crate::quick_connect::PROXY_MARK): crate::crypto::proxy_mark().unwrap_or_default(),
+            }}},
+        },
         "services": {"dokploy-service-app": {"loadBalancer": {
             "servers": [{"url": format!("http://host.docker.internal:{port}")}], "passHostHeader": true,
         }}},
@@ -631,16 +637,20 @@ pub struct AddressInput {
 }
 
 /// Prints the address used to reach the internet, or the one the internet sees behind a NAT.
-const FIND_ADDRESS: &str = r#"
-own=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
-case "$own" in
-  ''|10.*|127.*|169.254.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*)
-    curl -4fsS --max-time 10 https://api.ipify.org || curl -6fsS --max-time 10 https://api6.ipify.org ;;
-  *) echo "$own" ;;
-esac"#;
+pub const OWN_ADDRESS: &str =
+    r"ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'";
+pub const PRIVATE: &str = "10.*|127.*|169.254.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*";
 
 async fn find_address(target: &Target) -> AppResult<Option<String>> {
-    let ip = target.root(FIND_ADDRESS).await?.ok().unwrap_or_default();
+    let script = format!(
+        r#"own=$({OWN_ADDRESS})
+case "$own" in
+  ''|{PRIVATE})
+    curl -4fsS --max-time 10 https://api.ipify.org || curl -6fsS --max-time 10 https://api6.ipify.org ;;
+  *) echo "$own" ;;
+esac"#
+    );
+    let ip = target.root(&script).await?.ok().unwrap_or_default();
     let ip = ip.trim().parse::<std::net::IpAddr>();
     Ok(ip.ok().map(|ip| ip.to_string()))
 }
@@ -668,18 +678,36 @@ pub async fn learn_address(app: &App, target: &Target, job: &Job) -> AppResult<(
     Ok(())
 }
 
-pub async fn install_if_missing(target: &Target, email: &str, job: &Job) -> AppResult<()> {
-    let there = "docker container inspect dokploy-traefik >/dev/null 2>&1 || docker service inspect dokploy-traefik >/dev/null 2>&1";
-    if target.root(there).await?.code == 0 {
-        job.line("Traefik is there already.");
-        return Ok(());
-    }
+pub async fn set_up(target: &Target, email: &str, job: &Job) -> AppResult<()> {
     job.line("Setting up Traefik, which receives the visitors.");
     let setup = Setup::read(target).await?;
     let email = is_email(email).then_some(email);
     target
         .root_job(&install_script(email, &setup), Some(&setup.env_file()), job)
         .await
+}
+
+/// Writes the settings for the domain of this panel again, for installs from before the mark that
+/// tells its requests apart.
+pub async fn refresh_panel(app: &App) -> AppResult<()> {
+    let host: Option<Option<String>> =
+        sqlx::query_scalar(r#"select host from "webServerSettings" limit 1"#)
+            .fetch_optional(&app.pool)
+            .await?;
+    let Some(host) = host.flatten().filter(|h| !h.is_empty()) else {
+        return Ok(());
+    };
+    let file = format!("{DYNAMIC}/dokploy.yml");
+    let now = Target::Local
+        .root(&format!("cat {file} 2>/dev/null"))
+        .await?
+        .stdout;
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
+    let new = format!("{MARK}{:#}\n", panel_config(&host, &port));
+    if now.starts_with(MARK) && now != new {
+        write(&Target::Local, &file, &new).await?;
+    }
+    Ok(())
 }
 
 async fn save_address(app: &App, ip: Option<&str>) -> AppResult<()> {

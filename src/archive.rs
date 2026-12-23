@@ -201,7 +201,7 @@ fn unpack(archive: &Path, out: &Path) -> Result<()> {
 /// For the installer, which needs Docker before there is a database.
 fn prepare() -> Result<()> {
     let status = std::process::Command::new("sh")
-        .args(["-c", crate::servers::PREPARE])
+        .args(["-c", &crate::setup::prepare_script()])
         .status()?;
     anyhow::ensure!(status.success(), "the server could not be prepared");
     Ok(())

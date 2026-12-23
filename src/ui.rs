@@ -94,6 +94,13 @@ fn entries(actor: &Actor) -> [(&'static str, Vec<Entry>); 2] {
             true,
         ),
         (
+            "/deploy",
+            "plus",
+            "Deploy",
+            "Paste a Git address, and everything else is set up",
+            actor.may("create_services"),
+        ),
+        (
             "/applications",
             "box",
             "Applications",
@@ -525,11 +532,14 @@ pub fn server_page(actor: &Actor, server: &ServerView, tab: &str, body: Html) ->
         &server.name,
         html! {
             p.muted { (server.address) }
+            @if server.watched {
+                p { span class="badge busy" { "Monitor only" } " OpenDeploy shows this server and changes nothing on it. " a href=(format!("{base}/settings")) { "Allow changes" } }
+            }
             nav.tabs {
                 @for (path, label) in [
                     ("", "Overview"), ("/monitoring", "Monitoring"), ("/packages", "Updates and packages"), ("/firewall", "Firewall"), ("/security", "Security"), ("/health", "Health"),
                     ("/services", "Services"), ("/docker", "Docker"), ("/networks", "Networks"), ("/nodes", "Swarm"), ("/web", "Web server"), ("/files", "Files"), ("/terminal", "Terminal"), ("/command", "Command"),
-                ].into_iter().filter(|(_, label)| actor.is_admin() || (*label == "Docker" && actor.may("docker"))) {
+                ].into_iter().filter(|(path, _)| !server.watched || !matches!(*path, "/terminal" | "/command")).filter(|(_, label)| actor.is_admin() || (*label == "Docker" && actor.may("docker"))) {
                     a href=(format!("{base}{path}")) aria-current=[(tab == label).then_some("page")] { (label) }
                 }
                 @if !actor.is_admin() && actor.may("traefik_files") {

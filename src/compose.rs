@@ -207,7 +207,7 @@ pub async fn show(
     .fetch_all(&app.pool)
     .await?;
     let keys = sqlx::query(
-        r#"select "sshKeyId", name from "ssh-key" where "organizationId" = $1 order by name"#,
+        r#"select "sshKeyId", name from opendeploy.shared_ssh_keys where "organizationId" = $1 order by name"#,
     )
     .bind(&actor.org_id)
     .fetch_all(&app.pool)
