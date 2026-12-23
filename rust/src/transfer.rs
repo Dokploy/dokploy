@@ -24,7 +24,7 @@ use crate::volumes::TAR_IMAGE;
 use crate::{App, compose, databases, domains, networks, previews, servers};
 
 pub async fn section(app: &App, actor: &Actor, s: &Service, base: &str) -> AppResult<Html> {
-    let servers = servers::options(app, actor).await?;
+    let servers = servers::for_services(app, actor).await?;
     let others: Vec<_> = servers
         .iter()
         .filter(|(id, _)| id != s.server_id())
@@ -647,7 +647,7 @@ async fn start(app: App, actor: Actor, kind: &str, id: &str, i: MoveInput) -> Ap
     if i.server == from {
         return bad("The service is already on this server.");
     }
-    let servers = servers::options(&app, &actor).await?;
+    let servers = servers::for_services(&app, &actor).await?;
     let Some((to, to_name)) = servers.into_iter().find(|(id, _)| *id == i.server) else {
         return bad("Choose one of this organization's servers.");
     };

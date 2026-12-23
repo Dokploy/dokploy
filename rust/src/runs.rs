@@ -17,7 +17,7 @@ use crate::error::{AppResult, bad};
 use crate::jobs::{self, Job};
 use crate::notify::{self, Event};
 use crate::util::{now_iso, random};
-use crate::{App, backups, docker, schedules, self_backup, ui, volumes};
+use crate::{App, backups, docker, requests, schedules, self_backup, ui, volumes};
 
 const KEEP_RUNS: i64 = 20;
 
@@ -258,6 +258,8 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
              where s.enabled and coalesce(svc."organizationId", r."organizationId", s."organizationId") is not null
            union all {}
            union all
+           select 'requests', 'local', "logCleanupCron", 'UTC', '', '' from "webServerSettings" where "logCleanupCron" is not null
+           union all
            select 'cleanup', "serverId", '50 23 * * *', 'UTC', "organizationId", '' from server where "enableDockerCleanup" and "serverType" = 'deploy'
            union all
            select 'cleanup', 'local', '50 23 * * *', 'UTC', (select id from organization order by created_at, id limit 1), ''
@@ -274,6 +276,12 @@ async fn tick(app: &App, from: DateTime<Utc>, to: DateTime<Utc>) -> anyhow::Resu
             continue;
         }
         let actor = timetable(r.get(4));
+        if kind == "requests" {
+            if let Err(e) = requests::clean_up(app).await {
+                tracing::warn!("The request logs could not be shortened: {e:?}");
+            }
+            continue;
+        }
         if kind == "cleanup" {
             if let Err(e) = docker::nightly(app, &actor, &id).await {
                 tracing::warn!("Docker clean-up on {id} could not start: {e:?}");

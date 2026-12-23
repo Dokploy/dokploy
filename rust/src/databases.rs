@@ -184,7 +184,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .await?;
     let (environments, servers) = (
         environments(&app, &actor).await?,
-        servers::options(&app, &actor).await?,
+        servers::for_services(&app, &actor).await?,
     );
     Ok(ui::page(
         &actor,
@@ -309,7 +309,7 @@ pub async fn insert(app: &App, actor: &Actor, input: CreateInput) -> AppResult<(
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(app, actor)
+    if !servers::for_services(app, actor)
         .await?
         .iter()
         .any(|(id, _)| *id == input.server)

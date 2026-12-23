@@ -770,7 +770,7 @@ fn powers(file: &str) -> Vec<&'static str> {
 pub async fn suggest_form(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     let assistants = enabled(&app, &actor.org_id).await?;
     let environments = databases::environments(&app, &actor).await?;
-    let servers = servers::options(&app, &actor).await?;
+    let servers = servers::for_services(&app, &actor).await?;
     Ok(ui::page(
         &actor,
         "Suggest a service",

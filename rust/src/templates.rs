@@ -73,7 +73,41 @@ pub struct Search {
     q: String,
 }
 
-pub async fn list(actor: Actor, Query(search): Query<Search>) -> AppResult<Html> {
+async fn bookmarks(app: &App, actor: &Actor) -> AppResult<Vec<String>> {
+    let ids: Option<Vec<String>> =
+        sqlx::query_scalar(r#"select "bookmarkedTemplates" from "user" where id = $1"#)
+            .bind(&actor.id)
+            .fetch_one(&app.pool)
+            .await?;
+    Ok(ids.unwrap_or_default())
+}
+
+pub async fn bookmark(
+    State(app): State<App>,
+    actor: Actor,
+    Path(id): Path<String>,
+) -> AppResult<Redirect> {
+    if !is_docker_name(&id) {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query(
+        r#"update "user" set "bookmarkedTemplates" = case when $2 = any(coalesce("bookmarkedTemplates", '{}'))
+             then array_remove("bookmarkedTemplates", $2) else array_append(coalesce("bookmarkedTemplates", '{}'), $2) end
+           where id = $1"#,
+    )
+    .bind(&actor.id)
+    .bind(&id)
+    .execute(&app.pool)
+    .await?;
+    Ok(Redirect::to(&format!("/templates/{id}")))
+}
+
+pub async fn list(
+    State(app): State<App>,
+    actor: Actor,
+    Query(search): Query<Search>,
+) -> AppResult<Html> {
+    let marked = bookmarks(&app, &actor).await?;
     let query = search.q.trim().to_lowercase();
     let mut found = entries().await?;
     found.retain(|e| {
@@ -82,6 +116,8 @@ pub async fn list(actor: Actor, Query(search): Query<Search>) -> AppResult<Html>
                 || e.description.to_lowercase().contains(&query)
                 || e.tags.iter().any(|t| t.to_lowercase().contains(&query)))
     });
+    // Sorting keeps the order within both groups.
+    found.sort_by_key(|e| !marked.contains(&e.id));
     Ok(ui::page(
         &actor,
         "Templates",
@@ -93,7 +129,7 @@ pub async fn list(actor: Actor, Query(search): Query<Search>) -> AppResult<Html>
             p.muted { (found.len()) " templates. They are written by the community, so check what one runs before you deploy it." }
             (ui::table(&["Name", "Description"], html! {
                 @for e in &found {
-                    tr { td { a href=(format!("/templates/{}", e.id)) { (e.name) } } td { (e.description) } }
+                    tr { td { a href=(format!("/templates/{}", e.id)) { (e.name) } @if marked.contains(&e.id) { " " span class="badge plain" { "Bookmark" } } } td { (e.description) } }
                 }
             }))
         },
@@ -109,8 +145,9 @@ async fn compose_file(id: &str) -> AppResult<String> {
 
 pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) -> AppResult<Html> {
     let file = compose_file(&id).await?;
+    let marked = bookmarks(&app, &actor).await?.contains(&id);
     let environments = databases::environments(&app, &actor).await?;
-    let servers = servers::options(&app, &actor).await?;
+    let servers = servers::for_services(&app, &actor).await?;
     Ok(ui::page(
         &actor,
         &id,
@@ -124,6 +161,7 @@ pub async fn show(State(app): State<App>, actor: Actor, Path(id): Path<String>) 
                 }
                 p.muted { "Creates the service with new passwords and a test domain. You can change everything before you deploy it." }
             }
+            (ui::action(&format!("/templates/{id}/bookmark"), if marked { "Remove bookmark" } else { "Bookmark" }, None, &[]))
             h2 { "Compose file" }
             pre.log { (file) }
         },

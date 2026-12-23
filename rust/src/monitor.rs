@@ -296,13 +296,17 @@ pub async fn watch(app: App) {
 }
 
 #[derive(Clone, Copy)]
-enum Unit {
+pub enum Unit {
+    Count,
     Percent,
     Bytes,
     Rate,
 }
 
 fn show_value(v: f32, unit: Unit) -> String {
+    if let Unit::Count = unit {
+        return format!("{v}");
+    }
     if let Unit::Percent = unit {
         return if v < 10.0 {
             format!("{v:.1}%")
@@ -325,7 +329,7 @@ fn show_value(v: f32, unit: Unit) -> String {
 /// The next round number, so the axis ends on a value that is easy to read.
 fn ceiling(max: f32, unit: Unit) -> f32 {
     let base = match unit {
-        Unit::Percent => 1.0,
+        Unit::Percent | Unit::Count => 1.0,
         _ => 1024f32.powi((max.max(1.0).log2() / 10.0).floor() as i32),
     };
     let scaled = (max / base).max(1.0);
@@ -337,13 +341,13 @@ fn ceiling(max: f32, unit: Unit) -> f32 {
     step * power * base
 }
 
-struct Chart<'a> {
-    title: &'a str,
-    unit: Unit,
+pub struct Chart<'a> {
+    pub title: &'a str,
+    pub unit: Unit,
     /// The top of the axis, or none to fit it to the data.
-    top: Option<f32>,
-    limit: Option<f32>,
-    series: Vec<(&'a str, Vec<Option<f32>>)>,
+    pub top: Option<f32>,
+    pub limit: Option<f32>,
+    pub series: Vec<(&'a str, Vec<Option<f32>>)>,
 }
 
 const WIDTH: f32 = 600.0;
@@ -370,7 +374,7 @@ fn line(values: &[Option<f32>], top: f32) -> String {
     path
 }
 
-fn chart(times: &[String], c: &Chart) -> Html {
+pub fn chart(times: &[String], c: &Chart) -> Html {
     let max = c
         .series
         .iter()

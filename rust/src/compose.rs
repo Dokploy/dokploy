@@ -42,7 +42,7 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
     .fetch_all(&app.pool)
     .await?;
     let environments = databases::environments(&app, &actor).await?;
-    let servers = servers::options(&app, &actor).await?;
+    let servers = servers::for_services(&app, &actor).await?;
     Ok(ui::page(
         &actor,
         "Compose",
@@ -104,7 +104,7 @@ pub async fn check_place<'a>(
     {
         return bad("Choose one of this organization's projects.");
     }
-    if !servers::options(app, actor)
+    if !servers::for_services(app, actor)
         .await?
         .iter()
         .any(|(id, _)| id == server)

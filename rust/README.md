@@ -71,6 +71,10 @@ applications, so that going back to them works, and it runs at 23:50 UTC.
 | Run a command as root | Done |
 | systemd services, server restart | Written, not yet tried on a systemd machine |
 | Docker containers, images, builds, volumes, clean-up | Done |
+| Requests to the websites of a server, from Traefik's access log, with clean-up | Done |
+| Security check of a server (firewall, SSH, Fail2ban, updates) | Done |
+| NVIDIA graphics cards for services | Done, tested only with stand-ins for the driver and Docker |
+| Bookmarked templates; keeping new services off Dokploy's own server | Done |
 | Stopping a running action from its log page; builds wait for each other, with a limit per server | Done |
 | PostgreSQL, MySQL, MariaDB, MongoDB, Redis: create, deploy, publish, stop, delete | Done |
 | Databases: change the password, delete the data and start again | Done |

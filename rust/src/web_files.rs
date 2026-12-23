@@ -18,7 +18,7 @@ use crate::util::quote;
 use crate::{App, jobs, servers, ui};
 
 const ROOT: &str = "/etc/dokploy/traefik";
-const MAIN: &str = "traefik.yml";
+pub const MAIN: &str = "traefik.yml";
 const DASHBOARD: &str = "dynamic/dokploy-dashboard.yml";
 
 /// What the Traefik container was started with, apart from what every installation has.
@@ -166,7 +166,7 @@ fn digest(content: &str) -> String {
     hex::encode(Sha256::digest(content.as_bytes()))
 }
 
-async fn read(target: &Target, name: &str) -> AppResult<Option<String>> {
+pub async fn read(target: &Target, name: &str) -> AppResult<Option<String>> {
     let file = quote(&format!("{ROOT}/{name}"));
     let out = target
         .root(&format!(
@@ -311,7 +311,7 @@ pub async fn save(
 }
 
 /// The container mounts this very file, so it is overwritten and not replaced.
-const MAIN_SCRIPT: &str = r#"set -e
+pub const MAIN_SCRIPT: &str = r#"set -e
 main=/etc/dokploy/traefik/traefik.yml
 cat > "$main.new"
 if ! docker container inspect dokploy-traefik >/dev/null 2>&1; then cat "$main.new" > "$main"; rm "$main.new"; echo 'Saved.'; exit 0; fi
@@ -366,6 +366,8 @@ pub async fn section(target: &Target, base: &str) -> AppResult<Html> {
     Ok(html! {
         h2 { "Files" }
         p { a href=(format!("{base}/files")) { "Edit Traefik's files" } }
+        h2 { "Requests" }
+        p { a href=(format!("{base}/requests")) { "See the requests to the websites on this server" } }
         h2 { "More ports and variables" }
         form method="post" action=(format!("{base}/setup")) data-confirm="Start Traefik again with these settings? Websites on this server are offline for some seconds." {
             label { "Ports besides 80 and 443, one per line, such as 9000:8080/tcp"

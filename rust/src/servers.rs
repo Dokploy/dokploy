@@ -12,7 +12,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Remote, Target};
 use crate::orgs::clean_name;
 use crate::util::{app_name, is_host, is_username, now_iso, random};
-use crate::{App, jobs, telemetry, ui};
+use crate::{App, apps, jobs, telemetry, ui};
 
 pub struct ServerView {
     pub id: String,
@@ -85,6 +85,44 @@ pub async fn builders(app: &App, actor: &Actor) -> AppResult<Vec<(String, String
     .iter()
     .map(|r| (r.get(0), r.get(1)))
     .collect())
+}
+
+/// Whether the machine of Dokploy itself may get new services.
+async fn services_here(app: &App) -> AppResult<bool> {
+    let remote_only: Option<bool> =
+        sqlx::query_scalar(r#"select "remoteServersOnly" from "webServerSettings" limit 1"#)
+            .fetch_optional(&app.pool)
+            .await?;
+    Ok(!remote_only.unwrap_or(false))
+}
+
+/// Servers on which new services can be created, as (id, name).
+pub async fn for_services(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
+    let mut servers = options(app, actor).await?;
+    if !services_here(app).await? {
+        servers.retain(|(id, _)| id != "local");
+    }
+    Ok(servers)
+}
+
+#[derive(Deserialize)]
+pub struct HereInput {
+    allow: Option<String>,
+}
+
+pub async fn set_services_here(
+    State(app): State<App>,
+    actor: Actor,
+    Form(input): Form<HereInput>,
+) -> AppResult<Redirect> {
+    if !actor.local {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query(r#"update "webServerSettings" set "remoteServersOnly" = $1"#)
+        .bind(input.allow.is_none())
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/servers/local"))
 }
 
 pub async fn all(app: &App, actor: &Actor) -> AppResult<Vec<(String, String)>> {
@@ -459,6 +497,7 @@ pub async fn overview(
         Err(e) => return Err(e),
     };
     let builds = jobs::builds_at_once(&app, &id).await?;
+    let here = services_here(&app).await?;
     let ready = facts.as_ref().is_ok_and(|f| f.contains("Swarm=active"));
     Ok(ui::server_page(
         &actor,
@@ -483,6 +522,13 @@ pub async fn overview(
                     form method="post" action=(format!("/servers/{id}/builds")) {
                         label { "Further deployments wait until there is room" input name="count" type="number" min="1" max="100" required value=(builds); }
                         button { "Save" }
+                    }
+                    @if id == "local" {
+                        h2 { "New services" }
+                        form method="post" action="/services-here" {
+                            (apps::check("allow", here, "New services can be created on this server, not only on the others"))
+                            button { "Save" }
+                        }
                     }
                     h2 { "Power" }
                     (ui::action(&format!("/servers/{id}/reboot"), "Restart server",

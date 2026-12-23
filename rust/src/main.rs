@@ -9,6 +9,7 @@ mod auth;
 mod backups;
 mod build;
 mod certs;
+mod checks;
 mod compose;
 mod compose_file;
 mod copies;
@@ -38,6 +39,7 @@ mod patches;
 mod previews;
 mod projects;
 mod registries;
+mod requests;
 mod runs;
 mod schedules;
 mod self_backup;
@@ -534,6 +536,14 @@ fn router(app: App) -> Router {
             "/servers/{id}/web/files",
             get(web_files::files).post(web_files::save),
         )
+        .route("/servers/{id}/security", get(checks::show))
+        .route("/servers/{id}/gpu", post(checks::set_up_gpu))
+        .route(
+            "/servers/{id}/web/requests",
+            get(requests::show).post(requests::switch),
+        )
+        .route("/request-cleanup", post(requests::set_cleanup))
+        .route("/services-here", post(servers::set_services_here))
         .route("/servers/{id}/web/files/delete", post(web_files::delete))
         .route("/servers/{id}/web/setup", post(web_files::save_setup))
         .route(
@@ -570,6 +580,7 @@ fn router(app: App) -> Router {
         .route("/compose/{id}/files/delete", post(compose::delete_file))
         .route("/compose/{id}/logs", get(compose::logs))
         .route("/templates", get(templates::list))
+        .route("/templates/{id}/bookmark", post(templates::bookmark))
         .route(
             "/templates/{id}",
             get(templates::show).post(templates::create),
