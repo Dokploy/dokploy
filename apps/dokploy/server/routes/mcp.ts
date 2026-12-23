@@ -7,7 +7,7 @@ import {
 	OPENAPI_MAX_JSON_BODY_SIZE,
 	validateRequest,
 } from "@dokploy/server";
-import { createMcpHandler, Server } from "@modelcontextprotocol/server";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { createTRPCContext } from "@/server/api/trpc";
 import packageInfo from "../../package.json";
 import { readBody, sendJson } from "../http";
@@ -37,17 +37,21 @@ export default async function handler(
 	const ctx = await createTRPCContext({ req, res } as never);
 	const mcp = createMcpHandler(
 		() => {
-			const server = new Server(
-				{ name: "dokploy", version: packageInfo.version },
-				{ capabilities: { tools: {} } },
-			);
+			const mcpServer = new McpServer({
+				name: "dokploy",
+				version: packageInfo.version,
+			});
+			// The tools carry their own JSON schemas and checks, so they skip
+			// registerTool and are served by the low-level handlers.
+			const { server } = mcpServer;
+			server.registerCapabilities({ tools: {} });
 			server.setRequestHandler("tools/list", () => ({
 				tools: toolDefinitions,
 			}));
 			server.setRequestHandler("tools/call", ({ params }) =>
 				callTool(ctx, params.name, params.arguments),
 			);
-			return server;
+			return mcpServer;
 		},
 		// The tools never change, so there is nothing to subscribe to.
 		{ maxSubscriptions: 0 },
