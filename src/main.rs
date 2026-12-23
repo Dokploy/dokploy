@@ -51,6 +51,7 @@ mod passkeys;
 mod patches;
 mod previews;
 mod projects;
+mod quick_connect;
 mod registries;
 mod requests;
 mod resources;
@@ -336,6 +337,8 @@ fn router(app: App) -> Router {
         .route("/ssh-keys/{id}", post(keys::rename))
         .route("/ssh-keys/{id}/delete", post(keys::delete))
         .route("/servers", get(servers::list).post(servers::create))
+        .route("/servers/quick-connect", post(quick_connect::connect).layer(DefaultBodyLimit::max(16384)))
+        .route("/servers/{id}/disconnect", post(quick_connect::disconnect))
         .route("/servers/{id}", get(servers::overview))
         .route(
             "/servers/{id}/settings",

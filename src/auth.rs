@@ -31,6 +31,17 @@ type Failures = HashMap<(IpAddr, String), Vec<Instant>>;
 pub struct LoginLimiter(Arc<Mutex<Failures>>);
 
 impl LoginLimiter {
+    pub(crate) fn ssh_attempt(&self, ip: IpAddr, user: &str) -> AppResult<()> {
+        let by_host = (ip, "vps".to_owned());
+        let by_user = (IpAddr::from([0; 4]), format!("vps:{user}"));
+        if self.blocked(&by_host) || self.blocked(&by_user) {
+            return bad("Too many VPS connections. Wait 15 minutes.");
+        }
+        self.fail(by_host);
+        self.fail(by_user);
+        Ok(())
+    }
+
     fn blocked(&self, key: &(IpAddr, String)) -> bool {
         let mut map = self.0.lock().unwrap();
         map.retain(|_, times| {

@@ -12,7 +12,7 @@ use crate::error::{AppError, AppResult, bad};
 use crate::exec::{Remote, Target};
 use crate::orgs::clean_name;
 use crate::util::{app_name, is_host, is_username, now_iso, random};
-use crate::{App, apps, jobs, telemetry, ui};
+use crate::{App, apps, jobs, quick_connect, telemetry, ui};
 
 pub struct ServerView {
     pub id: String,
@@ -34,7 +34,8 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
         return Ok((view, Target::Local));
     }
     let row = sqlx::query(
-        r#"select s.name, s."ipAddress", s.port, s.username, k."privateKey", h.fingerprint
+        r#"select s.name, s."ipAddress", s.port, s.username, k."privateKey", h.fingerprint,
+                  exists(select 1 from opendeploy.managed_access where server_id = s."serverId")
            from server s
            left join "ssh-key" k on k."sshKeyId" = s."sshKeyId" and k."organizationId" = s."organizationId"
            left join opendeploy.host_key h on h.server_id = s."serverId"
@@ -50,6 +51,9 @@ pub async fn open(app: &App, actor: &Actor, id: &str) -> AppResult<(ServerView, 
         name: row.get(0),
         address: format!("{user}@{host}:{port}"),
     };
+    if row.get::<bool, _>(6) && row.get::<Option<String>, _>(5).is_none() {
+        return bad("This server needs a verified host key.");
+    }
     let target = Target::Remote(Box::new(Remote {
         server_id: id.into(),
         host,
@@ -240,7 +244,8 @@ pub async fn list(State(app): State<App>, actor: Actor) -> AppResult<Html> {
                     }
                 }))
             }
-            @if actor.is_admin() { h2 { "Add a server" } }
+            @if actor.is_admin() && actor.local { (quick_connect::form()) }
+            @if actor.is_admin() { h2 { "Add a server with an SSH key" } }
             @if !actor.is_admin() {}
             @else if keys.is_empty() {
                 p { a href="/ssh-keys" { "Create an SSH key" } " first, and add its public key to the server." }
@@ -342,6 +347,20 @@ pub async fn settings(
         name: name.clone(),
         address: format!("{user}@{host}:{}", row.get::<i32, _>(2)),
     };
+    if quick_connect::managed(&app, &actor, &id).await? {
+        return Ok(ui::server_page(&actor, &view, "Settings", html! {
+            h2 { "Verified SSH connection" }
+            p { (view.address) }
+            p { code { (row.get::<Option<String>, _>(5).unwrap_or_default()) } }
+            p.muted { "Disconnect before changing the address, account or host fingerprint." }
+            h2 { "Disconnect" }
+            p { "Revoke the dedicated key on this VPS, then remove this connection. Installed software stays on the host." }
+            form method="post" action=(format!("/servers/{id}/disconnect")) data-confirm="Revoke this server key and disconnect?" {
+                (quick_connect::code_field())
+                button { "Revoke access and disconnect" }
+            }
+        }));
+    }
     let keys = key_options(&app, &actor).await?;
     Ok(ui::server_page(
         &actor,
@@ -377,6 +396,7 @@ pub async fn update(
     Path(id): Path<String>,
     Form(input): Form<ServerInput>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
     input.check(&app, &actor).await?;
     if input.kind == "build" && has_services(&app, &actor, &id).await? {
         return bad("This server runs applications or databases, so it cannot be only for builds.");
@@ -418,6 +438,7 @@ pub async fn reset_host_key(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
     sqlx::query(
         r#"delete from opendeploy.host_key h using server s
            where h.server_id = s."serverId" and s."serverId" = $1 and s."organizationId" = $2"#,
@@ -452,6 +473,17 @@ pub async fn delete(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
+    removable(&app, &actor, &id).await?;
+    sqlx::query(r#"delete from server where "serverId" = $1 and "organizationId" = $2"#)
+        .bind(&id)
+        .bind(&actor.org_id)
+        .execute(&app.pool)
+        .await?;
+    Ok(Redirect::to("/servers"))
+}
+
+pub(crate) async fn removable(app: &App, actor: &Actor, id: &str) -> AppResult<()> {
     let builds: bool = sqlx::query_scalar(
         r#"select exists(select 1 from application where "buildServerId" = $1)"#,
     )
@@ -471,11 +503,7 @@ pub async fn delete(
             "This server still sends logs or its load. Remove its choice on the Logs & Metrics page first.",
         );
     }
-    sqlx::query(r#"delete from server where "serverId" = $1"#)
-        .bind(&id)
-        .execute(&app.pool)
-        .await?;
-    Ok(Redirect::to("/servers"))
+    Ok(())
 }
 
 pub const FACTS: &str = r#"
@@ -507,6 +535,7 @@ pub async fn overview(
     };
     let builds = jobs::builds_at_once(&app, &id).await?;
     let here = services_here(&app).await?;
+    let managed = quick_connect::managed(&app, &actor, &id).await?;
     let ready = facts.as_ref().is_ok_and(|f| f.contains("Swarm=active"));
     Ok(ui::server_page(
         &actor,
@@ -521,7 +550,10 @@ pub async fn overview(
                             tr { th { (k) } td { @if v.is_empty() { "Not available" } @else { (v) } } }
                         }
                     }))
-                    @if !ready {
+                    @if managed && !ready {
+                        p.muted { "Connected. Automatic changes are disabled here. Review Docker and Swarm before deploying." }
+                    }
+                    @if !ready && !managed {
                         h2 { "Prepare for deployments" }
                         p { "Installs Docker if it is missing, turns on Swarm mode and creates the shared network." }
                         (ui::action(&format!("/servers/{id}/prepare"), "Prepare server",
@@ -627,6 +659,7 @@ pub async fn prepare(
     actor: Actor,
     Path(id): Path<String>,
 ) -> AppResult<Redirect> {
+    quick_connect::manual_only(&app, &actor, &id).await?;
     let (view, target) = open(&app, &actor, &id).await?;
     let url = jobs::root_script(
         &app,
