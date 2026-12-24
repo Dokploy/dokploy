@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockIsInstanceOwner = vi.hoisted(() => vi.fn());
 const mockRemoveUserById = vi.hoisted(() => vi.fn());
+const mockSaveFormerMember = vi.hoisted(() => vi.fn());
 const noop = vi.fn();
 
 vi.mock("@dokploy/server", () => ({
@@ -23,6 +24,7 @@ vi.mock("@dokploy/server", () => ({
 	isInstanceOwner: mockIsInstanceOwner,
 	removeUserById: mockRemoveUserById,
 	renderInvitationEmail: noop,
+	saveFormerMember: mockSaveFormerMember,
 	sendAccountDeletionCodeEmail: noop,
 	sendEmailNotification: noop,
 	sendResendNotification: noop,
@@ -72,6 +74,7 @@ const caller = userRouter.createCaller({
 beforeEach(() => {
 	mockIsInstanceOwner.mockReset();
 	mockRemoveUserById.mockReset();
+	mockSaveFormerMember.mockReset();
 });
 
 describe("user.remove", () => {
@@ -82,6 +85,7 @@ describe("user.remove", () => {
 			caller.remove({ userId: "instance-owner" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(mockRemoveUserById).not.toHaveBeenCalled();
+		expect(mockSaveFormerMember).not.toHaveBeenCalled();
 	});
 
 	it("still deletes a regular member", async () => {
@@ -89,5 +93,15 @@ describe("user.remove", () => {
 
 		await caller.remove({ userId: "instance-owner" });
 		expect(mockRemoveUserById).toHaveBeenCalledWith("instance-owner");
+	});
+
+	it("saves the member's name before deleting them", async () => {
+		mockIsInstanceOwner.mockResolvedValue(false);
+
+		await caller.remove({ userId: "instance-owner" });
+		expect(mockSaveFormerMember).toHaveBeenCalledWith("instance-owner");
+		expect(mockSaveFormerMember.mock.invocationCallOrder[0]).toBeLessThan(
+			mockRemoveUserById.mock.invocationCallOrder[0]!,
+		);
 	});
 });

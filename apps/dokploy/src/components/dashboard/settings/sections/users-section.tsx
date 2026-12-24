@@ -57,7 +57,7 @@ export function UsersSection() {
 			count: pendingInvitations || undefined,
 			visible: !!permissions?.member.create,
 		},
-		{ id: "access", label: "Project access", visible: isOwnerOrAdmin },
+		{ id: "access", label: "Ownership", visible: isOwnerOrAdmin },
 		{ id: "roles", label: "Roles", visible: isOwnerOrAdmin },
 		{ id: "security", label: "Security", visible: isOwner },
 	];

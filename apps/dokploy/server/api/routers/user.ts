@@ -20,6 +20,7 @@ import {
 	isInstanceOwner,
 	removeUserById,
 	renderInvitationEmail,
+	saveFormerMember,
 	sendAccountDeletionCodeEmail,
 	sendEmailNotification,
 	sendResendNotification,
@@ -682,6 +683,7 @@ export const userRouter = createTRPCRouter({
 			}
 
 			await transferGitProvidersToOrganizationOwner(input.userId);
+			await saveFormerMember(input.userId);
 			const result = await removeUserById(input.userId);
 			await audit(ctx, {
 				action: "delete",

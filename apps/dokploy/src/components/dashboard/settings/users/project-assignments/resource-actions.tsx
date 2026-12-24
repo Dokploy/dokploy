@@ -25,6 +25,7 @@ import { useResourceActions } from "./use-resource-actions";
 interface Props {
 	/** The full, unfiltered tree, used to resolve what is selected. */
 	projects: TreeProject[];
+	visibleCount: number;
 	/** Organization members, the possible reassign targets. */
 	members: RouterOutputs["user"]["all"];
 	selection: Selection;
@@ -113,6 +114,7 @@ const ACTION_BUTTON =
 
 export const ResourceActions = ({
 	projects,
+	visibleCount,
 	members,
 	selection,
 	onDone,
@@ -149,7 +151,7 @@ export const ResourceActions = ({
 				environmentIds: selected.environments.map((env) => env.id),
 				services: selected.services.map(({ id, type }) => ({ id, type })),
 			});
-			toast.success(`Reassigned ${pluralize(count, "item")}`);
+			toast.success(`Owner changed for ${pluralize(count, "item")}`);
 			setIsReassignOpen(false);
 			setAssignee("");
 			await refresh();
@@ -166,7 +168,7 @@ export const ResourceActions = ({
 		>
 			{count === 0 ? (
 				<span className="text-sm text-muted-foreground">
-					{pluralize(projects.length, "project")}
+					{pluralize(visibleCount, "project")}
 				</span>
 			) : (
 				<span className="flex items-center gap-3 text-sm font-medium text-foreground">
@@ -195,16 +197,16 @@ export const ResourceActions = ({
 							disabled={count === 0 || isBusy}
 						>
 							<UserRoundPen className="size-3.5" />
-							Reassign
+							Change owner
 						</Button>
 					</DialogTrigger>
 					<DialogContent className="sm:max-w-md">
 						<DialogHeader>
-							<DialogTitle>Reassign to a user</DialogTitle>
+							<DialogTitle>Change owner</DialogTitle>
 							<DialogDescription>
-								The selected {pluralize(count, "item")} will be assigned to this
-								user, and members also get access to them. Inside a selected
-								project, anything assigned to someone else stays with them.
+								This user will own the selected {pluralize(count, "item")}.
+								Members also get access to them. Inside a selected project,
+								anything owned by someone else stays with them.
 							</DialogDescription>
 						</DialogHeader>
 						<UserPicker
@@ -226,7 +228,7 @@ export const ResourceActions = ({
 								onClick={onReassign}
 							>
 								<UserRoundPen />
-								Reassign
+								Change owner
 							</Button>
 						</DialogFooter>
 					</DialogContent>

@@ -99,6 +99,7 @@ export const RemoveUserDialog = ({
 			await Promise.all([
 				utils.user.all.invalidate(),
 				utils.project.allForPermissions.invalidate(),
+				utils.project.formerMembers.invalidate(),
 			]);
 			setIsOpen(false);
 		} catch (error) {
@@ -138,8 +139,8 @@ export const RemoveUserDialog = ({
 							: isPending
 								? "Loading..."
 								: hasAssignedItems
-									? "Everything assigned to this user is listed below. Reassign, stop, start or delete what you need first. Anything you leave stays as it is and keeps running."
-									: "Nothing is assigned to this user."}
+									? "Everything this user owns is listed below. Change the owner, stop, start or delete what you need first. Anything you leave keeps running and still shows this user as the owner."
+									: "This user does not own anything."}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -162,6 +163,7 @@ export const RemoveUserDialog = ({
 							</div>
 							<ResourceActions
 								projects={projects}
+								visibleCount={visible.length}
 								members={members}
 								selection={selection}
 								onDone={() => setSelection(emptySelection())}

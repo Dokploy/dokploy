@@ -2,6 +2,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@dokploy/server/db";
 import {
 	auditLog,
+	formerMember,
 	invitation,
 	organization,
 	user,
@@ -185,6 +186,8 @@ export const deleteUserAccountData = async (userId: string) => {
 			);
 
 		await tx.delete(invitation).where(eq(invitation.email, target.email));
+
+		await tx.delete(formerMember).where(eq(formerMember.userId, userId));
 
 		await tx.delete(user).where(eq(user.id, userId));
 

@@ -5,6 +5,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 } from "drizzle-orm/pg-core";
@@ -184,6 +185,19 @@ export const member = pgTable("member", {
 		.notNull()
 		.default(sql`ARRAY[]::text[]`),
 });
+
+export const formerMember = pgTable(
+	"former_member",
+	{
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		userId: text("user_id").notNull(),
+		name: text("name").notNull(),
+		removedAt: timestamp("removed_at").notNull().defaultNow(),
+	},
+	(t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
+);
 
 export const memberRelations = relations(member, ({ one }) => ({
 	organization: one(organization, {
