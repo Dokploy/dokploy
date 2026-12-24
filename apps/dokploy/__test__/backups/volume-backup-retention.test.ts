@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-	execAsync: vi.fn(async () => ({ stdout: "", stderr: "" })),
+	execAsync: vi.fn(async (_command: string) => ({ stdout: "", stderr: "" })),
 	execAsyncRemote: vi.fn(async () => ({ stdout: "", stderr: "" })),
 	findVolumeBackupById: vi.fn(),
 }));
