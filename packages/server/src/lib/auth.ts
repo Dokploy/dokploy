@@ -43,7 +43,12 @@ import {
 	MCP_SCOPES,
 	resolveOAuthAccessToken,
 } from "../services/mcp-oauth";
-import { createAuditLog } from "../services/proprietary/audit-log";
+import {
+	type AuditAction,
+	type AuditResourceType,
+	auditAccountEvent,
+	createAuditLog,
+} from "../services/proprietary/audit-log";
 import { resolveOrganizationDefaultRole } from "../services/proprietary/license-key";
 import {
 	isSensitiveActionAllowed,
@@ -400,13 +405,90 @@ const auditAuthRequest = async (ctx: AuthHookContext, outcome: unknown) => {
 };
 
 // A before-hook rejection skips the after hook, so it is audited on the way out.
+const auditSignInFailure = async (ctx: AuthHookContext, outcome: unknown) => {
+	if (
+		ctx.path !== "/sign-in/email" ||
+		!ctx.request ||
+		!isAPIError(outcome) ||
+		typeof ctx.body?.email !== "string"
+	) {
+		return;
+	}
+	await auditAccountEvent(
+		{ email: ctx.body.email },
+		{
+			action: "login",
+			resourceType: "session",
+			status: "failed",
+			metadata: { reason: outcome.message },
+			request: requestNetworkFields(ctx.request.headers),
+		},
+	);
+};
+
+const ACCOUNT_SECURITY_EVENTS: Record<
+	string,
+	{
+		action: AuditAction;
+		resourceType: AuditResourceType;
+		metadata?: Record<string, unknown>;
+	}
+> = {
+	"/two-factor/verify-totp": { action: "enable", resourceType: "twoFactor" },
+	"/two-factor/disable": { action: "disable", resourceType: "twoFactor" },
+	"/two-factor/generate-backup-codes": {
+		action: "update",
+		resourceType: "twoFactor",
+		metadata: { type: "regenerateBackupCodes" },
+	},
+	"/passkey/verify-registration": {
+		action: "create",
+		resourceType: "passkey",
+	},
+	"/passkey/delete-passkey": { action: "delete", resourceType: "passkey" },
+	"/change-password": { action: "update", resourceType: "password" },
+};
+
+const auditAccountSecurityChange = async (
+	ctx: AuthHookContext,
+	outcome: unknown,
+) => {
+	const event = ACCOUNT_SECURITY_EVENTS[ctx.path];
+	const current = ctx.context.session;
+	if (!event || !current || !ctx.request || isAPIError(outcome)) return;
+	// The same endpoint also checks codes of accounts that already have 2FA.
+	if (event.action === "enable" && current.user.twoFactorEnabled) return;
+
+	const passkey =
+		event.resourceType === "passkey"
+			? (outcome as { id?: string; name?: string } | undefined)
+			: undefined;
+	await auditAccountEvent(
+		{ userId: current.user.id },
+		{
+			...event,
+			resourceId: passkey ? (passkey.id ?? ctx.body?.id) : current.user.id,
+			resourceName: passkey ? passkey.name : current.user.email,
+			operation: ctx.path,
+			request: {
+				...requestNetworkFields(ctx.request.headers),
+				authMethod: "session",
+				impersonatedBy: current.session.impersonatedBy,
+			},
+		},
+	);
+};
+
 const auditRejections =
 	(hook: (ctx: AuthHookContext) => Promise<void>) =>
 	async (ctx: AuthHookContext) => {
 		try {
 			await hook(ctx);
 		} catch (error) {
-			if (isAPIError(error)) await auditAuthRequest(ctx, error);
+			if (isAPIError(error)) {
+				await auditAuthRequest(ctx, error);
+				await auditSignInFailure(ctx, error);
+			}
 			throw error;
 		}
 	};
@@ -606,6 +688,8 @@ const createBetterAuth = () =>
 			),
 			after: createAuthMiddleware(async (ctx) => {
 				await auditAuthRequest(ctx, ctx.context.returned);
+				await auditSignInFailure(ctx, ctx.context.returned);
+				await auditAccountSecurityChange(ctx, ctx.context.returned);
 			}),
 		},
 		emailVerification: {
@@ -641,6 +725,23 @@ const createBetterAuth = () =>
 					email: user.email,
 					resetUrl: safeUrl,
 				});
+			},
+			onPasswordReset: async ({ user }, request) => {
+				await auditAccountEvent(
+					{ userId: user.id },
+					{
+						action: "reset",
+						resourceType: "password",
+						resourceId: user.id,
+						resourceName: user.email,
+						metadata: { method: "Email link" },
+						operation: "/reset-password",
+						request: {
+							...requestNetworkFields(request?.headers),
+							authMethod: "anonymous",
+						},
+					},
+				);
 			},
 		},
 		databaseHooks: {
@@ -884,7 +985,7 @@ const createBetterAuth = () =>
 							},
 						};
 					},
-					after: async (session) => {
+					after: async (session, context) => {
 						const orgId = (
 							session as typeof session & { activeOrganizationId?: string }
 						).activeOrganizationId;
@@ -904,6 +1005,15 @@ const createBetterAuth = () =>
 							userRole: memberRecord.role,
 							action: "login",
 							resourceType: "session",
+							metadata: {
+								method: session.authMethod,
+								provider: session.authProviderId,
+							},
+							request: {
+								...requestNetworkFields(context?.headers),
+								authMethod: "session",
+								impersonatedBy: session.impersonatedBy as string | undefined,
+							},
 						});
 					},
 				},
@@ -914,7 +1024,7 @@ const createBetterAuth = () =>
 					},
 				},
 				delete: {
-					after: async (session) => {
+					after: async (session, context) => {
 						const orgId = (
 							session as typeof session & { activeOrganizationId?: string }
 						).activeOrganizationId;
@@ -934,6 +1044,11 @@ const createBetterAuth = () =>
 							userRole: memberRecord.role,
 							action: "logout",
 							resourceType: "session",
+							request: {
+								...requestNetworkFields(context?.headers),
+								authMethod: "session",
+								impersonatedBy: session.impersonatedBy as string | undefined,
+							},
 						});
 					},
 				},

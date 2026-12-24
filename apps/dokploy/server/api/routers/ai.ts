@@ -288,10 +288,16 @@ export const aiRouter = createTRPCRouter({
 	saveCustomProviders: adminProcedure
 		.input(apiSaveAiCustomProviders)
 		.mutation(async ({ ctx, input }) => {
-			return await saveCustomAiProviders(
+			const result = await saveCustomAiProviders(
 				ctx.session.activeOrganizationId,
 				input.providers,
 			);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "ai",
+				metadata: { type: "customProviders" },
+			});
+			return result;
 		}),
 
 	getEnabledProviders: withPermission("ai", "read").query(async ({ ctx }) => {

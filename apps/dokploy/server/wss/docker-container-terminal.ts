@@ -6,6 +6,7 @@ import { spawn } from "node-pty";
 import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
 import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
+import { audit } from "../api/utils/audit";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -141,6 +142,23 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					return;
 				}
 				ws.once("close", () => channel.close());
+				void audit(
+					{
+						user,
+						req,
+						session: {
+							...session,
+							activeOrganizationId: session.activeOrganizationId ?? "",
+						},
+					},
+					{
+						action: "open",
+						resourceType: "terminal",
+						resourceId: containerId,
+						resourceName: containerId,
+						metadata: { type: "container", shell, serverId, serviceId },
+					},
+				);
 
 				channel
 					.on("close", (code: number) => {
@@ -178,6 +196,24 @@ export const setupDockerContainerTerminalWebSocketServer = (
 					"docker",
 					["exec", "-it", "-w", "/", containerId, shell],
 					{ cols, rows },
+				);
+
+				void audit(
+					{
+						user,
+						req,
+						session: {
+							...session,
+							activeOrganizationId: session.activeOrganizationId ?? "",
+						},
+					},
+					{
+						action: "open",
+						resourceType: "terminal",
+						resourceId: containerId,
+						resourceName: containerId,
+						metadata: { type: "container", shell, serverId, serviceId },
+					},
 				);
 
 				ptyProcess.onData((data) => {

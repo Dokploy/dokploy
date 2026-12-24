@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-const mocks = vi.hoisted(() => ({ demo: true }));
+const mocks = vi.hoisted(() => ({ demo: true, auditDenied: vi.fn() }));
 
 vi.mock("@dokploy/server/constants", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@dokploy/server/constants")>()),
@@ -19,6 +19,9 @@ vi.mock("@dokploy/server/db", () => ({
 			server: { findMany: async () => [{ ipAddress: "198.51.100.20" }] },
 		},
 	},
+}));
+vi.mock("@/server/api/utils/audit-denied", () => ({
+	auditDeniedProcedure: mocks.auditDenied,
 }));
 vi.mock("@dokploy/server/wss/utils", () => ({
 	getPublicIpWithFallback: async () => "203.0.113.7",
@@ -121,6 +124,7 @@ describe("demo mode", () => {
 			message: "This is a read-only demo instance.",
 		});
 		expect(write).not.toHaveBeenCalled();
+		expect(mocks.auditDenied).not.toHaveBeenCalled();
 	});
 
 	it("returns reads unchanged", async () => {

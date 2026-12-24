@@ -29,6 +29,7 @@ import {
 	checkPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
+import { takeAuditSnapshot } from "@dokploy/server/services/proprietary/audit-changes";
 import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
@@ -48,6 +49,7 @@ import { ZodError } from "zod";
 import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { auditDeniedProcedure } from "./utils/audit-denied";
 import {
 	hideServerDetails,
 	isHiddenInDemo,
@@ -185,39 +187,9 @@ const t = initTRPC
  */
 export const createTRPCRouter = t.router;
 
-const auditedProcedure = t.procedure.use(
-	async ({ ctx, path, type, getRawInput, next }) => {
-		if (!isAuditStreamEnabled()) return next();
-		const auditRequestId = nanoid();
-		const startedAt = Date.now();
-		const result = await next({ ctx: { auditRequestId } });
-		const errorCode = result.ok ? undefined : result.error.code;
-		if (shouldAuditProcedure(path, type, errorCode)) {
-			// The procedure already ran; a logging failure must not turn it into a 500.
-			try {
-				const input = await getRawInput().catch(() => undefined);
-				emitAuditEvent({
-					source: "trpc",
-					path,
-					type,
-					ok: result.ok,
-					errorCode,
-					durationMs: Date.now() - startedAt,
-					requestId: auditRequestId,
-					input: redactAuditValue(input),
-					...requestAuditFields(ctx.req, ctx.session, ctx.user),
-				});
-			} catch (error) {
-				console.error("[audit-stream] Failed to audit procedure:", error);
-			}
-		}
-		return result;
-	},
-);
-
 const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
 
-const readOnlyDemoProcedure = auditedProcedure.use(
+const readOnlyDemoProcedure = t.procedure.use(
 	async ({ path, type, getRawInput, next }) => {
 		if (!IS_DEMO) return next();
 		if (type !== "query" && !DEMO_ALLOWED_MUTATIONS.has(path)) {
@@ -246,17 +218,75 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 	},
 );
 
-const delegatedAccessProcedure = readOnlyDemoProcedure.use(
-	({ ctx, path, next }) => {
-		if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "This action is not available to connected apps",
-			});
+const auditedProcedure = readOnlyDemoProcedure.use(
+	async ({ ctx, path, type, getRawInput, next }) => {
+		const auditRequestId = nanoid();
+		const startedAt = Date.now();
+		const auditSnapshot =
+			ctx.user && type === "mutation"
+				? await takeAuditSnapshot(path, getRawInput, {
+						userId: ctx.user.id,
+						organizationId: ctx.session?.activeOrganizationId ?? "",
+					})
+				: undefined;
+		const result = await next({
+			ctx: { auditRequestId, auditPath: path, auditSnapshot },
+		});
+		const errorCode = result.ok ? undefined : result.error.code;
+
+		if (
+			!result.ok &&
+			type === "mutation" &&
+			(errorCode === "FORBIDDEN" || errorCode === "UNAUTHORIZED") &&
+			result.error.message !== SENSITIVE_VERIFICATION_REQUIRED &&
+			ctx.user &&
+			ctx.session?.activeOrganizationId
+		) {
+			await auditDeniedProcedure(
+				{
+					user: ctx.user,
+					session: ctx.session,
+					req: ctx.req,
+					auditRequestId,
+					auditSnapshot,
+				},
+				path,
+				result.error.message,
+			);
 		}
-		return next();
+
+		if (isAuditStreamEnabled() && shouldAuditProcedure(path, type, errorCode)) {
+			// The procedure already ran; a logging failure must not turn it into a 500.
+			try {
+				const input = await getRawInput().catch(() => undefined);
+				emitAuditEvent({
+					source: "trpc",
+					path,
+					type,
+					ok: result.ok,
+					errorCode,
+					durationMs: Date.now() - startedAt,
+					requestId: auditRequestId,
+					input: redactAuditValue(input),
+					...requestAuditFields(ctx.req, ctx.session, ctx.user),
+				});
+			} catch (error) {
+				console.error("[audit-stream] Failed to audit procedure:", error);
+			}
+		}
+		return result;
 	},
 );
+
+const delegatedAccessProcedure = auditedProcedure.use(({ ctx, path, next }) => {
+	if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This action is not available to connected apps",
+		});
+	}
+	return next();
+});
 
 // These act on the user or the organization itself, beyond what permissions cover.
 const ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS = [

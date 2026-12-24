@@ -19,6 +19,7 @@ import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { queuePreviewDeployment } from "@/server/services/preview-deployment";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
 import { partitionPreviewApps } from "@/utils/preview-deployment";
 import { readBody, sendJson } from "../../http";
@@ -162,6 +163,8 @@ export default async function handler(
 					serverId: app.serverId ?? undefined,
 				};
 
+				await auditWebhookDeploy(req, body, jobData);
+
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
 						console.error("Background deployment failed:", error);
@@ -200,6 +203,8 @@ export default async function handler(
 					server: !!composeApp.serverId,
 					serverId: composeApp.serverId ?? undefined,
 				};
+
+				await auditWebhookDeploy(req, body, jobData);
 
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {
@@ -282,6 +287,8 @@ export default async function handler(
 					continue;
 				}
 
+				await auditWebhookDeploy(req, body, jobData);
+
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
 						console.error("Background deployment failed:", error);
@@ -329,6 +336,8 @@ export default async function handler(
 				if (!shouldDeployPaths) {
 					continue;
 				}
+				await auditWebhookDeploy(req, body, jobData);
+
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {
 						console.error("Background deployment failed:", error);

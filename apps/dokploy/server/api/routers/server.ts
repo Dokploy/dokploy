@@ -128,6 +128,7 @@ export const serverRouter = createTRPCRouter({
 					actor: ctx.user,
 					ownerId: ctx.user.ownerId,
 					sessionId: getPostHogSessionId(ctx.req.headers),
+					auditCtx: ctx,
 				});
 				return project;
 			} catch (error) {
@@ -721,9 +722,17 @@ export const serverRouter = createTRPCRouter({
 					message: "You are not authorized to update this server",
 				});
 			}
-			return await updateServerById(input.serverId, {
+			const updated = await updateServerById(input.serverId, {
 				buildsConcurrency: input.buildsConcurrency,
 			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "server",
+				resourceId: currentServer.serverId,
+				resourceName: currentServer.name,
+				metadata: { buildsConcurrency: input.buildsConcurrency },
+			});
+			return updated;
 		}),
 	publicIp: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
