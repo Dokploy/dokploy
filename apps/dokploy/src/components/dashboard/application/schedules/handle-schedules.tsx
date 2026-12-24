@@ -1,3 +1,4 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -57,7 +58,7 @@ import { getTimezoneLabel, TIMEZONES } from "./timezones";
 const formSchema = z
 	.object({
 		name: z.string().min(1, "Name is required"),
-		cronExpression: z.string().min(1, "Cron expression is required"),
+		cronExpression: cronExpressionSchema,
 		shellType: z.enum(["bash", "sh"]).default("bash"),
 		command: z.string(),
 		enabled: z.boolean().default(true),

@@ -1,3 +1,4 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Lock, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -41,7 +42,7 @@ import {
 const formSchema = z
 	.object({
 		name: z.string().min(1, "Name is required"),
-		cronExpression: z.string().min(1, "Cron expression is required"),
+		cronExpression: cronExpressionSchema,
 		volumeName: z
 			.string()
 			.min(1, "Volume name is required")

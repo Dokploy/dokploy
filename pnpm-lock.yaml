@@ -756,6 +756,9 @@ importers:
       boxen:
         specifier: ^7.1.1
         version: 7.1.1
+      cron-parser:
+        specifier: '>=5.10.1 <6.0.0'
+        version: 5.11.0
       date-fns:
         specifier: 3.6.0
         version: 3.6.0
