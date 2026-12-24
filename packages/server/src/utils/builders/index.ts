@@ -6,6 +6,7 @@ import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
+import type Dockerode from "dockerode";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
@@ -158,9 +159,16 @@ export const mechanizeDockerContainer = async (
 		application.environment.env,
 	);
 
-	const image = await getImageName(application);
+	const baseImage = await getImageName(application);
 	const authConfig = await getAuthConfig(application);
 	const docker = await getRemoteDocker(application.serverId);
+	const isLocalBuildImage =
+		application.sourceType !== "docker" &&
+		!application.registry &&
+		!application.buildRegistry;
+	const image = isLocalBuildImage
+		? await pinLocalImageTag(docker, appName, baseImage)
+		: baseImage;
 
 	const settings: CreateServiceOptions = {
 		authconfig: authConfig,
@@ -310,18 +318,93 @@ export const mechanizeDockerContainer = async (
 		return;
 	}
 
-	await waitForSwarmServiceUpdate(docker, service, {
-		expectedForceUpdate: forceUpdate,
-		previousVersion: Number(inspect.Version.Index),
-		timeoutMs: getSwarmServiceUpdateTimeoutMs({
-			replicas:
-				settings.Mode?.Replicated?.Replicas ??
-				inspect.ServiceStatus?.DesiredTasks ??
-				1,
-			rollbackConfig: settings.RollbackConfig,
-			updateConfig: settings.UpdateConfig,
-		}),
-	});
+	try {
+		await waitForSwarmServiceUpdate(docker, service, {
+			expectedForceUpdate: forceUpdate,
+			previousVersion: Number(inspect.Version.Index),
+			timeoutMs: getSwarmServiceUpdateTimeoutMs({
+				replicas:
+					settings.Mode?.Replicated?.Replicas ??
+					inspect.ServiceStatus?.DesiredTasks ??
+					1,
+				rollbackConfig: settings.RollbackConfig,
+				updateConfig: settings.UpdateConfig,
+			}),
+		});
+	} catch (error) {
+		if (isLocalBuildImage) {
+			await restoreLatestTagAfterRollback(docker, service, appName, image);
+		}
+		throw error;
+	}
+};
+
+const LOCAL_IMAGE_TAG_PREFIX = "sha-";
+
+const pinLocalImageTag = async (
+	docker: Dockerode,
+	appName: string,
+	imageName: string,
+): Promise<string> => {
+	try {
+		const localImage = docker.getImage(imageName);
+		const imageInfo = await localImage.inspect();
+		const shortId = imageInfo?.Id?.replace(/^[a-z0-9]+:/i, "").slice(0, 12);
+		if (!shortId || !/^[a-f0-9]+$/i.test(shortId)) {
+			return imageName;
+		}
+		const pinnedTag = `${LOCAL_IMAGE_TAG_PREFIX}${shortId.toLowerCase()}`;
+		await localImage.tag({ repo: appName, tag: pinnedTag });
+		return `${appName}:${pinnedTag}`;
+	} catch (error) {
+		console.warn(
+			`Failed to pin local image ${imageName} to an immutable tag; falling back to ${imageName}:`,
+			error,
+		);
+		return imageName;
+	}
+};
+
+const restoreLatestTagAfterRollback = async (
+	docker: Dockerode,
+	service: Dockerode.Service,
+	appName: string,
+	failedImage: string,
+): Promise<void> => {
+	try {
+		const currentService = await service.inspect();
+		if (currentService?.UpdateStatus?.State !== "rollback_completed") {
+			return;
+		}
+		const activeImage: string | undefined =
+			currentService?.Spec?.TaskTemplate?.ContainerSpec?.Image;
+		const latestTag = `${appName}:latest`;
+		const normalizedActive = activeImage?.split("@")[0];
+		if (
+			!activeImage ||
+			!normalizedActive ||
+			normalizedActive === latestTag ||
+			normalizedActive === failedImage
+		) {
+			return;
+		}
+		try {
+			await docker.getImage(activeImage).tag({ repo: appName, tag: "latest" });
+		} catch (tagError) {
+			if (normalizedActive !== activeImage) {
+				await docker
+					.getImage(normalizedActive)
+					.tag({ repo: appName, tag: "latest" });
+			} else {
+				throw tagError;
+			}
+		}
+	} catch (error) {
+		console.warn(
+			`Failed to restore ${appName}:latest after Swarm rollback:`,
+			error,
+		);
+	}
 };
 
 const getImageName = async (application: ApplicationNested) => {
