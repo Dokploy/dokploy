@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { getShortCommitHash } from "~/lib/commit-hash";
 import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
@@ -70,9 +71,11 @@ export const DeploymentsTable = ({
 						deployment.application?.applicationId ??
 						deployment.compose?.composeId;
 					const project = service?.environment.project;
+					const commitHash = getShortCommitHash(deployment.description);
 					return (
 						<tr
 							key={deployment.deploymentId}
+							title={deployment.title}
 							className="relative transition-colors hover:bg-muted"
 						>
 							<td className={`${TD} whitespace-nowrap`}>
@@ -100,8 +103,15 @@ export const DeploymentsTable = ({
 									</span>
 								)}
 							</td>
-							<td className={`${TD} max-w-[420px] truncate text-foreground/85`}>
-								{deployment.title}
+							<td className={`${TD} max-w-[420px] text-foreground/85`}>
+								<div className="flex items-baseline gap-2">
+									<span className="truncate">{deployment.title}</span>
+									{commitHash && (
+										<span className="shrink-0 font-mono text-xs text-muted-foreground">
+											{commitHash}
+										</span>
+									)}
+								</div>
 							</td>
 							<td className={TD}>
 								<span className="inline-flex items-center gap-1.5 text-[13px]">
