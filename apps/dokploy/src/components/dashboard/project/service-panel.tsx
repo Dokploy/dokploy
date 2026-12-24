@@ -70,7 +70,10 @@ export const ServicePanel = ({
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
 	const setTab = (id?: string) =>
-		navigate({ search: (prev) => ({ ...prev, tab: id }), replace: true });
+		navigate({
+			search: (prev) => ({ ...prev, tab: id, deployment: undefined }),
+			replace: true,
+		});
 	const [closing, setClosing] = useState(false);
 	const [width, setWidth] = useState<number | null>(() => {
 		const saved =
@@ -90,7 +93,12 @@ export const ServicePanel = ({
 	}, [current]);
 	const unmount = () =>
 		navigate({
-			search: (prev) => ({ ...prev, service: undefined, tab: undefined }),
+			search: (prev) => ({
+				...prev,
+				service: undefined,
+				tab: undefined,
+				deployment: undefined,
+			}),
 		});
 	const close = () => {
 		// motion-reduce disables the exit animation, so animationend would never fire.
