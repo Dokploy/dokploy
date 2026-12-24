@@ -171,6 +171,8 @@ export const redactAuditValue = (
 			? value
 			: "[redacted]";
 	}
+	// Docker health check command, split into arguments that can carry credentials.
+	if (key === "Test" && Array.isArray(value)) return "[redacted]";
 	if (typeof value === "string" && key && ORIGIN_ONLY_KEY.test(key)) {
 		return urlOrigin(value);
 	}

@@ -84,7 +84,10 @@ export const createAuditLog = async ({
 
 		const [authClient, changes] = await Promise.all([
 			findAuthClient(request),
-			snapshot && (input.action === "update" || input.action === "move")
+			// A denied caller may not have access to the row in the snapshot.
+			snapshot &&
+			status === "success" &&
+			(input.action === "update" || input.action === "move")
 				? getAuditChanges(snapshot)
 				: undefined,
 		]);

@@ -169,7 +169,8 @@ export function ExportAuditLogs({ filters, total }: ExportAuditLogsProps) {
 		const toastId = toast.loading("Exporting audit logs…");
 		try {
 			// New entries would shift the batches, so the export stops at the moment it started.
-			const to = filters.to ?? new Date();
+			const now = new Date();
+			const to = filters.to && filters.to < now ? filters.to : now;
 			const logs: AuditLog[] = [];
 			let matching = 0;
 			do {

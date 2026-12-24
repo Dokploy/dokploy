@@ -61,6 +61,23 @@ describe("diffAuditRows with nested config", () => {
 		expect(JSON.stringify(changes)).not.toContain("s3cr3t");
 	});
 
+	it("never stores health check commands", () => {
+		const check = (token: string) => ({
+			healthCheckSwarm: {
+				Test: [
+					"CMD-SHELL",
+					`curl -H "Authorization: Bearer ${token}" localhost`,
+				],
+				Retries: 3,
+			},
+		});
+		expect(diffAuditRows(check("tok-1"), check("tok-2"))).toEqual([
+			{ field: "healthCheckSwarm.Test", redacted: true },
+		]);
+		const added = diffAuditRows({ healthCheckSwarm: null }, check("tok-1"));
+		expect(JSON.stringify(added)).not.toContain("tok-1");
+	});
+
 	it("reports lists by what was added and removed", () => {
 		expect(
 			diffAuditRows(

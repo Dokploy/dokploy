@@ -41,12 +41,14 @@ import {
 	user,
 } from "@dokploy/server/db/schema";
 import { apiKeyAccessSchema } from "@dokploy/server/lib/api-key-access";
+import { requestAuditFields } from "@dokploy/server/lib/audit-stream";
 import { assertCanGrantApiKeyAccess } from "@dokploy/server/services/api-key-access";
 import {
 	checkPermission,
 	hasPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
+import { auditAccountEvent } from "@dokploy/server/services/proprietary/audit-log";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import {
 	isSensitiveActionAllowed,
@@ -462,12 +464,17 @@ export const userRouter = createTRPCRouter({
 						password: bcrypt.hashSync(input.password, 10),
 					})
 					.where(eq(account.userId, ctx.user.id));
-				await audit(ctx, {
-					action: "update",
-					resourceType: "password",
-					resourceId: ctx.user.id,
-					resourceName: ctx.user.email,
-				});
+				await auditAccountEvent(
+					{ userId: ctx.user.id },
+					{
+						action: "update",
+						resourceType: "password",
+						resourceId: ctx.user.id,
+						resourceName: ctx.user.email,
+						operation: ctx.auditPath,
+						request: requestAuditFields(ctx.req, ctx.session, ctx.user),
+					},
+				);
 
 				await db
 					.delete(session)
