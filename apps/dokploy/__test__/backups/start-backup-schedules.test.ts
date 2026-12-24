@@ -68,6 +68,27 @@ describe("startBackupSchedules", () => {
 		expect(Object.keys(scheduledJobs)).toEqual([]);
 	});
 
+	it("still starts the other backups when one fails", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		mocks.cloud = true;
+		mocks.backups.mockResolvedValue([
+			{ ...enabled, backupId: "first" },
+			{ ...enabled, backupId: "second" },
+		]);
+		mocks.postJob.mockRejectedValueOnce(new Error("boom"));
+		const onData = vi.fn();
+
+		await startBackupSchedules("db", "postgres", onData);
+
+		expect(mocks.postJob.mock.calls.map(([, job]) => job.backupId)).toEqual([
+			"first",
+			"second",
+		]);
+		expect(onData).toHaveBeenCalledExactlyOnceWith(
+			"Could not start the backup schedules",
+		);
+	});
+
 	it("does not fail the deploy when scheduling fails", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		mocks.backups.mockRejectedValue(new Error("boom"));

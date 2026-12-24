@@ -73,18 +73,23 @@ export const startBackupSchedules = async (
 ) => {
 	try {
 		const backups = await findBackupsByDbId(databaseId, type);
-		for (const { backupId, schedule, enabled } of backups) {
-			if (!enabled) continue;
-			if (IS_CLOUD) {
-				await postJob("/create-backup", {
-					type: "backup",
-					cronSchedule: schedule,
-					backupId,
-				});
-			} else if (!scheduledJobs[backupId]) {
-				scheduleBackup({ backupId, schedule });
-			}
-		}
+		const results = await Promise.allSettled(
+			backups
+				.filter(({ enabled }) => enabled)
+				.map(async ({ backupId, schedule }) => {
+					if (IS_CLOUD) {
+						await postJob("/create-backup", {
+							type: "backup",
+							cronSchedule: schedule,
+							backupId,
+						});
+					} else if (!scheduledJobs[backupId]) {
+						scheduleBackup({ backupId, schedule });
+					}
+				}),
+		);
+		const failed = results.find((result) => result.status === "rejected");
+		if (failed) throw failed.reason;
 	} catch (error) {
 		console.error("Could not start the backup schedules", error);
 		onData?.("Could not start the backup schedules");
