@@ -223,11 +223,6 @@ const serviceTables = [
 
 export const deleteProject = async (projectId: string) => {
 	return db.transaction(async (tx) => {
-		// Foreign key checks take a key-share lock on the parent row, so these
-		// row locks make a concurrent environment insert, or a service insert or
-		// move into one of these environments, wait until this transaction ends.
-		// The service checks below run after the locks, so they see every such
-		// write that already committed.
 		await tx
 			.select({ projectId: projects.projectId })
 			.from(projects)
