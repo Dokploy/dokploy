@@ -44,7 +44,7 @@ export const ProjectScope = ({ value, onChange }: Props) => {
 				onCheckedChange={(checked) => onChange(checked ? [] : null)}
 			/>
 			{value && (
-				<Command className="rounded-t-none bg-transparent">
+				<Command className="h-auto rounded-t-none bg-transparent">
 					<CommandInput placeholder="Search projects..." className="h-9" />
 					<CommandList className="max-h-48">
 						<CommandEmpty className="py-6 text-center text-sm text-muted-foreground">
