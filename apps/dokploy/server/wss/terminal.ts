@@ -5,12 +5,14 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import {
 	openSshChannel,
 	retireSshConnections,
 } from "@dokploy/server/utils/process/sshPool";
 import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
 import { audit } from "../api/utils/audit";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
@@ -96,6 +98,11 @@ export const setupTerminalWebSocketServer = (
 	});
 
 	wssTerm.on("connection", async (ws, req) => {
+		if (IS_DEMO) {
+			ws.send(`${DEMO_TERMINAL_MESSAGE}\r\n`);
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
+			return;
+		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const serverId = url.searchParams.get("serverId");
 		const { cols, rows } = parseTerminalSize(

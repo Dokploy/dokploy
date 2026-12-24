@@ -23,6 +23,7 @@ import {
 	getContainerLogs,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	loadServices,
 	randomizeComposeFile,
 	randomizeIsolatedDeploymentComposeFile,
@@ -349,7 +350,10 @@ export const composeRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				service: ["read"],
 			});
-			return await loadServices(input.composeId, input.type);
+			return await loadServices(
+				input.composeId,
+				IS_DEMO ? "cache" : input.type,
+			);
 		}),
 	loadMountsByService: protectedProcedure
 		.input(
@@ -736,7 +740,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 
 				if (githubTemplates.length > 0) {
 					return githubTemplates;
@@ -757,7 +763,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 				const allTags = githubTemplates.flatMap((template) => template.tags);
 				return _.uniq(allTags);
 			} catch (error) {

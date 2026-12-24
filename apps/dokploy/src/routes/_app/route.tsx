@@ -1,8 +1,11 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
+import { DemoBanner } from "~/components/layouts/demo-banner";
 import { Header } from "~/components/layouts/header";
 import { useHubSpotChat } from "~/components/shared/analytics";
+import { installDemoToastGuard } from "~/lib/demo-notice";
 import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/_app")({
@@ -46,6 +49,11 @@ export const Route = createFileRoute("/_app")({
 function AppLayout() {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
+	const { data: demo } = api.settings.demo.useQuery();
+
+	useEffect(() => {
+		if (demo) installDemoToastGuard();
+	}, [demo]);
 	const { data: hasChatSupport } = api.stripe.hasChatSupport.useQuery(
 		undefined,
 		{
@@ -58,6 +66,7 @@ function AppLayout() {
 	return (
 		<div className="flex min-h-screen flex-col bg-background text-foreground">
 			<Header />
+			{demo && <DemoBanner />}
 			{isCloud === true && <NoServerBanner />}
 			<main className="flex min-w-0 flex-1 flex-col">
 				<Outlet />
