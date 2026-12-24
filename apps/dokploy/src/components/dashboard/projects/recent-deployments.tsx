@@ -17,7 +17,7 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 const TD = "border-b border-accent px-[18px] py-[13px]";
 
-const formatDuration = (start: string | null, end: string | null) => {
+export const formatDuration = (start: string | null, end: string | null) => {
 	if (!start) return "—";
 	const seconds = Math.max(
 		0,

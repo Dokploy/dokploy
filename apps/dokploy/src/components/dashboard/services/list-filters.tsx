@@ -24,7 +24,7 @@ const CHIP_OFF =
 const CHIP_ON = "border-border bg-foreground/10 text-foreground";
 
 interface Props extends ListProps {
-	placeholder: string;
+	placeholder?: string;
 	statuses: { value?: string; label: string; count?: number }[];
 	filters?: {
 		key: "project" | "type" | "server" | "destination" | "service";
@@ -33,6 +33,23 @@ interface Props extends ListProps {
 		options: { value: string; label: string }[];
 	}[];
 }
+
+export const SearchBox = ({
+	search,
+	onSearchChange,
+	placeholder,
+}: ListProps & { placeholder: string }) => (
+	<div className="relative w-full max-w-xs">
+		<Input
+			value={search.q ?? ""}
+			onChange={(e) => onSearchChange({ q: e.target.value || undefined })}
+			placeholder={placeholder}
+			aria-label={placeholder}
+			className="pl-9"
+		/>
+		<SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
+	</div>
+);
 
 export const ListFilters = ({
 	search,
@@ -45,16 +62,13 @@ export const ListFilters = ({
 
 	return (
 		<div className="flex flex-wrap items-center gap-2">
-			<div className="relative w-full max-w-xs">
-				<Input
-					value={search.q ?? ""}
-					onChange={(e) => onSearchChange({ q: e.target.value || undefined })}
+			{placeholder && (
+				<SearchBox
+					search={search}
+					onSearchChange={onSearchChange}
 					placeholder={placeholder}
-					aria-label={placeholder}
-					className="pl-9"
 				/>
-				<SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground/70" />
-			</div>
+			)}
 			{statuses.map(({ value, label, count }) => (
 				<button
 					key={label}

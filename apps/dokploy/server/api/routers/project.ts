@@ -11,7 +11,6 @@ import {
 	createMysql,
 	createPort,
 	createPostgres,
-	createPreviewDeployment,
 	createProject,
 	createRedirect,
 	createRedis,
@@ -959,16 +958,15 @@ export const projectRouter = createTRPCRouter({
 								);
 
 								application.labelsSwarm = copyLabels(application.labelsSwarm);
-								// Existing preview deployments are copied even when previews are off.
-								const previewsBlocked =
-									!!restriction &&
-									!!previewViolation(restriction, {
+								if (
+									restriction &&
+									previewViolation(restriction, {
 										active: true,
 										wildcard: application.previewWildcard,
 										https: application.previewHttps,
 										path: application.previewPath,
-									});
-								if (previewsBlocked) {
+									})
+								) {
 									application.isPreviewDeploymentsActive = false;
 								}
 								const newApplication = await createApplication({
@@ -1021,17 +1019,6 @@ export const projectRouter = createTRPCRouter({
 									await createSecurity({
 										...rest,
 										applicationId: newApplication.applicationId,
-									});
-								}
-
-								for (const previewDeployment of previewsBlocked
-									? []
-									: previewDeployments) {
-									const { previewDeploymentId, ...rest } = previewDeployment;
-									await createPreviewDeployment({
-										...rest,
-										applicationId: newApplication.applicationId,
-										domainId: undefined,
 									});
 								}
 

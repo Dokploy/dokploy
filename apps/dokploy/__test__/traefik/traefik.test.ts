@@ -38,6 +38,7 @@ const baseApp: ApplicationNested = {
 	autoDeploy: true,
 	enableSubmodules: false,
 	previewRequireCollaboratorPermissions: false,
+	previewIsolatedVolumes: true,
 	serverId: "",
 	branch: null,
 	dockerBuildStage: "",

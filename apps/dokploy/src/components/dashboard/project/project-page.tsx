@@ -121,6 +121,7 @@ export const ProjectPage = () => {
 									service,
 									tab,
 									deployment: undefined,
+									backup: undefined,
 								}),
 							})
 						}
