@@ -16,9 +16,15 @@ import {
 	emitAuditEvent,
 	isAuditStreamEnabled,
 	redactAuditValue,
+	redactResponseSecrets,
+	redactUnreadableEnv,
 	requestAuditFields,
 } from "@dokploy/server/lib/audit-stream";
-import { validateRequest } from "@dokploy/server/lib/auth";
+import { validateApiRequest } from "@dokploy/server/lib/auth";
+import {
+	type RestrictedApiKey,
+	runWithApiKey,
+} from "@dokploy/server/services/api-key-access";
 import {
 	checkPermission,
 	resolvePermissions,
@@ -41,6 +47,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { isAllowedForOAuthClient } from "./utils/oauth-access";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -69,6 +76,8 @@ interface CreateContextOptions {
 				authMethod?: string | null;
 				authProviderId?: string | null;
 				signInBlock?: SignInBlock;
+				restrictedApiKey?: RestrictedApiKey;
+				oauthClientId?: string;
 		  })
 		| null;
 	req: CreateNextContextOptions["req"];
@@ -105,7 +114,7 @@ export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 	const { req, res } = opts;
 
 	// Get from the request
-	const { session, user } = await validateRequest(req);
+	const { session, user } = await validateApiRequest(req);
 
 	return createInnerTRPCContext({
 		req,
@@ -199,6 +208,89 @@ const auditedProcedure = t.procedure.use(
 	},
 );
 
+const delegatedAccessProcedure = auditedProcedure.use(({ ctx, path, next }) => {
+	if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This action is not available to connected apps",
+		});
+	}
+	return next();
+});
+
+// These act on the user or the organization itself, beyond what permissions cover.
+const ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS = [
+	"user.",
+	"organization.",
+	"ownershipTransfer.",
+	"sensitiveAction.",
+	"licenseKey.",
+	"stripe.",
+	"cloudServer.",
+	"mcp.",
+];
+
+const PATHS_OPEN_TO_RESTRICTED_API_KEYS = new Set([
+	"user.session",
+	"user.getPermissions",
+	"organization.active",
+]);
+
+// They return a file as plain text, where secrets can't be told apart.
+const PATHS_CLOSED_TO_READ_ONLY_API_KEYS = new Set([
+	"patch.readRepoFile",
+	"mounts.readFileContent",
+]);
+
+const restrictedApiKeyProcedure = delegatedAccessProcedure.use(
+	async ({ ctx, path, type, next }) => {
+		const apiKey = ctx.session?.restrictedApiKey;
+		if (!apiKey) return next();
+
+		if (
+			!PATHS_OPEN_TO_RESTRICTED_API_KEYS.has(path) &&
+			ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS.some((router) =>
+				path.startsWith(router),
+			)
+		) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "This action requires an API key with full access",
+			});
+		}
+
+		const isReadOnly = apiKey.access.type === "readOnly";
+		if (
+			isReadOnly &&
+			(type !== "query" || PATHS_CLOSED_TO_READ_ONLY_API_KEYS.has(path))
+		) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "This action is not available to read-only API keys",
+			});
+		}
+
+		return runWithApiKey(apiKey, async () => {
+			const result = await next();
+			if (!result.ok) return result;
+			if (isReadOnly) {
+				return { ...result, data: redactResponseSecrets(result.data) };
+			}
+			const permissions = await resolvePermissions({
+				user: { id: apiKey.member.userId },
+				session: { activeOrganizationId: apiKey.member.organizationId },
+			});
+			return {
+				...result,
+				data: redactUnreadableEnv(
+					result.data,
+					(permission) => permissions[permission].read,
+				),
+			};
+		});
+	},
+);
+
 const ROUTERS_WITHOUT_PLAN = ["stripe.", "cloudServer.", "sensitiveAction."];
 
 const PATHS_WITHOUT_PLAN = new Set([
@@ -243,7 +335,7 @@ const PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED = new Set([
 	"organization.setDefault",
 ]);
 
-const signInRequirementProcedure = auditedProcedure.use(
+const signInRequirementProcedure = restrictedApiKeyProcedure.use(
 	({ ctx, path, next }) => {
 		const block = ctx.session?.signInBlock;
 		if (
@@ -288,7 +380,7 @@ const planProcedure = signInRequirementProcedure.use(
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = auditedProcedure;
+export const publicProcedure = restrictedApiKeyProcedure;
 
 /**
  * Protected (authenticated) procedure
@@ -400,7 +492,7 @@ export const selfHostedProcedure = protectedProcedure.use(({ next }) => {
 
 export const instanceOwnerProcedure = selfHostedProcedure.use(
 	async ({ ctx, next }) => {
-		if (!(await isInstanceOwner(ctx.user.id))) {
+		if (ctx.session.restrictedApiKey || !(await isInstanceOwner(ctx.user.id))) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "Only the instance owner can do this",
@@ -445,6 +537,9 @@ export const requireSensitiveVerification = t.middleware(
 		const allowed = await isSensitiveActionAllowed({
 			sessionId: ctx.session?.id,
 			isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+			oauthOrganizationId: ctx.session?.oauthClientId
+				? ctx.session.activeOrganizationId
+				: undefined,
 		});
 		if (!allowed) {
 			throw new TRPCError({

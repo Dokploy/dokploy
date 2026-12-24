@@ -20,8 +20,9 @@ export interface AuditStreamEvent {
 	organizationId?: string | null;
 	sessionId?: string | null;
 	impersonatedBy?: string | null;
-	authMethod?: "session" | "apiKey" | "anonymous";
+	authMethod?: "session" | "apiKey" | "oauth" | "anonymous";
 	apiKeyId?: string | null;
+	oauthClientId?: string | null;
 	ip?: string | null;
 	forwardedFor?: string | null;
 	userAgent?: string | null;
@@ -205,6 +206,54 @@ export const redactAuditValue = (
 	);
 };
 
+/** Blanks secrets while keeping the shape of a response, unlike redactAuditValue. */
+export const redactResponseSecrets = (value: unknown, key = ""): unknown => {
+	if (!value || typeof value === "boolean" || value instanceof Date) {
+		return value;
+	}
+	if (key && isSecretKey(key)) return "[redacted]";
+	if (typeof value === "string") {
+		return COMMAND_KEY.test(key) ? redactCommand(value) : redactUrl(value);
+	}
+	if (Array.isArray(value))
+		return value.map((item) => redactResponseSecrets(item));
+	if (typeof value !== "object") return value;
+	return Object.fromEntries(
+		Object.entries(value).map(([k, v]) => [k, redactResponseSecrets(v, k)]),
+	);
+};
+
+const ENV_KEY = /^(preview_?)?(env|build_?args|build_?secrets)$/i;
+
+type EnvPermission = "envVars" | "environmentEnvVars" | "projectEnvVars";
+
+const envPermissionFor = (record: object): EnvPermission => {
+	if (!("projectId" in record)) return "envVars";
+	return "environmentId" in record ? "environmentEnvVars" : "projectEnvVars";
+};
+
+/** Blanks the environment variables of services, environments and projects that can't be read. */
+export const redactUnreadableEnv = (
+	value: unknown,
+	canRead: (permission: EnvPermission) => boolean,
+): unknown => {
+	if (Array.isArray(value)) {
+		return value.map((item) => redactUnreadableEnv(item, canRead));
+	}
+	if (!value || Object.getPrototypeOf(value) !== Object.prototype) {
+		return value;
+	}
+	const isReadable = canRead(envPermissionFor(value));
+	return Object.fromEntries(
+		Object.entries(value).map(([key, item]) => [
+			key,
+			item && !isReadable && ENV_KEY.test(key)
+				? "[redacted]"
+				: redactUnreadableEnv(item, canRead),
+		]),
+	);
+};
+
 type HeaderSource = Headers | IncomingHttpHeaders | undefined | null;
 
 const readHeader = (headers: HeaderSource, name: string) => {
@@ -238,6 +287,7 @@ interface AuditActorSession {
 	activeOrganizationId?: string | null;
 	impersonatedBy?: string | null;
 	apiKeyId?: string;
+	oauthClientId?: string;
 }
 
 interface AuditActorUser {
@@ -259,7 +309,14 @@ export const requestAuditFields = (
 	organizationId: session?.activeOrganizationId || null,
 	sessionId: session?.id ?? null,
 	impersonatedBy: session?.impersonatedBy ?? null,
-	authMethod: session?.apiKeyId ? "apiKey" : session ? "session" : "anonymous",
+	authMethod: session?.apiKeyId
+		? "apiKey"
+		: session?.oauthClientId
+			? "oauth"
+			: session
+				? "session"
+				: "anonymous",
 	apiKeyId: session?.apiKeyId ?? null,
+	oauthClientId: session?.oauthClientId ?? null,
 	...requestNetworkFields(req?.headers, req?.socket?.remoteAddress),
 });

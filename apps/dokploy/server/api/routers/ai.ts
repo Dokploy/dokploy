@@ -27,7 +27,7 @@ import { createComposeByTemplate } from "@dokploy/server/services/compose";
 import { providerFetch } from "@dokploy/server/services/logs-and-metrics/provider-fetch";
 import {
 	addNewService,
-	checkServiceAccess,
+	checkServiceCreationAccess,
 	getDomainRestriction,
 	hasPermission,
 	isDomainAllowed,
@@ -422,7 +422,7 @@ ${input.logs}`,
 			await assertServerAccess(ctx.session, input.serverId ?? null);
 			const environment = await findEnvironmentById(input.environmentId);
 			const project = await findProjectById(environment.projectId);
-			await checkServiceAccess(ctx, environment.projectId, "create");
+			await checkServiceCreationAccess(ctx, environment);
 
 			if (IS_CLOUD && !input.serverId) {
 				throw new TRPCError({

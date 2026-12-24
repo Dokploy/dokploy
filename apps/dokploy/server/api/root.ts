@@ -23,6 +23,7 @@ import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
+import { mcpRouter } from "./routers/mcp";
 import { mongoRouter } from "./routers/mongo";
 import { mountRouter } from "./routers/mount";
 import { mysqlRouter } from "./routers/mysql";
@@ -97,6 +98,7 @@ export const appRouter = createTRPCRouter({
 	libsql: libsqlRouter,
 	telemetryProvider: telemetryProviderRouter,
 	mariadb: mariadbRouter,
+	mcp: mcpRouter,
 	mongo: mongoRouter,
 	mounts: mountRouter,
 	mysql: mysqlRouter,
