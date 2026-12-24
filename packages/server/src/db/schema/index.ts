@@ -26,6 +26,7 @@ export * from "./mount";
 export * from "./mysql";
 export * from "./network";
 export * from "./notification";
+export * from "./oauth";
 export * from "./ownership-transfer";
 export * from "./patch";
 export * from "./port";

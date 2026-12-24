@@ -47,6 +47,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { isAllowedForOAuthClient } from "./utils/oauth-access";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -76,6 +77,7 @@ interface CreateContextOptions {
 				authProviderId?: string | null;
 				signInBlock?: SignInBlock;
 				restrictedApiKey?: RestrictedApiKey;
+				oauthClientId?: string;
 		  })
 		| null;
 	req: CreateNextContextOptions["req"];
@@ -206,6 +208,16 @@ const auditedProcedure = t.procedure.use(
 	},
 );
 
+const delegatedAccessProcedure = auditedProcedure.use(({ ctx, path, next }) => {
+	if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This action is not available to connected apps",
+		});
+	}
+	return next();
+});
+
 // These act on the user or the organization itself, beyond what permissions cover.
 const ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS = [
 	"user.",
@@ -215,6 +227,7 @@ const ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS = [
 	"licenseKey.",
 	"stripe.",
 	"cloudServer.",
+	"mcp.",
 ];
 
 const PATHS_OPEN_TO_RESTRICTED_API_KEYS = new Set([
@@ -229,7 +242,7 @@ const PATHS_CLOSED_TO_READ_ONLY_API_KEYS = new Set([
 	"mounts.readFileContent",
 ]);
 
-const restrictedApiKeyProcedure = auditedProcedure.use(
+const restrictedApiKeyProcedure = delegatedAccessProcedure.use(
 	async ({ ctx, path, type, next }) => {
 		const apiKey = ctx.session?.restrictedApiKey;
 		if (!apiKey) return next();
@@ -524,6 +537,9 @@ export const requireSensitiveVerification = t.middleware(
 		const allowed = await isSensitiveActionAllowed({
 			sessionId: ctx.session?.id,
 			isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+			oauthOrganizationId: ctx.session?.oauthClientId
+				? ctx.session.activeOrganizationId
+				: undefined,
 		});
 		if (!allowed) {
 			throw new TRPCError({

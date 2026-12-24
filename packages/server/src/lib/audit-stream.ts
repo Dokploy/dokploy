@@ -20,8 +20,9 @@ export interface AuditStreamEvent {
 	organizationId?: string | null;
 	sessionId?: string | null;
 	impersonatedBy?: string | null;
-	authMethod?: "session" | "apiKey" | "anonymous";
+	authMethod?: "session" | "apiKey" | "oauth" | "anonymous";
 	apiKeyId?: string | null;
+	oauthClientId?: string | null;
 	ip?: string | null;
 	forwardedFor?: string | null;
 	userAgent?: string | null;
@@ -286,6 +287,7 @@ interface AuditActorSession {
 	activeOrganizationId?: string | null;
 	impersonatedBy?: string | null;
 	apiKeyId?: string;
+	oauthClientId?: string;
 }
 
 interface AuditActorUser {
@@ -307,7 +309,14 @@ export const requestAuditFields = (
 	organizationId: session?.activeOrganizationId || null,
 	sessionId: session?.id ?? null,
 	impersonatedBy: session?.impersonatedBy ?? null,
-	authMethod: session?.apiKeyId ? "apiKey" : session ? "session" : "anonymous",
+	authMethod: session?.apiKeyId
+		? "apiKey"
+		: session?.oauthClientId
+			? "oauth"
+			: session
+				? "session"
+				: "anonymous",
 	apiKeyId: session?.apiKeyId ?? null,
+	oauthClientId: session?.oauthClientId ?? null,
 	...requestNetworkFields(req?.headers, req?.socket?.remoteAddress),
 });

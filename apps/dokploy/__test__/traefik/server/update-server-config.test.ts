@@ -31,6 +31,7 @@ const baseSettings: WebServerSettings = {
 	telemetryProviderIds: [],
 	vectorAgentOrganizationId: null,
 	s3EnvAuthOrganizationId: null,
+	mcpEnabled: false,
 	instanceOwnerId: null,
 	pendingOwnerId: null,
 	pendingOwnerExpiresAt: null,
