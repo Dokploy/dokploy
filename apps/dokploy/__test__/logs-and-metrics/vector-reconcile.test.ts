@@ -354,6 +354,13 @@ describe("reconcileVectorAgent", () => {
 			Test: ["NONE"],
 		});
 		expect(cadvisor.TaskTemplate.Networks).toEqual([{ Target: "host" }]);
+		expect(cadvisor.TaskTemplate.Resources).toEqual({
+			Limits: { MemoryBytes: 512 * 1024 * 1024 },
+			Reservations: { MemoryBytes: 64 * 1024 * 1024 },
+		});
+		expect(cadvisor.TaskTemplate.ContainerSpec.Env).toEqual([
+			"GOMEMLIMIT=400MiB",
+		]);
 		expect(mocks.removeService).not.toHaveBeenCalled();
 	});
 
