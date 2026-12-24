@@ -46,11 +46,10 @@ const toProjectTree = (projects: OrganizationProject[]): TreeProject[] =>
 		})),
 	}));
 
-/** Display names of current organization members, keyed by user id. */
 type AssigneeNames = Map<string, string>;
 
 const assigneeLabel = (assignedTo: string | null, names: AssigneeNames) => {
-	if (!assignedTo) return "Unassigned";
+	if (!assignedTo) return "No owner";
 	return names.get(assignedTo) ?? "Removed user";
 };
 
@@ -64,22 +63,30 @@ export const useProjectTree = (enabled = true) => {
 		undefined,
 		{ enabled },
 	);
+	const { data: formerMembers, isPending: isFormerPending } =
+		api.project.formerMembers.useQuery(undefined, { enabled });
 	const projects = useMemo(() => toProjectTree(data ?? []), [data]);
 	const assigneeNames: AssigneeNames = useMemo(
 		() =>
-			new Map(
-				(members ?? []).map((member) => [
-					member.user.id,
-					userName(member.user) || member.user.email,
-				]),
-			),
-		[members],
+			new Map([
+				...(formerMembers ?? []).map(
+					(former) => [former.userId, `${former.name} (removed)`] as const,
+				),
+				...(members ?? []).map(
+					(member) =>
+						[
+							member.user.id,
+							userName(member.user) || member.user.email,
+						] as const,
+				),
+			]),
+		[members, formerMembers],
 	);
 	return {
 		projects,
 		assigneeNames,
 		members: members ?? [],
-		isPending: isPending || isMembersPending,
+		isPending: isPending || isMembersPending || isFormerPending,
 	};
 };
 
@@ -384,7 +391,10 @@ export const ResourceTree = ({
 
 const Assignee = ({ name }: { name: string | null }) =>
 	name ? (
-		<span className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+		<span
+			title={`Owned by ${name}`}
+			className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground"
+		>
 			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600/20 dark:bg-blue-400/20 text-[10px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
 				{name.charAt(0)}
 			</span>
@@ -393,6 +403,6 @@ const Assignee = ({ name }: { name: string | null }) =>
 	) : (
 		<span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground/70">
 			<span className="size-5 rounded-full border border-dashed border-muted-foreground/30" />
-			Unassigned
+			No owner
 		</span>
 	);

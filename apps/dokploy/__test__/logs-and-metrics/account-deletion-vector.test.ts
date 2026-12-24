@@ -21,6 +21,7 @@ vi.mock("@dokploy/server/services/git-provider", () => ({
 	transferGitProvidersToOrganizationOwner: mocks.transferGitProviders,
 }));
 
+const { formerMember } = await import("@dokploy/server/db/schema");
 const { deleteUserAccountData } = await import(
 	"@dokploy/server/services/account-deletion"
 );
@@ -66,5 +67,28 @@ describe("deleteUserAccountData", () => {
 
 		expect(mocks.removeVectorAgents).not.toHaveBeenCalled();
 		expect(mocks.calls).toEqual(["providers:user-1", "delete"]);
+	});
+
+	it("also forgets the name kept from organizations they were removed from", async () => {
+		mocks.findOwnedOrganizations.mockResolvedValue([]);
+		const deleted: unknown[] = [];
+		const where = async () => undefined;
+		mocks.transaction.mockImplementation(async (run) =>
+			run({
+				query: {
+					user: { findFirst: async () => ({ id: "user-1", email: "a@b.c" }) },
+					organization: { findMany: async () => [] },
+				},
+				update: () => ({ set: () => ({ where }) }),
+				delete: (table: unknown) => {
+					deleted.push(table);
+					return { where };
+				},
+			}),
+		);
+
+		await deleteUserAccountData("user-1");
+
+		expect(deleted).toContain(formerMember);
 	});
 });

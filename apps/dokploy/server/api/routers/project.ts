@@ -19,6 +19,7 @@ import {
 	findApplicationById,
 	findComposeById,
 	findEnvironmentById,
+	findFormerMembers,
 	findLibsqlById,
 	findMariadbById,
 	findMongoById,
@@ -470,6 +471,10 @@ export const projectRouter = createTRPCRouter({
 	allForPermissions: withPermission("member", "update").query(
 		async ({ ctx }) =>
 			await findOrganizationProjectTree(ctx.session.activeOrganizationId),
+	),
+
+	formerMembers: withPermission("member", "update").query(({ ctx }) =>
+		findFormerMembers(ctx.session.activeOrganizationId),
 	),
 
 	homeStats: protectedProcedure.query(async ({ ctx }) => {

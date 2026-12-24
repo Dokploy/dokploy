@@ -31,6 +31,7 @@ import {
 	type RestrictedApiKey,
 	restrictApiKey,
 } from "../services/api-key-access";
+import { saveFormerMember } from "../services/former-member";
 import { transferGitProvidersToOrganizationOwner } from "../services/git-provider";
 import {
 	assertCanAuthorizeMcpClient,
@@ -1161,6 +1162,7 @@ const createBetterAuth = () =>
 							member.userId,
 							organization.id,
 						);
+						await saveFormerMember(member.userId, organization.id);
 					},
 				},
 			}),

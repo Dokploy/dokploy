@@ -21,9 +21,9 @@ import {
 } from "./resource-tree";
 
 const ASSIGNEE_FILTERS = [
-	{ value: "all", label: "All users" },
+	{ value: "all", label: "All owners" },
 	{ value: "removed", label: "Removed users" },
-	{ value: "unassigned", label: "Unassigned" },
+	{ value: "unassigned", label: "No owner" },
 ];
 
 const STATUS_FILTERS: Record<string, string[]> = {
@@ -34,6 +34,10 @@ const STATUS_FILTERS: Record<string, string[]> = {
 
 export const ShowProjectAssignments = () => {
 	const { projects, assigneeNames, members, isPending } = useProjectTree();
+	const memberIds = useMemo(
+		() => new Set(members.map((member) => member.user.id)),
+		[members],
+	);
 	const [search, setSearch] = useState("");
 	const [assignee, setAssignee] = useState("all");
 	const [status, setStatus] = useState("all");
@@ -45,7 +49,7 @@ export const ShowProjectAssignments = () => {
 			if (assignee === "all") return true;
 			if (assignee === "unassigned") return !assignedTo;
 			if (assignee === "removed") {
-				return !!assignedTo && !assigneeNames.has(assignedTo);
+				return !!assignedTo && !memberIds.has(assignedTo);
 			}
 			return assignedTo === assignee;
 		};
@@ -68,7 +72,7 @@ export const ShowProjectAssignments = () => {
 					(STATUS_FILTERS[status] ?? []).includes(service.status ?? "idle")) &&
 				(type === "all" || service.type === type),
 		});
-	}, [projects, assigneeNames, search, assignee, status, type]);
+	}, [projects, memberIds, search, assignee, status, type]);
 	const isFiltering =
 		search.trim() !== "" ||
 		assignee !== "all" ||
@@ -96,7 +100,7 @@ export const ShowProjectAssignments = () => {
 							users={members.map(toPickerUser)}
 							value={assignee}
 							onChange={setAssignee}
-							placeholder="All users"
+							placeholder="All owners"
 							options={ASSIGNEE_FILTERS}
 							className="h-9 lg:w-52"
 						/>
@@ -127,6 +131,7 @@ export const ShowProjectAssignments = () => {
 					</div>
 					<ResourceActions
 						projects={projects}
+						visibleCount={visible.length}
 						members={members}
 						selection={selection}
 						onDone={() => setSelection(emptySelection())}
