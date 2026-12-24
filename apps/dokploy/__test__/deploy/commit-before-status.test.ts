@@ -141,38 +141,38 @@ const mockService = (overrides = {}) => {
 const failBuild = () =>
 	vi.mocked(execAsync).mockRejectedValue(new Error("Build failed"));
 
-describe.each(deployments)("$type deployment commit", ({ deploy }) => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		events = [];
-		mockService();
-		const deployment = {
-			deploymentId: "deployment-1",
-			logPath: "/tmp/deploy.log",
-		} as any;
-		vi.mocked(createDeployment).mockResolvedValue(deployment);
-		vi.mocked(createDeploymentCompose).mockResolvedValue(deployment);
-		vi.mocked(execAsync).mockResolvedValue({ stdout: "", stderr: "" });
-		vi.mocked(getGitCommitInfo).mockResolvedValue({
-			hash: "abc123",
-			message: "Ship it",
-		});
-		vi.mocked(updateDeployment).mockImplementation(async (_, data) => {
-			events.push(`${data.title} | ${data.description}`);
-			return [];
-		});
-		vi.mocked(updateDeploymentStatus).mockImplementation(async (_, status) => {
-			events.push(`status ${status}`);
-			return [];
-		});
-		vi.mocked(sendBuildSuccessNotifications).mockImplementation(async () => {
-			events.push("notify success");
-		});
-		vi.mocked(sendBuildErrorNotifications).mockImplementation(async () => {
-			events.push("notify error");
-		});
+beforeEach(() => {
+	vi.clearAllMocks();
+	events = [];
+	mockService();
+	const deployment = {
+		deploymentId: "deployment-1",
+		logPath: "/tmp/deploy.log",
+	} as any;
+	vi.mocked(createDeployment).mockResolvedValue(deployment);
+	vi.mocked(createDeploymentCompose).mockResolvedValue(deployment);
+	vi.mocked(execAsync).mockResolvedValue({ stdout: "", stderr: "" });
+	vi.mocked(getGitCommitInfo).mockResolvedValue({
+		hash: "abc123",
+		message: "Ship it",
 	});
+	vi.mocked(updateDeployment).mockImplementation(async (_, data) => {
+		events.push(`${data.title} | ${data.description}`);
+		return [];
+	});
+	vi.mocked(updateDeploymentStatus).mockImplementation(async (_, status) => {
+		events.push(`status ${status}`);
+		return [];
+	});
+	vi.mocked(sendBuildSuccessNotifications).mockImplementation(async () => {
+		events.push("notify success");
+	});
+	vi.mocked(sendBuildErrorNotifications).mockImplementation(async () => {
+		events.push("notify error");
+	});
+});
 
+describe.each(deployments)("$type deployment commit", ({ deploy }) => {
 	it("is saved before the deployment is marked as done", async () => {
 		await deploy();
 
@@ -210,7 +210,6 @@ describe("sources without a commit", () => {
 		{ ...deployments[0]!, sourceType: "drop" },
 		{ ...deployments[1]!, sourceType: "raw" },
 	])("are not read for $type from $sourceType", async (source) => {
-		vi.clearAllMocks();
 		mockService({
 			sourceType: source.sourceType,
 			dockerImage: "nginx",
