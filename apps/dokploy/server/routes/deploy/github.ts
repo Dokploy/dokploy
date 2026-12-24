@@ -7,6 +7,7 @@ import {
 	findPreviewDeploymentByApplicationId,
 	findPreviewDeploymentsByPullRequestIdForGithub,
 	IS_CLOUD,
+	isPullRequestOpen,
 	removePreviewDeployment,
 	shouldDeploy,
 } from "@dokploy/server";
@@ -373,7 +374,11 @@ export default async function handler(
 			let cleanupFailed = false;
 			for (const previewDeployment of previewDeploymentResult) {
 				try {
-					await removePreviewDeployment(previewDeployment.previewDeploymentId);
+					await withPreviewLock(
+						`${previewDeployment.applicationId}:${prId}`,
+						() =>
+							removePreviewDeployment(previewDeployment.previewDeploymentId),
+					);
 				} catch (error) {
 					cleanupFailed = true;
 					console.error("Error removing preview deployment:", error);
@@ -384,6 +389,12 @@ export default async function handler(
 				return;
 			}
 			sendJson(res, 200, { message: "Preview Deployment Closed" });
+			return;
+		}
+
+		// GitHub also sends label changes of closed pull requests.
+		if (githubBody?.pull_request?.state === "closed") {
+			sendJson(res, 200, { message: "Pull request is closed" });
 			return;
 		}
 
@@ -497,6 +508,12 @@ export default async function handler(
 							pullRequestURL: prURL,
 						});
 						previewDeploymentId = previewDeployment.previewDeploymentId;
+
+						// If it was closed meanwhile, that delivery had no preview to remove yet.
+						if (!(await isPullRequestOpen(app, prNumber))) {
+							await removePreviewDeployment(previewDeploymentId);
+							return;
+						}
 					}
 
 					if (!previewDeploymentId) return;

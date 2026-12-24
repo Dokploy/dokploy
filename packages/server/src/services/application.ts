@@ -424,6 +424,9 @@ const runPreviewDeployment = async (
 		application.rollbackRegistry = null;
 		// The source application already holds its published ports.
 		application.ports = [];
+		if (application.endpointSpecSwarm) {
+			application.endpointSpecSwarm.Ports = [];
+		}
 		if (application.dockerImage && preview.imageTag) {
 			application.dockerImage = withImageTag(
 				application.dockerImage,

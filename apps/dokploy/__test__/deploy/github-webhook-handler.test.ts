@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 	findPreviewDeploymentByApplicationId: vi.fn(),
 	findPreviewDeploymentsByPullRequestIdForGithub: vi.fn(),
 	removePreviewDeployment: vi.fn(),
+	isPullRequestOpen: vi.fn(async () => true),
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -71,6 +72,7 @@ vi.mock("@dokploy/server/db", () => ({
 
 vi.mock("@dokploy/server", () => ({
 	IS_CLOUD: false,
+	isPullRequestOpen: mocks.isPullRequestOpen,
 	shouldDeploy: mocks.shouldDeploy,
 	checkUserRepositoryPermissions: vi.fn(),
 	createPreviewDeployment: mocks.createPreviewDeployment,
@@ -493,6 +495,62 @@ describe("GitHub app webhook preview deployments", () => {
 
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
 		expect(res.status).toHaveBeenCalledWith(200);
+	});
+
+	it("ignores label changes of a closed pull request", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([createApplication()]);
+		const request = createPullRequestRequest("labeled");
+		Object.assign(request.body.pull_request, { state: "closed" });
+		const res = createResponse();
+
+		await callHandler(request, res);
+
+		expect(mocks.createPreviewDeployment).not.toHaveBeenCalled();
+		expect(res.status).toHaveBeenCalledWith(200);
+	});
+
+	it("removes the preview when the pull request closed while it was being created", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([createApplication()]);
+		mocks.isPullRequestOpen.mockResolvedValueOnce(false);
+
+		await callHandler(createPullRequestRequest("opened"), createResponse());
+
+		expect(mocks.removePreviewDeployment).toHaveBeenCalledWith(
+			"new-preview-id",
+		);
+		expect(mocks.queueAdd).not.toHaveBeenCalled();
+	});
+
+	it("creates the preview again when a reopen arrives during the removal", async () => {
+		const application = createApplication();
+		const existing = {
+			previewDeploymentId: "old-preview-id",
+			applicationId: application.applicationId,
+		};
+		let current: typeof existing | undefined = existing;
+		mocks.applicationsFindMany.mockResolvedValue([application]);
+		mocks.findPreviewDeploymentsByPullRequestIdForGithub.mockResolvedValue([
+			existing,
+		]);
+		mocks.findPreviewDeploymentByApplicationId.mockImplementation(
+			async () => current,
+		);
+		mocks.removePreviewDeployment.mockImplementationOnce(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			current = undefined;
+		});
+
+		const closing = callHandler(
+			createPullRequestRequest("closed"),
+			createResponse(),
+		);
+		await vi.waitFor(() =>
+			expect(mocks.removePreviewDeployment).toHaveBeenCalled(),
+		);
+		await callHandler(createPullRequestRequest("reopened"), createResponse());
+		await closing;
+
+		expect(mocks.createPreviewDeployment).toHaveBeenCalledTimes(1);
 	});
 
 	it("creates one preview when deliveries for the same pull request race", async () => {

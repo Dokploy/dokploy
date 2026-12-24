@@ -203,6 +203,12 @@ export const findPreviewDeploymentsByApplicationId = async (
 	return deploymentsList;
 };
 
+const previewBeingCreated = () =>
+	new TRPCError({
+		code: "CONFLICT",
+		message: "This preview is already being created",
+	});
+
 export const createPreviewDeployment = async (
 	input: Pick<
 		typeof previewDeployments.$inferInsert,
@@ -255,12 +261,7 @@ export const createPreviewDeployment = async (
 		return created;
 	});
 
-	if (!previewDeployment) {
-		throw new TRPCError({
-			code: "CONFLICT",
-			message: "This preview is already being created",
-		});
-	}
+	if (!previewDeployment) throw previewBeingCreated();
 
 	try {
 		const newDomain = await createDomain({
@@ -378,7 +379,11 @@ export const upsertPreviewDeployment = async ({
 		),
 		with: { domain: true },
 	});
-	if (existing) return existing;
+	if (existing) {
+		// The row exists before its domain does, so until then the first request is still creating it.
+		if (!existing.domain) throw previewBeingCreated();
+		return existing;
+	}
 
 	return createPreviewDeployment({ applicationId, branch, imageTag });
 };

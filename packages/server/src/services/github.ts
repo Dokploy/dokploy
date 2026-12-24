@@ -107,6 +107,26 @@ export const getIssueComment = (
 	return finished;
 };
 
+export const isPullRequestOpen = async (
+	application: Pick<Application, "githubId" | "owner" | "repository">,
+	pullRequestNumber: number,
+) => {
+	try {
+		const octokit = authGithub(
+			await findGithubById(application.githubId || ""),
+		);
+		const { data } = await octokit.rest.pulls.get({
+			owner: application.owner || "",
+			repo: application.repository || "",
+			pull_number: pullRequestNumber,
+		});
+		return data.state === "open";
+	} catch (error) {
+		console.error("Failed to read the pull request state:", error);
+		return true;
+	}
+};
+
 export const commentPreviewStatus = async (
 	application: Pick<Application, "name" | "githubId" | "owner" | "repository">,
 	preview: PreviewDeployment & { domain: Domain | null },

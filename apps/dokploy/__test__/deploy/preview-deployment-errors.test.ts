@@ -196,14 +196,23 @@ describe("Traefik write failures", () => {
 
 		it("reuses the preview the branch already has, even at the limit", async () => {
 			application({});
+			const existing = { previewDeploymentId: "existing", domain: {} };
+			mocks.previewFindFirst.mockResolvedValueOnce(existing);
+
+			await expect(upsertPreviewDeployment(input)).resolves.toEqual(existing);
+			expect(mocks.insertReturning).not.toHaveBeenCalled();
+		});
+
+		it("rejects a preview whose domain is still being created", async () => {
+			application({});
 			mocks.previewFindFirst.mockResolvedValueOnce({
 				previewDeploymentId: "existing",
+				domain: null,
 			});
 
-			await expect(upsertPreviewDeployment(input)).resolves.toEqual({
-				previewDeploymentId: "existing",
-			});
-			expect(mocks.insertReturning).not.toHaveBeenCalled();
+			await expect(upsertPreviewDeployment(input)).rejects.toThrow(
+				"already being created",
+			);
 		});
 
 		it("rejects a new branch over the limit", async () => {

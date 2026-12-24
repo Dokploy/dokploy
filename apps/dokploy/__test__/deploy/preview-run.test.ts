@@ -134,6 +134,15 @@ describe("branch previews", () => {
 		expect(deployed()?.mounts).toEqual(mounts);
 	});
 
+	it("doesn't publish the ports of the Swarm endpoint", async () => {
+		setup(true, {
+			endpointSpecSwarm: { Mode: "vip", Ports: [{ PublishedPort: 8080 }] },
+		});
+		await deployPreviewApplication(job);
+
+		expect(deployed()?.endpointSpecSwarm).toEqual({ Mode: "vip", Ports: [] });
+	});
+
 	it("rebuilds without cloning when the code is there", async () => {
 		await rebuildPreviewApplication(job);
 
