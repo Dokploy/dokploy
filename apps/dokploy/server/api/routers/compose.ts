@@ -142,7 +142,7 @@ export const composeRouter = createTRPCRouter({
 
 				await audit(ctx, {
 					action: "create",
-					resourceType: "service",
+					resourceType: "compose",
 					resourceId: newService.composeId,
 					resourceName: newService.appName,
 				});
@@ -296,7 +296,7 @@ export const composeRouter = createTRPCRouter({
 
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "service",
+				resourceType: "compose",
 				resourceId: composeResult.composeId,
 				resourceName: composeResult.appName,
 			});
@@ -335,6 +335,12 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			await killDockerBuild("compose", compose.appName, compose.serverId);
+			await audit(ctx, {
+				action: "cancel",
+				resourceType: "compose",
+				resourceId: compose.composeId,
+				resourceName: compose.appName,
+			});
 		}),
 
 	loadServices: protectedProcedure

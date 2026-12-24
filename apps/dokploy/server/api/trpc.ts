@@ -29,6 +29,7 @@ import {
 	checkPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
+import { takeAuditSnapshot } from "@dokploy/server/services/proprietary/audit-changes";
 import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
@@ -47,6 +48,7 @@ import superjson from "superjson";
 import { ZodError } from "zod";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { auditDeniedProcedure } from "./utils/audit-denied";
 import { isAllowedForOAuthClient } from "./utils/oauth-access";
 
 type Resource = keyof typeof statements;
@@ -180,12 +182,42 @@ export const createTRPCRouter = t.router;
 
 const auditedProcedure = t.procedure.use(
 	async ({ ctx, path, type, getRawInput, next }) => {
-		if (!isAuditStreamEnabled()) return next();
 		const auditRequestId = nanoid();
 		const startedAt = Date.now();
-		const result = await next({ ctx: { auditRequestId } });
+		const auditSnapshot =
+			ctx.user && type === "mutation"
+				? await takeAuditSnapshot(path, getRawInput, {
+						userId: ctx.user.id,
+						organizationId: ctx.session?.activeOrganizationId ?? "",
+					})
+				: undefined;
+		const result = await next({
+			ctx: { auditRequestId, auditPath: path, auditSnapshot },
+		});
 		const errorCode = result.ok ? undefined : result.error.code;
-		if (shouldAuditProcedure(path, type, errorCode)) {
+
+		if (
+			!result.ok &&
+			type === "mutation" &&
+			(errorCode === "FORBIDDEN" || errorCode === "UNAUTHORIZED") &&
+			result.error.message !== SENSITIVE_VERIFICATION_REQUIRED &&
+			ctx.user &&
+			ctx.session?.activeOrganizationId
+		) {
+			await auditDeniedProcedure(
+				{
+					user: ctx.user,
+					session: ctx.session,
+					req: ctx.req,
+					auditRequestId,
+					auditSnapshot,
+				},
+				path,
+				result.error.message,
+			);
+		}
+
+		if (isAuditStreamEnabled() && shouldAuditProcedure(path, type, errorCode)) {
 			// The procedure already ran; a logging failure must not turn it into a 500.
 			try {
 				const input = await getRawInput().catch(() => undefined);

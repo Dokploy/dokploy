@@ -37,6 +37,7 @@ import {
 	upgradeCloudServer,
 } from "@/server/utils/cloud-server-billing";
 import { createTRPCRouter, ownerProcedure } from "../../trpc";
+import { audit } from "../../utils/audit";
 
 export const cloudServerRouter = createTRPCRouter({
 	getPlans: ownerProcedure.query(async () => {
@@ -178,6 +179,13 @@ export const cloudServerRouter = createTRPCRouter({
 				}
 			}
 
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+			});
+
 			terminateCloudServer(input.cloudServerId, {
 				removeLinkedServer: true,
 			}).catch(async (err) => {
@@ -244,6 +252,14 @@ export const cloudServerRouter = createTRPCRouter({
 				serverId: serverRecord.serverId,
 			});
 
+			await audit(ctx, {
+				action: "update",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+				metadata: { type: "reconnect" },
+			});
+
 			return findCloudServerById(input.cloudServerId);
 		}),
 
@@ -270,7 +286,15 @@ export const cloudServerRouter = createTRPCRouter({
 			if (record.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({ code: "UNAUTHORIZED" });
 			}
-			return runCloudServerPowerAction(record, input.action);
+			const result = await runCloudServerPowerAction(record, input.action);
+			await audit(ctx, {
+				action: "run",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+				metadata: { powerAction: input.action },
+			});
+			return result;
 		}),
 
 	powerActionStatus: ownerProcedure
@@ -323,6 +347,13 @@ export const cloudServerRouter = createTRPCRouter({
 				throw new TRPCError({ code: "UNAUTHORIZED" });
 			}
 			await upgradeCloudServer(record, input.plan, input.prorationDate);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+				metadata: { type: "upgrade", before: record.plan, after: input.plan },
+			});
 			return { ok: true };
 		}),
 
@@ -349,7 +380,15 @@ export const cloudServerRouter = createTRPCRouter({
 			if (record.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({ code: "UNAUTHORIZED" });
 			}
-			return updateCloudServerFirewall(record, input.rules);
+			const firewall = await updateCloudServerFirewall(record, input.rules);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+				metadata: { type: "updateFirewall", rules: input.rules },
+			});
+			return firewall;
 		}),
 
 	disableFirewall: ownerProcedure
@@ -362,6 +401,14 @@ export const cloudServerRouter = createTRPCRouter({
 			if (record.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({ code: "UNAUTHORIZED" });
 			}
-			return disableCloudServerFirewall(record);
+			const result = await disableCloudServerFirewall(record);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "cloudServer",
+				resourceId: record.cloudServerId,
+				resourceName: record.hostname ?? undefined,
+				metadata: { type: "disableFirewall" },
+			});
+			return result;
 		}),
 });
