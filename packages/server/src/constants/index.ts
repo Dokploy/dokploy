@@ -4,6 +4,8 @@ import Docker from "dockerode";
 
 export const IS_CLOUD = process.env.IS_CLOUD === "true";
 
+export const IS_DEMO = process.env.IS_DEMO === "true";
+
 export const getRootAdminIds = () =>
 	(process.env.USER_ADMIN_ID ?? "")
 		.split(",")

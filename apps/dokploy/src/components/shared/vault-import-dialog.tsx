@@ -1,4 +1,4 @@
-import { DownloadIcon, Loader2 } from "lucide-react";
+import { DownloadIcon, Import, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -80,7 +80,10 @@ export const VaultImportDialog = ({
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [keyOverrides, setKeyOverrides] = useState<Record<string, string>>({});
 
-	const { data: allProviders } = api.vaultProvider.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: allProviders } = api.vaultProvider.all.useQuery(undefined, {
+		enabled: !!permissions?.vaultProvider.read,
+	});
 	const providers = useMemo(
 		() =>
 			(allProviders ?? []).filter((provider) =>
@@ -181,9 +184,14 @@ export const VaultImportDialog = ({
 	return (
 		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
-				<Button type="button" variant="outline" size="sm">
-					<DownloadIcon className="mr-2 size-4" />
-					Import from Vault
+				<Button
+					type="button"
+					variant="ghost"
+					size="xs"
+					className="text-muted-foreground"
+				>
+					<DownloadIcon className="size-3.5" />
+					Vault
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-2xl">
@@ -297,6 +305,7 @@ export const VaultImportDialog = ({
 						onClick={handleImport}
 						disabled={selected.size === 0}
 					>
+						<Import />
 						Import {selected.size > 0 ? selected.size : ""} secret
 						{selected.size === 1 ? "" : "s"}
 					</Button>

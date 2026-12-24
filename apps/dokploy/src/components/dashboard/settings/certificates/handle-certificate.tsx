@@ -1,16 +1,15 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { HelpCircle, PlusIcon, SquarePen } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { showCertificateConflictsHint } from "~/components/dashboard/settings/servers/actions/fix-certificate-conflicts";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -28,30 +27,42 @@ import { Input } from "~/components/ui/input";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
-import {
-	Tooltip,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const certificateDataHolder =
-	"-----BEGIN CERTIFICATE-----\nMIIFRDCCAyygAwIBAgIUEPOR47ys6VDwMVB9tYoeEka83uQwDQYJKoZIhvcNAQELBQAwGTEXMBUGA1UEAwwObWktZG9taW5pby5jb20wHhcNMjQwMzExMDQyNzU3WhcN\n------END CERTIFICATE-----";
+	"-----BEGIN CERTIFICATE-----\nMIIFRDCCAyygAwIBAgIUEPOR47ys6VDwMVB9tYoeEka83uQwDQYJKoZIhvcNAQELBQAwGTEXMBUGA1UEAwwObWktZG9taW5pby5jb20wHhcNMjQwMzExMDQyNzU3WhcN\n-----END CERTIFICATE-----";
 
 const privateKeyDataHolder =
 	"-----BEGIN PRIVATE KEY-----\nMIIFRDCCAyygAwIBAgIUEPOR47ys6VDwMVB9tYoeEka83uQwDQYJKoZIhvcNAQELBQAwGTEXMBUGA1UEAwwObWktZG9taW5pby5jb20wHhcNMjQwMzExMDQyNzU3WhcN\n-----END PRIVATE KEY-----";
 
 const handleCertificateSchema = z.object({
 	name: z.string().min(1, "Name is required"),
-	certificateData: z.string().min(1, "Certificate data is required"),
-	privateKey: z.string().min(1, "Private key is required"),
+	certificateData: z
+		.string()
+		.min(1, "Certificate data is required")
+		.refine(
+			(value) =>
+				/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(
+					value,
+				),
+			"Paste a PEM certificate (-----BEGIN CERTIFICATE-----)",
+		),
+	privateKey: z
+		.string()
+		.min(1, "Private key is required")
+		.refine(
+			(value) =>
+				/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+-----END [A-Z ]*PRIVATE KEY-----/.test(
+					value,
+				),
+			"Paste a PEM private key (-----BEGIN PRIVATE KEY-----)",
+		),
 	serverId: z.string().optional(),
 });
 
@@ -68,7 +79,7 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: servers } = api.server.withSSHKey.useQuery();
 	const hasServers = servers && servers.length > 0;
-	const shouldShowServerDropdown = hasServers && !certificateId; // Hide on edit
+	const shouldShowServerDropdown = hasServers && !certificateId;
 
 	const { data: existingCert, refetch } = api.certificates.one.useQuery(
 		{ certificateId: certificateId || "" },
@@ -150,30 +161,31 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 				{certificateId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<SquarePen className="size-3.5 text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>
-						<PlusIcon className="h-4 w-4" />
-						Add Certificate
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add certificate
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>
-						{certificateId ? "Update" : "Add New"} Certificate
+						{certificateId ? "Edit certificate" : "Add certificate"}
 					</DialogTitle>
-					<DialogDescription>
-						{certificateId
-							? "Modify the certificate details"
-							: "Upload or generate a certificate to secure your application"}
-					</DialogDescription>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 
 				<Form {...form}>
 					<form
@@ -181,91 +193,42 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Certificate Name</FormLabel>
-									<FormControl>
-										<Input placeholder="My Certificate" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="certificateData"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Certificate Data</FormLabel>
-									<FormControl>
-										<Textarea
-											className="h-32 max-h-32 resize-none overflow-y-auto field-sizing-fixed"
-											placeholder={certificateDataHolder}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="privateKey"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Private Key</FormLabel>
-									<FormControl>
-										<Textarea
-											className="h-32 max-h-32 resize-none overflow-y-auto field-sizing-fixed"
-											placeholder={privateKeyDataHolder}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						{shouldShowServerDropdown && (
+						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField
 								control={form.control}
-								name="serverId"
+								name="name"
 								render={({ field }) => (
-									<FormItem>
-										<TooltipProvider delayDuration={0}>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
-														Select a Server {!isCloud && "(Optional)"}
-														<HelpCircle className="size-4 text-muted-foreground" />
-													</FormLabel>
-												</TooltipTrigger>
-											</Tooltip>
-										</TooltipProvider>
-
-										<Select
-											onValueChange={field.onChange}
-											defaultValue={
-												field.value || (!isCloud ? "dokploy" : undefined)
-											}
-										>
-											<SelectTrigger>
-												<SelectValue
-													placeholder={!isCloud ? "Dokploy" : "Select a Server"}
-												/>
-											</SelectTrigger>
-											<SelectContent>
-												<SelectGroup>
+									<FormItem
+										className={cn(!shouldShowServerDropdown && "sm:col-span-2")}
+									>
+										<FormLabel>Name</FormLabel>
+										<FormControl>
+											<Input placeholder="example.com wildcard" {...field} />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							{shouldShowServerDropdown && (
+								<FormField
+									control={form.control}
+									name="serverId"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Server</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												defaultValue={
+													field.value || (!isCloud ? "dokploy" : undefined)
+												}
+											>
+												<SelectTrigger>
+													<SelectValue placeholder="Select a server" />
+												</SelectTrigger>
+												<SelectContent>
 													{!isCloud && (
 														<SelectItem value="dokploy">
-															<span className="flex items-center gap-2 justify-between w-full">
-																<span>Dokploy</span>
-																<span className="text-muted-foreground text-xs self-center">
-																	Default
-																</span>
-															</span>
+															Dokploy server
 														</SelectItem>
 													)}
 													{servers?.map((server) => (
@@ -273,34 +236,74 @@ export const HandleCertificate = ({ certificateId }: Props) => {
 															key={server.serverId}
 															value={server.serverId}
 														>
-															<span className="flex items-center gap-2 justify-between w-full">
-																<span>{server.name}</span>
-																<span className="text-muted-foreground text-xs self-center">
-																	{server.ipAddress}
-																</span>
-															</span>
+															{server.name}
 														</SelectItem>
 													))}
-													<SelectLabel>
-														Servers ({servers?.length + (!isCloud ? 1 : 0)})
-													</SelectLabel>
-												</SelectGroup>
-											</SelectContent>
-										</Select>
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							)}
+						</div>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="certificateData"
+								render={({ field }) => (
+									<FormItem className="min-w-0">
+										<FormLabel>Certificate</FormLabel>
+										<FormControl>
+											<Textarea
+												className="field-sizing-fixed h-40 resize-none overflow-y-auto break-all font-mono text-xs"
+												placeholder={certificateDataHolder}
+												{...field}
+											/>
+										</FormControl>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
-						)}
+							<FormField
+								control={form.control}
+								name="privateKey"
+								render={({ field }) => (
+									<FormItem className="min-w-0">
+										<FormLabel>Private key</FormLabel>
+										<FormControl>
+											<Textarea
+												className="field-sizing-fixed h-40 resize-none overflow-y-auto break-all font-mono text-xs"
+												placeholder={privateKeyDataHolder}
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+						<p className="text-xs text-yellow-600 dark:text-yellow-500">
+							Saved to the Traefik directory. An invalid certificate can break
+							Traefik and take your domains offline.
+						</p>
 					</form>
 
-					<DialogFooter className="flex w-full flex-row justify-end!">
+					<DialogFooter>
+						<Button
+							type="button"
+							variant="secondary"
+							onClick={() => setOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isPending}
 							form="hook-form-handle-certificate"
 							type="submit"
 						>
-							{certificateId ? "Update" : "Create"}
+							{!certificateId && <Plus />}
+							{certificateId ? "Save" : "Add certificate"}
 						</Button>
 					</DialogFooter>
 				</Form>

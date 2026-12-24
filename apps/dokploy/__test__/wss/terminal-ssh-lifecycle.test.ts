@@ -9,7 +9,6 @@ const lookupDelay = vi.hoisted(() => ({ ms: 0 }));
 
 interface FakeClient extends EventEmitter {
 	connect: ReturnType<typeof vi.fn>;
-	destroy: ReturnType<typeof vi.fn>;
 	end: ReturnType<typeof vi.fn>;
 	shell: ReturnType<typeof vi.fn>;
 	exec: ReturnType<typeof vi.fn>;
@@ -19,7 +18,6 @@ vi.mock("ssh2", async () => {
 	const { EventEmitter } = await import("node:events");
 	class Client extends EventEmitter {
 		connect = vi.fn(() => this);
-		destroy = vi.fn(() => this);
 		end = vi.fn(() => this);
 		shell = vi.fn();
 		exec = vi.fn();
@@ -44,6 +42,7 @@ vi.mock("@dokploy/server", () => ({
 	findServerById: vi.fn(async () => {
 		await new Promise((r) => setTimeout(r, lookupDelay.ms));
 		return {
+			serverId: "srv-1",
 			organizationId: "org-1",
 			ipAddress: "10.0.0.1",
 			port: 22,
@@ -61,6 +60,7 @@ vi.mock("@/server/wss/container-ownership", () => ({
 	containerBelongsToService: vi.fn(async () => true),
 }));
 
+import { retireSshConnections } from "@dokploy/server/utils/process/sshPool";
 import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
 
@@ -77,9 +77,12 @@ const terminals = {
 
 let server: http.Server;
 let base: string;
+let messages: string[];
 
 beforeEach(async () => {
+	retireSshConnections("srv-1");
 	clients.length = 0;
+	messages = [];
 	lookupDelay.ms = 0;
 	server = http.createServer();
 	setupTerminalWebSocketServer(server);
@@ -104,34 +107,43 @@ const fakeStream = () =>
 		stderr: new EventEmitter(),
 		write: vi.fn(),
 		setWindow: vi.fn(),
-		end: vi.fn(),
+		close: vi.fn(),
 	});
 
-const openShell = async (
+const startShell = async (
 	t: (typeof terminals)[keyof typeof terminals],
 	error?: Error,
 ) => {
 	const ws = await connect(t.path);
 	await vi.waitFor(() => expect(clients[0]?.connect).toHaveBeenCalled());
 	const client = clients[0] as FakeClient;
-	client.emit("ready");
 	const stream = fakeStream();
-	t.openChannel(client).mock.calls[0]?.at(-1)(
-		error,
-		error ? undefined : stream,
-	);
-	return { ws, client, stream };
+	const finishOpening = async () => {
+		client.emit("ready");
+		await vi.waitFor(() => expect(t.openChannel(client)).toHaveBeenCalled());
+		t.openChannel(client).mock.calls[0]?.at(-1)(error, stream);
+	};
+	return { ws, stream, finishOpening };
+};
+
+const openShell = async (
+	t: (typeof terminals)[keyof typeof terminals],
+	error?: Error,
+) => {
+	const shell = await startShell(t, error);
+	await shell.finishOpening();
+	return shell;
 };
 
 describe.each(Object.entries(terminals))("%s terminal over SSH", (_, t) => {
-	it("destroys a pending connection when the browser closes mid-handshake", async () => {
-		const ws = await connect(t.path);
-		await vi.waitFor(() => expect(clients[0]?.connect).toHaveBeenCalled());
-
+	it("closes the shell when the browser left during the handshake", async () => {
+		const { ws, stream, finishOpening } = await startShell(t);
 		ws.close();
+		await new Promise((r) => ws.once("close", r));
 
-		await vi.waitFor(() => expect(clients[0]?.destroy).toHaveBeenCalled());
-		expect(t.openChannel(clients[0] as FakeClient)).not.toHaveBeenCalled();
+		await finishOpening();
+
+		await vi.waitFor(() => expect(stream.close).toHaveBeenCalled());
 	});
 
 	it("never connects when the browser leaves during the server lookup", async () => {
@@ -143,34 +155,34 @@ describe.each(Object.entries(terminals))("%s terminal over SSH", (_, t) => {
 		expect(clients).toHaveLength(0);
 	});
 
-	it("destroys the connection when the browser closes an open shell", async () => {
-		const { ws, client } = await openShell(t);
+	it("closes the shell when the browser closes", async () => {
+		const { ws, stream } = await openShell(t);
 
 		ws.close();
 
-		await vi.waitFor(() =>
-			expect(
-				client.destroy.mock.calls.length + client.end.mock.calls.length,
-			).toBeGreaterThan(0),
-		);
+		await vi.waitFor(() => expect(stream.close).toHaveBeenCalled());
 	});
 
-	it("closes the socket and the connection when the remote shell exits", async () => {
-		const { ws, client, stream } = await openShell(t);
+	it("closes the socket when the remote shell exits", async () => {
+		const { ws, stream } = await openShell(t);
+		await vi.waitFor(() => expect(stream.listenerCount("close")).toBe(2));
 
 		stream.emit("close", 0);
 
 		await vi.waitFor(() => expect(ws.readyState).toBe(WebSocket.CLOSED));
-		expect(client.end).toHaveBeenCalled();
 	});
 
-	it("closes the socket and the connection when the shell cannot be opened", async () => {
-		const { ws, client } = await openShell(
+	it("tells the browser when the shell cannot be opened", async () => {
+		const { ws, finishOpening } = await startShell(
 			t,
 			new Error("channel open failure"),
 		);
+		ws.on("message", (data) => messages.push(data.toString()));
+		await finishOpening();
 
+		await vi.waitFor(() =>
+			expect(messages.join()).toContain("channel open failure"),
+		);
 		await vi.waitFor(() => expect(ws.readyState).toBe(WebSocket.CLOSED));
-		expect(client.end).toHaveBeenCalled();
 	});
 });

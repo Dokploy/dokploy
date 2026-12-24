@@ -83,15 +83,17 @@ export function TagSelector({
 										color={tag.color}
 										className="flex items-center gap-1 pr-1"
 									>
-										<button
-											type="button"
-											onClick={(e) => handleTagRemove(tag.id, e)}
-											className="ml-1 ring-offset-background rounded-full outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2"
-											disabled={disabled}
+										{/* Not a button: it sits inside the trigger button. Keyboard users unselect from the list. */}
+										<span
+											aria-hidden
+											onClick={(e) => {
+												if (!disabled) handleTagRemove(tag.id, e);
+											}}
+											onPointerDown={(e) => e.stopPropagation()}
+											className="ml-1 rounded-full hover:opacity-70"
 										>
-											<X className="h-3 w-3 hover:opacity-70" />
-											<span className="sr-only">Remove {tag.name}</span>
-										</button>
+											<X className="h-3 w-3" />
+										</span>
 									</TagBadge>
 								))
 							) : (

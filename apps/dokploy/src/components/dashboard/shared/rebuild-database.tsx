@@ -1,4 +1,4 @@
-import { AlertTriangle, DatabaseIcon } from "lucide-react";
+import { Hammer } from "lucide-react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -54,52 +54,36 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background border-destructive/50">
+		<Card>
 			<CardHeader>
-				<CardTitle className="text-xl flex items-center gap-2">
-					<AlertTriangle className="h-5 w-5 text-destructive" />
-					Danger Zone
-				</CardTitle>
+				<CardTitle>Danger zone</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<div className="flex flex-col gap-4">
-					<div className="flex flex-col gap-2">
-						<h3 className="text-base font-semibold">Rebuild Database</h3>
-						<p className="text-sm text-muted-foreground">
-							This action will completely reset your database to its initial
-							state. All data, tables, and configurations will be removed.
-						</p>
+				<div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/25 px-4 py-3">
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<span className="text-sm font-medium">Rebuild database</span>
+						<span className="text-xs text-muted-foreground">
+							Deletes all data and volumes and starts from a clean state.
+						</span>
 					</div>
 					<AlertDialog>
 						<AlertDialogTrigger asChild>
 							<Button
-								isLoading={isPending}
+								size="xs"
 								variant="outline"
-								className="w-full border-destructive/50 hover:bg-destructive/10 hover:text-destructive text-destructive"
+								isLoading={isPending}
+								className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
 							>
-								<DatabaseIcon className="mr-2 h-4 w-4" />
-								Rebuild Database
+								<Hammer />
+								Rebuild
 							</Button>
 						</AlertDialogTrigger>
 						<AlertDialogContent>
 							<AlertDialogHeader>
-								<AlertDialogTitle className="flex items-center gap-2">
-									<AlertTriangle className="h-5 w-5 text-destructive" />
-									Are you absolutely sure?
-								</AlertDialogTitle>
-								<AlertDialogDescription asChild>
-									<div className="space-y-2">
-										<p>This action will:</p>
-										<ul className="list-disc list-inside space-y-1">
-											<li>Stop the current database service</li>
-											<li>Delete all existing data and volumes</li>
-											<li>Reset to the default configuration</li>
-											<li>Restart the service with a clean state</li>
-										</ul>
-										<p className="font-medium text-destructive mt-4">
-											This action cannot be undone.
-										</p>
-									</div>
+								<AlertDialogTitle>Rebuild database?</AlertDialogTitle>
+								<AlertDialogDescription>
+									Stops the service, deletes all its data and volumes and starts
+									it again from a clean state. This cannot be undone.
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>
@@ -109,7 +93,7 @@ export const RebuildDatabase = ({ id, type }: Props) => {
 									disabled={isPending}
 									variant="destructive"
 								>
-									Yes, rebuild database
+									Rebuild
 								</AlertDialogAction>
 							</AlertDialogFooter>
 						</AlertDialogContent>

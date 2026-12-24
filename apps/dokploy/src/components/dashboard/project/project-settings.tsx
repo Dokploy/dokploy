@@ -1,0 +1,309 @@
+import { getRouteApi } from "@tanstack/react-router";
+import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { DialogAction } from "~/components/shared/dialog-action";
+import { Row, RowList } from "~/components/shared/list-states";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
+import { Button } from "~/components/ui/button";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
+import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
+import { api, type RouterOutputs } from "~/utils/api";
+import { EnvironmentDialog } from "./environment-switcher";
+
+type Environment = RouterOutputs["environment"]["byProjectId"][number];
+
+const route = getRouteApi("/_app/project/$projectId");
+
+export const ProjectSettings = ({ projectId }: { projectId: string }) => {
+	const navigate = route.useNavigate();
+	const search = route.useSearch();
+	const utils = api.useUtils();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: project } = api.project.one.useQuery({ projectId });
+	const { data: environments } = api.environment.byProjectId.useQuery({
+		projectId,
+	});
+	const update = api.project.update.useMutation();
+	const remove = api.project.remove.useMutation();
+	const removeEnvironment = api.environment.remove.useMutation();
+	const duplicateEnvironment = api.environment.duplicate.useMutation();
+	const [name, setName] = useState("");
+	const [editing, setEditing] = useState<{
+		open: boolean;
+		environment?: Environment;
+	}>({ open: false });
+	const [deleting, setDeleting] = useState<Environment | null>(null);
+	const [description, setDescription] = useState("");
+
+	useEffect(() => {
+		setName(project?.name ?? "");
+		setDescription(project?.description ?? "");
+	}, [project?.name, project?.description]);
+
+	const serviceCount = (environment: Environment) =>
+		environment.applications.length +
+		environment.compose.length +
+		environment.postgres.length +
+		environment.mysql.length +
+		environment.mariadb.length +
+		environment.mongo.length +
+		environment.redis.length +
+		environment.libsql.length;
+	const hasServices = environments?.some((e) => serviceCount(e) > 0);
+
+	const onDuplicate = async (environment: Environment) => {
+		await duplicateEnvironment
+			.mutateAsync({
+				environmentId: environment.environmentId,
+				name: `${environment.name}-copy`,
+			})
+			.then(() => {
+				toast.success("Environment duplicated");
+				utils.environment.byProjectId.invalidate({ projectId });
+				utils.project.all.invalidate();
+			})
+			.catch((error) => toast.error(error.message));
+	};
+
+	const onDeleteEnvironment = async () => {
+		if (!deleting) return;
+		const { environmentId } = deleting;
+		await removeEnvironment
+			.mutateAsync({ environmentId })
+			.then(async () => {
+				toast.success("Environment deleted");
+				setDeleting(null);
+				if (search.environmentId === environmentId) {
+					await navigate({
+						search: (prev) => ({
+							...prev,
+							environmentId: undefined,
+							service: undefined,
+							tab: undefined,
+						}),
+					});
+				}
+				utils.environment.byProjectId.invalidate({ projectId });
+				utils.project.all.invalidate();
+			})
+			.catch((error) => toast.error(error.message));
+	};
+
+	return (
+		<div className="mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 py-10 sm:px-6">
+			<div className="flex flex-col gap-2">
+				<span className="app-label">{project?.name}</span>
+				<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
+					Project settings
+				</h1>
+			</div>
+			<form
+				className="flex flex-col gap-4 border border-input bg-card p-6 max-sm:p-4 rounded-lg"
+				onSubmit={async (e) => {
+					e.preventDefault();
+					await update
+						.mutateAsync({ projectId, name, description })
+						.then(() => {
+							toast.success("Project updated");
+							utils.project.one.invalidate({ projectId });
+						})
+						.catch((error) => toast.error(error.message));
+				}}
+			>
+				<div className="flex flex-col gap-2">
+					<Label
+						htmlFor="project-name"
+						className="text-[13px] text-muted-foreground"
+					>
+						Name
+					</Label>
+					<Input
+						id="project-name"
+						value={name}
+						onChange={(e) => setName(e.target.value)}
+					/>
+				</div>
+				<div className="flex flex-col gap-2">
+					<Label
+						htmlFor="project-description"
+						className="text-[13px] text-muted-foreground"
+					>
+						Description
+					</Label>
+					<Input
+						id="project-description"
+						value={description}
+						onChange={(e) => setDescription(e.target.value)}
+					/>
+				</div>
+				{permissions?.project.create && (
+					<Button
+						type="submit"
+						size="sm"
+						className="self-end"
+						isLoading={update.isPending}
+					>
+						Save
+					</Button>
+				)}
+			</form>
+			<section className="flex flex-col gap-3">
+				<div className="flex items-center justify-between gap-3">
+					<h2 className="text-lg font-semibold">Environments</h2>
+					{permissions?.environment.create && (
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => setEditing({ open: true })}
+						>
+							<Plus />
+							New environment
+						</Button>
+					)}
+				</div>
+				<RowList>
+					{environments?.map((environment) => (
+						<Row
+							key={environment.environmentId}
+							title={
+								<>
+									<span className="truncate">{environment.name}</span>
+									{environment.isDefault && (
+										<span className="font-sans text-[11px] text-muted-foreground/70">
+											DEFAULT
+										</span>
+									)}
+								</>
+							}
+							meta={environment.description || undefined}
+							status={
+								<span className="font-sans text-xs text-muted-foreground">
+									{serviceCount(environment)}{" "}
+									{serviceCount(environment) === 1 ? "service" : "services"}
+								</span>
+							}
+							actions={
+								<DropdownMenu>
+									<DropdownMenuTrigger asChild>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="size-8 text-muted-foreground"
+											aria-label={`Actions for ${environment.name}`}
+										>
+											<MoreHorizontal className="size-4" />
+										</Button>
+									</DropdownMenuTrigger>
+									<DropdownMenuContent align="end" className="w-40">
+										{!environment.isDefault && (
+											<DropdownMenuItem
+												onSelect={() => setEditing({ open: true, environment })}
+											>
+												Edit
+											</DropdownMenuItem>
+										)}
+										{permissions?.environment.create && (
+											<DropdownMenuItem
+												onSelect={() => onDuplicate(environment)}
+											>
+												Duplicate
+											</DropdownMenuItem>
+										)}
+										{permissions?.environment.delete &&
+											!environment.isDefault && (
+												<DropdownMenuItem
+													className="text-destructive focus:text-destructive"
+													onSelect={() => setDeleting(environment)}
+												>
+													Delete
+												</DropdownMenuItem>
+											)}
+									</DropdownMenuContent>
+								</DropdownMenu>
+							}
+						/>
+					))}
+				</RowList>
+				<EnvironmentDialog
+					projectId={projectId}
+					environment={editing.environment}
+					open={editing.open}
+					onOpenChange={(open) => setEditing((prev) => ({ ...prev, open }))}
+				/>
+				<AlertDialog
+					open={!!deleting}
+					onOpenChange={(open) => !open && setDeleting(null)}
+				>
+					<AlertDialogContent>
+						<AlertDialogHeader>
+							<AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
+							<AlertDialogDescription>
+								{deleting && serviceCount(deleting) > 0
+									? "This environment still has services. Delete them first."
+									: "This removes the environment and its variables."}
+							</AlertDialogDescription>
+						</AlertDialogHeader>
+						<AlertDialogFooter>
+							<AlertDialogCancel>Cancel</AlertDialogCancel>
+							<AlertDialogAction
+								variant="destructive"
+								disabled={!deleting || serviceCount(deleting) > 0}
+								onClick={onDeleteEnvironment}
+							>
+								Delete
+							</AlertDialogAction>
+						</AlertDialogFooter>
+					</AlertDialogContent>
+				</AlertDialog>
+			</section>
+			{permissions?.project.delete && (
+				<div className="flex flex-wrap items-center gap-4 border border-destructive/40 p-5 rounded-lg">
+					<div className="flex flex-1 flex-col gap-1">
+						<span className="text-sm font-semibold">Delete project</span>
+						<span className="text-[13px] text-muted-foreground">
+							{hasServices
+								? "Delete every service in all environments first."
+								: "This removes the project and its environments."}
+						</span>
+					</div>
+					<DialogAction
+						title="Delete this project?"
+						type="destructive"
+						disabled={hasServices}
+						onClick={async () => {
+							await remove
+								.mutateAsync({ projectId })
+								.then(() => {
+									toast.success("Project deleted");
+									utils.project.all.invalidate();
+									navigate({ to: "/projects" });
+								})
+								.catch((error) => toast.error(error.message));
+						}}
+					>
+						<Button variant="destructive" size="sm" disabled={hasServices}>
+							<Trash2 />
+							Delete project
+						</Button>
+					</DialogAction>
+				</div>
+			)}
+		</div>
+	);
+};

@@ -61,7 +61,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Application" };
 			}
 			return {
-				href: `/dashboard/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
+				href: `/project/${app.environment.project.projectId}?environmentId=${app.environment.environmentId}&service=${app.applicationId}`,
 				label: "Application",
 			};
 		}
@@ -71,7 +71,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Compose" };
 			}
 			return {
-				href: `/dashboard/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+				href: `/project/${comp.environment.project.projectId}?environmentId=${comp.environment.environmentId}&service=${comp.composeId}`,
 				label: "Compose",
 			};
 		}
@@ -241,7 +241,7 @@ export const createDeploymentPreview = async (
 			await fsPromises.mkdir(path.join(LOGS_PATH, appName), {
 				recursive: true,
 			});
-			await fsPromises.writeFile(logFilePath, "Initializing deployment");
+			await fsPromises.writeFile(logFilePath, "Initializing deployment\n");
 		}
 
 		const deploymentCreate = await db
@@ -1016,6 +1016,20 @@ export const writeDeploymentErrorLog = async (
 	} catch (logError) {
 		console.error("Failed to write the deployment error log", logError);
 		await updateDeployment(deployment.deploymentId, { errorMessage: message });
+	}
+};
+
+export const appendDeploymentLog = async (
+	deployment: Pick<Deployment, "logPath">,
+	serverId: string | null | undefined,
+	lines: string[],
+) => {
+	if (lines.length === 0) return;
+	const command = `echo "${encodeBase64(`${lines.join("\n")}\n`)}" | base64 -d >> "${deployment.logPath}";`;
+	if (serverId) {
+		await execAsyncRemote(serverId, command);
+	} else {
+		await execAsync(command);
 	}
 };
 

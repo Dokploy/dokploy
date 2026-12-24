@@ -1,21 +1,12 @@
-import { Badge } from "~/components/ui/badge";
+import { Row, RowList } from "~/components/shared/list-states";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
 import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
 import { api } from "~/utils/api";
 
 interface Props {
@@ -61,58 +52,51 @@ export const ShowContainerNetworks = ({ containerId, serverId }: Props) => {
 					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
-					View Networks
+					Networks
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="w-full md:w-[70vw] min-w-[70vw]">
+			<DialogContent className="sm:max-w-2xl">
 				<DialogHeader>
-					<DialogTitle>Container Networks</DialogTitle>
-					<DialogDescription>
-						Networks attached to this container
-					</DialogDescription>
+					<DialogTitle>Networks</DialogTitle>
 				</DialogHeader>
-				<div className="overflow-auto max-h-[70vh]">
-					{entries.length === 0 ? (
-						<div className="text-center text-muted-foreground py-8">
-							No networks found for this container.
-						</div>
-					) : (
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Network</TableHead>
-									<TableHead>IP Address</TableHead>
-									<TableHead>Gateway</TableHead>
-									<TableHead>MAC Address</TableHead>
-									<TableHead>Aliases</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{entries.map(([name, network]) => (
-									<TableRow key={name}>
-										<TableCell>
-											<Badge variant="outline">{name}</Badge>
-										</TableCell>
-										<TableCell className="font-mono text-xs">
-											{network.IPAddress
-												? `${network.IPAddress}/${network.IPPrefixLen}`
-												: "-"}
-										</TableCell>
-										<TableCell className="font-mono text-xs">
-											{network.Gateway || "-"}
-										</TableCell>
-										<TableCell className="font-mono text-xs">
-											{network.MacAddress || "-"}
-										</TableCell>
-										<TableCell className="text-xs">
-											{network.Aliases?.join(", ") || "-"}
-										</TableCell>
-									</TableRow>
-								))}
-							</TableBody>
-						</Table>
-					)}
-				</div>
+				{entries.length === 0 ? (
+					<p className="py-6 text-center text-sm text-muted-foreground">
+						No networks for this container.
+					</p>
+				) : (
+					<div className="max-h-[60vh] overflow-y-auto">
+						<RowList>
+							{entries.map(([name, network]) => (
+								<Row
+									key={name}
+									title={<span className="truncate font-mono">{name}</span>}
+									meta={
+										<span className="font-mono">
+											{[
+												network.IPAddress &&
+													`${network.IPAddress}/${network.IPPrefixLen}`,
+												network.Gateway && `gw ${network.Gateway}`,
+												network.MacAddress,
+											]
+												.filter(Boolean)
+												.join(" · ")}
+										</span>
+									}
+									status={
+										network.Aliases?.length ? (
+											<span
+												className="max-w-48 shrink-0 truncate text-xs text-muted-foreground"
+												title={network.Aliases.join(", ")}
+											>
+												{network.Aliases.join(", ")}
+											</span>
+										) : null
+									}
+								/>
+							))}
+						</RowList>
+					</div>
+				)}
 			</DialogContent>
 		</Dialog>
 	);

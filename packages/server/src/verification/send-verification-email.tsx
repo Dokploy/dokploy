@@ -54,6 +54,25 @@ export const sendVerificationEmail = async ({
 	});
 };
 
+export const sendResetPasswordEmail = async ({
+	email,
+	resetUrl,
+}: {
+	email: string;
+	resetUrl: string;
+}) => {
+	const { render } = await import("@react-email/components");
+	const { default: ResetPasswordEmail } = await import(
+		"../emails/emails/reset-password"
+	);
+	const html = await render(ResetPasswordEmail({ resetUrl }));
+	await sendEmail({
+		email,
+		subject: "Reset your password",
+		text: html,
+	});
+};
+
 export const renderInvitationEmail = async ({
 	email,
 	inviteLink,

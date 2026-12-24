@@ -1,15 +1,18 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
-	AlertTriangle,
+	ChevronRight,
 	Mail,
-	PenBoxIcon,
-	PlusIcon,
+	Pencil,
+	Plus,
+	Send,
 	Trash2,
+	Webhook,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { type ComponentType, useEffect, useState } from "react";
+import { type Control, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
 import {
 	DiscordIcon,
 	GotifyIcon,
@@ -24,9 +27,13 @@ import {
 } from "~/components/icons/notification-icons";
 import { Button } from "~/components/ui/button";
 import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
+import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -42,10 +49,9 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group";
-import { Switch } from "~/components/ui/switch";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { ProjectScope } from "./project-scope";
 
 const notificationBaseSchema = z.object({
 	name: z.string().min(1, {
@@ -59,6 +65,10 @@ const notificationBaseSchema = z.object({
 	dokployRestart: z.boolean().default(false),
 	dockerCleanup: z.boolean().default(false),
 	serverThreshold: z.boolean().default(false),
+	projectIds: z
+		.array(z.string())
+		.min(1, { message: "Select at least one project" })
+		.nullish(),
 });
 
 export const notificationSchema = z.discriminatedUnion("type", [
@@ -66,7 +76,7 @@ export const notificationSchema = z.discriminatedUnion("type", [
 		.object({
 			type: z.literal("slack"),
 			webhookUrl: z.string().min(1, { message: "Webhook URL is required" }),
-			channel: z.string(),
+			channel: z.string().default(""),
 		})
 		.merge(notificationBaseSchema),
 	z
@@ -184,55 +194,66 @@ export const notificationSchema = z.discriminatedUnion("type", [
 		.merge(notificationBaseSchema),
 ]);
 
-export const notificationsMap = {
-	slack: {
-		icon: <SlackIcon />,
-		label: "Slack",
-	},
-	telegram: {
-		icon: <TelegramIcon />,
-		label: "Telegram",
-	},
-	discord: {
-		icon: <DiscordIcon />,
-		label: "Discord",
-	},
-	lark: {
-		icon: <LarkIcon className="text-muted-foreground" />,
-		label: "Lark",
-	},
-	teams: {
-		icon: <TeamsIcon className="text-muted-foreground" />,
-		label: "Microsoft Teams",
-	},
-	email: {
-		icon: <Mail size={29} className="text-muted-foreground" />,
-		label: "Email",
-	},
-	resend: {
-		icon: <ResendIcon className="text-muted-foreground" />,
-		label: "Resend",
-	},
-	gotify: {
-		icon: <GotifyIcon />,
-		label: "Gotify",
-	},
-	ntfy: {
-		icon: <NtfyIcon />,
-		label: "ntfy",
-	},
-	mattermost: {
-		icon: <MattermostIcon />,
-		label: "Mattermost",
-	},
-	pushover: {
-		icon: <PushoverIcon />,
-		label: "Pushover",
-	},
-	custom: {
-		icon: <PenBoxIcon size={29} className="text-muted-foreground" />,
-		label: "Custom",
-	},
+export const notificationsMap: Record<
+	string,
+	{ icon: ComponentType<{ className?: string }>; label: string }
+> = {
+	slack: { icon: SlackIcon, label: "Slack" },
+	discord: { icon: DiscordIcon, label: "Discord" },
+	telegram: { icon: TelegramIcon, label: "Telegram" },
+	teams: { icon: TeamsIcon, label: "Teams" },
+	email: { icon: Mail, label: "Email" },
+	resend: { icon: ResendIcon, label: "Resend" },
+	mattermost: { icon: MattermostIcon, label: "Mattermost" },
+	lark: { icon: LarkIcon, label: "Lark" },
+	gotify: { icon: GotifyIcon, label: "Gotify" },
+	ntfy: { icon: NtfyIcon, label: "ntfy" },
+	pushover: { icon: PushoverIcon, label: "Pushover" },
+	custom: { icon: Webhook, label: "Webhook" },
+};
+
+const TextField = ({
+	control,
+	name,
+	label,
+	placeholder,
+	description,
+	type,
+	className,
+}: {
+	control: Control<any>;
+	name: string;
+	label: string;
+	placeholder?: string;
+	description?: string;
+	type?: string;
+	className?: string;
+}) => (
+	<FormField
+		control={control}
+		name={name}
+		render={({ field }) => (
+			<FormItem className={className}>
+				<FormLabel>{label}</FormLabel>
+				<FormControl>
+					<Input
+						type={type}
+						placeholder={placeholder}
+						autoComplete="off"
+						{...field}
+						value={field.value ?? ""}
+					/>
+				</FormControl>
+				{description && <FormDescription>{description}</FormDescription>}
+				<FormMessage />
+			</FormItem>
+		)}
+	/>
+);
+
+const toNumber = (value: string) => {
+	const number = Number.parseInt(value, 10);
+	return Number.isNaN(number) ? undefined : number;
 };
 
 export type NotificationSchema = z.infer<typeof notificationSchema>;
@@ -240,6 +261,21 @@ export type NotificationSchema = z.infer<typeof notificationSchema>;
 interface Props {
 	notificationId?: string;
 }
+
+export const NOTIFICATION_EVENTS = [
+	{ name: "appDeploy", label: "App deployed", scope: "all" },
+	{ name: "appBuildError", label: "Build failed", scope: "all" },
+	{ name: "databaseBackup", label: "Database backup", scope: "all" },
+	{ name: "dokployBackup", label: "Dokploy backup", scope: "all" },
+	{ name: "volumeBackup", label: "Volume backup", scope: "all" },
+	{ name: "dockerCleanup", label: "Docker cleanup", scope: "all" },
+	{ name: "dokployRestart", label: "Dokploy restarted", scope: "self-hosted" },
+	{
+		name: "serverThreshold",
+		label: "Server threshold reached",
+		scope: "cloud",
+	},
+] as const;
 
 export const HandleNotifications = ({ notificationId }: Props) => {
 	const utils = api.useUtils();
@@ -365,6 +401,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					type: notification.notificationType,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "telegram") {
 				form.reset({
@@ -381,6 +418,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "discord") {
 				form.reset({
@@ -396,6 +434,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "email") {
 				form.reset({
@@ -415,6 +454,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "resend") {
 				form.reset({
@@ -431,6 +471,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "gotify") {
 				form.reset({
@@ -448,6 +489,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "ntfy") {
 				form.reset({
@@ -465,6 +507,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "mattermost") {
 				form.reset({
@@ -481,6 +524,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "lark") {
 				form.reset({
@@ -495,6 +539,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					dockerCleanup: notification.dockerCleanup,
 					volumeBackup: notification.volumeBackup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "teams") {
 				form.reset({
@@ -509,6 +554,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "custom") {
 				form.reset({
@@ -531,6 +577,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					volumeBackup: notification.volumeBackup,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "pushover") {
 				form.reset({
@@ -549,6 +596,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			}
 		} else {
@@ -581,6 +629,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			volumeBackup,
 			dockerCleanup,
 			serverThreshold,
+			projectIds,
 		} = data;
 		let promise: Promise<unknown> | null = null;
 		if (data.type === "slack") {
@@ -598,6 +647,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				slackId: notification?.slackId || "",
 				notificationId: notificationId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "telegram") {
 			promise = telegramMutation.mutateAsync({
@@ -615,6 +665,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				telegramId: notification?.telegramId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "discord") {
 			promise = discordMutation.mutateAsync({
@@ -631,6 +682,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				discordId: notification?.discordId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "email") {
 			promise = emailMutation.mutateAsync({
@@ -651,6 +703,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				emailId: notification?.emailId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "resend") {
 			promise = resendMutation.mutateAsync({
@@ -668,6 +721,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				resendId: notification?.resendId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "gotify") {
 			promise = gotifyMutation.mutateAsync({
@@ -684,6 +738,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				dockerCleanup: dockerCleanup,
 				decoration: data.decoration,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				gotifyId: notification?.gotifyId || "",
 			});
@@ -702,6 +757,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				ntfyId: notification?.ntfyId || "",
 			});
@@ -721,6 +777,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				mattermostId: notification?.mattermostId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "lark") {
 			promise = larkMutation.mutateAsync({
@@ -736,6 +793,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				larkId: notification?.larkId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "teams") {
 			promise = teamsMutation.mutateAsync({
@@ -751,9 +809,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				teamsId: notification?.teamsId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "custom") {
-			// Convert headers array to object
 			const headersRecord =
 				data.headers && data.headers.length > 0
 					? data.headers.reduce(
@@ -777,6 +835,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				customId: notification?.customId || "",
 			});
@@ -800,6 +859,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				pushoverId: notification?.pushoverId || "",
 			});
@@ -830,1307 +890,807 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				});
 		}
 	};
+
+	const onTest = async () => {
+		const isValid = await form.trigger();
+		if (!isValid) return;
+
+		const data = form.getValues();
+
+		try {
+			if (data.type === "slack") {
+				await testSlackConnection({
+					webhookUrl: data.webhookUrl,
+					channel: data.channel ?? "",
+				});
+			} else if (data.type === "telegram") {
+				await testTelegramConnection({
+					botToken: data.botToken,
+					chatId: data.chatId,
+					messageThreadId: data.messageThreadId || "",
+				});
+			} else if (data.type === "discord") {
+				await testDiscordConnection({
+					webhookUrl: data.webhookUrl,
+					decoration: data.decoration,
+				});
+			} else if (data.type === "email") {
+				await testEmailConnection({
+					smtpServer: data.smtpServer,
+					smtpPort: data.smtpPort,
+					username: data.username,
+					password: data.password,
+					fromAddress: data.fromAddress,
+					toAddresses: data.toAddresses,
+				});
+			} else if (data.type === "resend") {
+				await testResendConnection({
+					apiKey: data.apiKey,
+					fromAddress: data.fromAddress,
+					toAddresses: data.toAddresses,
+				});
+			} else if (data.type === "gotify") {
+				await testGotifyConnection({
+					serverUrl: data.serverUrl,
+					appToken: data.appToken,
+					priority: data.priority ?? 5,
+					decoration: data.decoration,
+				});
+			} else if (data.type === "ntfy") {
+				await testNtfyConnection({
+					serverUrl: data.serverUrl,
+					topic: data.topic,
+					accessToken: data.accessToken || "",
+					priority: data.priority ?? 3,
+				});
+			} else if (data.type === "mattermost") {
+				await testMattermostConnection({
+					webhookUrl: data.webhookUrl,
+					channel: data.channel || undefined,
+					username: data.username || undefined,
+				});
+			} else if (data.type === "lark") {
+				await testLarkConnection({
+					webhookUrl: data.webhookUrl,
+				});
+			} else if (data.type === "teams") {
+				await testTeamsConnection({
+					webhookUrl: data.webhookUrl,
+				});
+			} else if (data.type === "custom") {
+				const headersRecord =
+					data.headers && data.headers.length > 0
+						? data.headers.reduce(
+								(acc, { key, value }) => {
+									if (key.trim()) acc[key] = value;
+									return acc;
+								},
+								{} as Record<string, string>,
+							)
+						: undefined;
+				await testCustomConnection({
+					endpoint: data.endpoint,
+					headers: headersRecord,
+				});
+			} else if (data.type === "pushover") {
+				if (
+					data.priority === 2 &&
+					(data.retry == null || data.expire == null)
+				) {
+					throw new Error(
+						"Retry and expire are required for emergency priority (2)",
+					);
+				}
+				await testPushoverConnection({
+					userKey: data.userKey,
+					apiToken: data.apiToken,
+					priority: data.priority ?? 0,
+					retry: data.priority === 2 ? data.retry : undefined,
+					expire: data.priority === 2 ? data.expire : undefined,
+				});
+			}
+			toast.success("Connection Success");
+		} catch (error) {
+			toast.error(
+				`Error testing the provider: ${error instanceof Error ? error.message : "Unknown error"}`,
+			);
+		}
+	};
+
+	const isTesting =
+		isLoadingSlack ||
+		isLoadingTelegram ||
+		isLoadingDiscord ||
+		isLoadingEmail ||
+		isLoadingResend ||
+		isLoadingGotify ||
+		isLoadingNtfy ||
+		isLoadingMattermost ||
+		isLoadingLark ||
+		isLoadingTeams ||
+		isLoadingCustom ||
+		isLoadingPushover;
+
+	const control = form.control;
+	const pushoverPriority = form.watch("priority");
+	const mutation = activeMutation[type as keyof typeof activeMutation];
+
+	const toAddressList = (
+		<div className="flex flex-col gap-2 sm:col-span-2">
+			<FormLabel>To addresses</FormLabel>
+			{fields.map((item, index) => (
+				<div key={item.id} className="flex items-start gap-2">
+					<FormField
+						control={control}
+						name={`toAddresses.${index}` as never}
+						render={({ field }) => (
+							<FormItem className="flex-1">
+								<FormControl>
+									<Input placeholder="email@example.com" {...field} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						type="button"
+						className="mt-1.5 text-muted-foreground hover:text-destructive"
+						aria-label="Remove address"
+						onClick={() => remove(index)}
+					>
+						<Trash2 className="size-3.5" />
+					</Button>
+				</div>
+			))}
+			{"toAddresses" in form.formState.errors && (
+				<p className="text-xs text-destructive">
+					{form.formState?.errors?.toAddresses?.root?.message}
+				</p>
+			)}
+			<Button
+				variant="ghost"
+				size="xs"
+				type="button"
+				className="self-start text-muted-foreground"
+				onClick={() => append("")}
+			>
+				<Plus className="size-3.5" />
+				Add address
+			</Button>
+		</div>
+	);
+
+	const decorationField = (
+		<FormField
+			control={control}
+			name="decoration"
+			defaultValue={true}
+			render={({ field }) => (
+				<div className="overflow-hidden rounded-lg border border-border sm:col-span-2">
+					<SwitchRow
+						title="Decoration"
+						description="Decorate the message with emojis."
+						checked={!!field.value}
+						onCheckedChange={field.onChange}
+					/>
+				</div>
+			)}
+		/>
+	);
+
+	const fieldsByType: Record<
+		string,
+		{ main: React.ReactNode; advanced?: React.ReactNode; hint?: string }
+	> = {
+		slack: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="channel"
+						label="Channel"
+						placeholder="#deployments"
+					/>
+					<TextField
+						control={control}
+						name="webhookUrl"
+						label="Webhook URL"
+						placeholder="https://hooks.slack.com/services/..."
+						className="sm:col-span-2"
+					/>
+				</>
+			),
+		},
+		telegram: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="botToken"
+						label="Bot token"
+						placeholder="6660491268:AAFMGmaj..."
+					/>
+					<TextField
+						control={control}
+						name="chatId"
+						label="Chat ID"
+						placeholder="431231869"
+					/>
+				</>
+			),
+			advanced: (
+				<TextField
+					control={control}
+					name="messageThreadId"
+					label="Message thread ID"
+					placeholder="11"
+					description="Send to a specific topic in a group."
+				/>
+			),
+			hint: "Topic thread",
+		},
+		discord: {
+			main: (
+				<TextField
+					control={control}
+					name="webhookUrl"
+					label="Webhook URL"
+					placeholder="https://discord.com/api/webhooks/..."
+					className="sm:col-span-2"
+				/>
+			),
+			advanced: decorationField,
+			hint: "Decoration",
+		},
+		email: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="smtpServer"
+						label="SMTP server"
+						placeholder="smtp.gmail.com"
+					/>
+					<FormField
+						control={control}
+						name="smtpPort"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>SMTP port</FormLabel>
+								<FormControl>
+									<Input
+										type="number"
+										placeholder="587"
+										{...field}
+										value={field.value || ""}
+										onChange={(e) => {
+											const port = toNumber(e.target.value);
+											if (port === undefined || (port > 0 && port < 65536)) {
+												field.onChange(port);
+											}
+										}}
+									/>
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					<TextField
+						control={control}
+						name="username"
+						label="Username"
+						placeholder="username"
+					/>
+					<TextField
+						control={control}
+						name="password"
+						label="Password"
+						type="password"
+						placeholder="************"
+					/>
+					<TextField
+						control={control}
+						name="fromAddress"
+						label="From address"
+						placeholder="from@example.com"
+						className="sm:col-span-2"
+					/>
+					{toAddressList}
+				</>
+			),
+		},
+		resend: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="apiKey"
+						label="API key"
+						type="password"
+						placeholder="re_********"
+					/>
+					<TextField
+						control={control}
+						name="fromAddress"
+						label="From address"
+						placeholder="from@example.com"
+					/>
+					{toAddressList}
+				</>
+			),
+		},
+		gotify: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="serverUrl"
+						label="Server URL"
+						placeholder="https://gotify.example.com"
+					/>
+					<TextField
+						control={control}
+						name="appToken"
+						label="App token"
+						placeholder="AzxcvbnmKjhgfdsa..."
+					/>
+				</>
+			),
+			advanced: (
+				<>
+					<FormField
+						control={control}
+						name="priority"
+						defaultValue={5}
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Priority</FormLabel>
+								<FormControl>
+									<Input
+										type="number"
+										placeholder="5"
+										min={1}
+										max={10}
+										{...field}
+										value={field.value ?? ""}
+										onChange={(e) => field.onChange(toNumber(e.target.value))}
+									/>
+								</FormControl>
+								<FormDescription>1 to 10, default 5.</FormDescription>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					{decorationField}
+				</>
+			),
+			hint: "Priority, decoration",
+		},
+		ntfy: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="serverUrl"
+						label="Server URL"
+						placeholder="https://ntfy.sh"
+					/>
+					<TextField
+						control={control}
+						name="topic"
+						label="Topic"
+						placeholder="deployments"
+					/>
+				</>
+			),
+			advanced: (
+				<>
+					<TextField
+						control={control}
+						name="accessToken"
+						label="Access token"
+						placeholder="Leave blank for public topics"
+					/>
+					<FormField
+						control={control}
+						name="priority"
+						defaultValue={3}
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Priority</FormLabel>
+								<FormControl>
+									<Input
+										type="number"
+										placeholder="3"
+										min={1}
+										max={5}
+										{...field}
+										value={field.value ?? ""}
+										onChange={(e) => field.onChange(toNumber(e.target.value))}
+									/>
+								</FormControl>
+								<FormDescription>1 to 5, default 3.</FormDescription>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</>
+			),
+			hint: "Access token, priority",
+		},
+		mattermost: {
+			main: (
+				<TextField
+					control={control}
+					name="webhookUrl"
+					label="Webhook URL"
+					placeholder="https://mattermost.example.com/hooks/..."
+					className="sm:col-span-2"
+				/>
+			),
+			advanced: (
+				<>
+					<TextField
+						control={control}
+						name="channel"
+						label="Channel"
+						placeholder="deployments"
+					/>
+					<TextField
+						control={control}
+						name="username"
+						label="Username"
+						placeholder="Dokploy"
+					/>
+				</>
+			),
+			hint: "Channel, username",
+		},
+		lark: {
+			main: (
+				<TextField
+					control={control}
+					name="webhookUrl"
+					label="Webhook URL"
+					placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/..."
+					className="sm:col-span-2"
+				/>
+			),
+		},
+		teams: {
+			main: (
+				<TextField
+					control={control}
+					name="webhookUrl"
+					label="Webhook URL"
+					placeholder="https://xxx.webhook.office.com/webhookb2/..."
+					description="Incoming Webhook URL from the channel settings."
+					className="sm:col-span-2"
+				/>
+			),
+		},
+		pushover: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="userKey"
+						label="User key"
+						placeholder="ub3de9kl2q..."
+					/>
+					<TextField
+						control={control}
+						name="apiToken"
+						label="API token"
+						placeholder="a3d9k2q7m4..."
+					/>
+				</>
+			),
+			advanced: (
+				<>
+					<FormField
+						control={control}
+						name="priority"
+						defaultValue={0}
+						render={({ field }) => (
+							<FormItem className="sm:col-span-2">
+								<FormLabel>Priority</FormLabel>
+								<FormControl>
+									<Input
+										type="number"
+										placeholder="0"
+										min={-2}
+										max={2}
+										value={field.value ?? 0}
+										onChange={(e) => {
+											const priority = toNumber(e.target.value) ?? 0;
+											if (priority >= -2 && priority <= 2) {
+												field.onChange(priority);
+											}
+										}}
+									/>
+								</FormControl>
+								<FormDescription>-2 to 2. 2 is emergency.</FormDescription>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+					{pushoverPriority === 2 && (
+						<>
+							<FormField
+								control={control}
+								name="retry"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Retry (seconds)</FormLabel>
+										<FormControl>
+											<Input
+												type="number"
+												placeholder="30"
+												min={30}
+												{...field}
+												value={field.value ?? ""}
+												onChange={(e) =>
+													field.onChange(toNumber(e.target.value))
+												}
+											/>
+										</FormControl>
+										<FormDescription>Minimum 30.</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={control}
+								name="expire"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Expire (seconds)</FormLabel>
+										<FormControl>
+											<Input
+												type="number"
+												placeholder="3600"
+												min={1}
+												max={10800}
+												{...field}
+												value={field.value ?? ""}
+												onChange={(e) =>
+													field.onChange(toNumber(e.target.value))
+												}
+											/>
+										</FormControl>
+										<FormDescription>Maximum 10800.</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</>
+					)}
+				</>
+			),
+			hint: "Priority",
+		},
+		custom: {
+			main: (
+				<TextField
+					control={control}
+					name="endpoint"
+					label="Webhook URL"
+					placeholder="https://api.example.com/webhook"
+					description="Receives a POST with the event payload."
+					className="sm:col-span-2"
+				/>
+			),
+			advanced: (
+				<div className="flex flex-col gap-2 sm:col-span-2">
+					<FormLabel>Headers</FormLabel>
+					{headerFields.map((item, index) => (
+						<div key={item.id} className="flex items-center gap-2">
+							<FormField
+								control={control}
+								name={`headers.${index}.key` as never}
+								render={({ field }) => (
+									<FormItem className="flex-1">
+										<FormControl>
+											<Input placeholder="Authorization" {...field} />
+										</FormControl>
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={control}
+								name={`headers.${index}.value` as never}
+								render={({ field }) => (
+									<FormItem className="flex-[2]">
+										<FormControl>
+											<Input placeholder="Bearer ..." {...field} />
+										</FormControl>
+									</FormItem>
+								)}
+							/>
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								type="button"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Remove header"
+								onClick={() => removeHeader(index)}
+							>
+								<Trash2 className="size-3.5" />
+							</Button>
+						</div>
+					))}
+					<Button
+						variant="ghost"
+						size="xs"
+						type="button"
+						className="self-start text-muted-foreground"
+						onClick={() => appendHeader({ key: "", value: "" })}
+					>
+						<Plus className="size-3.5" />
+						Add header
+					</Button>
+				</div>
+			),
+			hint: "Headers",
+		},
+	};
+	const current = fieldsByType[type];
+
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="" asChild>
+			<DialogTrigger asChild>
 				{notificationId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
-						Add Notification
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add notification
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-3xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{notificationId ? "Update" : "Add"} Notification
+						{notificationId ? "Edit notification" : "Add notification"}
 					</DialogTitle>
-					<DialogDescription>
-						{notificationId
-							? "Update your notification providers for multiple channels."
-							: "Create new notification providers for multiple channels."}
-					</DialogDescription>
 				</DialogHeader>
 				<Form {...form}>
 					<form
-						id="hook-form"
+						id="hook-form-notification"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full gap-5"
 					>
-						<FormField
-							control={form.control}
-							defaultValue={form.control._defaultValues.type}
-							name="type"
-							render={({ field }) => (
-								<FormItem className="space-y-3">
-									<FormLabel className="text-muted-foreground">
-										Select a provider
-									</FormLabel>
-									<FormControl>
-										<RadioGroup
-											onValueChange={field.onChange}
-											defaultValue={field.value}
-											className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4"
-										>
-											{Object.entries(notificationsMap).map(([key, value]) => (
-												<FormItem
+						{!notificationId && (
+							<FormField
+								control={control}
+								name="type"
+								render={({ field }) => (
+									<div className="grid grid-cols-2 gap-1 min-[480px]:grid-cols-3 sm:grid-cols-4">
+										{Object.entries(notificationsMap).map(
+											([key, { icon: Icon, label }]) => (
+												<button
 													key={key}
-													className="flex w-full items-center space-x-3 space-y-0"
+													type="button"
+													onClick={() => field.onChange(key)}
+													className={cn(
+														"flex h-9 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
+														field.value === key
+															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+															: "text-muted-foreground hover:bg-foreground/5",
+													)}
 												>
-													<FormControl className="w-full">
-														<div>
-															<RadioGroupItem
-																value={key}
-																id={key}
-																className="peer sr-only"
-															/>
-															<Label
-																htmlFor={key}
-																className="h-24 flex flex-col gap-2 items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary has-data-[state=checked]:border-primary cursor-pointer"
-															>
-																{value.icon}
-																{value.label}
-															</Label>
-														</div>
-													</FormControl>
-												</FormItem>
-											))}
-										</RadioGroup>
-									</FormControl>
+													<Icon className="size-4 shrink-0" />
+													<span className="truncate">{label}</span>
+												</button>
+											),
+										)}
+									</div>
+								)}
+							/>
+						)}
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<TextField
+								control={control}
+								name="name"
+								label="Name"
+								placeholder="Production alerts"
+								className={cn(type !== "slack" && "sm:col-span-2")}
+							/>
+							{current?.main}
+						</div>
+
+						{current?.advanced && (
+							<Collapsible className="rounded-lg border border-border">
+								<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+									<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+									Advanced
+									<span className="ml-auto text-xs font-normal text-muted-foreground">
+										{current.hint}
+									</span>
+								</CollapsibleTrigger>
+								<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4 sm:grid-cols-2">
+									{current.advanced}
+								</CollapsibleContent>
+							</Collapsible>
+						)}
+
+						<div className="flex flex-col gap-2">
+							<span className="app-label">Events</span>
+							<div className="divide-y divide-border rounded-lg border border-border">
+								{NOTIFICATION_EVENTS.filter(
+									(event) =>
+										event.scope === "all" ||
+										(event.scope === "cloud") === !!isCloud,
+								).map((event) => (
+									<FormField
+										key={event.name}
+										control={control}
+										name={event.name}
+										render={({ field }) => (
+											<SwitchRow
+												title={event.label}
+												checked={!!field.value}
+												onCheckedChange={field.onChange}
+											/>
+										)}
+									/>
+								))}
+							</div>
+						</div>
+
+						<FormField
+							control={control}
+							name="projectIds"
+							render={({ field }) => (
+								<FormItem className="flex flex-col gap-2">
+									<span className="app-label">Projects</span>
+									<ProjectScope value={field.value} onChange={field.onChange} />
 									<FormMessage />
-									{activeMutation[field.value].isError && (
-										<div className="flex flex-row gap-4 rounded-lg bg-red-50 p-2 dark:bg-red-950">
-											<AlertTriangle className="text-red-600 dark:text-red-400" />
-											<span className="text-sm text-red-600 dark:text-red-400">
-												{activeMutation[field.value].error?.message}
-											</span>
-										</div>
-									)}
 								</FormItem>
 							)}
 						/>
-
-						<div className="flex flex-col gap-4">
-							<FormLabel className="text-lg font-semibold leading-none tracking-tight">
-								Fill the next fields.
-							</FormLabel>
-							<div className="flex flex-col gap-2">
-								<FormField
-									control={form.control}
-									name="name"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Name</FormLabel>
-											<FormControl>
-												<Input placeholder="Name" {...field} />
-											</FormControl>
-
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-
-								{type === "slack" && (
-									<>
-										<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
-															{...field}
-														/>
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="channel"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Channel</FormLabel>
-													<FormControl>
-														<Input placeholder="Channel" {...field} />
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "telegram" && (
-									<>
-										<FormField
-											control={form.control}
-											name="botToken"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Bot Token</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="6660491268:AAFMGmajZOVewpMNZCgJr5H7cpXpoZPgvXw"
-															{...field}
-														/>
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="chatId"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Chat ID</FormLabel>
-													<FormControl>
-														<Input placeholder="431231869" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="messageThreadId"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Message Thread ID</FormLabel>
-													<FormControl>
-														<Input placeholder="11" {...field} />
-													</FormControl>
-
-													<FormMessage />
-													<FormDescription>
-														Optional. Use it when you want to send notifications
-														to a specific topic in a group.
-													</FormDescription>
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "discord" && (
-									<>
-										<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://discord.com/api/webhooks/123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-															{...field}
-														/>
-													</FormControl>
-
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="decoration"
-											defaultValue={true}
-											render={({ field }) => (
-												<FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-xs">
-													<div className="space-y-0.5">
-														<FormLabel>Decoration</FormLabel>
-														<FormDescription>
-															Decorate the notification with emojis.
-														</FormDescription>
-													</div>
-													<FormControl>
-														<Switch
-															checked={field.value}
-															onCheckedChange={field.onChange}
-														/>
-													</FormControl>
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "email" && (
-									<>
-										<div className="flex md:flex-row flex-col gap-2 w-full">
-											<FormField
-												control={form.control}
-												name="smtpServer"
-												render={({ field }) => (
-													<FormItem className="w-full">
-														<FormLabel>SMTP Server</FormLabel>
-														<FormControl>
-															<Input placeholder="smtp.gmail.com" {...field} />
-														</FormControl>
-
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-											<FormField
-												control={form.control}
-												name="smtpPort"
-												render={({ field }) => (
-													<FormItem className="w-full">
-														<FormLabel>SMTP Port</FormLabel>
-														<FormControl>
-															<Input
-																placeholder="587"
-																{...field}
-																onChange={(e) => {
-																	const value = e.target.value;
-																	if (value === "") {
-																		field.onChange(undefined);
-																	} else {
-																		const port = Number.parseInt(value);
-																		if (port > 0 && port < 65536) {
-																			field.onChange(port);
-																		}
-																	}
-																}}
-																value={field.value || ""}
-																type="number"
-															/>
-														</FormControl>
-
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-										</div>
-
-										<div className="flex md:flex-row flex-col gap-2 w-full">
-											<FormField
-												control={form.control}
-												name="username"
-												render={({ field }) => (
-													<FormItem className="w-full">
-														<FormLabel>Username</FormLabel>
-														<FormControl>
-															<Input placeholder="username" {...field} />
-														</FormControl>
-
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-
-											<FormField
-												control={form.control}
-												name="password"
-												render={({ field }) => (
-													<FormItem className="w-full">
-														<FormLabel>Password</FormLabel>
-														<FormControl>
-															<Input
-																type="password"
-																placeholder="******************"
-																{...field}
-															/>
-														</FormControl>
-
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-										</div>
-
-										<FormField
-											control={form.control}
-											name="fromAddress"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>From Address</FormLabel>
-													<FormControl>
-														<Input placeholder="from@example.com" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<div className="flex flex-col gap-2 pt-2">
-											<FormLabel>To Addresses</FormLabel>
-
-											{fields.map((field, index) => (
-												<div
-													key={field.id}
-													className="flex flex-row gap-2 w-full"
-												>
-													<FormField
-														control={form.control}
-														name={`toAddresses.${index}`}
-														render={({ field }) => (
-															<FormItem className="w-full">
-																<FormControl>
-																	<Input
-																		placeholder="email@example.com"
-																		className="w-full"
-																		{...field}
-																	/>
-																</FormControl>
-
-																<FormMessage />
-															</FormItem>
-														)}
-													/>
-													<Button
-														variant="outline"
-														type="button"
-														onClick={() => {
-															remove(index);
-														}}
-													>
-														Remove
-													</Button>
-												</div>
-											))}
-											{type === "email" &&
-												"toAddresses" in form.formState.errors && (
-													<div className="text-sm font-medium text-destructive">
-														{form.formState?.errors?.toAddresses?.root?.message}
-													</div>
-												)}
-										</div>
-
-										<Button
-											variant="outline"
-											type="button"
-											onClick={() => {
-												append("");
-											}}
-										>
-											Add
-										</Button>
-									</>
-								)}
-
-								{type === "resend" && (
-									<>
-										<FormField
-											control={form.control}
-											name="apiKey"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>API Key</FormLabel>
-													<FormControl>
-														<Input
-															type="password"
-															placeholder="re_********"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="fromAddress"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>From Address</FormLabel>
-													<FormControl>
-														<Input placeholder="from@example.com" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<div className="flex flex-col gap-2 pt-2">
-											<FormLabel>To Addresses</FormLabel>
-
-											{fields.map((field, index) => (
-												<div
-													key={field.id}
-													className="flex flex-row gap-2 w-full"
-												>
-													<FormField
-														control={form.control}
-														name={`toAddresses.${index}`}
-														render={({ field }) => (
-															<FormItem className="w-full">
-																<FormControl>
-																	<Input
-																		placeholder="email@example.com"
-																		className="w-full"
-																		{...field}
-																	/>
-																</FormControl>
-
-																<FormMessage />
-															</FormItem>
-														)}
-													/>
-													<Button
-														variant="outline"
-														type="button"
-														onClick={() => {
-															remove(index);
-														}}
-													>
-														Remove
-													</Button>
-												</div>
-											))}
-											{type === "resend" &&
-												"toAddresses" in form.formState.errors && (
-													<div className="text-sm font-medium text-destructive">
-														{form.formState?.errors?.toAddresses?.root?.message}
-													</div>
-												)}
-										</div>
-
-										<Button
-											variant="outline"
-											type="button"
-											onClick={() => {
-												append("");
-											}}
-										>
-											Add
-										</Button>
-									</>
-								)}
-
-								{type === "gotify" && (
-									<>
-										<FormField
-											control={form.control}
-											name="serverUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Server URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://gotify.example.com"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="appToken"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>App Token</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="AzxcvbnmKjhgfdsa..."
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="priority"
-											defaultValue={5}
-											render={({ field }) => (
-												<FormItem className="w-full">
-													<FormLabel>Priority</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="5"
-															{...field}
-															onChange={(e) => {
-																const value = e.target.value;
-																if (value) {
-																	const port = Number.parseInt(value);
-																	if (port > 0 && port < 10) {
-																		field.onChange(port);
-																	}
-																}
-															}}
-															type="number"
-														/>
-													</FormControl>
-													<FormDescription>
-														Message priority (1-10, default: 5)
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="decoration"
-											defaultValue={true}
-											render={({ field }) => (
-												<FormItem className="flex items-center justify-between rounded-lg border p-3 shadow-xs">
-													<div className="space-y-0.5">
-														<FormLabel>Decoration</FormLabel>
-														<FormDescription>
-															Decorate the notification with emojis.
-														</FormDescription>
-													</div>
-													<FormControl>
-														<Switch
-															checked={field.value}
-															onCheckedChange={field.onChange}
-														/>
-													</FormControl>
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "ntfy" && (
-									<>
-										<FormField
-											control={form.control}
-											name="serverUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Server URL</FormLabel>
-													<FormControl>
-														<Input placeholder="https://ntfy.sh" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="topic"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Topic</FormLabel>
-													<FormControl>
-														<Input placeholder="deployments" {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="accessToken"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Access Token</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="AzxcvbnmKjhgfdsa..."
-															{...field}
-															value={field.value ?? ""}
-														/>
-													</FormControl>
-													<FormDescription>
-														Optional. Leave blank for public topics.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="priority"
-											defaultValue={3}
-											render={({ field }) => (
-												<FormItem className="w-full">
-													<FormLabel>Priority</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="3"
-															{...field}
-															onChange={(e) => {
-																const value = e.target.value;
-																if (value) {
-																	const port = Number.parseInt(value);
-																	if (port > 0 && port <= 5) {
-																		field.onChange(port);
-																	}
-																}
-															}}
-															type="number"
-														/>
-													</FormControl>
-													<FormDescription>
-														Message priority (1-5, default: 3)
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "mattermost" && (
-									<>
-										<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://your-mattermost.com/hooks/xxx-generatedkey-xxx"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="channel"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Channel</FormLabel>
-													<FormControl>
-														<Input placeholder="deployments" {...field} />
-													</FormControl>
-													<FormDescription>
-														Optional. Channel to post to (without #).
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<FormField
-											control={form.control}
-											name="username"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Username</FormLabel>
-													<FormControl>
-														<Input placeholder="Dokploy" {...field} />
-													</FormControl>
-													<FormDescription>
-														Optional. Display name for the webhook.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "custom" && (
-									<div className="space-y-4">
-										<FormField
-											control={form.control}
-											name="endpoint"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://api.example.com/webhook"
-															{...field}
-														/>
-													</FormControl>
-													<FormDescription>
-														The URL where POST requests will be sent with
-														notification data.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-
-										<div className="space-y-3">
-											<div>
-												<FormLabel>Headers</FormLabel>
-												<FormDescription>
-													Optional. Custom headers for your POST request (e.g.,
-													Authorization, Content-Type).
-												</FormDescription>
-											</div>
-
-											<div className="space-y-2">
-												{headerFields.map((field, index) => (
-													<div
-														key={field.id}
-														className="flex items-center gap-2 p-2 border rounded-md bg-muted/50"
-													>
-														<FormField
-															control={form.control}
-															name={`headers.${index}.key` as never}
-															render={({ field }) => (
-																<FormItem className="flex-1">
-																	<FormControl>
-																		<Input placeholder="Key" {...field} />
-																	</FormControl>
-																</FormItem>
-															)}
-														/>
-														<FormField
-															control={form.control}
-															name={`headers.${index}.value` as never}
-															render={({ field }) => (
-																<FormItem className="flex-2">
-																	<FormControl>
-																		<Input placeholder="Value" {...field} />
-																	</FormControl>
-																</FormItem>
-															)}
-														/>
-														<Button
-															type="button"
-															variant="ghost"
-															size="sm"
-															onClick={() => removeHeader(index)}
-															className="text-red-500 hover:text-red-700 hover:bg-red-50"
-														>
-															<Trash2 className="h-4 w-4" />
-														</Button>
-													</div>
-												))}
-											</div>
-
-											<Button
-												type="button"
-												variant="outline"
-												size="sm"
-												onClick={() => appendHeader({ key: "", value: "" })}
-												className="w-full"
-											>
-												<PlusIcon className="h-4 w-4 mr-2" />
-												Add header
-											</Button>
-										</div>
-									</div>
-								)}
-
-								{type === "lark" && (
-									<>
-										<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/xxxxxxxxxxxxxxxxxxxxxxxx"
-															{...field}
-														/>
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-
-								{type === "teams" && (
-									<>
-										<FormField
-											control={form.control}
-											name="webhookUrl"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Webhook URL</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="https://xxx.webhook.office.com/webhookb2/..."
-															{...field}
-														/>
-													</FormControl>
-													<FormDescription>
-														Incoming Webhook URL from a Teams channel. Add an
-														Incoming Webhook in your channel settings to get the
-														URL.
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-								{type === "pushover" && (
-									<>
-										<FormField
-											control={form.control}
-											name="userKey"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>User Key</FormLabel>
-													<FormControl>
-														<Input placeholder="ub3de9kl2q..." {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="apiToken"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>API Token</FormLabel>
-													<FormControl>
-														<Input placeholder="a3d9k2q7m4..." {...field} />
-													</FormControl>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										<FormField
-											control={form.control}
-											name="priority"
-											defaultValue={0}
-											render={({ field }) => (
-												<FormItem className="w-full">
-													<FormLabel>Priority</FormLabel>
-													<FormControl>
-														<Input
-															placeholder="0"
-															value={field.value ?? 0}
-															onChange={(e) => {
-																const value = e.target.value;
-																if (value === "" || value === "-") {
-																	field.onChange(0);
-																} else {
-																	const priority = Number.parseInt(value);
-																	if (
-																		!Number.isNaN(priority) &&
-																		priority >= -2 &&
-																		priority <= 2
-																	) {
-																		field.onChange(priority);
-																	}
-																}
-															}}
-															type="number"
-															min={-2}
-															max={2}
-														/>
-													</FormControl>
-													<FormDescription>
-														Message priority (-2 to 2, default: 0, emergency: 2)
-													</FormDescription>
-													<FormMessage />
-												</FormItem>
-											)}
-										/>
-										{form.watch("priority") === 2 && (
-											<>
-												<FormField
-													control={form.control}
-													name="retry"
-													render={({ field }) => (
-														<FormItem className="w-full">
-															<FormLabel>Retry (seconds)</FormLabel>
-															<FormControl>
-																<Input
-																	placeholder="30"
-																	{...field}
-																	value={field.value ?? ""}
-																	onChange={(e) => {
-																		const value = e.target.value;
-																		if (value === "") {
-																			field.onChange(undefined);
-																		} else {
-																			const retry = Number.parseInt(value);
-																			if (!Number.isNaN(retry)) {
-																				field.onChange(retry);
-																			}
-																		}
-																	}}
-																	type="number"
-																	min={30}
-																/>
-															</FormControl>
-															<FormDescription>
-																How often (in seconds) to retry. Minimum 30
-																seconds.
-															</FormDescription>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-												<FormField
-													control={form.control}
-													name="expire"
-													render={({ field }) => (
-														<FormItem className="w-full">
-															<FormLabel>Expire (seconds)</FormLabel>
-															<FormControl>
-																<Input
-																	placeholder="3600"
-																	{...field}
-																	value={field.value ?? ""}
-																	onChange={(e) => {
-																		const value = e.target.value;
-																		if (value === "") {
-																			field.onChange(undefined);
-																		} else {
-																			const expire = Number.parseInt(value);
-																			if (!Number.isNaN(expire)) {
-																				field.onChange(expire);
-																			}
-																		}
-																	}}
-																	type="number"
-																	min={1}
-																	max={10800}
-																/>
-															</FormControl>
-															<FormDescription>
-																How long to keep retrying (max 10800 seconds / 3
-																hours).
-															</FormDescription>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-											</>
-										)}
-									</>
-								)}
-							</div>
-						</div>
-						<div className="flex flex-col gap-4">
-							<FormLabel className="text-lg font-semibold leading-none tracking-tight">
-								Select the actions.
-							</FormLabel>
-
-							<div className="grid md:grid-cols-2 gap-4">
-								<FormField
-									control={form.control}
-									name="appDeploy"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="">
-												<FormLabel>App Deploy</FormLabel>
-												<FormDescription>
-													Trigger the action when an app is deployed.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="appBuildError"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="space-y-0.5">
-												<FormLabel>App Build Error</FormLabel>
-												<FormDescription>
-													Trigger the action when the build fails.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="databaseBackup"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="space-y-0.5">
-												<FormLabel>Database Backup</FormLabel>
-												<FormDescription>
-													Trigger the action when a database backup is created.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="dokployBackup"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="space-y-0.5">
-												<FormLabel>Dokploy Backup</FormLabel>
-												<FormDescription>
-													Trigger the action when a Dokploy backup is created.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="volumeBackup"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="space-y-0.5">
-												<FormLabel>Volume Backup</FormLabel>
-												<FormDescription>
-													Trigger the action when a volume backup is created.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								<FormField
-									control={form.control}
-									name="dockerCleanup"
-									render={({ field }) => (
-										<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-											<div className="space-y-0.5">
-												<FormLabel>Docker Cleanup</FormLabel>
-												<FormDescription>
-													Trigger the action when Docker cleanup is performed.
-												</FormDescription>
-											</div>
-											<FormControl>
-												<Switch
-													checked={field.value}
-													onCheckedChange={field.onChange}
-												/>
-											</FormControl>
-										</FormItem>
-									)}
-								/>
-
-								{!isCloud && (
-									<FormField
-										control={form.control}
-										name="dokployRestart"
-										render={({ field }) => (
-											<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-												<div className="space-y-0.5">
-													<FormLabel>Dokploy Restart</FormLabel>
-													<FormDescription>
-														Trigger the action when Dokploy is restarted.
-													</FormDescription>
-												</div>
-												<FormControl>
-													<Switch
-														checked={field.value}
-														onCheckedChange={field.onChange}
-													/>
-												</FormControl>
-											</FormItem>
-										)}
-									/>
-								)}
-
-								{isCloud && (
-									<FormField
-										control={form.control}
-										name="serverThreshold"
-										render={({ field }) => (
-											<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-xs gap-2">
-												<div className="space-y-0.5">
-													<FormLabel>Server Threshold</FormLabel>
-													<FormDescription>
-														Trigger the action when the server threshold is
-														reached.
-													</FormDescription>
-												</div>
-												<FormControl>
-													<Switch
-														checked={field.value}
-														onCheckedChange={field.onChange}
-													/>
-												</FormControl>
-											</FormItem>
-										)}
-									/>
-								)}
-							</div>
-						</div>
 					</form>
 
-					<DialogFooter className="flex flex-row gap-2 justify-between! w-full">
+					{mutation?.isError && (
+						<p className="app-error">{mutation.error?.message}</p>
+					)}
+
+					<DialogFooter className="gap-2">
 						<Button
-							isLoading={
-								isLoadingSlack ||
-								isLoadingTelegram ||
-								isLoadingDiscord ||
-								isLoadingEmail ||
-								isLoadingResend ||
-								isLoadingGotify ||
-								isLoadingNtfy ||
-								isLoadingMattermost ||
-								isLoadingLark ||
-								isLoadingTeams ||
-								isLoadingCustom ||
-								isLoadingPushover
-							}
+							variant="ghost"
+							type="button"
+							className="sm:mr-auto"
+							isLoading={isTesting}
+							onClick={onTest}
+						>
+							<Send />
+							Send test
+						</Button>
+						<Button
 							variant="secondary"
 							type="button"
-							onClick={async () => {
-								const isValid = await form.trigger();
-								if (!isValid) return;
-
-								const data = form.getValues();
-
-								try {
-									if (data.type === "slack") {
-										await testSlackConnection({
-											webhookUrl: data.webhookUrl,
-											channel: data.channel,
-										});
-									} else if (data.type === "telegram") {
-										await testTelegramConnection({
-											botToken: data.botToken,
-											chatId: data.chatId,
-											messageThreadId: data.messageThreadId || "",
-										});
-									} else if (data.type === "discord") {
-										await testDiscordConnection({
-											webhookUrl: data.webhookUrl,
-											decoration: data.decoration,
-										});
-									} else if (data.type === "email") {
-										await testEmailConnection({
-											smtpServer: data.smtpServer,
-											smtpPort: data.smtpPort,
-											username: data.username,
-											password: data.password,
-											fromAddress: data.fromAddress,
-											toAddresses: data.toAddresses,
-										});
-									} else if (data.type === "resend") {
-										await testResendConnection({
-											apiKey: data.apiKey,
-											fromAddress: data.fromAddress,
-											toAddresses: data.toAddresses,
-										});
-									} else if (data.type === "gotify") {
-										await testGotifyConnection({
-											serverUrl: data.serverUrl,
-											appToken: data.appToken,
-											priority: data.priority ?? 0,
-											decoration: data.decoration,
-										});
-									} else if (data.type === "ntfy") {
-										await testNtfyConnection({
-											serverUrl: data.serverUrl,
-											topic: data.topic,
-											accessToken: data.accessToken || "",
-											priority: data.priority ?? 0,
-										});
-									} else if (data.type === "mattermost") {
-										await testMattermostConnection({
-											webhookUrl: data.webhookUrl,
-											channel: data.channel || undefined,
-											username: data.username || undefined,
-										});
-									} else if (data.type === "lark") {
-										await testLarkConnection({
-											webhookUrl: data.webhookUrl,
-										});
-									} else if (data.type === "teams") {
-										await testTeamsConnection({
-											webhookUrl: data.webhookUrl,
-										});
-									} else if (data.type === "custom") {
-										const headersRecord =
-											data.headers && data.headers.length > 0
-												? data.headers.reduce(
-														(acc, { key, value }) => {
-															if (key.trim()) acc[key] = value;
-															return acc;
-														},
-														{} as Record<string, string>,
-													)
-												: undefined;
-										await testCustomConnection({
-											endpoint: data.endpoint,
-											headers: headersRecord,
-										});
-									} else if (data.type === "pushover") {
-										if (
-											data.priority === 2 &&
-											(data.retry == null || data.expire == null)
-										) {
-											throw new Error(
-												"Retry and expire are required for emergency priority (2)",
-											);
-										}
-										await testPushoverConnection({
-											userKey: data.userKey,
-											apiToken: data.apiToken,
-											priority: data.priority ?? 0,
-											retry: data.priority === 2 ? data.retry : undefined,
-											expire: data.priority === 2 ? data.expire : undefined,
-										});
-									}
-									toast.success("Connection Success");
-								} catch (error) {
-									toast.error(
-										`Error testing the provider: ${error instanceof Error ? error.message : "Unknown error"}`,
-									);
-								}
-							}}
+							onClick={() => setVisible(false)}
 						>
-							Test Notification
+							Cancel
 						</Button>
 						<Button
 							isLoading={form.formState.isSubmitting}
-							form="hook-form"
+							form="hook-form-notification"
 							type="submit"
 						>
-							{notificationId ? "Update" : "Create"}
+							{!notificationId && <Plus />}
+							{notificationId ? "Save" : "Add notification"}
 						</Button>
 					</DialogFooter>
 				</Form>

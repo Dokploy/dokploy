@@ -1,6 +1,6 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, HelpCircle, X } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, HelpCircle, Plus, X } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -275,8 +275,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
 													</span>
-												) : null}
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												) : (
+													<CommandEmpty>No repositories found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
 														{repositories?.map((repo) => (
@@ -357,19 +358,19 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 													placeholder="Search branch..."
 													className="h-9"
 												/>
-												{status === "pending" && fetchStatus === "fetching" && (
-													<span className="py-6 text-center text-sm text-muted-foreground">
-														Loading Branches....
-													</span>
-												)}
-												{!repository?.owner && (
+												{!repository?.owner ? (
 													<span className="py-6 text-center text-sm text-muted-foreground">
 														Select a repository
 													</span>
+												) : status === "pending" &&
+													fetchStatus === "fetching" ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Loading Branches....
+													</span>
+												) : (
+													<CommandEmpty>No branch found.</CommandEmpty>
 												)}
 												<CommandList className="max-h-96">
-													<CommandEmpty>No branch found.</CommandEmpty>
-
 													<CommandGroup>
 														{branches?.map((branch) => (
 															<CommandItem
@@ -537,6 +538,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 														}
 													}}
 												>
+													<Plus />
 													Add
 												</Button>
 											</div>

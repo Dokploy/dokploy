@@ -1,27 +1,37 @@
 # syntax=docker/dockerfile:1
-FROM node:24.22.1-bookworm-slim AS base
+FROM node:26.15.1-bookworm-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+RUN npm install -g pnpm@10.34.9
 
-FROM base AS build
+FROM base AS deps
 WORKDIR /usr/src/app
 RUN apt-get update && apt-get install -y python3 make g++ git pkg-config libsecret-1-dev && rm -rf /var/lib/apt/lists/*
 
-COPY . .
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs ./
+COPY patches ./patches
+COPY apps/api/package.json ./apps/api/
+COPY apps/dokploy/package.json ./apps/dokploy/
+COPY apps/schedules/package.json ./apps/schedules/
+COPY packages/server/package.json ./packages/server/
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
-ENV NODE_ENV=production
-RUN pnpm --filter=./apps/dokploy run build
-
+FROM deps AS prod-deps
 # Only the API server's externals are runtime dependencies; the UI and the SSR bundle are self-contained.
+# Runs before the source is copied so that code changes don't invalidate it.
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm --filter=./apps/dokploy --prod deploy --legacy /prod/app
 
-# Optional peers pnpm auto-installs for better-auth/drizzle adapters Dokploy never loads (Next, Prisma, SQLite, PGlite...).
-RUN cd /prod/app/node_modules/.pnpm && rm -rf \
-    next@* @next+* prisma@* @prisma+* effect@* typescript@* @typescript+* \
-    @electric-sql+pglite@* better-sqlite3@* sharp@* @img+* rolldown@* @rolldown+* drizzle-kit@*
+# Drops node-pty's Windows/macOS binaries (it is compiled for Linux above), type declarations, docs and sourcemaps.
+RUN rm -rf /prod/app/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds \
+    && find /prod/app/node_modules/.pnpm -type f \( -name "*.d.ts" -o -name "*.d.mts" -o -name "*.d.cts" -o -name "*.map" -o -name "*.md" \) -delete
+
+FROM deps AS build
+COPY . .
+
+ENV NODE_ENV=production
+RUN pnpm --filter=./apps/dokploy run build
+RUN find apps/dokploy/dist-server -name "*.map" -delete
 
 FROM base AS dokploy
 WORKDIR /app
@@ -42,16 +52,15 @@ ARG NIXPACKS_VERSION=1.41.0
 RUN curl -sSL https://nixpacks.com/install.sh -o install.sh \
     && chmod +x install.sh \
     && ./install.sh \
-    && rm install.sh \
-    && pnpm install -g tsx
+    && rm install.sh
 
 ARG RAILPACK_VERSION=0.15.4
 RUN curl -sSL https://railpack.com/install.sh | bash
 
 COPY --from=buildpacksio/pack:0.40.11 /usr/local/bin/pack /usr/local/bin/pack
 
-COPY --from=build /prod/app/node_modules ./node_modules
-COPY --from=build /prod/app/package.json ./package.json
+COPY --from=prod-deps /prod/app/node_modules ./node_modules
+COPY --from=prod-deps /prod/app/package.json ./package.json
 COPY --from=build /usr/src/app/apps/dokploy/dist ./dist
 COPY --from=build /usr/src/app/apps/dokploy/dist-server ./dist-server
 COPY --from=build /usr/src/app/apps/dokploy/drizzle ./drizzle

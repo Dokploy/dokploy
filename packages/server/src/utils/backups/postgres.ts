@@ -11,8 +11,8 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getBackupFileName,
 	getBackupFolder,
+	getDatabaseBackupFileName,
 	getRcloneFlags,
 	getS3CredentialsOptions,
 	getUploadRemote,
@@ -32,14 +32,10 @@ export const runPostgresBackup = async (
 
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
-		title: "Initializing Backup",
-		description: "Initializing Backup",
+		title: "PostgreSQL Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
-	const backupFileName = getBackupFileName(
-		backup.customName,
-		"sql.gz",
-		backup.appName,
-	);
+	const backupFileName = getDatabaseBackupFileName(backup, "sql.gz");
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
@@ -68,6 +64,7 @@ export const runPostgresBackup = async (
 			databaseType: "postgres",
 			type: "success",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 
@@ -78,9 +75,10 @@ export const runPostgresBackup = async (
 			projectName: project.name,
 			databaseType: "postgres",
 			type: "error",
-			// @ts-ignore
+			// @ts-expect-error
 			errorMessage: error?.message || "Error message not provided",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 

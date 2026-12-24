@@ -5,13 +5,7 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -92,15 +86,9 @@ export const AddCommand = ({ applicationId }: Props) => {
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
-					<CardTitle className="text-xl">Run Command</CardTitle>
-					<CardDescription>
-						Run a custom command in the container after the application
-						initialized
-					</CardDescription>
-				</div>
+		<Card>
+			<CardHeader>
+				<CardTitle>Start command</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
@@ -126,23 +114,18 @@ export const AddCommand = ({ applicationId }: Props) => {
 
 							<div className="space-y-2">
 								<div className="flex items-center justify-between">
-									<FormLabel>Arguments (Args)</FormLabel>
+									<FormLabel>Arguments</FormLabel>
 									<Button
 										type="button"
-										variant="outline"
-										size="sm"
+										variant="ghost"
+										size="xs"
+										className="text-muted-foreground"
 										onClick={() => append({ value: "" })}
 									>
-										<Plus className="h-4 w-4 mr-1" />
-										Add Argument
+										<Plus className="size-3.5" />
+										Add
 									</Button>
 								</div>
-
-								{fields.length === 0 && (
-									<p className="text-sm text-muted-foreground">
-										No arguments added yet. Click "Add Argument" to add one.
-									</p>
-								)}
 
 								{fields.map((field, index) => (
 									<FormField
@@ -162,11 +145,13 @@ export const AddCommand = ({ applicationId }: Props) => {
 													</FormControl>
 													<Button
 														type="button"
-														variant="destructive"
-														size="icon"
+														variant="ghost"
+														size="icon-sm"
+														className="shrink-0 text-muted-foreground hover:text-destructive"
+														aria-label="Remove argument"
 														onClick={() => remove(index)}
 													>
-														<Trash2 className="h-4 w-4" />
+														<Trash2 className="size-3.5" />
 													</Button>
 												</div>
 												<FormMessage />
@@ -177,7 +162,7 @@ export const AddCommand = ({ applicationId }: Props) => {
 							</div>
 						</div>
 						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" className="w-fit">
+							<Button isLoading={isPending} type="submit" size="sm">
 								Save
 							</Button>
 						</div>

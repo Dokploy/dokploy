@@ -1,5 +1,6 @@
 import { normalizeSwarmHealthCheck } from "@dokploy/server/utils/docker/health-check";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,13 +9,13 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { api } from "~/utils/api";
 
 const optionalNumber = z
@@ -29,6 +30,12 @@ export const healthCheckFormSchema = z.object({
 	StartPeriod: optionalNumber,
 	Retries: optionalNumber,
 });
+
+const durationFields = [
+	{ name: "Interval", label: "Interval", placeholder: "30" },
+	{ name: "Timeout", label: "Timeout", placeholder: "10" },
+	{ name: "StartPeriod", label: "Start period", placeholder: "15" },
+] as const;
 
 interface HealthCheckFormProps {
 	id: string;
@@ -93,9 +100,10 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 			const hc = data.healthCheckSwarm;
 			form.reset({
 				Test: hc.Test || [],
-				Interval: hc.Interval,
-				Timeout: hc.Timeout,
-				StartPeriod: hc.StartPeriod,
+				Interval: typeof hc.Interval === "number" ? hc.Interval / 1e9 : "",
+				Timeout: typeof hc.Timeout === "number" ? hc.Timeout / 1e9 : "",
+				StartPeriod:
+					typeof hc.StartPeriod === "number" ? hc.StartPeriod / 1e9 : "",
 				Retries: hc.Retries,
 			});
 		}
@@ -104,7 +112,21 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 	const onSubmit = async (formData: z.infer<typeof healthCheckFormSchema>) => {
 		setIsLoading(true);
 		try {
-			const normalizedHealthCheck = normalizeSwarmHealthCheck(formData);
+			const normalizedHealthCheck = normalizeSwarmHealthCheck({
+				...formData,
+				Interval:
+					formData.Interval === undefined
+						? undefined
+						: Math.round(formData.Interval * 1e9),
+				Timeout:
+					formData.Timeout === undefined
+						? undefined
+						: Math.round(formData.Timeout * 1e9),
+				StartPeriod:
+					formData.StartPeriod === undefined
+						? undefined
+						: Math.round(formData.StartPeriod * 1e9),
+			});
 
 			await mutateAsync({
 				applicationId: id || "",
@@ -117,19 +139,15 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 				healthCheckSwarm: normalizedHealthCheck ?? null,
 			});
 
-			toast.success("Health check updated successfully");
+			toast.success("Health check updated");
 			refetch();
 		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Error updating health check",
-			);
+			toast.error("Couldn't update health check", {
+				description: error instanceof Error ? error.message : undefined,
+			});
 		} finally {
 			setIsLoading(false);
 		}
-	};
-
-	const addTestCommand = () => {
-		form.setValue("Test", [...testCommands, ""]);
 	};
 
 	const updateTestCommand = (index: number, value: string) => {
@@ -147,140 +165,105 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<div>
-					<FormLabel>Test Commands</FormLabel>
-					<FormDescription>
-						Add one array item per field, paste a JSON array into one field, or
-						enter a single shell command. Example: ["CMD-SHELL", "curl -f
-						http://localhost:3000/health"]
-					</FormDescription>
-					<div className="space-y-2 mt-2">
-						{testCommands.map((cmd: string, index: number) => (
-							<div key={index} className="flex gap-2">
-								<Input
-									value={cmd}
-									onChange={(e) => updateTestCommand(index, e.target.value)}
-									placeholder={
-										index === 0
-											? "CMD-SHELL"
-											: "curl -f http://localhost:3000/health"
-									}
-								/>
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={() => removeTestCommand(index)}
-								>
-									Remove
-								</Button>
-							</div>
-						))}
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<div className="space-y-0.5">
+							<Label>Test</Label>
+							<p className="text-xs text-muted-foreground">
+								One argument per row, a JSON array or a shell command.
+							</p>
+						</div>
 						<Button
 							type="button"
-							variant="outline"
-							size="sm"
-							onClick={addTestCommand}
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
+							onClick={() => form.setValue("Test", [...testCommands, ""])}
 						>
-							Add Command
+							<Plus />
+							Add argument
 						</Button>
 					</div>
+					{testCommands.map((cmd: string, index: number) => (
+						<div key={index} className="flex items-center gap-2">
+							<Input
+								value={cmd}
+								onChange={(e) => updateTestCommand(index, e.target.value)}
+								placeholder={
+									index === 0
+										? "CMD-SHELL"
+										: "curl -f http://localhost:3000/health"
+								}
+							/>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Remove argument"
+								onClick={() => removeTestCommand(index)}
+							>
+								<Trash2 className="size-4" />
+							</Button>
+						</div>
+					))}
 				</div>
 
-				<FormField
-					control={form.control}
-					name="Interval"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Interval (nanoseconds)</FormLabel>
-							<FormDescription>
-								Time between health checks (e.g., 10000000000 for 10 seconds)
-							</FormDescription>
-							<FormControl>
-								<Input
-									type="number"
-									placeholder="10000000000"
-									{...field}
-									value={field.value ?? ""}
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+				<div className="grid gap-4 sm:grid-cols-2">
+					{durationFields.map((duration) => (
+						<FormField
+							key={duration.name}
+							control={form.control}
+							name={duration.name}
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>{duration.label}</FormLabel>
+									<div className="relative">
+										<FormControl>
+											<Input
+												type="number"
+												step="any"
+												placeholder={duration.placeholder}
+												className="pr-8"
+												{...field}
+												value={field.value ?? ""}
+											/>
+										</FormControl>
+										<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+											s
+										</span>
+									</div>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					))}
 
-				<FormField
-					control={form.control}
-					name="Timeout"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Timeout (nanoseconds)</FormLabel>
-							<FormDescription>
-								Maximum time to wait for health check response
-							</FormDescription>
-							<FormControl>
-								<Input
-									type="number"
-									placeholder="10000000000"
-									{...field}
-									value={field.value ?? ""}
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="StartPeriod"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Start Period (nanoseconds)</FormLabel>
-							<FormDescription>
-								Initial grace period before health checks begin
-							</FormDescription>
-							<FormControl>
-								<Input
-									type="number"
-									placeholder="10000000000"
-									{...field}
-									value={field.value ?? ""}
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="Retries"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Retries</FormLabel>
-							<FormDescription>
-								Number of consecutive failures needed to consider container
-								unhealthy
-							</FormDescription>
-							<FormControl>
-								<Input
-									type="number"
-									placeholder="3"
-									{...field}
-									value={field.value ?? ""}
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+					<FormField
+						control={form.control}
+						name="Retries"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Retries</FormLabel>
+								<FormControl>
+									<Input
+										type="number"
+										placeholder="3"
+										{...field}
+										value={field.value ?? ""}
+									/>
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({
 								Test: [],
@@ -294,7 +277,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Health Check
+						Save
 					</Button>
 				</div>
 			</form>

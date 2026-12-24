@@ -1,0 +1,30 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { SettingsView } from "~/components/dashboard/settings/settings-view";
+
+export const Route = createFileRoute("/_app/settings/$section")({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): {
+		checkout?: string;
+		connected?: string;
+		error?: string;
+		deployment?: string;
+		backup?: string;
+		event?: string;
+	} => ({
+		checkout: typeof search.checkout === "string" ? search.checkout : undefined,
+		connected:
+			search.connected === undefined ? undefined : String(search.connected),
+		error: typeof search.error === "string" ? search.error : undefined,
+		deployment:
+			typeof search.deployment === "string" ? search.deployment : undefined,
+		backup: typeof search.backup === "string" ? search.backup : undefined,
+		event: typeof search.event === "string" ? search.event : undefined,
+	}),
+	component: Page,
+});
+
+function Page() {
+	const { section } = Route.useParams();
+	return <SettingsView section={section} />;
+}

@@ -12,7 +12,6 @@ import {
 	Fingerprint,
 	Key,
 	Server,
-	Settings2,
 	Shield,
 	UserIcon,
 	XIcon,
@@ -21,7 +20,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Logo } from "~/components/shared/logo";
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -36,65 +34,38 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 } from "~/components/ui/popover";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { authClient } from "~/lib/auth-client";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 import { DeleteAccountByEmail } from "./delete-account-by-email";
 
-type User = typeof authClient.$Infer.Session.user;
+type User = RouterOutputs["user"]["listImpersonatableUsers"][number];
 
 export const ImpersonationBar = () => {
 	const { config: whitelabeling } = useWhitelabeling();
-	const [users, setUsers] = useState<User[]>([]);
 	const [selectedUser, setSelectedUser] = useState<User | null>(null);
 	const [isImpersonating, setIsImpersonating] = useState(false);
 	const [open, setOpen] = useState(false);
-	const [isLoading, setIsLoading] = useState(false);
+	const [search, setSearch] = useState("");
+	const [debouncedSearch, setDebouncedSearch] = useState("");
 	const [showBar, setShowBar] = useState(false);
 	const { data } = api.user.get.useQuery();
 
-	const fetchUsers = async (search?: string) => {
-		try {
-			const session = await authClient.getSession();
-			if (session?.data?.session?.impersonatedBy) {
-				return;
-			}
-			setIsLoading(true);
-			const response = await authClient.admin.listUsers({
-				query: {
-					limit: 30,
-					...(search && {
-						searchField: "email",
-						searchOperator: "contains",
-						searchValue: search,
-					}),
-				},
-			});
+	const {
+		data: users = [],
+		isLoading,
+		error,
+	} = api.user.listImpersonatableUsers.useQuery(
+		{ search: debouncedSearch },
+		{ enabled: open && !isImpersonating },
+	);
 
-			const filteredUsers = response.data?.users.filter(
-				// @ts-expect-error
-				(user) => user.allowImpersonation && data?.user?.email !== user.email,
-			);
-
-			if (!response.error) {
-				// @ts-expect-error
-				setUsers(filteredUsers || []);
-			}
-		} catch (error) {
-			console.error("Error fetching users:", error);
-			toast.error("Error loading users");
-		} finally {
-			setIsLoading(false);
-		}
-	};
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedSearch(search), 250);
+		return () => clearTimeout(timer);
+	}, [search]);
 
 	const handleImpersonate = async () => {
 		if (!selectedUser) return;
@@ -111,9 +82,9 @@ export const ImpersonationBar = () => {
 			setOpen(false);
 
 			toast.success("Successfully impersonating user", {
-				description: `You are now viewing as ${`${selectedUser.name} ${selectedUser.lastName}`.trim() || selectedUser.email}`,
+				description: `You are now viewing as ${`${selectedUser.firstName} ${selectedUser.lastName}`.trim() || selectedUser.email}`,
 			});
-			window.location.reload();
+			window.location.assign("/projects");
 		} catch (error) {
 			console.error("Error impersonating user:", error);
 			toast.error("Error impersonating user");
@@ -127,7 +98,7 @@ export const ImpersonationBar = () => {
 			setSelectedUser(null);
 			setShowBar(false);
 			toast.success("Stopped impersonating user");
-			window.location.reload();
+			window.location.assign("/projects");
 		} catch (error) {
 			console.error("Error stopping impersonation:", error);
 			toast.error("Error stopping impersonation");
@@ -149,327 +120,320 @@ export const ImpersonationBar = () => {
 		};
 
 		checkImpersonation();
-		fetchUsers();
 	}, []);
 
-	return (
-		<TooltipProvider>
-			<>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							variant="outline"
-							size="icon"
-							className={cn(
-								"fixed bottom-4 right-4 z-50 rounded-full shadow-lg",
-								isImpersonating &&
-									!showBar &&
-									"bg-red-100 hover:bg-red-200 border-red-200",
-							)}
-							onClick={() => setShowBar(!showBar)}
-						>
-							<Settings2
-								className={cn(
-									"h-4 w-4",
-									isImpersonating && !showBar && "text-red-500",
-								)}
-							/>
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>
-						{isImpersonating ? "Impersonation Controls" : "User Impersonation"}
-					</TooltipContent>
-				</Tooltip>
+	const fullName = (first?: string | null, last?: string | null) =>
+		`${first ?? ""} ${last ?? ""}`.trim();
+	const currentName =
+		fullName(data?.user?.firstName, data?.user?.lastName) || data?.user?.email;
 
-				<div
-					className={cn(
-						"fixed bottom-0 left-0 right-0 bg-background border-t border-border p-4 flex items-center justify-center gap-4 z-40 transition-all duration-200 ease-in-out",
-						showBar ? "translate-y-0" : "translate-y-full",
-					)}
-				>
-					<div className="flex items-center gap-4 px-4 md:px-20 w-full">
+	return (
+		<div className="fixed bottom-4 left-4 z-50 flex flex-col items-start gap-2">
+			{showBar && (
+				<div className="w-[400px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-[0_24px_60px_-20px_rgba(0,0,0,0.5)]">
+					<div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
 						<Logo
-							className="w-10 h-10"
+							className="size-5"
 							logoUrl={whitelabeling?.logoUrl || undefined}
 							logoLightUrl={whitelabeling?.logoLightUrl || undefined}
 						/>
-						{!isImpersonating ? (
-							<div className="flex items-center gap-2 w-full">
-								<Popover open={open} onOpenChange={setOpen}>
-									<PopoverTrigger asChild>
-										<Button
-											variant="outline"
-											aria-expanded={open}
-											className="w-[300px] justify-between"
-										>
-											{selectedUser ? (
-												<div className="flex items-center gap-2">
-													<UserIcon className="mr-2 h-4 w-4 shrink-0" />
-													<span className="truncate flex flex-col items-start">
-														<span className="text-sm font-medium">
-															{`${selectedUser.name} ${selectedUser.lastName}`.trim() ||
-																""}
-														</span>
-														<span className="text-xs text-muted-foreground">
-															{selectedUser.email}
-														</span>
+						<span className="text-sm font-semibold">
+							{isImpersonating ? "Impersonating" : "Support access"}
+						</span>
+						{isImpersonating && (
+							<span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+						)}
+						<span className="flex-1" />
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							aria-label="Close"
+							onClick={() => setShowBar(false)}
+						>
+							<XIcon />
+						</Button>
+					</div>
+
+					{!isImpersonating ? (
+						<div className="flex flex-col gap-3 p-4">
+							<Popover open={open} onOpenChange={setOpen}>
+								<PopoverTrigger asChild>
+									<Button
+										variant="outline"
+										aria-expanded={open}
+										className="h-auto min-h-11 w-full justify-start gap-2.5 px-3 py-2"
+									>
+										{selectedUser ? (
+											<>
+												<Initials
+													name={
+														fullName(
+															selectedUser.firstName,
+															selectedUser.lastName,
+														) || selectedUser.email
+													}
+												/>
+												<span className="flex min-w-0 flex-1 flex-col items-start">
+													<span className="truncate text-sm font-medium">
+														{fullName(
+															selectedUser.firstName,
+															selectedUser.lastName,
+														) || selectedUser.email}
 													</span>
-												</div>
-											) : (
-												<>
-													<UserIcon className="mr-2 h-4 w-4" />
-													<span>Select user to impersonate</span>
-												</>
-											)}
-											<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-										</Button>
-									</PopoverTrigger>
-									<PopoverContent className="w-[300px] p-0" align="start">
-										<Command>
-											<CommandInput
-												placeholder="Search users by email or name..."
-												onValueChange={(search) => {
-													fetchUsers(search);
-												}}
-												className="h-9"
-											/>
+													<span className="truncate text-xs font-normal text-muted-foreground">
+														{selectedUser.email}
+													</span>
+												</span>
+											</>
+										) : (
+											<>
+												<UserIcon className="size-4 text-muted-foreground" />
+												<span className="flex-1 text-left font-normal text-muted-foreground">
+													Select a user…
+												</span>
+											</>
+										)}
+										<ChevronsUpDown className="size-3.5 flex-none text-muted-foreground" />
+									</Button>
+								</PopoverTrigger>
+								<PopoverContent
+									className="w-[var(--radix-popover-trigger-width)] p-0"
+									align="start"
+								>
+									{/* Users are searched on the server, so cmdk must not filter them again. */}
+									<Command shouldFilter={false}>
+										<CommandInput
+											placeholder="Search by email…"
+											value={search}
+											onValueChange={setSearch}
+										/>
+										<CommandList>
 											{isLoading ? (
-												<div className="py-6 text-center text-sm">
-													Loading users...
+												<div className="py-6 text-center text-sm text-muted-foreground">
+													Loading users…
 												</div>
 											) : (
 												<>
-													<CommandEmpty>No users found.</CommandEmpty>
-													<CommandList>
-														<CommandGroup heading="All Users">
-															{users.map((user) => (
-																<CommandItem
-																	key={user.id}
-																	value={user.email}
-																	onSelect={() => {
-																		setSelectedUser(user);
-																		setOpen(false);
-																	}}
-																>
-																	<span className="flex items-center gap-2 flex-1">
-																		<UserIcon className="h-4 w-4 shrink-0" />
-																		<span className="flex flex-col items-start">
-																			<span className="text-sm font-medium">
-																				{`${user.name} ${user.lastName}`.trim() ||
-																					""}
+													<CommandEmpty>
+														{error ? error.message : "No users found."}
+													</CommandEmpty>
+													{users.length > 0 && (
+														<CommandGroup heading="Users">
+															{users.map((user) => {
+																const name =
+																	fullName(user.firstName, user.lastName) ||
+																	user.email;
+																return (
+																	<CommandItem
+																		key={user.id}
+																		value={user.id}
+																		onSelect={() => {
+																			setSelectedUser(user);
+																			setOpen(false);
+																		}}
+																		className="gap-2.5"
+																	>
+																		<Initials name={name} />
+																		<span className="flex min-w-0 flex-1 flex-col">
+																			<span className="truncate text-sm font-medium">
+																				{name}
 																			</span>
-																			<span className="text-xs text-muted-foreground">
-																				{user.email} • {user.role}
+																			<span className="truncate text-xs text-muted-foreground">
+																				{user.email}
 																			</span>
 																		</span>
-																	</span>
-																	<CheckIcon
-																		className={cn(
-																			"ml-auto h-4 w-4",
-																			selectedUser?.id === user.id
-																				? "opacity-100"
-																				: "opacity-0",
+																		{selectedUser?.id === user.id && (
+																			<CheckIcon className="size-3.5" />
 																		)}
-																	/>
-																</CommandItem>
-															))}
+																	</CommandItem>
+																);
+															})}
 														</CommandGroup>
-													</CommandList>
+													)}
 												</>
 											)}
-										</Command>
-									</PopoverContent>
-								</Popover>
+										</CommandList>
+									</Command>
+								</PopoverContent>
+							</Popover>
+							<p className="text-xs text-muted-foreground">
+								Only users who turned on “Allow impersonation” are listed.
+							</p>
+							<div className="flex items-center gap-2">
 								<Button
 									onClick={handleImpersonate}
 									disabled={!selectedUser}
-									variant="default"
-									className="gap-2"
+									className="flex-1"
 								>
-									<Shield className="h-4 w-4" />
+									<Shield className="size-4" />
 									Impersonate
 								</Button>
 								<DeleteAccountByEmail />
 							</div>
-						) : (
-							<div className="flex items-center gap-4 w-full flex-wrap">
-								<div className="flex items-center gap-4 flex-1 flex-wrap">
-									<Avatar className="h-10 w-10">
-										<AvatarImage
-											className="object-cover"
-											src={data?.user?.image || ""}
-											alt={
-												`${data?.user?.firstName} ${data?.user?.lastName}`.trim() ||
-												""
-											}
-										/>
-										<AvatarFallback>
-											{`${data?.user?.firstName?.[0] || ""}${data?.user?.lastName?.[0] || ""}`.toUpperCase() ||
-												"U"}
-										</AvatarFallback>
-									</Avatar>
-									<div className="flex flex-col gap-1">
-										<div className="flex items-center gap-2">
-											<Badge
-												variant="outline"
-												className="gap-1 py-1 text-yellow-500 bg-yellow-50/20"
-											>
-												<Shield className="h-3 w-3" />
-												Impersonating
-											</Badge>
-											<span className="font-medium">
-												{`${data?.user?.firstName} ${data?.user?.lastName}`.trim() ||
-													""}
-											</span>
-										</div>
-										<div className="flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
-											<span className="flex items-center gap-1">
-												<UserIcon className="h-3 w-3" />
-												{data?.user?.email} • {data?.role}
-											</span>
-											<span className="flex items-center gap-1">
-												<Key className="h-3 w-3" />
-												<span className="flex items-center gap-1">
-													ID: {data?.user?.id?.slice(0, 8)}
-													<Button
-														variant="ghost"
-														size="icon"
-														className="h-4 w-4 hover:bg-muted/50"
-														onClick={() => {
-															if (data?.id) {
-																copy(data.id);
-																toast.success("ID copied to clipboard");
-															}
-														}}
-													>
-														<Copy className="h-3 w-3" />
-													</Button>
-												</span>
-											</span>
-											<span className="flex items-center gap-1">
-												<Building2 className="h-3 w-3" />
-												<span className="flex items-center gap-1">
-													Org: {data?.organizationId?.slice(0, 8)}
-													<Button
-														variant="ghost"
-														size="icon"
-														className="h-4 w-4 hover:bg-muted/50"
-														onClick={() => {
-															if (data?.organizationId) {
-																copy(data.organizationId);
-																toast.success(
-																	"Organization ID copied to clipboard",
-																);
-															}
-														}}
-													>
-														<Copy className="h-3 w-3" />
-													</Button>
-												</span>
-											</span>
-											{data?.user?.stripeCustomerId && (
-												<span className="flex items-center gap-1">
-													<CreditCard className="h-3 w-3" />
-													<span className="flex items-center gap-1">
-														Customer:
-														{data?.user?.stripeCustomerId?.slice(0, 8)}
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-4 w-4 hover:bg-muted/50"
-															onClick={() => {
-																copy(data?.user?.stripeCustomerId || "");
-																toast.success(
-																	"Stripe Customer ID copied to clipboard",
-																);
-															}}
-														>
-															<Copy className="h-3 w-3" />
-														</Button>
-													</span>
-												</span>
-											)}
-											{data?.user?.stripeSubscriptionId && (
-												<span className="flex items-center gap-1">
-													<CreditCard className="h-3 w-3" />
-													<span className="flex items-center gap-1">
-														Sub: {data?.user?.stripeSubscriptionId?.slice(0, 8)}
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-4 w-4 hover:bg-muted/50"
-															onClick={() => {
-																copy(data.user.stripeSubscriptionId || "");
-																toast.success(
-																	"Stripe Subscription ID copied to clipboard",
-																);
-															}}
-														>
-															<Copy className="h-3 w-3" />
-														</Button>
-													</span>
-												</span>
-											)}
-											{data?.user?.serversQuantity !== undefined && (
-												<span className="flex items-center gap-1">
-													<Server className="h-3 w-3" />
-													<span>Servers: {data.user.serversQuantity}</span>
-												</span>
-											)}
-											{data?.createdAt && (
-												<span className="flex items-center gap-1">
-													<Calendar className="h-3 w-3" />
-													Created:{" "}
-													{format(new Date(data.createdAt), "MMM d, yyyy")}
-												</span>
-											)}
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<span className="flex items-center gap-1 cursor-default">
-														<Fingerprint
-															className={cn(
-																"h-3 w-3",
-																data?.user?.twoFactorEnabled
-																	? "text-green-500"
-																	: "text-muted-foreground",
-															)}
-														/>
-														<Badge
-															variant={
-																data?.user?.twoFactorEnabled
-																	? "green"
-																	: "secondary"
-															}
-															className="text-[10px] px-1 py-0"
-														>
-															2FA{" "}
-															{data?.user?.twoFactorEnabled
-																? "Enabled"
-																: "Disabled"}
-														</Badge>
-													</span>
-												</TooltipTrigger>
-												<TooltipContent>
-													Two-Factor Authentication Status
-												</TooltipContent>
-											</Tooltip>
-										</div>
-									</div>
+						</div>
+					) : (
+						<div className="flex flex-col gap-4 p-4">
+							<div className="flex items-center gap-3">
+								<Avatar className="size-10">
+									<AvatarImage
+										className="object-cover"
+										src={data?.user?.image || ""}
+										alt={currentName || ""}
+									/>
+									<AvatarFallback>
+										{`${data?.user?.firstName?.[0] || ""}${data?.user?.lastName?.[0] || ""}`.toUpperCase() ||
+											"U"}
+									</AvatarFallback>
+								</Avatar>
+								<div className="flex min-w-0 flex-col">
+									<span className="truncate text-sm font-semibold">
+										{currentName}
+									</span>
+									<span className="truncate text-xs text-muted-foreground">
+										{data?.user?.email} · {data?.role}
+									</span>
 								</div>
-								<Button
-									onClick={handleStopImpersonating}
-									variant="secondary"
-									className="gap-2"
-									size="sm"
-								>
-									<XIcon className="w-4 h-4" />
-									Stop Impersonating
-								</Button>
 							</div>
-						)}
-					</div>
+							<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-3 py-2.5 text-xs">
+								<Detail icon={Key} label="User ID" value={data?.user?.id} />
+								<Detail
+									icon={Building2}
+									label="Organization"
+									value={data?.organizationId}
+								/>
+								{data?.user?.stripeCustomerId && (
+									<Detail
+										icon={CreditCard}
+										label="Customer"
+										value={data.user.stripeCustomerId}
+									/>
+								)}
+								{data?.user?.stripeSubscriptionId && (
+									<Detail
+										icon={CreditCard}
+										label="Subscription"
+										value={data.user.stripeSubscriptionId}
+									/>
+								)}
+								{data?.user?.serversQuantity !== undefined && (
+									<Detail
+										icon={Server}
+										label="Servers"
+										text={String(data.user.serversQuantity)}
+									/>
+								)}
+								{data?.createdAt && (
+									<Detail
+										icon={Calendar}
+										label="Created"
+										text={format(new Date(data.createdAt), "MMM d, yyyy")}
+									/>
+								)}
+								<Detail
+									icon={Fingerprint}
+									label="2FA"
+									text={data?.user?.twoFactorEnabled ? "Enabled" : "Disabled"}
+									tone={data?.user?.twoFactorEnabled ? "success" : undefined}
+								/>
+							</dl>
+							<Button onClick={handleStopImpersonating} variant="secondary">
+								<XIcon className="size-4" />
+								Stop impersonating
+							</Button>
+						</div>
+					)}
 				</div>
-			</>
-		</TooltipProvider>
+			)}
+
+			<button
+				type="button"
+				onClick={() => setShowBar(!showBar)}
+				aria-expanded={showBar}
+				className={cn(
+					"flex h-9 items-center gap-2 rounded-full border px-3 text-[13px] font-medium shadow-lg transition-colors",
+					isImpersonating
+						? "border-amber-500/40 bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 dark:text-amber-400"
+						: "border-border bg-popover text-muted-foreground hover:bg-accent hover:text-foreground",
+				)}
+			>
+				{isImpersonating ? (
+					<>
+						<span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+						<span className="max-w-48 truncate">Viewing as {currentName}</span>
+					</>
+				) : (
+					<>
+						<Shield className="size-3.5" />
+						Support access
+					</>
+				)}
+			</button>
+		</div>
+	);
+};
+
+const Initials = ({ name }: { name: string }) => (
+	<span className="flex size-7 flex-none items-center justify-center rounded-full bg-input text-[11px] font-semibold uppercase">
+		{name
+			.split(/[\s@.]+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((part) => part[0])
+			.join("")}
+	</span>
+);
+
+const Detail = ({
+	icon: Icon,
+	label,
+	value,
+	text,
+	tone,
+}: {
+	icon: typeof Key;
+	label: string;
+	value?: string | null;
+	text?: string;
+	tone?: "success";
+}) => {
+	const [copied, setCopied] = useState(false);
+	useEffect(() => {
+		if (!copied) return;
+		const timer = setTimeout(() => setCopied(false), 1500);
+		return () => clearTimeout(timer);
+	}, [copied]);
+
+	return (
+		<>
+			<dt className="flex items-center gap-1.5 text-muted-foreground">
+				<Icon className="size-3.5" />
+				{label}
+			</dt>
+			<dd
+				className={cn(
+					"flex min-w-0 items-center justify-end gap-1 font-mono",
+					tone === "success" && "text-emerald-500",
+				)}
+			>
+				<span className="truncate">{text ?? value ?? "—"}</span>
+				{value && (
+					<button
+						type="button"
+						aria-label={`Copy ${label}`}
+						onClick={() => {
+							copy(value);
+							setCopied(true);
+						}}
+						className="flex size-5 flex-none items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+					>
+						{copied ? (
+							<CheckIcon className="size-3" />
+						) : (
+							<Copy className="size-3" />
+						)}
+					</button>
+				)}
+			</dd>
+		</>
 	);
 };

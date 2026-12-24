@@ -1,9 +1,16 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { CheckCircle2, CopyIcon, Loader2, Settings } from "lucide-react";
+import {
+	CheckCircle2,
+	CopyIcon,
+	Loader2,
+	Settings,
+	Sparkles,
+	X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { type Control, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -11,31 +18,20 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectGroup,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
-import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 
 const Schema = z.object({
 	name: z.string().trim().min(1, { message: "Name is required" }).max(100),
-	description: z.string().max(200).optional(),
 	serverType: z.enum(["deploy", "build"]).default("deploy"),
 	enableDockerCleanup: z.boolean().default(true),
-	runSetup: z.boolean().default(false),
+	runSetup: z.boolean().default(true),
 });
 
 type Schema = z.infer<typeof Schema>;
@@ -67,7 +63,7 @@ export const useConnectServer = () => {
 	useEffect(() => {
 		if (connected) {
 			toast.success("Server connected");
-			utils.server.all.invalidate();
+			utils.server.invalidate();
 			utils.stripe.canCreateMoreServers.invalidate();
 			utils.sshKey.all.invalidate();
 		}
@@ -92,10 +88,9 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 	const form = useForm({
 		defaultValues: {
 			name: "",
-			description: "",
 			serverType: "deploy",
 			enableDockerCleanup: true,
-			runSetup: false,
+			runSetup: true,
 		},
 		resolver: zodResolver(Schema),
 	});
@@ -103,7 +98,6 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 	const onSubmit = async (data: Schema) => {
 		const result = await mutateAsync({
 			name: data.name,
-			description: data.description || undefined,
 			serverType: data.serverType,
 			enableDockerCleanup: data.enableDockerCleanup,
 		}).catch(() => null);
@@ -143,6 +137,7 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 							onClose();
 						}}
 					>
+						<X />
 						Close
 					</Button>
 					{!pending.runSetup && (
@@ -213,20 +208,27 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 
 	return (
 		<Form {...form}>
-			{canCreateMoreServers === false && (
-				<AlertBlock type="warning">
-					You cannot create more servers,{" "}
-					<Link to="/dashboard/settings/billing" className="text-primary">
-						Please upgrade your plan
-					</Link>
-				</AlertBlock>
-			)}
 			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 			<form
 				id="hook-form-connect-server"
 				onSubmit={form.handleSubmit(onSubmit)}
 				className="grid w-full gap-4"
 			>
+				{canCreateMoreServers === false && (
+					<p className="rounded-md border border-yellow-600/30 dark:border-yellow-500/30 bg-yellow-600/5 dark:bg-yellow-500/5 px-3 py-2 text-xs text-muted-foreground">
+						<span className="font-medium text-yellow-600 dark:text-yellow-500">
+							Server limit reached.
+						</span>{" "}
+						<Link
+							to="/settings/$section"
+							params={{ section: "billing" }}
+							className="font-medium text-foreground underline-offset-2 hover:underline"
+						>
+							Add servers to your plan
+						</Link>{" "}
+						to create more.
+					</p>
+				)}
 				<FormField
 					control={form.control}
 					name="name"
@@ -234,113 +236,62 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 						<FormItem>
 							<FormLabel>Name</FormLabel>
 							<FormControl>
-								<Input placeholder="Hostinger Server" {...field} />
+								<Input placeholder="Production" {...field} />
 							</FormControl>
 							<FormMessage />
 						</FormItem>
 					)}
 				/>
-				<FormField
-					control={form.control}
-					name="description"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Description</FormLabel>
-							<FormControl>
-								<Textarea
-									placeholder="This server is for databases..."
-									className="resize-none"
-									maxLength={200}
-									{...field}
-								/>
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={form.control}
-					name="serverType"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Server Type</FormLabel>
-							<Select onValueChange={field.onChange} defaultValue={field.value}>
-								<SelectTrigger>
-									<SelectValue placeholder="Select a server type" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectGroup>
-										<SelectItem value="deploy">Deploy Server</SelectItem>
-										<SelectItem value="build">Build Server</SelectItem>
-									</SelectGroup>
-								</SelectContent>
-							</Select>
-							<FormMessage />
-							{field.value === "deploy" ? (
-								<AlertBlock type="info" className="mt-2">
-									Deploy servers are used to run your applications, databases,
-									and services. They handle the deployment and execution of your
-									projects.
-								</AlertBlock>
-							) : (
-								<AlertBlock type="info" className="mt-2">
-									Build servers are dedicated to building your applications.
-									They handle the compilation and build process, offloading this
-									work from your deployment servers. Build servers won't appear
-									in deployment options.
-								</AlertBlock>
-							)}
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={form.control}
-					name="enableDockerCleanup"
-					render={({ field }) => (
-						<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-							<div className="space-y-0.5">
-								<FormLabel>Enable Docker Cleanup</FormLabel>
-								<FormDescription>
-									Automatically prune unused Docker images daily. Keeps disk
-									usage in check on this remote server.
-								</FormDescription>
-							</div>
-							<FormControl>
-								<Switch
-									checked={field.value}
-									onCheckedChange={field.onChange}
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
-				<FormField
-					control={form.control}
-					name="runSetup"
-					render={({ field }) => (
-						<FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-							<div className="space-y-0.5">
-								<FormLabel>Run the server setup</FormLabel>
-								<FormDescription>
-									Dokploy installs Docker, Traefik and the rest of the server
-									requirements as soon as the server connects.
-								</FormDescription>
-							</div>
-							<FormControl>
-								<Switch
-									checked={field.value}
-									onCheckedChange={field.onChange}
-								/>
-							</FormControl>
-						</FormItem>
-					)}
-				/>
+				<ServerTypeField control={form.control} />
+				<div className="divide-y divide-border rounded-lg border border-border">
+					<FormField
+						control={form.control}
+						name="enableDockerCleanup"
+						render={({ field }) => (
+							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
+								<div className="min-w-0">
+									<FormLabel>Docker cleanup</FormLabel>
+									<p className="text-xs text-muted-foreground">
+										Prune unused images daily.
+									</p>
+								</div>
+								<FormControl>
+									<Switch
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+					<FormField
+						control={form.control}
+						name="runSetup"
+						render={({ field }) => (
+							<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
+								<div className="min-w-0">
+									<FormLabel>Run setup on connect</FormLabel>
+									<p className="text-xs text-muted-foreground">
+										Installs Docker, Traefik and the rest automatically.
+									</p>
+								</div>
+								<FormControl>
+									<Switch
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								</FormControl>
+							</FormItem>
+						)}
+					/>
+				</div>
 				<div className="flex justify-end">
 					<Button
 						type="submit"
 						isLoading={isPending}
 						disabled={!canCreateMoreServers}
 					>
+						<Sparkles />
 						Generate command
 					</Button>
 				</div>
@@ -348,3 +299,49 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 		</Form>
 	);
 };
+
+export const ServerTypeField = ({
+	control,
+	disabled,
+}: {
+	control: Control<any>;
+	disabled?: boolean;
+}) => (
+	<FormField
+		control={control}
+		name="serverType"
+		render={({ field }) => (
+			<FormItem>
+				<FormLabel>Type</FormLabel>
+				<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+					{(
+						[
+							["deploy", "Deploy"],
+							["build", "Build"],
+						] as const
+					).map(([value, label]) => (
+						<button
+							key={value}
+							type="button"
+							disabled={disabled}
+							onClick={() => field.onChange(value)}
+							className={
+								field.value === value
+									? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-foreground ring-1 ring-muted-foreground/30"
+									: "h-8 rounded-md text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+							}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{field.value === "build"
+						? "Only builds images. It won't show up as a deploy target."
+						: "Runs your applications, databases and compose services."}
+				</p>
+				<FormMessage />
+			</FormItem>
+		)}
+	/>
+);

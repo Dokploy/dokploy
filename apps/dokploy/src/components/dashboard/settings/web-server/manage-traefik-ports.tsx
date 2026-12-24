@@ -1,17 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ArrowRightLeft, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
-import { Card, CardContent } from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -25,11 +22,9 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
@@ -124,201 +119,139 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 				{children}
 			</button>
 			<Dialog open={open} onOpenChange={setOpen}>
-				<DialogContent className="sm:max-w-3xl">
+				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
-						<DialogTitle className="flex items-center gap-2 text-xl">
-							Additional Port Mappings
-						</DialogTitle>
-						<DialogDescription className="text-base w-full">
-							<div className="flex items-center justify-between">
-								<div className="flex flex-col gap-1">
-									Add or remove additional ports for Traefik
-									<span className="text-sm text-muted-foreground">
-										{fields.length} port mapping{fields.length !== 1 ? "s" : ""}{" "}
-										configured
-									</span>
-								</div>
-								<Button
-									onClick={handleAddPort}
-									variant="default"
-									className="gap-2"
-								>
-									<Plus className="h-4 w-4" />
-									Add Mapping
-								</Button>
-							</div>
-						</DialogDescription>
+						<DialogTitle>Additional port mappings</DialogTitle>
 					</DialogHeader>
-
 					<Form {...form}>
-						<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-							<div className="grid gap-6 py-4">
-								{fields.length === 0 ? (
-									<div className="flex w-full flex-col items-center justify-center gap-3 pt-10">
-										<ArrowRightLeft className="size-8 text-muted-foreground" />
-										<span className="text-base text-muted-foreground text-center">
-											No port mappings configured
-										</span>
-										<p className="text-sm text-muted-foreground text-center">
-											Add one to get started
-										</p>
-									</div>
-								) : (
-									<ScrollArea className="pr-4">
-										<div className="grid gap-4">
-											{fields.map((field, index) => (
-												<Card key={field.id} className="bg-transparent">
-													<CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 transparent">
-														<FormField
-															control={form.control}
-															name={`ports.${index}.targetPort`}
-															render={({ field }) => (
-																<FormItem>
-																	<FormLabel className="text-sm font-medium text-muted-foreground">
-																		Target Port
-																	</FormLabel>
-																	<FormControl>
-																		<Input
-																			type="number"
-																			{...field}
-																			onChange={(e) => {
-																				const value = e.target.value;
-																				field.onChange(
-																					value === ""
-																						? undefined
-																						: Number(value),
-																				);
-																			}}
-																			value={field.value || ""}
-																			placeholder="e.g. 8080"
-																		/>
-																	</FormControl>
-																	<FormMessage />
-																</FormItem>
-															)}
-														/>
-
-														<FormField
-															control={form.control}
-															name={`ports.${index}.publishedPort`}
-															render={({ field }) => (
-																<FormItem>
-																	<FormLabel className="text-sm font-medium text-muted-foreground">
-																		Published Port
-																	</FormLabel>
-																	<FormControl>
-																		<Input
-																			type="number"
-																			{...field}
-																			onChange={(e) => {
-																				const value = e.target.value;
-																				field.onChange(
-																					value === ""
-																						? undefined
-																						: Number(value),
-																				);
-																			}}
-																			value={field.value || ""}
-																			placeholder="e.g. 80"
-																		/>
-																	</FormControl>
-																	<FormMessage />
-																</FormItem>
-															)}
-														/>
-														<FormField
-															control={form.control}
-															name={`ports.${index}.protocol`}
-															render={({ field }) => (
-																<FormItem>
-																	<FormLabel className="text-sm font-medium text-muted-foreground">
-																		Protocol
-																	</FormLabel>
-																	<FormControl>
-																		<Select
-																			onValueChange={field.onChange}
-																			defaultValue={field.value}
-																		>
-																			<SelectTrigger>
-																				<SelectValue placeholder="Select a protocol" />
-																			</SelectTrigger>
-																			<SelectContent>
-																				<SelectGroup>
-																					{["tcp", "udp", "sctp"].map(
-																						(protocol) => (
-																							<SelectItem
-																								key={protocol}
-																								value={protocol}
-																							>
-																								{protocol}
-																							</SelectItem>
-																						),
-																					)}
-																				</SelectGroup>
-																			</SelectContent>
-																		</Select>
-																	</FormControl>
-																	<FormMessage />
-																</FormItem>
-															)}
-														/>
-
-														<div className="flex items-end">
-															<Button
-																onClick={() => remove(index)}
-																variant="ghost"
-																size="icon"
-																className="text-muted-foreground hover:text-destructive"
-															>
-																<Trash2 className="h-4 w-4" />
-															</Button>
-														</div>
-													</CardContent>
-												</Card>
-											))}
+						<form
+							onSubmit={form.handleSubmit(onSubmit)}
+							className="flex flex-col gap-4"
+						>
+							{fields.length === 0 ? (
+								<p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+									No additional ports. Traefik only publishes 80 and 443.
+								</p>
+							) : (
+								<div className="flex flex-col gap-3">
+									{fields.map((field, index) => (
+										<div
+											key={field.id}
+											className="grid grid-cols-[1fr_1fr_6.5rem_auto] items-end gap-3"
+										>
+											<FormField
+												control={form.control}
+												name={`ports.${index}.publishedPort`}
+												render={({ field }) => (
+													<FormItem>
+														{index === 0 && <FormLabel>Published</FormLabel>}
+														<FormControl>
+															<Input
+																type="number"
+																{...field}
+																onChange={(e) => {
+																	const value = e.target.value;
+																	field.onChange(
+																		value === "" ? undefined : Number(value),
+																	);
+																}}
+																value={field.value || ""}
+																placeholder="8443"
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<FormField
+												control={form.control}
+												name={`ports.${index}.targetPort`}
+												render={({ field }) => (
+													<FormItem>
+														{index === 0 && <FormLabel>Target</FormLabel>}
+														<FormControl>
+															<Input
+																type="number"
+																{...field}
+																onChange={(e) => {
+																	const value = e.target.value;
+																	field.onChange(
+																		value === "" ? undefined : Number(value),
+																	);
+																}}
+																value={field.value || ""}
+																placeholder="8443"
+															/>
+														</FormControl>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<FormField
+												control={form.control}
+												name={`ports.${index}.protocol`}
+												render={({ field }) => (
+													<FormItem>
+														{index === 0 && <FormLabel>Protocol</FormLabel>}
+														<Select
+															onValueChange={field.onChange}
+															defaultValue={field.value}
+														>
+															<FormControl>
+																<SelectTrigger>
+																	<SelectValue />
+																</SelectTrigger>
+															</FormControl>
+															<SelectContent>
+																{["tcp", "udp", "sctp"].map((protocol) => (
+																	<SelectItem key={protocol} value={protocol}>
+																		{protocol.toUpperCase()}
+																	</SelectItem>
+																))}
+															</SelectContent>
+														</Select>
+														<FormMessage />
+													</FormItem>
+												)}
+											/>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												aria-label="Remove mapping"
+												onClick={() => remove(index)}
+												className="text-muted-foreground hover:text-destructive"
+											>
+												<Trash2 className="size-4" />
+											</Button>
 										</div>
-									</ScrollArea>
-								)}
-
-								{fields.length > 0 && (
-									<AlertBlock type="info">
-										<div className="flex flex-col gap-2">
-											<span className="text-sm">
-												<strong>
-													Each port mapping defines how external traffic reaches
-													your containers through Traefik.
-												</strong>
-												<ul className="pt-2">
-													<li>
-														<strong>Target Port:</strong> The port inside your
-														container that the service is listening on.
-													</li>
-													<li>
-														<strong>Published Port:</strong> The port on your
-														host machine that will be mapped to the target port.
-													</li>
-												</ul>
-												<p className="mt-2">
-													All ports are bound directly to the host machine,
-													allowing Traefik to handle incoming traffic and route
-													it appropriately to your services.
-												</p>
-											</span>
-										</div>
-									</AlertBlock>
-								)}
-
-								<AlertBlock type="warning">
-									The Traefik container will be recreated from scratch. This
-									means the container will be deleted and created again, which
-									may cause downtime in your applications.
-								</AlertBlock>
-							</div>
+									))}
+								</div>
+							)}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={handleAddPort}
+								className="self-start"
+							>
+								<Plus className="size-4" />
+								Add mapping
+							</Button>
+							<p className="text-xs text-yellow-600 dark:text-yellow-500">
+								Saving recreates the Traefik container, which may briefly
+								interrupt your applications.
+							</p>
 							<DialogFooter>
 								<Button
+									type="button"
+									variant="secondary"
+									onClick={() => setOpen(false)}
+								>
+									Cancel
+								</Button>
+								<Button
 									type="submit"
-									variant="default"
-									className="text-sm"
 									isLoading={isPending || isHealthCheckExecuting}
 								>
 									Save

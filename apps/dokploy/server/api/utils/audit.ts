@@ -1,10 +1,21 @@
-import type { AuditAction, AuditResourceType } from "@dokploy/server/db/schema";
+import type {
+	AuditAction,
+	AuditResourceType,
+	AuditStatus,
+} from "@dokploy/server/db/schema";
+import { requestAuditFields } from "@dokploy/server/lib/audit-stream";
+import type { AuditSnapshot } from "@dokploy/server/services/proprietary/audit-changes";
 import { createAuditLog } from "@dokploy/server/services/proprietary/audit-log";
 
-interface AuditCtx {
+export interface AuditCtx {
 	user: { id: string; email: string; role: string };
-	session: { activeOrganizationId: string };
+	session: NonNullable<Parameters<typeof requestAuditFields>[1]> & {
+		activeOrganizationId: string;
+	};
+	req?: Parameters<typeof requestAuditFields>[0];
 	auditRequestId?: string;
+	auditPath?: string;
+	auditSnapshot?: AuditSnapshot;
 }
 
 interface AuditEvent {
@@ -13,6 +24,7 @@ interface AuditEvent {
 	resourceId?: string;
 	resourceName?: string;
 	metadata?: Record<string, unknown>;
+	status?: AuditStatus;
 }
 
 /**
@@ -29,6 +41,9 @@ export const audit = (ctx: AuditCtx, event: AuditEvent) =>
 		userEmail: ctx.user.email,
 		userRole: ctx.user.role,
 		requestId: ctx.auditRequestId,
+		operation: ctx.auditPath,
+		snapshot: ctx.auditSnapshot,
+		request: ctx.req && requestAuditFields(ctx.req, ctx.session, ctx.user),
 		...event,
 	});
 
@@ -100,6 +115,7 @@ export const SENSITIVE_QUERY_PATHS = new Set([
 	"user.getMonitoringStatus",
 	"organization.allInvitations",
 	"auditLog.all",
+	"auditLog.one",
 	"auditLog.export",
 	"cluster.addWorker",
 	"cluster.addManager",

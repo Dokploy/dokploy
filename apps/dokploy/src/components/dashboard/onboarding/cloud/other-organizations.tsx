@@ -1,3 +1,4 @@
+import { ArrowRightLeft, Check } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -37,18 +38,18 @@ export const OtherOrganizations = () => {
 	};
 
 	return (
-		<div className="flex flex-col gap-3 border-t pt-6">
-			<p className="text-sm text-muted-foreground">
-				Or continue in another organization:
-			</p>
-			<ul className="flex flex-col gap-2">
+		<div className="flex flex-col gap-2.5 border-t border-border pt-5">
+			<span className="text-xs font-medium text-muted-foreground">
+				Other organizations
+			</span>
+			<ul className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border">
 				{invitations?.map((invitation) => (
 					<li
 						key={invitation.id}
-						className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3"
+						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
 						<div className="flex flex-col">
-							<span className="text-sm font-medium">
+							<span className="text-sm font-medium text-foreground">
 								{invitation.organization?.name}
 							</span>
 							<span className="text-xs text-muted-foreground">
@@ -61,6 +62,7 @@ export const OtherOrganizations = () => {
 							disabled={pending !== null}
 							onClick={() => accept(invitation.id, invitation.organizationId)}
 						>
+							<Check />
 							Accept
 						</Button>
 					</li>
@@ -68,9 +70,11 @@ export const OtherOrganizations = () => {
 				{others.map((org) => (
 					<li
 						key={org.id}
-						className="flex items-center justify-between gap-4 rounded-lg border px-4 py-3"
+						className="flex items-center justify-between gap-4 px-3.5 py-2.5"
 					>
-						<span className="text-sm font-medium">{org.name}</span>
+						<span className="text-sm font-medium text-foreground">
+							{org.name}
+						</span>
 						<Button
 							size="sm"
 							variant="outline"
@@ -81,6 +85,7 @@ export const OtherOrganizations = () => {
 								switchTo(org.id);
 							}}
 						>
+							<ArrowRightLeft />
 							Switch
 						</Button>
 					</li>

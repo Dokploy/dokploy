@@ -1,15 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -51,7 +50,7 @@ interface Props {
 export const HandlePorts = ({
 	applicationId,
 	portId,
-	children = <PlusIcon className="h-4 w-4" />,
+	children = "Add",
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const utils = api.useUtils();
@@ -116,23 +115,23 @@ export const HandlePorts = ({
 				{portId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>{children}</Button>
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						{children}
+					</Button>
 				)}
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Ports</DialogTitle>
-					<DialogDescription>
-						Ports are used to expose your application to the internet.
-					</DialogDescription>
+					<DialogTitle>{portId ? "Edit port" : "Add port"}</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 
 				<Form {...form}>
 					<form
@@ -140,18 +139,47 @@ export const HandlePorts = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="flex flex-col gap-4">
+						<div className="grid gap-4 sm:grid-cols-2">
 							<FormField
 								control={form.control}
 								name="publishedPort"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Published Port</FormLabel>
+										<FormLabel>Published port</FormLabel>
 										<FormControl>
 											<Input
-												placeholder="1-65535"
+												placeholder="8080"
 												{...field}
-												value={field.value?.toString() || ""}
+												value={field.value ? field.value.toString() : ""}
+												onChange={(e) => {
+													const value = e.target.value;
+													if (value === "") {
+														field.onChange(0);
+													} else {
+														const number = Number.parseInt(value, 10);
+														if (!Number.isNaN(number)) {
+															field.onChange(number);
+														}
+													}
+												}}
+											/>
+										</FormControl>
+
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="targetPort"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Target port</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="80"
+												{...field}
+												value={field.value ? field.value.toString() : ""}
 												onChange={(e) => {
 													const value = e.target.value;
 													if (value === "") {
@@ -175,15 +203,15 @@ export const HandlePorts = ({
 								name="publishMode"
 								render={({ field }) => {
 									return (
-										<FormItem className="md:col-span-2">
-											<FormLabel>Published Port Mode</FormLabel>
+										<FormItem>
+											<FormLabel>Mode</FormLabel>
 											<Select
 												onValueChange={field.onChange}
 												value={field.value}
 											>
 												<FormControl>
 													<SelectTrigger>
-														<SelectValue placeholder="Select a publish mode for the port" />
+														<SelectValue placeholder="Select a mode" />
 													</SelectTrigger>
 												</FormControl>
 												<SelectContent>
@@ -198,39 +226,10 @@ export const HandlePorts = ({
 							/>
 							<FormField
 								control={form.control}
-								name="targetPort"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Target Port</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="1-65535"
-												{...field}
-												value={field.value?.toString() || ""}
-												onChange={(e) => {
-													const value = e.target.value;
-													if (value === "") {
-														field.onChange(0);
-													} else {
-														const number = Number.parseInt(value, 10);
-														if (!Number.isNaN(number)) {
-															field.onChange(number);
-														}
-													}
-												}}
-											/>
-										</FormControl>
-
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
 								name="protocol"
 								render={({ field }) => {
 									return (
-										<FormItem className="md:col-span-2">
+										<FormItem>
 											<FormLabel>Protocol</FormLabel>
 											<Select
 												onValueChange={field.onChange}
@@ -255,22 +254,33 @@ export const HandlePorts = ({
 					</form>
 
 					{publishMode === "host" && (
-						<AlertBlock type="warning" className="mt-4">
-							<strong>Host Mode Limitation:</strong> When using Host publish
-							mode, Docker Swarm has limitations that prevent proper container
-							updates during deployments. Old containers may not be replaced
-							automatically. Consider using Ingress mode instead, or be prepared
-							to manually stop/start the application after deployments.
-						</AlertBlock>
+						<p className="text-xs text-yellow-600 dark:text-yellow-500">
+							Host mode may keep old containers running after a deploy. Prefer
+							Ingress unless you need it.
+						</p>
+					)}
+					{isError && (
+						<p className="app-error">
+							{error?.message}
+							<BillingLink message={error?.message} />
+						</p>
 					)}
 
 					<DialogFooter>
+						<Button
+							variant="secondary"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
 						<Button
 							isLoading={isPending}
 							form="hook-form-add-port"
 							type="submit"
 						>
-							{portId ? "Update" : "Create"}
+							{!portId && <Plus />}
+							{portId ? "Save" : "Add port"}
 						</Button>
 					</DialogFooter>
 				</Form>

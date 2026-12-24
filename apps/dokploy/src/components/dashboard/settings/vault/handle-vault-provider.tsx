@@ -1,17 +1,16 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { Eraser, MousePointerClick, Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { vaultProviderIcons } from "~/components/icons/vault-provider-icons";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -27,6 +26,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -36,7 +36,7 @@ import {
 } from "~/components/ui/select";
 import { api } from "~/utils/api";
 
-const providerLabels = {
+export const providerLabels = {
 	hashicorp: "HashiCorp Vault / OpenBao",
 	infisical: "Infisical",
 	aws: "AWS Secrets Manager",
@@ -557,124 +557,103 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 				{vaultProviderId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-4 text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
-						Add Provider
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add provider
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-h-screen overflow-y-auto sm:max-w-lg">
+			<DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{vaultProviderId ? "Update Vault Provider" : "Add Vault Provider"}
+						{vaultProviderId ? "Edit secrets provider" : "Add secrets provider"}
 					</DialogTitle>
-					<DialogDescription>
-						Reference secrets in your environment variables with{" "}
-						<code>{"${{vault.<name>.<secret>}}"}</code>. Secrets are fetched at
-						deploy time and never stored in Dokploy.
-					</DialogDescription>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
+				{isError && (
+					<div className="app-error">
+						{error?.message}
+						<BillingLink message={error?.message} />
+					</div>
+				)}
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="flex min-h-0 w-full flex-1 flex-col gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="prod-vault" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="providerType"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Provider</FormLabel>
-									<Select
-										onValueChange={field.onChange}
-										value={field.value}
-										disabled={!!vaultProviderId}
-									>
-										<FormControl>
-											<SelectTrigger>
-												<SelectValue placeholder="Select a provider" />
-											</SelectTrigger>
-										</FormControl>
-										<SelectContent>
-											{Object.entries(providerLabels).map(([value, label]) => {
-												const ProviderIcon =
-													vaultProviderIcons[value as ProviderType];
-												return (
-													<SelectItem key={value} value={value}>
-														<div className="flex flex-row items-center gap-2">
-															<ProviderIcon className="size-4 shrink-0" />
-															{label}
-														</div>
-													</SelectItem>
-												);
-											})}
-										</SelectContent>
-									</Select>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+						<div className="-mx-1 grid min-h-0 flex-1 gap-4 overflow-y-auto px-1">
+							<div className="grid gap-4 sm:grid-cols-2">
+								<FormField
+									control={form.control}
+									name="name"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Name</FormLabel>
+											<FormControl>
+												<Input placeholder="prod-vault" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<FormField
+									control={form.control}
+									name="providerType"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Provider</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+												disabled={!!vaultProviderId}
+											>
+												<FormControl>
+													<SelectTrigger>
+														<SelectValue placeholder="Select a provider" />
+													</SelectTrigger>
+												</FormControl>
+												<SelectContent>
+													{Object.entries(providerLabels).map(
+														([value, label]) => {
+															const ProviderIcon =
+																vaultProviderIcons[value as ProviderType];
+															return (
+																<SelectItem key={value} value={value}>
+																	<div className="flex flex-row items-center gap-2">
+																		<ProviderIcon className="size-4 shrink-0" />
+																		{label}
+																	</div>
+																</SelectItem>
+															);
+														},
+													)}
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							</div>
 
-						{providerType === "hashicorp" && (
-							<>
-								<FormField
-									control={form.control}
-									name="url"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Vault URL</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://vault.example.com:8200"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="token"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Token</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="grid grid-cols-2 gap-4">
+							{providerType === "hashicorp" && (
+								<>
 									<FormField
 										control={form.control}
-										name="mount"
+										name="url"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>KV Mount</FormLabel>
+												<FormLabel>Vault URL</FormLabel>
 												<FormControl>
-													<Input placeholder="secret" {...field} />
+													<Input
+														placeholder="https://vault.example.com:8200"
+														{...field}
+													/>
 												</FormControl>
 												<FormMessage />
 											</FormItem>
@@ -682,63 +661,10 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 									/>
 									<FormField
 										control={form.control}
-										name="namespace"
+										name="token"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Namespace (optional)</FormLabel>
-												<FormControl>
-													<Input placeholder="admin" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</div>
-								<FormDescription>
-									Reference format:{" "}
-									<code>{"${{vault.<name>.path/to/secret:FIELD}}"}</code>
-								</FormDescription>
-							</>
-						)}
-
-						{providerType === "infisical" && (
-							<>
-								<FormField
-									control={form.control}
-									name="siteUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Site URL</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://app.infisical.com"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="grid grid-cols-2 gap-4">
-									<FormField
-										control={form.control}
-										name="clientId"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Client ID</FormLabel>
-												<FormControl>
-													<Input {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="clientSecret"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Client Secret</FormLabel>
+												<FormLabel>Token</FormLabel>
 												<FormControl>
 													<Input type="password" {...field} />
 												</FormControl>
@@ -746,14 +672,158 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											</FormItem>
 										)}
 									/>
-								</div>
-								<div className="grid grid-cols-2 gap-4">
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="mount"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>KV Mount</FormLabel>
+													<FormControl>
+														<Input placeholder="secret" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="namespace"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>
+														Namespace{" "}
+														<span className="font-normal text-muted-foreground">
+															optional
+														</span>
+													</FormLabel>
+													<FormControl>
+														<Input placeholder="admin" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormDescription className="text-xs">
+										Reference format:{" "}
+										<code>{"${{vault.<name>.path/to/secret:FIELD}}"}</code>
+									</FormDescription>
+								</>
+							)}
+
+							{providerType === "infisical" && (
+								<>
 									<FormField
 										control={form.control}
-										name="projectId"
+										name="siteUrl"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Project ID</FormLabel>
+												<FormLabel>Site URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://app.infisical.com"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="clientId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Client ID</FormLabel>
+													<FormControl>
+														<Input {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="clientSecret"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Client Secret</FormLabel>
+													<FormControl>
+														<Input type="password" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="projectId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Project ID</FormLabel>
+													<FormControl>
+														<Input {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="environmentSlug"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Environment</FormLabel>
+													<FormControl>
+														<Input placeholder="prod" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormField
+										control={form.control}
+										name="secretPath"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Secret Path</FormLabel>
+												<FormControl>
+													<Input placeholder="/" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</>
+							)}
+
+							{(providerType === "aws" ||
+								providerType === "aws-parameter-store") && (
+								<>
+									<FormField
+										control={form.control}
+										name="region"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Region</FormLabel>
+												<FormControl>
+													<Input placeholder="us-east-1" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="accessKeyId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Access Key ID</FormLabel>
 												<FormControl>
 													<Input {...field} />
 												</FormControl>
@@ -763,172 +833,115 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 									/>
 									<FormField
 										control={form.control}
-										name="environmentSlug"
+										name="secretAccessKey"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Environment</FormLabel>
+												<FormLabel>Secret Access Key</FormLabel>
 												<FormControl>
-													<Input placeholder="prod" {...field} />
+													<Input type="password" {...field} />
 												</FormControl>
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
-								</div>
-								<FormField
-									control={form.control}
-									name="secretPath"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret Path</FormLabel>
-											<FormControl>
-												<Input placeholder="/" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</>
-						)}
-
-						{(providerType === "aws" ||
-							providerType === "aws-parameter-store") && (
-							<>
-								<FormField
-									control={form.control}
-									name="region"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Region</FormLabel>
-											<FormControl>
-												<Input placeholder="us-east-1" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="accessKeyId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Access Key ID</FormLabel>
-											<FormControl>
-												<Input {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="secretAccessKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret Access Key</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="awsEndpoint"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Endpoint (optional)</FormLabel>
-											<FormControl>
-												<Input placeholder="http://localhost:4566" {...field} />
-											</FormControl>
-											<FormDescription>
-												Custom endpoint for VPC endpoints or API-compatible
-												emulators
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								{providerType === "aws-parameter-store" && (
 									<FormField
 										control={form.control}
-										name="parameterPath"
+										name="awsEndpoint"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Discovery path (optional)</FormLabel>
+												<FormLabel>
+													Endpoint{" "}
+													<span className="font-normal text-muted-foreground">
+														optional
+													</span>
+												</FormLabel>
 												<FormControl>
-													<Input placeholder="/production/my-app" {...field} />
+													<Input
+														placeholder="http://localhost:4566"
+														{...field}
+													/>
 												</FormControl>
-												<FormDescription>
-													Limits parameter browsing and autocomplete to this
-													hierarchy. IAM permissions remain the security
-													boundary.
+												<FormDescription className="text-xs">
+													Custom endpoint for VPC endpoints or API-compatible
+													emulators
 												</FormDescription>
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
-								)}
-								{providerType === "aws" ? (
-									<FormDescription>
-										Reference format:{" "}
-										<code>{"${{vault.<name>.secret-name}}"}</code> or{" "}
-										<code>{"${{vault.<name>.secret-name:field}}"}</code> for
-										JSON secrets
-									</FormDescription>
-								) : (
-									<FormDescription>
-										Reference format:{" "}
-										<code>{"${{vault.<name>./path/to/parameter}}"}</code>.
-										SecureString parameters are decrypted automatically.
-										Resolution requires <code>ssm:GetParameters</code>.
-										Discovery requires <code>ssm:DescribeParameters</code>.
-										Customer-managed KMS keys also require{" "}
-										<code>kms:Decrypt</code>.
-									</FormDescription>
-								)}
-							</>
-						)}
+									{providerType === "aws-parameter-store" && (
+										<FormField
+											control={form.control}
+											name="parameterPath"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>
+														Discovery path{" "}
+														<span className="font-normal text-muted-foreground">
+															optional
+														</span>
+													</FormLabel>
+													<FormControl>
+														<Input
+															placeholder="/production/my-app"
+															{...field}
+														/>
+													</FormControl>
+													<FormDescription className="text-xs">
+														Limits parameter browsing and autocomplete to this
+														hierarchy. IAM permissions remain the security
+														boundary.
+													</FormDescription>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									)}
+									{providerType === "aws" ? (
+										<FormDescription className="text-xs">
+											Reference format:{" "}
+											<code>{"${{vault.<name>.secret-name}}"}</code> or{" "}
+											<code>{"${{vault.<name>.secret-name:field}}"}</code> for
+											JSON secrets
+										</FormDescription>
+									) : (
+										<FormDescription className="text-xs">
+											Reference format:{" "}
+											<code>{"${{vault.<name>./path/to/parameter}}"}</code>.
+											SecureString parameters are decrypted automatically.
+											Resolution requires <code>ssm:GetParameters</code>.
+											Discovery requires <code>ssm:DescribeParameters</code>.
+											Customer-managed KMS keys also require{" "}
+											<code>kms:Decrypt</code>.
+										</FormDescription>
+									)}
+								</>
+							)}
 
-						{providerType === "azure" && (
-							<>
-								<FormField
-									control={form.control}
-									name="vaultUri"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Vault URI</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://my-vault.vault.azure.net"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="tenantId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Tenant ID</FormLabel>
-											<FormControl>
-												<Input {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="grid grid-cols-2 gap-4">
+							{providerType === "azure" && (
+								<>
 									<FormField
 										control={form.control}
-										name="azureClientId"
+										name="vaultUri"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Client ID</FormLabel>
+												<FormLabel>Vault URI</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://my-vault.vault.azure.net"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="tenantId"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Tenant ID</FormLabel>
 												<FormControl>
 													<Input {...field} />
 												</FormControl>
@@ -936,125 +949,183 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											</FormItem>
 										)}
 									/>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="azureClientId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Client ID</FormLabel>
+													<FormControl>
+														<Input {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="azureClientSecret"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Client Secret</FormLabel>
+													<FormControl>
+														<Input type="password" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormDescription className="text-xs">
+										App Registration with the "Key Vault Secrets User" role on
+										the vault. Reference format:{" "}
+										<code>{"${{vault.<name>.secret-name}}"}</code>
+									</FormDescription>
+								</>
+							)}
+
+							{providerType === "doppler" && (
+								<>
 									<FormField
 										control={form.control}
-										name="azureClientSecret"
+										name="serviceToken"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Client Secret</FormLabel>
+												<FormLabel>Token</FormLabel>
+												<FormControl>
+													<Input
+														type="password"
+														placeholder="dp.st..."
+														{...field}
+													/>
+												</FormControl>
+												<FormDescription className="text-xs">
+													Service tokens (dp.st.) are recommended: read-only and
+													scoped to a single project + config
+												</FormDescription>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="dopplerProject"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>
+														Project{" "}
+														<span className="font-normal text-muted-foreground">
+															optional
+														</span>
+													</FormLabel>
+													<FormControl>
+														<Input placeholder="my-project" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="dopplerConfig"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>
+														Config{" "}
+														<span className="font-normal text-muted-foreground">
+															optional
+														</span>
+													</FormLabel>
+													<FormControl>
+														<Input placeholder="prd" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormDescription className="text-xs">
+										Only needed for personal (dp.pt.) or CLI (dp.ct.) tokens —
+										service tokens already carry them
+									</FormDescription>
+								</>
+							)}
+
+							{providerType === "scaleway" && (
+								<>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="scalewayRegion"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Region</FormLabel>
+													<Select
+														onValueChange={field.onChange}
+														value={field.value}
+													>
+														<FormControl>
+															<SelectTrigger>
+																<SelectValue placeholder="fr-par" />
+															</SelectTrigger>
+														</FormControl>
+														<SelectContent>
+															{["fr-par", "nl-ams", "pl-waw"].map((region) => (
+																<SelectItem key={region} value={region}>
+																	{region}
+																</SelectItem>
+															))}
+														</SelectContent>
+													</Select>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="scalewayProjectId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Project ID</FormLabel>
+													<FormControl>
+														<Input
+															placeholder="00000000-0000-0000-0000-000000000000"
+															{...field}
+														/>
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormField
+										control={form.control}
+										name="scalewaySecretKey"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Secret Key</FormLabel>
 												<FormControl>
 													<Input type="password" {...field} />
 												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</div>
-								<FormDescription>
-									App Registration with the "Key Vault Secrets User" role on the
-									vault. Reference format:{" "}
-									<code>{"${{vault.<name>.secret-name}}"}</code>
-								</FormDescription>
-							</>
-						)}
-
-						{providerType === "doppler" && (
-							<>
-								<FormField
-									control={form.control}
-									name="serviceToken"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Token</FormLabel>
-											<FormControl>
-												<Input
-													type="password"
-													placeholder="dp.st..."
-													{...field}
-												/>
-											</FormControl>
-											<FormDescription>
-												Service tokens (dp.st.) are recommended: read-only and
-												scoped to a single project + config
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="grid grid-cols-2 gap-4">
-									<FormField
-										control={form.control}
-										name="dopplerProject"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Project (optional)</FormLabel>
-												<FormControl>
-													<Input placeholder="my-project" {...field} />
-												</FormControl>
+												<FormDescription className="text-xs">
+													The secret key of an API key with the{" "}
+													<code>SecretManagerReadOnly</code> permission set
+												</FormDescription>
 												<FormMessage />
 											</FormItem>
 										)}
 									/>
 									<FormField
 										control={form.control}
-										name="dopplerConfig"
+										name="scalewayApiUrl"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Config (optional)</FormLabel>
-												<FormControl>
-													<Input placeholder="prd" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</div>
-								<FormDescription>
-									Only needed for personal (dp.pt.) or CLI (dp.ct.) tokens —
-									service tokens already carry them
-								</FormDescription>
-							</>
-						)}
-
-						{providerType === "scaleway" && (
-							<>
-								<div className="grid grid-cols-2 gap-4">
-									<FormField
-										control={form.control}
-										name="scalewayRegion"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Region</FormLabel>
-												<Select
-													onValueChange={field.onChange}
-													value={field.value}
-												>
-													<FormControl>
-														<SelectTrigger>
-															<SelectValue placeholder="fr-par" />
-														</SelectTrigger>
-													</FormControl>
-													<SelectContent>
-														{["fr-par", "nl-ams", "pl-waw"].map((region) => (
-															<SelectItem key={region} value={region}>
-																{region}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="scalewayProjectId"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Project ID</FormLabel>
+												<FormLabel>API URL</FormLabel>
 												<FormControl>
 													<Input
-														placeholder="00000000-0000-0000-0000-000000000000"
+														placeholder="https://api.scaleway.com"
 														{...field}
 													/>
 												</FormControl>
@@ -1062,240 +1133,230 @@ export const HandleVaultProvider = ({ vaultProviderId }: Props) => {
 											</FormItem>
 										)}
 									/>
-								</div>
-								<FormField
-									control={form.control}
-									name="scalewaySecretKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret Key</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormDescription>
-												The secret key of an API key with the{" "}
-												<code>SecretManagerReadOnly</code> permission set
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="scalewayApiUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API URL</FormLabel>
-											<FormControl>
-												<Input
-													placeholder="https://api.scaleway.com"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormDescription>
-									Reference format:{" "}
-									<code>{"${{vault.<name>.secret-name}}"}</code>,{" "}
-									<code>{"${{vault.<name>.folder/secret-name}}"}</code> for
-									secrets in a path, or{" "}
-									<code>{"${{vault.<name>.secret-name:field}}"}</code> for JSON
-									secrets
-								</FormDescription>
-							</>
-						)}
-
-						{providerType === "phase" && (
-							<>
-								<FormField
-									control={form.control}
-									name="phaseToken"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Service Account REST API Token</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormDescription>
-												Use the REST API token from a Service Account — not the
-												CLI/SDK <code>pss_*</code> token. Paste the token only,
-												without the <code>ServiceAccount</code> prefix. The
-												Phase App must have Server-side Encryption (SSE)
-												enabled.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<div className="grid grid-cols-2 gap-4">
-									<FormField
-										control={form.control}
-										name="phaseAppId"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>App ID</FormLabel>
-												<FormControl>
-													<Input
-														placeholder="00000000-0000-0000-0000-000000000000"
-														{...field}
-													/>
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-									<FormField
-										control={form.control}
-										name="phaseEnv"
-										render={({ field }) => (
-											<FormItem>
-												<FormLabel>Environment</FormLabel>
-												<FormControl>
-													<Input placeholder="Production" {...field} />
-												</FormControl>
-												<FormMessage />
-											</FormItem>
-										)}
-									/>
-								</div>
-								<FormField
-									control={form.control}
-									name="phasePath"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret Path</FormLabel>
-											<FormControl>
-												<Input placeholder="/" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="phaseApiUrl"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API URL</FormLabel>
-											<FormControl>
-												<Input placeholder="https://api.phase.dev" {...field} />
-											</FormControl>
-											<FormDescription>
-												Self-hosted Phase defaults to{" "}
-												<code>{"${HTTP_PROTOCOL}${HOST}/service/public"}</code>
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormDescription>
-									Reference format:{" "}
-									<code>{"${{vault.<name>.SECRET_KEY}}"}</code>
-								</FormDescription>
-							</>
-						)}
-
-						<div className="flex flex-col gap-2 rounded-lg border p-3">
-							<div className="flex flex-row items-center justify-between">
-								<FormLabel>Access</FormLabel>
-								<Button
-									type="button"
-									variant="ghost"
-									size="sm"
-									className="h-7 px-2 text-xs"
-									onClick={() =>
-										setAssignments(
-											assignments.length === orgProjects?.length
-												? []
-												: (orgProjects ?? []).map((project) => ({
-														projectId: project.projectId,
-														environmentIds: [],
-													})),
-										)
-									}
-								>
-									{assignments.length === orgProjects?.length
-										? "Clear all"
-										: "Access all"}
-								</Button>
-							</div>
-							<FormDescription>
-								This provider can only be referenced from the selected projects.
-								Pick environments to narrow it further — none selected means all
-								environments of that project.
-							</FormDescription>
-							<div className="flex flex-col gap-2">
-								{orgProjects?.map((project) => {
-									const assignment = assignments.find(
-										(a) => a.projectId === project.projectId,
-									);
-									return (
-										<div
-											key={project.projectId}
-											className="flex flex-col gap-1.5"
-										>
-											<label className="flex flex-row items-center gap-2 text-sm cursor-pointer">
-												<Checkbox
-													checked={!!assignment}
-													onCheckedChange={() =>
-														toggleProject(project.projectId)
-													}
-												/>
-												{project.name}
-											</label>
-											{assignment && (
-												<div className="flex flex-row flex-wrap gap-3 pl-6">
-													{project.environments?.map((environment) => (
-														<label
-															key={environment.environmentId}
-															className="flex flex-row items-center gap-1.5 text-xs text-muted-foreground cursor-pointer"
-														>
-															<Checkbox
-																checked={assignment.environmentIds.includes(
-																	environment.environmentId,
-																)}
-																onCheckedChange={() =>
-																	toggleEnvironment(
-																		project.projectId,
-																		environment.environmentId,
-																	)
-																}
-															/>
-															{environment.name}
-														</label>
-													))}
-													{assignment.environmentIds.length === 0 && (
-														<span className="text-xs text-muted-foreground italic self-center">
-															All environments
-														</span>
-													)}
-												</div>
-											)}
-										</div>
-									);
-								})}
-							</div>
-							{form.formState.errors.assignments && (
-								<p className="text-sm font-medium text-destructive">
-									{form.formState.errors.assignments.message}
-								</p>
+									<FormDescription className="text-xs">
+										Reference format:{" "}
+										<code>{"${{vault.<name>.secret-name}}"}</code>,{" "}
+										<code>{"${{vault.<name>.folder/secret-name}}"}</code> for
+										secrets in a path, or{" "}
+										<code>{"${{vault.<name>.secret-name:field}}"}</code> for
+										JSON secrets
+									</FormDescription>
+								</>
 							)}
+
+							{providerType === "phase" && (
+								<>
+									<FormField
+										control={form.control}
+										name="phaseToken"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Service Account REST API Token</FormLabel>
+												<FormControl>
+													<Input type="password" {...field} />
+												</FormControl>
+												<FormDescription className="text-xs">
+													Use the REST API token from a Service Account — not
+													the CLI/SDK <code>pss_*</code> token. Paste the token
+													only, without the <code>ServiceAccount</code> prefix.
+													The Phase App must have Server-side Encryption (SSE)
+													enabled.
+												</FormDescription>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<div className="grid gap-4 sm:grid-cols-2">
+										<FormField
+											control={form.control}
+											name="phaseAppId"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>App ID</FormLabel>
+													<FormControl>
+														<Input
+															placeholder="00000000-0000-0000-0000-000000000000"
+															{...field}
+														/>
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+										<FormField
+											control={form.control}
+											name="phaseEnv"
+											render={({ field }) => (
+												<FormItem>
+													<FormLabel>Environment</FormLabel>
+													<FormControl>
+														<Input placeholder="Production" {...field} />
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
+										/>
+									</div>
+									<FormField
+										control={form.control}
+										name="phasePath"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Secret Path</FormLabel>
+												<FormControl>
+													<Input placeholder="/" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="phaseApiUrl"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>API URL</FormLabel>
+												<FormControl>
+													<Input
+														placeholder="https://api.phase.dev"
+														{...field}
+													/>
+												</FormControl>
+												<FormDescription className="text-xs">
+													Self-hosted Phase defaults to{" "}
+													<code>
+														{"${HTTP_PROTOCOL}${HOST}/service/public"}
+													</code>
+												</FormDescription>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormDescription className="text-xs">
+										Reference format:{" "}
+										<code>{"${{vault.<name>.SECRET_KEY}}"}</code>
+									</FormDescription>
+								</>
+							)}
+
+							<div className="flex flex-col gap-2">
+								<div className="flex items-center justify-between">
+									<FormLabel>Access</FormLabel>
+									<Button
+										type="button"
+										variant="ghost"
+										size="xs"
+										className="text-muted-foreground"
+										onClick={() =>
+											setAssignments(
+												assignments.length === orgProjects?.length
+													? []
+													: (orgProjects ?? []).map((project) => ({
+															projectId: project.projectId,
+															environmentIds: [],
+														})),
+											)
+										}
+									>
+										{assignments.length === orgProjects?.length ? (
+											<Eraser />
+										) : (
+											<MousePointerClick />
+										)}
+										{assignments.length === orgProjects?.length
+											? "Clear all"
+											: "Select all"}
+									</Button>
+								</div>
+								<div className="max-h-56 divide-y divide-border overflow-y-auto rounded-lg border border-border">
+									{orgProjects?.map((project) => {
+										const assignment = assignments.find(
+											(a) => a.projectId === project.projectId,
+										);
+										return (
+											<div
+												key={project.projectId}
+												className="flex flex-col gap-2 px-3 py-2"
+											>
+												<Label className="cursor-pointer font-normal">
+													<Checkbox
+														checked={!!assignment}
+														onCheckedChange={() =>
+															toggleProject(project.projectId)
+														}
+													/>
+													{project.name}
+													{assignment &&
+														assignment.environmentIds.length === 0 && (
+															<span className="text-xs text-muted-foreground">
+																All environments
+															</span>
+														)}
+												</Label>
+												{assignment && (
+													<div className="flex flex-wrap gap-x-3 gap-y-1.5 pl-6">
+														{project.environments?.map((environment) => (
+															<Label
+																key={environment.environmentId}
+																className="cursor-pointer gap-1.5"
+															>
+																<Checkbox
+																	checked={assignment.environmentIds.includes(
+																		environment.environmentId,
+																	)}
+																	onCheckedChange={() =>
+																		toggleEnvironment(
+																			project.projectId,
+																			environment.environmentId,
+																		)
+																	}
+																/>
+																<span className="text-xs font-normal text-muted-foreground">
+																	{environment.name}
+																</span>
+															</Label>
+														))}
+													</div>
+												)}
+											</div>
+										);
+									})}
+								</div>
+								<p className="text-xs text-muted-foreground">
+									Only checked projects can reference it. Pick environments to
+									narrow it further.
+								</p>
+								{form.formState.errors.assignments && (
+									<p className="text-sm font-medium text-destructive">
+										{form.formState.errors.assignments.message}
+									</p>
+								)}
+							</div>
 						</div>
 
-						<DialogFooter className="flex w-full flex-row justify-between gap-2 sm:justify-between">
+						<DialogFooter className="sm:justify-between">
 							<Button
 								type="button"
-								variant="secondary"
+								variant="outline"
 								isLoading={isTesting}
 								onClick={onTestConnection}
 							>
-								Test Connection
+								<PlugZap />
+								Test connection
 							</Button>
-							<Button type="submit" isLoading={isPending}>
-								{vaultProviderId ? "Update" : "Create"}
-							</Button>
+							<div className="flex items-center gap-2">
+								<Button
+									type="button"
+									variant="secondary"
+									onClick={() => setIsOpen(false)}
+								>
+									Cancel
+								</Button>
+								<Button type="submit" isLoading={isPending}>
+									{!vaultProviderId && <Plus />}
+									{vaultProviderId ? "Save" : "Add provider"}
+								</Button>
+							</div>
 						</DialogFooter>
 					</form>
 				</Form>

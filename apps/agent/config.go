@@ -12,6 +12,7 @@ import (
 
 type Config struct {
 	URL          string
+	Socket       string
 	Token        string
 	Interval     time.Duration
 	Headers      http.Header
@@ -36,6 +37,11 @@ func loadConfig() (*Config, error) {
 
 	if cfg.URL == "" || cfg.Token == "" {
 		return nil, errors.New("DOKPLOY_URL and TOKEN are required")
+	}
+
+	if socket, ok := strings.CutPrefix(cfg.URL, "unix://"); ok {
+		cfg.Socket = socket
+		cfg.URL = "http://dokploy/api/agent/metrics"
 	}
 
 	if v := os.Getenv("INTERVAL"); v != "" {
