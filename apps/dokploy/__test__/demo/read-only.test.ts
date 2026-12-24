@@ -28,6 +28,9 @@ vi.mock("@dokploy/server/wss/utils", () => ({
 }));
 
 const { createTRPCRouter, publicProcedure } = await import("@/server/api/trpc");
+const { hideServerDetailsInSocket } = await import(
+	"@/server/api/utils/demo-privacy"
+);
 
 const secret = "demo-test-secret";
 const write = vi.fn(() => true);
@@ -96,7 +99,7 @@ const router = createTRPCRouter({
 			Name: "/dokploy",
 			Config: {
 				Image: "dokploy/dokploy",
-				Env: ["DATABASE_URL=postgres://u:p@db/x?a=b", "EMPTY="],
+				Env: ["DATABASE_URL=postgres://u:p@db/x?a=b", "TOKEN=agent-token"],
 			},
 		})),
 		readContainerFile: publicProcedure
@@ -213,9 +216,39 @@ describe("demo mode", () => {
 			Name: "/dokploy",
 			Config: {
 				Image: "dokploy/dokploy",
-				Env: ["DATABASE_URL=********", "EMPTY=********"],
+				Env: ["DATABASE_URL=********", "TOKEN=********"],
 			},
 		});
+	});
+
+	it("masks server IPs split between two log chunks", async () => {
+		vi.useFakeTimers();
+		try {
+			const sent: string[] = [];
+			const close = vi.fn();
+			const ws = {
+				send: (data: string) => sent.push(data),
+				close,
+				once: vi.fn(),
+			};
+			await hideServerDetailsInSocket(ws as never);
+
+			ws.send("ready\nfrom 203.0.");
+			expect(sent).toEqual(["ready\n"]);
+			ws.send("113.7 ok\n");
+			expect(sent.join("")).toBe("ready\nfrom ***.***.***.*** ok\n");
+
+			ws.send("prompt> ");
+			vi.advanceTimersByTime(100);
+			expect(sent.at(-1)).toBe("prompt> ");
+
+			ws.send("bye 198.51.100.20");
+			ws.close();
+			expect(sent.at(-1)).toBe("bye ***.***.***.***");
+			expect(close).toHaveBeenCalledOnce();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("masks the agent token but keeps the other settings", async () => {

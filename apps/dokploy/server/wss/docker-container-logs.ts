@@ -41,7 +41,6 @@ export const setupDockerContainerLogsWebSocketServer = (
 
 	// eslint-disable-next-line @typescript-eslint/no-misused-promises
 	wssTerm.on("connection", async (ws, req) => {
-		if (IS_DEMO) await hideServerDetailsInSocket(ws);
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const containerId = url.searchParams.get("containerId");
 		const tail = url.searchParams.get("tail") ?? "100";
@@ -57,6 +56,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 			closed = true;
 			stopLogs();
 		});
+		if (IS_DEMO) await hideServerDetailsInSocket(ws);
 		const { user, session } = await validateRequest(req);
 		auditWssConnection(ws, req, { user, session });
 		if (!(await hasPlanOverWss(user, session))) {

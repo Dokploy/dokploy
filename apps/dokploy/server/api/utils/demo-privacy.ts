@@ -8,6 +8,7 @@ export const DEMO_IP_MASK = "***.***.***.***";
 export const DEMO_KEY_MASK = "********";
 
 const REFRESH_MS = 60_000;
+const SOCKET_FLUSH_MS = 100;
 const PRIVATE_KEY_BLOCK =
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g;
 const SWARM_JOIN_TOKEN = /SWMTKN-1-[0-9a-z]+-[0-9a-z]+/gi;
@@ -140,12 +141,38 @@ const hasHiddenPath = (input: unknown): boolean => {
 export const isHiddenInDemo = (procedure: string, input: unknown) =>
 	HIDDEN_PROCEDURES.has(procedure) || hasHiddenPath(input);
 
+// Log output arrives in arbitrary chunks, so an unfinished line waits for the
+// rest: otherwise an IP split between two chunks would get past the mask.
 export const hideServerDetailsInSocket = async (ws: WebSocket) => {
 	await refreshServerIps();
 	const send = ws.send.bind(ws);
-	ws.send = ((data: unknown, ...rest: unknown[]) =>
-		send(
-			(typeof data === "string" ? hideInText(data) : data) as string,
-			...(rest as []),
-		)) as WebSocket["send"];
+	const close = ws.close.bind(ws);
+	let pending = "";
+	let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+	const flush = () => {
+		clearTimeout(flushTimer);
+		if (!pending) return;
+		const text = pending;
+		pending = "";
+		send(hideInText(text));
+	};
+
+	ws.send = ((data: unknown) => {
+		if (typeof data !== "string") return send(data as Buffer);
+		clearTimeout(flushTimer);
+		pending += data;
+		const lineEnd =
+			Math.max(pending.lastIndexOf("\n"), pending.lastIndexOf("\r")) + 1;
+		if (lineEnd > 0) {
+			send(hideInText(pending.slice(0, lineEnd)));
+			pending = pending.slice(lineEnd);
+		}
+		if (pending) flushTimer = setTimeout(flush, SOCKET_FLUSH_MS);
+	}) as WebSocket["send"];
+	ws.close = (...args) => {
+		flush();
+		close(...args);
+	};
+	ws.once("close", () => clearTimeout(flushTimer));
 };
