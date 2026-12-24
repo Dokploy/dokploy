@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { docker, paths } from "@dokploy/server/constants";
+import type { ServiceModeSwarm } from "@dokploy/server/db/schema/shared";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Compose } from "@dokploy/server/services/compose";
 import type { ContainerInfo, ResourceRequirements } from "dockerode";
@@ -674,6 +675,23 @@ export const calculateResources = ({
 	};
 };
 
+export const isJobMode = (mode?: ServiceModeSwarm | null) =>
+	!!(mode?.ReplicatedJob || mode?.GlobalJob);
+
+const modeKind = (mode?: ServiceModeSwarm | null) =>
+	(["ReplicatedJob", "GlobalJob", "Global"] as const).find(
+		(kind) => mode?.[kind],
+	) ?? "Replicated";
+
+/**
+ * Swarm cannot change a service's mode in place ("service mode change is not
+ * allowed"); the service has to be removed and created again.
+ */
+export const isSwarmModeChange = (
+	current?: ServiceModeSwarm | null,
+	next?: ServiceModeSwarm | null,
+) => modeKind(current) !== modeKind(next);
+
 export const generateConfigContainer = (
 	application: Partial<ApplicationNested>,
 ) => {
@@ -737,16 +755,19 @@ export const generateConfigContainer = (
 						Order: "start-first",
 					},
 				}),
-		...(updateConfigSwarm
-			? { UpdateConfig: updateConfigSwarm }
-			: {
-					// default config if no updateConfigSwarm provided
-					UpdateConfig: {
-						Parallelism: 1,
-						Order: "start-first",
-						FailureAction: "rollback",
-					},
-				}),
+		// Swarm rejects job services that carry an update config.
+		...(isJobMode(modeSwarm)
+			? {}
+			: updateConfigSwarm
+				? { UpdateConfig: updateConfigSwarm }
+				: {
+						// default config if no updateConfigSwarm provided
+						UpdateConfig: {
+							Parallelism: 1,
+							Order: "start-first",
+							FailureAction: "rollback",
+						},
+					}),
 		...(stopGracePeriodSwarm !== null &&
 			stopGracePeriodSwarm !== undefined && {
 				StopGracePeriod: stopGracePeriodSwarm,

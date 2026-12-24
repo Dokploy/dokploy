@@ -490,8 +490,49 @@ describe("mechanizeDockerContainer", () => {
 			expect(waitForSwarmServiceUpdateMock).toHaveBeenCalledTimes(1);
 		});
 
+		it("recreates the service when the Swarm mode kind changes", async () => {
+			const removeMock = vi.fn(async () => undefined);
+			mockExistingService({ Mode: { Replicated: { Replicas: 1 } } });
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+				remove: removeMock,
+			} as never);
+			inspectMock
+				.mockResolvedValueOnce({
+					Version: { Index: 7 },
+					Spec: {
+						TaskTemplate: { ForceUpdate: 2 },
+						Mode: { Replicated: { Replicas: 1 } },
+					},
+				} as never)
+				.mockRejectedValue(new Error("service not found"));
+
+			await mechanizeDockerContainer(
+				createApplication({
+					modeSwarm: { ReplicatedJob: { TotalCompletions: 1 } },
+				}),
+			);
+
+			expect(removeMock).toHaveBeenCalledTimes(1);
+			expect(updateMock).not.toHaveBeenCalled();
+			expect(createServiceMock).toHaveBeenCalledTimes(1);
+			expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+		});
+
+		it("updates in place when only the replica count changes", async () => {
+			mockExistingService({ Mode: { Replicated: { Replicas: 1 } } });
+
+			await mechanizeDockerContainer(
+				createApplication({ modeSwarm: { Replicated: { Replicas: 3 } } }),
+			);
+
+			expect(updateMock).toHaveBeenCalledTimes(1);
+			expect(createServiceMock).not.toHaveBeenCalled();
+		});
+
 		it("does not wait for job services", async () => {
-			mockExistingService({});
+			mockExistingService({ Mode: { ReplicatedJob: { TotalCompletions: 1 } } });
 
 			await mechanizeDockerContainer(
 				createApplication({
@@ -501,6 +542,28 @@ describe("mechanizeDockerContainer", () => {
 
 			expect(updateMock).toHaveBeenCalledTimes(1);
 			expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+		});
+	});
+
+	it("omits UpdateConfig for job services, which Swarm rejects", async () => {
+		await mechanizeDockerContainer(
+			createApplication({
+				modeSwarm: { ReplicatedJob: { TotalCompletions: 1 } },
+			}),
+		);
+
+		const settings = createServiceMock.mock.calls[0]?.[0];
+		expect(settings?.Mode).toEqual({ ReplicatedJob: { TotalCompletions: 1 } });
+		expect(settings?.UpdateConfig).toBeUndefined();
+	});
+
+	it("keeps the default UpdateConfig for replicated services", async () => {
+		await mechanizeDockerContainer(createApplication());
+
+		expect(createServiceMock.mock.calls[0]?.[0].UpdateConfig).toEqual({
+			Parallelism: 1,
+			Order: "start-first",
+			FailureAction: "rollback",
 		});
 	});
 
