@@ -168,7 +168,7 @@ export const deleteUserAccountData = async (userId: string) => {
 		// their audit trail, but without the deleted user's PII.
 		await tx
 			.update(auditLog)
-			.set({ userEmail: ANONYMIZED_EMAIL })
+			.set({ userEmail: ANONYMIZED_EMAIL, ip: null, userAgent: null })
 			.where(eq(auditLog.userId, userId));
 
 		await tx.delete(invitation).where(eq(invitation.email, target.email));

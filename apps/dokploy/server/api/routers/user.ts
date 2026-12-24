@@ -462,6 +462,12 @@ export const userRouter = createTRPCRouter({
 						password: bcrypt.hashSync(input.password, 10),
 					})
 					.where(eq(account.userId, ctx.user.id));
+				await audit(ctx, {
+					action: "update",
+					resourceType: "password",
+					resourceId: ctx.user.id,
+					resourceName: ctx.user.email,
+				});
 
 				await db
 					.delete(session)
@@ -808,7 +814,7 @@ export const userRouter = createTRPCRouter({
 					action: "update",
 					resourceType: "user",
 					resourceId: input.id,
-					metadata: { permissions: rest },
+					resourceName: (await findUserById(input.id)).email,
 				});
 			} catch (error) {
 				throw error;
@@ -861,7 +867,7 @@ export const userRouter = createTRPCRouter({
 				await db.delete(apikey).where(eq(apikey.id, input.apiKeyId));
 				await audit(ctx, {
 					action: "delete",
-					resourceType: "user",
+					resourceType: "apiKey",
 					resourceId: input.apiKeyId,
 					resourceName: apiKeyToDelete.name || undefined,
 				});
@@ -906,7 +912,7 @@ export const userRouter = createTRPCRouter({
 			const apiKey = await createApiKey(ctx.user.id, input);
 			await audit(ctx, {
 				action: "create",
-				resourceType: "user",
+				resourceType: "apiKey",
 				resourceId: apiKey.id,
 				resourceName: input.name,
 			});
@@ -980,12 +986,19 @@ export const userRouter = createTRPCRouter({
 				});
 			}
 
-			return await createOrganizationUserWithCredentials({
+			const result = await createOrganizationUserWithCredentials({
 				organizationId: ctx.session.activeOrganizationId,
 				email: input.email,
 				password: input.password,
 				role: input.role,
 			});
+			await audit(ctx, {
+				action: "create",
+				resourceType: "user",
+				resourceName: input.email,
+				metadata: { role: input.role },
+			});
+			return result;
 		}),
 	sendInvitation: withPermission("member", "create")
 		.use(requireSensitiveVerification)

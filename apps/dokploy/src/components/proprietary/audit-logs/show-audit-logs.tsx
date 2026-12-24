@@ -1,45 +1,33 @@
 import React from "react";
 import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
 import { api } from "~/utils/api";
-import { columns } from "./columns";
-import { type AuditLogFilters, DataTable } from "./data-table";
+import { type AuditLogFilters, AuditLogList } from "./audit-log-list";
 import type { AuditLogQueryFilters } from "./export-audit-logs";
 
 function AuditLogsContent() {
 	const [pageIndex, setPageIndex] = React.useState(0);
 	const [pageSize, setPageSize] = React.useState(50);
 	const [filters, setFilters] = React.useState<AuditLogFilters>({
-		userEmail: "",
-		resourceName: "",
+		search: "",
 		action: "",
 		resourceType: "",
+		status: "",
 		dateRange: undefined,
 	});
 
-	const [debouncedText, setDebouncedText] = React.useState({
-		userEmail: "",
-		resourceName: "",
-	});
+	const [search, setSearch] = React.useState("");
 
 	React.useEffect(() => {
 		const t = setTimeout(() => {
-			setDebouncedText({
-				userEmail: filters.userEmail,
-				resourceName: filters.resourceName,
-			});
+			setSearch(filters.search.trim());
 			setPageIndex(0);
 		}, 400);
 		return () => clearTimeout(t);
-	}, [filters.userEmail, filters.resourceName]);
+	}, [filters.search]);
 
-	const handleFilterChange = <K extends keyof AuditLogFilters>(
-		key: K,
-		value: AuditLogFilters[K],
-	) => {
-		setFilters((prev) => ({ ...prev, [key]: value }));
-		if (key !== "userEmail" && key !== "resourceName") {
-			setPageIndex(0);
-		}
+	const handleFilterChange = (next: Partial<AuditLogFilters>) => {
+		setFilters((prev) => ({ ...prev, ...next }));
+		if (!("search" in next)) setPageIndex(0);
 	};
 
 	const handlePageSizeChange = (size: number) => {
@@ -48,26 +36,24 @@ function AuditLogsContent() {
 	};
 
 	const appliedFilters: AuditLogQueryFilters = {
-		userEmail: debouncedText.userEmail || undefined,
-		resourceName: debouncedText.resourceName || undefined,
+		search: search || undefined,
 		action: filters.action || undefined,
 		resourceType: filters.resourceType || undefined,
+		status: filters.status || undefined,
 		from: filters.dateRange?.from,
 		to: filters.dateRange?.to,
 	};
 
-	const { data, isLoading } = api.auditLog.all.useQuery({
+	const { data, isLoading, isError } = api.auditLog.all.useQuery({
 		...appliedFilters,
 		limit: pageSize,
 		offset: pageIndex * pageSize,
 	});
 
 	return (
-		<DataTable
-			columns={columns}
-			data={data?.logs ?? []}
+		<AuditLogList
+			logs={data?.logs ?? []}
 			total={data?.total ?? 0}
-			exportLimit={data?.exportLimit}
 			pageIndex={pageIndex}
 			pageSize={pageSize}
 			filters={filters}
@@ -76,6 +62,7 @@ function AuditLogsContent() {
 			onPageSizeChange={handlePageSizeChange}
 			onFilterChange={handleFilterChange}
 			isLoading={isLoading}
+			isError={isError}
 		/>
 	);
 }

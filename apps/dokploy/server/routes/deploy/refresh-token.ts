@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { applications } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
 import {
 	extractImageName,
@@ -300,6 +301,7 @@ export default async function handler(
 					},
 				);
 			}
+			await auditWebhookDeploy(req, body, jobData);
 		} catch (error) {
 			logWebhookError("Error deploying Application:", error);
 			sendJson(res, 400, { message: "Error deploying Application" });

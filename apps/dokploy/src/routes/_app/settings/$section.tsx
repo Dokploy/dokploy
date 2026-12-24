@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_app/settings/$section")({
 		error?: string;
 		deployment?: string;
 		backup?: string;
+		event?: string;
 	} => ({
 		checkout: typeof search.checkout === "string" ? search.checkout : undefined,
 		connected:
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_app/settings/$section")({
 		deployment:
 			typeof search.deployment === "string" ? search.deployment : undefined,
 		backup: typeof search.backup === "string" ? search.backup : undefined,
+		event: typeof search.event === "string" ? search.event : undefined,
 	}),
 	component: Page,
 });

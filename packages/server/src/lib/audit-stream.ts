@@ -20,7 +20,7 @@ export interface AuditStreamEvent {
 	organizationId?: string | null;
 	sessionId?: string | null;
 	impersonatedBy?: string | null;
-	authMethod?: "session" | "apiKey" | "oauth" | "anonymous";
+	authMethod?: "session" | "apiKey" | "oauth" | "webhook" | "anonymous";
 	apiKeyId?: string | null;
 	oauthClientId?: string | null;
 	ip?: string | null;
@@ -51,7 +51,7 @@ export const emitAuditEvent = (event: AuditStreamEvent) => {
 };
 
 const SECRET_KEY =
-	/pass(word|phrase)?|secret|token|api[-_]?key|key$|authorization|cookie|credential|webhook_?url|connection_?string|dsn|otp|backup_?codes|build_?args|env$|env_?(variables|vars)|compose_?file|docker_?compose|traefik_?config|additional_?flags|extra_?config|^content$|^headers$|^code$/i;
+	/pass(word|phrase)?|secret|token|api[-_]?key|key$|pvk$|authorization|cookie|credential|webhook_?url|connection_?string|dsn|otp|backup_?codes|build_?args|env$|env_?(variables|vars)|compose_?file|docker_?compose|traefik_?config|additional_?flags|extra_?config|^content$|^headers$|^code$/i;
 const ID_KEY = /Ids?$/;
 // Custom webhook endpoints often embed the token in the path (/services/T/B/XXX).
 const ORIGIN_ONLY_KEY = /endpoint$/i;
@@ -273,7 +273,8 @@ export const requestNetworkFields = (
 	const forwardedFor = readHeader(headers, "x-forwarded-for");
 	return {
 		ip:
-			readHeader(headers, "cf-connecting-ip") ||
+			// Anyone can send this header to an instance that is not behind Cloudflare.
+			(IS_CLOUD && readHeader(headers, "cf-connecting-ip")) ||
 			forwardedFor?.split(",")[0]?.trim() ||
 			remoteAddress ||
 			null,
