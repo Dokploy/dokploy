@@ -9,6 +9,7 @@ import { logger } from "@dokploy/server/lib/logger";
 import {
 	type BackupSchedule,
 	findBackupById,
+	findBackupsByDbId,
 } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
@@ -16,6 +17,7 @@ import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
+import { postJob } from "./jobs-service";
 import { runLibsqlBackup } from "./libsql";
 import { runMariadbBackup } from "./mariadb";
 import { runMongoBackup } from "./mongo";
@@ -24,7 +26,10 @@ import { runPostgresBackup } from "./postgres";
 import { redactRcloneCredentials } from "./redact";
 import { runWebServerBackup } from "./web-server";
 
-export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
+export const scheduleBackup = ({
+	backupId,
+	schedule,
+}: Pick<BackupSchedule, "backupId" | "schedule">) => {
 	scheduleJob(backupId, schedule, async () => {
 		const backup = await findBackupById(backupId);
 		const { databaseType, postgres, mysql, mongo, mariadb, libsql, compose } =
@@ -59,6 +64,31 @@ export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
 export const removeScheduleBackup = (backupId: string) => {
 	const currentJob = scheduledJobs[backupId];
 	currentJob?.cancel();
+};
+
+export const startBackupSchedules = async (
+	databaseId: string,
+	type: "postgres" | "mysql" | "mariadb" | "mongo",
+	onData?: (data: string) => void,
+) => {
+	try {
+		const backups = await findBackupsByDbId(databaseId, type);
+		for (const { backupId, schedule, enabled } of backups) {
+			if (!enabled) continue;
+			if (IS_CLOUD) {
+				await postJob("/create-backup", {
+					type: "backup",
+					cronSchedule: schedule,
+					backupId,
+				});
+			} else if (!scheduledJobs[backupId]) {
+				scheduleBackup({ backupId, schedule });
+			}
+		}
+	} catch (error) {
+		console.error("Could not start the backup schedules", error);
+		onData?.("Could not start the backup schedules");
+	}
 };
 
 export const getBackupTimestamp = () =>
