@@ -22,6 +22,7 @@ import {
 	initVolumeBackupsCronJobs,
 	listenAgentSocket,
 	reloadTraefikDynamicConfig,
+	removeLegacyRedis,
 	sendDokployRestartNotifications,
 	setupDirectories,
 	startAgentTunnels,
@@ -399,6 +400,7 @@ const main = async () => {
 	if (isProd && !IS_CLOUD) {
 		createDefaultMiddlewares();
 		await initializeNetwork();
+		await removeLegacyRedis();
 		reloadTraefikDynamicConfig();
 		await initCronJobs();
 		await initSchedules();
