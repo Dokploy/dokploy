@@ -51,6 +51,7 @@ import { shouldAuditProcedure } from "./utils/audit";
 import {
 	hideServerDetails,
 	isHiddenInDemo,
+	maskContainerEnv,
 	maskToken,
 } from "./utils/demo-privacy";
 import { isAllowedForOAuthClient } from "./utils/oauth-access";
@@ -238,7 +239,9 @@ const readOnlyDemoProcedure = auditedProcedure.use(
 		}
 		return {
 			...result,
-			data: await hideServerDetails(maskToken(path, result.data)),
+			data: await hideServerDetails(
+				maskContainerEnv(path, maskToken(path, result.data)),
+			),
 		};
 	},
 );

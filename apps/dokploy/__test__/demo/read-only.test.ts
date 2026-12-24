@@ -63,6 +63,12 @@ const router = createTRPCRouter({
 	}),
 	settings: createTRPCRouter({
 		getUpdateData: publicProcedure.mutation(getUpdateData),
+		readTraefikEnv: publicProcedure.query(readFile),
+	}),
+	ai: createTRPCRouter({
+		getModels: publicProcedure
+			.input(z.object({ apiUrl: z.string(), apiKey: z.string() }))
+			.query(readFile),
 	}),
 	admin: createTRPCRouter({
 		getAgentSettings: publicProcedure.query(() => ({
@@ -83,6 +89,13 @@ const router = createTRPCRouter({
 			.query(readFile),
 	}),
 	docker: createTRPCRouter({
+		getConfig: publicProcedure.query(() => ({
+			Name: "/dokploy",
+			Config: {
+				Image: "dokploy/dokploy",
+				Env: ["DATABASE_URL=postgres://u:p@db/x?a=b", "EMPTY="],
+			},
+		})),
 		readContainerFile: publicProcedure
 			.input(z.object({ containerId: z.string(), path: z.string() }))
 			.query(readFile),
@@ -178,6 +191,27 @@ describe("demo mode", () => {
 			caller.sandbox.readFile({ sandboxId: "s1", path: "/app/key.pem" }),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
 		expect(readFile).not.toHaveBeenCalled();
+	});
+
+	it("refuses to call visitor URLs or read the Traefik env", async () => {
+		readFile.mockClear();
+		await expect(
+			caller.ai.getModels({ apiUrl: "http://127.0.0.1:8080", apiKey: "x" }),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await expect(caller.settings.readTraefikEnv()).rejects.toMatchObject({
+			code: "FORBIDDEN",
+		});
+		expect(readFile).not.toHaveBeenCalled();
+	});
+
+	it("masks container env values but keeps the rest of the config", async () => {
+		await expect(caller.docker.getConfig()).resolves.toEqual({
+			Name: "/dokploy",
+			Config: {
+				Image: "dokploy/dokploy",
+				Env: ["DATABASE_URL=********", "EMPTY=********"],
+			},
+		});
 	});
 
 	it("masks the agent token but keeps the other settings", async () => {

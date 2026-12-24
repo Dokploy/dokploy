@@ -734,7 +734,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 
 				if (githubTemplates.length > 0) {
 					return githubTemplates;
@@ -755,7 +757,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 				const allTags = githubTemplates.flatMap((template) => template.tags);
 				return _.uniq(allTags);
 			} catch (error) {

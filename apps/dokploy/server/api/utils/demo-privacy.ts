@@ -13,10 +13,12 @@ const PRIVATE_KEY_BLOCK =
 const SWARM_JOIN_TOKEN = /SWMTKN-1-[0-9a-z]+-[0-9a-z]+/gi;
 const HIDDEN_FILES = /(?:^|\/)acme\.json$/i;
 const HIDDEN_PROCEDURES = new Set([
+	"ai.getModels",
 	"docker.readContainerFile",
 	"dockerVolume.listVolumeFiles",
 	"dockerVolume.readVolumeFile",
 	"sandbox.readFile",
+	"settings.readTraefikEnv",
 ]);
 const MASKED_TOKENS = new Set([
 	"admin.getAgentSettings",
@@ -107,6 +109,21 @@ export const maskToken = <T>(procedure: string, value: T): T =>
 	MASKED_TOKENS.has(procedure) && value && typeof value === "object"
 		? ({ ...value, token: DEMO_KEY_MASK } as T)
 		: value;
+
+export const maskContainerEnv = <T>(procedure: string, value: T): T => {
+	if (procedure !== "docker.getConfig") return value;
+	const container = value as { Config?: { Env?: string[] | null } } | undefined;
+	if (!container?.Config?.Env) return value;
+	return {
+		...container,
+		Config: {
+			...container.Config,
+			Env: container.Config.Env.map(
+				(entry) => `${entry.split("=")[0]}=${DEMO_KEY_MASK}`,
+			),
+		},
+	} as T;
+};
 
 const cleanPath = (value: string) =>
 	path.posix.normalize(value.trim().replaceAll("\\", "/")).replace(/\/+$/, "");
