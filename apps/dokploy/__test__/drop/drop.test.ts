@@ -44,6 +44,7 @@ const baseApp: ApplicationNested = {
 	azureDevopsBuildPath: "/",
 	azureDevopsId: null,
 	previewRequireCollaboratorPermissions: false,
+	previewIsolatedVolumes: true,
 	giteaId: "",
 	giteaOwner: "",
 	giteaRepository: "",

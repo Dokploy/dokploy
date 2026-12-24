@@ -6,6 +6,7 @@ import {
 	GitPullRequest,
 	Hammer,
 	Pencil,
+	Rocket,
 	Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,7 @@ import { api } from "~/utils/api";
 import { ShowModalLogs } from "../../settings/web-server/show-modal-logs";
 import { ShowDeploymentsModal } from "../deployments/show-deployments-modal";
 import { AddPreviewDomain } from "./add-preview-domain";
+import { CreatePreview } from "./create-preview";
 import { ShowPreviewSettings } from "./show-preview-settings";
 
 interface Props {
@@ -36,6 +38,9 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 
 	const { mutateAsync: deletePreviewDeployment, isPending } =
 		api.previewDeployment.delete.useMutation();
+
+	const { mutateAsync: deployPreviewDeployment } =
+		api.previewDeployment.deploy.useMutation();
 
 	const { mutateAsync: redeployPreviewDeployment } =
 		api.previewDeployment.redeploy.useMutation();
@@ -51,6 +56,9 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 			refetchInterval: 2000,
 		},
 	);
+
+	const isDocker = data?.sourceType === "docker";
+	const canPreview = data?.sourceType !== "drop";
 
 	const handleDeletePreviewDeployment = async (previewDeploymentId: string) => {
 		deletePreviewDeployment({
@@ -69,14 +77,26 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Preview deployments</CardTitle>
-				{canEditService && (
-					<ShowPreviewSettings applicationId={applicationId} />
+				{canPreview && (
+					<div className="flex items-center gap-2">
+						{canEditService && (
+							<ShowPreviewSettings applicationId={applicationId} />
+						)}
+						{permissions?.deployment.create && (
+							<CreatePreview
+								key={data?.sourceType}
+								applicationId={applicationId}
+								isDocker={isDocker}
+							/>
+						)}
+					</div>
 				)}
 			</CardHeader>
 			<CardContent>
-				{!data?.isPreviewDeploymentsActive ? (
+				{!canPreview && !previewDeployments?.length ? (
 					<p className="text-sm text-muted-foreground">
-						Deploy every pull request to its own URL.
+						Connect this application to a Git repository or a Docker image to
+						deploy previews.
 					</p>
 				) : isLoadingPreviewDeployments ? (
 					<ListLoader rows={2} />
@@ -84,7 +104,14 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 					<EmptyState
 						icon={GitPullRequest}
 						title="No preview deployments"
-						description="Open a pull request to deploy a preview of it."
+						description={
+							isDocker
+								? "Deploy any tag of the image to its own URL."
+								: data?.isPreviewDeploymentsActive &&
+										data.sourceType === "github"
+									? "Open a pull request or pick a branch to deploy a preview of it."
+									: "Deploy any branch to its own URL."
+						}
 					/>
 				) : (
 					<RowList>
@@ -93,32 +120,43 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 							const url = domain
 								? `${domain.https ? "https" : "http"}://${domain.host}${domain.path || "/"}`
 								: null;
+							const label = deployment.pullRequestNumber
+								? `#${deployment.pullRequestNumber}`
+								: (deployment.imageTag ?? deployment.branch);
 							const status = STATUS[deployment.previewStatus] ?? IDLE;
 							return (
 								<Row
 									key={deployment.previewDeploymentId}
 									title={
-										<a
-											href={deployment.pullRequestURL}
-											target="_blank"
-											rel="noopener"
-											className="flex min-w-0 items-center gap-1.5 hover:underline"
-										>
-											<span className="shrink-0 font-normal text-muted-foreground">
-												#{deployment.pullRequestNumber}
-											</span>
-											<span className="truncate">
-												{deployment.pullRequestTitle}
-											</span>
-										</a>
+										!deployment.pullRequestURL ? (
+											<span className="truncate">{label}</span>
+										) : (
+											<a
+												href={deployment.pullRequestURL}
+												target="_blank"
+												rel="noopener"
+												className="flex min-w-0 items-center gap-1.5 hover:underline"
+											>
+												<span className="shrink-0 font-normal text-muted-foreground">
+													#{deployment.pullRequestNumber}
+												</span>
+												<span className="truncate">
+													{deployment.pullRequestTitle}
+												</span>
+											</a>
+										)
 									}
 									meta={
 										<span className="flex min-w-0 items-center gap-1.5">
-											<GitBranch className="size-3 shrink-0" />
-											<span className="shrink-0">{deployment.branch}</span>
+											{deployment.pullRequestURL && (
+												<>
+													<GitBranch className="size-3 shrink-0" />
+													<span className="shrink-0">{deployment.branch}</span>
+												</>
+											)}
 											{url && (
 												<>
-													<span>·</span>
+													{deployment.pullRequestURL && <span>·</span>}
 													<a
 														href={url}
 														target="_blank"
@@ -168,22 +206,20 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 											</ShowDeploymentsModal>
 											{permissions?.deployment.create && (
 												<DialogAction
-													title="Rebuild preview"
-													description="Rebuilds this preview without pulling new code."
+													title="Deploy preview"
+													description={`Pulls the latest ${deployment.imageTag ? "image" : "code"} of ${label} and deploys it.`}
 													type="default"
 													onClick={async () => {
-														await redeployPreviewDeployment({
+														await deployPreviewDeployment({
 															previewDeploymentId:
 																deployment.previewDeploymentId,
 														})
 															.then(() => {
-																toast.success("Rebuild started");
+																toast.success("Deployment started");
 																refetchPreviewDeployments();
 															})
-															.catch(() => {
-																toast.error(
-																	"Error rebuilding preview deployment",
-																);
+															.catch((error) => {
+																toast.error(error.message);
 															});
 													}}
 												>
@@ -191,13 +227,46 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 														variant="ghost"
 														size="icon-sm"
 														className="text-muted-foreground"
-														aria-label="Rebuild"
+														aria-label="Deploy"
 														disabled={deployment.previewStatus === "running"}
 													>
-														<Hammer className="size-3.5" />
+														<Rocket className="size-3.5" />
 													</Button>
 												</DialogAction>
 											)}
+											{permissions?.deployment.create &&
+												!deployment.imageTag && (
+													<DialogAction
+														title="Rebuild preview"
+														description="Rebuilds this preview without pulling new code."
+														type="default"
+														onClick={async () => {
+															await redeployPreviewDeployment({
+																previewDeploymentId:
+																	deployment.previewDeploymentId,
+															})
+																.then(() => {
+																	toast.success("Rebuild started");
+																	refetchPreviewDeployments();
+																})
+																.catch(() => {
+																	toast.error(
+																		"Error rebuilding preview deployment",
+																	);
+																});
+														}}
+													>
+														<Button
+															variant="ghost"
+															size="icon-sm"
+															className="text-muted-foreground"
+															aria-label="Rebuild"
+															disabled={deployment.previewStatus === "running"}
+														>
+															<Hammer className="size-3.5" />
+														</Button>
+													</DialogAction>
+												)}
 											{permissions?.domain.create && (
 												<AddPreviewDomain
 													previewDeploymentId={deployment.previewDeploymentId}
@@ -217,7 +286,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 												<DialogAction
 													type="destructive"
 													title="Delete preview"
-													description={`The preview for #${deployment.pullRequestNumber} and its containers will be removed.`}
+													description={`The preview for ${label}, its containers and its isolated volumes will be removed.`}
 													onClick={() =>
 														handleDeletePreviewDeployment(
 															deployment.previewDeploymentId,

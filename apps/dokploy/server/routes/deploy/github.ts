@@ -12,10 +12,12 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { Webhooks } from "@octokit/webhooks";
+import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { applications, compose, github } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
+import { queuePreviewDeployment } from "@/server/services/preview-deployment";
 import { deploy } from "@/server/utils/deploy";
 import { partitionPreviewApps } from "@/utils/preview-deployment";
 import { readBody, sendJson } from "../../http";
@@ -430,9 +432,6 @@ export default async function handler(
 					eq(applications.owner, owner),
 					eq(applications.githubId, githubResult.githubId),
 				),
-				with: {
-					previewDeployments: true,
-				},
 			});
 
 			const { authorizedApps, blockedAppNames, authorPermission } =
@@ -489,15 +488,6 @@ export default async function handler(
 						previewDeploymentResult?.previewDeploymentId || "";
 
 					if (!previewDeploymentResult && shouldCreateDeployment) {
-						// The limit only applies to new previews, existing ones must
-						// still be redeployed when the pull request is updated.
-						const previewLimit = app?.previewLimit ?? 3;
-						if ((app?.previewDeployments?.length ?? 0) >= previewLimit) {
-							console.warn(
-								`⚠️ Preview deployment limit (${previewLimit}) reached for ${app.name}, skipping preview for pull request #${prNumber}`,
-							);
-							return;
-						}
 						const previewDeployment = await createPreviewDeployment({
 							applicationId: app.applicationId as string,
 							branch: prBranch,
@@ -505,56 +495,28 @@ export default async function handler(
 							pullRequestNumber: prNumber,
 							pullRequestTitle: prTitle,
 							pullRequestURL: prURL,
-						}).catch(async (error) => {
-							// The row is saved before the domain; drop it so a retry can recreate it.
-							await findPreviewDeploymentByApplicationId(
-								app.applicationId,
-								prId,
-							)
-								.then(
-									(partial) =>
-										partial &&
-										removePreviewDeployment(partial.previewDeploymentId),
-								)
-								.catch((cleanupError) =>
-									console.error(
-										"Failed to clean up partial preview deployment:",
-										cleanupError,
-									),
-								);
-							throw error;
 						});
 						previewDeploymentId = previewDeployment.previewDeploymentId;
 					}
 
 					if (!previewDeploymentId) return;
 
-					const jobData: DeploymentJob = {
-						applicationId: app.applicationId as string,
+					await queuePreviewDeployment(previewDeploymentId, {
+						type: "deploy",
 						titleLog: "Preview Deployment",
 						descriptionLog: `Hash: ${deploymentHash}`,
-						type: "deploy",
-						applicationType: "application-preview",
-						server: !!app.serverId,
-						serverId: app.serverId ?? undefined,
-						previewDeploymentId,
-					};
-
-					if (IS_CLOUD && app.serverId) {
-						deploy(jobData).catch((error) => {
-							console.error("Background deployment failed:", error);
-						});
+					});
+				}).catch((error) => {
+					// Over the limit there is nothing for GitHub to retry.
+					if (
+						error instanceof TRPCError &&
+						error.code === "PRECONDITION_FAILED"
+					) {
+						console.warn(
+							`⚠️ Skipping preview for pull request #${prNumber} in ${app.name}: ${error.message}`,
+						);
 						return;
 					}
-					await myQueue.add(
-						"deployments",
-						{ ...jobData },
-						{
-							removeOnComplete: true,
-							removeOnFail: true,
-						},
-					);
-				}).catch((error) => {
 					console.error(
 						`Error creating preview deployment for ${app.name}:`,
 						error,

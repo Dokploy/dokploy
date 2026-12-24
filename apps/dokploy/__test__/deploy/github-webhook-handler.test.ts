@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createNodeRequest,
@@ -75,6 +76,10 @@ vi.mock("@dokploy/server", () => ({
 	createPreviewDeployment: mocks.createPreviewDeployment,
 	createSecurityBlockedComment: vi.fn(),
 	findGithubById: vi.fn(),
+	findPreviewDeploymentById: vi.fn(async () => ({
+		applicationId: "application-id",
+		application: { serverId: null },
+	})),
 	findPreviewDeploymentByApplicationId:
 		mocks.findPreviewDeploymentByApplicationId,
 	findPreviewDeploymentsByPullRequestIdForGithub:
@@ -369,8 +374,6 @@ describe("GitHub app webhook preview deployments", () => {
 		name: "my-app",
 		serverId: null,
 		previewLabels: [],
-		previewLimit: 3,
-		previewDeployments: [],
 		previewRequireCollaboratorPermissions: false,
 		...overrides,
 	});
@@ -453,13 +456,8 @@ describe("GitHub app webhook preview deployments", () => {
 		});
 	});
 
-	it("redeploys an existing preview even when the limit is reached", async () => {
-		mocks.applicationsFindMany.mockResolvedValue([
-			createApplication({
-				previewLimit: 2,
-				previewDeployments: createPreviewDeployments(3),
-			}),
-		]);
+	it("redeploys an existing preview without creating another", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([createApplication()]);
 		mocks.findPreviewDeploymentByApplicationId.mockResolvedValue({
 			previewDeploymentId: "existing-preview-0",
 		});
@@ -484,18 +482,15 @@ describe("GitHub app webhook preview deployments", () => {
 		expect(res.status).toHaveBeenCalledWith(200);
 	});
 
-	it("does not create a new preview once the limit is reached", async () => {
-		mocks.applicationsFindMany.mockResolvedValue([
-			createApplication({
-				previewLimit: 2,
-				previewDeployments: createPreviewDeployments(2),
-			}),
-		]);
+	it("skips the pull request without failing the delivery at the limit", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([createApplication()]);
+		mocks.createPreviewDeployment.mockRejectedValue(
+			new TRPCError({ code: "PRECONDITION_FAILED", message: "limit of 2" }),
+		);
 		const res = createResponse();
 
 		await callHandler(createPullRequestRequest("opened"), res);
 
-		expect(mocks.createPreviewDeployment).not.toHaveBeenCalled();
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
 		expect(res.status).toHaveBeenCalledWith(200);
 	});
@@ -573,7 +568,7 @@ describe("GitHub app webhook preview deployments", () => {
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(2);
 	});
 
-	it("recreates a preview whose creation failed after saving the row", async () => {
+	it("recreates a preview whose creation failed", async () => {
 		mocks.applicationsFindMany.mockResolvedValue([createApplication()]);
 		let preview: { previewDeploymentId: string } | undefined;
 		mocks.findPreviewDeploymentByApplicationId.mockImplementation(() =>
@@ -583,16 +578,11 @@ describe("GitHub app webhook preview deployments", () => {
 		mocks.createPreviewDeployment.mockImplementation(async () => {
 			attempts++;
 			if (attempts === 1) {
-				preview = { previewDeploymentId: "partial-preview" };
 				throw new Error("domain setup failed");
 			}
 			preview = { previewDeploymentId: "retried-preview" };
 			return preview;
 		});
-		mocks.removePreviewDeployment.mockImplementation(async () => {
-			preview = undefined;
-		});
-
 		const results = await Promise.allSettled(
 			["opened", "labeled"].map((action) =>
 				callHandler(createPullRequestRequest(action), createResponse()),
@@ -603,9 +593,6 @@ describe("GitHub app webhook preview deployments", () => {
 			"fulfilled",
 			"rejected",
 		]);
-		expect(mocks.removePreviewDeployment).toHaveBeenCalledWith(
-			"partial-preview",
-		);
 		expect(mocks.createPreviewDeployment).toHaveBeenCalledTimes(2);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 		expect(mocks.queueAdd).toHaveBeenCalledWith(
@@ -613,41 +600,6 @@ describe("GitHub app webhook preview deployments", () => {
 			expect.objectContaining({ previewDeploymentId: "retried-preview" }),
 			expect.anything(),
 		);
-	});
-
-	it("falls back to the default limit when none is configured", async () => {
-		mocks.applicationsFindMany.mockResolvedValue([
-			createApplication({
-				previewLimit: null,
-				previewDeployments: createPreviewDeployments(2),
-			}),
-		]);
-		const res = createResponse();
-
-		await callHandler(createPullRequestRequest("opened"), res);
-
-		expect(mocks.createPreviewDeployment).toHaveBeenCalledWith(
-			expect.objectContaining({
-				applicationId: "application-id",
-				branch: "feature",
-				pullRequestId: 987,
-				pullRequestNumber: 42,
-			}),
-		);
-		expect(mocks.queueAdd).toHaveBeenCalledWith(
-			"deployments",
-			expect.objectContaining({
-				applicationId: "application-id",
-				applicationType: "application-preview",
-				previewDeploymentId: "new-preview-id",
-				type: "deploy",
-			}),
-			expect.objectContaining({
-				removeOnComplete: true,
-				removeOnFail: true,
-			}),
-		);
-		expect(res.status).toHaveBeenCalledWith(200);
 	});
 
 	it("deploys the other apps and still fails the delivery when one app fails", async () => {
@@ -682,7 +634,6 @@ describe("GitHub app webhook preview deployments", () => {
 		expect(mocks.queueAdd).toHaveBeenCalledWith(
 			"deployments",
 			expect.objectContaining({
-				applicationId: "healthy-app-id",
 				applicationType: "application-preview",
 				previewDeploymentId: "healthy-preview-id",
 			}),
@@ -732,10 +683,8 @@ describe("GitHub app webhook preview deployments (issue #4902)", () => {
 		applicationId: "application-id",
 		name: "preview-app",
 		serverId: null,
-		previewLimit: 3,
 		previewLabels: ["preview"],
 		previewRequireCollaboratorPermissions: true,
-		previewDeployments: [],
 		...overrides,
 	});
 
