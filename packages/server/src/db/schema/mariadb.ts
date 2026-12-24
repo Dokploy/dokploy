@@ -70,6 +70,9 @@ export const mariadb = pgTable("mariadb", {
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
 	//
@@ -228,7 +231,12 @@ export const apiUpdateMariaDB = createSchema
 		mariadbId: z.string().min(1),
 		dockerImage: z.string().optional(),
 	})
-	.omit({ serverId: true, environmentId: true, assignedTo: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+	});
 
 export const apiRebuildMariadb = createSchema
 	.pick({

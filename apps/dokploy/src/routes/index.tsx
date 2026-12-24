@@ -37,6 +37,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { authClient } from "~/lib/auth-client";
+import { getMcpResumeUrl } from "~/lib/mcp-oauth";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
@@ -53,8 +54,11 @@ const _TwoFactorSchema = z.object({
 type LoginForm = z.infer<typeof LoginSchema>;
 
 export const Route = createFileRoute("/")({
-	validateSearch: (search: Record<string, unknown>): { error?: string } => ({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { error?: string; mcp?: string } => ({
 		error: typeof search.error === "string" ? search.error : undefined,
+		mcp: typeof search.mcp === "string" ? search.mcp : undefined,
 	}),
 	beforeLoad: async ({ context }) => {
 		const isCloud = await context.trpc.settings.isCloud.fetch();
@@ -140,6 +144,11 @@ function Home() {
 	}, [queryError]);
 
 	const goToDashboard = async () => {
+		const resumeUrl = getMcpResumeUrl();
+		if (resumeUrl) {
+			window.location.assign(resumeUrl);
+			return;
+		}
 		await queryClient.invalidateQueries({ refetchType: "none" });
 		await navigate({ to: "/projects" });
 	};

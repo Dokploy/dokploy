@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+	Boxes,
 	Check,
 	ChevronsUpDown,
 	LogOut,
@@ -148,6 +149,12 @@ export const Header = () => {
 		permissions?.server.read ||
 		permissions?.sandbox.read
 	);
+	const canSeeServices =
+		permissions?.service.read ||
+		permissions?.domain.read ||
+		permissions?.deployment.read ||
+		permissions?.backup.read ||
+		permissions?.volumeBackup.read;
 	const nav = NAV.filter(
 		(item) => item.to !== "/infrastructure" || canSeeInfrastructure,
 	);
@@ -453,6 +460,14 @@ export const Header = () => {
 								Profile
 							</Link>
 						</DropdownMenuItem>
+						{canSeeServices && (
+							<DropdownMenuItem asChild className="h-8">
+								<Link to="/services">
+									<Boxes className="text-muted-foreground" />
+									Services
+								</Link>
+							</DropdownMenuItem>
+						)}
 						{canSeeInfrastructure && (
 							<DropdownMenuItem asChild className="h-8">
 								<Link to="/infrastructure">

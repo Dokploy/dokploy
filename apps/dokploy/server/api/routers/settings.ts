@@ -65,6 +65,7 @@ import {
 	writeTraefikSetup,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
@@ -1455,7 +1456,7 @@ export const settingsRouter = createTRPCRouter({
 	updateLogCleanup: adminProcedure
 		.input(
 			z.object({
-				cronExpression: z.string().nullable(),
+				cronExpression: cronExpressionSchema.or(z.literal("")).nullable(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {

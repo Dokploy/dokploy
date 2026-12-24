@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { ShowImport } from "~/components/dashboard/application/advanced/import/show-import";
 import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
 import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
@@ -17,6 +18,7 @@ import { UpdateCompose } from "~/components/dashboard/compose/update-compose";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { AssignComposeNetworks } from "~/components/dashboard/networks/assign-compose-networks";
 import { TransferService } from "~/components/dashboard/shared/transfer-service";
+import { ComposeResourceLimits } from "~/components/proprietary/resource-limits/compose-resource-limits";
 import { api } from "~/utils/api";
 import { ServiceMonitoring } from "./service-monitoring";
 import { ServicePanel } from "./service-panel";
@@ -24,12 +26,12 @@ import type { CanvasService } from "./services";
 
 export const ComposePanel = ({ service }: { service: CanvasService }) => {
 	const composeId = service.id;
+	const { deployment } = useSearch({ from: "/_app/project/$projectId" });
 	const { data } = api.compose.one.useQuery(
 		{ composeId },
 		{ refetchInterval: 5000 },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const serverId = data?.serverId ?? "";
 	const appName = data?.appName ?? "";
 	const composeType = data?.composeType ?? "docker-compose";
@@ -64,6 +66,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 							type="compose"
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
+							initialOpenId={deployment}
 						/>
 					),
 				},
@@ -104,8 +107,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					hidden:
-						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
+					hidden: !permissions?.monitoring.read,
 					content: (
 						<ServiceMonitoring
 							appName={appName}
@@ -152,6 +154,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 						<>
 							<AddCommandCompose composeId={composeId} />
 							<IsolatedDeploymentTab composeId={composeId} />
+							<ComposeResourceLimits composeId={composeId} />
 							<ShowImport composeId={composeId} />
 						</>
 					),

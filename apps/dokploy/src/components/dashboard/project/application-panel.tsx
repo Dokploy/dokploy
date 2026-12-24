@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { ShowClusterSettings } from "~/components/dashboard/application/advanced/cluster/show-cluster-settings";
 import { ShowHighAvailability } from "~/components/dashboard/application/advanced/cluster/show-high-availability";
 import { AddCommand } from "~/components/dashboard/application/advanced/general/add-command";
@@ -28,12 +29,12 @@ import type { CanvasService } from "./services";
 
 export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 	const applicationId = service.id;
+	const { deployment } = useSearch({ from: "/_app/project/$projectId" });
 	const { data } = api.application.one.useQuery(
 		{ applicationId },
 		{ refetchInterval: 5000 },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const serverId = data?.serverId ?? "";
 
 	return (
@@ -68,6 +69,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 							type="application"
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
+							initialOpenId={deployment}
 						/>
 					),
 				},
@@ -87,8 +89,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 				{
 					id: "monitoring",
 					label: "Monitoring",
-					hidden:
-						!permissions?.monitoring.read || (!!data?.serverId && !isCloud),
+					hidden: !permissions?.monitoring.read,
 					content: (
 						<ServiceMonitoring
 							appName={data?.appName || ""}

@@ -148,30 +148,33 @@ describe("Deploy webhook for docker applications", () => {
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 	});
 
-	it("deploys Docker Hub webhooks for the configured tag", async () => {
-		mocks.applicationsFindFirst.mockResolvedValue({
-			applicationId: "application-id",
-			sourceType: "docker",
-			dockerImage: "dokploy/app:latest",
-			autoDeploy: true,
-			serverId: null,
-		});
-		const res = createResponse();
+	it.each(["latest", "42"])(
+		"deploys Docker Hub webhooks for the configured tag %s",
+		async (tag) => {
+			mocks.applicationsFindFirst.mockResolvedValue({
+				applicationId: "application-id",
+				sourceType: "docker",
+				dockerImage: `dokploy/app:${tag}`,
+				autoDeploy: true,
+				serverId: null,
+			});
+			const res = createResponse();
 
-		await callHandler(
-			createRequest(
-				{ "user-agent": "Go-http-client/1.1" },
-				{
-					push_data: { tag: "latest" },
-					repository: { repo_name: "dokploy/app" },
-				},
-			),
-			res,
-		);
+			await callHandler(
+				createRequest(
+					{ "user-agent": "Go-http-client/1.1" },
+					{
+						push_data: { tag },
+						repository: { repo_name: "dokploy/app" },
+					},
+				),
+				res,
+			);
 
-		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
-		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
-	});
+			expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+			expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
+		},
+	);
 });
 
 function callHandler(

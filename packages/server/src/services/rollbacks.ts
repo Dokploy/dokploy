@@ -9,7 +9,6 @@ import {
 } from "../db/schema";
 import { getRegistryTag } from "../utils/cluster/upload";
 import {
-	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateVolumeMounts,
@@ -30,6 +29,7 @@ import {
 	findRegistryByIdWithCredentials,
 	type Registry,
 } from "./registry";
+import { calculateServiceResources } from "./resource-limit-profile";
 
 export const createRollback = async (
 	input: z.infer<typeof createRollbackSchema>,
@@ -179,6 +179,7 @@ export const rollback = async (rollbackId: string) => {
 		application.appName,
 		result.image || "",
 		application.serverId,
+		application,
 		result.fullContext,
 	);
 };
@@ -186,7 +187,15 @@ export const rollback = async (rollbackId: string) => {
 const rollbackApplication = async (
 	appName: string,
 	image: string,
-	serverId?: string | null,
+	serverId: string | null | undefined,
+	live: Pick<
+		Application,
+		| "resourceLimitsOverride"
+		| "memoryLimit"
+		| "memoryReservation"
+		| "cpuLimit"
+		| "cpuReservation"
+	>,
 	fullContext?: Application & {
 		environment: Environment & {
 			project: Project;
@@ -219,23 +228,23 @@ const rollbackApplication = async (
 
 	const docker = await getRemoteDocker(serverId);
 
-	const {
-		env,
-		mounts,
-		cpuLimit,
-		memoryLimit,
-		memoryReservation,
-		cpuReservation,
-		command,
-		ports,
-	} = resolvedContext;
+	const { env, mounts, command, ports } = resolvedContext;
 
-	const resources = calculateResources({
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
-	});
+	// A locked service keeps its live limits, not the ones in the snapshot.
+	const resources = await calculateServiceResources(
+		{
+			...resolvedContext,
+			...(live.resourceLimitsOverride && {
+				memoryLimit: live.memoryLimit,
+				memoryReservation: live.memoryReservation,
+				cpuLimit: live.cpuLimit,
+				cpuReservation: live.cpuReservation,
+			}),
+			serverId: serverId ?? null,
+			resourceLimitsOverride: live.resourceLimitsOverride,
+		},
+		"application",
+	);
 
 	const volumesMount = generateVolumeMounts(mounts);
 

@@ -1,5 +1,5 @@
-import { Loader2 } from "lucide-react";
 import { lazy, Suspense } from "react";
+import { Skeleton } from "~/components/ui/skeleton";
 import type { CanvasService } from "./services";
 
 // Each panel pulls in every tab of its service type, so they load only once a service is opened.
@@ -14,8 +14,26 @@ const DatabasePanel = lazy(() =>
 );
 
 const PanelFallback = () => (
-	<div className="flex flex-1 items-center justify-center py-16 text-muted-foreground">
-		<Loader2 className="size-4 animate-spin" />
+	<div className="absolute inset-y-0 right-0 z-20 flex w-[max(60%,480px)] max-w-full flex-col border-l border-border bg-background max-md:w-full">
+		<div className="flex flex-col gap-3 px-[22px] pt-5">
+			<div className="flex items-center gap-3">
+				<Skeleton className="size-9" />
+				<div className="flex flex-1 flex-col gap-1.5">
+					<Skeleton className="h-4 w-32" />
+					<Skeleton className="h-3 w-56 max-w-full" />
+				</div>
+			</div>
+			<div className="flex h-10 items-center gap-4 border-b border-border">
+				{[80, 40, 64, 72].map((width) => (
+					<Skeleton key={width} className="h-3" style={{ width }} />
+				))}
+			</div>
+		</div>
+		<div className="flex flex-col gap-3 px-[22px] py-5">
+			<Skeleton className="h-16 w-full" />
+			<Skeleton className="h-16 w-full" />
+			<Skeleton className="h-16 w-full" />
+		</div>
 	</div>
 );
 

@@ -3,7 +3,19 @@ name: Build Docker images
 on:
   push:
     branches: [main, canary]
+    paths-ignore:
+      - "apps/agent/**"
+      - "Dockerfile.agent"
+      - "*.md"
+  schedule:
+    # Cached apt and rclone layers never pick up security updates on their own.
+    - cron: "37 4 * * 0"
   workflow_dispatch:
+
+concurrency:
+  # main gets a unique group so a release build is never cancelled.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -29,6 +41,11 @@ jobs:
             echo "tags=siumauricio/cloud:canary" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          cleanup: false
+
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
@@ -43,6 +60,9 @@ jobs:
           push: true
           tags: ${{ steps.meta-cloud.outputs.tags }}
           platforms: linux/amd64
+          no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: type=registry,ref=siumauricio/cloud:buildcache
+          cache-to: type=registry,ref=siumauricio/cloud:buildcache,mode=max
           build-args: |
             NEXT_PUBLIC_UMAMI_HOST=${{ secrets.NEXT_PUBLIC_UMAMI_HOST }}
             NEXT_PUBLIC_UMAMI_WEBSITE_ID=${{ secrets.NEXT_PUBLIC_UMAMI_WEBSITE_ID }}

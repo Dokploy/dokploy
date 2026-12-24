@@ -51,6 +51,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { ProjectScope } from "./project-scope";
 
 const notificationBaseSchema = z.object({
 	name: z.string().min(1, {
@@ -64,6 +65,10 @@ const notificationBaseSchema = z.object({
 	dokployRestart: z.boolean().default(false),
 	dockerCleanup: z.boolean().default(false),
 	serverThreshold: z.boolean().default(false),
+	projectIds: z
+		.array(z.string())
+		.min(1, { message: "Select at least one project" })
+		.nullish(),
 });
 
 export const notificationSchema = z.discriminatedUnion("type", [
@@ -396,6 +401,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					type: notification.notificationType,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "telegram") {
 				form.reset({
@@ -412,6 +418,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "discord") {
 				form.reset({
@@ -427,6 +434,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "email") {
 				form.reset({
@@ -446,6 +454,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "resend") {
 				form.reset({
@@ -462,6 +471,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "gotify") {
 				form.reset({
@@ -479,6 +489,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "ntfy") {
 				form.reset({
@@ -496,6 +507,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "mattermost") {
 				form.reset({
@@ -512,6 +524,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "lark") {
 				form.reset({
@@ -526,6 +539,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					dockerCleanup: notification.dockerCleanup,
 					volumeBackup: notification.volumeBackup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "teams") {
 				form.reset({
@@ -540,6 +554,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "custom") {
 				form.reset({
@@ -562,6 +577,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					volumeBackup: notification.volumeBackup,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			} else if (notification.notificationType === "pushover") {
 				form.reset({
@@ -580,6 +596,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
 				});
 			}
 		} else {
@@ -612,6 +629,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			volumeBackup,
 			dockerCleanup,
 			serverThreshold,
+			projectIds,
 		} = data;
 		let promise: Promise<unknown> | null = null;
 		if (data.type === "slack") {
@@ -629,6 +647,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				slackId: notification?.slackId || "",
 				notificationId: notificationId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "telegram") {
 			promise = telegramMutation.mutateAsync({
@@ -646,6 +665,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				telegramId: notification?.telegramId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "discord") {
 			promise = discordMutation.mutateAsync({
@@ -662,6 +682,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				discordId: notification?.discordId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "email") {
 			promise = emailMutation.mutateAsync({
@@ -682,6 +703,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				emailId: notification?.emailId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "resend") {
 			promise = resendMutation.mutateAsync({
@@ -699,6 +721,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				resendId: notification?.resendId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "gotify") {
 			promise = gotifyMutation.mutateAsync({
@@ -715,6 +738,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				dockerCleanup: dockerCleanup,
 				decoration: data.decoration,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				gotifyId: notification?.gotifyId || "",
 			});
@@ -733,6 +757,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				ntfyId: notification?.ntfyId || "",
 			});
@@ -752,6 +777,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				mattermostId: notification?.mattermostId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "lark") {
 			promise = larkMutation.mutateAsync({
@@ -767,6 +793,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				larkId: notification?.larkId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "teams") {
 			promise = teamsMutation.mutateAsync({
@@ -782,6 +809,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				notificationId: notificationId || "",
 				teamsId: notification?.teamsId || "",
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 			});
 		} else if (data.type === "custom") {
 			const headersRecord =
@@ -807,6 +835,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				customId: notification?.customId || "",
 			});
@@ -830,6 +859,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				name: data.name,
 				dockerCleanup: dockerCleanup,
 				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
 				notificationId: notificationId || "",
 				pushoverId: notification?.pushoverId || "",
 			});
@@ -1618,6 +1648,18 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 								))}
 							</div>
 						</div>
+
+						<FormField
+							control={control}
+							name="projectIds"
+							render={({ field }) => (
+								<FormItem className="flex flex-col gap-2">
+									<span className="app-label">Projects</span>
+									<ProjectScope value={field.value} onChange={field.onChange} />
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 					</form>
 
 					{mutation?.isError && (

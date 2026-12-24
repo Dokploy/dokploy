@@ -48,7 +48,6 @@ const Schema = z.object({
 	name: z.string().min(1, {
 		message: "Name is required",
 	}),
-	description: z.string().optional(),
 	ipAddress: z.string().min(1, {
 		message: "IP Address is required",
 	}),
@@ -133,7 +132,6 @@ export const HandleServers = ({
 		: api.server.create.useMutation();
 	const form = useForm({
 		defaultValues: {
-			description: "",
 			name: "",
 			ipAddress: "",
 			port: 22,
@@ -147,7 +145,6 @@ export const HandleServers = ({
 
 	useEffect(() => {
 		form.reset({
-			description: data?.description || "",
 			name: data?.name || "",
 			ipAddress: data?.ipAddress || "",
 			port: data?.port || 22,
@@ -165,7 +162,6 @@ export const HandleServers = ({
 	const onSubmit = async (data: Schema) => {
 		await mutateAsync({
 			name: data.name,
-			description: data.description || "",
 			ipAddress: data.ipAddress?.trim() || "",
 			port: data.port || 22,
 			username: data.username || "root",
@@ -210,34 +206,19 @@ export const HandleServers = ({
 							to create more.
 						</p>
 					)}
-					<div className="grid gap-4 sm:grid-cols-2">
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="Production" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Input placeholder="Optional" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</div>
+					<FormField
+						control={form.control}
+						name="name"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Name</FormLabel>
+								<FormControl>
+									<Input placeholder="Production" {...field} />
+								</FormControl>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
 					<ServerTypeField control={form.control} />
 					{isCloudServer && (
 						<AlertBlock type="info">

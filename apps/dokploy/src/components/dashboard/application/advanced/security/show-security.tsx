@@ -1,7 +1,8 @@
 import copy from "copy-to-clipboard";
-import { Clipboard, Trash2 } from "lucide-react";
+import { Clipboard, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
@@ -12,7 +13,7 @@ interface Props {
 }
 
 export const ShowSecurity = ({ applicationId }: Props) => {
-	const { data, refetch } = api.application.one.useQuery(
+	const { data, refetch, isPending } = api.application.one.useQuery(
 		{
 			applicationId,
 		},
@@ -23,21 +24,26 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 		api.security.delete.useMutation();
 
 	const utils = api.useUtils();
+	const addButton = (
+		<HandleSecurity applicationId={applicationId}>Add rule</HandleSecurity>
+	);
+
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Security</CardTitle>
-				{data && (
-					<HandleSecurity applicationId={applicationId}>
-						Add rule
-					</HandleSecurity>
-				)}
+				{!!data?.security.length && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
-				{data?.security.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
-						No basic auth rules yet.
-					</p>
+				{isPending ? (
+					<ListLoader rows={2} />
+				) : !data?.security.length ? (
+					<EmptyState
+						icon={ShieldCheck}
+						title="No basic auth rules"
+						description="Ask for a username and password before anyone reaches the app."
+						action={addButton}
+					/>
 				) : (
 					<div className="overflow-hidden rounded-lg border border-border">
 						{data?.security.map((security) => (

@@ -17,7 +17,7 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 const TD = "border-b border-accent px-[18px] py-[13px]";
 
-const formatDuration = (start: string | null, end: string | null) => {
+export const formatDuration = (start: string | null, end: string | null) => {
 	if (!start) return "—";
 	const seconds = Math.max(
 		0,
@@ -42,7 +42,7 @@ export const DeploymentsTable = ({
 	deployments: Deployment[];
 	empty?: string;
 }) => (
-	<div className="overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -73,7 +73,7 @@ export const DeploymentsTable = ({
 					return (
 						<tr
 							key={deployment.deploymentId}
-							className="transition-colors hover:bg-muted"
+							className="relative transition-colors hover:bg-muted"
 						>
 							<td className={`${TD} whitespace-nowrap`}>
 								{project ? (
@@ -84,8 +84,9 @@ export const DeploymentsTable = ({
 											environmentId: service?.environment.environmentId,
 											service: serviceId,
 											tab: "deployments",
+											deployment: deployment.deploymentId,
 										}}
-										className="font-semibold"
+										className="font-semibold after:absolute after:inset-0"
 									>
 										{service?.name}
 									</Link>
@@ -149,7 +150,7 @@ export const RecentDeployments = () => {
 				</h2>
 				<span className="flex-1" />
 				<Button size="sm" asChild>
-					<Link to="/deployments">
+					<Link to="/services" search={{ view: "deployments" }}>
 						View all
 						<ArrowRight className="size-3.5" />
 					</Link>

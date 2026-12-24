@@ -5,6 +5,7 @@ import {
 	buildAppName,
 	mariadb,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
 import { buildMariadb } from "@dokploy/server/utils/databases/mariadb";
 import {
@@ -158,6 +159,10 @@ export const deployMariadb = async (
 		}
 
 		await buildMariadb(mariadb);
+		for (const line of (await resolveServiceResources(mariadb, "mariadb"))
+			.adjustments) {
+			onData?.(line);
+		}
 		await waitForSwarmServiceConvergence(mariadb.appName, mariadb.serverId);
 		await updateMariadbById(mariadbId, {
 			applicationStatus: "done",

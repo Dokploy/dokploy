@@ -1,3 +1,4 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
 	CheckIcon,
@@ -77,7 +78,7 @@ type DatabaseType =
 const Schema = z
 	.object({
 		destinationId: z.string().min(1, "Destination required"),
-		schedule: z.string().min(1, "Schedule (Cron) required"),
+		schedule: cronExpressionSchema,
 		prefix: z.string().min(1, "Prefix required"),
 		customName: z
 			.string()

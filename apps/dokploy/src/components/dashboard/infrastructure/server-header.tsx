@@ -29,7 +29,6 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 			[
 				`${server.username}@${server.ipAddress}:${server.port}`,
 				server.serverType === "build" ? "Build server" : "Deploy server",
-				server.description,
 			]
 				.filter(Boolean)
 				.join(" · ")

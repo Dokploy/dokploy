@@ -38,6 +38,7 @@ const baseApp: ApplicationNested = {
 	autoDeploy: true,
 	enableSubmodules: false,
 	previewRequireCollaboratorPermissions: false,
+	previewIsolatedVolumes: true,
 	serverId: "",
 	branch: null,
 	dockerBuildStage: "",
@@ -108,7 +109,6 @@ const baseApp: ApplicationNested = {
 	dockerfile: null,
 	dockerImage: null,
 	dropBuildPath: null,
-	enabled: null,
 	env: null,
 	icon: null,
 	healthCheckSwarm: null,
@@ -135,14 +135,13 @@ const baseApp: ApplicationNested = {
 	rollbackConfigSwarm: null,
 	security: [],
 	sourceType: "git",
-	subtitle: null,
-	title: null,
 	updateConfigSwarm: null,
 	username: null,
 	dockerContextPath: null,
 	stopGracePeriodSwarm: null,
 	shmSize: null,
 	ulimitsSwarm: null,
+	resourceLimitsOverride: false,
 };
 
 const baseDomain: Domain = {

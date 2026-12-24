@@ -75,7 +75,7 @@ interface StatProps {
 	status?: string;
 }
 
-const Stat = ({ label, value, hint, status }: StatProps) => (
+export const Stat = ({ label, value, hint, status }: StatProps) => (
 	<div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
 		<span className="app-label">{label}</span>
 		<div className="flex min-w-0 items-baseline gap-2">
