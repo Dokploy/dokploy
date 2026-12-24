@@ -692,6 +692,21 @@ export const isSwarmModeChange = (
 	next?: ServiceModeSwarm | null,
 ) => modeKind(current) !== modeKind(next);
 
+/**
+ * Swarm stores job counts as unsigned integers and rejects anything else at
+ * deploy time, which during a mode switch is after the old service is gone.
+ */
+export const assertValidSwarmMode = (mode?: ServiceModeSwarm | null) => {
+	const job = mode?.ReplicatedJob;
+	for (const [name, value] of Object.entries(job ?? {})) {
+		if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+			throw new Error(
+				`Replicated Job ${name} must be a whole number of 0 or more, got ${value}`,
+			);
+		}
+	}
+};
+
 export const generateConfigContainer = (
 	application: Partial<ApplicationNested>,
 ) => {

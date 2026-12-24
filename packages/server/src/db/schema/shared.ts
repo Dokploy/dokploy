@@ -163,8 +163,8 @@ export const ReplicatedSchema = z
 
 export const ReplicatedJobSchema = z
 	.object({
-		MaxConcurrent: z.number().optional(),
-		TotalCompletions: z.number().optional(),
+		MaxConcurrent: z.number().int().nonnegative().optional(),
+		TotalCompletions: z.number().int().nonnegative().optional(),
 	})
 	.strict();
 

@@ -125,6 +125,17 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 			const toNumber = (value: unknown) =>
 				value !== undefined && value !== "" ? Number(value) : undefined;
 
+			const counts = [formData.TotalCompletions, formData.MaxConcurrent]
+				.map(toNumber)
+				.filter((value) => value !== undefined);
+			if (
+				formData.type === "ReplicatedJob" &&
+				counts.some((value) => !Number.isInteger(value) || value < 0)
+			) {
+				toast.error("Job counts must be whole numbers of 0 or more");
+				return;
+			}
+
 			const modeData =
 				formData.type === "Replicated"
 					? { Replicated: { Replicas: toNumber(formData.Replicas) } }
@@ -232,6 +243,8 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 										<FormControl>
 											<Input
 												type="number"
+												min={0}
+												step={1}
 												placeholder="1"
 												{...field}
 												value={field.value ?? ""}
@@ -250,6 +263,8 @@ export const ModeForm = ({ id, type }: ModeFormProps) => {
 										<FormControl>
 											<Input
 												type="number"
+												min={0}
+												step={1}
 												placeholder="1"
 												{...field}
 												value={field.value ?? ""}

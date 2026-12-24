@@ -14,6 +14,7 @@ import {
 	waitForSwarmServiceUpdate,
 } from "../docker/swarm-update";
 import {
+	assertValidSwarmMode,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
@@ -232,7 +233,13 @@ export const mechanizeDockerContainer = async (
 		console.log(error);
 		return null;
 	});
+	assertValidSwarmMode(Mode);
 	const recreate = !!inspect && isSwarmModeChange(inspect.Spec?.Mode, Mode);
+	// Like the update path below, keep service-level labels added outside
+	// Dokploy (e.g. traefik.* for the Swarm provider) when recreating.
+	const createSettings = recreate
+		? { ...settings, Labels: inspect?.Spec?.Labels ?? {} }
+		: settings;
 	const forceUpdate =
 		inspect && !recreate
 			? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
@@ -268,9 +275,9 @@ export const mechanizeDockerContainer = async (
 				},
 			});
 		} else if (authConfig) {
-			await docker.createService(authConfig, settings);
+			await docker.createService(authConfig, createSettings);
 		} else {
-			await docker.createService(settings);
+			await docker.createService(createSettings);
 		}
 		return true as const;
 	};

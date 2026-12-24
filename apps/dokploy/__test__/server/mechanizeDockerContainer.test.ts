@@ -504,6 +504,7 @@ describe("mechanizeDockerContainer", () => {
 					Spec: {
 						TaskTemplate: { ForceUpdate: 2 },
 						Mode: { Replicated: { Replicas: 1 } },
+						Labels: { "traefik.enable": "true" },
 					},
 				} as never)
 				.mockRejectedValue(new Error("service not found"));
@@ -517,7 +518,30 @@ describe("mechanizeDockerContainer", () => {
 			expect(removeMock).toHaveBeenCalledTimes(1);
 			expect(updateMock).not.toHaveBeenCalled();
 			expect(createServiceMock).toHaveBeenCalledTimes(1);
+			expect(createServiceMock.mock.calls[0]?.[0].Labels).toEqual({
+				"traefik.enable": "true",
+			});
 			expect(waitForSwarmServiceUpdateMock).not.toHaveBeenCalled();
+		});
+
+		it("rejects a negative job count before removing the service", async () => {
+			const removeMock = vi.fn(async () => undefined);
+			mockExistingService({ Mode: { Replicated: { Replicas: 1 } } });
+			getServiceMock.mockReturnValue({
+				inspect: inspectMock,
+				update: updateMock,
+				remove: removeMock,
+			} as never);
+
+			await expect(
+				mechanizeDockerContainer(
+					createApplication({
+						modeSwarm: { ReplicatedJob: { TotalCompletions: -1 } },
+					}),
+				),
+			).rejects.toThrow(/TotalCompletions/);
+			expect(removeMock).not.toHaveBeenCalled();
+			expect(createServiceMock).not.toHaveBeenCalled();
 		});
 
 		it("updates in place when only the replica count changes", async () => {
