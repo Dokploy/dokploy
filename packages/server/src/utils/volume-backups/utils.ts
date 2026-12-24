@@ -68,6 +68,29 @@ const getOrganizationId = (
 	return "";
 };
 
+const getProjectId = (
+	volumeBackup: Awaited<ReturnType<typeof findVolumeBackupById>>,
+): string => {
+	const services = [
+		volumeBackup.application,
+		volumeBackup.compose,
+		volumeBackup.postgres,
+		volumeBackup.mysql,
+		volumeBackup.mariadb,
+		volumeBackup.mongo,
+		volumeBackup.redis,
+		volumeBackup.libsql,
+	];
+
+	for (const service of services) {
+		if (service?.environment?.project?.projectId) {
+			return service.environment.project.projectId;
+		}
+	}
+
+	return "";
+};
+
 export const scheduleVolumeBackup = async (volumeBackupId: string) => {
 	const volumeBackup = await findVolumeBackupById(volumeBackupId);
 	scheduleJob(volumeBackupId, volumeBackup.cronExpression, async () => {
@@ -117,6 +140,7 @@ export const runVolumeBackup = async (volumeBackupId: string) => {
 		volumeBackup.application?.serverId || volumeBackup.compose?.serverId;
 	const projectName = getProjectName(volumeBackup);
 	const organizationId = getOrganizationId(volumeBackup);
+	const projectId = getProjectId(volumeBackup);
 	await findDestinationByIdForOrganization(
 		volumeBackup.destinationId,
 		organizationId,
@@ -156,6 +180,7 @@ export const runVolumeBackup = async (volumeBackupId: string) => {
 				serviceType: mappedServiceType,
 				type: "success",
 				organizationId,
+				projectId,
 			});
 		} catch (notificationError) {
 			console.error(
@@ -180,6 +205,7 @@ export const runVolumeBackup = async (volumeBackupId: string) => {
 				serviceType: mappedServiceType,
 				type: "error",
 				organizationId,
+				projectId,
 				errorMessage: error instanceof Error ? error.message : String(error),
 			});
 		} catch (notificationError) {

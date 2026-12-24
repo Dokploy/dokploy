@@ -65,6 +65,14 @@ export const ShowNotifications = () => {
 								enabled.length
 									? enabled.map((event) => event.label).join(", ")
 									: "No events"
+							}${
+								notification.projectIds
+									? ` · ${notification.projectIds.length} ${
+											notification.projectIds.length === 1
+												? "project"
+												: "projects"
+										}`
+									: ""
 							}`}
 							actions={
 								<>
