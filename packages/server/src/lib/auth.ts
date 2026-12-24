@@ -27,6 +27,10 @@ import {
 	getTrustedProviders,
 	getUserByToken,
 } from "../services/admin";
+import {
+	type RestrictedApiKey,
+	restrictApiKey,
+} from "../services/api-key-access";
 import { transferGitProvidersToOrganizationOwner } from "../services/git-provider";
 import {
 	assertCanAuthorizeMcpClient,
@@ -1088,7 +1092,8 @@ const validatedRequests = new WeakMap<
 	ReturnType<typeof resolveRequest>
 >();
 
-export const validateRequest = (
+/** Accepts restricted API keys: the caller must run through the tRPC middlewares that enforce them. */
+export const validateApiRequest = (
 	request: IncomingMessage,
 	{ allowOAuth = false }: { allowOAuth?: boolean } = {},
 ) => {
@@ -1100,12 +1105,26 @@ export const validateRequest = (
 	return result;
 };
 
+export const validateRequest = async (
+	request: IncomingMessage,
+	options?: { allowOAuth?: boolean },
+) => {
+	const result = await validateApiRequest(request, options);
+	return result.session && "restrictedApiKey" in result.session
+		? { session: null, user: null }
+		: result;
+};
+
 const buildOrganizationBoundRequest = (
 	user: typeof schema.user.$inferSelect,
 	member: typeof schema.member.$inferSelect & {
 		organization: typeof schema.organization.$inferSelect;
 	},
-	credential: { apiKeyId?: string; oauthClientId?: string },
+	credential: {
+		apiKeyId?: string;
+		oauthClientId?: string;
+		restrictedApiKey?: RestrictedApiKey;
+	},
 ) => ({
 	session: {
 		userId: user.id,
@@ -1122,7 +1141,7 @@ const buildOrganizationBoundRequest = (
 		createdAt: user.createdAt,
 		updatedAt: user.updatedAt,
 		twoFactorEnabled: user.twoFactorEnabled,
-		role: member.role || "member",
+		role: credential.restrictedApiKey?.member.role ?? (member.role || "member"),
 		ownerId: member.organization.ownerId || user.id,
 		enableEnterpriseFeatures: user.enableEnterpriseFeatures,
 		isValidEnterpriseLicense: user.isValidEnterpriseLicense,
@@ -1198,6 +1217,7 @@ const resolveRequest = async (
 				),
 				with: {
 					organization: true,
+					user: true,
 				},
 			});
 
@@ -1208,8 +1228,19 @@ const resolveRequest = async (
 				};
 			}
 
+			const restrictedApiKey =
+				apiKeyRecord.access &&
+				(await restrictApiKey(apiKeyRecord.id, apiKeyRecord.access, member));
+			if (apiKeyRecord.access && !restrictedApiKey) {
+				return {
+					session: null,
+					user: null,
+				};
+			}
+
 			return buildOrganizationBoundRequest(apiKeyRecord.user, member, {
 				apiKeyId: apiKeyRecord.id,
+				...(restrictedApiKey && { restrictedApiKey }),
 			});
 		} catch (error) {
 			console.error("Error verifying API key", error);

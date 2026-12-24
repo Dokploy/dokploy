@@ -3,11 +3,13 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	text,
 	timestamp,
 } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
+import type { ApiKeyAccess } from "../../lib/api-key-access";
 import { network } from "./network";
 import { projects } from "./project";
 import { server } from "./server";
@@ -291,6 +293,7 @@ export const apikey = pgTable("apikey", {
 	updatedAt: timestamp("updated_at").notNull(),
 	permissions: text("permissions"),
 	metadata: text("metadata"),
+	access: jsonb("access").$type<ApiKeyAccess>(),
 });
 
 export const apikeyRelations = relations(apikey, ({ one }) => ({

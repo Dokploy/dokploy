@@ -40,6 +40,8 @@ import {
 	ssoProvider,
 	user,
 } from "@dokploy/server/db/schema";
+import { apiKeyAccessSchema } from "@dokploy/server/lib/api-key-access";
+import { assertCanGrantApiKeyAccess } from "@dokploy/server/services/api-key-access";
 import {
 	checkPermission,
 	hasPermission,
@@ -80,6 +82,7 @@ const apiCreateApiKey = z.object({
 	metadata: z.object({
 		organizationId: z.string(),
 	}),
+	access: apiKeyAccessSchema.optional(),
 	// Rate limiting
 	rateLimitEnabled: z.boolean().optional(),
 	rateLimitTimeWindow: z.number().optional(),
@@ -257,6 +260,7 @@ export const userRouter = createTRPCRouter({
 								enabled: true,
 								expiresAt: true,
 								createdAt: true,
+								access: true,
 							},
 						},
 					},
@@ -885,6 +889,9 @@ export const userRouter = createTRPCRouter({
 						code: "FORBIDDEN",
 						message: "You are not a member of this organization",
 					});
+				}
+				if (input.access) {
+					await assertCanGrantApiKeyAccess(userMember, input.access);
 				}
 			}
 

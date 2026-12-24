@@ -34,13 +34,12 @@ import {
 	updateUser,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
-import {
-	reassignResources,
-	setServicesAssignedTo,
-} from "@dokploy/server/services/assignment";
+import { reassignResources } from "@dokploy/server/services/assignment";
 import {
 	addNewEnvironment,
 	addNewProject,
+	addNewService,
+	assertEnvironmentAccess,
 	checkPermission,
 	checkProjectAccess,
 	checkServicePermissionAndAccess,
@@ -135,10 +134,11 @@ export const projectRouter = createTRPCRouter({
 		.input(apiFindOneProject)
 		.query(async ({ input, ctx }) => {
 			if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-				const { accessedServices, accessedProjects } = await findMemberByUserId(
-					ctx.user.id,
-					ctx.session.activeOrganizationId,
-				);
+				const { accessedServices, accessedProjects, accessedEnvironments } =
+					await findMemberByUserId(
+						ctx.user.id,
+						ctx.session.activeOrganizationId,
+					);
 
 				if (!accessedProjects.includes(input.projectId)) {
 					throw new TRPCError({
@@ -154,6 +154,10 @@ export const projectRouter = createTRPCRouter({
 					),
 					with: {
 						environments: {
+							where: buildAccessFilter(
+								environments.environmentId,
+								accessedEnvironments,
+							),
 							with: {
 								applications: {
 									columns: {
@@ -162,7 +166,7 @@ export const projectRouter = createTRPCRouter({
 										icon: true,
 									},
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(
+									where: buildAccessFilter(
 										applications.applicationId,
 										accessedServices,
 									),
@@ -174,38 +178,32 @@ export const projectRouter = createTRPCRouter({
 										composeStatus: true,
 									},
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(
-										compose.composeId,
-										accessedServices,
-									),
+									where: buildAccessFilter(compose.composeId, accessedServices),
 								},
 								libsql: {
 									columns: { ...serviceColumns, libsqlId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(libsql.libsqlId, accessedServices),
+									where: buildAccessFilter(libsql.libsqlId, accessedServices),
 								},
 								mariadb: {
 									columns: { ...serviceColumns, mariadbId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(
-										mariadb.mariadbId,
-										accessedServices,
-									),
+									where: buildAccessFilter(mariadb.mariadbId, accessedServices),
 								},
 								mongo: {
 									columns: { ...serviceColumns, mongoId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(mongo.mongoId, accessedServices),
+									where: buildAccessFilter(mongo.mongoId, accessedServices),
 								},
 								mysql: {
 									columns: { ...serviceColumns, mysqlId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(mysql.mysqlId, accessedServices),
+									where: buildAccessFilter(mysql.mysqlId, accessedServices),
 								},
 								postgres: {
 									columns: { ...serviceColumns, postgresId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(
+									where: buildAccessFilter(
 										postgres.postgresId,
 										accessedServices,
 									),
@@ -213,7 +211,7 @@ export const projectRouter = createTRPCRouter({
 								redis: {
 									columns: { ...serviceColumns, redisId: true },
 									with: { server: { columns: { name: true } } },
-									where: buildServiceFilter(redis.redisId, accessedServices),
+									where: buildAccessFilter(redis.redisId, accessedServices),
 								},
 							},
 						},
@@ -273,7 +271,7 @@ export const projectRouter = createTRPCRouter({
 						where: environmentFilter,
 						with: {
 							applications: {
-								where: buildServiceFilter(
+								where: buildAccessFilter(
 									applications.applicationId,
 									accessedServices,
 								),
@@ -284,7 +282,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							libsql: {
-								where: buildServiceFilter(libsql.libsqlId, accessedServices),
+								where: buildAccessFilter(libsql.libsqlId, accessedServices),
 								columns: {
 									libsqlId: true,
 									name: true,
@@ -292,7 +290,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							mariadb: {
-								where: buildServiceFilter(mariadb.mariadbId, accessedServices),
+								where: buildAccessFilter(mariadb.mariadbId, accessedServices),
 								columns: {
 									mariadbId: true,
 									name: true,
@@ -300,7 +298,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							mongo: {
-								where: buildServiceFilter(mongo.mongoId, accessedServices),
+								where: buildAccessFilter(mongo.mongoId, accessedServices),
 								columns: {
 									mongoId: true,
 									name: true,
@@ -308,7 +306,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							mysql: {
-								where: buildServiceFilter(mysql.mysqlId, accessedServices),
+								where: buildAccessFilter(mysql.mysqlId, accessedServices),
 								columns: {
 									mysqlId: true,
 									name: true,
@@ -316,10 +314,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							postgres: {
-								where: buildServiceFilter(
-									postgres.postgresId,
-									accessedServices,
-								),
+								where: buildAccessFilter(postgres.postgresId, accessedServices),
 								columns: {
 									postgresId: true,
 									name: true,
@@ -327,7 +322,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							redis: {
-								where: buildServiceFilter(redis.redisId, accessedServices),
+								where: buildAccessFilter(redis.redisId, accessedServices),
 								columns: {
 									redisId: true,
 									name: true,
@@ -335,7 +330,7 @@ export const projectRouter = createTRPCRouter({
 								},
 							},
 							compose: {
-								where: buildServiceFilter(compose.composeId, accessedServices),
+								where: buildAccessFilter(compose.composeId, accessedServices),
 								columns: {
 									composeId: true,
 									name: true,
@@ -526,7 +521,7 @@ export const projectRouter = createTRPCRouter({
 					)})`;
 
 		const applyFilter = (col: AnyPgColumn) =>
-			isPrivileged ? undefined : buildServiceFilter(col, accessedServices);
+			isPrivileged ? undefined : buildAccessFilter(col, accessedServices);
 
 		const rows = await db.query.projects.findMany({
 			where: projectIdFilter,
@@ -894,6 +889,7 @@ export const projectRouter = createTRPCRouter({
 							message: "You don't have access to this project",
 						});
 					}
+					await assertEnvironmentAccess(ctx, sourceEnvironment.environmentId);
 				}
 
 				for (const service of input.includeServices
@@ -1310,17 +1306,14 @@ export const projectRouter = createTRPCRouter({
 							service.type,
 						);
 						if (duplicatedId) {
-							await setServicesAssignedTo(
-								[duplicatedId],
-								service.type,
-								ctx.user.id,
-							);
+							await addNewService(ctx, duplicatedId);
 						}
 					}
 				}
 
 				if (!input.duplicateInSameProject) {
 					await addNewProject(ctx, targetProject?.projectId || "");
+					await addNewEnvironment(ctx, targetProject?.environmentId || "");
 				}
 
 				await audit(ctx, {
@@ -1341,14 +1334,11 @@ export const projectRouter = createTRPCRouter({
 		}),
 });
 
-function buildServiceFilter(
-	fieldName: AnyPgColumn,
-	accessedServices: string[],
-) {
-	return accessedServices.length === 0
+function buildAccessFilter(fieldName: AnyPgColumn, accessedIds: string[]) {
+	return accessedIds.length === 0
 		? sql`false`
 		: sql`${fieldName} IN (${sql.join(
-				accessedServices.map((serviceId) => sql`${serviceId}`),
+				accessedIds.map((serviceId) => sql`${serviceId}`),
 				sql`, `,
 			)})`;
 }
