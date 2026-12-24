@@ -233,7 +233,6 @@ export const registerConnectedServer = async ({
 		newServer = await createServerWithSideEffects({
 			input: {
 				name: sshKey.name,
-				description: sshKey.description ?? "",
 				ipAddress,
 				port: 22,
 				username: "root",

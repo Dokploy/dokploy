@@ -230,7 +230,6 @@ export const cloudServerRouter = createTRPCRouter({
 			const serverRecord = await createServer(
 				{
 					name: `Cloud • ${name}`,
-					description: "Cloud server provisioned by Dokploy Cloud",
 					ipAddress: record.ipAddress,
 					port: 22,
 					username: "root",

@@ -283,11 +283,14 @@ export const StackedPanel = ({
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
+		// Opened from a link, the service panel is still sliding in when first measured.
+		panel.addEventListener("animationend", measure);
 		openStackedPanels++;
 		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
+			panel.removeEventListener("animationend", measure);
 			openStackedPanels--;
 			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};

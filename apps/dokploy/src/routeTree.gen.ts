@@ -20,8 +20,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
-import { Route as AppDeploymentsRouteImport } from './routes/_app/deployments'
 import { Route as AppProjectsRouteImport } from './routes/_app/projects'
+import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
@@ -97,14 +97,14 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppDeploymentsRoute = AppDeploymentsRouteImport.update({
-  id: '/deployments',
-  path: '/deployments',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppProjectsRoute = AppProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppServicesRoute = AppServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AcceptInvitationAcceptInvitationRoute =
@@ -232,8 +232,8 @@ export interface FileRoutesByFullPath {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof AppDeploymentsRoute
   '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -266,8 +266,8 @@ export interface FileRoutesByTo {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof AppDeploymentsRoute
   '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -301,8 +301,8 @@ export interface FileRoutesById {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/_app/deployments': typeof AppDeploymentsRoute
   '/_app/projects': typeof AppProjectsRoute
+  '/_app/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -337,8 +337,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/deployments'
     | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -371,8 +371,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/deployments'
     | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -405,8 +405,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/_app/deployments'
     | '/_app/projects'
+    | '/_app/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -525,18 +525,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/deployments': {
-      id: '/_app/deployments'
-      path: '/deployments'
-      fullPath: '/deployments'
-      preLoaderRoute: typeof AppDeploymentsRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/projects': {
       id: '/_app/projects'
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof AppProjectsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/services': {
+      id: '/_app/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof AppServicesRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/accept-invitation/$acceptInvitation': {
@@ -720,8 +720,8 @@ const AppInfrastructureServerIdRouteRouteWithChildren =
   )
 
 interface AppRouteRouteChildren {
-  AppDeploymentsRoute: typeof AppDeploymentsRoute
   AppProjectsRoute: typeof AppProjectsRoute
+  AppServicesRoute: typeof AppServicesRoute
   AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
   AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
@@ -733,8 +733,8 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
-  AppDeploymentsRoute: AppDeploymentsRoute,
   AppProjectsRoute: AppProjectsRoute,
+  AppServicesRoute: AppServicesRoute,
   AppInfrastructureServerIdRouteRoute:
     AppInfrastructureServerIdRouteRouteWithChildren,
   AppProjectProjectIdRoute: AppProjectProjectIdRoute,

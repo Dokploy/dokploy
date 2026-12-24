@@ -62,6 +62,7 @@ export const HeaderSlot = ({ children }: { children: ReactNode }) => {
 
 const NAV = [
 	{ to: "/projects", label: "Projects" },
+	{ to: "/services", label: "Services" },
 	{ to: "/infrastructure", label: "Infrastructure" },
 	{ to: "/settings", label: "Settings" },
 ] as const;
@@ -149,7 +150,14 @@ export const Header = () => {
 		permissions?.sandbox.read
 	);
 	const nav = NAV.filter(
-		(item) => item.to !== "/infrastructure" || canSeeInfrastructure,
+		(item) =>
+			(item.to !== "/infrastructure" || canSeeInfrastructure) &&
+			(item.to !== "/services" ||
+				permissions?.service.read ||
+				permissions?.domain.read ||
+				permissions?.deployment.read ||
+				permissions?.backup.read ||
+				permissions?.volumeBackup.read),
 	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const deleteOrganization = api.organization.delete.useMutation();

@@ -115,7 +115,14 @@ export const ProjectPage = () => {
 						projectName={environment?.project.name}
 						loading={!environment}
 						onOpen={(service, tab) =>
-							navigate({ search: (prev) => ({ ...prev, service, tab }) })
+							navigate({
+								search: (prev) => ({
+									...prev,
+									service,
+									tab,
+									deployment: undefined,
+								}),
+							})
 						}
 					/>
 					{selected && <ServiceDetails service={selected} />}

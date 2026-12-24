@@ -159,7 +159,6 @@ export const serverRouter = createTRPCRouter({
 			const keys = await generateSSHKey("ed25519");
 			const sshKey = await createSshKey({
 				name: input.name,
-				description: input.description,
 				privateKey: keys.privateKey,
 				publicKey: keys.publicKey,
 				organizationId,
