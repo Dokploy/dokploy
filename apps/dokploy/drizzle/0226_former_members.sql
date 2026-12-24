@@ -56,9 +56,11 @@ USING (
 ) r
 WHERE r."organization_id" = g."organization_id" AND r."change"->>'assignedTo' = g."user_id"
 	AND (
-		r."change"->'projectIds' ? g."project_id"
-		OR r."change"->'environmentIds' ? g."id"
-		OR r."change"->'serviceIds' ? g."id"
+		r."change"->'projectIds' ? g."id"
+		OR (
+			NOT r."change"->'projectIds' ? g."project_id"
+			AND (r."change"->'environmentIds' ? g."id" OR r."change"->'serviceIds' ? g."id")
+		)
 	);--> statement-breakpoint
 DELETE FROM "guessed_owner" g
 USING "member" m
