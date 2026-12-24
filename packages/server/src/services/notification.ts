@@ -48,6 +48,7 @@ export type Notification = typeof notifications.$inferSelect;
 const findNotificationProjectIds = async (
 	projectIds: string[] | null | undefined,
 	organizationId = "",
+	notificationId?: string,
 ) => {
 	if (!projectIds) return projectIds;
 
@@ -58,15 +59,29 @@ const findNotificationProjectIds = async (
 		),
 		columns: { projectId: true },
 	});
+	const notification = notificationId
+		? await db.query.notifications.findFirst({
+				where: eq(notifications.notificationId, notificationId),
+				columns: { projectIds: true },
+			})
+		: undefined;
 
-	if (organizationProjects.length === 0) {
+	// Already saved ids stay valid after their project is deleted, otherwise the
+	// notification could not be edited anymore.
+	const allowedIds = new Set([
+		...organizationProjects.map((project) => project.projectId),
+		...(notification?.projectIds ?? []),
+	]);
+	const validIds = projectIds.filter((id) => allowedIds.has(id));
+
+	if (validIds.length === 0) {
 		throw new TRPCError({
 			code: "BAD_REQUEST",
 			message: "None of the selected projects exist in this organization",
 		});
 	}
 
-	return organizationProjects.map((project) => project.projectId);
+	return validIds;
 };
 
 export const createSlackNotification = async (
@@ -131,6 +146,7 @@ export const updateSlackNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -236,6 +252,7 @@ export const updateTelegramNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -341,6 +358,7 @@ export const updateDiscordNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -449,6 +467,7 @@ export const updateEmailNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -558,6 +577,7 @@ export const updateResendNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -665,6 +685,7 @@ export const updateGotifyNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -771,6 +792,7 @@ export const updateNtfyNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -875,6 +897,7 @@ export const updateCustomNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -1012,6 +1035,7 @@ export const updateLarkNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -1114,6 +1138,7 @@ export const updateTeamsNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -1233,6 +1258,7 @@ export const updateMattermostNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
@@ -1341,6 +1367,7 @@ export const updatePushoverNotification = async (
 	const projectIds = await findNotificationProjectIds(
 		input.projectIds,
 		input.organizationId,
+		input.notificationId,
 	);
 	await db.transaction(async (tx) => {
 		const newDestination = await tx
