@@ -3,6 +3,7 @@ import { boolean, pgEnum, pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { cronExpressionSchema, timezoneSchema } from "../validations/cron";
 import { organization } from "./account";
 import { applications } from "./application";
 import { compose } from "./compose";
@@ -80,6 +81,8 @@ export const schedulesRelations = relations(schedules, ({ one, many }) => ({
 
 export const createScheduleSchema = createInsertSchema(schedules, {
 	scheduleType: z.enum(["application", "compose", "server", "dokploy-server"]),
+	cronExpression: cronExpressionSchema,
+	timezone: timezoneSchema.nullish(),
 }).omit({ appName: true, organizationId: true });
 
 export const updateScheduleSchema = createScheduleSchema.extend({
