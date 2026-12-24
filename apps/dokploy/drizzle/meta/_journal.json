@@ -1541,6 +1541,13 @@
       "when": 1797609406461,
       "tag": "0219_resource_limit_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1798058403916,
+      "tag": "0220_mcp_oauth",
+      "breakpoints": true
     }
   ]
 }

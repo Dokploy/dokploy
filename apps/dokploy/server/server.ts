@@ -8,6 +8,8 @@ import {
 	createDefaultMiddlewares,
 	createDefaultServerTraefikConfig,
 	createDefaultTraefikConfig,
+	getMcpOAuthMetadata,
+	getMcpResourceMetadata,
 	getPublicWhitelabelingConfig,
 	IS_CLOUD,
 	initAgentMetricsJob,
@@ -74,6 +76,7 @@ type ApiRoute = () => Promise<{
 }>;
 
 const staticApiRoutes: Record<string, ApiRoute> = {
+	"/api/mcp": () => import("./routes/mcp"),
 	"/api/health": () => import("./routes/health"),
 	"/api/agent/metrics": () => import("./routes/agent/metrics"),
 	"/api/deploy/github": () => import("./routes/deploy/github"),
@@ -114,6 +117,13 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 	if (first === "deploy" && second && segments.length === 3) {
 		return [() => import("./routes/deploy/refresh-token"), second];
 	}
+	if (
+		first === "mcp-oauth" &&
+		(second === "login" || second === "consent") &&
+		segments.length === 3
+	) {
+		return [() => import("./routes/mcp-oauth"), second];
+	}
 	if (first === "connect" && second && segments.length === 3) {
 		return [() => import("./routes/connect"), second];
 	}
@@ -122,6 +132,13 @@ const findApiRoute = (pathname: string): [ApiRoute, string] | null => {
 		return [() => import("./routes/openapi"), segments.slice(1).join("/")];
 	}
 	return null;
+};
+
+// RFC 8414 and RFC 9728 put the path after the well-known segment, outside /api.
+const oauthMetadataRoutes: Record<string, () => Promise<object | null>> = {
+	"/.well-known/oauth-authorization-server/api/auth": getMcpOAuthMetadata,
+	"/api/auth/.well-known/oauth-authorization-server": getMcpOAuthMetadata,
+	"/.well-known/oauth-protected-resource/api/mcp": getMcpResourceMetadata,
 };
 
 const isLoopback = (req: http.IncomingMessage) => {
@@ -276,6 +293,16 @@ const main = async () => {
 			}
 			try {
 				const url = new URL(req.url ?? "/", "http://localhost");
+				const getMetadata = oauthMetadataRoutes[url.pathname];
+				if (getMetadata) {
+					const metadata = await getMetadata();
+					sendJson(
+						res,
+						metadata ? 200 : 404,
+						metadata ?? { error: "Not Found" },
+					);
+					return;
+				}
 				if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
 					await handleApi(req, res, url);
 					return;

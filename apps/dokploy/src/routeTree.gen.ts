@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as InvitationRouteImport } from './routes/invitation'
+import { Route as McpConsentRouteImport } from './routes/mcp-consent'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OwnershipTransferRouteImport } from './routes/ownership-transfer'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -54,6 +55,11 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const InvitationRoute = InvitationRouteImport.update({
   id: '/invitation',
   path: '/invitation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpConsentRoute = McpConsentRouteImport.update({
+  id: '/mcp-consent',
+  path: '/mcp-consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -218,6 +224,7 @@ const AppSettingsDnsDnsProviderIdZoneIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -285,6 +293,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -421,6 +433,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   InvitationRoute: typeof InvitationRoute
+  McpConsentRoute: typeof McpConsentRoute
   OnboardingRoute: typeof OnboardingRoute
   OwnershipTransferRoute: typeof OwnershipTransferRoute
   RegisterRoute: typeof RegisterRoute
@@ -454,6 +467,13 @@ declare module '@tanstack/react-router' {
       path: '/invitation'
       fullPath: '/invitation'
       preLoaderRoute: typeof InvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-consent': {
+      id: '/mcp-consent'
+      path: '/mcp-consent'
+      fullPath: '/mcp-consent'
+      preLoaderRoute: typeof McpConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -735,6 +755,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   InvitationRoute: InvitationRoute,
+  McpConsentRoute: McpConsentRoute,
   OnboardingRoute: OnboardingRoute,
   OwnershipTransferRoute: OwnershipTransferRoute,
   RegisterRoute: RegisterRoute,
