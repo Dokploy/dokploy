@@ -29,6 +29,7 @@ import {
 	findUserById,
 	hasActiveCloudServers,
 	IS_CLOUD,
+	renameVolumeForDuplicate,
 	updateProjectById,
 	updateUser,
 } from "@dokploy/server";
@@ -998,7 +999,11 @@ export const projectRouter = createTRPCRouter({
 								}
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newApplication.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newApplication.applicationId,
@@ -1050,7 +1055,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newCompose.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newCompose.composeId,
@@ -1091,7 +1100,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newLibsql.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newLibsql.libsqlId,
@@ -1122,7 +1135,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newMariadb.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newMariadb.mariadbId,
@@ -1160,7 +1177,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newMongo.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newMongo.mongoId,
@@ -1198,7 +1219,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newMysql.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newMysql.mysqlId,
@@ -1236,7 +1261,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newPostgres.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newPostgres.postgresId,
@@ -1274,7 +1303,11 @@ export const projectRouter = createTRPCRouter({
 								});
 
 								for (const mount of mounts) {
-									const { mountId, ...rest } = mount;
+									const { mountId, ...rest } = renameVolumeForDuplicate(
+										mount,
+										appName,
+										newRedis.appName,
+									);
 									await createMount({
 										...rest,
 										serviceId: newRedis.redisId,
