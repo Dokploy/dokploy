@@ -273,6 +273,7 @@ describe("restore access by role", () => {
 		"old-prefix/app/backup-sunny-aaaaaa-2024.sql.gz",
 		"app/dokploy/server1/2024.sql.gz",
 		"app/backup-deleted-2024.sql.gz",
+		"app/old/shop-export.sql.gz",
 		"dokploy/server1/app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
 		"nightly/app/daily-2024-01-01T00-00-00-000Z-aaaaaa.sql.gz.bin",
 		"app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
@@ -294,6 +295,7 @@ describe("restore access by role", () => {
 		"dokploy/server1/other-app/2024-01-01T00-00-00-000Z-bbbbbb.sql.gz",
 		"dokploy/server1/other-app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
 		"app/other-app/2024-01-01T00-00-00-000Z-bbbbbb.sql.gz",
+		"dokploy/server1/app_db/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
 	])("rejects another service's backup at %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -312,6 +314,8 @@ describe("restore access by role", () => {
 	it.each([
 		["dokploy/cmp_db/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", true],
 		["dokploy/cmp_cache/2024-01-01T00-00-00-000Z-cccccc.sql.gz", true],
+		["dokploy/cmp_oldname/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", true],
+		["dokploy/cmp_oldname/2024-01-01T00-00-00-000Z-zzzzzz.sql.gz", false],
 		["dokploy/cmp2_db/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", false],
 		["cmp_db/other-app/2024-01-01T00-00-00-000Z-cccccc.sql.gz", false],
 	])("restores %s into a compose service: %s", async (backupFile, restored) => {

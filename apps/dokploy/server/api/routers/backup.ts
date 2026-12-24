@@ -655,15 +655,12 @@ export const backupRouter = createTRPCRouter({
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
 			const assertBackupFileInService = (
-				backups: { appName: string; serviceName?: string | null }[],
+				backups: { appName: string }[],
 				...folders: string[]
 			) => {
 				const name = input.backupFile.split("/").at(-1) ?? "";
-				const dir = input.backupFile.slice(
-					0,
-					input.backupFile.length - name.length,
-				);
-				const shortId = /-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
+				const parentFolder = input.backupFile.split("/").at(-2) ?? "";
+				const shortId = /Z-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
 					name,
 				)?.[1];
 				if (
@@ -673,15 +670,9 @@ export const backupRouter = createTRPCRouter({
 							(b) =>
 								name.startsWith(`${b.appName}-`) ||
 								(shortId === getBackupShortId(b.appName) &&
-									[
-										...folders,
-										...(b.serviceName
-											? [`${folders[0]}_${b.serviceName}`]
-											: []),
-									].some(
-										(folder) =>
-											dir === `${folder}/` || dir.endsWith(`/${folder}/`),
-									)),
+									(folders.includes(parentFolder) ||
+										(input.backupType === "compose" &&
+											parentFolder.startsWith(`${folders[0]}_`)))),
 						) ||
 						folders.some(
 							(folder) =>
