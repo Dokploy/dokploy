@@ -63,6 +63,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 						service: undefined,
 						tab: undefined,
 						deployment: undefined,
+						backup: undefined,
 					}),
 				});
 				await utils.environment.one.invalidate();

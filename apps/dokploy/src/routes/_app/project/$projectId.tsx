@@ -9,6 +9,7 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 		service?: string;
 		tab?: string;
 		deployment?: string;
+		backup?: string;
 	} => ({
 		environmentId:
 			typeof search.environmentId === "string"
@@ -18,6 +19,7 @@ export const Route = createFileRoute("/_app/project/$projectId")({
 		tab: typeof search.tab === "string" ? search.tab : undefined,
 		deployment:
 			typeof search.deployment === "string" ? search.deployment : undefined,
+		backup: typeof search.backup === "string" ? search.backup : undefined,
 	}),
 	loaderDeps: ({ search }) => ({ environmentId: search.environmentId }),
 	loader: async ({ context, params, deps }) => {

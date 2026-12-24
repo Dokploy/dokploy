@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import type { ServiceType } from "../../application/advanced/show-resources";
 import { ShowDeploymentsModal } from "../../application/deployments/show-deployments-modal";
+import { BackupLog } from "./backup-log";
 import { HandleBackup } from "./handle-backup";
 import { RestoreBackup } from "./restore-backup";
 import { ShowBackupFiles } from "./show-backup-files";
@@ -129,6 +130,9 @@ export const ShowBackups = ({
 				{!!postgres?.backups?.length && actions}
 			</CardHeader>
 			<CardContent>
+				{postgres && (
+					<BackupLog type="backup" serverId={serverId || undefined} />
+				)}
 				{data?.length === 0 ? (
 					<div className="flex items-center justify-between gap-3">
 						<p className="text-sm text-muted-foreground">

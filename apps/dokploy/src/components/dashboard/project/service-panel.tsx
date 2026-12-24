@@ -71,7 +71,12 @@ export const ServicePanel = ({
 
 	const setTab = (id?: string) =>
 		navigate({
-			search: (prev) => ({ ...prev, tab: id, deployment: undefined }),
+			search: (prev) => ({
+				...prev,
+				tab: id,
+				deployment: undefined,
+				backup: undefined,
+			}),
 			replace: true,
 		});
 	const [closing, setClosing] = useState(false);
@@ -98,6 +103,7 @@ export const ServicePanel = ({
 				service: undefined,
 				tab: undefined,
 				deployment: undefined,
+				backup: undefined,
 			}),
 		});
 	const close = () => {
