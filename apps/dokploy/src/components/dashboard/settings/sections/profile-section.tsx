@@ -5,7 +5,7 @@ import {
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -449,12 +449,24 @@ function ApiKeysPanel() {
 												: API_KEY_ACCESS_LABELS[key.access.type]}
 										</StatusPill>
 									)}
+									{!key.hasOrganization && (
+										<span className="flex items-center gap-1 rounded-sm bg-destructive/10 px-1.5 py-0.5 text-xs font-normal text-destructive">
+											<TriangleAlert className="size-3" />
+											Not usable
+										</span>
+									)}
 								</span>
 								<span className="text-xs text-muted-foreground">
 									Created {formatDistanceToNow(new Date(key.createdAt))} ago
 									{key.expiresAt &&
 										` · expires in ${formatDistanceToNow(new Date(key.expiresAt))}`}
 								</span>
+								{!key.hasOrganization && (
+									<span className="text-xs text-muted-foreground">
+										This key is not linked to an organization, so every request
+										with it is rejected. Delete it and create a new one.
+									</span>
+								)}
 							</div>
 							<DialogAction
 								title="Delete API key"
