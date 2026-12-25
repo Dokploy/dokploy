@@ -1,5 +1,5 @@
 {
-  "id": "5b89397a-4af9-4e67-87d1-b2c96b92193d",
+  "id": "459180e1-9928-4f0a-b2a8-b117efe73318",
   "prevId": "f17e55f0-5d30-41d6-92a3-1ca6ff9484e8",
   "version": "7",
   "dialect": "postgresql",
@@ -9128,6 +9128,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "postgresId": {
+          "name": "postgresId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mysqlId": {
+          "name": "mysqlId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mariadbId": {
+          "name": "mariadbId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mongoId": {
+          "name": "mongoId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "redisId": {
+          "name": "redisId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "libsqlId": {
+          "name": "libsqlId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "serverId": {
           "name": "serverId",
           "type": "text",
@@ -9184,6 +9220,84 @@
           ],
           "columnsTo": [
             "composeId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_postgresId_postgres_postgresId_fk": {
+          "name": "schedule_postgresId_postgres_postgresId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "postgres",
+          "columnsFrom": [
+            "postgresId"
+          ],
+          "columnsTo": [
+            "postgresId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_mysqlId_mysql_mysqlId_fk": {
+          "name": "schedule_mysqlId_mysql_mysqlId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "mysql",
+          "columnsFrom": [
+            "mysqlId"
+          ],
+          "columnsTo": [
+            "mysqlId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_mariadbId_mariadb_mariadbId_fk": {
+          "name": "schedule_mariadbId_mariadb_mariadbId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "mariadb",
+          "columnsFrom": [
+            "mariadbId"
+          ],
+          "columnsTo": [
+            "mariadbId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_mongoId_mongo_mongoId_fk": {
+          "name": "schedule_mongoId_mongo_mongoId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "mongo",
+          "columnsFrom": [
+            "mongoId"
+          ],
+          "columnsTo": [
+            "mongoId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_redisId_redis_redisId_fk": {
+          "name": "schedule_redisId_redis_redisId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "redis",
+          "columnsFrom": [
+            "redisId"
+          ],
+          "columnsTo": [
+            "redisId"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "schedule_libsqlId_libsql_libsqlId_fk": {
+          "name": "schedule_libsqlId_libsql_libsqlId_fk",
+          "tableFrom": "schedule",
+          "tableTo": "libsql",
+          "columnsFrom": [
+            "libsqlId"
+          ],
+          "columnsTo": [
+            "libsqlId"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -11089,7 +11203,13 @@
         "application",
         "compose",
         "server",
-        "dokploy-server"
+        "dokploy-server",
+        "postgres",
+        "mysql",
+        "mariadb",
+        "mongo",
+        "redis",
+        "libsql"
       ]
     },
     "public.shellType": {
@@ -11177,8 +11297,7 @@
         "doppler",
         "azure",
         "scaleway",
-        "phase",
-        "onepassword"
+        "phase"
       ]
     }
   },

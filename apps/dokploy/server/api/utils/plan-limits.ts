@@ -3,6 +3,7 @@ import {
 	environments,
 	member,
 	organization,
+	type ScheduleType,
 	schedules,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
@@ -118,7 +119,7 @@ export const assertDatabaseBackupLimit = async (
 
 export const assertScheduledJobLimit = async (
 	organizationId: string,
-	scheduleType: "application" | "compose" | "server",
+	scheduleType: Exclude<ScheduleType, "dokploy-server">,
 	serviceId: string,
 ) => {
 	const plan = await getCurrentPlan(organizationId);
