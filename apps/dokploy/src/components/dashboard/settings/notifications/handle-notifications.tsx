@@ -49,6 +49,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Switch } from "~/components/ui/switch";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ProjectScope } from "./project-scope";
@@ -364,6 +365,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		resolver: zodResolver(notificationSchema),
 	});
 	const type = form.watch("type");
+	const events = NOTIFICATION_EVENTS.filter(
+		(event) => event.scope === "all" || (event.scope === "cloud") === !!isCloud,
+	);
+	const allEvents = form
+		.watch(events.map((event) => event.name))
+		.every(Boolean);
 
 	const { fields, append, remove } = useFieldArray({
 		control: form.control,
@@ -1575,22 +1582,23 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 								control={control}
 								name="type"
 								render={({ field }) => (
-									<div className="grid grid-cols-2 gap-1 min-[480px]:grid-cols-3 sm:grid-cols-4">
+									<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 min-[480px]:grid-cols-4 sm:grid-cols-6">
 										{Object.entries(notificationsMap).map(
 											([key, { icon: Icon, label }]) => (
 												<button
 													key={key}
 													type="button"
+													aria-pressed={field.value === key}
 													onClick={() => field.onChange(key)}
 													className={cn(
-														"flex h-9 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
+														"flex min-w-0 flex-col items-center gap-1.5 rounded-md px-1 py-2.5 text-xs transition-colors",
 														field.value === key
 															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
-															: "text-muted-foreground hover:bg-foreground/5",
+															: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
 													)}
 												>
-													<Icon className="size-4 shrink-0" />
-													<span className="truncate">{label}</span>
+													<Icon className="size-5 shrink-0" />
+													<span className="max-w-full truncate">{label}</span>
 												</button>
 											),
 										)}
@@ -1626,23 +1634,47 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						)}
 
 						<div className="flex flex-col gap-2">
-							<span className="app-label">Events</span>
-							<div className="divide-y divide-border rounded-lg border border-border">
-								{NOTIFICATION_EVENTS.filter(
-									(event) =>
-										event.scope === "all" ||
-										(event.scope === "cloud") === !!isCloud,
-								).map((event) => (
+							<div className="flex items-center justify-between">
+								<span className="app-label">Events</span>
+								<button
+									type="button"
+									onClick={() => {
+										for (const event of events) {
+											form.setValue(event.name, !allEvents, {
+												shouldDirty: true,
+											});
+										}
+									}}
+									className="text-xs text-muted-foreground hover:text-foreground"
+								>
+									{allEvents ? "Disable all" : "Enable all"}
+								</button>
+							</div>
+							<div className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2">
+								{events.map((event) => (
 									<FormField
 										key={event.name}
 										control={control}
 										name={event.name}
 										render={({ field }) => (
-											<SwitchRow
-												title={event.label}
-												checked={!!field.value}
-												onCheckedChange={field.onChange}
-											/>
+											<label
+												htmlFor={`event-${event.name}`}
+												className="flex h-11 cursor-pointer items-center justify-between gap-3 bg-popover px-3.5 text-sm transition-colors hover:bg-muted/60 sm:last:odd:col-span-2"
+											>
+												<span
+													className={cn(
+														"truncate",
+														!field.value && "text-muted-foreground",
+													)}
+												>
+													{event.label}
+												</span>
+												<Switch
+													id={`event-${event.name}`}
+													checked={!!field.value}
+													onCheckedChange={field.onChange}
+												/>
+											</label>
 										)}
 									/>
 								))}
