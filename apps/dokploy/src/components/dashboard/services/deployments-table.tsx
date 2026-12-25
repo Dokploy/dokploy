@@ -1,9 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import type { RouterOutputs } from "~/utils/api";
-import { StatusDot } from "./status-dot";
-
-const LIMIT = 5;
+import { StatusDot } from "../projects/status-dot";
 
 const DEPLOYMENT_LABEL: Record<string, string> = {
 	running: "Building",
@@ -127,32 +125,3 @@ export const DeploymentsTable = ({
 		</table>
 	</div>
 );
-
-export const RecentDeployments = ({
-	deployments,
-}: {
-	deployments: Deployment[];
-}) => {
-	if (deployments.length === 0) return null;
-
-	return (
-		<section
-			aria-labelledby="recent-deployments"
-			className="flex flex-col gap-3"
-		>
-			<div className="flex items-center justify-between gap-3">
-				<h2 id="recent-deployments" className="text-sm font-semibold">
-					Recent deployments
-				</h2>
-				<Link
-					to="/services"
-					search={{ view: "deployments" }}
-					className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-				>
-					View all
-				</Link>
-			</div>
-			<DeploymentsTable deployments={deployments.slice(0, LIMIT)} />
-		</section>
-	);
-};

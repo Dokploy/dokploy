@@ -12,7 +12,6 @@ import { ProjectCard } from "./project-card";
 import { getProjectServices } from "./project-services";
 import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
-import { RecentDeployments } from "./recent-deployments";
 
 const PAGE_SIZE = 15;
 const GRID =
@@ -27,7 +26,7 @@ export const ProjectsHome = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
 		undefined,
-		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
+		{ enabled: !!permissions?.deployment.read },
 	);
 	const [view, setView] = useState<"grid" | "list">(() =>
 		typeof window !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
@@ -78,7 +77,7 @@ export const ProjectsHome = () => {
 	const pageRows = shown.slice(pageStart, pageStart + PAGE_SIZE);
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1400px] flex-col gap-12 px-4 pt-8 pb-20 sm:px-8">
+		<div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 pt-8 pb-20 sm:px-8">
 			<Breadcrumbs items={[{ label: "Projects" }]} />
 			<section className="flex flex-col gap-5">
 				<div className="flex flex-wrap items-center justify-between gap-3">
@@ -179,8 +178,6 @@ export const ProjectsHome = () => {
 					</div>
 				)}
 			</section>
-
-			<RecentDeployments deployments={deployments ?? []} />
 		</div>
 	);
 };
