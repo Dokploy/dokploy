@@ -23,6 +23,8 @@ vi.mock("@dokploy/server/index", async () => {
 		hasValidLicense: vi.fn(async () => false),
 		updateApplication: mocks.updateApplication,
 		assertServiceCredentialAccess,
+		assertRepositorySourceAllowed: vi.fn(async () => undefined),
+		assertResourceLimitsWrite: vi.fn(async () => undefined),
 		findApplicationById: vi.fn(async () => ({
 			applicationId: "app-1",
 			appName: "example-app",
