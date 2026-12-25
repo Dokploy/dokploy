@@ -115,7 +115,7 @@ export const ManageTraefikPorts = ({ children, serverId }: Props) => {
 
 	return (
 		<>
-			<button type="button" onClick={() => setOpen(true)}>
+			<button type="button" onClick={() => setOpen(true)} className="contents">
 				{children}
 			</button>
 			<Dialog open={open} onOpenChange={setOpen}>
