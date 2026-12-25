@@ -1,7 +1,10 @@
 import { parse } from "yaml";
-import type { ComposeSpecification } from "../types";
 
 const DOKPLOY_NETWORK = "dokploy-network";
+/** Parsing takes most of the time, about 0.2s at this size in the worst case. */
+const MAX_FILE_LENGTH = 200_000;
+const MAX_READ_LENGTH = 1_000_000;
+const MAX_NESTING = 10;
 
 export interface ComposeSource {
 	appName: string;
@@ -21,49 +24,177 @@ export interface ComposeSource {
 	domains: { serviceName: string | null }[];
 }
 
-/** Compose files from Git are only read when they are deployed. */
-const readSpecification = ({ sourceType, composeFile }: ComposeSource) => {
-	if (sourceType !== "raw") return null;
+/**
+ * Anchors let a small file stand for a huge one. Everything taken from a compose is
+ * charged to one budget before it is used, so the work never outgrows the limit.
+ */
+export const createBudget = () => {
+	let left = MAX_READ_LENGTH;
+	return {
+		isSpent: () => left <= 0,
+		spend: (length: number) => {
+			left = length < left ? left - length : 0;
+			return left > 0;
+		},
+	};
+};
+type Budget = ReturnType<typeof createBudget>;
+
+const isMap = (node: unknown): node is Record<string, unknown> =>
+	typeof node === "object" && node !== null && !Array.isArray(node);
+
+const readScalar = (node: unknown, budget: Budget) => {
+	if (typeof node === "object" && node !== null) return undefined;
+	const text = String(node ?? "");
+	return budget.spend(text.length + 1) ? text : undefined;
+};
+
+/** Walks a map and the ones it merges with `<<`. Its own keys come first and win. */
+function* readMap(
+	node: unknown,
+	budget: Budget,
+	seen = new Set<string>(),
+	depth = 0,
+): Generator<[string, unknown]> {
+	if (!isMap(node) || depth > MAX_NESTING || budget.isSpent()) return;
+	for (const key in node) {
+		if (!budget.spend(key.length + 1)) return;
+		if (key === "<<" || seen.has(key)) continue;
+		seen.add(key);
+		yield [key, node[key]];
+	}
+	const merged = node["<<"];
+	for (const parent of Array.isArray(merged) ? merged : [merged]) {
+		if (!budget.spend(1)) return;
+		yield* readMap(parent, budget, seen, depth + 1);
+	}
+}
+
+function* readList(node: unknown, budget: Budget) {
+	if (!Array.isArray(node)) return;
+	for (const item of node) {
+		if (!budget.spend(1)) return;
+		const text = readScalar(item, budget);
+		if (text !== undefined) yield text;
+	}
+}
+
+const parseFile = ({ sourceType, composeFile }: ComposeSource) => {
+	// Compose files from Git are only read when they are deployed.
+	if (sourceType !== "raw" || composeFile.length > MAX_FILE_LENGTH) return null;
 	try {
-		return parse(composeFile, {
-			maxAliasCount: 1000,
-			merge: true,
-		}) as ComposeSpecification | null;
+		// Without merge, an anchor stays one shared object. Checking for unique keys is quadratic.
+		const file: unknown = parse(composeFile, {
+			merge: false,
+			maxAliasCount: -1,
+			uniqueKeys: false,
+		});
+		return isMap(file) ? file : null;
 	} catch {
 		return null;
 	}
 };
 
-const REFERENCE = /\$(?:(\w+)|\{(\w+)(?:(:?)([-+?])([^{}]*))?\})/g;
-const MAX_NESTING = 10;
-const MAX_INSERTED_LENGTH = 8192;
-const MAX_VARIABLES = 5000;
+/** Reads the variables of a compose and the names its services have on dokploy-network. */
+export const readCompose = (compose: ComposeSource, budget: Budget) => {
+	const file = parseFile(compose);
+	const suffix =
+		compose.randomize && compose.suffix ? `-${compose.suffix}` : "";
+	const withSuffix = (name: string) => {
+		budget.spend(suffix.length);
+		return `${name}${suffix}`;
+	};
 
-/** Anchors can turn a small file into millions of variables, so one compose shares one limit. */
-export const createBudget = () => ({ left: 1_000_000 });
-type Budget = ReturnType<typeof createBudget>;
+	const dokployNetworks = new Set([DOKPLOY_NETWORK]);
+	for (const [key, network] of readMap(file?.networks, budget)) {
+		const name = isMap(network) ? readScalar(network.name, budget) : undefined;
+		if (name === DOKPLOY_NETWORK) dokployNetworks.add(key);
+		else if (name) dokployNetworks.delete(key);
+	}
+
+	const variables: [string, string][] = [];
+	const aliases = new Map<string, string[]>();
+	const attached = new Set<string>();
+	for (const [key, service] of readMap(file?.services, budget)) {
+		const name = withSuffix(key);
+		const names: string[] = [];
+		aliases.set(name, names);
+
+		for (const [field, node] of readMap(service, budget)) {
+			if (field === "container_name") {
+				const containerName = readScalar(node, budget);
+				if (containerName) names.push(withSuffix(containerName));
+			} else if (field === "environment") {
+				for (const entry of readList(node, budget)) {
+					const at = entry.indexOf("=");
+					if (at > 0) variables.push([entry.slice(0, at), entry.slice(at + 1)]);
+				}
+				for (const [variable, value] of readMap(node, budget)) {
+					const text = readScalar(value, budget);
+					if (text) variables.push([variable, text]);
+				}
+			} else if (field === "networks") {
+				for (const network of readList(node, budget)) {
+					if (dokployNetworks.has(network)) attached.add(name);
+				}
+				for (const [network, options] of readMap(node, budget)) {
+					if (!dokployNetworks.has(network)) continue;
+					attached.add(name);
+					if (!isMap(options)) continue;
+					for (const alias of readList(options.aliases, budget)) {
+						names.push(alias);
+					}
+				}
+			}
+		}
+	}
+
+	// Domains and network settings are saved with the name the service has once deployed.
+	for (const { serviceName } of compose.domains) {
+		if (serviceName && (!file || aliases.has(serviceName))) {
+			attached.add(serviceName);
+		}
+	}
+	for (const settings of compose.serviceNetworks ?? []) {
+		if (settings.detachDokployNetwork) attached.delete(settings.serviceName);
+		else if (settings.attachDokployNetwork) attached.add(settings.serviceName);
+	}
+
+	const { appName, composeType, isolatedDeployment } = compose;
+	const reachable = isolatedDeployment ? [] : [...attached];
+	const localNames = new Set(
+		[...aliases].flat(2).map((name) => name.toLowerCase()),
+	);
+	return {
+		variables,
+		/** Unique to this compose. */
+		hosts: reachable.map((name) =>
+			composeType === "stack" ? `${appName}_${name}` : `${appName}-${name}-1`,
+		),
+		/** Short names, often as common as `redis` or `api`. */
+		names: reachable.flatMap((name) => [name, ...(aliases.get(name) ?? [])]),
+		/** Whether the compose finds this name among its own services first. */
+		isLocalName: (name: string) => !file || localNames.has(name.toLowerCase()),
+	};
+};
+
+const REFERENCE = /\$(?:(\w+)|\{(\w+)(?:(:?)([-+?])([^{}]*))?\})/g;
 
 /**
  * Replaces `${VAR}` and its default forms the way Docker Compose does. A value is
- * inserted once and never read again, or one that repeats itself would grow without end.
+ * inserted once and never read again, or one that repeats itself would keep growing.
  */
 export const interpolateCompose = (
 	value: string,
 	variables: Record<string, string>,
-	total: Budget = createBudget(),
+	budget: Budget,
 ) => {
-	if (value.length > total.left) return "";
-	total.left -= value.length;
-
 	const MARK = "\0";
 	const inserted: string[] = [];
-	let left = MAX_INSERTED_LENGTH;
-	const insert = (text: string) => {
-		if (text.length > left || text.length > total.left) return "";
-		left -= text.length;
-		total.left -= text.length;
-		return `${MARK}${inserted.push(text) - 1}${MARK}`;
-	};
+	const insert = (text: string) =>
+		budget.spend(text.length + 1)
+			? `${MARK}${inserted.push(text) - 1}${MARK}`
+			: "";
 
 	let result = value.replaceAll(MARK, "").replace(/\$\$/g, () => insert("$"));
 	// The innermost reference goes first, so a default can hold another one.
@@ -88,92 +219,4 @@ export const interpolateCompose = (
 		.split(MARK)
 		.map((part, i) => (i % 2 === 1 ? inserted[Number(part)] : part))
 		.join("");
-};
-
-export const readComposeVariables = (
-	compose: ComposeSource,
-	variables: Record<string, string>,
-	budget: Budget,
-) => {
-	const result: [string, string][] = [];
-	const add = (key: string, value: unknown) =>
-		result.push([
-			key,
-			interpolateCompose(String(value ?? ""), variables, budget),
-		]);
-
-	for (const service of Object.values(
-		readSpecification(compose)?.services ?? {},
-	)) {
-		const environment = service?.environment ?? {};
-		for (const name in environment) {
-			if (result.length >= MAX_VARIABLES) return result;
-			if (Array.isArray(environment)) {
-				const [key = "", ...value] = String(environment[Number(name)]).split(
-					"=",
-				);
-				add(key, value.join("="));
-			} else {
-				add(name, environment[name]);
-			}
-		}
-	}
-	return result;
-};
-
-/**
- * Lists the names that reach a compose's services from other services, which takes
- * dokploy-network. It follows what addDomainToCompose does on deploy.
- */
-export const getComposeNames = (compose: ComposeSource) => {
-	const { appName, composeType, isolatedDeployment } = compose;
-	const specification = readSpecification(compose);
-	const suffix =
-		compose.randomize && compose.suffix ? `-${compose.suffix}` : "";
-	const isDokployNetwork = (key: string) =>
-		(specification?.networks?.[key]?.name ?? key) === DOKPLOY_NETWORK;
-
-	const attached = new Set<string>();
-	const aliases = new Map<string, string[]>();
-	for (const [key, service] of Object.entries(specification?.services ?? {})) {
-		const name = `${key}${suffix}`;
-		const networks = Array.isArray(service?.networks)
-			? service.networks.map((network) => [network, null] as const)
-			: Object.entries(service?.networks ?? {});
-		const joined = networks.filter(([network]) => isDokployNetwork(network));
-		if (joined.length > 0) attached.add(name);
-		aliases.set(name, [
-			...(service?.container_name
-				? [`${service.container_name}${suffix}`]
-				: []),
-			...joined.flatMap(([, options]) => options?.aliases ?? []),
-		]);
-	}
-
-	// Domains and network settings are saved with the name the service has once deployed.
-	for (const { serviceName } of compose.domains) {
-		if (serviceName && (!specification || aliases.has(serviceName))) {
-			attached.add(serviceName);
-		}
-	}
-	for (const settings of compose.serviceNetworks ?? []) {
-		if (settings.detachDokployNetwork) attached.delete(settings.serviceName);
-		else if (settings.attachDokployNetwork) attached.add(settings.serviceName);
-	}
-
-	const reachable = isolatedDeployment ? [] : [...attached];
-	return {
-		/** Unique to this compose. */
-		hosts: reachable.map((name) =>
-			composeType === "stack" ? `${appName}_${name}` : `${appName}-${name}-1`,
-		),
-		/** Short names, often as common as `redis` or `api`. */
-		names: reachable.flatMap((name) => [name, ...(aliases.get(name) ?? [])]),
-		/** Whether the compose finds this name among its own services first. */
-		isLocalName: (name: string) =>
-			!specification ||
-			[...aliases]
-				.flat(2)
-				.some((local) => local.toLowerCase() === name.toLowerCase()),
-	};
 };

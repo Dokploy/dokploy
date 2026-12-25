@@ -5,9 +5,8 @@ import { eq } from "drizzle-orm";
 import {
 	type ComposeSource,
 	createBudget,
-	getComposeNames,
 	interpolateCompose,
-	readComposeVariables,
+	readCompose,
 } from "../utils/docker/compose/connections";
 import { resolveVariableReferences } from "../utils/docker/utils";
 
@@ -96,13 +95,15 @@ export const findServiceConnections = (
 ): ServiceConnection[] => {
 	const owners = new Map<string, Set<string>>();
 	const commonNames = new Set<string>();
-	const composeNames = new Map(
-		services.flatMap(({ id, compose }) =>
-			compose ? [[id, getComposeNames(compose)]] : [],
-		),
+	const composes = new Map(
+		services.flatMap(({ id, compose }) => {
+			if (!compose) return [];
+			const budget = createBudget();
+			return [[id, { ...readCompose(compose, budget), budget }]];
+		}),
 	);
 	for (const { id, hosts } of services) {
-		const { hosts: composeHosts = [], names = [] } = composeNames.get(id) ?? {};
+		const { hosts: composeHosts = [], names = [] } = composes.get(id) ?? {};
 		for (const host of [...hosts, ...composeHosts, ...names]) {
 			const key = host.toLowerCase();
 			owners.set(key, (owners.get(key) ?? new Set()).add(id));
@@ -112,16 +113,17 @@ export const findServiceConnections = (
 
 	return services.flatMap((service) => {
 		const variables = service.envs.flatMap((env) => readVariables(env, shared));
-		if (service.compose) {
-			const budget = createBudget();
+		const compose = composes.get(service.id);
+		if (compose) {
 			const env: Record<string, string> = {};
 			for (const variable of variables) {
-				variable[1] = interpolateCompose(variable[1], env, budget);
+				variable[1] = interpolateCompose(variable[1], env, compose.budget);
 				env[variable[0]] = variable[1];
 			}
-			variables.push(...readComposeVariables(service.compose, env, budget));
+			for (const [key, value] of compose.variables) {
+				variables.push([key, interpolateCompose(value, env, compose.budget)]);
+			}
 		}
-		const local = composeNames.get(service.id);
 
 		const keysByTarget = new Map<string, Set<string>>();
 		for (const variable of variables) {
@@ -129,7 +131,10 @@ export const findServiceConnections = (
 			if (ALLOWED_CALLERS.test(key)) continue;
 			for (const { host, isAddress } of readHosts(variable)) {
 				// CACHE_DRIVER=redis names a driver, not the service called redis.
-				if (commonNames.has(host) && (!isAddress || local?.isLocalName(host))) {
+				if (
+					commonNames.has(host) &&
+					(!isAddress || compose?.isLocalName(host))
+				) {
 					continue;
 				}
 				// Services can share a domain and split it by path, which leaves no single target.

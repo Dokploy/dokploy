@@ -2,7 +2,7 @@ import { findServiceConnections } from "@dokploy/server/services/environment-con
 import {
 	createBudget,
 	interpolateCompose,
-	readComposeVariables,
+	readCompose,
 } from "@dokploy/server/utils/docker/compose/connections";
 import { describe, expect, it } from "vitest";
 
@@ -61,10 +61,12 @@ services:
 		const composeFile = `
 x-shared: &shared
   DB_HOST: db-x1y2z3
+x-service: &service
+  environment:
+    <<: *shared
 services:
   one:
-    environment:
-      <<: *shared
+    <<: *service
 `;
 		expect(findServiceConnections([stack(composeFile), service("db")])).toEqual(
 			[{ from: "stack", to: "db", keys: ["DB_HOST"] }],
@@ -114,35 +116,62 @@ services:
 	});
 
 	it("stay small when a value repeats itself or others", () => {
-		const many = "${A}".repeat(50);
-		expect(interpolateCompose(many, { A: many }).length).toBeLessThan(10_000);
-
+		const budget = createBudget();
 		const env: Record<string, string> = { V0: "x".repeat(50) };
 		for (let i = 1; i < 100; i++) {
-			env[`V${i}`] = interpolateCompose(`\${V${i - 1}}`.repeat(50), env);
+			env[`V${i}`] = interpolateCompose(
+				`\${V${i - 1}}`.repeat(50),
+				env,
+				budget,
+			);
 		}
-		expect(
-			Math.max(...Object.values(env).map((value) => value.length)),
-		).toBeLessThan(10_000);
+		const total = Object.values(env).reduce((sum, v) => sum + v.length, 0);
+		expect(total).toBeLessThan(1_100_000);
 	});
 
-	it("share one limit across the services of a file", () => {
-		const long = "x".repeat(8000);
-		const composeFile = `
-x-env: &env
-${Array.from({ length: 200 }, (_, i) => `  V${i}: "$LONG"`).join("\n")}
-services:
-${Array.from({ length: 900 }, (_, i) => `  s${i}: {environment: *env}`).join("\n")}
-`;
-		const variables = readComposeVariables(
+	const lines = (count: number, line: (i: number) => string) =>
+		Array.from({ length: count }, (_, i) => line(i)).join("\n");
+
+	it.each([
+		[
+			"a map used by every service",
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(4000, (i) => `  s${i}: {environment: *x}`)}`,
+		],
+		[
+			"a map merged by every service",
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(4000, (i) => `  s${i}: {environment: {<<: *x}}`)}`,
+		],
+		[
+			"merges that double at each level",
+			`x0: &x0 {A: b}\n${lines(40, (i) => `x${i + 1}: &x${i + 1} {A${i}: b, <<: [*x${i}, *x${i}]}`)}\nservices: {s: {environment: *x40}}`,
+		],
+		[
+			"a long value used by every service",
+			`x: &x ${"a".repeat(100_000)}\nservices:\n${lines(2000, (i) => `  s${i}: {environment: {A: *x}}`)}`,
+		],
+		[
+			"a list of aliases used by every service",
+			`x: &x\n${lines(4000, (i) => `  - n${i}`)}\nservices:\n${lines(2000, (i) => `  s${i}: {networks: {dokploy-network: {aliases: *x}}}`)}`,
+		],
+		[
+			"a map in place of a value",
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(2000, (i) => `  s${i}: {environment: [*x, A=b], container_name: *x}`)}`,
+		],
+		[
+			"a very wide map",
+			`services:\n  s: {environment: {A: b}}\n${lines(20_000, (i) => `  s${i}:`)}`,
+		],
+	])("read a bounded amount from %s", (_name, composeFile) => {
+		const { variables, names } = readCompose(
 			stack(composeFile).compose,
-			{ LONG: long },
 			createBudget(),
 		);
-		expect(variables.length).toBe(5000);
-		expect(variables.reduce((sum, [, value]) => sum + value.length, 0)).toBe(
-			124 * long.length,
+		const length = [...variables.flat(), ...names].reduce(
+			(sum, text) => sum + text.length,
+			0,
 		);
+		expect(length).toBeGreaterThan(0);
+		expect(length).toBeLessThanOrEqual(1_000_000);
 	});
 
 	it("name both the variable and the one that uses it", () => {
