@@ -4,7 +4,7 @@ import {
 	redirect,
 	useLocation,
 } from "@tanstack/react-router";
-import { type CSSProperties, useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
 import { AppSidebar } from "~/components/layouts/app-sidebar";
@@ -61,7 +61,15 @@ function AppLayout() {
 	const [mobileOpen, setMobileOpen] = useState(false);
 	const href = useLocation({ select: (l) => l.href });
 
-	useEffect(() => setMobileOpen(false), [href]);
+	const previousHref = useRef(href);
+	useEffect(() => {
+		// Entering settings swaps the menu for its sections, so it stays open to pick one.
+		const enteringSettings =
+			href.startsWith("/settings") &&
+			!previousHref.current.startsWith("/settings/");
+		if (!enteringSettings) setMobileOpen(false);
+		previousHref.current = href;
+	}, [href]);
 	useEffect(
 		() => localStorage.setItem(SIDEBAR_KEY, String(collapsed)),
 		[collapsed],

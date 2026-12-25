@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, Palette, Settings, User } from "lucide-react";
+import { ChevronsUpDown, LogOut, Palette, User } from "lucide-react";
 import { resetPostHog } from "~/components/shared/analytics";
 import { UserAvatar } from "~/components/shared/user-avatar";
 import {
@@ -64,12 +64,6 @@ export const UserMenu = ({ collapsed }: { collapsed: boolean }) => {
 					<Link to="/settings/$section" params={{ section: "profile" }}>
 						<User className="text-muted-foreground" />
 						Profile
-					</Link>
-				</DropdownMenuItem>
-				<DropdownMenuItem asChild className="h-8">
-					<Link to="/settings">
-						<Settings className="text-muted-foreground" />
-						Settings
 					</Link>
 				</DropdownMenuItem>
 				<DropdownMenuSeparator />
