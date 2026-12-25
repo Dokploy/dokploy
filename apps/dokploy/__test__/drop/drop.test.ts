@@ -35,6 +35,7 @@ const baseApp: ApplicationNested = {
 	giteaBranch: "",
 	buildServerId: "",
 	buildRegistryId: "",
+	dockerRegistryId: null,
 	buildRegistry: null,
 	args: [],
 	giteaBuildPath: "",
