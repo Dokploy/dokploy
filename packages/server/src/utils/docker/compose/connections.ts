@@ -73,6 +73,12 @@ function* readMap(
 	}
 }
 
+const readField = (node: unknown, field: string, budget: Budget) => {
+	for (const [key, value] of readMap(node, budget)) {
+		if (key === field) return value;
+	}
+};
+
 function* readList(node: unknown, budget: Budget) {
 	if (!Array.isArray(node)) return;
 	for (const item of node) {
@@ -112,8 +118,9 @@ export const readCompose = (compose: ComposeSource, budget: Budget) => {
 	};
 
 	const dokployNetworks = new Set([DOKPLOY_NETWORK]);
-	for (const [key, network] of readMap(file?.networks, budget)) {
-		const name = isMap(network) ? readScalar(network.name, budget) : undefined;
+	const networks = readField(file, "networks", budget);
+	for (const [key, network] of readMap(networks, budget)) {
+		const name = readScalar(readField(network, "name", budget), budget);
 		if (name === DOKPLOY_NETWORK) dokployNetworks.add(key);
 		else if (name) dokployNetworks.delete(key);
 	}
@@ -121,7 +128,8 @@ export const readCompose = (compose: ComposeSource, budget: Budget) => {
 	const variables: [string, string][] = [];
 	const aliases = new Map<string, string[]>();
 	const attached = new Set<string>();
-	for (const [key, service] of readMap(file?.services, budget)) {
+	const services = readField(file, "services", budget);
+	for (const [key, service] of readMap(services, budget)) {
 		const name = withSuffix(key);
 		const names: string[] = [];
 		aliases.set(name, names);
@@ -146,10 +154,8 @@ export const readCompose = (compose: ComposeSource, budget: Budget) => {
 				for (const [network, options] of readMap(node, budget)) {
 					if (!dokployNetworks.has(network)) continue;
 					attached.add(name);
-					if (!isMap(options)) continue;
-					for (const alias of readList(options.aliases, budget)) {
-						names.push(alias);
-					}
+					const listed = readField(options, "aliases", budget);
+					for (const alias of readList(listed, budget)) names.push(alias);
 				}
 			}
 		}

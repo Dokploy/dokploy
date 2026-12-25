@@ -252,6 +252,26 @@ networks:
 		expect(finds(env)).toBe(false);
 	});
 
+	it("follows anchors in network settings", () => {
+		const target = stack(`
+x-named: &named
+  name: dokploy-network
+  external: true
+x-aliases: &aliases
+  aliases: [api-alias]
+services:
+  backend:
+    networks:
+      shared:
+        <<: *aliases
+networks:
+  shared:
+    <<: *named
+`);
+		expect(finds("API=http://api-alias:3000", target)).toBe(true);
+		expect(finds("API=http://backend:3000", target)).toBe(true);
+	});
+
 	it("follows the domains and network settings", () => {
 		const env = "DB=postgres://private:5432/app";
 		const domains = [{ serviceName: "private" }];
