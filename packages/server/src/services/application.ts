@@ -223,6 +223,28 @@ export const deployApplication = async ({
 		description: descriptionLog,
 	});
 
+	const saveCommitInfo = async () => {
+		if (
+			application.sourceType === "docker" ||
+			application.sourceType === "drop"
+		) {
+			return;
+		}
+		const commitInfo = await getGitCommitInfo({
+			appName: application.appName,
+			type: "application",
+			serverId: serverId,
+		});
+		if (commitInfo) {
+			await updateDeployment(deployment.deploymentId, {
+				title: commitInfo.message,
+				description: descriptionLog.startsWith("Tag: ")
+					? `${descriptionLog}\nCommit: ${commitInfo.hash}`
+					: `Commit: ${commitInfo.hash}`,
+			});
+		}
+	};
+
 	try {
 		let command = "set -e;";
 		if (application.sourceType === "docker") {
@@ -260,6 +282,8 @@ export const deployApplication = async ({
 			serverId,
 			(await resolveServiceResources(application, "application")).adjustments,
 		);
+		// API clients stop reading the deployment once it has a final status.
+		await saveCommitInfo();
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -280,6 +304,7 @@ export const deployApplication = async ({
 			serverId,
 		);
 		await writeDeploymentErrorLog(deployment, serverId, error);
+		await saveCommitInfo();
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
 
@@ -294,25 +319,6 @@ export const deployApplication = async ({
 		});
 
 		throw error;
-	} finally {
-		if (
-			application.sourceType !== "docker" &&
-			application.sourceType !== "drop"
-		) {
-			const commitInfo = await getGitCommitInfo({
-				appName: application.appName,
-				type: "application",
-				serverId: serverId,
-			});
-			if (commitInfo) {
-				await updateDeployment(deployment.deploymentId, {
-					title: commitInfo.message,
-					description: descriptionLog.startsWith("Tag: ")
-						? `${descriptionLog}\nCommit: ${commitInfo.hash}`
-						: `Commit: ${commitInfo.hash}`,
-				});
-			}
-		}
 	}
 	return true;
 };

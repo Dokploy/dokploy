@@ -272,6 +272,22 @@ export const deployCompose = async ({
 		description: descriptionLog,
 	});
 
+	const saveCommitInfo = async () => {
+		if (compose.sourceType === "raw") return;
+		const commitInfo = await getGitCommitInfo({
+			...compose,
+			type: "compose",
+		});
+		if (commitInfo) {
+			await updateDeployment(deployment.deploymentId, {
+				title: commitInfo.message,
+				description: descriptionLog.startsWith("Tag: ")
+					? `${descriptionLog}\nCommit: ${commitInfo.hash}`
+					: `Commit: ${commitInfo.hash}`,
+			});
+		}
+	};
+
 	try {
 		const entity = {
 			...compose,
@@ -341,6 +357,8 @@ export const deployCompose = async ({
 		);
 		await appendDeploymentLog(deployment, compose.serverId, applied);
 
+		// API clients stop reading the deployment once it has a final status.
+		await saveCommitInfo();
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateCompose(composeId, {
 			composeStatus: "done",
@@ -363,6 +381,7 @@ export const deployCompose = async ({
 			compose.serverId,
 		);
 		await writeDeploymentErrorLog(deployment, compose.serverId, error);
+		await saveCommitInfo();
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateCompose(composeId, {
 			composeStatus: "error",
@@ -377,21 +396,6 @@ export const deployCompose = async ({
 			projectId: compose.environment.project.projectId,
 		});
 		throw error;
-	} finally {
-		if (compose.sourceType !== "raw") {
-			const commitInfo = await getGitCommitInfo({
-				...compose,
-				type: "compose",
-			});
-			if (commitInfo) {
-				await updateDeployment(deployment.deploymentId, {
-					title: commitInfo.message,
-					description: descriptionLog.startsWith("Tag: ")
-						? `${descriptionLog}\nCommit: ${commitInfo.hash}`
-						: `Commit: ${commitInfo.hash}`,
-				});
-			}
-		}
 	}
 };
 
