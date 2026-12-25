@@ -1,10 +1,14 @@
 import {
+	assertServiceRepositoryAllowed,
 	createEnvironment,
 	deleteEnvironment,
 	duplicateEnvironment,
 	filterEnvironmentServices,
+	findApplicationById,
+	findComposeById,
 	findEnvironmentById,
 	findEnvironmentsByProjectId,
+	getAccessibleServerIds,
 	IS_CLOUD,
 	updateEnvironmentById,
 } from "@dokploy/server";
@@ -15,6 +19,7 @@ import {
 	checkEnvironmentCreationPermission,
 	checkEnvironmentDeletionPermission,
 	checkPermission,
+	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	hasPermission,
 } from "@dokploy/server/services/permission";
@@ -27,6 +32,10 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import {
+	createServiceDuplicator,
+	type ServiceRef,
+} from "@/server/api/utils/duplicate-service";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
 import {
 	apiCreateEnvironment,
@@ -37,6 +46,63 @@ import {
 	environments,
 	projects,
 } from "@/server/db/schema";
+
+type EnvironmentServices = Pick<
+	Awaited<ReturnType<typeof findEnvironmentById>>,
+	| "applications"
+	| "compose"
+	| "libsql"
+	| "mariadb"
+	| "mongo"
+	| "mysql"
+	| "postgres"
+	| "redis"
+>;
+
+const listServices = (
+	environment: EnvironmentServices,
+): (ServiceRef & { serverId: string | null })[] => [
+	...environment.libsql.map((s) => ({
+		id: s.libsqlId,
+		type: "libsql" as const,
+		serverId: s.serverId,
+	})),
+	...environment.mariadb.map((s) => ({
+		id: s.mariadbId,
+		type: "mariadb" as const,
+		serverId: s.serverId,
+	})),
+	...environment.mongo.map((s) => ({
+		id: s.mongoId,
+		type: "mongo" as const,
+		serverId: s.serverId,
+	})),
+	...environment.mysql.map((s) => ({
+		id: s.mysqlId,
+		type: "mysql" as const,
+		serverId: s.serverId,
+	})),
+	...environment.postgres.map((s) => ({
+		id: s.postgresId,
+		type: "postgres" as const,
+		serverId: s.serverId,
+	})),
+	...environment.redis.map((s) => ({
+		id: s.redisId,
+		type: "redis" as const,
+		serverId: s.serverId,
+	})),
+	...environment.applications.map((s) => ({
+		id: s.applicationId,
+		type: "application" as const,
+		serverId: s.serverId,
+	})),
+	...environment.compose.map((s) => ({
+		id: s.composeId,
+		type: "compose" as const,
+		serverId: s.serverId,
+	})),
+];
 
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -304,11 +370,13 @@ export const environmentRouter = createTRPCRouter({
 					});
 				}
 
+				let services = listServices(environment);
 				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-					const { accessedEnvironments } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
+					const { accessedEnvironments, accessedServices } =
+						await findMemberByUserId(
+							ctx.user.id,
+							ctx.session.activeOrganizationId,
+						);
 
 					if (!accessedEnvironments.includes(environment.environmentId)) {
 						throw new TRPCError({
@@ -316,15 +384,59 @@ export const environmentRouter = createTRPCRouter({
 							message: "You are not allowed to duplicate this environment",
 						});
 					}
+
+					services = listServices(
+						filterEnvironmentServices(environment, accessedServices),
+					);
 				}
 
 				await checkEnvironmentCreationPermission(ctx, environment.projectId);
+
+				if (services.length > 0) {
+					await checkPermission(ctx, { service: ["create"] });
+				}
+				const serverIds = services.map((service) => service.serverId);
+				for (const service of services) {
+					await checkServicePermissionAndAccess(ctx, service.id, {
+						service: ["read"],
+					});
+					if (service.type === "application") {
+						const application = await findApplicationById(service.id);
+						await assertServiceRepositoryAllowed(application);
+						serverIds.push(application.buildServerId);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
+					}
+				}
+
+				if (serverIds.some(Boolean)) {
+					const accessibleServerIds = await getAccessibleServerIds(ctx.session);
+					if (serverIds.some((id) => id && !accessibleServerIds.has(id))) {
+						throw new TRPCError({
+							code: "UNAUTHORIZED",
+							message:
+								"You are not authorized to access a server used by this environment",
+						});
+					}
+				}
 
 				const duplicatedEnvironment = await duplicateEnvironment(
 					input,
 					ctx.user.id,
 				);
 				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
+
+				const duplicateService = await createServiceDuplicator(ctx, {
+					environmentId: duplicatedEnvironment.environmentId,
+					// The copies would otherwise compete with the originals for the same hosts.
+					disableDomains: true,
+				});
+				for (const service of services) {
+					await duplicateService(service);
+				}
+
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",
