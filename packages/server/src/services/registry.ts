@@ -83,7 +83,7 @@ function imageRepository(image: string) {
 }
 
 function matchRegistry(candidates: Registry[], host: string, path: string) {
-	let best: Registry | undefined;
+	let best: Registry | null | undefined;
 	let length = 0;
 	for (const candidate of candidates) {
 		// Like getRegistryTag, accept a namespace or fall back to the username.
@@ -101,7 +101,7 @@ function matchRegistry(candidates: Registry[], host: string, path: string) {
 			best = candidate;
 			length = relative.length;
 		} else if (relative.length === length) {
-			best = best?.username === candidate.username ? candidate : undefined;
+			best = best?.username === candidate.username ? candidate : null;
 		}
 	}
 	return best;
@@ -141,7 +141,7 @@ export const loginOrganizationRegistries = async (
 					.catch(() => undefined)
 			: undefined;
 	for (const [host, group] of byHost) {
-		let registry: Registry | undefined = group[0];
+		let registry: Registry | null | undefined = group[0];
 		if (group.length > 1) {
 			// Docker stores only one login per host. Never guess based on creation order.
 			const paths = images?.filter((image) => image.host === host);

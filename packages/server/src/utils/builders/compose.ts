@@ -17,6 +17,9 @@ export type ComposeNested = InferResultType<
 	{ environment: { with: { project: true } }; mounts: true; domains: true }
 >;
 
+const CUSTOM_COMPOSE_UP =
+	/^(compose(?:\s+-[^\s&]+(?:\s+[^-\s&][^\s&]*)?)*)\s+up(?:\s[^&]*)?$/;
+
 export const getBuildComposeCommand = async (compose: ComposeNested) =>
 	(await getComposeDeploymentCommands(compose)).command;
 
@@ -78,12 +81,16 @@ Compose Type: ${composeType} ✅`;
 
 	// Ask Compose to resolve tags, includes and interpolation in the same
 	// directory and environment as the deploy.
-	const imagesCommand = !newCompose
-		? `set -e;
+	const imagesBase = compose.command?.trim()
+		? command.match(CUSTOM_COMPOSE_UP)?.[1]
+		: composeCommandBase(compose, projectDirectory);
+	const imagesCommand =
+		imagesBase && !newCompose
+			? `set -e;
 			${envCommand}
 			cd ${quote([projectPath])};
-			env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${composeCommandBase(compose, projectDirectory)} config --images`
-		: undefined;
+			env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${imagesBase} config --images`
+			: undefined;
 	return { command: bashCommand, imagesCommand };
 };
 

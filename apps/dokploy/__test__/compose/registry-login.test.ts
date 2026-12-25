@@ -173,6 +173,22 @@ describe("loginOrganizationRegistries (#5565)", () => {
 		]);
 	});
 
+	it("keeps the existing login when one of the images is ambiguous", async () => {
+		findMany.mockResolvedValue([
+			{ ...older, imagePrefix: "team" },
+			{ ...newer, imagePrefix: "team" },
+			{ ...newer, username: "other", imagePrefix: "other" },
+		] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/team/app\nghcr.io/other/app",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile).not.toHaveBeenCalled();
+	});
+
 	it("uses the newest entry when the same account is saved twice", async () => {
 		findMany.mockResolvedValue([
 			{ ...newer, username: "user-b", password: "rotated" },
