@@ -14,11 +14,11 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
 import { ShowDeploymentsModal } from "../deployments/show-deployments-modal";
-import { HandleSchedules } from "./handle-schedules";
+import { HandleSchedules, type ScheduleType } from "./handle-schedules";
 
 interface Props {
 	id: string;
-	scheduleType?: "application" | "compose" | "server" | "dokploy-server";
+	scheduleType?: ScheduleType;
 }
 
 export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
@@ -91,7 +91,13 @@ export const ShowSchedules = ({ id, scheduleType = "application" }: Props) => {
 							const serverId =
 								schedule.serverId ||
 								schedule.application?.serverId ||
-								schedule.compose?.serverId;
+								schedule.compose?.serverId ||
+								schedule.postgres?.serverId ||
+								schedule.mysql?.serverId ||
+								schedule.mariadb?.serverId ||
+								schedule.mongo?.serverId ||
+								schedule.redis?.serverId ||
+								schedule.libsql?.serverId;
 							const lastRun = schedule.deployments?.[0];
 							const isRunning = runningSchedules.has(schedule.scheduleId);
 							return (

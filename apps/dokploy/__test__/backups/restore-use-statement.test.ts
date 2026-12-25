@@ -36,6 +36,22 @@ describe("restore drops database-switch statements (mysql/mariadb)", () => {
 		);
 	});
 
+	it("keeps rows with raw binary data in a UTF-8 locale", () => {
+		const input = Buffer.concat([
+			Buffer.from(
+				"CREATE TABLE `files` (`data` blob);\nINSERT INTO `files` VALUES ('",
+			),
+			Buffer.from([0x89, 0x50, 0xff, 0xfe]),
+			Buffer.from("');\n"),
+		]);
+		const result = execSync(stripDatabaseSwitchCommand, {
+			input,
+			shell: "/bin/bash",
+			env: { ...process.env, LC_ALL: "C.UTF-8" },
+		});
+		expect(result.toString("hex")).toBe(input.toString("hex"));
+	});
+
 	it("is wired into mysql and mariadb restore pipelines only", () => {
 		const base = {
 			appName: "my-app",

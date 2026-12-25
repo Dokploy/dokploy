@@ -13,6 +13,7 @@ import {
 	findScheduleById,
 	findVolumeBackupById,
 	getAccessibleServerIds,
+	getScheduleServerId,
 	getScheduleServiceId,
 	IS_CLOUD,
 	removeDeployment,
@@ -304,9 +305,10 @@ export const deploymentRouter = createTRPCRouter({
 			const command = `tail -n ${input.tail} "${deployment.logPath}" 2>/dev/null || echo ""`;
 			const serverId =
 				deployment.serverId ||
-				deployment.schedule?.serverId ||
 				deployment.application?.serverId ||
-				deployment.compose?.serverId;
+				deployment.compose?.serverId ||
+				(deployment.scheduleId &&
+					getScheduleServerId(await findScheduleById(deployment.scheduleId)));
 			if (serverId) {
 				const { stdout } = await execAsyncRemote(serverId, command);
 				return stdout;
