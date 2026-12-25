@@ -19,7 +19,11 @@ export interface ServiceConnection {
 
 export interface ConnectionService {
 	id: string;
+	serverId?: string | null;
+	/** Names on the Docker networks of its server. */
 	hosts: string[];
+	/** Reachable from any server. */
+	domains?: string[];
 	envs: (string | null)[];
 	compose?: ComposeSource;
 }
@@ -55,10 +59,10 @@ const readHosts = ([key, value]: Variable) =>
 			hasUser ||
 			/^[^:]+:\d{3,5}$/.test(authority) ||
 			ADDRESS_KEY.test(prefix || key);
-		return candidates.map((address) => ({
-			host: readHost(address),
-			isAddress,
-		}));
+		return candidates.flatMap((address) => {
+			const host = readHost(address);
+			return host ? [{ host, isAddress }] : [];
+		});
 	});
 
 const readHost = (address: string) =>
@@ -89,6 +93,9 @@ const readVariables = (env: string | null, shared: SharedVariables) => {
 	);
 };
 
+const onServer = (serverId: string | null | undefined, host: string) =>
+	`${serverId ?? ""}/${host.toLowerCase()}`;
+
 export const findServiceConnections = (
 	services: ConnectionService[],
 	shared: SharedVariables = {},
@@ -102,13 +109,15 @@ export const findServiceConnections = (
 			return [[id, { ...readCompose(compose, budget), budget }]];
 		}),
 	);
-	for (const { id, hosts } of services) {
+	const addOwner = (key: string, id: string) =>
+		owners.set(key, (owners.get(key) ?? new Set()).add(id));
+	for (const { id, serverId, hosts, domains = [] } of services) {
 		const { hosts: composeHosts = [], names = [] } = composes.get(id) ?? {};
 		for (const host of [...hosts, ...composeHosts, ...names]) {
-			const key = host.toLowerCase();
-			owners.set(key, (owners.get(key) ?? new Set()).add(id));
+			addOwner(onServer(serverId, host), id);
 		}
-		for (const name of names) commonNames.add(name.toLowerCase());
+		for (const domain of domains) addOwner(domain.toLowerCase(), id);
+		for (const name of names) commonNames.add(onServer(serverId, name));
 	}
 
 	return services.flatMap((service) => {
@@ -131,14 +140,18 @@ export const findServiceConnections = (
 			if (ALLOWED_CALLERS.test(key)) continue;
 			for (const { host, isAddress } of readHosts(variable)) {
 				// CACHE_DRIVER=redis names a driver, not the service called redis.
+				const internal = onServer(service.serverId, host);
 				if (
-					commonNames.has(host) &&
+					commonNames.has(internal) &&
 					(!isAddress || compose?.isLocalName(host))
 				) {
 					continue;
 				}
 				// Services can share a domain and split it by path, which leaves no single target.
-				const [target, ...others] = owners.get(host) ?? [];
+				const [target, ...others] = new Set([
+					...(owners.get(internal) ?? []),
+					...(owners.get(host) ?? []),
+				]);
 				if (!target || others.length > 0 || target === service.id) continue;
 				keysByTarget.set(
 					target,
@@ -154,7 +167,7 @@ export const findServiceConnections = (
 	});
 };
 
-const DATABASE_COLUMNS = { appName: true, env: true } as const;
+const DATABASE_COLUMNS = { appName: true, serverId: true, env: true } as const;
 
 export const findEnvironmentConnections = async (
 	environmentId: string,
@@ -175,6 +188,7 @@ export const findEnvironmentConnections = async (
 				columns: {
 					applicationId: true,
 					appName: true,
+					serverId: true,
 					env: true,
 					buildArgs: true,
 				},
@@ -184,6 +198,7 @@ export const findEnvironmentConnections = async (
 				columns: {
 					composeId: true,
 					appName: true,
+					serverId: true,
 					env: true,
 					sourceType: true,
 					composeType: true,
@@ -213,9 +228,10 @@ export const findEnvironmentConnections = async (
 			: [];
 	const database = (
 		id: string,
-		row: { appName: string; env: string | null },
+		row: { appName: string; serverId: string | null; env: string | null },
 	) => ({
 		id,
+		serverId: row.serverId,
 		hosts: [row.appName],
 		envs: [row.env],
 	});
@@ -223,12 +239,16 @@ export const findEnvironmentConnections = async (
 	const services: ConnectionService[] = [
 		...environment.applications.map((row) => ({
 			id: row.applicationId,
-			hosts: [row.appName, ...domainHosts(row)],
+			serverId: row.serverId,
+			hosts: [row.appName],
+			domains: domainHosts(row),
 			envs: [row.env, row.buildArgs],
 		})),
 		...environment.compose.map((row) => ({
 			id: row.composeId,
-			hosts: domainHosts(row),
+			serverId: row.serverId,
+			hosts: [],
+			domains: domainHosts(row),
 			envs: [row.env],
 			compose: row,
 		})),

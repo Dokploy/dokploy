@@ -1,8 +1,11 @@
-import { parse } from "yaml";
+import { parseDocument } from "yaml";
 
 const DOKPLOY_NETWORK = "dokploy-network";
-/** Parsing takes most of the time, about 0.2s at this size in the worst case. */
+/** Parsing takes most of the time, under a second at this size in the worst case. */
 const MAX_FILE_LENGTH = 200_000;
+/** Each alias searches the file for its anchor. */
+const MAX_ALIASES = 2000;
+const ALIAS = /(?:^|[\s,[{:-])\*/g;
 const MAX_READ_LENGTH = 1_000_000;
 const MAX_NESTING = 10;
 
@@ -75,20 +78,23 @@ function* readList(node: unknown, budget: Budget) {
 	for (const item of node) {
 		if (!budget.spend(1)) return;
 		const text = readScalar(item, budget);
-		if (text !== undefined) yield text;
+		if (text) yield text;
 	}
 }
 
 const parseFile = ({ sourceType, composeFile }: ComposeSource) => {
 	// Compose files from Git are only read when they are deployed.
 	if (sourceType !== "raw" || composeFile.length > MAX_FILE_LENGTH) return null;
+	if ((composeFile.match(ALIAS)?.length ?? 0) > MAX_ALIASES) return null;
 	try {
-		// Without merge, an anchor stays one shared object. Checking for unique keys is quadratic.
-		const file: unknown = parse(composeFile, {
+		// Without merge, an anchor stays one shared object. Unique keys and pretty errors are quadratic.
+		const document = parseDocument(composeFile, {
 			merge: false,
-			maxAliasCount: -1,
 			uniqueKeys: false,
+			prettyErrors: false,
 		});
+		if (document.errors.length > 0) return null;
+		const file: unknown = document.toJS({ maxAliasCount: -1 });
 		return isMap(file) ? file : null;
 	} catch {
 		return null;

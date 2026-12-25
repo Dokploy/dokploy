@@ -5,7 +5,8 @@ const service = (
 	id: string,
 	env: string | null = null,
 	hosts = [`${id}-x1y2z3`],
-) => ({ id, hosts, envs: [env] });
+	domains: string[] = [],
+) => ({ id, hosts, domains, envs: [env] });
 
 describe("findServiceConnections", () => {
 	it("links each service to the ones its variables point to", () => {
@@ -100,12 +101,29 @@ describe("findServiceConnections", () => {
 		).toEqual([{ from: "api", to: "db", keys: ["DB"] }]);
 	});
 
+	it("finds internal hosts only on the same server, and domains on any", () => {
+		const env = "DB=postgres://db-x1y2z3:5432/app\nAPI=https://api.acme.com";
+		const web = { ...service("web", env), serverId: "one" };
+		const db = service("db");
+		const api = service("api", null, undefined, ["api.acme.com"]);
+		const targetsOn = (serverId: string | null) =>
+			findServiceConnections([
+				web,
+				{ ...db, serverId },
+				{ ...api, serverId },
+			]).map(({ to }) => to);
+
+		expect(targetsOn("one")).toEqual(["db", "api"]);
+		expect(targetsOn("two")).toEqual(["api"]);
+		expect(targetsOn(null)).toEqual(["api"]);
+	});
+
 	it("matches domains, but not one shared by several services", () => {
 		expect(
 			findServiceConnections([
 				service("web", "API=https://api.acme.com/v1\nSITE=https://acme.com"),
-				service("api", null, ["api-x1y2z3", "api.acme.com", "acme.com"]),
-				service("docs", null, ["docs-x1y2z3", "acme.com"]),
+				service("api", null, undefined, ["api.acme.com", "acme.com"]),
+				service("docs", null, undefined, ["acme.com"]),
 			]),
 		).toEqual([{ from: "web", to: "api", keys: ["API"] }]);
 	});
@@ -138,7 +156,7 @@ describe("findServiceConnections", () => {
 		expect(
 			findServiceConnections([
 				service("api", variable),
-				service("web", null, ["web-x1y2z3", "acme.com"]),
+				service("web", null, undefined, ["acme.com"]),
 			]),
 		).toEqual([]);
 	});

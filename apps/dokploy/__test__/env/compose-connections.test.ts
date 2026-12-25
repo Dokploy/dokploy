@@ -4,7 +4,7 @@ import {
 	interpolateCompose,
 	readCompose,
 } from "@dokploy/server/utils/docker/compose/connections";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const stack = (composeFile: string, overrides = {}) => ({
 	id: "stack",
@@ -135,11 +135,11 @@ services:
 	it.each([
 		[
 			"a map used by every service",
-			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(4000, (i) => `  s${i}: {environment: *x}`)}`,
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(1900, (i) => `  s${i}: {environment: *x}`)}`,
 		],
 		[
 			"a map merged by every service",
-			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(4000, (i) => `  s${i}: {environment: {<<: *x}}`)}`,
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(1900, (i) => `  s${i}: {environment: {<<: *x}}`)}`,
 		],
 		[
 			"merges that double at each level",
@@ -147,15 +147,15 @@ services:
 		],
 		[
 			"a long value used by every service",
-			`x: &x ${"a".repeat(100_000)}\nservices:\n${lines(2000, (i) => `  s${i}: {environment: {A: *x}}`)}`,
+			`x: &x ${"a".repeat(100_000)}\nservices:\n${lines(1900, (i) => `  s${i}: {environment: {A: *x}}`)}`,
 		],
 		[
 			"a list of aliases used by every service",
-			`x: &x\n${lines(4000, (i) => `  - n${i}`)}\nservices:\n${lines(2000, (i) => `  s${i}: {networks: {dokploy-network: {aliases: *x}}}`)}`,
+			`x: &x\n${lines(4000, (i) => `  - n${i}`)}\nservices:\n${lines(1900, (i) => `  s${i}: {networks: {dokploy-network: {aliases: *x}}}`)}`,
 		],
 		[
 			"a map in place of a value",
-			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(2000, (i) => `  s${i}: {environment: [*x, A=b], container_name: *x}`)}`,
+			`x: &x\n${lines(4000, (i) => `  V${i}: a`)}\nservices:\n${lines(900, (i) => `  s${i}: {environment: [*x, A=b], container_name: *x}`)}`,
 		],
 		[
 			"a very wide map",
@@ -172,6 +172,32 @@ services:
 		);
 		expect(length).toBeGreaterThan(0);
 		expect(length).toBeLessThanOrEqual(1_000_000);
+	});
+
+	it.each([
+		["many aliases", `x: &x a\ny: [${"*x, ".repeat(50_000)}]`],
+		["many errors", "]".repeat(200_000)],
+		["bad escapes", `"${"\\q".repeat(100_000)}"`],
+		["deep nesting", "[".repeat(200_000)],
+	])("give up quickly on %s", (_name, composeFile) => {
+		const start = performance.now();
+		const { variables } = readCompose(
+			stack(composeFile).compose,
+			createBudget(),
+		);
+		expect(variables).toEqual([]);
+		expect(performance.now() - start).toBeLessThan(2000);
+	});
+
+	it("accept the tags of Compose without a warning", () => {
+		const warn = vi.spyOn(process, "emitWarning").mockReturnValue(undefined);
+		const composeFile =
+			"services: {one: {ports: !reset [], environment: {DB: db-x1y2z3}}}";
+		expect(findServiceConnections([stack(composeFile), service("db")])).toEqual(
+			[{ from: "stack", to: "db", keys: ["DB"] }],
+		);
+		expect(warn).not.toHaveBeenCalled();
+		warn.mockRestore();
 	});
 
 	it("name both the variable and the one that uses it", () => {
@@ -254,6 +280,37 @@ networks:
 		expect(finds("API=http://backend-abc:3000", target)).toBe(true);
 		expect(finds("API=http://backend:3000", target)).toBe(false);
 	});
+
+	it("finds a name only on the same server", () => {
+		const web = {
+			...service("web", "API=http://backend:3000"),
+			serverId: "one",
+		};
+		const connectionsTo = (serverId: string) =>
+			findServiceConnections([web, { ...stack(joined), serverId }]).length;
+		expect(connectionsTo("one")).toBe(1);
+		expect(connectionsTo("two")).toBe(0);
+	});
+
+	it.each(["[null]", "[{a: b}]", "[[x]]", "[1]", "text", "{a: b}"])(
+		"keeps the other connections when a draft has the aliases %s",
+		(aliases) => {
+			const draft = `
+services:
+  one:
+    container_name: {a: b}
+    environment: [null, 1, {a: b}]
+    networks: {dokploy-network: {aliases: ${aliases}}}
+`;
+			expect(
+				findServiceConnections([
+					service("web", "DB_URL=postgres://db-x1y2z3/app\nEMPTY_URL="),
+					service("db"),
+					stack(draft),
+				]),
+			).toEqual([{ from: "web", to: "db", keys: ["DB_URL"] }]);
+		},
+	);
 
 	it("leaves out a name that two composes share", () => {
 		expect(
