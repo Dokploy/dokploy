@@ -81,8 +81,6 @@ const generateRestoreCommand = (
 
 // Dumps taken with `--databases` carry `USE`/`CREATE DATABASE` statements that
 // would redirect the restore away from the database selected in the dialog.
-// Dumps can hold raw BLOB bytes; without `-a` GNU grep drops those lines as
-// binary and still exits 0.
 export const stripDatabaseSwitchCommand = `grep -aviE '^[[:space:]]*(use|create[[:space:]]+database)[[:space:]]'`;
 
 const getMongoSpecificCommand = (
