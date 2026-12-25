@@ -73,12 +73,11 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				environmentId: environment.environmentId,
 				name: `${environment.name}-copy`,
 			})
-			.then(() => {
-				toast.success("Environment duplicated");
-				utils.environment.byProjectId.invalidate({ projectId });
-				utils.project.all.invalidate();
-			})
+			.then(() => toast.success("Environment duplicated"))
 			.catch((error) => toast.error(error.message));
+		// Also on error: a copy that fails midway leaves the new environment behind.
+		utils.environment.byProjectId.invalidate({ projectId });
+		utils.project.all.invalidate();
 	};
 
 	const onDeleteEnvironment = async () => {

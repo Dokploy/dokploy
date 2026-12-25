@@ -1,8 +1,11 @@
 import {
+	assertServiceRepositoryAllowed,
 	createEnvironment,
 	deleteEnvironment,
 	duplicateEnvironment,
 	filterEnvironmentServices,
+	findApplicationById,
+	findComposeById,
 	findEnvironmentById,
 	findEnvironmentsByProjectId,
 	IS_CLOUD,
@@ -15,6 +18,7 @@ import {
 	checkEnvironmentCreationPermission,
 	checkEnvironmentDeletionPermission,
 	checkPermission,
+	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	hasPermission,
 } from "@dokploy/server/services/permission";
@@ -27,6 +31,10 @@ import {
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
+import {
+	createServiceDuplicator,
+	type ServiceRef,
+} from "@/server/api/utils/duplicate-service";
 import { assertEnvironmentLimit } from "@/server/api/utils/plan-limits";
 import {
 	apiCreateEnvironment,
@@ -37,6 +45,44 @@ import {
 	environments,
 	projects,
 } from "@/server/db/schema";
+
+type EnvironmentServices = Pick<
+	Awaited<ReturnType<typeof findEnvironmentById>>,
+	| "applications"
+	| "compose"
+	| "libsql"
+	| "mariadb"
+	| "mongo"
+	| "mysql"
+	| "postgres"
+	| "redis"
+>;
+
+const listServices = (environment: EnvironmentServices): ServiceRef[] => [
+	...environment.libsql.map((s) => ({
+		id: s.libsqlId,
+		type: "libsql" as const,
+	})),
+	...environment.mariadb.map((s) => ({
+		id: s.mariadbId,
+		type: "mariadb" as const,
+	})),
+	...environment.mongo.map((s) => ({ id: s.mongoId, type: "mongo" as const })),
+	...environment.mysql.map((s) => ({ id: s.mysqlId, type: "mysql" as const })),
+	...environment.postgres.map((s) => ({
+		id: s.postgresId,
+		type: "postgres" as const,
+	})),
+	...environment.redis.map((s) => ({ id: s.redisId, type: "redis" as const })),
+	...environment.applications.map((s) => ({
+		id: s.applicationId,
+		type: "application" as const,
+	})),
+	...environment.compose.map((s) => ({
+		id: s.composeId,
+		type: "compose" as const,
+	})),
+];
 
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -304,11 +350,13 @@ export const environmentRouter = createTRPCRouter({
 					});
 				}
 
+				let services = listServices(environment);
 				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
-					const { accessedEnvironments } = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
+					const { accessedEnvironments, accessedServices } =
+						await findMemberByUserId(
+							ctx.user.id,
+							ctx.session.activeOrganizationId,
+						);
 
 					if (!accessedEnvironments.includes(environment.environmentId)) {
 						throw new TRPCError({
@@ -316,15 +364,47 @@ export const environmentRouter = createTRPCRouter({
 							message: "You are not allowed to duplicate this environment",
 						});
 					}
+
+					services = listServices(
+						filterEnvironmentServices(environment, accessedServices),
+					);
 				}
 
 				await checkEnvironmentCreationPermission(ctx, environment.projectId);
+
+				if (services.length > 0) {
+					await checkPermission(ctx, { service: ["create"] });
+				}
+				for (const service of services) {
+					await checkServicePermissionAndAccess(ctx, service.id, {
+						service: ["read"],
+					});
+					if (service.type === "application") {
+						await assertServiceRepositoryAllowed(
+							await findApplicationById(service.id),
+						);
+					} else if (service.type === "compose") {
+						await assertServiceRepositoryAllowed(
+							await findComposeById(service.id),
+						);
+					}
+				}
 
 				const duplicatedEnvironment = await duplicateEnvironment(
 					input,
 					ctx.user.id,
 				);
 				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
+
+				const duplicateService = await createServiceDuplicator(ctx, {
+					environmentId: duplicatedEnvironment.environmentId,
+					// The copies would otherwise compete with the originals for the same hosts.
+					disableDomains: true,
+				});
+				for (const service of services) {
+					await duplicateService(service);
+				}
+
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",
