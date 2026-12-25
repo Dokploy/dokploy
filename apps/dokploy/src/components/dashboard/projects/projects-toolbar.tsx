@@ -3,36 +3,21 @@ import { TagFilter } from "~/components/shared/tag-filter";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
-const FILTERS = [
-	{ id: "all", label: "All" },
-	{ id: "deploying", label: "Deploying" },
-	{ id: "failing", label: "Failing" },
-] as const;
-
-export type Filter = (typeof FILTERS)[number]["id"];
-
 interface Props {
 	query: string;
 	onQueryChange: (query: string) => void;
-	filter: Filter;
-	onFilterChange: (filter: Filter) => void;
 	tagIds: string[];
 	onTagIdsChange: (tagIds: string[]) => void;
 	view: "grid" | "list";
 	onViewChange: (view: "grid" | "list") => void;
 }
 
-const CHIP =
-	"h-9 border px-3 font-sans text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
-const CHIP_OFF =
-	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
+const ON = "bg-accent text-foreground";
+const OFF = "text-muted-foreground hover:text-foreground";
 
 export const ProjectsToolbar = ({
 	query,
 	onQueryChange,
-	filter,
-	onFilterChange,
 	tagIds,
 	onTagIdsChange,
 	view,
@@ -41,9 +26,9 @@ export const ProjectsToolbar = ({
 	const { data: tags } = api.tag.all.useQuery();
 
 	return (
-		<div className="flex flex-wrap items-center gap-3">
-			<label className="app-field flex h-10 max-w-[380px] flex-[1_1_280px] items-center gap-2.5 border px-3">
-				<Search className="size-4 flex-none text-muted-foreground" />
+		<div className="flex flex-wrap items-center gap-2.5">
+			<label className="app-field flex h-9 max-w-xs flex-[1_1_160px] items-center gap-2.5 border px-3">
+				<Search className="size-3.5 flex-none text-muted-foreground" />
 				<span className="sr-only">Search projects</span>
 				<input
 					type="search"
@@ -54,19 +39,6 @@ export const ProjectsToolbar = ({
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
-			<div className="flex flex-wrap gap-1.5">
-				{FILTERS.map((f) => (
-					<button
-						key={f.id}
-						type="button"
-						aria-pressed={filter === f.id}
-						onClick={() => onFilterChange(f.id)}
-						className={cn(CHIP, filter === f.id ? CHIP_ON : CHIP_OFF)}
-					>
-						{f.label}
-					</button>
-				))}
-			</div>
 			{tags && tags.length > 0 && (
 				<TagFilter
 					tags={tags.map((tag) => ({
@@ -78,8 +50,7 @@ export const ProjectsToolbar = ({
 					onTagsChange={onTagIdsChange}
 				/>
 			)}
-			<span className="flex-1" />
-			<div className="flex border border-input overflow-hidden rounded-lg">
+			<div className="ml-auto flex h-9 gap-0.5 rounded-lg border border-input p-0.5">
 				<ViewButton
 					label="Grid view"
 					active={view === "grid"}
@@ -113,10 +84,8 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		aria-pressed={active}
 		onClick={onClick}
 		className={cn(
-			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
-			active
-				? "bg-foreground/10 text-foreground"
-				: "text-muted-foreground hover:text-foreground",
+			"flex w-8 items-center justify-center rounded-[5px] transition-colors",
+			active ? ON : OFF,
 		)}
 	>
 		{children}

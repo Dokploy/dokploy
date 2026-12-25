@@ -2,41 +2,40 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ProjectActions } from "./project-actions";
 import type { ProjectRow } from "./project-services";
-import { STATUS_LABEL, StatusDot } from "./status-dot";
 
 interface Props {
 	rows: ProjectRow[];
 }
 
-const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
-const TD = "border-b border-accent px-[18px] py-3.5";
+const TH =
+	"border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground";
+const TD = "border-b border-border px-4 py-3 group-last:border-b-0";
 
 export const ProjectsTable = ({ rows }: Props) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="relative overflow-x-auto rounded-lg border border-border">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
 					<th className={TH}>Project</th>
 					<th className={TH}>Services</th>
 					<th className={TH}>Environments</th>
-					<th className={TH}>Status</th>
-					<th className={`${TH} text-right`}>Created</th>
+					<th className={`${TH} text-right`}>Last deploy</th>
 					<th className={TH}>
 						<span className="sr-only">Actions</span>
 					</th>
 				</tr>
 			</thead>
 			<tbody>
-				{rows.map(({ project, services, health }) => (
+				{rows.map(({ project, services, lastDeployedAt }) => (
 					<tr
 						key={project.projectId}
-						className="relative transition-colors hover:bg-muted"
+						className="group relative transition-colors hover:bg-card"
 					>
 						<td className={TD}>
 							<Link
 								to="/project/$projectId"
 								params={{ projectId: project.projectId }}
-								className="font-semibold after:absolute after:inset-0"
+								className="font-medium after:absolute after:inset-0"
 							>
 								{project.name}
 							</Link>
@@ -46,22 +45,22 @@ export const ProjectsTable = ({ rows }: Props) => (
 								</div>
 							)}
 						</td>
-						<td className={`${TD} text-foreground/85`}>{services.length}</td>
-						<td className={`${TD} font-sans text-xs text-muted-foreground`}>
+						<td
+							className={`${TD} text-[13px] text-muted-foreground tabular-nums`}
+						>
+							{services.length}
+						</td>
+						<td className={`${TD} text-[13px] text-muted-foreground`}>
 							{project.environments.map((env) => env.name).join(", ")}
 						</td>
-						<td className={TD}>
-							<span className="inline-flex items-center gap-1.5 text-[13px]">
-								<StatusDot status={health} className="size-2" />
-								{STATUS_LABEL[health]}
-							</span>
-						</td>
 						<td
-							className={`${TD} text-right font-sans text-xs text-muted-foreground`}
+							className={`${TD} text-right text-[13px] text-muted-foreground`}
 						>
-							{formatDistanceToNow(new Date(project.createdAt), {
-								addSuffix: true,
-							})}
+							{lastDeployedAt
+								? formatDistanceToNow(new Date(lastDeployedAt), {
+										addSuffix: true,
+									})
+								: "—"}
 						</td>
 						<td className={`${TD} w-12 text-right`}>
 							<ProjectActions

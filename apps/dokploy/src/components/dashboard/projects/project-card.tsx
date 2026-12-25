@@ -1,68 +1,67 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
+import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { TagBadge } from "~/components/shared/tag-badge";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { ProjectActions } from "./project-actions";
-import type { ProjectRow } from "./project-services";
-import { STATUS_LABEL, StatusDot } from "./status-dot";
+import type { ProjectRow, ProjectService } from "./project-services";
+import { StatusDot } from "./status-dot";
 
-const MAX_CHIPS = 6;
+const MAX_SERVICES = 7;
+const ATTENTION_ORDER = ["error", "running"];
+const ATTENTION_LABEL: Partial<Record<ProjectService["status"], string>> = {
+	error: "Failed",
+	running: "Deploying",
+};
 
-export const ProjectCard = ({ project, services, health }: ProjectRow) => {
-	const envCount = project.environments.length;
+const attention = (service: ProjectService) => {
+	const index = ATTENTION_ORDER.indexOf(service.status);
+	return index === -1 ? ATTENTION_ORDER.length : index;
+};
+
+export const ProjectCard = ({
+	project,
+	services,
+	lastDeployedAt,
+}: ProjectRow) => {
+	// Services that need attention go first so the +N overflow never hides them.
+	const ordered = [...services].sort((a, b) => attention(a) - attention(b));
+	const environments = project.environments.length;
+	const summary = [
+		services.length === 0
+			? "No services"
+			: `${services.length} ${services.length === 1 ? "service" : "services"}`,
+		environments > 1 && `${environments} environments`,
+	]
+		.filter(Boolean)
+		.join(" · ");
 
 	return (
-		<article className="relative flex flex-col gap-[18px] border border-border bg-card p-[22px] transition-[border-color,transform] duration-200 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-0.5 hover:border-muted-foreground/40 rounded-lg">
-			<div className="flex items-start gap-3">
-				<span className="flex size-10 flex-none items-center justify-center bg-muted text-[15px] font-medium uppercase ring-1 ring-input ring-inset rounded-md">
-					{project.name.slice(0, 2)}
-				</span>
-				<div className="flex min-w-0 flex-1 flex-col gap-1">
+		<article className="relative flex min-h-[152px] flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-muted-foreground/40">
+			<div className="flex items-start gap-2">
+				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<Link
 						to="/project/$projectId"
 						params={{ projectId: project.projectId }}
-						className="truncate text-base font-semibold tracking-[-0.01em] after:absolute after:inset-0"
+						className="truncate text-[15px] font-semibold tracking-[-0.01em] after:absolute after:inset-0"
 					>
 						{project.name}
 					</Link>
 					{project.description && (
-						<p className="line-clamp-2 text-[13px] leading-[1.45] text-muted-foreground">
+						<p className="truncate text-[13px] text-muted-foreground">
 							{project.description}
 						</p>
 					)}
 				</div>
-				{health !== "done" && health !== "idle" && (
-					<span className="flex flex-none items-center gap-1.5 text-xs text-foreground/85">
-						<StatusDot status={health} className="size-2" />
-						{STATUS_LABEL[health]}
-					</span>
-				)}
 				<ProjectActions project={project} hasServices={services.length > 0} />
 			</div>
 
-			<div className="flex flex-wrap gap-1.5">
-				{services.length === 0 && (
-					<span className="inline-flex h-[26px] items-center px-2 text-xs text-muted-foreground/70 ring-1 ring-border ring-inset rounded-md">
-						No services yet
-					</span>
-				)}
-				{services.slice(0, MAX_CHIPS).map((service) => (
-					<span
-						key={service.id}
-						className="inline-flex h-[26px] items-center gap-1.5 px-2 text-xs text-foreground/85 ring-1 ring-border ring-inset rounded-md"
-					>
-						<StatusDot status={service.status} />
-						{service.name}
-					</span>
-				))}
-				{services.length > MAX_CHIPS && (
-					<span className="inline-flex h-[26px] items-center px-2 text-xs text-muted-foreground ring-1 ring-border ring-inset rounded-md">
-						+{services.length - MAX_CHIPS}
-					</span>
-				)}
-			</div>
-
 			{project.projectTags.length > 0 && (
-				<div className="flex flex-wrap gap-1.5">
+				<div className="mt-2.5 flex flex-wrap gap-1.5">
 					{project.projectTags.map((pt) => (
 						<TagBadge
 							key={pt.tag.tagId}
@@ -73,20 +72,70 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 				</div>
 			)}
 
-			<div className="app-label mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-border pt-3.5">
-				<span>
-					{services.length} {services.length === 1 ? "service" : "services"}
-				</span>
-				<span>
-					{envCount} {envCount === 1 ? "env" : "envs"}
-				</span>
-				<span className="flex-1" />
-				<span>
-					{formatDistanceToNow(new Date(project.createdAt), {
-						addSuffix: true,
-					})}
-				</span>
+			{services.length > 0 && (
+				<div className="mt-4 flex flex-wrap items-center gap-1.5">
+					{ordered.slice(0, MAX_SERVICES).map((service) => (
+						<ServiceShortcut
+							key={service.id}
+							projectId={project.projectId}
+							service={service}
+						/>
+					))}
+					{services.length > MAX_SERVICES && (
+						<span className="px-1 text-xs text-muted-foreground tabular-nums">
+							+{services.length - MAX_SERVICES}
+						</span>
+					)}
+				</div>
+			)}
+
+			<div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px] text-muted-foreground">
+				<span className="flex-none">{summary}</span>
+				{lastDeployedAt && (
+					<span className="truncate">
+						Deployed{" "}
+						{formatDistanceToNow(new Date(lastDeployedAt), {
+							addSuffix: true,
+						})}
+					</span>
+				)}
 			</div>
 		</article>
+	);
+};
+
+const ServiceShortcut = ({
+	projectId,
+	service,
+}: {
+	projectId: string;
+	service: ProjectService;
+}) => {
+	const attentionLabel = ATTENTION_LABEL[service.status];
+	const label = attentionLabel
+		? `${service.name} · ${attentionLabel}`
+		: service.name;
+
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<Link
+					to="/project/$projectId"
+					params={{ projectId }}
+					search={{ environmentId: service.environmentId, service: service.id }}
+					aria-label={`Open ${label}`}
+					className="relative z-10 flex size-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-muted-foreground/40 hover:text-foreground"
+				>
+					<ServiceTypeIcon type={service.type} className="size-4" />
+					{attentionLabel && (
+						<StatusDot
+							status={service.status}
+							className="absolute -top-1 -right-1 size-2.5 border-2 border-card"
+						/>
+					)}
+				</Link>
+			</TooltipTrigger>
+			<TooltipContent sideOffset={4}>{label}</TooltipContent>
+		</Tooltip>
 	);
 };

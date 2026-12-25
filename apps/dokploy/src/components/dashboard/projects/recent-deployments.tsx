@@ -1,8 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { api, type RouterOutputs } from "~/utils/api";
+import type { RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
 const LIMIT = 5;
@@ -14,8 +12,9 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 	cancelled: "Cancelled",
 };
 
-const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
-const TD = "border-b border-accent px-[18px] py-[13px]";
+const TH =
+	"border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground";
+const TD = "border-b border-border px-4 py-3 group-last:border-b-0";
 
 export const formatDuration = (start: string | null, end: string | null) => {
 	if (!start) return "—";
@@ -42,7 +41,7 @@ export const DeploymentsTable = ({
 	deployments: Deployment[];
 	empty?: string;
 }) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="relative overflow-x-auto rounded-lg border border-border">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -58,7 +57,7 @@ export const DeploymentsTable = ({
 					<tr>
 						<td
 							colSpan={5}
-							className="px-[18px] py-8 text-center text-muted-foreground"
+							className="px-4 py-8 text-center text-muted-foreground"
 						>
 							{empty}
 						</td>
@@ -73,7 +72,7 @@ export const DeploymentsTable = ({
 					return (
 						<tr
 							key={deployment.deploymentId}
-							className="relative transition-colors hover:bg-muted"
+							className="group relative transition-colors hover:bg-card"
 						>
 							<td className={`${TD} whitespace-nowrap`}>
 								{project ? (
@@ -86,12 +85,12 @@ export const DeploymentsTable = ({
 											tab: "deployments",
 											deployment: deployment.deploymentId,
 										}}
-										className="font-semibold after:absolute after:inset-0"
+										className="font-medium after:absolute after:inset-0"
 									>
 										{service?.name}
 									</Link>
 								) : (
-									<span className="font-semibold">{service?.name}</span>
+									<span className="font-medium">{service?.name}</span>
 								)}
 								{project && (
 									<span className="text-muted-foreground/70">
@@ -109,11 +108,13 @@ export const DeploymentsTable = ({
 									{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
 								</span>
 							</td>
-							<td className={`${TD} font-sans text-xs text-muted-foreground`}>
+							<td
+								className={`${TD} text-[13px] text-muted-foreground tabular-nums`}
+							>
 								{formatDuration(deployment.startedAt, deployment.finishedAt)}
 							</td>
 							<td
-								className={`${TD} text-right font-sans text-xs text-muted-foreground`}
+								className={`${TD} text-right text-[13px] text-muted-foreground tabular-nums`}
 							>
 								{formatDistanceToNow(new Date(deployment.createdAt), {
 									addSuffix: true,
@@ -127,36 +128,31 @@ export const DeploymentsTable = ({
 	</div>
 );
 
-export const RecentDeployments = () => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
-	);
-
-	if (!permissions?.deployment.read) return null;
+export const RecentDeployments = ({
+	deployments,
+}: {
+	deployments: Deployment[];
+}) => {
+	if (deployments.length === 0) return null;
 
 	return (
 		<section
 			aria-labelledby="recent-deployments"
-			className="flex flex-col gap-3.5"
+			className="flex flex-col gap-3"
 		>
-			<div className="flex items-center gap-3">
-				<h2
-					id="recent-deployments"
-					className="text-lg font-medium tracking-[-0.02em]"
-				>
+			<div className="flex items-center justify-between gap-3">
+				<h2 id="recent-deployments" className="text-sm font-semibold">
 					Recent deployments
 				</h2>
-				<span className="flex-1" />
-				<Button size="sm" asChild>
-					<Link to="/services" search={{ view: "deployments" }}>
-						View all
-						<ArrowRight className="size-3.5" />
-					</Link>
-				</Button>
+				<Link
+					to="/services"
+					search={{ view: "deployments" }}
+					className="text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+				>
+					View all
+				</Link>
 			</div>
-			<DeploymentsTable deployments={deployments?.slice(0, LIMIT) ?? []} />
+			<DeploymentsTable deployments={deployments.slice(0, LIMIT)} />
 		</section>
 	);
 };
