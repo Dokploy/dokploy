@@ -8,12 +8,25 @@ interface Props {
 	onChange: (value: string[]) => void;
 }
 
+export const splitTagPatterns = (text: string) => {
+	const entries = [""];
+	let depth = 0;
+	for (const char of text) {
+		if (char === "," && depth === 0) {
+			entries.push("");
+			continue;
+		}
+		if ("{([".includes(char)) depth++;
+		if ("})]".includes(char) && depth > 0) depth--;
+		entries[entries.length - 1] += char;
+	}
+	return entries.map((entry) => entry.trim()).filter(Boolean);
+};
+
 export const TagPatternsInput = ({ value, onChange }: Props) => {
 	const add = (input: HTMLInputElement) => {
-		const text = input.value;
+		const patterns = splitTagPatterns(input.value);
 		input.value = "";
-		const entries = /[{([]/.test(text) ? [text] : text.split(",");
-		const patterns = entries.map((entry) => entry.trim()).filter(Boolean);
 		if (patterns.length > 0) onChange([...new Set([...value, ...patterns])]);
 	};
 
