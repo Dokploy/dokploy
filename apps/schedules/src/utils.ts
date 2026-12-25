@@ -243,17 +243,51 @@ export const initializeJobs = async () => {
 					server: true,
 				},
 			},
+			postgres: {
+				with: {
+					server: true,
+				},
+			},
+			mysql: {
+				with: {
+					server: true,
+				},
+			},
+			mariadb: {
+				with: {
+					server: true,
+				},
+			},
+			mongo: {
+				with: {
+					server: true,
+				},
+			},
+			redis: {
+				with: {
+					server: true,
+				},
+			},
+			libsql: {
+				with: {
+					server: true,
+				},
+			},
 		},
 	});
 
 	const filteredVolumeBackupsBasedOnServerStatus = volumeBackupsResult.filter(
 		(volumeBackup) => {
-			if (volumeBackup.application) {
-				return volumeBackup.application.server?.serverStatus === "active";
-			}
-			if (volumeBackup.compose) {
-				return volumeBackup.compose.server?.serverStatus === "active";
-			}
+			const service =
+				volumeBackup.application ||
+				volumeBackup.compose ||
+				volumeBackup.postgres ||
+				volumeBackup.mysql ||
+				volumeBackup.mariadb ||
+				volumeBackup.mongo ||
+				volumeBackup.redis ||
+				volumeBackup.libsql;
+			return service?.server?.serverStatus === "active";
 		},
 	);
 
