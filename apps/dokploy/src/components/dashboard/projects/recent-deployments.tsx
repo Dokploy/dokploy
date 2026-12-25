@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ArrowRight } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
@@ -16,22 +17,6 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 
 const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 const TD = "border-b border-accent px-[18px] py-[13px]";
-
-export const formatDuration = (start: string | null, end: string | null) => {
-	if (!start) return "—";
-	const seconds = Math.max(
-		0,
-		Math.round(
-			((end ? new Date(end) : new Date()).getTime() -
-				new Date(start).getTime()) /
-				1000,
-		),
-	);
-	const minutes = Math.floor(seconds / 60);
-	return minutes > 0
-		? `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`
-		: `${seconds}s`;
-};
 
 type Deployment = RouterOutputs["deployment"]["allCentralized"][number];
 
@@ -110,7 +95,11 @@ export const DeploymentsTable = ({
 								</span>
 							</td>
 							<td className={`${TD} font-sans text-xs text-muted-foreground`}>
-								{formatDuration(deployment.startedAt, deployment.finishedAt)}
+								{formatDeploymentDuration(
+									deployment.startedAt,
+									deployment.finishedAt,
+									deployment.status,
+								)}
 							</td>
 							<td
 								className={`${TD} text-right font-sans text-xs text-muted-foreground`}

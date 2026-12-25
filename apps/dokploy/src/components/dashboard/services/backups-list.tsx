@@ -11,9 +11,9 @@ import {
 	StatusPill,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
-import { formatDuration } from "../projects/recent-deployments";
 import { BackupSchedules } from "./backup-schedules";
 import { BACKUP_STATUS, BackupService } from "./backup-service";
 import { BackupsStats } from "./backups-stats";
@@ -35,8 +35,8 @@ const COLUMNS = [
 	{ column: "status", label: "Status", first: "asc" },
 ] as const;
 
-const durationMs = ({ startedAt, finishedAt }: Backup) =>
-	startedAt
+const durationMs = ({ startedAt, finishedAt, status }: Backup) =>
+	startedAt && (finishedAt || status === "running")
 		? (finishedAt ? Date.parse(finishedAt) : Date.now()) - Date.parse(startedAt)
 		: 0;
 
@@ -236,7 +236,11 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 													"whitespace-nowrap text-muted-foreground tabular-nums",
 												)}
 											>
-												{formatDuration(backup.startedAt, backup.finishedAt)}
+												{formatDeploymentDuration(
+													backup.startedAt,
+													backup.finishedAt,
+													backup.status,
+												)}
 											</td>
 											<td className={LIST_TD}>
 												{status && (
