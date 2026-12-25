@@ -8,6 +8,7 @@ import {
 	findComposeById,
 	findEnvironmentById,
 	findEnvironmentsByProjectId,
+	getAccessibleServerIds,
 	IS_CLOUD,
 	updateEnvironmentById,
 } from "@dokploy/server";
@@ -58,29 +59,48 @@ type EnvironmentServices = Pick<
 	| "redis"
 >;
 
-const listServices = (environment: EnvironmentServices): ServiceRef[] => [
+const listServices = (
+	environment: EnvironmentServices,
+): (ServiceRef & { serverId: string | null })[] => [
 	...environment.libsql.map((s) => ({
 		id: s.libsqlId,
 		type: "libsql" as const,
+		serverId: s.serverId,
 	})),
 	...environment.mariadb.map((s) => ({
 		id: s.mariadbId,
 		type: "mariadb" as const,
+		serverId: s.serverId,
 	})),
-	...environment.mongo.map((s) => ({ id: s.mongoId, type: "mongo" as const })),
-	...environment.mysql.map((s) => ({ id: s.mysqlId, type: "mysql" as const })),
+	...environment.mongo.map((s) => ({
+		id: s.mongoId,
+		type: "mongo" as const,
+		serverId: s.serverId,
+	})),
+	...environment.mysql.map((s) => ({
+		id: s.mysqlId,
+		type: "mysql" as const,
+		serverId: s.serverId,
+	})),
 	...environment.postgres.map((s) => ({
 		id: s.postgresId,
 		type: "postgres" as const,
+		serverId: s.serverId,
 	})),
-	...environment.redis.map((s) => ({ id: s.redisId, type: "redis" as const })),
+	...environment.redis.map((s) => ({
+		id: s.redisId,
+		type: "redis" as const,
+		serverId: s.serverId,
+	})),
 	...environment.applications.map((s) => ({
 		id: s.applicationId,
 		type: "application" as const,
+		serverId: s.serverId,
 	})),
 	...environment.compose.map((s) => ({
 		id: s.composeId,
 		type: "compose" as const,
+		serverId: s.serverId,
 	})),
 ];
 
@@ -375,18 +395,30 @@ export const environmentRouter = createTRPCRouter({
 				if (services.length > 0) {
 					await checkPermission(ctx, { service: ["create"] });
 				}
+				const serverIds = services.map((service) => service.serverId);
 				for (const service of services) {
 					await checkServicePermissionAndAccess(ctx, service.id, {
 						service: ["read"],
 					});
 					if (service.type === "application") {
-						await assertServiceRepositoryAllowed(
-							await findApplicationById(service.id),
-						);
+						const application = await findApplicationById(service.id);
+						await assertServiceRepositoryAllowed(application);
+						serverIds.push(application.buildServerId);
 					} else if (service.type === "compose") {
 						await assertServiceRepositoryAllowed(
 							await findComposeById(service.id),
 						);
+					}
+				}
+
+				if (serverIds.some(Boolean)) {
+					const accessibleServerIds = await getAccessibleServerIds(ctx.session);
+					if (serverIds.some((id) => id && !accessibleServerIds.has(id))) {
+						throw new TRPCError({
+							code: "UNAUTHORIZED",
+							message:
+								"You are not authorized to access a server used by this environment",
+						});
 					}
 				}
 

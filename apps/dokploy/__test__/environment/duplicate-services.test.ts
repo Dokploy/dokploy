@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 	addNewService: vi.fn(),
 	checkPermission: vi.fn(),
 	findMemberByUserId: vi.fn(),
+	getAccessibleServerIds: vi.fn(),
 	assertServiceRepositoryAllowed: vi.fn(),
 }));
 
@@ -29,6 +30,7 @@ vi.mock("@dokploy/server", async (importOriginal) => ({
 	assertServiceRepositoryAllowed: mocks.assertServiceRepositoryAllowed,
 	duplicateEnvironment: mocks.duplicateEnvironment,
 	findEnvironmentById: mocks.environment,
+	getAccessibleServerIds: mocks.getAccessibleServerIds,
 	createDomain: mocks.createDomain,
 	findApplicationById: (id: string) => mocks.source("application", id),
 	findComposeById: (id: string) => mocks.source("compose", id),
@@ -78,14 +80,17 @@ const callerAs = (role: "owner" | "member") =>
 const idKeyOf = (type: string) =>
 	SERVICES.find(([service]) => service === type)![2];
 
-const environmentWith = (types: readonly string[]) => ({
+const environmentWith = (
+	types: readonly string[],
+	serverId: string | null = null,
+) => ({
 	environmentId: "env-1",
 	projectId: "project-1",
 	project: { projectId: "project-1", organizationId: "org-1" },
 	...Object.fromEntries(
 		SERVICES.map(([type, relation, idKey]) => [
 			relation,
-			types.includes(type) ? [{ [idKey]: `${type}-source` }] : [],
+			types.includes(type) ? [{ [idKey]: `${type}-source`, serverId }] : [],
 		]),
 	),
 });
@@ -201,6 +206,43 @@ describe("environment.duplicate services", () => {
 		);
 
 		expect(mocks.duplicateEnvironment).not.toHaveBeenCalled();
+	});
+
+	it.each(SERVICES.map(([type]) => type))(
+		"creates nothing when the user cannot access the %s server",
+		async (type) => {
+			mocks.environment.mockResolvedValue(environmentWith([type], "server-1"));
+			mocks.getAccessibleServerIds.mockResolvedValue(new Set(["server-2"]));
+
+			await expect(callerAs("owner").duplicate(input)).rejects.toThrow(
+				"You are not authorized to access a server",
+			);
+
+			expect(mocks.duplicateEnvironment).not.toHaveBeenCalled();
+		},
+	);
+
+	it("creates nothing when the user cannot access the build server", async () => {
+		mocks.environment.mockResolvedValue(
+			environmentWith(["application"], "server-1"),
+		);
+		mocks.source.mockResolvedValue({ buildServerId: "server-2" });
+		mocks.getAccessibleServerIds.mockResolvedValue(new Set(["server-1"]));
+
+		await expect(callerAs("owner").duplicate(input)).rejects.toThrow(
+			"You are not authorized to access a server",
+		);
+
+		expect(mocks.duplicateEnvironment).not.toHaveBeenCalled();
+	});
+
+	it("copies services on a server the user can access", async () => {
+		mocks.environment.mockResolvedValue(environmentWith(["redis"], "server-1"));
+		mocks.getAccessibleServerIds.mockResolvedValue(new Set(["server-1"]));
+
+		await callerAs("owner").duplicate(input);
+
+		expect(mocks.create).toHaveBeenCalledOnce();
 	});
 
 	it("still duplicates an environment without services", async () => {
