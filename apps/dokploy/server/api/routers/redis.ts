@@ -59,6 +59,7 @@ import {
 	projects,
 	redis as redisTable,
 } from "@/server/db/schema";
+import { cancelDatabaseSchedules } from "@/server/utils/backup";
 export const redisRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateRedis)
@@ -349,6 +350,7 @@ export const redisRouter = createTRPCRouter({
 			});
 			const cleanupOperations = [
 				async () => await removeService(redis?.appName, redis.serverId),
+				async () => await cancelDatabaseSchedules([input.redisId]),
 				async () => await removeRedisById(input.redisId),
 			];
 
