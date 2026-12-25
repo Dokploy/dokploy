@@ -787,6 +787,7 @@ export const composeRouter = createTRPCRouter({
 				composePath: undefined,
 				githubId: null,
 				triggerType: "push",
+				triggerTags: null,
 
 				gitlabRepository: null,
 				gitlabOwner: null,

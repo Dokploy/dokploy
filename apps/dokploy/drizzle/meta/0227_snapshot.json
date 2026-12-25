@@ -1,5 +1,5 @@
 {
-  "id": "279d2c9c-8f64-4e72-8570-a4483afc89e2",
+  "id": "9428e7c9-ba7a-4ef4-93b8-bb65209f1800",
   "prevId": "459180e1-9928-4f0a-b2a8-b117efe73318",
   "version": "7",
   "dialect": "postgresql",
@@ -1474,6 +1474,12 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
+        },
+        "triggerTags": {
+          "name": "triggerTags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
         },
         "autoDeploy": {
           "name": "autoDeploy",
@@ -3199,6 +3205,12 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
+        },
+        "triggerTags": {
+          "name": "triggerTags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
         },
         "composeStatus": {
           "name": "composeStatus",
@@ -11297,8 +11309,7 @@
         "doppler",
         "azure",
         "scaleway",
-        "phase",
-        "onepassword"
+        "phase"
       ]
     }
   },
