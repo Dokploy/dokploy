@@ -13,10 +13,10 @@ import {
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
-import { formatDuration } from "../projects/recent-deployments";
 import { BackupSchedules } from "./backup-schedules";
 import { BACKUP_STATUS, BackupService } from "./backup-service";
 import { BackupsStats } from "./backups-stats";
+import { formatDuration } from "./deployments-table";
 import { ListFilters, SearchBox } from "./list-filters";
 import type { ListProps } from "./services-page";
 import { SortHeader } from "./sort-header";

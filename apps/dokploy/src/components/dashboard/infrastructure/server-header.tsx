@@ -39,7 +39,6 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 	return (
 		<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
 			<div className="flex flex-[1_1_320px] flex-col gap-1.5">
-				<span className="app-label">Infrastructure / {name}</span>
 				<h1 className="text-[34px] font-medium leading-[1.05] tracking-[-0.04em]">
 					{name}
 				</h1>

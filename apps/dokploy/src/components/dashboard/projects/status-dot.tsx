@@ -8,14 +8,6 @@ const DOT_COLOR: Record<string, string> = {
 	idle: "bg-muted-foreground/70",
 };
 
-export const STATUS_LABEL: Record<string, string> = {
-	done: "Healthy",
-	running: "Deploying",
-	error: "Failed",
-	cancelled: "Cancelled",
-	idle: "Idle",
-};
-
 interface Props {
 	status?: string | null;
 	className?: string;

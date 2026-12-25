@@ -107,8 +107,11 @@ export const ServicePanel = ({
 			}),
 		});
 	const close = () => {
-		// motion-reduce disables the exit animation, so animationend would never fire.
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		// Without an exit animation, animationend would never fire.
+		if (
+			tabsRef.current?.closest("[data-full-panel]") ||
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
 			unmount();
 			return;
 		}
@@ -172,7 +175,7 @@ export const ServicePanel = ({
 				if (closing && e.target === e.currentTarget) unmount();
 			}}
 			className={cn(
-				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(60%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
+				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(60%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full in-data-full-panel:w-full in-data-full-panel:animate-none in-data-full-panel:border-l-0 motion-reduce:animate-none",
 				closing
 					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",
@@ -186,11 +189,11 @@ export const ServicePanel = ({
 					setWidth(null);
 					localStorage.removeItem(WIDTH_KEY);
 				}}
-				className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-foreground/10 max-md:hidden"
+				className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-foreground/10 max-md:hidden in-data-full-panel:hidden"
 			/>
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
 				<div className="flex flex-wrap items-center gap-3">
-					<ServiceBadge service={service} className="size-9" />
+					<ServiceBadge service={service} />
 					<div className="flex min-w-0 flex-1 basis-40 flex-col">
 						<span className="flex items-center gap-2">
 							<span className="truncate text-base font-semibold tracking-[-0.01em]">

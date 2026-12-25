@@ -1,6 +1,8 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import type { RouterOutputs } from "~/utils/api";
 
+export type ServiceNodeAction = "deploy" | "start" | "stop";
+
 export interface CanvasService {
 	id: string;
 	type: ServiceType;
@@ -10,6 +12,7 @@ export interface CanvasService {
 	serverName?: string | null;
 	icon?: string | null;
 	domain?: string;
+	createdAt: string;
 }
 
 export const getEnvironmentServices = (
@@ -56,6 +59,7 @@ export const getEnvironmentServices = (
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
+			createdAt: s.createdAt,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
 		})),
@@ -66,6 +70,7 @@ export const getEnvironmentServices = (
 			environmentId: environment.environmentId,
 			status: s.composeStatus,
 			serverName: s.server?.name,
+			createdAt: s.createdAt,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
 		})),
@@ -76,6 +81,7 @@ export const getEnvironmentServices = (
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
+			createdAt: s.createdAt,
 		})),
 	];
 };

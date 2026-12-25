@@ -1,4 +1,13 @@
-import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
+import {
+	Ban,
+	Eye,
+	GlobeIcon,
+	Play,
+	Rocket,
+	SquareMousePointer,
+	Trash2,
+	Variable,
+} from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	ContextMenu,
@@ -12,22 +21,28 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
-import type { CanvasService } from "./services";
+import type { CanvasService, ServiceNodeAction } from "./services";
 
 interface Props {
 	service: CanvasService;
 	selected: boolean;
+	checked: boolean;
+	onCheck?: () => void;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;
-	onAction: (action: "deploy" | "start" | "stop") => void;
+	onAction: (action: ServiceNodeAction) => void;
+	onDelete?: () => void;
 }
 
 export const ServiceNode = ({
 	service,
 	selected,
+	checked,
+	onCheck,
 	canDeploy,
 	onOpen,
 	onAction,
+	onDelete,
 }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const kind = SERVICE_TYPE_OPTIONS.find(
@@ -73,6 +88,12 @@ export const ServiceNode = ({
 					{service.name}
 				</ContextMenuLabel>
 				<ContextMenuSeparator />
+				{onCheck && (
+					<ContextMenuItem onSelect={onCheck}>
+						<SquareMousePointer className="text-muted-foreground" />
+						{checked ? "Deselect" : "Select"}
+					</ContextMenuItem>
+				)}
 				{canDeploy && (
 					<ContextMenuItem onSelect={() => onAction("deploy")}>
 						<Rocket className="text-muted-foreground" />
@@ -101,17 +122,21 @@ export const ServiceNode = ({
 					<Eye className="text-muted-foreground" />
 					Open expanded
 				</ContextMenuItem>
+				{(canDeploy || onDelete) && <ContextMenuSeparator />}
 				{canDeploy && (
-					<>
-						<ContextMenuSeparator />
-						<ContextMenuItem
-							variant="destructive"
-							onSelect={() => onAction("stop")}
-						>
-							<Ban />
-							Stop
-						</ContextMenuItem>
-					</>
+					<ContextMenuItem
+						variant="destructive"
+						onSelect={() => onAction("stop")}
+					>
+						<Ban />
+						Stop
+					</ContextMenuItem>
+				)}
+				{onDelete && (
+					<ContextMenuItem variant="destructive" onSelect={onDelete}>
+						<Trash2 />
+						Delete
+					</ContextMenuItem>
 				)}
 			</ContextMenuContent>
 		</ContextMenu>

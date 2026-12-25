@@ -15,10 +15,9 @@ import type { ProjectRow } from "./project-services";
 
 interface Props {
 	project: ProjectRow["project"];
-	hasServices: boolean;
 }
 
-export const ProjectActions = ({ project, hasServices }: Props) => {
+export const ProjectActions = ({ project }: Props) => {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canTransfer = auth?.role === "owner" || auth?.role === "admin";
@@ -56,12 +55,7 @@ export const ProjectActions = ({ project, hasServices }: Props) => {
 						environments={project.environments}
 					/>
 				)}
-				{permissions?.project.delete && (
-					<DeleteProject
-						projectId={project.projectId}
-						hasServices={hasServices}
-					/>
-				)}
+				{permissions?.project.delete && <DeleteProject project={project} />}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

@@ -1,11 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight } from "lucide-react";
-import { Button } from "~/components/ui/button";
-import { api, type RouterOutputs } from "~/utils/api";
-import { StatusDot } from "./status-dot";
-
-const LIMIT = 5;
+import type { RouterOutputs } from "~/utils/api";
+import { StatusDot } from "../projects/status-dot";
 
 const DEPLOYMENT_LABEL: Record<string, string> = {
 	running: "Building",
@@ -42,7 +38,7 @@ export const DeploymentsTable = ({
 	deployments: Deployment[];
 	empty?: string;
 }) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="relative overflow-x-auto border border-border rounded-lg">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -126,37 +122,3 @@ export const DeploymentsTable = ({
 		</table>
 	</div>
 );
-
-export const RecentDeployments = () => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
-	);
-
-	if (!permissions?.deployment.read) return null;
-
-	return (
-		<section
-			aria-labelledby="recent-deployments"
-			className="flex flex-col gap-3.5"
-		>
-			<div className="flex items-center gap-3">
-				<h2
-					id="recent-deployments"
-					className="text-lg font-medium tracking-[-0.02em]"
-				>
-					Recent deployments
-				</h2>
-				<span className="flex-1" />
-				<Button size="sm" asChild>
-					<Link to="/services" search={{ view: "deployments" }}>
-						View all
-						<ArrowRight className="size-3.5" />
-					</Link>
-				</Button>
-			</div>
-			<DeploymentsTable deployments={deployments?.slice(0, LIMIT) ?? []} />
-		</section>
-	);
-};

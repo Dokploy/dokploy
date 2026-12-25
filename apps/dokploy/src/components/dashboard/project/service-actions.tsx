@@ -222,14 +222,14 @@ export const ServiceActions = ({
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<DeleteServiceDialog
-				service={service}
+				services={[service]}
 				open={deleting}
 				onOpenChange={setDeleting}
 			/>
 			{relocating && (
 				<RelocateServiceDialog
 					mode={relocating}
-					service={service}
+					services={[service]}
 					open
 					onOpenChange={(open) => !open && setRelocating(undefined)}
 				/>
