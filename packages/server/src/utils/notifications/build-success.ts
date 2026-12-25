@@ -121,7 +121,7 @@ export const sendBuildSuccessNotifications = async ({
 					`${discord.decoration ? decoration : ""} ${text}`.trim();
 
 				await sendDiscordNotification(discord, {
-					title: decorate(">", "`✅` Build Successes"),
+					title: decorate(">", "`✅` Build Succeeded"),
 					color: 0x57f287,
 					fields: [
 						{
@@ -176,7 +176,7 @@ export const sendBuildSuccessNotifications = async ({
 					`${gotify.decoration ? decoration : ""} ${text}\n`;
 				await sendGotifyNotification(
 					gotify,
-					decorate("✅", "Build Success"),
+					decorate("✅", "Build Succeeded"),
 					`${decorate("🛠️", `Project: ${projectName}`)}` +
 						`${decorate("⚙️", `Application: ${applicationName}`)}` +
 						`${decorate("🌍", `Environment: ${environmentName}`)}` +
@@ -223,7 +223,7 @@ export const sendBuildSuccessNotifications = async ({
 
 				await sendTelegramNotification(
 					telegram,
-					`<b>✅ Build Success</b>\n\n<b>Project:</b> ${escapeHtml(projectName)}\n<b>Application:</b> ${escapeHtml(applicationName)}\n<b>Environment:</b> ${escapeHtml(environmentName)}\n<b>Type:</b> ${escapeHtml(applicationType)}\n<b>Date:</b> ${format(
+					`<b>✅ Build Succeeded</b>\n\n<b>Project:</b> ${escapeHtml(projectName)}\n<b>Application:</b> ${escapeHtml(applicationName)}\n<b>Environment:</b> ${escapeHtml(environmentName)}\n<b>Type:</b> ${escapeHtml(applicationType)}\n<b>Date:</b> ${format(
 						date,
 						"PP",
 					)}\n<b>Time:</b> ${format(date, "pp")}`,
@@ -238,7 +238,7 @@ export const sendBuildSuccessNotifications = async ({
 					attachments: [
 						{
 							color: "#00FF00",
-							pretext: ":white_check_mark: *Build Success*",
+							pretext: ":white_check_mark: *Build Succeeded*",
 							fields: [
 								{
 									title: "Project",
@@ -279,7 +279,7 @@ export const sendBuildSuccessNotifications = async ({
 
 			if (mattermost) {
 				await sendMattermostNotification(mattermost, {
-					text: `**✅ Build Success**\n\n**Project:** ${projectName}\n**Application:** ${applicationName}\n**Type:** ${applicationType}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}\n\n[View Build Details](${buildLink})`,
+					text: `**✅ Build Succeeded**\n\n**Project:** ${projectName}\n**Application:** ${applicationName}\n**Type:** ${applicationType}\n**Date:** ${format(date, "PP")}\n**Time:** ${format(date, "pp")}\n\n[View Build Details](${buildLink})`,
 					channel: mattermost.channel,
 					username: mattermost.username || "Dokploy",
 				});
@@ -287,7 +287,7 @@ export const sendBuildSuccessNotifications = async ({
 
 			if (custom) {
 				await sendCustomNotification(custom, {
-					title: "Build Success",
+					title: "Build Succeeded",
 					message: "Build completed successfully",
 					projectName,
 					applicationName,
@@ -321,7 +321,7 @@ export const sendBuildSuccessNotifications = async ({
 						header: {
 							title: {
 								tag: "plain_text",
-								content: "✅ Build Success",
+								content: "✅ Build Succeeded",
 							},
 							subtitle: {
 								tag: "plain_text",
@@ -414,14 +414,14 @@ export const sendBuildSuccessNotifications = async ({
 			if (pushover) {
 				await sendPushoverNotification(
 					pushover,
-					"Build Success",
+					"Build Succeeded",
 					`Project: ${projectName}\nApplication: ${applicationName}\nEnvironment: ${environmentName}\nType: ${applicationType}\nDate: ${date.toLocaleString()}`,
 				);
 			}
 
 			if (teams) {
 				await sendTeamsNotification(teams, {
-					title: "✅ Build Success",
+					title: "✅ Build Succeeded",
 					facts: [
 						{ name: "Project", value: projectName },
 						{ name: "Application", value: applicationName },
