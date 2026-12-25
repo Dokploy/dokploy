@@ -354,6 +354,13 @@ describe("reconcileVectorAgent", () => {
 			Test: ["NONE"],
 		});
 		expect(cadvisor.TaskTemplate.Networks).toEqual([{ Target: "host" }]);
+		expect(cadvisor.TaskTemplate.Resources).toEqual({
+			Limits: { MemoryBytes: 512 * 1024 * 1024 },
+			Reservations: { MemoryBytes: 64 * 1024 * 1024 },
+		});
+		expect(cadvisor.TaskTemplate.ContainerSpec.Env).toEqual([
+			"GOMEMLIMIT=400MiB",
+		]);
 		expect(mocks.removeService).not.toHaveBeenCalled();
 	});
 
@@ -494,6 +501,61 @@ describe("reconcileVectorAgent", () => {
 				TaskTemplate: expect.objectContaining({ ForceUpdate: 3 }),
 			}),
 		);
+	});
+
+	it("bounds the memory of an existing cAdvisor service deployed without limits", async () => {
+		mocks.getWebServerSettings.mockResolvedValue({
+			vectorAgentOrganizationId: "org-a",
+			telemetryProviderIds: ["mp-1"],
+		});
+		mocks.findEnabledTelemetryProvidersByOrganization.mockResolvedValue([
+			promProvider,
+		]);
+		await reconcileVectorAgent();
+		const created = mocks.createService.mock.calls.find(
+			(call) => call[0].Name === "dokploy-cadvisor",
+		)?.[0];
+		const { Env: _env, ...containerSpecWithoutEnv } =
+			created.TaskTemplate.ContainerSpec;
+		const { Resources: _resources, ...taskTemplateWithoutResources } =
+			created.TaskTemplate;
+
+		mocks.createService.mockClear();
+		mocks.getService.mockImplementation((name: string) => ({
+			inspect:
+				name === "dokploy-cadvisor"
+					? async () => ({
+							Version: { Index: "7" },
+							Spec: {
+								TaskTemplate: {
+									...taskTemplateWithoutResources,
+									ContainerSpec: containerSpecWithoutEnv,
+									ForceUpdate: 2,
+								},
+							},
+						})
+					: mocks.inspectService,
+			update: mocks.updateService,
+			remove: mocks.removeService,
+		}));
+
+		await reconcileVectorAgent();
+
+		expect(mocks.createService.mock.calls.map((c) => c[0].Name)).toEqual([
+			"dokploy-vector",
+		]);
+		expect(mocks.updateService).toHaveBeenCalledTimes(1);
+		const updated = mocks.updateService.mock.calls[0]?.[0];
+		expect(updated.Name).toBe("dokploy-cadvisor");
+		expect(updated.version).toBe(7);
+		expect(updated.TaskTemplate.Resources).toEqual({
+			Limits: { MemoryBytes: 512 * 1024 * 1024 },
+			Reservations: { MemoryBytes: 64 * 1024 * 1024 },
+		});
+		expect(updated.TaskTemplate.ContainerSpec.Env).toEqual([
+			"GOMEMLIMIT=400MiB",
+		]);
+		expect(updated.TaskTemplate.ForceUpdate).toBe(3);
 	});
 
 	it("updates an existing Vector service instead of creating it", async () => {

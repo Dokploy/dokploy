@@ -40,6 +40,12 @@ const VECTOR_DATA_DIR_CONTAINER = "/var/lib/vector";
 export const CADVISOR_IMAGE = "ghcr.io/google/cadvisor:v0.60.6";
 export const CADVISOR_SERVICE_NAME = "dokploy-cadvisor";
 export const CADVISOR_PORT = 4510;
+// cAdvisor's memory grows with container churn even with the lean flags below
+// (seen at ~3 GB on a 7.75 GB node), so its footprint is bounded explicitly.
+export const CADVISOR_MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
+export const CADVISOR_MEMORY_RESERVATION_BYTES = 64 * 1024 * 1024;
+// Below the cgroup limit so the Go GC tightens before the kernel OOM-kills the task.
+const CADVISOR_GOMEMLIMIT = "400MiB";
 export const METRICS_SCRAPE_INTERVAL_SECS = 30;
 export const LOCAL_SERVER_NAME = "Dokploy Server (local)";
 
@@ -543,6 +549,7 @@ export const deployCadvisorService = async (serverId?: string) => {
 		TaskTemplate: {
 			ContainerSpec: {
 				Image: CADVISOR_IMAGE,
+				Env: [`GOMEMLIMIT=${CADVISOR_GOMEMLIMIT}`],
 				Args: [
 					"--listen_ip=127.0.0.1",
 					`--port=${CADVISOR_PORT}`,
@@ -573,6 +580,10 @@ export const deployCadvisorService = async (serverId?: string) => {
 			Networks: [{ Target: "host" }],
 			Placement: {
 				Constraints: ["node.role==manager"],
+			},
+			Resources: {
+				Limits: { MemoryBytes: CADVISOR_MEMORY_LIMIT_BYTES },
+				Reservations: { MemoryBytes: CADVISOR_MEMORY_RESERVATION_BYTES },
 			},
 		},
 		Mode: {
