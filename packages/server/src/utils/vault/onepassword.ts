@@ -1,15 +1,15 @@
-import { createClient } from "@1password/sdk";
+import type { Client } from "@1password/sdk";
 import type { onePasswordVaultConfigSchema } from "@dokploy/server/db/schema";
 import type { z } from "zod";
-import type { VaultClient } from "./types";
-import { vaultFetchWithTimeout } from "./types";
+import { type VaultClient, withVaultTimeout } from "./types";
 
 type OnePasswordConfig = z.infer<typeof onePasswordVaultConfigSchema>;
 
 const fetchVariables = async (config: OnePasswordConfig) => {
-	let client: Awaited<ReturnType<typeof createClient>>;
+	const { createClient } = await import("@1password/sdk");
+	let client: Client;
 	try {
-		client = await vaultFetchWithTimeout(
+		client = await withVaultTimeout(
 			createClient({
 				auth: config.serviceAccountToken,
 				integrationName: "Dokploy",
@@ -22,9 +22,9 @@ const fetchVariables = async (config: OnePasswordConfig) => {
 		);
 	}
 
-	let response: Awaited<ReturnType<typeof client.environments.getVariables>>;
+	let response: Awaited<ReturnType<Client["environments"]["getVariables"]>>;
 	try {
-		response = await vaultFetchWithTimeout(
+		response = await withVaultTimeout(
 			client.environments.getVariables(config.environmentId),
 		);
 	} catch (error) {

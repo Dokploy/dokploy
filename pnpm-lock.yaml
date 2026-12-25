@@ -151,6 +151,9 @@ importers:
 
   apps/dokploy:
     dependencies:
+      '@1password/sdk':
+        specifier: ^0.5.0
+        version: 0.5.0
       '@ai-sdk/anthropic':
         specifier: ^3.0.44
         version: 3.0.46(zod@4.6.7)

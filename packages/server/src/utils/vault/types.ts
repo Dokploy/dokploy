@@ -17,21 +17,20 @@ export const vaultFetch = async (url: string, init: RequestInit = {}) => {
 	});
 };
 
-// For vault clients (e.g. SDK-based, non-fetch) that don't support an AbortSignal directly.
-export const vaultFetchWithTimeout = async <T>(
-	promise: Promise<T>,
-	timeoutMs: number = VAULT_REQUEST_TIMEOUT_MS,
-): Promise<T> => {
-	let timer: ReturnType<typeof setTimeout>;
+export const withVaultTimeout = async <T>(promise: Promise<T>): Promise<T> => {
+	let timer: NodeJS.Timeout | undefined;
 	const timeout = new Promise<never>((_, reject) => {
 		timer = setTimeout(
-			() => reject(new Error(`Request timed out after ${timeoutMs}ms`)),
-			timeoutMs,
+			() =>
+				reject(
+					new Error(`Request timed out after ${VAULT_REQUEST_TIMEOUT_MS}ms`),
+				),
+			VAULT_REQUEST_TIMEOUT_MS,
 		);
 	});
 	try {
 		return await Promise.race([promise, timeout]);
 	} finally {
-		clearTimeout(timer!);
+		clearTimeout(timer);
 	}
 };

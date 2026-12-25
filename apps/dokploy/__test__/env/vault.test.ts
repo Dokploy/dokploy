@@ -1037,6 +1037,18 @@ describe("onepassword client", () => {
 		);
 	});
 
+	it("times out when 1Password does not answer", async () => {
+		vi.useFakeTimers();
+		getVariables.mockReturnValue(new Promise(() => {}));
+
+		const result = expect(
+			onePasswordClient.testConnection(config),
+		).rejects.toThrow("Request timed out after 15000ms");
+		await vi.advanceTimersByTimeAsync(15_000);
+		await result;
+		vi.useRealTimers();
+	});
+
 	it("throws a clear error for a missing variable", async () => {
 		getVariables.mockResolvedValue(
 			variablesResponse([{ name: "OTHER", value: "x" }]),
