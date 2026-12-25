@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -52,9 +52,10 @@ type Tag = z.infer<typeof TagSchema>;
 interface HandleTagProps {
 	tagId?: string;
 	onCreated?: (tagId: string) => void;
+	trigger?: ReactNode;
 }
 
-export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
+export const HandleTag = ({ tagId, onCreated, trigger }: HandleTagProps) => {
 	const utils = api.useUtils();
 	const [isOpen, setIsOpen] = useState(false);
 	const colorInputRef = useRef<HTMLInputElement>(null);
@@ -119,7 +120,9 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				{tagId ? (
+				{trigger ? (
+					trigger
+				) : tagId ? (
 					<Button
 						variant="ghost"
 						size="icon-sm"

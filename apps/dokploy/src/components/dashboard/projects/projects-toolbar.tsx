@@ -1,38 +1,25 @@
 import { LayoutGrid, List, Search } from "lucide-react";
 import { TagFilter } from "~/components/shared/tag-filter";
-import { cn } from "~/lib/utils";
+import { ViewToggle } from "~/components/shared/view-toggle";
 import { api } from "~/utils/api";
 
-const FILTERS = [
-	{ id: "all", label: "All" },
-	{ id: "deploying", label: "Deploying" },
-	{ id: "failing", label: "Failing" },
+const VIEWS = [
+	{ value: "grid", label: "Grid view", icon: LayoutGrid },
+	{ value: "list", label: "List view", icon: List },
 ] as const;
-
-export type Filter = (typeof FILTERS)[number]["id"];
 
 interface Props {
 	query: string;
 	onQueryChange: (query: string) => void;
-	filter: Filter;
-	onFilterChange: (filter: Filter) => void;
 	tagIds: string[];
 	onTagIdsChange: (tagIds: string[]) => void;
 	view: "grid" | "list";
 	onViewChange: (view: "grid" | "list") => void;
 }
 
-const CHIP =
-	"h-9 border px-3 font-sans text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
-const CHIP_OFF =
-	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
-
 export const ProjectsToolbar = ({
 	query,
 	onQueryChange,
-	filter,
-	onFilterChange,
 	tagIds,
 	onTagIdsChange,
 	view,
@@ -54,19 +41,6 @@ export const ProjectsToolbar = ({
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
-			<div className="flex flex-wrap gap-1.5">
-				{FILTERS.map((f) => (
-					<button
-						key={f.id}
-						type="button"
-						aria-pressed={filter === f.id}
-						onClick={() => onFilterChange(f.id)}
-						className={cn(CHIP, filter === f.id ? CHIP_ON : CHIP_OFF)}
-					>
-						{f.label}
-					</button>
-				))}
-			</div>
 			{tags && tags.length > 0 && (
 				<TagFilter
 					tags={tags.map((tag) => ({
@@ -79,46 +53,7 @@ export const ProjectsToolbar = ({
 				/>
 			)}
 			<span className="flex-1" />
-			<div className="flex border border-input overflow-hidden rounded-lg">
-				<ViewButton
-					label="Grid view"
-					active={view === "grid"}
-					onClick={() => onViewChange("grid")}
-				>
-					<LayoutGrid className="size-4" />
-				</ViewButton>
-				<ViewButton
-					label="List view"
-					active={view === "list"}
-					onClick={() => onViewChange("list")}
-				>
-					<List className="size-4" />
-				</ViewButton>
-			</div>
+			<ViewToggle value={view} onChange={onViewChange} options={VIEWS} />
 		</div>
 	);
 };
-
-interface ViewButtonProps {
-	label: string;
-	active: boolean;
-	onClick: () => void;
-	children: React.ReactNode;
-}
-
-const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
-	<button
-		type="button"
-		aria-label={label}
-		aria-pressed={active}
-		onClick={onClick}
-		className={cn(
-			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
-			active
-				? "bg-foreground/10 text-foreground"
-				: "text-muted-foreground hover:text-foreground",
-		)}
-	>
-		{children}
-	</button>
-);

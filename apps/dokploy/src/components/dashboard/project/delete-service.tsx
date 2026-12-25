@@ -15,20 +15,34 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { api } from "~/utils/api";
+import { useServiceActions } from "~/utils/hooks/use-service-actions";
+import { ServiceChips } from "./service-chips";
 import type { CanvasService } from "./services";
 
 interface Props {
-	service: CanvasService;
+	services: CanvasService[];
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
-export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
+export const DeleteServiceDialog = ({
+	services,
+	open,
+	onOpenChange,
+}: Props) => {
 	const navigate = useNavigate();
 	const utils = api.useUtils();
 	const [confirmName, setConfirmName] = useState("");
 	const [deleteVolumes, setDeleteVolumes] = useState(false);
 	const [copied, setCopied] = useState(false);
+	const [pending, setPending] = useState(false);
+	const { runServiceAction } = useServiceActions();
+	const single = services.length === 1;
+	const label = single
+		? (services[0]?.name ?? "")
+		: `${services.length} services`;
+	const confirmText = single ? label : `delete ${label}`;
+	const deploying = services.filter((s) => s.status === "running");
 
 	useEffect(() => {
 		if (!copied) return;
@@ -36,40 +50,35 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 		return () => clearTimeout(timeout);
 	}, [copied]);
 
-	const mutations = {
-		application: api.application.delete.useMutation(),
-		compose: api.compose.delete.useMutation(),
-		postgres: api.postgres.remove.useMutation(),
-		mysql: api.mysql.remove.useMutation(),
-		mariadb: api.mariadb.remove.useMutation(),
-		mongo: api.mongo.remove.useMutation(),
-		redis: api.redis.remove.useMutation(),
-		libsql: api.libsql.remove.useMutation(),
-	};
-	const mutation = mutations[service.type];
-
 	const onDelete = async () => {
-		const idKey =
-			service.type === "application" ? "applicationId" : `${service.type}Id`;
-		await mutation
-			.mutateAsync({ [idKey]: service.id, deleteVolumes } as never)
-			.then(async () => {
-				toast.success(`${service.name} deleted`);
-				onOpenChange(false);
-				await navigate({
-					to: ".",
-					search: (prev) => ({
-						...prev,
-						service: undefined,
-						tab: undefined,
-						deployment: undefined,
-						backup: undefined,
-					}),
-				});
-				await utils.environment.one.invalidate();
-				await utils.project.all.invalidate();
-			})
-			.catch((error: Error) => toast.error(error.message));
+		setPending(true);
+		let deleted = 0;
+		for (const service of services) {
+			try {
+				await runServiceAction("delete", service, { deleteVolumes });
+				deleted++;
+			} catch (error) {
+				toast.error(`${service.name}: ${(error as Error).message}`);
+			}
+		}
+		setPending(false);
+		if (deleted === 0) return;
+		toast.success(single ? `${label} deleted` : `${deleted} services deleted`);
+		onOpenChange(false);
+		if (single) {
+			await navigate({
+				to: ".",
+				search: (prev) => ({
+					...prev,
+					service: undefined,
+					tab: undefined,
+					deployment: undefined,
+					backup: undefined,
+				}),
+			});
+		}
+		await utils.environment.one.invalidate();
+		await utils.project.all.invalidate();
 	};
 
 	return (
@@ -85,10 +94,11 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 		>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader>
-					<DialogTitle>Delete {service.name}?</DialogTitle>
+					<DialogTitle>Delete {label}?</DialogTitle>
 					<DialogDescription>
-						This removes the service, its deployments and its containers. It
-						can't be undone.
+						{single
+							? "This removes the service, its deployments and its containers. It can't be undone."
+							: "This removes the services, their deployments and their containers. It can't be undone."}
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -96,27 +106,31 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 					className="grid gap-3"
 					onSubmit={(e) => {
 						e.preventDefault();
-						if (confirmName === service.name) onDelete();
+						if (confirmName === confirmText) onDelete();
 					}}
 				>
+					{!single && <ServiceChips services={services} />}
+					{!single && deploying.length > 0 && (
+						<p className="text-sm text-yellow-600 dark:text-yellow-500">
+							Still deploying: {deploying.map((s) => s.name).join(", ")}
+						</p>
+					)}
 					<div className="grid gap-2 text-sm">
 						<label
 							htmlFor="delete-service-name"
 							className="text-muted-foreground"
 						>
 							Type{" "}
-							<span className="font-medium text-foreground">
-								{service.name}
-							</span>
+							<span className="font-medium text-foreground">{confirmText}</span>
 							<button
 								type="button"
 								onClick={() => {
-									copy(service.name);
+									copy(confirmText);
 									setCopied(true);
 								}}
 								className="mx-1 inline-flex size-5 translate-y-0.5 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-								aria-label="Copy name"
-								title="Copy name"
+								aria-label="Copy confirmation text"
+								title="Copy"
 							>
 								{copied ? (
 									<CheckIcon className="size-3.5 text-emerald-500" />
@@ -131,10 +145,10 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 							autoFocus
 							value={confirmName}
 							onChange={(e) => setConfirmName(e.target.value)}
-							placeholder={service.name}
+							placeholder={confirmText}
 						/>
 					</div>
-					{service.type === "compose" && (
+					{services.some((s) => s.type === "compose") && (
 						<label
 							htmlFor="delete-service-volumes"
 							className="flex items-center gap-2 text-sm text-muted-foreground"
@@ -146,7 +160,9 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 									setDeleteVolumes(checked === true)
 								}
 							/>
-							Also delete its volumes
+							{single
+								? "Also delete its volumes"
+								: "Also delete the volumes of the compose services"}
 						</label>
 					)}
 				</form>
@@ -158,11 +174,11 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 						type="submit"
 						form="delete-service"
 						variant="destructive"
-						isLoading={mutation.isPending}
-						disabled={confirmName !== service.name}
+						isLoading={pending}
+						disabled={confirmName !== confirmText}
 					>
 						<Trash2 />
-						Delete service
+						{single ? "Delete service" : `Delete ${label}`}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

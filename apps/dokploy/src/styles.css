@@ -274,7 +274,7 @@ html.light {
 	--secondary: #f4f4f4;
 	--secondary-foreground: #0a0a0a;
 	--muted: #f5f5f5;
-	--muted-foreground: #666666;
+	--muted-foreground: #525252;
 	--accent: #f0f0f0;
 	--accent-foreground: #0a0a0a;
 	--destructive: #e7000b;
@@ -617,6 +617,10 @@ html .app-stackable {
 html body[data-drawer-stacked] .app-stackable {
 	transform: scale(0.985);
 	filter: brightness(0.55);
+}
+
+html body[data-drawer-stacked] [data-full-panel] .app-stackable {
+	transform: none;
 }
 
 html:not(.dark) body[data-drawer-stacked] .app-stackable {

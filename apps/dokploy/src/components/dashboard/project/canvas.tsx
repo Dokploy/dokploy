@@ -1,22 +1,8 @@
 import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { api } from "~/utils/api";
-import { useServiceActions } from "~/utils/hooks/use-service-actions";
-import { CreateServiceMenu } from "./create-service-menu";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { EmptyCanvas } from "./empty-canvas";
 import { ServiceNode } from "./service-node";
-import type { CanvasService } from "./services";
+import type { CanvasService, ServiceNodeAction } from "./services";
 
 interface Props {
 	services: CanvasService[];
@@ -25,7 +11,14 @@ interface Props {
 	environmentName?: string;
 	projectName?: string;
 	loading?: boolean;
+	canDeploy: boolean;
+	controls: ReactNode;
+	canCheck: boolean;
+	checkedIds: string[];
+	onCheck: (ids: string[], value: boolean) => void;
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
+	onAction: (service: CanvasService, action: ServiceNodeAction) => void;
+	onDelete?: (service: CanvasService) => void;
 }
 
 type Point = { x: number; y: number };
@@ -42,9 +35,11 @@ const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
 
 type CanvasNodeHandlers = {
 	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
-	clickCapture: (e: React.MouseEvent) => void;
+	clickCapture: (e: React.MouseEvent, id: string, checked: boolean) => void;
+	check: (id: string, value: boolean) => void;
 	open: (service: CanvasService, tab?: string) => void;
-	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+	action: (service: CanvasService, action: ServiceNodeAction) => void;
+	delete: (service: CanvasService) => void;
 };
 
 const CanvasNode = memo(
@@ -53,6 +48,9 @@ const CanvasNode = memo(
 		x,
 		y,
 		selected,
+		checked,
+		canCheck,
+		canDelete,
 		canDeploy,
 		handlers,
 	}: {
@@ -60,6 +58,9 @@ const CanvasNode = memo(
 		x: number;
 		y: number;
 		selected: boolean;
+		checked: boolean;
+		canCheck: boolean;
+		canDelete: boolean;
 		canDeploy: boolean;
 		handlers: { current: CanvasNodeHandlers };
 	}) => (
@@ -72,14 +73,25 @@ const CanvasNode = memo(
 				e.stopPropagation();
 				handlers.current.startDrag(e, service.id, { x, y });
 			}}
-			onClickCapture={(e) => handlers.current.clickCapture(e)}
+			onClickCapture={(e) =>
+				handlers.current.clickCapture(e, service.id, checked)
+			}
 		>
 			<ServiceNode
 				service={service}
-				selected={selected}
+				selected={selected || checked}
+				checked={checked}
+				onCheck={
+					canCheck
+						? () => handlers.current.check(service.id, !checked)
+						: undefined
+				}
 				canDeploy={canDeploy}
 				onOpen={(tab) => handlers.current.open(service, tab)}
 				onAction={(action) => handlers.current.action(service, action)}
+				onDelete={
+					canDelete ? () => handlers.current.delete(service) : undefined
+				}
 			/>
 		</div>
 	),
@@ -92,13 +104,15 @@ export const Canvas = ({
 	environmentName,
 	projectName,
 	loading,
+	canDeploy,
+	controls,
+	canCheck,
+	checkedIds,
+	onCheck,
 	onOpen,
+	onAction,
+	onDelete,
 }: Props) => {
-	const utils = api.useUtils();
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { runServiceAction } = useServiceActions();
-	const canDeploy = !!permissions?.deployment.create;
-
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
@@ -110,10 +124,6 @@ export const Canvas = ({
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
 	const [panning, setPanning] = useState(false);
-	const [confirm, setConfirm] = useState<{
-		service: CanvasService;
-		action: "deploy" | "stop";
-	} | null>(null);
 
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
@@ -261,7 +271,10 @@ export const Canvas = ({
 					return p;
 				});
 			}
-			if (!id && !current.moved) onOpen(undefined);
+			if (!id && !current.moved) {
+				onCheck(checkedIds, false);
+				onOpen(undefined);
+			}
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -302,32 +315,24 @@ export const Canvas = ({
 		});
 	};
 
-	const runAction = async (
-		service: CanvasService,
-		action: "deploy" | "start" | "stop",
-	) => {
-		await runServiceAction(action, service)
-			?.then(() => toast.success(`${service.name}: ${action} requested`))
-			.catch((error: Error) => toast.error(error.message));
-		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
-			utils[service.type].one.invalidate(),
-		]);
-	};
-
 	const handlers = useRef<CanvasNodeHandlers>(null!);
 	handlers.current = {
 		startDrag,
-		clickCapture: (e) => {
+		clickCapture: (e, id, checked) => {
+			// The context menu is portaled, but its clicks still reach this handler through the React tree.
+			if (!e.currentTarget.contains(e.target as Node)) return;
 			if (drag.current?.moved) e.stopPropagation();
+			else if (canCheck && (e.shiftKey || e.metaKey || checkedIds.length > 0)) {
+				e.stopPropagation();
+				onCheck([id], !checked);
+			}
 			drag.current = null;
 		},
 		open: (service, tab) =>
 			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
-		action: (service, action) =>
-			action === "start"
-				? runAction(service, action)
-				: setConfirm({ service, action }),
+		action: onAction,
+		delete: (service) => onDelete?.(service),
+		check: (id, value) => onCheck([id], value),
 	};
 
 	return (
@@ -378,6 +383,9 @@ export const Canvas = ({
 										x={position.x}
 										y={position.y}
 										selected={service.id === selectedId}
+										checked={checkedIds.includes(service.id)}
+										canCheck={canCheck}
+										canDelete={!!onDelete}
 										canDeploy={canDeploy}
 										handlers={handlers}
 									/>
@@ -385,17 +393,13 @@ export const Canvas = ({
 							})}
 						</div>
 					</div>
-					{!selectedId && (
+					{!selectedId && checkedIds.length === 0 && (
 						<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
-							Drag to move · ⌘ scroll to zoom · right-click for actions
+							Drag to move · shift-click to select · ⌘ scroll to zoom ·
+							right-click for actions
 						</span>
 					)}
-					<div className="absolute top-5 right-6">
-						<CreateServiceMenu
-							environmentId={environmentId}
-							projectName={projectName}
-						/>
-					</div>
+					<div className="absolute top-5 right-6">{controls}</div>
 					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
 						<button
 							type="button"
@@ -427,35 +431,6 @@ export const Canvas = ({
 					</div>
 				</>
 			)}
-			<AlertDialog
-				open={!!confirm}
-				onOpenChange={(open) => !open && setConfirm(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
-							{confirm?.service.name}?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{confirm?.action === "stop"
-								? "The service will stop serving traffic until it is started again."
-								: "This starts a new deployment of the service."}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant={confirm?.action === "stop" ? "destructive" : "default"}
-							onClick={() =>
-								confirm && runAction(confirm.service, confirm.action)
-							}
-						>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
 		</div>
 	);
 };

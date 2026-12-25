@@ -348,7 +348,7 @@ export const ResourceTree = ({
 													/>
 													<ServiceBadge
 														service={{ type: service.type }}
-														className="size-6"
+														className="size-4"
 													/>
 													<div className="flex min-w-0 flex-1 items-center gap-3">
 														<Link

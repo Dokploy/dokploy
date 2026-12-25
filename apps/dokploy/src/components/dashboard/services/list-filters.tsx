@@ -25,9 +25,9 @@ const CHIP_ON = "border-border bg-foreground/10 text-foreground";
 
 interface Props extends ListProps {
 	placeholder?: string;
-	statuses: { value?: string; label: string; count?: number }[];
+	statuses?: { value?: string; label: string; count?: number }[];
 	filters?: {
-		key: "project" | "type" | "server" | "destination" | "service";
+		key: "status" | "project" | "type" | "server" | "destination" | "service";
 		label: string;
 		all: string;
 		options: { value: string; label: string }[];
@@ -38,8 +38,9 @@ export const SearchBox = ({
 	search,
 	onSearchChange,
 	placeholder,
-}: ListProps & { placeholder: string }) => (
-	<div className="relative w-full max-w-xs">
+	className,
+}: ListProps & { placeholder: string; className?: string }) => (
+	<div className={cn("relative w-full max-w-xs", className)}>
 		<Input
 			value={search.q ?? ""}
 			onChange={(e) => onSearchChange({ q: e.target.value || undefined })}
@@ -55,7 +56,7 @@ export const ListFilters = ({
 	search,
 	onSearchChange,
 	placeholder,
-	statuses,
+	statuses = [],
 	filters = [],
 }: Props) => {
 	const activeCount = filters.filter(({ key }) => search[key]).length;
@@ -67,6 +68,11 @@ export const ListFilters = ({
 					search={search}
 					onSearchChange={onSearchChange}
 					placeholder={placeholder}
+					className={
+						statuses.length === 0
+							? "max-sm:w-auto max-sm:max-w-none max-sm:flex-1"
+							: undefined
+					}
 				/>
 			)}
 			{statuses.map(({ value, label, count }) => (
@@ -128,13 +134,11 @@ export const ListFilters = ({
 								variant="ghost"
 								size="sm"
 								onClick={() =>
-									onSearchChange({
-										project: undefined,
-										type: undefined,
-										server: undefined,
-										destination: undefined,
-										service: undefined,
-									})
+									onSearchChange(
+										Object.fromEntries(
+											filters.map(({ key }) => [key, undefined]),
+										),
+									)
 								}
 							>
 								Clear filters

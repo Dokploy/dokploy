@@ -3,18 +3,17 @@ import { useMemo, useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectSettings } from "./project-settings";
 import { ProjectSwitcher } from "./project-switcher";
-import { ServiceDetails } from "./service-details";
 import { getEnvironmentServices } from "./services";
+import { ServicesView } from "./services-view";
 import { SharedVariables } from "./shared-variables";
 
 const route = getRouteApi("/_app/project/$projectId");
 
 const VIEWS = [
-	{ id: "canvas", label: "Canvas" },
+	{ id: "services", label: "Services" },
 	{ id: "variables", label: "Variables" },
 	{ id: "settings", label: "Settings" },
 ] as const;
@@ -23,7 +22,7 @@ export const ProjectPage = () => {
 	const { projectId } = route.useParams();
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
-	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("canvas");
+	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("services");
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const views = VIEWS.filter(
 		(v) =>
@@ -105,11 +104,11 @@ export const ProjectPage = () => {
 			<div className="flex h-10 flex-none border-b border-border px-2 lg:hidden">
 				{tabs}
 			</div>
-			{view === "canvas" && environmentId && (
+			{view === "services" && environmentId && (
 				<div className="relative flex min-h-0 flex-1 overflow-hidden">
-					<Canvas
+					<ServicesView
 						services={services}
-						selectedId={selected?.id}
+						selected={selected}
 						environmentId={environmentId}
 						environmentName={environment?.name}
 						projectName={environment?.project.name}
@@ -126,7 +125,6 @@ export const ProjectPage = () => {
 							})
 						}
 					/>
-					{selected && <ServiceDetails service={selected} />}
 				</div>
 			)}
 			{view === "variables" && environmentId && (

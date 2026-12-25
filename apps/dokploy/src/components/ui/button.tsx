@@ -3,6 +3,11 @@ import { Loader2 } from "lucide-react";
 import { Slot } from "radix-ui";
 import type * as React from "react";
 
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
 const buttonVariants = cva(
@@ -58,7 +63,12 @@ function Button({
 	}) {
 	const Comp = asChild ? Slot.Root : "button";
 
-	return (
+	const label = props["aria-label"];
+	const hasOwnTooltip =
+		(props as { "data-slot"?: string })["data-slot"] === "tooltip-trigger" ||
+		!!props.title;
+
+	const button = (
 		<Comp
 			data-slot="button"
 			data-variant={variant}
@@ -73,6 +83,23 @@ function Button({
 			<Loader2 className={cn("animate-spin", !isLoading && "hidden")} />
 			<Slot.Slottable>{children}</Slot.Slottable>
 		</Comp>
+	);
+
+	if (!size?.startsWith("icon") || !label || hasOwnTooltip) return button;
+
+	return (
+		<Tooltip delayDuration={300} disableHoverableContent>
+			<TooltipTrigger
+				asChild
+				// Closing a menu or dialog returns focus here, which would reopen the tooltip.
+				onFocus={(e) => {
+					if (!e.currentTarget.matches(":focus-visible")) e.preventDefault();
+				}}
+			>
+				{button}
+			</TooltipTrigger>
+			<TooltipContent sideOffset={6}>{label}</TooltipContent>
+		</Tooltip>
 	);
 }
 

@@ -1,7 +1,7 @@
 import { ShowQueueTable } from "~/components/dashboard/deployments/show-queue-table";
-import { DeploymentsTable } from "~/components/dashboard/projects/recent-deployments";
 import { ListLoader } from "~/components/shared/list-states";
 import { api } from "~/utils/api";
+import { DeploymentsTable } from "./deployments-table";
 import { ListFilters } from "./list-filters";
 import type { ListProps } from "./services-page";
 
