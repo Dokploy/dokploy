@@ -77,14 +77,13 @@ Compose Type: ${composeType} ✅`;
 	`;
 
 	// Ask Compose to resolve tags, includes and interpolation in the same
-	// directory and environment as the deploy. Custom commands may use different files.
-	const imagesCommand =
-		composeType === "docker-compose" && !compose.command?.trim() && !newCompose
-			? `set -e;
+	// directory and environment as the deploy.
+	const imagesCommand = !newCompose
+		? `set -e;
 			${envCommand}
 			cd ${quote([projectPath])};
-			env -i PATH="$PATH" HOME="$HOME" docker ${composeCommandBase(compose, projectDirectory)} config --images`
-			: undefined;
+			env -i PATH="$PATH" HOME="$HOME" ${exportEnvCommand} docker ${composeCommandBase(compose, projectDirectory)} config --images`
+		: undefined;
 	return { command: bashCommand, imagesCommand };
 };
 

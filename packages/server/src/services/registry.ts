@@ -101,7 +101,7 @@ function matchRegistry(candidates: Registry[], host: string, path: string) {
 			best = candidate;
 			length = relative.length;
 		} else if (relative.length === length) {
-			best = undefined;
+			best = best?.username === candidate.username ? candidate : undefined;
 		}
 	}
 	return best;
@@ -114,6 +114,7 @@ export const loginOrganizationRegistries = async (
 	imagesCommand?: string,
 ) => {
 	const registries = await findAllRegistryByOrganizationId(organizationId);
+	registries.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 	const byHost = new Map<string, Registry[]>();
 	for (const registry of registries) {
 		const host = registryHost(registry.registryUrl);
@@ -146,7 +147,9 @@ export const loginOrganizationRegistries = async (
 			const paths = images?.filter((image) => image.host === host);
 			if (paths?.length === 0) continue;
 			const matches = new Set(
-				paths?.map(({ path }) => matchRegistry(group, host, path)),
+				paths
+					?.map(({ path }) => matchRegistry(group, host, path))
+					.filter((match) => match !== undefined),
 			);
 			registry = matches.size === 1 ? matches.values().next().value : undefined;
 		}

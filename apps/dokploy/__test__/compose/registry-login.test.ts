@@ -159,6 +159,37 @@ describe("loginOrganizationRegistries (#5565)", () => {
 		expect(localExecFile).not.toHaveBeenCalled();
 	});
 
+	it("ignores images no account matches, like a public one on the same host", async () => {
+		findMany.mockResolvedValue([older, newer] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/user-b/app\nghcr.io/public/tool\npostgres:16",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
+			{ input: "new" },
+		]);
+	});
+
+	it("uses the newest entry when the same account is saved twice", async () => {
+		findMany.mockResolvedValue([
+			{ ...newer, username: "user-b", password: "rotated" },
+			{ ...older, username: "user-b", imagePrefix: "ghcr.io/user-b" },
+		] as never);
+		localExec.mockResolvedValueOnce({
+			stdout: "ghcr.io/user-b/app",
+			stderr: "",
+		});
+
+		await loginOrganizationRegistries("org-1", null, logPath, imagesCommand);
+
+		expect(localExecFile.mock.calls.map((call) => call[2])).toEqual([
+			{ input: "rotated" },
+		]);
+	});
+
 	it("skips shared hosts that are absent from the Compose project", async () => {
 		findMany.mockResolvedValue([older, newer] as never);
 		localExec.mockResolvedValueOnce({ stdout: "alpine:latest", stderr: "" });
