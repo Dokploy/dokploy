@@ -4,6 +4,7 @@ import { parse as parseEnv } from "dotenv";
 import { eq } from "drizzle-orm";
 import {
 	type ComposeSource,
+	createBudget,
 	getComposeNames,
 	interpolateCompose,
 	readComposeVariables,
@@ -112,12 +113,13 @@ export const findServiceConnections = (
 	return services.flatMap((service) => {
 		const variables = service.envs.flatMap((env) => readVariables(env, shared));
 		if (service.compose) {
+			const budget = createBudget();
 			const env: Record<string, string> = {};
 			for (const variable of variables) {
-				variable[1] = interpolateCompose(variable[1], env);
+				variable[1] = interpolateCompose(variable[1], env, budget);
 				env[variable[0]] = variable[1];
 			}
-			variables.push(...readComposeVariables(service.compose, env));
+			variables.push(...readComposeVariables(service.compose, env, budget));
 		}
 		const local = composeNames.get(service.id);
 

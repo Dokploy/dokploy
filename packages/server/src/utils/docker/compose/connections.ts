@@ -26,7 +26,7 @@ const readSpecification = ({ sourceType, composeFile }: ComposeSource) => {
 	if (sourceType !== "raw") return null;
 	try {
 		return parse(composeFile, {
-			maxAliasCount: 10000,
+			maxAliasCount: 1000,
 			merge: true,
 		}) as ComposeSpecification | null;
 	} catch {
@@ -37,6 +37,11 @@ const readSpecification = ({ sourceType, composeFile }: ComposeSource) => {
 const REFERENCE = /\$(?:(\w+)|\{(\w+)(?:(:?)([-+?])([^{}]*))?\})/g;
 const MAX_NESTING = 10;
 const MAX_INSERTED_LENGTH = 8192;
+const MAX_VARIABLES = 5000;
+
+/** Anchors can turn a small file into millions of variables, so one compose shares one limit. */
+export const createBudget = () => ({ left: 1_000_000 });
+type Budget = ReturnType<typeof createBudget>;
 
 /**
  * Replaces `${VAR}` and its default forms the way Docker Compose does. A value is
@@ -45,13 +50,18 @@ const MAX_INSERTED_LENGTH = 8192;
 export const interpolateCompose = (
 	value: string,
 	variables: Record<string, string>,
+	total: Budget = createBudget(),
 ) => {
+	if (value.length > total.left) return "";
+	total.left -= value.length;
+
 	const MARK = "\0";
 	const inserted: string[] = [];
-	let budget = MAX_INSERTED_LENGTH;
+	let left = MAX_INSERTED_LENGTH;
 	const insert = (text: string) => {
-		if (text.length > budget) return "";
-		budget -= text.length;
+		if (text.length > left || text.length > total.left) return "";
+		left -= text.length;
+		total.left -= text.length;
 		return `${MARK}${inserted.push(text) - 1}${MARK}`;
 	};
 
@@ -83,20 +93,33 @@ export const interpolateCompose = (
 export const readComposeVariables = (
 	compose: ComposeSource,
 	variables: Record<string, string>,
-) =>
-	Object.values(readSpecification(compose)?.services ?? {})
-		.flatMap((service) => {
-			const environment = service?.environment;
-			if (!Array.isArray(environment)) return Object.entries(environment ?? {});
-			return environment.map((entry): [string, string] => {
-				const [key = "", ...value] = String(entry).split("=");
-				return [key, value.join("=")];
-			});
-		})
-		.map(([key, value]): [string, string] => [
+	budget: Budget,
+) => {
+	const result: [string, string][] = [];
+	const add = (key: string, value: unknown) =>
+		result.push([
 			key,
-			interpolateCompose(String(value ?? ""), variables),
+			interpolateCompose(String(value ?? ""), variables, budget),
 		]);
+
+	for (const service of Object.values(
+		readSpecification(compose)?.services ?? {},
+	)) {
+		const environment = service?.environment ?? {};
+		for (const name in environment) {
+			if (result.length >= MAX_VARIABLES) return result;
+			if (Array.isArray(environment)) {
+				const [key = "", ...value] = String(environment[Number(name)]).split(
+					"=",
+				);
+				add(key, value.join("="));
+			} else {
+				add(name, environment[name]);
+			}
+		}
+	}
+	return result;
+};
 
 /**
  * Lists the names that reach a compose's services from other services, which takes

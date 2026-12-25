@@ -1,5 +1,9 @@
 import { findServiceConnections } from "@dokploy/server/services/environment-connections";
-import { interpolateCompose } from "@dokploy/server/utils/docker/compose/connections";
+import {
+	createBudget,
+	interpolateCompose,
+	readComposeVariables,
+} from "@dokploy/server/utils/docker/compose/connections";
 import { describe, expect, it } from "vitest";
 
 const stack = (composeFile: string, overrides = {}) => ({
@@ -120,6 +124,25 @@ services:
 		expect(
 			Math.max(...Object.values(env).map((value) => value.length)),
 		).toBeLessThan(10_000);
+	});
+
+	it("share one limit across the services of a file", () => {
+		const long = "x".repeat(8000);
+		const composeFile = `
+x-env: &env
+${Array.from({ length: 200 }, (_, i) => `  V${i}: "$LONG"`).join("\n")}
+services:
+${Array.from({ length: 900 }, (_, i) => `  s${i}: {environment: *env}`).join("\n")}
+`;
+		const variables = readComposeVariables(
+			stack(composeFile).compose,
+			{ LONG: long },
+			createBudget(),
+		);
+		expect(variables.length).toBe(5000);
+		expect(variables.reduce((sum, [, value]) => sum + value.length, 0)).toBe(
+			124 * long.length,
+		);
 	});
 
 	it("name both the variable and the one that uses it", () => {
