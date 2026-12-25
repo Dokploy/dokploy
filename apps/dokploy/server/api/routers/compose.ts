@@ -20,6 +20,7 @@ import {
 	findServerById,
 	getAccessibleServerIds,
 	getComposeContainer,
+	getComposeLabelDomains,
 	getContainerLogs,
 	getWebServerSettings,
 	IS_CLOUD,
@@ -354,6 +355,15 @@ export const composeRouter = createTRPCRouter({
 				input.composeId,
 				IS_DEMO ? "cache" : input.type,
 			);
+		}),
+	labelDomains: protectedProcedure
+		.input(apiFindCompose)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.composeId, {
+				service: ["read"],
+			});
+			const compose = await findComposeById(input.composeId);
+			return await getComposeLabelDomains(compose);
 		}),
 	loadMountsByService: protectedProcedure
 		.input(

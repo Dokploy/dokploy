@@ -93,6 +93,11 @@ export const ShowDomains = ({ id, type }: Props) => {
 				},
 			);
 
+	const { data: labelDomains } = api.compose.labelDomains.useQuery(
+		{ composeId: id },
+		{ enabled: !!id && type === "compose", retry: false },
+	);
+
 	const { mutateAsync: validateDomain } =
 		api.domain.validateDomain.useMutation();
 	const { mutateAsync: deleteDomain, isPending: isRemoving } =
@@ -182,19 +187,21 @@ export const ShowDomains = ({ id, type }: Props) => {
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
 				<CardTitle>Domains</CardTitle>
-				{!!data?.length && addButton}
+				{(!!data?.length || !!labelDomains?.length) && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">
 				{type === "compose" && !!data?.length && <ComposeRedeployAlert />}
 				{isLoadingDomains ? (
 					<ListLoader rows={2} />
 				) : !data?.length ? (
-					<EmptyState
-						icon={GlobeIcon}
-						title="No domains yet"
-						description="Add a domain to reach this service from the internet."
-						action={addButton}
-					/>
+					!labelDomains?.length && (
+						<EmptyState
+							icon={GlobeIcon}
+							title="No domains yet"
+							description="Add a domain to reach this service from the internet."
+							action={addButton}
+						/>
+					)
 				) : (
 					<div className="overflow-hidden rounded-lg border border-border">
 						{data.map((item) => (
@@ -270,8 +277,77 @@ export const ShowDomains = ({ id, type }: Props) => {
 						))}
 					</div>
 				)}
+				{!!labelDomains?.length && (
+					<div className="flex flex-col gap-2">
+						<div className="flex flex-col gap-0.5">
+							<span className="text-sm font-medium">
+								Defined by compose labels
+							</span>
+						</div>
+						<div className="overflow-hidden rounded-lg border border-border">
+							{labelDomains.map((item) => (
+								<LabelDomainRow
+									key={`${item.serviceName}/${item.router}`}
+									item={item}
+								/>
+							))}
+						</div>
+					</div>
+				)}
 			</CardContent>
 		</Card>
+	);
+};
+
+const LabelDomainRow = ({
+	item,
+}: {
+	item: RouterOutputs["compose"]["labelDomains"][number];
+}) => {
+	const details = [
+		item.serviceName,
+		item.https ? "HTTPS" : "HTTP",
+		...item.entrypoints,
+		`router: ${item.router}`,
+	].filter(Boolean);
+
+	return (
+		<div className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0">
+			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+				{item.hosts.length ? (
+					<div className="flex min-w-0 flex-wrap items-center gap-x-3">
+						{item.hosts.map(({ host, path }) => {
+							const label = `${host}${path && path !== "/" ? path : ""}`;
+							// An unresolved variable such as ${DOMAIN} is not a reachable URL.
+							return host.includes("$") ? (
+								<code key={label} className="truncate text-sm">
+									{label}
+								</code>
+							) : (
+								<a
+									key={label}
+									href={`${item.https ? "https" : "http"}://${host}${path ?? ""}`}
+									target="_blank"
+									rel="noopener"
+									className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline"
+								>
+									<span className="truncate">{label}</span>
+									<ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
+								</a>
+							);
+						})}
+					</div>
+				) : (
+					<code className="truncate text-sm">{item.rule}</code>
+				)}
+				<span className="truncate text-xs text-muted-foreground">
+					{details.join(" · ")}
+				</span>
+			</div>
+			<span className="inline-flex h-6 shrink-0 items-center rounded-md border border-border px-2 text-xs text-muted-foreground">
+				Read-only
+			</span>
+		</div>
 	);
 };
 
