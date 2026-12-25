@@ -285,8 +285,23 @@ SECOND=\${{FIRST}}
 		expect(prepareEnvironmentVariables(serviceEnv, "")).toEqual([
 			"LOOP=${{LOOP}}",
 			"FIRST=${{FIRST}}",
-			"SECOND=${{SECOND}}",
+			"SECOND=${{FIRST}}",
 		]);
+	});
+
+	it("resolves a variable once, however often it is referenced", () => {
+		const levels = Array.from(
+			{ length: 40 },
+			(_, i) => `V${i + 1}=\${{V${i}}}\${{V${i}}}`,
+		);
+
+		const resolved = prepareEnvironmentVariables(
+			["V0=", ...levels].join("\n"),
+			"",
+		);
+
+		expect(resolved).toHaveLength(41);
+		expect(resolved.at(-1)).toBe("V40=");
 	});
 });
 
