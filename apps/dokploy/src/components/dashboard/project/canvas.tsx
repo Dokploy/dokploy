@@ -1,5 +1,12 @@
-import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+import {
+	memo,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -11,12 +18,29 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
+import { CanvasConnections } from "./canvas-connections";
+import {
+	arrangeByConnections,
+	gridPositions,
+	NODE_HEIGHT,
+	NODE_WIDTH,
+	type Point,
+	STACK_OFFSET,
+} from "./canvas-layout";
+import { CanvasToolbar } from "./canvas-toolbar";
 import { CreateServiceMenu } from "./create-service-menu";
 import { EmptyCanvas } from "./empty-canvas";
+import { ServiceDependents } from "./service-dependents";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
+import {
+	type ReplicaSummary,
+	useConnections,
+	useReplicas,
+} from "./use-environment-graph";
 
 interface Props {
 	services: CanvasService[];
@@ -28,15 +52,9 @@ interface Props {
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
-type Point = { x: number; y: number };
-
 const COLUMNS = 4;
 const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
-
-const gridPosition = (index: number, columns: number): Point => ({
-	x: (index % columns) * 260,
-	y: Math.floor(index / columns) * 170,
-});
+const CONNECTIONS_KEY = "project-canvas-connections";
 
 const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
 
@@ -45,20 +63,25 @@ type CanvasNodeHandlers = {
 	clickCapture: (e: React.MouseEvent) => void;
 	open: (service: CanvasService, tab?: string) => void;
 	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+	hover: (id: string | undefined) => void;
 };
 
 const CanvasNode = memo(
 	({
 		service,
+		replicas,
 		x,
 		y,
+		dimmed,
 		selected,
 		canDeploy,
 		handlers,
 	}: {
 		service: CanvasService;
+		replicas?: ReplicaSummary;
 		x: number;
 		y: number;
+		dimmed: boolean;
 		selected: boolean;
 		canDeploy: boolean;
 		handlers: { current: CanvasNodeHandlers };
@@ -66,16 +89,33 @@ const CanvasNode = memo(
 		// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
 		<div
 			data-node-id={service.id}
-			className="pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
+			className={cn(
+				"pointer-events-auto absolute cursor-default transition-opacity duration-150 motion-reduce:transition-none [body[style*=pointer-events]_&]:pointer-events-none",
+				dimmed && "opacity-40",
+			)}
 			style={{ left: x, top: y }}
 			onPointerDown={(e) => {
 				e.stopPropagation();
 				handlers.current.startDrag(e, service.id, { x, y });
 			}}
 			onClickCapture={(e) => handlers.current.clickCapture(e)}
+			onPointerEnter={(e) =>
+				e.pointerType !== "touch" && handlers.current.hover(service.id)
+			}
+			onPointerLeave={() => handlers.current.hover(undefined)}
+			onFocus={() => handlers.current.hover(service.id)}
+			onBlur={() => handlers.current.hover(undefined)}
 		>
+			{replicas && (
+				<span
+					aria-hidden
+					className="absolute inset-0 rounded-lg border border-input bg-card"
+					style={{ translate: `${STACK_OFFSET}px -${STACK_OFFSET}px` }}
+				/>
+			)}
 			<ServiceNode
 				service={service}
+				replicas={replicas}
 				selected={selected}
 				canDeploy={canDeploy}
 				onOpen={(tab) => handlers.current.open(service, tab)}
@@ -110,6 +150,19 @@ export const Canvas = ({
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
 	const [panning, setPanning] = useState(false);
+	const [showConnections, setShowConnections] = useState(
+		() => localStorage.getItem(CONNECTIONS_KEY) !== "hidden",
+	);
+	const [hoveredId, setHoveredId] = useState<string>();
+	// Touch has no hover, so the last card touched stays highlighted until the background is.
+	const [touchedId, setTouchedId] = useState<string>();
+	const [heights, setHeights] = useState<Record<string, number>>({});
+	const [beforeArrange, setBeforeArrange] = useState<Record<
+		string,
+		Point
+	> | null>(null);
+	const { connections } = useConnections(environmentId);
+	const replicas = useReplicas(environmentId);
 	const [confirm, setConfirm] = useState<{
 		service: CanvasService;
 		action: "deploy" | "stop";
@@ -118,7 +171,31 @@ export const Canvas = ({
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
 		setView(INITIAL_VIEW);
+		setHoveredId(undefined);
+		setTouchedId(undefined);
 	}, [storageKey]);
+
+	const serviceIds = services
+		.map((service) => service.id)
+		.sort()
+		.join();
+	// The old arrangement has no place for a service added since.
+	useEffect(() => setBeforeArrange(null), [serviceIds, storageKey]);
+
+	// Cards grow with a domain or replicas, and the lines have to meet their edges.
+	useLayoutEffect(() => {
+		const nodes =
+			viewportRef.current?.querySelectorAll<HTMLElement>("[data-node-id]");
+		const next = Object.fromEntries(
+			Array.from(nodes ?? [], (n) => [n.dataset.nodeId ?? "", n.offsetHeight]),
+		);
+		setHeights((current) =>
+			Object.keys(next).length === Object.keys(current).length &&
+			Object.entries(next).every(([id, height]) => current[id] === height)
+				? current
+				: next,
+		);
+	}, [services, replicas]);
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
@@ -223,8 +300,18 @@ export const Canvas = ({
 		};
 	}, [selectedId]);
 
-	const positionOf = (id: string, index: number) =>
-		positions[id] ?? gridPosition(index, columns);
+	const heightOf = (id: string) => heights[id] ?? NODE_HEIGHT;
+	const grid = useMemo(
+		() =>
+			gridPositions(
+				services.map((service) => service.id),
+				columns,
+				(id) => heights[id] ?? NODE_HEIGHT,
+			),
+		[services, columns, heights],
+	);
+	const positionOf = (id: string, at = positions): Point =>
+		at[id] ?? grid[id] ?? { x: 0, y: 0 };
 
 	const startDrag = (e: React.PointerEvent, id?: string, origin?: Point) => {
 		if (e.button !== 0) return;
@@ -233,6 +320,7 @@ export const Canvas = ({
 		const zoom = view.zoom;
 		const current = { id, moved: false };
 		drag.current = current;
+		if (id && e.pointerType === "touch") setTouchedId(id);
 
 		const onMove = (event: PointerEvent) => {
 			if (pinching.current) {
@@ -256,12 +344,16 @@ export const Canvas = ({
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			if (id && current.moved) {
+				setBeforeArrange(null);
 				setPositions((p) => {
 					localStorage.setItem(storageKey, JSON.stringify(p));
 					return p;
 				});
 			}
-			if (!id && !current.moved) onOpen(undefined);
+			if (!id && !current.moved) {
+				setTouchedId(undefined);
+				onOpen(undefined);
+			}
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -278,29 +370,100 @@ export const Canvas = ({
 		});
 	};
 
-	const fitView = () => {
+	const fitView = (at = positions) => {
 		const rect = viewportRef.current?.getBoundingClientRect();
 		if (!rect) return;
-		const points = services.map((service, index) =>
-			positionOf(service.id, index),
-		);
+		const points = services.map((service) => ({
+			...positionOf(service.id, at),
+			height: heightOf(service.id),
+		}));
+		const marginX = columns === 1 ? 16 : INITIAL_VIEW.x;
 		const minX = Math.min(...points.map((p) => p.x));
 		const minY = Math.min(...points.map((p) => p.y));
-		const width = Math.max(...points.map((p) => p.x)) + 220 - minX;
-		const height = Math.max(...points.map((p) => p.y)) + 140 - minY;
+		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
+		const height = Math.max(...points.map((p) => p.y + p.height)) - minY;
 		const zoom = clampZoom(
 			Math.min(
 				1,
-				(rect.width - INITIAL_VIEW.x * 2) / width,
+				(rect.width - marginX * 2) / width,
 				(rect.height - INITIAL_VIEW.y * 2) / height,
 			),
 		);
 		setView({
 			zoom,
-			x: INITIAL_VIEW.x - minX * zoom,
+			x: Math.max(marginX, (rect.width - width * zoom) / 2) - minX * zoom,
 			y: INITIAL_VIEW.y - minY * zoom,
 		});
 	};
+
+	const fittedKey = useRef("");
+	// A layout arranged on a larger screen would open cut off on a phone.
+	useEffect(() => {
+		if (columns > 1 || fittedKey.current === storageKey) return;
+		if (!services.length || services.some(({ id }) => !heights[id])) return;
+		fittedKey.current = storageKey;
+		if (Object.keys(positions).length > 0) fitView();
+	}, [columns, storageKey, services, heights, positions]);
+
+	const moveTo = (next: Record<string, Point>) => {
+		setPositions(next);
+		localStorage.setItem(storageKey, JSON.stringify(next));
+		fitView(next);
+	};
+
+	const toggleArrange = () => {
+		if (beforeArrange) {
+			moveTo(beforeArrange);
+			setBeforeArrange(null);
+			return;
+		}
+		setBeforeArrange(positions);
+		moveTo(
+			arrangeByConnections(
+				services.map((service) => service.id),
+				connections,
+				heightOf,
+			),
+		);
+	};
+
+	const toggleConnections = () => {
+		localStorage.setItem(
+			CONNECTIONS_KEY,
+			showConnections ? "hidden" : "visible",
+		);
+		setShowConnections(!showConnections);
+	};
+
+	const activeId = hoveredId ?? selectedId ?? touchedId;
+	const related = new Set(
+		connections.flatMap(({ from, to }) =>
+			showConnections && (from === activeId || to === activeId)
+				? [from, to]
+				: [],
+		),
+	);
+	const focusedId = related.size > 0 ? activeId : undefined;
+	// Routing every line is too slow to repeat on each pan or hover.
+	const boxes = useMemo(
+		() =>
+			new Map(
+				services.map(({ id }) => {
+					const { x, y } = positions[id] ?? grid[id] ?? { x: 0, y: 0 };
+					const stack = replicas.has(id) ? STACK_OFFSET : 0;
+					return [
+						id,
+						{
+							x,
+							y: y - stack,
+							width: NODE_WIDTH + stack,
+							height: (heights[id] ?? NODE_HEIGHT) + stack,
+						},
+					];
+				}),
+			),
+		[services, positions, grid, heights, replicas],
+	);
 
 	const runAction = async (
 		service: CanvasService,
@@ -310,7 +473,7 @@ export const Canvas = ({
 			?.then(() => toast.success(`${service.name}: ${action} requested`))
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
+			utils.environment.invalidate(),
 			utils[service.type].one.invalidate(),
 		]);
 	};
@@ -328,6 +491,7 @@ export const Canvas = ({
 			action === "start"
 				? runAction(service, action)
 				: setConfirm({ service, action }),
+		hover: setHoveredId,
 	};
 
 	return (
@@ -369,14 +533,24 @@ export const Canvas = ({
 								transition: panning ? "transform 300ms ease" : undefined,
 							}}
 						>
-							{services.map((service, index) => {
-								const position = positionOf(service.id, index);
+							{showConnections && (
+								<CanvasConnections
+									connections={connections}
+									services={services}
+									boxes={boxes}
+									focusedId={focusedId}
+								/>
+							)}
+							{services.map((service) => {
+								const position = positionOf(service.id);
 								return (
 									<CanvasNode
 										key={service.id}
 										service={service}
+										replicas={replicas.get(service.id)}
 										x={position.x}
 										y={position.y}
+										dimmed={related.size > 0 && !related.has(service.id)}
 										selected={service.id === selectedId}
 										canDeploy={canDeploy}
 										handlers={handlers}
@@ -396,35 +570,16 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
-						<button
-							type="button"
-							aria-label="Zoom out"
-							onClick={() => zoomBy(1 / 1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<MinusIcon className="size-3.5" />
-						</button>
-						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[11px] text-muted-foreground">
-							{Math.round(view.zoom * 100)}%
-						</span>
-						<button
-							type="button"
-							aria-label="Zoom in"
-							onClick={() => zoomBy(1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<PlusIcon className="size-3.5" />
-						</button>
-						<button
-							type="button"
-							aria-label="Fit to view"
-							onClick={fitView}
-							className="flex size-8 items-center justify-center border-l border-input text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<Maximize2Icon className="size-3.5" />
-						</button>
-					</div>
+					<CanvasToolbar
+						zoom={view.zoom}
+						onZoom={zoomBy}
+						onFit={() => fitView()}
+						hasConnections={connections.length > 0}
+						showConnections={showConnections}
+						onToggleConnections={toggleConnections}
+						arranged={!!beforeArrange}
+						onToggleArrange={toggleArrange}
+					/>
 				</>
 			)}
 			<AlertDialog
@@ -443,6 +598,9 @@ export const Canvas = ({
 								: "This starts a new deployment of the service."}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					{confirm?.action === "stop" && (
+						<ServiceDependents service={confirm.service} />
+					)}
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction

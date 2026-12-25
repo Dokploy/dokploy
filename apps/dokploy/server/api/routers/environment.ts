@@ -4,6 +4,8 @@ import {
 	duplicateEnvironment,
 	filterEnvironmentServices,
 	findEnvironmentById,
+	findEnvironmentConnections,
+	findEnvironmentReplicas,
 	findEnvironmentsByProjectId,
 	IS_CLOUD,
 	updateEnvironmentById,
@@ -16,6 +18,7 @@ import {
 	checkEnvironmentDeletionPermission,
 	checkPermission,
 	findMemberByUserId,
+	getServiceAccess,
 	hasPermission,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
@@ -125,6 +128,28 @@ export const environmentRouter = createTRPCRouter({
 			}
 
 			return environment;
+		}),
+
+	connections: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			await checkEnvironmentAccess(ctx, input.environmentId, "read");
+			if (!(await hasPermission(ctx, { envVars: ["read"] }))) return [];
+			return findEnvironmentConnections(input.environmentId, {
+				canAccess: await getServiceAccess(ctx),
+				includeDomains: await hasPermission(ctx, { domain: ["read"] }),
+			});
+		}),
+
+	replicas: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			await checkEnvironmentAccess(ctx, input.environmentId, "read");
+			if (!(await hasPermission(ctx, { service: ["read"] }))) return [];
+			return findEnvironmentReplicas(
+				input.environmentId,
+				await getServiceAccess(ctx),
+			);
 		}),
 
 	byProjectId: protectedProcedure
