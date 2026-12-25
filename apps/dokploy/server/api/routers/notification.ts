@@ -12,8 +12,6 @@ import {
 	createTeamsNotification,
 	createTelegramNotification,
 	findNotificationById,
-	getWebServerSettings,
-	IS_CLOUD,
 	removeNotificationById,
 	sendCustomNotification,
 	sendDiscordNotification,
@@ -24,7 +22,6 @@ import {
 	sendNtfyNotification,
 	sendPushoverNotification,
 	sendResendNotification,
-	sendServerThresholdNotifications,
 	sendSlackNotification,
 	sendTeamsNotification,
 	sendTelegramNotification,
@@ -43,13 +40,8 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql } from "drizzle-orm";
-import { z } from "zod";
-import {
-	createTRPCRouter,
-	publicProcedure,
-	withPermission,
-} from "@/server/api/trpc";
+import { desc, eq } from "drizzle-orm";
+import { createTRPCRouter, withPermission } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
 	apiCreateCustom,
@@ -90,7 +82,6 @@ import {
 	apiUpdateTeams,
 	apiUpdateTelegram,
 	notifications,
-	server,
 } from "@/server/db/schema";
 
 export const notificationRouter = createTRPCRouter({
@@ -119,6 +110,12 @@ export const notificationRouter = createTRPCRouter({
 			try {
 				const notification = await findNotificationById(input.notificationId);
 				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.slackId !== input.slackId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -189,6 +186,12 @@ export const notificationRouter = createTRPCRouter({
 						message: "You are not authorized to update this notification",
 					});
 				}
+				if (notification.telegramId !== input.telegramId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
 				const result = await updateTelegramNotification({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
@@ -250,6 +253,12 @@ export const notificationRouter = createTRPCRouter({
 			try {
 				const notification = await findNotificationById(input.notificationId);
 				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.discordId !== input.discordId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -326,6 +335,12 @@ export const notificationRouter = createTRPCRouter({
 						message: "You are not authorized to update this notification",
 					});
 				}
+				if (notification.emailId !== input.emailId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
 				const result = await updateEmailNotification({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
@@ -387,6 +402,12 @@ export const notificationRouter = createTRPCRouter({
 			try {
 				const notification = await findNotificationById(input.notificationId);
 				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.resendId !== input.resendId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -489,67 +510,6 @@ export const notificationRouter = createTRPCRouter({
 			where: eq(notifications.organizationId, ctx.session.activeOrganizationId),
 		});
 	}),
-	receiveNotification: publicProcedure
-		.input(
-			z.object({
-				ServerType: z.enum(["Dokploy", "Remote"]).default("Dokploy"),
-				Type: z.enum(["Memory", "CPU"]),
-				Value: z.number(),
-				Threshold: z.number(),
-				Message: z.string(),
-				Timestamp: z.string(),
-				Token: z.string(),
-			}),
-		)
-		.mutation(async ({ input }) => {
-			try {
-				let organizationId = "";
-				let ServerName = "";
-				if (input.ServerType === "Dokploy") {
-					const settings = await getWebServerSettings();
-					if (
-						!settings?.metricsConfig?.server?.token ||
-						settings.metricsConfig.server.token !== input.Token
-					) {
-						throw new TRPCError({
-							code: "BAD_REQUEST",
-							message: "Token not found",
-						});
-					}
-
-					organizationId = "";
-					ServerName = "Dokploy";
-				} else {
-					const result = await db
-						.select()
-						.from(server)
-						.where(
-							sql`${server.metricsConfig}::jsonb -> 'server' ->> 'token' = ${input.Token}`,
-						);
-
-					if (!result?.[0]?.organizationId) {
-						throw new TRPCError({
-							code: "BAD_REQUEST",
-							message: "Token not found",
-						});
-					}
-
-					organizationId = result?.[0]?.organizationId;
-					ServerName = result?.[0]?.name ?? "Remote";
-				}
-
-				await sendServerThresholdNotifications(organizationId, {
-					...input,
-					ServerName,
-				});
-			} catch (error) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "Error sending the notification",
-					cause: error,
-				});
-			}
-		}),
 	createGotify: withPermission("notification", "create")
 		.input(apiCreateGotify)
 		.mutation(async ({ input, ctx }) => {
@@ -573,10 +533,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.gotifyId !== input.gotifyId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -638,10 +601,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.ntfyId !== input.ntfyId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -711,10 +677,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.mattermostId !== input.mattermostId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -782,6 +751,12 @@ export const notificationRouter = createTRPCRouter({
 						message: "You are not authorized to update this notification",
 					});
 				}
+				if (notification.customId !== input.customId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
 				const result = await updateCustomNotification({
 					...input,
 					organizationId: ctx.session.activeOrganizationId,
@@ -838,10 +813,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.larkId !== input.larkId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -904,10 +882,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.teamsId !== input.teamsId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",
@@ -971,10 +952,13 @@ export const notificationRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			try {
 				const notification = await findNotificationById(input.notificationId);
-				if (
-					IS_CLOUD &&
-					notification.organizationId !== ctx.session.activeOrganizationId
-				) {
+				if (notification.organizationId !== ctx.session.activeOrganizationId) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "You are not authorized to update this notification",
+					});
+				}
+				if (notification.pushoverId !== input.pushoverId) {
 					throw new TRPCError({
 						code: "UNAUTHORIZED",
 						message: "You are not authorized to update this notification",

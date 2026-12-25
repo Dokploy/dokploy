@@ -1,5 +1,6 @@
 import path from "node:path";
 import {
+	assertServerAccess,
 	CLEANUP_CRON_JOB,
 	checkGPUStatus,
 	checkPortInUse,
@@ -14,18 +15,29 @@ import {
 	cleanupVolumes,
 	DEFAULT_UPDATE_DATA,
 	findServerById,
+	findShadowedHostsSafely,
+	findShadowedLetsEncryptHosts,
 	getDockerDiskUsage,
 	getDockerResourceType,
 	getDokployImageTag,
 	getLogCleanupStatus,
+	getPostHogKey,
 	getTraefikOverview,
 	getUpdateData,
 	getWebServerSettings,
+	type ImagePullProgress,
 	IS_CLOUD,
+	IS_DEMO,
+	isAdminPresent,
+	isPanelPortPublished,
+	isRequestFromPanelHost,
+	PANEL_PORT_RECOVERY_COMMAND,
+	POSTHOG_HOST,
 	parseRawConfig,
 	paths,
 	prepareEnvironmentVariables,
 	processLogs,
+	pullDokployImage,
 	pullTraefikImage,
 	readConfig,
 	readConfigInPath,
@@ -35,13 +47,14 @@ import {
 	readMainConfig,
 	readMonitoringConfig,
 	readPorts,
-	recreateDirectory,
 	reloadDockerResource,
+	removeShadowedLetsEncryptCertificates,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
 	startLogCleanup,
 	stopLogCleanup,
+	togglePanelPort,
 	updateLetsEncryptEmail,
 	updateServerById,
 	updateServerTraefik,
@@ -52,8 +65,8 @@ import {
 	writeTraefikSetup,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { checkPermission } from "@dokploy/server/services/permission";
-import { generateOpenApiDocument } from "@dokploy/trpc-openapi";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
 import { scheduledJobs, scheduleJob } from "node-schedule";
@@ -82,8 +95,10 @@ import {
 	adminProcedure,
 	createTRPCRouter,
 	enterpriseProcedure,
+	instanceOwnerProcedure,
 	protectedProcedure,
 	publicProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "../trpc";
 
@@ -116,26 +131,16 @@ const resolveTraefikFilePath = (
 const traefikUpdateLocks = new Map<string, symbol>();
 const traefikUpdateErrors = new Map<string, string>();
 
-const assertTraefikAccess = async (
-	serverId: string | undefined,
-	organizationId: string,
-) => {
-	if (serverId) {
-		const server = await findServerById(serverId);
-		if (server.organizationId !== organizationId) {
-			throw new TRPCError({ code: "UNAUTHORIZED" });
-		}
-	} else if (IS_CLOUD) {
-		throw new TRPCError({ code: "UNAUTHORIZED" });
-	}
-};
-
 export const settingsRouter = createTRPCRouter({
 	getWebServerSettings: protectedProcedure.query(async () => {
 		if (IS_CLOUD) {
 			return null;
 		}
-		const settings = await getWebServerSettings();
+		const current = await getWebServerSettings();
+		if (!current) {
+			return current;
+		}
+		const { sshPrivateKey: _, agentConfig: __, ...settings } = current;
 		return settings;
 	}),
 	reloadServer: adminProcedure.mutation(async ({ ctx }) => {
@@ -165,6 +170,7 @@ export const settingsRouter = createTRPCRouter({
 	reloadTraefik: adminProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			// Run in background so the request returns immediately; avoids proxy timeouts.
 			void reloadDockerResource("dokploy-traefik", input?.serverId).catch(
 				(err) => {
@@ -178,9 +184,42 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	certificateConflicts: adminProcedure
+		.input(apiServerSchema)
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
+			return findShadowedLetsEncryptHosts(
+				input?.serverId ?? null,
+				ctx.session.activeOrganizationId,
+			);
+		}),
+	fixCertificateConflicts: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+				hosts: z.array(z.string().min(1)).min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input.serverId);
+			const removed = await removeShadowedLetsEncryptCertificates(
+				input.serverId ?? null,
+				ctx.session.activeOrganizationId,
+				input.hosts,
+			);
+			if (removed.length > 0) {
+				await audit(ctx, {
+					action: "update",
+					resourceType: "settings",
+					resourceName: "dokploy-traefik",
+				});
+			}
+			return removed;
+		}),
 	toggleDashboard: adminProcedure
 		.input(apiEnableDashboard)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			const ports = await readPorts("dokploy-traefik", input.serverId);
 			const env = await readEnvironmentVariables(
 				"dokploy-traefik",
@@ -229,6 +268,7 @@ export const settingsRouter = createTRPCRouter({
 	cleanUnusedImages: adminProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await cleanupImages(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -238,8 +278,10 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	cleanUnusedVolumes: adminProcedure
+		.use(requireSensitiveVerification)
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await cleanupVolumes(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -251,6 +293,7 @@ export const settingsRouter = createTRPCRouter({
 	cleanStoppedContainers: adminProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await cleanupContainers(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -262,6 +305,7 @@ export const settingsRouter = createTRPCRouter({
 	cleanDockerBuilder: adminProcedure
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await cleanupBuilders(input?.serverId);
 			await audit(ctx, {
 				action: "delete",
@@ -270,8 +314,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 		}),
 	cleanDockerPrune: adminProcedure
+		.use(requireSensitiveVerification)
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await cleanupSystem(input?.serverId);
 			await cleanupBuilders(input?.serverId);
 			await audit(ctx, {
@@ -282,8 +328,10 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	cleanAll: adminProcedure
+		.use(requireSensitiveVerification)
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			// Execute cleanup in background and return immediately to avoid gateway timeouts
 			const result = await cleanupAllBackground(input?.serverId);
 			await audit(ctx, {
@@ -293,19 +341,6 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return result;
 		}),
-	cleanMonitoring: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
-			return true;
-		}
-		const { MONITORING_PATH } = paths();
-		await recreateDirectory(MONITORING_PATH);
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "clean-monitoring",
-		});
-		return true;
-	}),
 	getDockerDiskUsage: withPermission("docker", "read").query(async () => {
 		if (IS_CLOUD) {
 			return [];
@@ -313,6 +348,7 @@ export const settingsRouter = createTRPCRouter({
 		return getDockerDiskUsage();
 	}),
 	saveSSHPrivateKey: adminProcedure
+		.use(requireSensitiveVerification)
 		.input(apiSaveSSHKey)
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -333,6 +369,17 @@ export const settingsRouter = createTRPCRouter({
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
 				return true;
+			}
+			const currentSettings = await getWebServerSettings();
+			const hostChanged =
+				input.host.trim().toLowerCase() !==
+				(currentSettings?.host ?? "").trim().toLowerCase();
+			if (hostChanged && !(await isPanelPortPublished())) {
+				throw new TRPCError({
+					code: "PRECONDITION_FAILED",
+					message:
+						"Port 3000 is disabled, enable it before changing or removing the panel domain",
+				});
 			}
 			const settings = await updateWebServerSettings({
 				host: input.host,
@@ -358,22 +405,29 @@ export const settingsRouter = createTRPCRouter({
 				resourceType: "settings",
 				resourceName: "assign-domain-server",
 			});
-			return settings;
+			return {
+				...settings,
+				certificateConflicts: await findShadowedHostsSafely(null, {
+					host: input.host,
+				}),
+			};
 		}),
-	cleanSSHPrivateKey: adminProcedure.mutation(async ({ ctx }) => {
-		if (IS_CLOUD) {
+	cleanSSHPrivateKey: adminProcedure
+		.use(requireSensitiveVerification)
+		.mutation(async ({ ctx }) => {
+			if (IS_CLOUD) {
+				return true;
+			}
+			await updateWebServerSettings({
+				sshPrivateKey: null,
+			});
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "settings",
+				resourceName: "ssh-private-key",
+			});
 			return true;
-		}
-		await updateWebServerSettings({
-			sshPrivateKey: null,
-		});
-		await audit(ctx, {
-			action: "delete",
-			resourceType: "settings",
-			resourceName: "ssh-private-key",
-		});
-		return true;
-	}),
+		}),
 	updateDockerCleanup: adminProcedure
 		.input(apiUpdateDockerCleanup)
 		.mutation(async ({ input, ctx }) => {
@@ -481,6 +535,30 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 
+	updateS3EnvAuth: instanceOwnerProcedure
+		.use(requireSensitiveVerification)
+		.input(z.object({ enabled: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (input.enabled && ctx.user.role !== "owner") {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "You must be the owner of the active organization",
+				});
+			}
+			await updateWebServerSettings({
+				s3EnvAuthOrganizationId: input.enabled
+					? ctx.session.activeOrganizationId
+					: null,
+			});
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "s3-env-auth",
+			});
+			return true;
+		}),
+
 	updateBuildsConcurrency: adminProcedure
 		.input(apiUpdateWebServerBuildsConcurrency)
 		.mutation(async ({ input, ctx }) => {
@@ -504,6 +582,7 @@ export const settingsRouter = createTRPCRouter({
 		}),
 
 	updateEnforceSSO: enterpriseProcedure
+		.use(requireSensitiveVerification)
 		.input(z.object({ enforceSSO: z.boolean() }))
 		.mutation(async ({ input, ctx }) => {
 			if (IS_CLOUD) {
@@ -593,12 +672,75 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	getUpdateData: protectedProcedure.mutation(async () => {
-		if (IS_CLOUD) {
+		if (IS_CLOUD || IS_DEMO) {
 			return DEFAULT_UPDATE_DATA;
 		}
 
 		return await getUpdateData(packageInfo.version);
 	}),
+	pullUpdateImage: adminProcedure
+		.meta({
+			openapi: {
+				path: "/settings/pull-update-image",
+				method: "POST",
+				override: true,
+				enabled: false,
+			},
+		})
+		.subscription(async function* ({ signal }) {
+			if (IS_CLOUD) {
+				yield { type: "done" as const };
+				return;
+			}
+
+			const resourceType = await getDockerResourceType("dokploy");
+			if (resourceType !== "service") {
+				yield {
+					type: "error" as const,
+					message:
+						"Dokploy is not running as a Docker service, so in-panel updates are unavailable here. Update manually instead.",
+				};
+				return;
+			}
+
+			const data = await getUpdateData(packageInfo.version);
+			if (!data.updateAvailable || !data.latestVersion) {
+				yield {
+					type: "error" as const,
+					message: "No update available.",
+				};
+				return;
+			}
+
+			let latest = null as ImagePullProgress | null;
+			let finished = false;
+			let failure = null as string | null;
+
+			pullDokployImage(data.latestVersion, (progress) => {
+				latest = progress;
+			})
+				.catch((error) => {
+					failure = error instanceof Error ? error.message : String(error);
+				})
+				.finally(() => {
+					finished = true;
+				});
+
+			while (!finished) {
+				if (signal?.aborted) return;
+				if (latest) {
+					yield { type: "progress" as const, progress: latest };
+					latest = null;
+				}
+				await new Promise((r) => setTimeout(r, 300));
+			}
+
+			if (failure) {
+				yield { type: "error" as const, message: failure };
+				return;
+			}
+			yield { type: "done" as const, version: data.latestVersion };
+		}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
@@ -642,6 +784,7 @@ export const settingsRouter = createTRPCRouter({
 	readDirectories: protectedProcedure
 		.input(apiServerSchema)
 		.query(async ({ ctx, input }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			try {
 				await checkPermission(ctx, { traefikFiles: ["read"] });
 				if (input?.serverId) {
@@ -661,6 +804,7 @@ export const settingsRouter = createTRPCRouter({
 	updateTraefikFile: protectedProcedure
 		.input(apiModifyTraefikConfig)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await checkPermission(ctx, { traefikFiles: ["write"] });
 			if (input.serverId) {
 				const server = await findServerById(input.serverId);
@@ -685,6 +829,7 @@ export const settingsRouter = createTRPCRouter({
 	readTraefikFile: protectedProcedure
 		.input(apiReadTraefikConfig)
 		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			await checkPermission(ctx, { traefikFiles: ["read"] });
 
 			if (input.serverId) {
@@ -730,6 +875,7 @@ export const settingsRouter = createTRPCRouter({
 		async ({ ctx }): Promise<unknown> => {
 			const protocol = ctx.req.headers["x-forwarded-proto"];
 			const url = `${protocol}://${ctx.req.headers.host}/api`;
+			const { generateOpenApiDocument } = await import("@dokploy/trpc-openapi");
 			const openApiDocument = generateOpenApiDocument(appRouter, {
 				title: "tRPC OpenAPI",
 				version: packageInfo.version,
@@ -767,6 +913,7 @@ export const settingsRouter = createTRPCRouter({
 					"github",
 					"gitlab",
 					"gitea",
+					"azureDevops",
 					"tag",
 					"patch",
 					"server",
@@ -779,6 +926,7 @@ export const settingsRouter = createTRPCRouter({
 					"licenseKey",
 					"organization",
 					"previewDeployment",
+					"sandbox",
 				],
 			});
 
@@ -812,7 +960,8 @@ export const settingsRouter = createTRPCRouter({
 	),
 	readTraefikEnv: adminProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			const envVars = await readEnvironmentVariables(
 				"dokploy-traefik",
 				input?.serverId,
@@ -823,6 +972,7 @@ export const settingsRouter = createTRPCRouter({
 	writeTraefikEnv: adminProcedure
 		.input(z.object({ env: z.string(), serverId: z.string().optional() }))
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			const envs = prepareEnvironmentVariables(input.env);
 			const ports = await readPorts("dokploy-traefik", input?.serverId);
 
@@ -841,14 +991,60 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
+	getPanelPortStatus: adminProcedure.query(async ({ ctx }) => {
+		if (IS_CLOUD) {
+			return null;
+		}
+		const settings = await getWebServerSettings();
+		return {
+			enabled: await isPanelPortPublished(),
+			panelHost: settings?.host ?? null,
+			accessedViaPanelHost: isRequestFromPanelHost(
+				ctx.req.headers.host,
+				settings?.host,
+			),
+			recoveryCommand: PANEL_PORT_RECOVERY_COMMAND,
+		};
+	}),
+	togglePanelPort: adminProcedure
+		.input(z.object({ enable: z.boolean() }))
+		.mutation(async ({ input, ctx }) => {
+			if (IS_CLOUD) {
+				throw new TRPCError({ code: "UNAUTHORIZED" });
+			}
+			if (!input.enable) {
+				const settings = await getWebServerSettings();
+				if (!settings?.host) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message:
+							"Configure a domain for the Dokploy panel before disabling port 3000",
+					});
+				}
+				if (!isRequestFromPanelHost(ctx.req.headers.host, settings.host)) {
+					throw new TRPCError({
+						code: "PRECONDITION_FAILED",
+						message: `Access the panel through ${settings.host} to disable port 3000`,
+					});
+				}
+			}
+			await togglePanelPort(input.enable);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: input.enable ? "enable-panel-port" : "disable-panel-port",
+			});
+			return true;
+		}),
 	haveTraefikDashboardPortEnabled: adminProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			const ports = await readPorts("dokploy-traefik", input?.serverId);
 			return ports.some((port) => port.targetPort === 8080);
 		}),
 
-	readStatsLogs: protectedProcedure
+	readStatsLogs: adminProcedure
 		.meta({
 			openapi: {
 				path: "/read-stats-logs",
@@ -865,9 +1061,7 @@ export const settingsRouter = createTRPCRouter({
 					totalCount: 0,
 				};
 			}
-			const rawConfig = await readMonitoringConfig(
-				!!input.dateRange?.start && !!input.dateRange?.end,
-			);
+			const rawConfig = await readMonitoringConfig(input.dateRange);
 
 			const parsedConfig = parseRawConfig(
 				rawConfig as string,
@@ -905,9 +1099,7 @@ export const settingsRouter = createTRPCRouter({
 			if (IS_CLOUD) {
 				return [];
 			}
-			const rawConfig = await readMonitoringConfig(
-				!!input?.dateRange?.start || !!input?.dateRange?.end,
-			);
+			const rawConfig = await readMonitoringConfig(input?.dateRange);
 			const processedLogs = processLogs(rawConfig as string, input?.dateRange);
 			return processedLogs || [];
 		}),
@@ -926,7 +1118,7 @@ export const settingsRouter = createTRPCRouter({
 
 		return !!parsedConfig?.accessLog?.filePath;
 	}),
-	toggleRequests: protectedProcedure
+	toggleRequests: adminProcedure
 		.input(
 			z.object({
 				enable: z.boolean(),
@@ -968,6 +1160,20 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
+	}),
+	demo: publicProcedure.query(() => {
+		if (!IS_DEMO) return null;
+		return {
+			email: process.env.DEMO_EMAIL ?? "",
+			password: process.env.DEMO_PASSWORD ?? "",
+		};
+	}),
+	isAdminPresent: publicProcedure.query(async () => {
+		return await isAdminPresent();
+	}),
+	getPostHogConfig: publicProcedure.query(() => {
+		const key = getPostHogKey();
+		return key ? { key, host: POSTHOG_HOST } : null;
 	}),
 	isUserSubscribed: protectedProcedure.query(async ({ ctx }) => {
 		const haveServers = await db.query.server.findMany({
@@ -1012,6 +1218,7 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			if (IS_CLOUD && !input.serverId) {
 				throw new Error("Select a server to enable the GPU Setup");
 			}
@@ -1035,7 +1242,8 @@ export const settingsRouter = createTRPCRouter({
 				serverId: z.string().optional(),
 			}),
 		)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			if (IS_CLOUD && !input.serverId) {
 				return {
 					driverInstalled: false,
@@ -1077,6 +1285,7 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			try {
 				if (IS_CLOUD && !input.serverId) {
 					throw new TRPCError({
@@ -1133,17 +1342,15 @@ export const settingsRouter = createTRPCRouter({
 		}),
 	getTraefikPorts: adminProcedure
 		.input(apiServerSchema)
-		.query(async ({ input }) => {
+		.query(async ({ input, ctx }) => {
+			await assertServerAccess(ctx.session, input?.serverId);
 			const ports = await readPorts("dokploy-traefik", input?.serverId);
 			return ports;
 		}),
 	getTraefikOverview: adminProcedure
 		.input(apiServerSchema)
 		.query(async ({ input, ctx }) => {
-			await assertTraefikAccess(
-				input?.serverId,
-				ctx.session.activeOrganizationId,
-			);
+			await assertServerAccess(ctx.session, input?.serverId);
 			const key = input?.serverId ?? "local";
 			const overview = await getTraefikOverview(input?.serverId);
 			return {
@@ -1156,7 +1363,7 @@ export const settingsRouter = createTRPCRouter({
 		.input(apiServerSchema)
 		.mutation(async ({ input, ctx }) => {
 			const serverId = input?.serverId;
-			await assertTraefikAccess(serverId, ctx.session.activeOrganizationId);
+			await assertServerAccess(ctx.session, serverId);
 
 			const lockKey = serverId ?? "local";
 			if (traefikUpdateLocks.has(lockKey)) {
@@ -1246,10 +1453,10 @@ export const settingsRouter = createTRPCRouter({
 			});
 			return true;
 		}),
-	updateLogCleanup: protectedProcedure
+	updateLogCleanup: adminProcedure
 		.input(
 			z.object({
-				cronExpression: z.string().nullable(),
+				cronExpression: cronExpressionSchema.or(z.literal("")).nullable(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {

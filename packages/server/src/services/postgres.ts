@@ -5,7 +5,10 @@ import {
 	buildAppName,
 	postgres,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
+import { startBackupSchedules } from "@dokploy/server/utils/backups/utils";
+import { getPostgresDataPath } from "@dokploy/server/utils/databases/mount-path";
 import { buildPostgres } from "@dokploy/server/utils/databases/postgres";
 import {
 	pullImage,
@@ -19,16 +22,7 @@ import type { z } from "zod";
 import { validUniqueServerAppName } from "./project";
 
 export function getMountPath(dockerImage: string): string {
-	const versionMatch = dockerImage.match(/postgres:(\d+)/);
-
-	if (versionMatch?.[1]) {
-		const version = Number.parseInt(versionMatch[1], 10);
-		if (version >= 18) {
-			// PostgreSQL 18+ uses /var/lib/postgresql/{version}/docker as the default PGDATA
-			return `/var/lib/postgresql/${version}/docker`;
-		}
-	}
-	return "/var/lib/postgresql/data";
+	return getPostgresDataPath(dockerImage);
 }
 
 export type Postgres = typeof postgres.$inferSelect;
@@ -84,6 +78,7 @@ export const findPostgresById = async (postgresId: string) => {
 						columns: {
 							accessKey: false,
 							secretAccessKey: false,
+							encryptionKey: false,
 						},
 					},
 					deployments: true,
@@ -167,6 +162,11 @@ export const deployPostgres = async (
 		}
 
 		await buildPostgres(postgres);
+		await startBackupSchedules(postgresId, "postgres", onData);
+		for (const line of (await resolveServiceResources(postgres, "postgres"))
+			.adjustments) {
+			onData?.(line);
+		}
 
 		await waitForSwarmServiceConvergence(postgres.appName, postgres.serverId);
 

@@ -9,7 +9,9 @@ import {
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { IS_CLOUD } from "../constants";
+import type { ApiKeyAccess } from "../lib/api-key-access";
 import { auth } from "../lib/auth";
 
 export type User = typeof user.$inferSelect;
@@ -511,6 +513,23 @@ export const updateUser = async (userId: string, userData: Partial<User>) => {
 		if (!emailRegex.test(userData.email)) {
 			throw new Error("Please enter a valid email address");
 		}
+
+		const current = await db.query.user.findFirst({
+			where: eq(user.id, userId),
+			columns: { email: true },
+		});
+		if (current?.email !== userData.email) {
+			const pendingInvitation = await db.query.invitation.findFirst({
+				where: and(
+					eq(sql`lower(${invitation.email})`, userData.email.toLowerCase()),
+					eq(invitation.status, "pending"),
+					gt(invitation.expiresAt, new Date()),
+				),
+			});
+			if (pendingInvitation) {
+				throw new Error("This email address can't be used");
+			}
+		}
 	}
 
 	const userResult = await db
@@ -525,6 +544,25 @@ export const updateUser = async (userId: string, userData: Partial<User>) => {
 	return userResult;
 };
 
+export const CLOUD_API_KEY_RATE_LIMIT = {
+	timeWindow: 60 * 1000,
+	max: 300,
+};
+
+const resolveApiKeyRateLimit = (input: {
+	rateLimitEnabled?: boolean;
+	rateLimitTimeWindow?: number;
+	rateLimitMax?: number;
+}) => {
+	if (!IS_CLOUD) return input;
+
+	return {
+		rateLimitEnabled: true,
+		rateLimitTimeWindow: CLOUD_API_KEY_RATE_LIMIT.timeWindow,
+		rateLimitMax: CLOUD_API_KEY_RATE_LIMIT.max,
+	};
+};
+
 export const createApiKey = async (
 	userId: string,
 	input: {
@@ -534,6 +572,7 @@ export const createApiKey = async (
 		metadata: {
 			organizationId: string;
 		};
+		access?: ApiKeyAccess;
 		rateLimitEnabled?: boolean;
 		rateLimitTimeWindow?: number;
 		rateLimitMax?: number;
@@ -542,14 +581,15 @@ export const createApiKey = async (
 		refillInterval?: number;
 	},
 ) => {
+	const rateLimit = resolveApiKeyRateLimit(input);
 	const result = await auth.createApiKey({
 		body: {
 			name: input.name,
 			expiresIn: input.expiresIn,
 			prefix: input.prefix,
-			rateLimitEnabled: input.rateLimitEnabled,
-			rateLimitTimeWindow: input.rateLimitTimeWindow,
-			rateLimitMax: input.rateLimitMax,
+			rateLimitEnabled: rateLimit.rateLimitEnabled,
+			rateLimitTimeWindow: rateLimit.rateLimitTimeWindow,
+			rateLimitMax: rateLimit.rateLimitMax,
 			remaining: input.remaining,
 			refillAmount: input.refillAmount,
 			refillInterval: input.refillInterval,
@@ -560,7 +600,10 @@ export const createApiKey = async (
 	if (input.metadata) {
 		await db
 			.update(apikey)
-			.set({ metadata: JSON.stringify(input.metadata) })
+			.set({
+				metadata: JSON.stringify(input.metadata),
+				access: input.access,
+			})
 			.where(eq(apikey.id, result.id));
 	}
 

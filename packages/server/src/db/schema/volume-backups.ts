@@ -3,6 +3,7 @@ import { boolean, integer, pgTable, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { cronExpressionSchema } from "../validations/cron";
 import { applications } from "./application";
 import { compose } from "./compose";
 import { deployments } from "./deployment";
@@ -118,9 +119,15 @@ export const volumeBackupsRelations = relations(
 );
 
 export const createVolumeBackupSchema = createInsertSchema(volumeBackups, {
+	cronExpression: cronExpressionSchema,
 	volumeName: z.string().regex(VOLUME_NAME_REGEX, VOLUME_NAME_MESSAGE),
+	serviceName: z
+		.string()
+		.regex(/^[a-zA-Z0-9._-]*$/, "Invalid service name")
+		.nullish(),
 }).omit({
 	volumeBackupId: true,
+	appName: true,
 });
 
 export const updateVolumeBackupSchema = createVolumeBackupSchema.extend({

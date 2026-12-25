@@ -7,7 +7,7 @@ import { addDomainToCompose } from "@dokploy/server/utils/docker/domain";
 import { execAsyncRemote } from "@dokploy/server/utils/process/execAsync";
 import { expect, test, vi } from "vitest";
 import { stringify } from "yaml";
-import composeSpec from "../../../components/shared/compose-spec.json";
+import composeSpec from "../../../src/components/shared/compose-spec.json";
 
 vi.mock("@dokploy/server/utils/process/execAsync", async (importOriginal) => ({
 	...(await importOriginal<

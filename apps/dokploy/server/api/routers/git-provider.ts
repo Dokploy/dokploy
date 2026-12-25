@@ -1,6 +1,8 @@
 import {
+	canViewGitProviderSecrets,
 	findGitProviderById,
 	getAccessibleGitProviderIds,
+	listRepositoriesForExclusion,
 	removeGitProvider,
 	updateGitProvider,
 } from "@dokploy/server";
@@ -12,14 +14,37 @@ import { desc, eq, inArray } from "drizzle-orm";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
 import {
+	apiFindRepositoryExclusions,
 	apiRemoveGitProvider,
 	apiToggleShareGitProvider,
+	apiUpdateRepositoryExclusions,
 	gitProvider,
 } from "@/server/db/schema";
+
+const findProviderForExclusions = async (
+	session: { userId: string; activeOrganizationId: string },
+	gitProviderId: string,
+) => {
+	const provider = await findGitProviderById(gitProviderId);
+	if (!(await canViewGitProviderSecrets(session, provider))) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Only the provider owner or an admin can manage exclusions",
+		});
+	}
+	if (!(await hasValidLicense(session.activeOrganizationId))) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Valid enterprise license required",
+		});
+	}
+	return provider;
+};
 
 export const gitProviderRouter = createTRPCRouter({
 	getAll: protectedProcedure.query(async ({ ctx }) => {
@@ -35,7 +60,9 @@ export const gitProviderRouter = createTRPCRouter({
 				bitbucket: true,
 				github: true,
 				gitea: true,
+				azureDevops: true,
 			},
+			columns: { excludedRepositories: false },
 			orderBy: desc(gitProvider.createdAt),
 			where: inArray(gitProvider.gitProviderId, [...accessibleIds]),
 		});
@@ -81,10 +108,17 @@ export const gitProviderRouter = createTRPCRouter({
 						isConfigured: !!(r.gitea.accessToken && r.gitea.refreshToken),
 					}
 				: null,
+			azureDevops: r.azureDevops
+				? {
+						azureDevopsId: r.azureDevops.azureDevopsId,
+						organizationUrl: r.azureDevops.organizationUrl,
+					}
+				: null,
 		}));
 	}),
 
-	toggleShare: protectedProcedure
+	toggleShare: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiToggleShareGitProvider)
 		.mutation(async ({ input, ctx }) => {
 			const provider = await findGitProviderById(input.gitProviderId);
@@ -111,6 +145,66 @@ export const gitProviderRouter = createTRPCRouter({
 			});
 		}),
 
+	repositoryExclusions: withPermission("gitProviders", "create")
+		.input(apiFindRepositoryExclusions)
+		.query(async ({ input, ctx }) => {
+			const provider = await findProviderForExclusions(
+				ctx.session,
+				input.gitProviderId,
+			);
+			return {
+				excludedRepositories: provider.excludedRepositories,
+				...(await listRepositoriesForExclusion(provider.gitProviderId).then(
+					(repositories) => ({ repositories, listError: null }),
+					// Saved exclusions must stay removable while the provider API is failing.
+					(error: unknown) => ({
+						repositories: [],
+						listError: error instanceof Error ? error.message : String(error),
+					}),
+				)),
+			};
+		}),
+
+	updateRepositoryExclusions: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
+		.input(apiUpdateRepositoryExclusions)
+		.mutation(async ({ input, ctx }) => {
+			const provider = await findProviderForExclusions(
+				ctx.session,
+				input.gitProviderId,
+			);
+			const excludedRepositories = [
+				...new Map(
+					input.excludedRepositories.map((repo) => [repo.id, repo]),
+				).values(),
+			];
+
+			await updateGitProvider(provider.gitProviderId, {
+				excludedRepositories,
+			});
+
+			const before = new Set(
+				provider.excludedRepositories.map((repo) => repo.id),
+			);
+			const after = new Set(excludedRepositories.map((repo) => repo.id));
+			await audit(ctx, {
+				action: "update",
+				resourceType: "gitProvider",
+				resourceId: provider.gitProviderId,
+				resourceName: provider.name,
+				metadata: {
+					excludedRepositoriesAdded: excludedRepositories
+						.filter((repo) => !before.has(repo.id))
+						.map((repo) => repo.name),
+					excludedRepositoriesRemoved: provider.excludedRepositories
+						.filter((repo) => !after.has(repo.id))
+						.map((repo) => repo.name),
+				},
+			});
+
+			return excludedRepositories;
+		}),
+
 	allForPermissions: withPermission("member", "update")
 		.use(async ({ ctx, next }) => {
 			const licensed = await hasValidLicense(ctx.session.activeOrganizationId);
@@ -135,6 +229,7 @@ export const gitProviderRouter = createTRPCRouter({
 		}),
 
 	remove: withPermission("gitProviders", "delete")
+		.use(requireSensitiveVerification)
 		.input(apiRemoveGitProvider)
 		.mutation(async ({ input, ctx }) => {
 			try {

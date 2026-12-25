@@ -5,6 +5,9 @@ import { apiCreateBackup } from "@dokploy/server/db/schema";
 import { keepLatestNBackups } from "@dokploy/server/utils/backups";
 import {
 	getBackupFileName,
+	getBackupFilesInclude,
+	getDatabaseBackupFileName,
+	getMysqlBackupCommand,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import { getRestoreCommand } from "@dokploy/server/utils/restore/utils";
@@ -126,6 +129,93 @@ describe("getBackupFileName", () => {
 		expect(getBackupFileName("dokploy-local", "zip", "webserver-backup")).toBe(
 			"webserver-backup-dokploy-local-2026-08-04T03-27-47-369Z.zip",
 		);
+	});
+
+	test("suffix after the timestamp", () => {
+		expect(getBackupFileName("daily", "sql.gz", undefined, "ab12cd")).toBe(
+			"daily-2026-08-04T03-27-47-369Z-ab12cd.sql.gz",
+		);
+	});
+
+	test("database backups start with the date and end with the backup's short id", () => {
+		const backup = { appName: "backup-sunny-quiet-river-a1b2c3" };
+		expect(
+			getDatabaseBackupFileName({ ...backup, customName: null }, "sql.gz"),
+		).toBe("2026-08-04T03-27-47-369Z-a1b2c3.sql.gz");
+		expect(
+			getDatabaseBackupFileName({ ...backup, customName: "daily" }, "bson.gz"),
+		).toBe("daily-2026-08-04T03-27-47-369Z-a1b2c3.bson.gz");
+	});
+});
+
+describe("getBackupFilesInclude", () => {
+	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
+
+	test("this backup's short id and appName files and its files from before them", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a-aaaaaa",
+				databaseType: "postgres",
+				customName: null,
+			} as never),
+		).toBe(
+			`{backup-a-aaaaaa-*,*-aaaaaa,${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
+		);
+	});
+
+	test("older files carry the custom name", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a-aaaaaa",
+				databaseType: "mongo",
+				customName: "daily",
+			} as never),
+		).toBe(
+			`{backup-a-aaaaaa-*,*-aaaaaa,${date},daily-${date}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`,
+		);
+	});
+
+	test("web-server backups already have a folder of their own", () => {
+		expect(
+			getBackupFilesInclude({
+				appName: "backup-a",
+				databaseType: "web-server",
+			} as never),
+		).toBe("{*.zip,*.zip.bin}");
+	});
+});
+
+describe("getMysqlBackupCommand", () => {
+	test("includes stored routines and events in the dump", () => {
+		const cmd = getMysqlBackupCommand("app_db", "secret");
+		expect(cmd).toContain("--routines");
+		expect(cmd).toContain("--events");
+	});
+
+	test("keeps the existing selected-database scope and flags", () => {
+		const cmd = getMysqlBackupCommand("app_db", "secret");
+		expect(cmd).toContain("mysqldump");
+		expect(cmd).toContain("--single-transaction");
+		expect(cmd).toContain("--no-tablespaces");
+		expect(cmd).toContain("--default-character-set=utf8mb4");
+		// selected single database, not --databases / --all-databases
+		expect(cmd).not.toContain("--databases");
+		expect(cmd).not.toContain("--all-databases");
+		expect(cmd).toContain('"$DB_NAME"');
+		expect(cmd).toContain("| gzip");
+	});
+
+	// A quote in the name breaks --routines/--events, so those names fall back.
+	test.each([
+		["single-quote", "my'db"],
+		["double-quote", 'my"db'],
+	])("omits routines/events for %s names but still dumps", (_label, dbName) => {
+		const cmd = getMysqlBackupCommand(dbName, "secret");
+		expect(cmd).not.toContain("--routines");
+		expect(cmd).not.toContain("--events");
+		expect(cmd).toContain("mysqldump");
+		expect(cmd).toContain('"$DB_NAME"');
+		expect(cmd).toContain("| gzip");
 	});
 });
 

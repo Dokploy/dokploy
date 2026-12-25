@@ -1,10 +1,8 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
-import BuildSuccessEmail from "@dokploy/server/emails/emails/build-success";
 import type { Domain } from "@dokploy/server/services/domain";
-import { render } from "@react-email/components";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, arrayContains, eq, isNull, or } from "drizzle-orm";
 import {
 	escapeHtml,
 	sendCustomNotification,
@@ -27,6 +25,7 @@ interface Props {
 	applicationType: string;
 	buildLink: string;
 	organizationId: string;
+	projectId: string;
 	domains: Domain[];
 	environmentName: string;
 }
@@ -37,6 +36,7 @@ export const sendBuildSuccessNotifications = async ({
 	applicationType,
 	buildLink,
 	organizationId,
+	projectId,
 	domains,
 	environmentName,
 }: Props) => {
@@ -46,6 +46,10 @@ export const sendBuildSuccessNotifications = async ({
 		where: and(
 			eq(notifications.appDeploy, true),
 			eq(notifications.organizationId, organizationId),
+			or(
+				isNull(notifications.projectIds),
+				arrayContains(notifications.projectIds, [projectId]),
+			),
 		),
 		with: {
 			email: true,
@@ -80,6 +84,10 @@ export const sendBuildSuccessNotifications = async ({
 		} = notification;
 		try {
 			if (email || resend) {
+				const { render } = await import("@react-email/components");
+				const { default: BuildSuccessEmail } = await import(
+					"@dokploy/server/emails/emails/build-success"
+				);
 				const template = await render(
 					BuildSuccessEmail({
 						projectName,

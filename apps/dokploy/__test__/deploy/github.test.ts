@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	extractCommitMessage,
 	extractImageName,
+	extractImageNameFromRequest,
 	extractImageTag,
 	extractImageTagFromRequest,
-} from "@/pages/api/deploy/[refreshToken]";
+} from "@/server/routes/deploy/refresh-token";
 
 describe("GitHub Webhook Skip CI", () => {
 	const mockGithubHeaders = {
@@ -114,6 +115,24 @@ describe("GitHub Webhook Skip CI", () => {
 });
 
 describe("GitHub Packages Docker Image Tag Extraction", () => {
+	it.each([
+		["ghcr.io/org/app:12345", "ghcr.io/org/app", "12345"],
+		["registry:5000/org/app:7", "registry:5000/org/app", "7"],
+		["registry:5000/org/app", "registry:5000/org/app", null],
+	] as const)(
+		"parses the configured image and package URL %s",
+		(url, name, tag) => {
+			const headers = { "x-github-event": "registry_package" };
+			const body = {
+				registry_package: { package_version: { package_url: url } },
+			};
+			expect(extractImageName(url)).toBe(name);
+			expect(extractImageTag(url)).toBe(tag ?? "latest");
+			expect(extractImageNameFromRequest(headers, body)).toBe(name);
+			expect(extractImageTagFromRequest(headers, body)).toBe(tag);
+		},
+	);
+
 	it("should extract tag from container_metadata", () => {
 		const headers = { "x-github-event": "registry_package" };
 		const body = {

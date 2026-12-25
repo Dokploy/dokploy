@@ -5,39 +5,31 @@ import type { Application } from "@dokploy/server/services/application";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 
 export const recreateDirectory = async (pathFolder: string): Promise<void> => {
-	try {
-		await removeDirectoryIfExistsContent(pathFolder);
-		await fsPromises.mkdir(pathFolder, { recursive: true });
-	} catch (error) {
-		console.error(`Error recreating directory '${pathFolder}':`, error);
-	}
+	await removeDirectoryIfExistsContent(pathFolder);
+	await fsPromises.mkdir(pathFolder, { recursive: true });
 };
 
 export const recreateDirectoryRemote = async (
 	pathFolder: string,
 	serverId: string | null,
 ): Promise<void> => {
-	try {
-		await execAsyncRemote(
-			serverId,
-			`rm -rf ${pathFolder}; mkdir -p ${pathFolder}`,
-		);
-	} catch (error) {
-		console.error(`Error recreating directory '${pathFolder}':`, error);
-	}
+	await execAsyncRemote(
+		serverId,
+		`rm -rf ${pathFolder} && mkdir -p ${pathFolder}`,
+	);
 };
 
 export const removeDirectoryIfExistsContent = async (
 	path: string,
 ): Promise<void> => {
 	if (fs.existsSync(path) && fs.readdirSync(path).length !== 0) {
-		await execAsync(`rm -rf ${path}`);
+		await fsPromises.rm(path, { recursive: true, force: true });
 	}
 };
 
 export const removeFileOrDirectory = async (path: string) => {
 	try {
-		await execAsync(`rm -rf ${path}`);
+		await fsPromises.rm(path, { recursive: true, force: true });
 	} catch (error) {
 		console.error(`Error removing ${path}: ${error}`);
 		throw error;
@@ -82,25 +74,6 @@ export const removeComposeDirectory = async (
 	}
 };
 
-export const removeMonitoringDirectory = async (
-	appName: string,
-	serverId?: string | null,
-) => {
-	const { MONITORING_PATH } = paths(!!serverId);
-	const directoryPath = path.join(MONITORING_PATH, appName);
-	const command = `rm -rf ${directoryPath}`;
-	try {
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
-	} catch (error) {
-		console.error(`Error removing ${directoryPath}: ${error}`);
-		throw error;
-	}
-};
-
 export const getBuildAppDirectory = (application: Application) => {
 	const serverId = application.buildServerId || application.serverId;
 	const { APPLICATIONS_PATH } = paths(!!serverId);
@@ -116,6 +89,8 @@ export const getBuildAppDirectory = (application: Application) => {
 		buildPath = application?.bitbucketBuildPath || "";
 	} else if (sourceType === "gitea") {
 		buildPath = application?.giteaBuildPath || "";
+	} else if (sourceType === "azure-devops") {
+		buildPath = application?.azureDevopsBuildPath || "";
 	} else if (sourceType === "drop") {
 		buildPath = application?.dropBuildPath || "";
 	} else if (sourceType === "git") {

@@ -2,10 +2,12 @@ import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
 	createBitbucket,
+	filterExcludedRepositories,
 	findBitbucketById,
 	getAccessibleGitProviderIds,
 	getBitbucketBranches,
 	getBitbucketRepositories,
+	omitRepositoryExclusions,
 	testBitbucketConnection,
 	updateBitbucket,
 } from "@dokploy/server";
@@ -14,6 +16,7 @@ import { TRPCError } from "@trpc/server";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -27,6 +30,7 @@ import {
 
 export const bitbucketRouter = createTRPCRouter({
 	create: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiCreateBitbucket)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -62,6 +66,7 @@ export const bitbucketRouter = createTRPCRouter({
 			) {
 				return {
 					...bitbucket,
+					gitProvider: omitRepositoryExclusions(bitbucket.gitProvider),
 					appPassword: null,
 					apiToken: null,
 				};
@@ -74,7 +79,7 @@ export const bitbucketRouter = createTRPCRouter({
 
 		let result = await db.query.bitbucket.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 			columns: {
 				bitbucketId: true,
@@ -96,7 +101,11 @@ export const bitbucketRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const bitbucket = await findBitbucketById(input.bitbucketId);
 			await assertGitProviderAccess(ctx.session, bitbucket.gitProvider);
-			return await getBitbucketRepositories(input.bitbucketId);
+			return await filterExcludedRepositories(
+				bitbucket.gitProvider,
+				await getBitbucketRepositories(input.bitbucketId),
+				(repo) => repo.uuid,
+			);
 		}),
 	getBitbucketBranches: protectedProcedure
 		.input(apiFindBitbucketBranches)
@@ -124,8 +133,11 @@ export const bitbucketRouter = createTRPCRouter({
 			}
 		}),
 	update: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiUpdateBitbucket)
 		.mutation(async ({ input, ctx }) => {
+			const existing = await findBitbucketById(input.bitbucketId);
+			await assertGitProviderAccess(ctx.session, existing.gitProvider);
 			const result = await updateBitbucket(input.bitbucketId, {
 				...input,
 				organizationId: ctx.session.activeOrganizationId,

@@ -1,4 +1,5 @@
 import {
+	assertHostScheduleAccess,
 	execAsync,
 	execAsyncRemote,
 	findAllDeploymentsByApplicationId,
@@ -7,21 +8,19 @@ import {
 	findAllDeploymentsCentralized,
 	findBackupById,
 	findDeploymentById,
+	findDeploymentOwnerById,
 	findPreviewDeploymentById,
 	findScheduleById,
 	findVolumeBackupById,
 	getAccessibleServerIds,
 	getScheduleServerId,
+	getScheduleServiceId,
 	IS_CLOUD,
 	removeDeployment,
 	resolveServicePath,
 	updateDeploymentStatus,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
-import {
-	getDatabaseScheduleId,
-	isDatabaseScheduleType,
-} from "@dokploy/server/db/schema/schedule";
 import {
 	checkPermission,
 	checkServicePermissionAndAccess,
@@ -32,7 +31,7 @@ import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
-import { checkDatabaseScheduleAccess } from "@/server/api/utils/database-schedule-access";
+import { assertDeploymentAccess } from "@/server/api/utils/deployment-access";
 import {
 	apiFindAllByApplication,
 	apiFindAllByCompose,
@@ -44,21 +43,6 @@ import {
 import { myQueue } from "@/server/queues/queueSetup";
 import { fetchDeployApiJobs, type QueueJobRow } from "@/server/utils/deploy";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
-
-const checkDatabaseDeploymentAccess = async (
-	ctx: Parameters<typeof checkDatabaseScheduleAccess>[0],
-	schedule: NonNullable<
-		Awaited<ReturnType<typeof findDeploymentById>>["schedule"]
-	>,
-	action: "read" | "cancel",
-) => {
-	const databaseId = getDatabaseScheduleId(schedule);
-	if (isDatabaseScheduleType(schedule.scheduleType) && databaseId) {
-		await checkDatabaseScheduleAccess(ctx, schedule.scheduleType, databaseId, {
-			deployment: [action],
-		});
-	}
-};
 
 export const deploymentRouter = createTRPCRouter({
 	all: protectedProcedure
@@ -139,7 +123,11 @@ export const deploymentRouter = createTRPCRouter({
 			rows = jobRows;
 		}
 
-		return Promise.all(
+		const accessedServices =
+			ctx.user.role !== "owner" && ctx.user.role !== "admin"
+				? (await findMemberByUserId(ctx.user.id, orgId)).accessedServices
+				: null;
+		const jobs = await Promise.all(
 			rows.map(async (row) => ({
 				...row,
 				servicePath: await resolveServicePath(
@@ -148,6 +136,15 @@ export const deploymentRouter = createTRPCRouter({
 				),
 			})),
 		);
+		return jobs.filter((job) => {
+			const serviceId = String(
+				job.data?.applicationId ?? job.data?.composeId ?? "",
+			);
+			return (
+				job.servicePath.href &&
+				(accessedServices === null || accessedServices.includes(serviceId))
+			);
+		});
 	}),
 
 	allByType: protectedProcedure
@@ -155,16 +152,12 @@ export const deploymentRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			if (input.type === "schedule") {
 				const schedule = await findScheduleById(input.id);
-				const databaseId = getDatabaseScheduleId(schedule);
-				if (isDatabaseScheduleType(schedule.scheduleType) && databaseId) {
-					await checkDatabaseScheduleAccess(
-						ctx,
-						schedule.scheduleType,
-						databaseId,
-						{ deployment: ["read"] },
-					);
-				}
-				const serviceId = schedule.applicationId || schedule.composeId;
+				await assertHostScheduleAccess(
+					ctx,
+					schedule.scheduleType,
+					schedule.serverId,
+				);
+				const serviceId = getScheduleServiceId(schedule);
 				if (serviceId) {
 					await checkServicePermissionAndAccess(ctx, serviceId, {
 						deployment: ["read"],
@@ -227,7 +220,7 @@ export const deploymentRouter = createTRPCRouter({
 				where: eq(deployments[`${input.type}Id`], input.id),
 				orderBy: desc(deployments.createdAt),
 				with: {
-					rollback: true,
+					rollback: { columns: { fullContext: false } },
 				},
 			});
 			return deploymentsList;
@@ -239,26 +232,14 @@ export const deploymentRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"cancel",
+			);
 			const deployment = await findDeploymentById(input.deploymentId);
-			if (deployment.schedule) {
-				await checkDatabaseDeploymentAccess(ctx, deployment.schedule, "cancel");
-			}
-			const serviceId = deployment.applicationId || deployment.composeId;
-			if (serviceId) {
-				await checkServicePermissionAndAccess(ctx, serviceId, {
-					deployment: ["cancel"],
-				});
-			} else if (deployment.schedule?.serverId) {
-				const targetServer = await findServerById(deployment.schedule.serverId);
-				if (targetServer.organizationId !== ctx.session.activeOrganizationId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You don't have access to this deployment.",
-					});
-				}
-			}
 
-			if (!deployment.pid) {
+			if (!deployment.pid || deployment.status !== "running") {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "Deployment is not running",
@@ -287,24 +268,12 @@ export const deploymentRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"cancel",
+			);
 			const deployment = await findDeploymentById(input.deploymentId);
-			if (deployment.schedule) {
-				await checkDatabaseDeploymentAccess(ctx, deployment.schedule, "cancel");
-			}
-			const serviceId = deployment.applicationId || deployment.composeId;
-			if (serviceId) {
-				await checkServicePermissionAndAccess(ctx, serviceId, {
-					deployment: ["cancel"],
-				});
-			} else if (deployment.schedule?.serverId) {
-				const targetServer = await findServerById(deployment.schedule.serverId);
-				if (targetServer.organizationId !== ctx.session.activeOrganizationId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You don't have access to this deployment.",
-					});
-				}
-			}
 			const result = await removeDeployment(input.deploymentId);
 			await audit(ctx, {
 				action: "delete",
@@ -322,45 +291,24 @@ export const deploymentRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
+			await assertDeploymentAccess(
+				ctx,
+				await findDeploymentOwnerById(input.deploymentId),
+				"read",
+			);
 			const deployment = await findDeploymentById(input.deploymentId);
-			if (deployment.schedule) {
-				await checkDatabaseDeploymentAccess(ctx, deployment.schedule, "read");
-			}
-			const serviceId = deployment.applicationId || deployment.composeId;
-			if (serviceId) {
-				await checkServicePermissionAndAccess(ctx, serviceId, {
-					deployment: ["read"],
-				});
-			} else if (deployment.schedule?.serverId) {
-				const targetServer = await findServerById(deployment.schedule.serverId);
-				if (targetServer.organizationId !== ctx.session.activeOrganizationId) {
-					throw new TRPCError({
-						code: "UNAUTHORIZED",
-						message: "You don't have access to this deployment.",
-					});
-				}
-			}
 
 			if (!deployment.logPath) {
 				return "";
 			}
 
 			const command = `tail -n ${input.tail} "${deployment.logPath}" 2>/dev/null || echo ""`;
-			// Database schedules own a database service, not a serverId on the
-			// schedule or deployment record. Resolve its server for remote logs.
-			const databaseScheduleServerId =
-				deployment.schedule &&
-				isDatabaseScheduleType(deployment.schedule.scheduleType)
-					? getScheduleServerId(
-							await findScheduleById(deployment.schedule.scheduleId),
-						)
-					: null;
 			const serverId =
 				deployment.serverId ||
-				deployment.schedule?.serverId ||
 				deployment.application?.serverId ||
 				deployment.compose?.serverId ||
-				databaseScheduleServerId;
+				(deployment.scheduleId &&
+					getScheduleServerId(await findScheduleById(deployment.scheduleId)));
 			if (serverId) {
 				const { stdout } = await execAsyncRemote(serverId, command);
 				return stdout;

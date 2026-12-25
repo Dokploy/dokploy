@@ -1,0 +1,290 @@
+import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Pencil, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { BillingLink } from "~/components/shared/alert-block";
+import { Button } from "~/components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "~/components/ui/dialog";
+import {
+	Form,
+	FormControl,
+	FormField,
+	FormItem,
+	FormLabel,
+	FormMessage,
+} from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "~/components/ui/select";
+import { api } from "~/utils/api";
+
+const AddPortSchema = z.object({
+	publishedPort: z.number().int().min(1).max(65535),
+	publishMode: z.enum(["ingress", "host"]),
+	targetPort: z.number().int().min(1).max(65535),
+	protocol: z.enum(["tcp", "udp"]),
+});
+
+type AddPort = z.infer<typeof AddPortSchema>;
+
+interface Props {
+	applicationId: string;
+	portId?: string;
+	children?: React.ReactNode;
+}
+
+export const HandlePorts = ({
+	applicationId,
+	portId,
+	children = "Add",
+}: Props) => {
+	const [isOpen, setIsOpen] = useState(false);
+	const utils = api.useUtils();
+
+	const { data } = api.port.one.useQuery(
+		{
+			portId: portId ?? "",
+		},
+		{
+			enabled: !!portId,
+		},
+	);
+	const { mutateAsync, isPending, error, isError } = portId
+		? api.port.update.useMutation()
+		: api.port.create.useMutation();
+
+	const form = useForm<AddPort>({
+		defaultValues: {
+			publishedPort: 0,
+			targetPort: 0,
+		},
+		resolver: zodResolver(AddPortSchema),
+	});
+
+	const publishMode = useWatch({
+		control: form.control,
+		name: "publishMode",
+	});
+
+	useEffect(() => {
+		form.reset({
+			publishedPort: data?.publishedPort ?? 0,
+			publishMode: data?.publishMode ?? "ingress",
+			targetPort: data?.targetPort ?? 0,
+			protocol: data?.protocol ?? "tcp",
+		});
+	}, [form, form.reset, form.formState.isSubmitSuccessful, data]);
+
+	const onSubmit = async (data: AddPort) => {
+		await mutateAsync({
+			applicationId,
+			...data,
+			portId: portId || "",
+		})
+			.then(async () => {
+				toast.success(portId ? "Port Updated" : "Port Created");
+				await utils.application.one.invalidate({
+					applicationId,
+				});
+				setIsOpen(false);
+			})
+			.catch(() => {
+				toast.error(
+					portId ? "Error updating the port" : "Error creating the port",
+				);
+			});
+	};
+
+	return (
+		<Dialog open={isOpen} onOpenChange={setIsOpen}>
+			<DialogTrigger asChild>
+				{portId ? (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
+					>
+						<Pencil className="size-3.5" />
+					</Button>
+				) : (
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						{children}
+					</Button>
+				)}
+			</DialogTrigger>
+			<DialogContent className="sm:max-w-lg">
+				<DialogHeader>
+					<DialogTitle>{portId ? "Edit port" : "Add port"}</DialogTitle>
+				</DialogHeader>
+
+				<Form {...form}>
+					<form
+						id="hook-form-add-port"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid w-full gap-4"
+					>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="publishedPort"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Published port</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="8080"
+												{...field}
+												value={field.value ? field.value.toString() : ""}
+												onChange={(e) => {
+													const value = e.target.value;
+													if (value === "") {
+														field.onChange(0);
+													} else {
+														const number = Number.parseInt(value, 10);
+														if (!Number.isNaN(number)) {
+															field.onChange(number);
+														}
+													}
+												}}
+											/>
+										</FormControl>
+
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="targetPort"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Target port</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="80"
+												{...field}
+												value={field.value ? field.value.toString() : ""}
+												onChange={(e) => {
+													const value = e.target.value;
+													if (value === "") {
+														field.onChange(0);
+													} else {
+														const number = Number.parseInt(value, 10);
+														if (!Number.isNaN(number)) {
+															field.onChange(number);
+														}
+													}
+												}}
+											/>
+										</FormControl>
+
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="publishMode"
+								render={({ field }) => {
+									return (
+										<FormItem>
+											<FormLabel>Mode</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+											>
+												<FormControl>
+													<SelectTrigger>
+														<SelectValue placeholder="Select a mode" />
+													</SelectTrigger>
+												</FormControl>
+												<SelectContent>
+													<SelectItem value={"ingress"}>Ingress</SelectItem>
+													<SelectItem value={"host"}>Host</SelectItem>
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									);
+								}}
+							/>
+							<FormField
+								control={form.control}
+								name="protocol"
+								render={({ field }) => {
+									return (
+										<FormItem>
+											<FormLabel>Protocol</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+											>
+												<FormControl>
+													<SelectTrigger>
+														<SelectValue placeholder="Select a protocol" />
+													</SelectTrigger>
+												</FormControl>
+												<SelectContent>
+													<SelectItem value={"tcp"}>TCP</SelectItem>
+													<SelectItem value={"udp"}>UDP</SelectItem>
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									);
+								}}
+							/>
+						</div>
+					</form>
+
+					{publishMode === "host" && (
+						<p className="text-xs text-yellow-600 dark:text-yellow-500">
+							Host mode may keep old containers running after a deploy. Prefer
+							Ingress unless you need it.
+						</p>
+					)}
+					{isError && (
+						<p className="app-error">
+							{error?.message}
+							<BillingLink message={error?.message} />
+						</p>
+					)}
+
+					<DialogFooter>
+						<Button
+							variant="secondary"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
+						<Button
+							isLoading={isPending}
+							form="hook-form-add-port"
+							type="submit"
+						>
+							{!portId && <Plus />}
+							{portId ? "Save" : "Add port"}
+						</Button>
+					</DialogFooter>
+				</Form>
+			</DialogContent>
+		</Dialog>
+	);
+};

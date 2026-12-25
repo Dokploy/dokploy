@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { findServerById } from "@dokploy/server/services/server";
-import { Client } from "ssh2";
+import type { ClientChannel } from "ssh2";
+import { openSshChannel } from "./sshPool";
 
 export interface ProcessStream {
 	stdin: NodeJS.WritableStream;
@@ -32,51 +33,20 @@ export const openProcessStream = async (
 	const server = await findServerById(serverId);
 	if (!server.sshKeyId) throw new Error("No SSH key available for this server");
 
-	return new Promise((resolve, reject) => {
-		const conn = new Client();
-		conn
-			.once("ready", () => {
-				conn.exec(command, (err, stream) => {
-					if (err) {
-						conn.end();
-						reject(err);
-						return;
-					}
-					let exitCode = 1;
-					stream.once("exit", (code: number | null) => {
-						exitCode = code ?? 1;
-					});
-					const exit = new Promise<number>((resolveExit) => {
-						stream.once("close", () => {
-							conn.end();
-							resolveExit(exitCode);
-						});
-					});
-					resolve({
-						stdin: stream,
-						stdout: stream,
-						stderr: stream.stderr,
-						exit,
-						close: () => {
-							stream.close();
-							conn.end();
-						},
-					});
-				});
-			})
-			.once("error", (err) => {
-				conn.end();
-				reject(err);
-			})
-			.connect({
-				host: server.ipAddress,
-				port: server.port,
-				username: server.username,
-				privateKey: server.sshKey?.privateKey,
-				readyTimeout: 30_000,
-				keepaliveInterval: 15_000,
-			});
+	const { channel } = await openSshChannel<ClientChannel>(
+		server,
+		(client, done) => client.exec(command, done),
+	);
+	const exit = new Promise<number>((resolve) => {
+		channel.once("close", (code?: number | null) => resolve(code ?? 1));
 	});
+	return {
+		stdin: channel,
+		stdout: channel,
+		stderr: channel.stderr,
+		exit,
+		close: () => channel.close(),
+	};
 };
 
 const collectOutput = (stream: NodeJS.ReadableStream) => {
@@ -107,37 +77,22 @@ export const pipeBetweenServers = async ({
 		onProgress?.(bytes);
 	});
 	from.stdout.on("error", () => {});
+	from.stdout.pipe(to.stdin);
 
-	let sourceStopped = false;
-	const stopSource = () => {
-		if (sourceStopped) return;
-		sourceStopped = true;
-		from.stdout.unpipe(to.stdin);
-		from.stdout.resume();
-		from.close();
-	};
+	const targetExit = to.exit.then((code) => {
+		if (code !== 0) from.close();
+		return code;
+	});
 
-	if (to.stdin.writable) {
-		from.stdout.pipe(to.stdin);
-	} else {
-		stopSource();
-	}
-
-	const targetExit = to.exit
-		.then((code) => {
-			if (code !== 0) {
-				throw new Error(`target exited with code ${code}: ${targetError()}`);
-			}
-			return code;
-		})
-		.catch((error) => {
-			stopSource();
-			throw error;
-		});
-
-	const [sourceCode] = await Promise.all([from.exit, targetExit]);
-	if (sourceCode !== 0) {
-		throw new Error(`source exited with code ${sourceCode}: ${sourceError()}`);
+	const [sourceCode, targetCode] = await Promise.all([from.exit, targetExit]);
+	const failures = [
+		sourceCode !== 0 &&
+			`source exited with code ${sourceCode}: ${sourceError()}`,
+		targetCode !== 0 &&
+			`target exited with code ${targetCode}: ${targetError()}`,
+	].filter(Boolean);
+	if (failures.length > 0) {
+		throw new Error(failures.join("\n"));
 	}
 	return bytes;
 };

@@ -13,7 +13,6 @@ import { z } from "zod";
 import { backups } from "./backups";
 import { environments } from "./environment";
 import { mounts } from "./mount";
-import { schedules } from "./schedule";
 import { server } from "./server";
 import {
 	applicationStatus,
@@ -23,6 +22,8 @@ import {
 	HealthCheckSwarmSchema,
 	type LabelsSwarm,
 	LabelsSwarmSchema,
+	type LogDriverSwarm,
+	LogDriverSwarmSchema,
 	type NetworkSwarm,
 	NetworkSwarmSchema,
 	type PlacementSwarm,
@@ -67,6 +68,9 @@ export const libsql = pgTable("libsql", {
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	//
 	externalPort: integer("externalPort"),
@@ -85,6 +89,7 @@ export const libsql = pgTable("libsql", {
 	networkSwarm: json("networkSwarm").$type<NetworkSwarm[]>(),
 	stopGracePeriodSwarm: bigint("stopGracePeriodSwarm", { mode: "number" }),
 	endpointSpecSwarm: json("endpointSpecSwarm").$type<EndpointSpecSwarm>(),
+	logDriverSwarm: json("logDriverSwarm").$type<LogDriverSwarm>(),
 	replicas: integer("replicas").default(1).notNull(),
 	networkIds: text("networkIds").array().default([]),
 	detachDokployNetwork: boolean("detachDokployNetwork")
@@ -97,13 +102,13 @@ export const libsql = pgTable("libsql", {
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
+	assignedTo: text("assignedTo"),
 	serverId: text("serverId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
 });
 
 export const libsqlRelations = relations(libsql, ({ one, many }) => ({
-	schedules: many(schedules),
 	environment: one(environments, {
 		fields: [libsql.environmentId],
 		references: [environments.environmentId],
@@ -154,6 +159,7 @@ const createSchema = createInsertSchema(libsql, {
 	networkSwarm: NetworkSwarmSchema.nullable(),
 	stopGracePeriodSwarm: z.number().nullable(),
 	endpointSpecSwarm: EndpointSpecSwarmSchema.nullable(),
+	logDriverSwarm: LogDriverSwarmSchema.nullable(),
 	networkIds: z.array(z.string()).optional(),
 	detachDokployNetwork: z.boolean().optional(),
 });
@@ -173,6 +179,7 @@ export const apiCreateLibsql = createSchema
 		serverId: true,
 	})
 	.required()
+	.partial({ description: true })
 	.superRefine((data, ctx) => {
 		if (data.sqldNode === "replica" && !data.sqldPrimaryUrl) {
 			ctx.addIssue({
@@ -250,7 +257,12 @@ export const apiUpdateLibsql = createSchema
 	.extend({
 		libsqlId: z.string().min(1),
 	})
-	.omit({ serverId: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+	});
 
 export const apiRebuildLibsql = createSchema
 	.pick({

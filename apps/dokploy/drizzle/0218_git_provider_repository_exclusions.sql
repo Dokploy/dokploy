@@ -1,0 +1,1 @@
+ALTER TABLE "git_provider" ADD COLUMN "excludedRepositories" jsonb DEFAULT '[]'::jsonb NOT NULL;

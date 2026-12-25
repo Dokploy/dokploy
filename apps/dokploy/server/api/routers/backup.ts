@@ -1,4 +1,5 @@
 import {
+	assertServerAccess,
 	createBackup,
 	findBackupById,
 	findBackupsByDbId,
@@ -38,7 +39,9 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
+	getBackupShortId,
 	getS3Credentials,
+	getS3CredentialsOptions,
 	normalizeS3Path,
 } from "@dokploy/server/utils/backups/utils";
 import {
@@ -60,6 +63,7 @@ import { z } from "zod";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -72,6 +76,28 @@ import {
 	apiUpdateBackup,
 } from "@/server/db/schema";
 import { removeJob, schedule, updateJob } from "@/server/utils/backup";
+
+const assertWebServerBackupAccess = async (
+	ctx: { user: { role: string }; session: { activeOrganizationId: string } },
+	destinationId: string,
+) => {
+	if (IS_CLOUD) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "Web-server backups are not available in the cloud version",
+		});
+	}
+	if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "Only owners and admins can manage web-server backups",
+		});
+	}
+	await findDestinationByIdForOrganization(
+		destinationId,
+		ctx.session.activeOrganizationId,
+	);
+};
 
 export const backupRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -93,6 +119,8 @@ export const backupRouter = createTRPCRouter({
 						input.destinationId,
 						ctx.session.activeOrganizationId,
 					);
+				} else {
+					await assertWebServerBackupAccess(ctx, input.destinationId);
 				}
 
 				if (IS_CLOUD) {
@@ -156,6 +184,7 @@ export const backupRouter = createTRPCRouter({
 					resourceType: "backup",
 					resourceId: backup.backupId,
 				});
+				return newBackup;
 			} catch (error) {
 				console.error(error);
 				throw new TRPCError({
@@ -184,6 +213,8 @@ export const backupRouter = createTRPCRouter({
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					backup: ["read"],
 				});
+			} else {
+				await assertWebServerBackupAccess(ctx, backup.destinationId);
 			}
 
 			return backup;
@@ -208,6 +239,9 @@ export const backupRouter = createTRPCRouter({
 						input.destinationId,
 						ctx.session.activeOrganizationId,
 					);
+				} else {
+					await assertWebServerBackupAccess(ctx, existing.destinationId);
+					await assertWebServerBackupAccess(ctx, input.destinationId);
 				}
 
 				await updateBackupById(input.backupId, input);
@@ -250,6 +284,7 @@ export const backupRouter = createTRPCRouter({
 			}
 		}),
 	remove: protectedProcedure
+		.use(requireSensitiveVerification)
 		.input(apiRemoveBackup)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -265,6 +300,8 @@ export const backupRouter = createTRPCRouter({
 					await checkServicePermissionAndAccess(ctx, serviceId, {
 						backup: ["delete"],
 					});
+				} else {
+					await assertWebServerBackupAccess(ctx, backup.destinationId);
 				}
 
 				const value = await removeBackupById(input.backupId);
@@ -462,6 +499,7 @@ export const backupRouter = createTRPCRouter({
 		.input(apiFindOneBackup)
 		.mutation(async ({ input, ctx }) => {
 			const backup = await findBackupById(input.backupId);
+			await assertWebServerBackupAccess(ctx, backup.destinationId);
 			await runWebServerBackup(backup);
 			await keepLatestNBackups(backup);
 			await audit(ctx, {
@@ -488,18 +526,11 @@ export const backupRouter = createTRPCRouter({
 						message: "You don't have access to this destination.",
 					});
 				}
-				if (input.serverId) {
-					const targetServer = await findServerById(input.serverId);
-					if (
-						targetServer.organizationId !== ctx.session.activeOrganizationId
-					) {
-						throw new TRPCError({
-							code: "UNAUTHORIZED",
-							message: "You don't have access to this server.",
-						});
-					}
-				}
-				const rcloneFlags = getS3Credentials(destination);
+				await assertServerAccess(ctx.session, input.serverId);
+				const rcloneFlags = getS3Credentials(
+					destination,
+					await getS3CredentialsOptions(input.serverId),
+				);
 				const bucketPath = `:s3:${destination.bucket}`;
 
 				const lastSlashIndex = input.search.lastIndexOf("/");
@@ -587,6 +618,7 @@ export const backupRouter = createTRPCRouter({
 		}),
 
 	restoreBackupWithLogs: protectedProcedure
+		.use(requireSensitiveVerification)
 		.meta({
 			openapi: {
 				enabled: false,
@@ -597,42 +629,98 @@ export const backupRouter = createTRPCRouter({
 		})
 		.input(apiRestoreBackup)
 		.subscription(async function* ({ input, ctx, signal }) {
-			if (input.databaseId) {
+			if (input.databaseType === "web-server") {
+				if (ctx.user.role !== "owner" && ctx.user.role !== "admin") {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "Only owners and admins can restore a web-server backup",
+					});
+				}
+			} else {
+				if (!input.databaseId) {
+					throw new TRPCError({
+						code: "BAD_REQUEST",
+						message: "A target service is required",
+					});
+				}
 				await checkServicePermissionAndAccess(ctx, input.databaseId, {
 					backup: ["restore"],
 				});
 			}
-			const destination = input.databaseId
-				? await findDestinationByIdForOrganization(
-						input.destinationId,
-						ctx.session.activeOrganizationId,
-					)
-				: await findDestinationById(input.destinationId);
+			const destination = await findDestinationByIdForOrganization(
+				input.destinationId,
+				ctx.session.activeOrganizationId,
+			);
 			const queue: string[] = [];
 			let done = false;
 			const onLog = (log: string) => queue.push(log);
+			const assertBackupFileInService = (
+				backups: { appName: string }[],
+				...folders: string[]
+			) => {
+				const name = input.backupFile.split("/").at(-1) ?? "";
+				const parentFolder = input.backupFile.split("/").at(-2) ?? "";
+				const shortId = /Z-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
+					name,
+				)?.[1];
+				if (
+					input.backupFile.split("/").includes("..") ||
+					!(
+						backups.some(
+							(b) =>
+								name.startsWith(`${b.appName}-`) ||
+								(shortId === getBackupShortId(b.appName) &&
+									(folders.includes(parentFolder) ||
+										(input.backupType === "compose" &&
+											parentFolder.startsWith(`${folders[0]}_`)))),
+						) ||
+						folders.some(
+							(folder) =>
+								input.backupFile.startsWith(`${folder}/`) &&
+								(input.backupFile === `${folder}/${name}` ||
+									(!name.startsWith("backup-") && !shortId)),
+						)
+					)
+				) {
+					throw new TRPCError({
+						code: "UNAUTHORIZED",
+						message: "Backup file does not belong to this service",
+					});
+				}
+			};
 			const runRestore = async () => {
 				if (input.backupType === "database") {
 					if (input.databaseType === "postgres") {
 						const postgres = await findPostgresById(input.databaseId);
+						assertBackupFileInService(postgres.backups, postgres.appName);
 						await restorePostgresBackup(postgres, destination, input, onLog);
 					} else if (input.databaseType === "mysql") {
 						const mysql = await findMySqlById(input.databaseId);
+						assertBackupFileInService(mysql.backups, mysql.appName);
 						await restoreMySqlBackup(mysql, destination, input, onLog);
 					} else if (input.databaseType === "mariadb") {
 						const mariadb = await findMariadbById(input.databaseId);
+						assertBackupFileInService(mariadb.backups, mariadb.appName);
 						await restoreMariadbBackup(mariadb, destination, input, onLog);
 					} else if (input.databaseType === "mongo") {
 						const mongo = await findMongoById(input.databaseId);
+						assertBackupFileInService(mongo.backups, mongo.appName);
 						await restoreMongoBackup(mongo, destination, input, onLog);
 					} else if (input.databaseType === "libsql") {
 						const libsql = await findLibsqlById(input.databaseId);
+						assertBackupFileInService(libsql.backups, libsql.appName);
 						await restoreLibsqlBackup(libsql, destination, input, onLog);
 					} else if (input.databaseType === "web-server") {
 						await restoreWebServerBackup(destination, input.backupFile, onLog);
 					}
 				} else if (input.backupType === "compose") {
 					const compose = await findComposeById(input.databaseId);
+					const serviceName = input.metadata?.serviceName;
+					assertBackupFileInService(
+						compose.backups,
+						compose.appName,
+						...(serviceName ? [`${compose.appName}_${serviceName}`] : []),
+					);
 					await restoreComposeBackup(compose, destination, input, onLog);
 				}
 			};

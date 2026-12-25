@@ -193,12 +193,12 @@ export const initializeJobs = async () => {
 				},
 			},
 			server: true,
-			postgres: { with: { server: true } },
-			mysql: { with: { server: true } },
-			mariadb: { with: { server: true } },
-			mongo: { with: { server: true } },
-			redis: { with: { server: true } },
-			libsql: { with: { server: true } },
+			postgres: { columns: {}, with: { server: true } },
+			mysql: { columns: {}, with: { server: true } },
+			mariadb: { columns: {}, with: { server: true } },
+			mongo: { columns: {}, with: { server: true } },
+			redis: { columns: {}, with: { server: true } },
+			libsql: { columns: {}, with: { server: true } },
 		},
 	});
 
@@ -213,25 +213,14 @@ export const initializeJobs = async () => {
 			if (schedule.compose) {
 				return schedule.compose.server?.serverStatus === "active";
 			}
-			if (schedule.postgres) {
-				return schedule.postgres.server?.serverStatus === "active";
-			}
-			if (schedule.mysql) {
-				return schedule.mysql.server?.serverStatus === "active";
-			}
-			if (schedule.mariadb) {
-				return schedule.mariadb.server?.serverStatus === "active";
-			}
-			if (schedule.mongo) {
-				return schedule.mongo.server?.serverStatus === "active";
-			}
-			if (schedule.redis) {
-				return schedule.redis.server?.serverStatus === "active";
-			}
-			if (schedule.libsql) {
-				return schedule.libsql.server?.serverStatus === "active";
-			}
-			return false;
+			const database =
+				schedule.postgres ||
+				schedule.mysql ||
+				schedule.mariadb ||
+				schedule.mongo ||
+				schedule.redis ||
+				schedule.libsql;
+			return database?.server?.serverStatus === "active";
 		},
 	);
 
@@ -279,7 +268,6 @@ export const initializeJobs = async () => {
 			if (volumeBackup.compose) {
 				return volumeBackup.compose.server?.serverStatus === "active";
 			}
-			return false;
 		},
 	);
 

@@ -22,7 +22,14 @@ import { mysql } from "./mysql";
 import { network } from "./network";
 import { postgres } from "./postgres";
 import { redis } from "./redis";
+import { resourceLimitProfile } from "./resource-limit-profile";
+import { sandboxes } from "./sandbox";
 import { schedules } from "./schedule";
+import {
+	type AgentConfig,
+	agentConfigSchema,
+	defaultAgentConfig,
+} from "./shared";
 import { sshKeys } from "./ssh-key";
 import { generateAppName } from "./utils";
 export const serverStatus = pgEnum("serverStatus", ["active", "inactive"]);
@@ -34,7 +41,6 @@ export const server = pgTable("server", {
 		.primaryKey()
 		.$defaultFn(() => nanoid()),
 	name: text("name").notNull(),
-	description: text("description"),
 	ipAddress: text("ipAddress").notNull(),
 	port: integer("port").notNull(),
 	username: text("username").notNull().default("root"),
@@ -57,52 +63,14 @@ export const server = pgTable("server", {
 	sshKeyId: text("sshKeyId").references(() => sshKeys.sshKeyId, {
 		onDelete: "set null",
 	}),
-	metricsConfig: jsonb("metricsConfig")
-		.$type<{
-			server: {
-				type: "Dokploy" | "Remote";
-				refreshRate: number;
-				port: number;
-				token: string;
-				urlCallback: string;
-				retentionDays: number;
-				cronJob: string;
-				thresholds: {
-					cpu: number;
-					memory: number;
-				};
-			};
-			containers: {
-				refreshRate: number;
-				services: {
-					include: string[];
-					exclude: string[];
-				};
-			};
-		}>()
+	agentConfig: jsonb("agentConfig")
+		.$type<AgentConfig>()
 		.notNull()
-		.default({
-			server: {
-				type: "Remote",
-				refreshRate: 60,
-				port: 4500,
-				token: "",
-				urlCallback: "",
-				cronJob: "",
-				retentionDays: 2,
-				thresholds: {
-					cpu: 0,
-					memory: 0,
-				},
-			},
-			containers: {
-				refreshRate: 60,
-				services: {
-					include: [],
-					exclude: [],
-				},
-			},
-		}),
+		.default(defaultAgentConfig),
+	resourceLimitProfileId: text("resourceLimitProfileId").references(
+		() => resourceLimitProfile.resourceLimitProfileId,
+		{ onDelete: "set null" },
+	),
 });
 
 export const serverRelations = relations(server, ({ one, many }) => ({
@@ -129,6 +97,7 @@ export const serverRelations = relations(server, ({ one, many }) => ({
 	mongo: many(mongo),
 	mysql: many(mysql),
 	postgres: many(postgres),
+	sandboxes: many(sandboxes),
 	certificates: many(certificates),
 	networks: many(network),
 	organization: one(organization, {
@@ -136,19 +105,21 @@ export const serverRelations = relations(server, ({ one, many }) => ({
 		references: [organization.id],
 	}),
 	schedules: many(schedules),
+	resourceLimitProfile: one(resourceLimitProfile, {
+		fields: [server.resourceLimitProfileId],
+		references: [resourceLimitProfile.resourceLimitProfileId],
+	}),
 }));
 
 const createSchema = createInsertSchema(server, {
 	serverId: z.string().min(1),
 	name: z.string().min(1),
-	description: z.string().optional(),
 	serverType: z.enum(["deploy", "build"]).optional(),
 });
 
 export const apiCreateServer = createSchema
 	.pick({
 		name: true,
-		description: true,
 		ipAddress: true,
 		port: true,
 		username: true,
@@ -160,6 +131,13 @@ export const apiCreateServer = createSchema
 	.extend({
 		enableDockerCleanup: z.boolean().default(true),
 	});
+
+export const apiGenerateConnectCommand = z.object({
+	name: z.string().trim().min(1).max(100),
+	serverType: z.enum(["deploy", "build"]).default("deploy"),
+	enableDockerCleanup: z.boolean().default(true),
+	onboarding: z.boolean().default(false),
+});
 
 export const apiFindOneServer = z.object({
 	serverId: z.string().min(1),
@@ -174,7 +152,6 @@ export const apiRemoveServer = createSchema
 export const apiUpdateServer = createSchema
 	.pick({
 		name: true,
-		description: true,
 		serverId: true,
 		ipAddress: true,
 		port: true,
@@ -200,27 +177,9 @@ export const apiUpdateServerMonitoring = createSchema
 	})
 	.required()
 	.extend({
-		metricsConfig: z
-			.object({
-				server: z.object({
-					refreshRate: z.number().min(2),
-					port: z.number().min(1),
-					token: z.string(),
-					urlCallback: z.string().url(),
-					retentionDays: z.number().min(1),
-					cronJob: z.string().min(1),
-					thresholds: z.object({
-						cpu: z.number().min(0),
-						memory: z.number().min(0),
-					}),
-				}),
-				containers: z.object({
-					refreshRate: z.number().min(2),
-					services: z.object({
-						include: z.array(z.string()).optional(),
-						exclude: z.array(z.string()).optional(),
-					}),
-				}),
-			})
-			.required(),
+		agentConfig: agentConfigSchema.optional(),
 	});
+
+export const apiFindServerAgentConfig = z.object({
+	serverId: z.string().min(1),
+});

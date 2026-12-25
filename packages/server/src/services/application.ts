@@ -1,23 +1,24 @@
-import { docker } from "@dokploy/server/constants";
+import { join } from "node:path";
+import { paths } from "@dokploy/server/constants";
 import { db } from "@dokploy/server/db";
 import {
 	type apiCreateApplication,
 	applications,
 	buildAppName,
 } from "@dokploy/server/db/schema";
-import { getAdvancedStats } from "@dokploy/server/monitoring/utils";
 import {
 	getBuildCommand,
 	mechanizeDockerContainer,
 } from "@dokploy/server/utils/builders";
+import { mechanizePreviewDockerContainer } from "@dokploy/server/utils/builders/preview";
 import { sendBuildErrorNotifications } from "@dokploy/server/utils/notifications/build-error";
 import { getBuildErrorMessage } from "@dokploy/server/utils/notifications/build-error-message";
 import { sendBuildSuccessNotifications } from "@dokploy/server/utils/notifications/build-success";
 import {
-	ExecError,
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { cloneAzureDevopsRepository } from "@dokploy/server/utils/providers/azure-devops";
 import { cloneBitbucketRepository } from "@dokploy/server/utils/providers/bitbucket";
 import { buildRemoteDocker } from "@dokploy/server/utils/providers/docker";
 import {
@@ -30,28 +31,27 @@ import { cloneGitlabRepository } from "@dokploy/server/utils/providers/gitlab";
 import { createTraefikConfig } from "@dokploy/server/utils/traefik/application";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
-import { encodeBase64 } from "../utils/docker/utils";
+import { withImageTag } from "../utils/image-tag";
 import { getDokployUrl } from "./admin";
 import {
+	appendDeploymentLog,
 	createDeployment,
 	createDeploymentPreview,
 	updateDeployment,
 	updateDeploymentStatus,
+	writeDeploymentErrorLog,
 } from "./deployment";
-import { type Domain, getDomainHost } from "./domain";
-import {
-	createPreviewDeploymentComment,
-	getIssueComment,
-	issueCommentExists,
-	updateIssueComment,
-} from "./github";
+import { commentPreviewStatus } from "./github";
 import { generateApplyPatchesCommand } from "./patch";
 import {
+	assertPreviewSource,
 	findPreviewDeploymentById,
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { validUniqueServerAppName } from "./project";
+import { resolveServiceResources } from "./resource-limit-profile";
 export type Application = typeof applications.$inferSelect;
 
 export const createApplication = async (
@@ -121,6 +121,7 @@ export const findApplicationById = async (applicationId: string) => {
 					refreshToken: false,
 				},
 			},
+			azureDevops: { columns: { personalAccessToken: false } },
 			server: true,
 			previewDeployments: true,
 			registry: { columns: { password: false } },
@@ -176,6 +177,29 @@ export const updateApplicationStatus = async (
 	return application;
 };
 
+const getCloneCommand = async (
+	application: Awaited<ReturnType<typeof findApplicationById>> & {
+		pullRequestNumber?: string | null;
+	},
+) => {
+	switch (application.sourceType) {
+		case "github":
+			return cloneGithubRepository(application);
+		case "gitlab":
+			return cloneGitlabRepository(application);
+		case "gitea":
+			return cloneGiteaRepository(application);
+		case "azure-devops":
+			return cloneAzureDevopsRepository(application);
+		case "bitbucket":
+			return cloneBitbucketRepository(application);
+		case "git":
+			return cloneGitRepository(application);
+		default:
+			return "";
+	}
+};
+
 export const deployApplication = async ({
 	applicationId,
 	titleLog = "Manual deployment",
@@ -192,7 +216,7 @@ export const deployApplication = async ({
 		serverId: serverId,
 	};
 
-	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getDokployUrl()}/project/${application.environment.projectId}?environmentId=${application.environmentId}&service=${application.applicationId}&tab=deployments`;
 	const deployment = await createDeployment({
 		applicationId: applicationId,
 		title: titleLog,
@@ -201,18 +225,10 @@ export const deployApplication = async ({
 
 	try {
 		let command = "set -e;";
-		if (application.sourceType === "github") {
-			command += await cloneGithubRepository(applicationEntity);
-		} else if (application.sourceType === "gitlab") {
-			command += await cloneGitlabRepository(applicationEntity);
-		} else if (application.sourceType === "gitea") {
-			command += await cloneGiteaRepository(applicationEntity);
-		} else if (application.sourceType === "bitbucket") {
-			command += await cloneBitbucketRepository(applicationEntity);
-		} else if (application.sourceType === "git") {
-			command += await cloneGitRepository(applicationEntity);
-		} else if (application.sourceType === "docker") {
+		if (application.sourceType === "docker") {
 			command += await buildRemoteDocker(application);
+		} else {
+			command += await getCloneCommand(applicationEntity);
 		}
 
 		if (application.sourceType !== "docker") {
@@ -232,7 +248,18 @@ export const deployApplication = async ({
 			await execAsync(commandWithLog);
 		}
 
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
+
 		await mechanizeDockerContainer(application);
+		await appendDeploymentLog(
+			deployment,
+			serverId,
+			(await resolveServiceResources(application, "application")).adjustments,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -242,6 +269,7 @@ export const deployApplication = async ({
 			applicationType: "application",
 			buildLink,
 			organizationId: application.environment.project.organizationId,
+			projectId: application.environment.project.projectId,
 			domains: application.domains,
 			environmentName: application.environment.name,
 		});
@@ -251,21 +279,7 @@ export const deployApplication = async ({
 			deployment.logPath,
 			serverId,
 		);
-		let command = "";
-
-		// Only log details for non-ExecError errors
-		if (!(error instanceof ExecError)) {
-			const message = error instanceof Error ? error.message : String(error);
-			const encodedMessage = encodeBase64(message);
-			command += `echo "${encodedMessage}" | base64 -d >> "${deployment.logPath}";`;
-		}
-
-		command += `echo "\nError occurred ❌, check the logs for details." >> ${deployment.logPath};`;
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
+		await writeDeploymentErrorLog(deployment, serverId, error);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
 
@@ -276,12 +290,15 @@ export const deployApplication = async ({
 			errorMessage,
 			buildLink,
 			organizationId: application.environment.project.organizationId,
+			projectId: application.environment.project.projectId,
 		});
 
 		throw error;
 	} finally {
-		// Only extract commit info for non-docker sources
-		if (application.sourceType !== "docker") {
+		if (
+			application.sourceType !== "docker" &&
+			application.sourceType !== "drop"
+		) {
 			const commitInfo = await getGitCommitInfo({
 				appName: application.appName,
 				type: "application",
@@ -309,7 +326,7 @@ export const rebuildApplication = async ({
 }) => {
 	const application = await findApplicationById(applicationId);
 	const serverId = application.buildServerId || application.serverId;
-	const buildLink = `${await getDokployUrl()}/dashboard/project/${application.environment.projectId}/environment/${application.environmentId}/services/application/${application.applicationId}?tab=deployments`;
+	const buildLink = `${await getDokployUrl()}/project/${application.environment.projectId}?environmentId=${application.environmentId}&service=${application.applicationId}&tab=deployments`;
 
 	const deployment = await createDeployment({
 		applicationId: applicationId,
@@ -327,7 +344,18 @@ export const rebuildApplication = async ({
 		} else {
 			await execAsync(commandWithLog);
 		}
+		const stillExists = await db.query.applications.findFirst({
+			columns: { applicationId: true },
+			where: eq(applications.applicationId, applicationId),
+		});
+		if (!stillExists) return;
+
 		await mechanizeDockerContainer(application);
+		await appendDeploymentLog(
+			deployment,
+			serverId,
+			(await resolveServiceResources(application, "application")).adjustments,
+		);
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updateApplicationStatus(applicationId, "done");
 
@@ -337,25 +365,12 @@ export const rebuildApplication = async ({
 			applicationType: "application",
 			buildLink,
 			organizationId: application.environment.project.organizationId,
+			projectId: application.environment.project.projectId,
 			domains: application.domains,
 			environmentName: application.environment.name,
 		});
 	} catch (error) {
-		let command = "";
-
-		// Only log details for non-ExecError errors
-		if (!(error instanceof ExecError)) {
-			const message = error instanceof Error ? error.message : String(error);
-			const encodedMessage = encodeBase64(message);
-			command += `echo "${encodedMessage}" | base64 -d >> "${deployment.logPath}";`;
-		}
-
-		command += `echo "\nError occurred ❌, check the logs for details." >> ${deployment.logPath};`;
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
+		await writeDeploymentErrorLog(deployment, serverId, error);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updateApplicationStatus(applicationId, "error");
 		throw error;
@@ -364,274 +379,147 @@ export const rebuildApplication = async ({
 	return true;
 };
 
-export const deployPreviewApplication = async ({
-	applicationId,
-	titleLog = "Preview Deployment",
-	descriptionLog = "",
-	previewDeploymentId,
-}: {
+interface PreviewDeploymentJob {
 	applicationId: string;
 	titleLog: string;
 	descriptionLog: string;
 	previewDeploymentId: string;
-}) => {
-	const application = await findApplicationById(applicationId);
+}
 
+const runPreviewDeployment = async (
+	{
+		applicationId,
+		titleLog,
+		descriptionLog,
+		previewDeploymentId,
+	}: PreviewDeploymentJob,
+	pullCode: boolean,
+) => {
+	const application = await findApplicationById(applicationId);
+	const preview = await findPreviewDeploymentById(previewDeploymentId);
 	const deployment = await createDeploymentPreview({
 		title: titleLog,
 		description: descriptionLog,
-		previewDeploymentId: previewDeploymentId,
+		previewDeploymentId,
 	});
 
-	const previewDeployment =
-		await findPreviewDeploymentById(previewDeploymentId);
+	const buildServerId = application.buildServerId || application.serverId;
+	const runOn = (serverId: string | null, command: string) =>
+		serverId ? execAsyncRemote(serverId, command) : execAsync(command);
 
-	await updatePreviewDeployment(previewDeploymentId, {
-		createdAt: new Date().toISOString(),
-	});
+	if (pullCode) {
+		await updatePreviewDeployment(previewDeploymentId, {
+			createdAt: new Date().toISOString(),
+		});
+	}
 
-	const previewDomain = getDomainHost(previewDeployment?.domain as Domain);
-	const issueParams = {
-		owner: application?.owner || "",
-		repository: application?.repository || "",
-		issue_number: previewDeployment.pullRequestNumber,
-		comment_id: Number.parseInt(previewDeployment.pullRequestCommentId),
-		githubId: application?.githubId || "",
-	};
 	try {
-		const commentExists = await issueCommentExists({
-			...issueParams,
-		});
-		if (!commentExists) {
-			const result = await createPreviewDeploymentComment({
-				...issueParams,
-				previewDomain,
-				appName: previewDeployment.appName,
-				githubId: application?.githubId || "",
-				previewDeploymentId,
-			});
+		assertPreviewSource(application.sourceType, preview);
+		await commentPreviewStatus(application, preview, "running");
 
-			if (!result) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Pull request comment not found",
-				});
-			}
-
-			issueParams.comment_id = Number.parseInt(result?.pullRequestCommentId);
-		}
-		const buildingComment = getIssueComment(
-			application.name,
-			"running",
-			previewDomain,
-		);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${buildingComment}`,
-		});
-		application.appName = previewDeployment.appName;
-		application.env = `${application.previewEnv}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildArgs = `${application.previewBuildArgs}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildSecrets = `${application.previewBuildSecrets}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
+		const sourceAppName = application.appName;
+		const deployUrl = `DOKPLOY_DEPLOY_URL=${preview.domain?.host}`;
+		application.appName = preview.appName;
+		application.env = `${application.previewEnv ?? ""}\n${deployUrl}`;
+		application.buildArgs = `${application.previewBuildArgs ?? ""}\n${deployUrl}`;
+		application.buildSecrets = `${application.previewBuildSecrets ?? ""}\n${deployUrl}`;
 		application.rollbackActive = false;
 		application.rollbackRegistry = null;
+		// The source application already holds its published ports.
+		application.ports = [];
+		if (application.endpointSpecSwarm) {
+			application.endpointSpecSwarm.Ports = [];
+		}
+		if (application.dockerImage && preview.imageTag) {
+			application.dockerImage = withImageTag(
+				application.dockerImage,
+				preview.imageTag,
+			);
+		}
+		if (application.previewIsolatedVolumes) {
+			application.mounts = application.mounts
+				.filter((mount) => mount.type !== "bind")
+				.map((mount) =>
+					mount.type === "volume"
+						? {
+								...mount,
+								volumeName: `${preview.appName}-${mount.volumeName}`,
+							}
+						: mount,
+				);
+		}
 
-		const serverId = application.buildServerId || application.serverId;
+		const codePath = join(
+			paths(!!buildServerId).APPLICATIONS_PATH,
+			preview.appName,
+			"code",
+		);
+		const hasCode =
+			!pullCode &&
+			application.sourceType !== "docker" &&
+			(await runOn(
+				buildServerId,
+				`git --git-dir=${quote([join(codePath, ".git")])} rev-parse --verify --quiet HEAD`,
+			).then(
+				() => true,
+				() => false,
+			));
+
 		let command = "set -e;";
-		if (application.sourceType === "github") {
-			command += await cloneGithubRepository({
+		if (application.sourceType === "docker") {
+			command += await buildRemoteDocker(application);
+		} else if (!hasCode) {
+			command += await getCloneCommand({
 				...application,
-				serverId,
-				appName: previewDeployment.appName,
-				branch: previewDeployment.branch,
+				serverId: buildServerId,
+				branch: preview.branch,
+				gitlabBranch: preview.branch,
+				giteaBranch: preview.branch,
+				bitbucketBranch: preview.branch,
+				azureDevopsBranch: preview.branch,
+				customGitBranch: preview.branch,
+				pullRequestNumber: preview.pullRequestNumber,
 			});
-			command += await getBuildCommand(application);
-
-			const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
-			if (serverId) {
-				await execAsyncRemote(serverId, commandWithLog);
-			} else {
-				await execAsync(commandWithLog);
-			}
-			await mechanizeDockerContainer(application);
 		}
-		const successComment = getIssueComment(
-			application.name,
-			"success",
-			previewDomain,
-		);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
-		await updateDeploymentStatus(deployment.deploymentId, "done");
-		await updatePreviewDeployment(previewDeploymentId, {
-			previewStatus: "done",
-		});
-	} catch (error) {
-		const comment = getIssueComment(application.name, "error", previewDomain);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
-		await updateDeploymentStatus(deployment.deploymentId, "error");
-		await updatePreviewDeployment(previewDeploymentId, {
-			previewStatus: "error",
-		});
-		throw error;
-	}
-
-	return true;
-};
-
-export const rebuildPreviewApplication = async ({
-	applicationId,
-	titleLog = "Rebuild Preview Deployment",
-	descriptionLog = "",
-	previewDeploymentId,
-}: {
-	applicationId: string;
-	titleLog: string;
-	descriptionLog: string;
-	previewDeploymentId: string;
-}) => {
-	const application = await findApplicationById(applicationId);
-	const previewDeployment =
-		await findPreviewDeploymentById(previewDeploymentId);
-
-	const deployment = await createDeploymentPreview({
-		title: titleLog,
-		description: descriptionLog,
-		previewDeploymentId: previewDeploymentId,
-	});
-
-	const previewDomain = getDomainHost(previewDeployment?.domain as Domain);
-	const issueParams = {
-		owner: application?.owner || "",
-		repository: application?.repository || "",
-		issue_number: previewDeployment.pullRequestNumber,
-		comment_id: Number.parseInt(previewDeployment.pullRequestCommentId),
-		githubId: application?.githubId || "",
-	};
-
-	try {
-		const commentExists = await issueCommentExists({
-			...issueParams,
-		});
-		if (!commentExists) {
-			const result = await createPreviewDeploymentComment({
-				...issueParams,
-				previewDomain,
-				appName: previewDeployment.appName,
-				githubId: application?.githubId || "",
-				previewDeploymentId,
-			});
-
-			if (!result) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Pull request comment not found",
-				});
-			}
-
-			issueParams.comment_id = Number.parseInt(result?.pullRequestCommentId);
-		}
-
-		const buildingComment = getIssueComment(
-			application.name,
-			"running",
-			previewDomain,
-		);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${buildingComment}`,
-		});
-
-		// Set application properties for preview deployment
-		application.appName = previewDeployment.appName;
-		application.env = `${application.previewEnv}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildArgs = `${application.previewBuildArgs}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.buildSecrets = `${application.previewBuildSecrets}\nDOKPLOY_DEPLOY_URL=${previewDeployment?.domain?.host}`;
-		application.rollbackActive = false;
-		application.rollbackRegistry = null;
-
-		const serverId = application.buildServerId || application.serverId;
-		let command = "set -e;";
-		// Only rebuild, don't clone repository
 		command += await getBuildCommand(application);
-		const commandWithLog = `(${command}) >> ${deployment.logPath} 2>&1`;
-		if (serverId) {
-			await execAsyncRemote(serverId, commandWithLog);
-		} else {
-			await execAsync(commandWithLog);
-		}
-		await mechanizeDockerContainer(application);
+		await runOn(buildServerId, `(${command}) >> ${deployment.logPath} 2>&1`);
 
-		const successComment = getIssueComment(
-			application.name,
-			"success",
-			previewDomain,
+		if (application.mounts.some((mount) => mount.type === "file")) {
+			const { APPLICATIONS_PATH } = paths(!!application.serverId);
+			const from = join(APPLICATIONS_PATH, sourceAppName, "files");
+			const to = join(APPLICATIONS_PATH, preview.appName, "files");
+			await runOn(
+				application.serverId,
+				`mkdir -p ${quote([to])} && cp -a ${quote([`${from}/.`])} ${quote([to])}`,
+			);
+		}
+
+		const isActive = await mechanizePreviewDockerContainer(
+			application,
+			previewDeploymentId,
 		);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${successComment}`,
-		});
+		if (!isActive) return false;
+
 		await updateDeploymentStatus(deployment.deploymentId, "done");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "done",
 		});
+		await commentPreviewStatus(application, preview, "success");
 	} catch (error) {
-		let command = "";
-
-		// Only log details for non-ExecError errors
-		if (!(error instanceof ExecError)) {
-			const message = error instanceof Error ? error.message : String(error);
-			const encodedMessage = encodeBase64(message);
-			command += `echo "${encodedMessage}" | base64 -d >> "${deployment.logPath}";`;
-		}
-
-		command += `echo "\nError occurred ❌, check the logs for details." >> ${deployment.logPath};`;
-		const serverId = application.buildServerId || application.serverId;
-		if (serverId) {
-			await execAsyncRemote(serverId, command);
-		} else {
-			await execAsync(command);
-		}
-
-		const comment = getIssueComment(application.name, "error", previewDomain);
-		await updateIssueComment({
-			...issueParams,
-			body: `### Dokploy Preview Deployment\n\n${comment}`,
-		});
+		await writeDeploymentErrorLog(deployment, buildServerId, error);
 		await updateDeploymentStatus(deployment.deploymentId, "error");
 		await updatePreviewDeployment(previewDeploymentId, {
 			previewStatus: "error",
 		});
+		await commentPreviewStatus(application, preview, "error");
 		throw error;
 	}
 
 	return true;
 };
 
-export const getApplicationStats = async (appName: string) => {
-	if (appName === "dokploy") {
-		return await getAdvancedStats(appName);
-	}
-	const filter = {
-		status: ["running"],
-		label: [`com.docker.swarm.service.name=${appName}`],
-	};
+export const deployPreviewApplication = (job: PreviewDeploymentJob) =>
+	runPreviewDeployment(job, true);
 
-	const containers = await docker.listContainers({
-		filters: JSON.stringify(filter),
-	});
-
-	const container = containers[0];
-	if (!container || container?.State !== "running") {
-		return null;
-	}
-
-	const data = await getAdvancedStats(appName);
-
-	return data;
-};
+export const rebuildPreviewApplication = (job: PreviewDeploymentJob) =>
+	runPreviewDeployment(job, false);

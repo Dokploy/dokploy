@@ -1,11 +1,3 @@
-import {
-	CloudWatchClient,
-	PutMetricDataCommand,
-} from "@aws-sdk/client-cloudwatch";
-import {
-	CloudWatchLogsClient,
-	DescribeLogGroupsCommand,
-} from "@aws-sdk/client-cloudwatch-logs";
 import { PROVIDER_REQUEST_TIMEOUT_MS } from "../provider-fetch";
 import type {
 	TelemetryProviderAdapter,
@@ -179,6 +171,9 @@ export const awsCloudwatchAdapter: TelemetryProviderAdapter = {
 			if (!logGroup) {
 				throw new Error("AWS log group is required");
 			}
+			const { CloudWatchLogsClient, DescribeLogGroupsCommand } = await import(
+				"@aws-sdk/client-cloudwatch-logs"
+			);
 			const client = new CloudWatchLogsClient({
 				region,
 				credentials: credentials(config),
@@ -196,6 +191,9 @@ export const awsCloudwatchAdapter: TelemetryProviderAdapter = {
 			if (!namespace) {
 				throw new Error("AWS metrics namespace is required");
 			}
+			const { CloudWatchClient, PutMetricDataCommand } = await import(
+				"@aws-sdk/client-cloudwatch"
+			);
 			const client = new CloudWatchClient({
 				region,
 				credentials: credentials(config),

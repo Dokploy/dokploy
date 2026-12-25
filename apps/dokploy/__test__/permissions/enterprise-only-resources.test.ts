@@ -19,6 +19,7 @@ const FREE_TIER_RESOURCES = [
 	"traefikFiles",
 	"api",
 	"telemetryProvider",
+	"sandbox",
 ];
 
 const ENTERPRISE_RESOURCES = [
@@ -43,6 +44,7 @@ const ENTERPRISE_RESOURCES = [
 	"vaultProvider",
 	"dnsProvider",
 	"ai",
+	"resourceLimits",
 ];
 
 describe("enterpriseOnlyResources set", () => {

@@ -29,6 +29,7 @@ export const statements = {
 	traefikFiles: ["read", "write"],
 	api: ["read"],
 	telemetryProvider: ["read", "create", "delete"],
+	sandbox: ["read", "create", "delete"],
 
 	// Enterprise-only resources (custom roles only)
 	volume: ["read", "create", "delete"],
@@ -52,6 +53,7 @@ export const statements = {
 	vaultProvider: ["read", "create", "update", "delete"],
 	dnsProvider: ["read", "create", "update", "delete"],
 	ai: ["read", "create", "update", "delete"],
+	resourceLimits: ["override"],
 } as const;
 
 /**
@@ -81,6 +83,7 @@ export const enterpriseOnlyResources = new Set<string>([
 	"vaultProvider",
 	"dnsProvider",
 	"ai",
+	"resourceLimits",
 ]);
 
 export const ac = createAccessControl(statements);
@@ -123,7 +126,9 @@ export const ownerRole = ac.newRole({
 	vaultProvider: ["read", "create", "update", "delete"],
 	dnsProvider: ["read", "create", "update", "delete"],
 	telemetryProvider: ["read", "create", "delete"],
+	sandbox: ["read", "create", "delete"],
 	ai: ["read", "create", "update", "delete"],
+	resourceLimits: ["override"],
 });
 
 /**
@@ -164,7 +169,9 @@ export const adminRole = ac.newRole({
 	vaultProvider: ["read", "create", "update", "delete"],
 	dnsProvider: ["read", "create", "update", "delete"],
 	telemetryProvider: ["read", "create", "delete"],
+	sandbox: ["read", "create", "delete"],
 	ai: ["read", "create", "update", "delete"],
+	resourceLimits: ["override"],
 });
 
 /**
@@ -206,10 +213,31 @@ export const memberRole = ac.newRole({
 	destination: [],
 	notification: [],
 	telemetryProvider: [],
+	sandbox: [],
 	tag: ["read"],
 	auditLog: [],
 	// Members need provider/secret names for env editor autocomplete; values are never exposed
 	vaultProvider: ["read"],
 	dnsProvider: [],
 	ai: [],
+	resourceLimits: [],
+});
+
+export const API_KEY_READ_ONLY_ROLE = "apiKey:readOnly";
+
+/**
+ * Read-only API keys — see services and their activity, never secrets
+ */
+export const apiKeyReadOnlyRole = ac.newRole({
+	service: ["read"],
+	environment: ["read"],
+	volume: ["read"],
+	deployment: ["read"],
+	backup: ["read"],
+	volumeBackup: ["read"],
+	schedule: ["read"],
+	domain: ["read"],
+	logs: ["read"],
+	monitoring: ["read"],
+	tag: ["read"],
 });

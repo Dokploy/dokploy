@@ -2,11 +2,13 @@ import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
 	createGitea,
+	filterExcludedRepositories,
 	findGiteaById,
 	getAccessibleGitProviderIds,
 	getGiteaBranches,
 	getGiteaRepositories,
 	haveGiteaRequirements,
+	omitRepositoryExclusions,
 	testGiteaConnection,
 	updateGitea,
 	updateGitProvider,
@@ -16,6 +18,7 @@ import { TRPCError } from "@trpc/server";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -29,6 +32,7 @@ import {
 
 export const giteaRouter = createTRPCRouter({
 	create: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiCreateGitea)
 		.mutation(async ({ input, ctx }) => {
 			try {
@@ -64,6 +68,7 @@ export const giteaRouter = createTRPCRouter({
 			if (!(await canViewGitProviderSecrets(ctx.session, gitea.gitProvider))) {
 				return {
 					...gitea,
+					gitProvider: omitRepositoryExclusions(gitea.gitProvider),
 					clientSecret: null,
 					accessToken: null,
 					refreshToken: null,
@@ -78,7 +83,7 @@ export const giteaRouter = createTRPCRouter({
 
 		let result = await db.query.gitea.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 		});
 
@@ -119,8 +124,11 @@ export const giteaRouter = createTRPCRouter({
 			await assertGitProviderAccess(ctx.session, gitea.gitProvider);
 
 			try {
-				const repositories = await getGiteaRepositories(giteaId);
-				return repositories;
+				return await filterExcludedRepositories(
+					gitea.gitProvider,
+					await getGiteaRepositories(giteaId),
+					(repo) => repo.id,
+				);
 			} catch (error) {
 				console.error("Error fetching Gitea repositories:", error);
 				throw new TRPCError({
@@ -185,22 +193,19 @@ export const giteaRouter = createTRPCRouter({
 		}),
 
 	update: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiUpdateGitea)
 		.mutation(async ({ input, ctx }) => {
+			const existing = await findGiteaById(input.giteaId);
+			await assertGitProviderAccess(ctx.session, existing.gitProvider);
+			const { gitProviderId, ...data } = input;
 			if (input.name) {
-				await updateGitProvider(input.gitProviderId, {
+				await updateGitProvider(existing.gitProvider.gitProviderId, {
 					name: input.name,
 					organizationId: ctx.session.activeOrganizationId,
 				});
-
-				await updateGitea(input.giteaId, {
-					...input,
-				});
-			} else {
-				await updateGitea(input.giteaId, {
-					...input,
-				});
 			}
+			await updateGitea(input.giteaId, data);
 
 			await audit(ctx, {
 				action: "update",

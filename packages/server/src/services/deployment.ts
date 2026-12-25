@@ -16,14 +16,18 @@ import {
 	environments,
 	projects,
 } from "@dokploy/server/db/schema";
+import { encodeBase64 } from "@dokploy/server/utils/docker/utils";
 import { removeDirectoryIfExistsContent } from "@dokploy/server/utils/filesystem/directory";
 import {
+	ExecError,
 	execAsync,
 	execAsyncRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
 	type Application,
@@ -57,7 +61,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Application" };
 			}
 			return {
-				href: `/dashboard/project/${app.environment.project.projectId}/environment/${app.environment.environmentId}/services/application/${app.applicationId}`,
+				href: `/project/${app.environment.project.projectId}?environmentId=${app.environment.environmentId}&service=${app.applicationId}`,
 				label: "Application",
 			};
 		}
@@ -67,7 +71,7 @@ export async function resolveServicePath(
 				return { href: null, label: "Compose" };
 			}
 			return {
-				href: `/dashboard/project/${comp.environment.project.projectId}/environment/${comp.environment.environmentId}/services/compose/${comp.composeId}`,
+				href: `/project/${comp.environment.project.projectId}?environmentId=${comp.environment.environmentId}&service=${comp.composeId}`,
 				label: "Compose",
 			};
 		}
@@ -237,7 +241,7 @@ export const createDeploymentPreview = async (
 			await fsPromises.mkdir(path.join(LOGS_PATH, appName), {
 				recursive: true,
 			});
-			await fsPromises.writeFile(logFilePath, "Initializing deployment");
+			await fsPromises.writeFile(logFilePath, "Initializing deployment\n");
 		}
 
 		const deploymentCreate = await db
@@ -474,8 +478,8 @@ export const createDeploymentSchedule = async (
 			const server = await findServerById(serverId);
 
 			const command = `
-				mkdir -p ${SCHEDULES_PATH}/${schedule.appName};
-            	echo "Initializing schedule" >> ${logFilePath};
+				mkdir -p ${quote([path.join(SCHEDULES_PATH, schedule.appName)])};
+            	echo "Initializing schedule" >> ${quote([logFilePath])};
 			`;
 
 			await execAsyncRemote(server.serverId, command);
@@ -556,8 +560,8 @@ export const createDeploymentVolumeBackup = async (
 			const server = await findServerById(serverId);
 
 			const command = `
-				mkdir -p ${VOLUME_BACKUPS_PATH}/${volumeBackup.appName};
-            	echo "Initializing volume backup" >> ${logFilePath};
+				mkdir -p ${quote([path.join(VOLUME_BACKUPS_PATH, volumeBackup.appName)])};
+            	echo "Initializing volume backup" >> ${quote([logFilePath])};
 			`;
 
 			await execAsyncRemote(server.serverId, command);
@@ -626,14 +630,9 @@ export const removeDeployment = async (deploymentId: string) => {
 
 		const logPath = path.join(deployment.logPath);
 		if (logPath && logPath !== ".") {
-			const command = `rm -f ${logPath};`;
-			const serverId =
-				deployment.serverId ||
-				(deployment.scheduleId
-					? getScheduleServerId(await findScheduleById(deployment.scheduleId))
-					: null);
-			if (serverId) {
-				await execAsyncRemote(serverId, command);
+			const command = `rm -f ${quote([logPath])};`;
+			if (deployment.serverId) {
+				await execAsyncRemote(deployment.serverId, command);
 			} else {
 				await execAsync(command);
 			}
@@ -674,7 +673,7 @@ const getDeploymentsByType = async (
 		where: eq(deployments[`${type}Id`], id),
 		orderBy: desc(deployments.createdAt),
 		with: {
-			rollback: true,
+			rollback: { columns: { fullContext: false } },
 		},
 	});
 	return deploymentList;
@@ -717,7 +716,7 @@ const removeLastTenDeployments = async (
 					}
 
 					if (logPath && logPath !== ".") {
-						command += `rm -rf ${logPath};`;
+						command += `rm -rf ${quote([logPath])};`;
 					}
 					await removeDeployment(oldDeployment.deploymentId);
 				} catch (err) {
@@ -729,7 +728,15 @@ const removeLastTenDeployments = async (
 			}
 
 			if (command) {
-				await execAsyncRemote(serverId, command);
+				// old logs that can't be removed must not block the new deployment
+				try {
+					await execAsyncRemote(serverId, command);
+				} catch (err) {
+					console.error(
+						`Failed to remove old deployment logs on ${serverId}:`,
+						err,
+					);
+				}
 			}
 		} else {
 			for (const oldDeployment of deploymentsToDelete) {
@@ -976,7 +983,51 @@ export const updateDeploymentStatus = async (
 		.where(eq(deployments.deploymentId, deploymentId))
 		.returning();
 
+	if (deploymentStatus === "done" || deploymentStatus === "error") {
+		trackDeploymentResult(deploymentId, deploymentStatus).catch((error) =>
+			console.error("Failed to track deployment result", error),
+		);
+	}
+
 	return application;
+};
+
+export const writeDeploymentErrorLog = async (
+	deployment: Pick<Deployment, "deploymentId" | "logPath">,
+	serverId: string | null | undefined,
+	error: unknown,
+) => {
+	const message = error instanceof Error ? error.message : String(error);
+	let command = "";
+	if (!(error instanceof ExecError)) {
+		command += `echo "${encodeBase64(message)}" | base64 -d >> "${deployment.logPath}";`;
+	}
+
+	command += `echo "\nError occurred ❌, check the logs for details." >> ${deployment.logPath};`;
+	try {
+		if (serverId) {
+			await execAsyncRemote(serverId, command);
+		} else {
+			await execAsync(command);
+		}
+	} catch (logError) {
+		console.error("Failed to write the deployment error log", logError);
+		await updateDeployment(deployment.deploymentId, { errorMessage: message });
+	}
+};
+
+export const appendDeploymentLog = async (
+	deployment: Pick<Deployment, "logPath">,
+	serverId: string | null | undefined,
+	lines: string[],
+) => {
+	if (lines.length === 0) return;
+	const command = `echo "${encodeBase64(`${lines.join("\n")}\n`)}" | base64 -d >> "${deployment.logPath}";`;
+	if (serverId) {
+		await execAsyncRemote(serverId, command);
+	} else {
+		await execAsync(command);
+	}
 };
 
 export const createServerDeployment = async (
@@ -1075,3 +1126,67 @@ export const clearOldDeployments = async (
 		await execAsync(command);
 	}
 };
+
+const deploymentOwnerQuery = {
+	columns: { applicationId: true, composeId: true },
+	with: {
+		server: { columns: { organizationId: true } },
+		schedule: {
+			columns: {
+				organizationId: true,
+				scheduleType: true,
+				applicationId: true,
+				composeId: true,
+				postgresId: true,
+				mysqlId: true,
+				mariadbId: true,
+				mongoId: true,
+				redisId: true,
+				libsqlId: true,
+			},
+			with: { server: { columns: { organizationId: true } } },
+		},
+		previewDeployment: { columns: { applicationId: true } },
+		backup: {
+			columns: {
+				postgresId: true,
+				mysqlId: true,
+				mariadbId: true,
+				mongoId: true,
+				libsqlId: true,
+				composeId: true,
+			},
+			with: { destination: { columns: { organizationId: true } } },
+		},
+		volumeBackup: {
+			columns: {
+				applicationId: true,
+				postgresId: true,
+				mysqlId: true,
+				mariadbId: true,
+				mongoId: true,
+				redisId: true,
+				libsqlId: true,
+				composeId: true,
+			},
+		},
+	},
+} as const;
+
+export const findDeploymentByLogPath = async (logPath: string) => {
+	return db.query.deployments.findFirst({
+		where: (fields, { eq }) => eq(fields.logPath, logPath),
+		...deploymentOwnerQuery,
+	});
+};
+
+export const findDeploymentOwnerById = async (deploymentId: string) => {
+	return db.query.deployments.findFirst({
+		where: (fields, { eq }) => eq(fields.deploymentId, deploymentId),
+		...deploymentOwnerQuery,
+	});
+};
+
+export type DeploymentOwner = NonNullable<
+	Awaited<ReturnType<typeof findDeploymentOwnerById>>
+>;

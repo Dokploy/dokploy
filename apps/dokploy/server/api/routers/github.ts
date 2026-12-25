@@ -1,11 +1,13 @@
 import {
 	assertGitProviderAccess,
 	canViewGitProviderSecrets,
+	filterExcludedRepositories,
 	findGithubById,
 	getAccessibleGitProviderIds,
 	getGithubBranches,
 	getGithubRepositories,
 	haveGithubRequirements,
+	omitRepositoryExclusions,
 	updateGithub,
 	updateGitProvider,
 } from "@dokploy/server";
@@ -14,6 +16,7 @@ import { TRPCError } from "@trpc/server";
 import {
 	createTRPCRouter,
 	protectedProcedure,
+	requireSensitiveVerification,
 	withPermission,
 } from "@/server/api/trpc";
 import { audit } from "@/server/api/utils/audit";
@@ -33,6 +36,7 @@ export const githubRouter = createTRPCRouter({
 			if (!(await canViewGitProviderSecrets(ctx.session, github.gitProvider))) {
 				return {
 					...github,
+					gitProvider: omitRepositoryExclusions(github.gitProvider),
 					githubClientSecret: null,
 					githubPrivateKey: null,
 					githubWebhookSecret: null,
@@ -46,7 +50,11 @@ export const githubRouter = createTRPCRouter({
 		.query(async ({ input, ctx }) => {
 			const github = await findGithubById(input.githubId);
 			await assertGitProviderAccess(ctx.session, github.gitProvider);
-			return await getGithubRepositories(input.githubId);
+			return await filterExcludedRepositories(
+				github.gitProvider,
+				await getGithubRepositories(input.githubId),
+				(repo) => repo.id,
+			);
 		}),
 	getGithubBranches: protectedProcedure
 		.input(apiFindGithubBranches)
@@ -62,7 +70,7 @@ export const githubRouter = createTRPCRouter({
 
 		let result = await db.query.github.findMany({
 			with: {
-				gitProvider: true,
+				gitProvider: { columns: { excludedRepositories: false } },
 			},
 		});
 
@@ -104,21 +112,23 @@ export const githubRouter = createTRPCRouter({
 			}
 		}),
 	update: withPermission("gitProviders", "create")
+		.use(requireSensitiveVerification)
 		.input(apiUpdateGithub)
 		.mutation(async ({ input, ctx }) => {
-			await updateGitProvider(input.gitProviderId, {
+			const existing = await findGithubById(input.githubId);
+			await assertGitProviderAccess(ctx.session, existing.gitProvider);
+			const { gitProviderId, ...data } = input;
+			await updateGitProvider(existing.gitProvider.gitProviderId, {
 				name: input.name,
 				organizationId: ctx.session.activeOrganizationId,
 			});
 
-			await updateGithub(input.githubId, {
-				...input,
-			});
+			await updateGithub(input.githubId, data);
 
 			await audit(ctx, {
 				action: "update",
 				resourceType: "gitProvider",
-				resourceId: input.gitProviderId,
+				resourceId: existing.gitProvider.gitProviderId,
 				resourceName: input.name,
 			});
 		}),

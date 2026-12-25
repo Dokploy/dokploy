@@ -54,6 +54,7 @@ async function generateOpenAPI() {
 				"github",
 				"gitlab",
 				"gitea",
+				"azureDevops",
 				"server",
 				"swarm",
 				"ai",
@@ -62,6 +63,7 @@ async function generateOpenAPI() {
 				"rollback",
 				"volumeBackups",
 				"environment",
+				"sandbox",
 			],
 		});
 

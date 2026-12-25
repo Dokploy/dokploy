@@ -4,7 +4,9 @@ import {
 	findApplicationById,
 	findComposeById,
 	findDestinationById,
-	getS3Credentials,
+	getDownloadRemote,
+	getRcloneFlags,
+	getS3CredentialsOptions,
 	paths,
 } from "../..";
 
@@ -19,9 +21,12 @@ export const restoreVolume = async (
 	const destination = await findDestinationById(destinationId);
 	const { VOLUME_BACKUPS_PATH } = paths(!!serverId);
 	const volumeBackupPath = path.join(VOLUME_BACKUPS_PATH, volumeName);
-	const rcloneFlags = getS3Credentials(destination);
-	const bucketPath = `:s3:${destination.bucket}`;
-	const backupPath = `${bucketPath}/${backupFileName}`;
+	const backupPath = getDownloadRemote(destination, backupFileName);
+	const rcloneFlags = getRcloneFlags(
+		destination,
+		backupPath,
+		await getS3CredentialsOptions(serverId),
+	);
 
 	// Command to download backup file from S3
 	const downloadCommand = `rclone copyto ${rcloneFlags.join(" ")} ${quote([backupPath])} ${quote([`${volumeBackupPath}/${backupFileName}`])}`;
@@ -30,7 +35,7 @@ export const restoreVolume = async (
 	const baseRestoreCommand = `
 	set -e
 	echo "Volume name: ${volumeName}"
-	echo "Backup file name: ${backupFileName}"
+	echo ${quote([`Backup file name: ${backupFileName}`])}
 	echo "Volume backup path: ${volumeBackupPath}"
 	echo "Downloading backup from S3..."
 	mkdir -p ${volumeBackupPath}
@@ -41,7 +46,7 @@ export const restoreVolume = async (
 		-v ${volumeName}:/volume_data \
 		-v ${volumeBackupPath}:/backup \
 		ubuntu \
-		bash -c "cd /volume_data && tar xvf /backup/${quote([backupFileName])} ."
+		tar -C /volume_data -xvf ${quote([`/backup/${backupFileName}`])}
 	echo "Volume restore completed ✅"
 	`;
 

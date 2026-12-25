@@ -3,10 +3,6 @@ import { db } from "@dokploy/server/db";
 import { deployments } from "@dokploy/server/db/schema/deployment";
 import {
 	createScheduleSchema,
-	databaseScheduleIdColumns,
-	getDatabaseScheduleId,
-	isDatabaseScheduleType,
-	isValidDatabaseScheduleTarget,
 	schedules,
 	scheduleType,
 	updateScheduleSchema,
@@ -19,9 +15,12 @@ import {
 } from "@dokploy/server/services/permission";
 import {
 	assertHostScheduleAccess,
+	assertScheduleTarget,
 	createSchedule,
 	deleteSchedule,
 	findScheduleById,
+	getScheduleServiceId,
+	isServiceSchedule,
 	updateSchedule,
 } from "@dokploy/server/services/schedule";
 import { findServerById } from "@dokploy/server/services/server";
@@ -29,47 +28,21 @@ import { TRPCError } from "@trpc/server";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { audit } from "@/server/api/utils/audit";
-import { checkDatabaseScheduleAccess } from "@/server/api/utils/database-schedule-access";
 import { assertScheduledJobLimit } from "@/server/api/utils/plan-limits";
 import { removeJob, schedule, updateJob } from "@/server/utils/backup";
 import { createTRPCRouter, protectedProcedure } from "../trpc";
-
-const databaseTargetColumns = Object.values(databaseScheduleIdColumns);
-
-const assertDatabaseScheduleTarget = (
-	input: z.infer<typeof createScheduleSchema>,
-) => {
-	if (!isValidDatabaseScheduleTarget(input)) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message:
-				"A database schedule must target exactly one database and no other service.",
-		});
-	}
-};
 
 export const scheduleRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(createScheduleSchema)
 		.mutation(async ({ input, ctx }) => {
-			assertDatabaseScheduleTarget(input);
+			assertScheduleTarget(input);
 			await assertHostScheduleAccess(ctx, input.scheduleType, input.serverId);
 
-			const databaseId = getDatabaseScheduleId(input);
-			if (isDatabaseScheduleType(input.scheduleType) && databaseId) {
-				await checkDatabaseScheduleAccess(ctx, input.scheduleType, databaseId, {
-					schedule: ["create"],
-				});
-				if (IS_CLOUD) {
-					await assertScheduledJobLimit(
-						ctx.session.activeOrganizationId,
-						input.scheduleType,
-						databaseId,
-					);
-				}
-			}
-
-			const serviceId = input.applicationId || input.composeId;
+			const serviceId = getScheduleServiceId({
+				...input,
+				scheduleType: input.scheduleType ?? "application",
+			});
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["create"],
@@ -77,11 +50,13 @@ export const scheduleRouter = createTRPCRouter({
 				if (IS_CLOUD) {
 					await assertScheduledJobLimit(
 						ctx.session.activeOrganizationId,
-						input.applicationId ? "application" : "compose",
+						isServiceSchedule(input.scheduleType)
+							? input.scheduleType
+							: "application",
 						serviceId,
 					);
 				}
-			} else if (!databaseId) {
+			} else {
 				await checkPermission(ctx, { schedule: ["create"] });
 
 				if (IS_CLOUD && input.scheduleType === "server" && input.serverId) {
@@ -124,84 +99,44 @@ export const scheduleRouter = createTRPCRouter({
 		.input(updateScheduleSchema)
 		.mutation(async ({ input, ctx }) => {
 			const existingSchedule = await findScheduleById(input.scheduleId);
-			if (isDatabaseScheduleType(existingSchedule.scheduleType)) {
-				const immutableColumns = [
-					...databaseTargetColumns,
-					"applicationId",
-					"composeId",
-					"serverId",
-					"organizationId",
-				] as const;
-				if (
-					(input.scheduleType &&
-						input.scheduleType !== existingSchedule.scheduleType) ||
-					immutableColumns.some(
-						(column) =>
-							input[column] !== undefined &&
-							input[column] !== existingSchedule[column],
-					)
-				) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "The database schedule target cannot be changed.",
-					});
-				}
-			} else if (
-				isDatabaseScheduleType(input.scheduleType) ||
-				databaseTargetColumns.some((column) => input[column])
-			) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "The schedule target cannot be changed to a database.",
-				});
-			}
-
-			if (
-				IS_CLOUD &&
-				input.scheduleType &&
-				input.scheduleType !== existingSchedule.scheduleType
-			) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "Changing scheduleType is not allowed in the cloud version.",
-				});
-			}
-
+			const target = {
+				scheduleType: existingSchedule.scheduleType,
+				applicationId: existingSchedule.applicationId,
+				composeId: existingSchedule.composeId,
+				serverId: existingSchedule.serverId,
+				postgresId: existingSchedule.postgresId,
+				mysqlId: existingSchedule.mysqlId,
+				mariadbId: existingSchedule.mariadbId,
+				mongoId: existingSchedule.mongoId,
+				redisId: existingSchedule.redisId,
+				libsqlId: existingSchedule.libsqlId,
+			};
 			await assertHostScheduleAccess(
 				ctx,
 				existingSchedule.scheduleType,
 				existingSchedule.serverId,
 			);
-			if (
-				input.scheduleType &&
-				input.scheduleType !== existingSchedule.scheduleType
-			) {
-				await assertHostScheduleAccess(
-					ctx,
-					input.scheduleType,
-					input.serverId ?? existingSchedule.serverId,
-				);
-			}
 
-			const databaseId = getDatabaseScheduleId(existingSchedule);
-			if (isDatabaseScheduleType(existingSchedule.scheduleType) && databaseId) {
-				await checkDatabaseScheduleAccess(
-					ctx,
-					existingSchedule.scheduleType,
-					databaseId,
-					{ schedule: ["update"] },
-				);
-			}
-			const serviceId =
-				existingSchedule.applicationId || existingSchedule.composeId;
+			const serviceId = getScheduleServiceId(existingSchedule);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["update"],
 				});
-			} else if (!databaseId) {
+			} else {
 				await checkPermission(ctx, { schedule: ["update"] });
 			}
-			const updatedSchedule = await updateSchedule(input);
+			if (
+				(Object.keys(target) as (keyof typeof target)[]).some(
+					(key) =>
+						input[key] !== undefined && (input[key] || null) !== target[key],
+				)
+			) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: "The target of a schedule cannot be changed",
+				});
+			}
+			const updatedSchedule = await updateSchedule({ ...input, ...target });
 
 			if (IS_CLOUD) {
 				if (updatedSchedule?.enabled) {
@@ -246,21 +181,12 @@ export const scheduleRouter = createTRPCRouter({
 				scheduleItem.serverId,
 			);
 
-			const databaseId = getDatabaseScheduleId(scheduleItem);
-			if (isDatabaseScheduleType(scheduleItem.scheduleType) && databaseId) {
-				await checkDatabaseScheduleAccess(
-					ctx,
-					scheduleItem.scheduleType,
-					databaseId,
-					{ schedule: ["delete"] },
-				);
-			}
-			const serviceId = scheduleItem.applicationId || scheduleItem.composeId;
+			const serviceId = getScheduleServiceId(scheduleItem);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["delete"],
 				});
-			} else if (!databaseId) {
+			} else {
 				await checkPermission(ctx, { schedule: ["delete"] });
 			}
 			await deleteSchedule(input.scheduleId);
@@ -292,14 +218,7 @@ export const scheduleRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			if (isDatabaseScheduleType(input.scheduleType)) {
-				await checkDatabaseScheduleAccess(ctx, input.scheduleType, input.id, {
-					schedule: ["read"],
-				});
-			} else if (
-				input.scheduleType === "application" ||
-				input.scheduleType === "compose"
-			) {
+			if (isServiceSchedule(input.scheduleType)) {
 				await checkServicePermissionAndAccess(ctx, input.id, {
 					schedule: ["read"],
 				});
@@ -318,28 +237,26 @@ export const scheduleRouter = createTRPCRouter({
 					}
 				}
 
-				if (input.scheduleType === "dokploy-server") {
-					const member = await findMemberByUserId(
-						ctx.user.id,
-						ctx.session.activeOrganizationId,
-					);
-					if (member.role !== "owner" && member.role !== "admin") {
-						throw new TRPCError({
-							code: "FORBIDDEN",
-							message: "Only owners and admins can list host-level schedules.",
-						});
-					}
+				const member = await findMemberByUserId(
+					ctx.user.id,
+					ctx.session.activeOrganizationId,
+				);
+				if (member.role !== "owner" && member.role !== "admin") {
+					throw new TRPCError({
+						code: "FORBIDDEN",
+						message: "Only owners and admins can list host-level schedules.",
+					});
 				}
 			}
 			const where = {
+				application: eq(schedules.applicationId, input.id),
+				compose: eq(schedules.composeId, input.id),
 				postgres: eq(schedules.postgresId, input.id),
 				mysql: eq(schedules.mysqlId, input.id),
 				mariadb: eq(schedules.mariadbId, input.id),
 				mongo: eq(schedules.mongoId, input.id),
 				redis: eq(schedules.redisId, input.id),
 				libsql: eq(schedules.libsqlId, input.id),
-				application: eq(schedules.applicationId, input.id),
-				compose: eq(schedules.composeId, input.id),
 				server: eq(schedules.serverId, input.id),
 				"dokploy-server": eq(
 					schedules.organizationId,
@@ -367,55 +284,12 @@ export const scheduleRouter = createTRPCRouter({
 							serverId: true,
 						},
 					},
-					postgres: {
-						columns: {
-							postgresId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-					mysql: {
-						columns: {
-							mysqlId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-					mariadb: {
-						columns: {
-							mariadbId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-					mongo: {
-						columns: {
-							mongoId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-					redis: {
-						columns: {
-							redisId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-					libsql: {
-						columns: {
-							libsqlId: true,
-							appName: true,
-							name: true,
-							serverId: true,
-						},
-					},
-
+					postgres: { columns: { serverId: true } },
+					mysql: { columns: { serverId: true } },
+					mariadb: { columns: { serverId: true } },
+					mongo: { columns: { serverId: true } },
+					redis: { columns: { serverId: true } },
+					libsql: { columns: { serverId: true } },
 					deployments: {
 						orderBy: [desc(deployments.createdAt)],
 					},
@@ -427,21 +301,12 @@ export const scheduleRouter = createTRPCRouter({
 		.input(z.object({ scheduleId: z.string() }))
 		.query(async ({ input, ctx }) => {
 			const schedule = await findScheduleById(input.scheduleId);
-			const databaseId = getDatabaseScheduleId(schedule);
-			if (isDatabaseScheduleType(schedule.scheduleType) && databaseId) {
-				await checkDatabaseScheduleAccess(
-					ctx,
-					schedule.scheduleType,
-					databaseId,
-					{ schedule: ["read"] },
-				);
-			}
-			const serviceId = schedule.applicationId || schedule.composeId;
+			const serviceId = getScheduleServiceId(schedule);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["read"],
 				});
-			} else if (!databaseId) {
+			} else {
 				await checkPermission(ctx, { schedule: ["read"] });
 
 				if (schedule.scheduleType === "server" && schedule.serverId) {
@@ -456,6 +321,11 @@ export const scheduleRouter = createTRPCRouter({
 					}
 				}
 			}
+			await assertHostScheduleAccess(
+				ctx,
+				schedule.scheduleType,
+				schedule.serverId,
+			);
 			return schedule;
 		}),
 
@@ -469,21 +339,12 @@ export const scheduleRouter = createTRPCRouter({
 				scheduleItem.serverId,
 			);
 
-			const databaseId = getDatabaseScheduleId(scheduleItem);
-			if (isDatabaseScheduleType(scheduleItem.scheduleType) && databaseId) {
-				await checkDatabaseScheduleAccess(
-					ctx,
-					scheduleItem.scheduleType,
-					databaseId,
-					{ schedule: ["create"] },
-				);
-			}
-			const serviceId = scheduleItem.applicationId || scheduleItem.composeId;
+			const serviceId = getScheduleServiceId(scheduleItem);
 			if (serviceId) {
 				await checkServicePermissionAndAccess(ctx, serviceId, {
 					schedule: ["create"],
 				});
-			} else if (!databaseId) {
+			} else {
 				await checkPermission(ctx, { schedule: ["create"] });
 			}
 			try {
