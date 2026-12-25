@@ -146,6 +146,7 @@ export default async function handler(
 			const owner = getGithubRepositoryOwner(githubBody);
 			const deploymentTitle = `Tag created: ${tagName}`;
 			const deploymentDescription = `Tag: ${tagName}`;
+			const auditDescription = `Hash: ${extractHash(req.headers, githubBody)}`;
 
 			// Find applications configured to deploy on tag
 			const apps = await db.query.applications.findMany({
@@ -173,7 +174,10 @@ export default async function handler(
 					serverId: app.serverId ?? undefined,
 				};
 
-				await auditWebhookDeploy(req, body, jobData);
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
@@ -217,7 +221,10 @@ export default async function handler(
 					serverId: composeApp.serverId ?? undefined,
 				};
 
-				await auditWebhookDeploy(req, body, jobData);
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {

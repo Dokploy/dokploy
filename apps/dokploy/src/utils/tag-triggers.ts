@@ -4,4 +4,4 @@ export const matchesTriggerTags = (
 	tag: string,
 	patterns?: string[] | null,
 ): boolean =>
-	!patterns?.length || micromatch.isMatch(tag, patterns, { bash: true });
+	!patterns?.length || micromatch([tag], patterns, { bash: true }).length > 0;

@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Badge } from "~/components/ui/badge";
 import { FormControl } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
@@ -24,11 +25,21 @@ export const splitTagPatterns = (text: string) => {
 };
 
 export const TagPatternsInput = ({ value, onChange }: Props) => {
+	const inputRef = useRef<HTMLInputElement>(null);
 	const add = (input: HTMLInputElement) => {
 		const patterns = splitTagPatterns(input.value);
 		input.value = "";
 		if (patterns.length > 0) onChange([...new Set([...value, ...patterns])]);
 	};
+
+	useEffect(() => {
+		const input = inputRef.current;
+		const form = input?.form;
+		if (!input || !form) return;
+		const addPending = () => add(input);
+		form.addEventListener("submit", addPending, true);
+		return () => form.removeEventListener("submit", addPending, true);
+	});
 
 	return (
 		<>
@@ -57,8 +68,8 @@ export const TagPatternsInput = ({ value, onChange }: Props) => {
 			)}
 			<FormControl>
 				<Input
+					ref={inputRef}
 					placeholder="Type a pattern and press Enter (e.g., go-*, v1.*)"
-					onBlur={(event) => add(event.currentTarget)}
 					onKeyDown={(event) => {
 						if (event.key !== "Enter") return;
 						event.preventDefault();

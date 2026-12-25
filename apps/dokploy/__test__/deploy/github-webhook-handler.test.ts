@@ -118,6 +118,7 @@ import {
 	createSecurityBlockedComment,
 } from "@dokploy/server";
 import handler from "@/server/routes/deploy/github";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 
 const getConditionValue = (
 	where: { conditions?: Array<{ field: string; value: unknown }> } | undefined,
@@ -371,6 +372,22 @@ describe("GitHub app webhook auto-deploy", () => {
 			expect(job.titleLog).toBe("Tag created: go-3");
 			expect(job.descriptionLog).toBe("Tag: go-3");
 		}
+	});
+
+	it("keeps the commit hash in the audit log for tag deploys", async () => {
+		const request = createTagRequest("go-3");
+		const req = {
+			...request,
+			body: { ...request.body, head_commit: { id: "abc123", message: "x" } },
+		};
+		mocks.applicationsFindMany.mockResolvedValue([{ applicationId: "go-app" }]);
+		mocks.composeFindMany.mockResolvedValue([{ composeId: "go-compose" }]);
+		await callHandler(req, createResponse());
+		const jobs = vi
+			.mocked(auditWebhookDeploy)
+			.mock.calls.map(([, , job]) => job);
+		expect(jobs).toHaveLength(2);
+		for (const job of jobs) expect(job.descriptionLog).toBe("Hash: abc123");
 	});
 
 	it("does not deploy deleted tags", async () => {

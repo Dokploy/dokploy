@@ -29,6 +29,14 @@ describe("tag trigger patterns", () => {
 		expect(matchesTriggerTags(tag, [pattern])).toBe(expected);
 	});
 
+	it.each([
+		["go-1", true],
+		["go-beta", false],
+		["web-1", false],
+	])("excludes with ! after a pattern: %s", (tag, expected) => {
+		expect(matchesTriggerTags(tag, ["go-*", "!go-beta"])).toBe(expected);
+	});
+
 	it("accepts all tags when no filter is configured", () => {
 		for (const patterns of [undefined, null, []]) {
 			expect(matchesTriggerTags("any-v1", patterns)).toBe(true);
