@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
+import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -70,6 +71,7 @@ export const ProjectsHome = () => {
 
 	return (
 		<div className="relative mx-auto flex w-full max-w-[1400px] flex-col px-4 pt-10 pb-20 sm:px-8">
+			<Breadcrumbs items={[{ label: "Projects" }]} />
 			<div
 				aria-hidden
 				className="pointer-events-none absolute inset-y-0 right-4 left-4 border-x sm:right-8 sm:left-8 border-dashed border-border"

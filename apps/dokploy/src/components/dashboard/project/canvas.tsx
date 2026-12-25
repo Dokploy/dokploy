@@ -1,31 +1,18 @@
 import { Loader2, Maximize2Icon, MinusIcon, PlusIcon } from "lucide-react";
-import { memo, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
-import { api } from "~/utils/api";
-import { useServiceActions } from "~/utils/hooks/use-service-actions";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CreateServiceMenu } from "./create-service-menu";
 import { EmptyCanvas } from "./empty-canvas";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
+import { useNodeActions } from "./use-node-actions";
 
 interface Props {
 	services: CanvasService[];
-	selectedId?: string;
 	environmentId: string;
 	environmentName?: string;
 	projectName?: string;
 	loading?: boolean;
-	onOpen: (serviceId: string | undefined, tab?: string) => void;
+	onOpen: (serviceId: string, tab?: string) => void;
 }
 
 type Point = { x: number; y: number };
@@ -52,14 +39,12 @@ const CanvasNode = memo(
 		service,
 		x,
 		y,
-		selected,
 		canDeploy,
 		handlers,
 	}: {
 		service: CanvasService;
 		x: number;
 		y: number;
-		selected: boolean;
 		canDeploy: boolean;
 		handlers: { current: CanvasNodeHandlers };
 	}) => (
@@ -76,7 +61,6 @@ const CanvasNode = memo(
 		>
 			<ServiceNode
 				service={service}
-				selected={selected}
 				canDeploy={canDeploy}
 				onOpen={(tab) => handlers.current.open(service, tab)}
 				onAction={(action) => handlers.current.action(service, action)}
@@ -87,33 +71,39 @@ const CanvasNode = memo(
 
 export const Canvas = ({
 	services,
-	selectedId,
 	environmentId,
 	environmentName,
 	projectName,
 	loading,
 	onOpen,
 }: Props) => {
-	const utils = api.useUtils();
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { runServiceAction } = useServiceActions();
-	const canDeploy = !!permissions?.deployment.create;
+	const { canDeploy, act, dialog } = useNodeActions(environmentId);
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
-	const columns = Math.min(
-		COLUMNS,
-		Math.max(1, Math.floor((window.innerWidth - INITIAL_VIEW.x) / 260)),
-	);
+	const [columns, setColumns] = useState(COLUMNS);
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
-	const [panning, setPanning] = useState(false);
-	const [confirm, setConfirm] = useState<{
-		service: CanvasService;
-		action: "deploy" | "stop";
-	} | null>(null);
+
+	useLayoutEffect(() => {
+		const viewport = viewportRef.current;
+		if (!viewport) return;
+		const observer = new ResizeObserver(([entry]) => {
+			const width = entry?.contentRect.width;
+			// Hidden while a service is open.
+			if (!width) return;
+			setColumns(
+				Math.min(
+					COLUMNS,
+					Math.max(1, Math.floor((width - INITIAL_VIEW.x) / 260)),
+				),
+			);
+		});
+		observer.observe(viewport);
+		return () => observer.disconnect();
+	}, [services.length]);
 
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
@@ -193,36 +183,6 @@ export const Canvas = ({
 		};
 	}, [services.length]);
 
-	useEffect(() => {
-		const viewport = viewportRef.current;
-		const node = viewport?.querySelector(`[data-node-id="${selectedId}"]`);
-		if (!viewport || !node || window.innerWidth < 768) return;
-		const rect = viewport.getBoundingClientRect();
-		const box = node.getBoundingClientRect();
-		// Mirrors the drawer width in service-panel.tsx: clamp(680px, 66vw, 1120px).
-		const drawer = Math.min(1120, Math.max(680, window.innerWidth * 0.66));
-		const visibleRight = rect.right - drawer;
-		const margin = 32;
-		if (box.left >= rect.left + margin && box.right <= visibleRight - margin) {
-			return;
-		}
-		const target = rect.left + (visibleRight - rect.left - box.width) / 2;
-		const dx = Math.max(target, rect.left + margin) - box.left;
-		const dy =
-			box.top < rect.top + margin
-				? rect.top + margin - box.top
-				: box.bottom > rect.bottom - margin
-					? rect.bottom - margin - box.bottom
-					: 0;
-		setPanning(true);
-		setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-		const timer = setTimeout(() => setPanning(false), 300);
-		return () => {
-			clearTimeout(timer);
-			setPanning(false);
-		};
-	}, [selectedId]);
-
 	const positionOf = (id: string, index: number) =>
 		positions[id] ?? gridPosition(index, columns);
 
@@ -261,7 +221,6 @@ export const Canvas = ({
 					return p;
 				});
 			}
-			if (!id && !current.moved) onOpen(undefined);
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -302,19 +261,6 @@ export const Canvas = ({
 		});
 	};
 
-	const runAction = async (
-		service: CanvasService,
-		action: "deploy" | "start" | "stop",
-	) => {
-		await runServiceAction(action, service)
-			?.then(() => toast.success(`${service.name}: ${action} requested`))
-			.catch((error: Error) => toast.error(error.message));
-		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
-			utils[service.type].one.invalidate(),
-		]);
-	};
-
 	const handlers = useRef<CanvasNodeHandlers>(null!);
 	handlers.current = {
 		startDrag,
@@ -322,12 +268,8 @@ export const Canvas = ({
 			if (drag.current?.moved) e.stopPropagation();
 			drag.current = null;
 		},
-		open: (service, tab) =>
-			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
-		action: (service, action) =>
-			action === "start"
-				? runAction(service, action)
-				: setConfirm({ service, action }),
+		open: (service, tab) => onOpen(service.id, tab),
+		action: act,
 	};
 
 	return (
@@ -346,27 +288,17 @@ export const Canvas = ({
 				<>
 					<div
 						ref={viewportRef}
-						tabIndex={-1}
 						className="absolute inset-0 cursor-grab touch-none outline-none bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] select-none active:cursor-grabbing"
 						style={{
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
-							transition: panning
-								? "background-position 300ms ease"
-								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
-						onKeyDown={(e) =>
-							e.key === "Escape" &&
-							e.currentTarget.contains(e.target as Node) &&
-							onOpen(undefined)
-						}
 					>
 						<div
 							className="pointer-events-none absolute top-0 left-0 origin-top-left"
 							style={{
 								transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
-								transition: panning ? "transform 300ms ease" : undefined,
 							}}
 						>
 							{services.map((service, index) => {
@@ -377,7 +309,6 @@ export const Canvas = ({
 										service={service}
 										x={position.x}
 										y={position.y}
-										selected={service.id === selectedId}
 										canDeploy={canDeploy}
 										handlers={handlers}
 									/>
@@ -385,11 +316,9 @@ export const Canvas = ({
 							})}
 						</div>
 					</div>
-					{!selectedId && (
-						<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
-							Drag to move · ⌘ scroll to zoom · right-click for actions
-						</span>
-					)}
+					<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
+						Drag to move · ⌘ scroll to zoom · right-click for actions
+					</span>
 					<div className="absolute top-5 right-6">
 						<CreateServiceMenu
 							environmentId={environmentId}
@@ -427,35 +356,7 @@ export const Canvas = ({
 					</div>
 				</>
 			)}
-			<AlertDialog
-				open={!!confirm}
-				onOpenChange={(open) => !open && setConfirm(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
-							{confirm?.service.name}?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{confirm?.action === "stop"
-								? "The service will stop serving traffic until it is started again."
-								: "This starts a new deployment of the service."}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant={confirm?.action === "stop" ? "destructive" : "default"}
-							onClick={() =>
-								confirm && runAction(confirm.service, confirm.action)
-							}
-						>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{dialog}
 		</div>
 	);
 };

@@ -1,7 +1,13 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { useEffect } from "react";
+import {
+	createFileRoute,
+	Outlet,
+	redirect,
+	useLocation,
+} from "@tanstack/react-router";
+import { type CSSProperties, useEffect, useState } from "react";
 import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
+import { AppSidebar } from "~/components/layouts/app-sidebar";
 import { DemoBanner } from "~/components/layouts/demo-banner";
 import { Header } from "~/components/layouts/header";
 import { useHubSpotChat } from "~/components/shared/analytics";
@@ -46,7 +52,38 @@ export const Route = createFileRoute("/_app")({
 	component: AppLayout,
 });
 
+const SIDEBAR_KEY = "sidebar-collapsed";
+
 function AppLayout() {
+	const [collapsed, setCollapsed] = useState(
+		() => localStorage.getItem(SIDEBAR_KEY) === "true",
+	);
+	const [mobileOpen, setMobileOpen] = useState(false);
+	const href = useLocation({ select: (l) => l.href });
+
+	useEffect(() => setMobileOpen(false), [href]);
+	useEffect(
+		() => localStorage.setItem(SIDEBAR_KEY, String(collapsed)),
+		[collapsed],
+	);
+	useEffect(() => {
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key.toLowerCase() !== "b" || !(e.metaKey || e.ctrlKey)) return;
+			// Ctrl+B belongs to the shell (tmux prefix) and to text editors.
+			if (
+				(e.target as HTMLElement).closest(
+					"input, textarea, [contenteditable=true]",
+				)
+			) {
+				return;
+			}
+			e.preventDefault();
+			setCollapsed((prev) => !prev);
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => document.removeEventListener("keydown", onKeyDown);
+	}, []);
+
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
 	const { data: demo } = api.settings.demo.useQuery();
@@ -64,13 +101,28 @@ function AppLayout() {
 	useHubSpotChat(isCloud === true && hasChatSupport === true);
 
 	return (
-		<div className="flex min-h-screen flex-col bg-background text-foreground">
-			<Header />
-			{demo && <DemoBanner />}
-			{isCloud === true && <NoServerBanner />}
-			<main className="flex min-w-0 flex-1 flex-col">
-				<Outlet />
-			</main>
+		<div
+			style={
+				{ "--sidebar-width": collapsed ? "3.25rem" : "15rem" } as CSSProperties
+			}
+			className="flex min-h-screen bg-background text-foreground"
+		>
+			<AppSidebar
+				collapsed={collapsed}
+				mobileOpen={mobileOpen}
+				onMobileOpenChange={setMobileOpen}
+			/>
+			<div className="flex min-w-0 flex-1 flex-col">
+				<Header
+					onToggleSidebar={() => setCollapsed((prev) => !prev)}
+					onOpenMobileSidebar={() => setMobileOpen(true)}
+				/>
+				{demo && <DemoBanner />}
+				{isCloud === true && <NoServerBanner />}
+				<main className="flex min-w-0 flex-1 flex-col">
+					<Outlet />
+				</main>
+			</div>
 			{haveRootAccess === true && <ImpersonationBar />}
 		</div>
 	);

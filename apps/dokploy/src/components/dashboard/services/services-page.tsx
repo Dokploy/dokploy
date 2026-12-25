@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { BackupsList } from "./backups-list";
@@ -58,6 +59,12 @@ export const ServicesPage = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1400px] flex-col gap-6 px-4 pt-10 pb-20 sm:px-8">
+			<Breadcrumbs
+				items={[
+					{ label: "Services" },
+					...(active?.view ? [{ label: active.label }] : []),
+				]}
+			/>
 			<div className="flex flex-col gap-1.5">
 				<span className="app-label">Workspace</span>
 				<h1 className="text-[28px] leading-[1.05] font-medium tracking-[-0.03em]">

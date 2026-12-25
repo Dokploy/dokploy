@@ -42,10 +42,10 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 	];
 
 	return (
-		<div className="max-w-full flex-[1_1_260px] border-r border-border max-[900px]:border-r-0 max-[900px]:border-b">
+		<div className="max-w-full flex-[1_1_260px] border-r border-border max-[1160px]:border-r-0 max-[1160px]:border-b">
 			<nav
 				aria-label="Servers"
-				className="flex flex-col gap-2.5 px-4 pt-7 pb-10 min-[901px]:sticky min-[901px]:top-[57px] min-[901px]:max-h-[calc(100vh-57px)] min-[901px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
+				className="flex flex-col gap-2.5 px-4 pt-7 pb-10 min-[1161px]:sticky min-[1161px]:top-[57px] min-[1161px]:max-h-[calc(100vh-57px)] min-[1161px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
 			>
 				<div className="flex items-center gap-2 px-1 pb-1.5">
 					<span className="app-label">Servers · {items.length}</span>

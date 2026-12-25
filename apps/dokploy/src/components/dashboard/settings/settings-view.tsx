@@ -1,9 +1,9 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useEffect } from "react";
+import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { api } from "~/utils/api";
 import { SETTINGS_SECTIONS } from "./sections";
-import { SettingsNav } from "./settings-nav";
 
 export function SettingsView({
 	section,
@@ -50,28 +50,17 @@ export function SettingsView({
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<div className="sticky top-[57px] z-20 box-border flex min-h-14 flex-wrap items-center gap-3 border-border border-b bg-background/85 px-4 py-2 backdrop-blur-md sm:px-8">
-				<nav
-					aria-label="Breadcrumb"
-					className="app-label flex items-center gap-2.5"
-				>
-					<span>Settings</span>
-					<span className="text-muted-foreground/40">/</span>
-					<span>{current.group}</span>
-					<span className="text-muted-foreground/40">/</span>
-					<span className="text-foreground">{current.label}</span>
-				</nav>
-				<span className="flex-1" />
-				<span className="app-label inline-flex h-7 items-center border border-input px-2.5 max-sm:hidden rounded-md">
-					{isCloud ? "Cloud" : "Self-hosted"} · {auth?.role}
-				</span>
-			</div>
-
-			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
-				<SettingsNav sections={sections} activeKey={current.key} />
+			<Breadcrumbs
+				items={[
+					{ label: "Settings" },
+					{ label: current.group },
+					{ label: current.label },
+				]}
+			/>
+			<div className="flex flex-1 flex-col">
 				<div
 					key={current.key}
-					className="box-border flex min-w-0 max-w-[1200px] flex-[1_1_460px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
+					className="box-border mx-auto flex w-full min-w-0 max-w-[1200px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
 				>
 					<div className="flex flex-col gap-2.5">
 						<span className="app-label">{current.group}</span>

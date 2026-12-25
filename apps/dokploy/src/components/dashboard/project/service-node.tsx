@@ -16,7 +16,7 @@ import type { CanvasService } from "./services";
 
 interface Props {
 	service: CanvasService;
-	selected: boolean;
+	className?: string;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;
 	onAction: (action: "deploy" | "start" | "stop") => void;
@@ -24,7 +24,7 @@ interface Props {
 
 export const ServiceNode = ({
 	service,
-	selected,
+	className,
 	canDeploy,
 	onOpen,
 	onAction,
@@ -39,12 +39,10 @@ export const ServiceNode = ({
 			<ContextMenuTrigger asChild>
 				<button
 					type="button"
-					aria-pressed={selected}
 					onClick={() => onOpen()}
 					className={cn(
 						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
-						selected &&
-							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
+						className,
 					)}
 				>
 					<span className="flex items-center gap-2.5">
@@ -99,7 +97,7 @@ export const ServiceNode = ({
 				)}
 				<ContextMenuItem onSelect={() => onOpen("general")}>
 					<Eye className="text-muted-foreground" />
-					Open expanded
+					Open
 				</ContextMenuItem>
 				{canDeploy && (
 					<>

@@ -379,6 +379,11 @@ html.light {
 	color: var(--muted-foreground);
 }
 
+/* Centers page content at a max width while its scrollbar stays at the viewport edge. */
+@utility app-page-x {
+	padding-inline: max(1.25rem, calc((100% - 1336px) / 2));
+}
+
 @utility app-error {
 	display: block;
 	position: relative;
@@ -416,9 +421,7 @@ html.light {
 }
 
 /* Reused dashboard components wrap themselves in Card chrome; inside page shells the outermost card becomes a flat section. */
-html
-	:is(.app-flat, aside[aria-label="Service details"])
-	[data-slot="card"]:not([data-slot="card"] *) {
+html :is(.app-flat, .app-service) [data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
 	margin-inline: 0;
 	padding-inline: 0;
@@ -427,7 +430,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is(
 		[data-slot="card-header"],
@@ -438,7 +441,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	> div {
 	padding-inline: 0;
@@ -447,7 +450,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
 	font-size: 15px;
@@ -457,7 +460,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is([data-slot="card-title"], [data-slot="card-header"]):not(
 		[data-slot="card"] [data-slot="card"] *
@@ -467,7 +470,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
 	font-size: 13px;
@@ -475,7 +478,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
 	border-top-width: 0;
@@ -606,7 +609,7 @@ html p[id$="-form-item-message"] {
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
 
-/* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
+/* The service page recedes while a drawer (deployment logs) is stacked on top of it. */
 html .app-stackable {
 	transition:
 		transform 300ms ease-out,
@@ -632,7 +635,7 @@ html
 
 /* In settings every reused card becomes its own block, so groups read as separate pieces. */
 html
-	aside[aria-label="Service details"]
+	.app-service
 	[data-settings-section]
 	[data-slot="card"]:not([data-slot="card"] *) {
 	gap: 1rem;
@@ -643,7 +646,7 @@ html
 }
 
 html
-	aside[aria-label="Service details"]
+	.app-service
 	[data-settings-section]
 	[data-slot="card"]:not([data-slot="card"] *)
 	> :is(

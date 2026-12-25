@@ -128,7 +128,7 @@ export const ImpersonationBar = () => {
 		fullName(data?.user?.firstName, data?.user?.lastName) || data?.user?.email;
 
 	return (
-		<div className="fixed bottom-4 left-4 z-50 flex flex-col items-start gap-2">
+		<div className="fixed bottom-4 left-4 z-50 md:left-[calc(var(--sidebar-width,0rem)+1rem)] flex flex-col items-start gap-2">
 			{showBar && (
 				<div className="w-[400px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-[0_24px_60px_-20px_rgba(0,0,0,0.5)]">
 					<div className="flex items-center gap-2.5 border-b border-border px-4 py-3">

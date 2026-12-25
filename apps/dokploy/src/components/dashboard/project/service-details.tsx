@@ -14,8 +14,8 @@ const DatabasePanel = lazy(() =>
 );
 
 const PanelFallback = () => (
-	<div className="absolute inset-y-0 right-0 z-20 flex w-[max(60%,480px)] max-w-full flex-col border-l border-border bg-background max-md:w-full">
-		<div className="flex flex-col gap-3 px-[22px] pt-5">
+	<div className="flex min-h-0 flex-1 flex-col bg-background">
+		<div className="app-page-x flex flex-col gap-3 pt-5">
 			<div className="flex items-center gap-3">
 				<Skeleton className="size-9" />
 				<div className="flex flex-1 flex-col gap-1.5">
@@ -29,7 +29,7 @@ const PanelFallback = () => (
 				))}
 			</div>
 		</div>
-		<div className="flex flex-col gap-3 px-[22px] py-5">
+		<div className="app-page-x flex flex-col gap-3 py-5">
 			<Skeleton className="h-16 w-full" />
 			<Skeleton className="h-16 w-full" />
 			<Skeleton className="h-16 w-full" />

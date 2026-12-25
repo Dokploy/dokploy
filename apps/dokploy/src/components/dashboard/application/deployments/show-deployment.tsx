@@ -271,26 +271,24 @@ export const StackedPanel = ({
 	}, []);
 
 	useLayoutEffect(() => {
-		const panel = document.querySelector<HTMLElement>(
-			'aside[aria-label="Service details"]',
-		);
+		const panel = document.querySelector<HTMLElement>(".app-service");
 		if (!panel) return;
 		const measure = () => {
 			const rect = panel.getBoundingClientRect();
-			setFrame({ top: rect.top + 14, left: rect.left + 20 });
+			setFrame({
+				top: rect.top + 14,
+				left: Math.max(rect.left + 20, rect.right - 1080),
+			});
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
-		// Opened from a link, the service panel is still sliding in when first measured.
-		panel.addEventListener("animationend", measure);
 		openStackedPanels++;
 		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
-			panel.removeEventListener("animationend", measure);
 			openStackedPanels--;
 			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};
