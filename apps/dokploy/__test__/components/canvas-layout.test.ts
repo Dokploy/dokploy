@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	arrangeByConnections,
 	type Box,
+	contains,
 	gridPositions,
 	routeLinks,
 } from "../../src/components/dashboard/project/canvas-layout";
@@ -123,6 +124,46 @@ describe("routeLinks", () => {
 		const ends = routes.map((route) => route.arrow.split("L").at(-1));
 		expect(new Set(ends).size).toBe(2);
 	});
+
+	it("keeps the lines and labels of two services that use each other apart", () => {
+		const [there, back] = routeLinks(
+			[link("a", "b"), link("b", "a")],
+			new Map([
+				["a", box(0, 0)],
+				["b", box(0, 200)],
+			]),
+		);
+		const startX = (path = "") => Number(path.match(/^M([\d.]+)/)?.[1]);
+		expect(startX(there?.path)).not.toBe(startX(back?.path));
+		expect(
+			Math.abs((there?.label.y ?? 0) - (back?.label.y ?? 0)),
+		).toBeGreaterThan(22);
+	});
+
+	it.each([1, 4])(
+		"goes around the cards in between in a grid of %i columns",
+		(columns) => {
+			const ids = ["web", "api", "worker", "db", "cache"];
+			const grid = gridPositions(ids, columns, () => 100);
+			const boxes = new Map(
+				Object.entries(grid).map(([id, { x, y }]) => [id, box(x, y)]),
+			);
+			const routes = routeLinks(
+				[
+					link("web", "api"),
+					link("api", "db"),
+					link("api", "cache"),
+					link("worker", "db"),
+					link("worker", "cache"),
+				],
+				boxes,
+			);
+			for (const route of routes) {
+				const covering = [...boxes].filter(([, b]) => contains(b, route.label));
+				expect(covering).toEqual([]);
+			}
+		},
+	);
 
 	it("skips a connection to a service that is not on the canvas", () => {
 		expect(routeLinks([link("a", "b")], new Map([["a", box(0, 0)]]))).toEqual(

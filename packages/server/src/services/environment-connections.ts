@@ -3,13 +3,8 @@ import { environments } from "@dokploy/server/db/schema";
 import { parse as parseEnv } from "dotenv";
 import { eq } from "drizzle-orm";
 import { parse as parseYaml } from "yaml";
-import {
-	desiredReplicas,
-	type HighAvailabilityReplica,
-	listNodes,
-	listReplicas,
-} from "./high-availability";
-import { resolveServiceNetworks } from "./network";
+import type { ComposeSpecification } from "../utils/docker/types";
+import { resolveVariableReferences } from "../utils/docker/utils";
 
 export interface ServiceConnection {
 	from: string;
@@ -25,58 +20,82 @@ export interface ConnectionService {
 	composeFile?: string;
 }
 
+type Variable = [key: string, value: string];
+
 interface SharedVariables {
 	project?: string | null;
 	environment?: string | null;
 }
 
-const escapeRegExp = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const SEPARATORS = /(?::-|[\s,;|"'`<>{}[\]()])+/;
 
-/** Matches the whole host, so `api-x1` is not found inside `api-x1-worker` or `my.api-x1.com`. */
-const hostPattern = (host: string) =>
-	new RegExp(
-		`(?<![\\w.-])(?:tasks\\.)?${escapeRegExp(host)}(?![\\w-]|\\.\\w)`,
-		"i",
+/** Lists the hosts in a value, whether it is a bare host, a URL or a connection string. */
+const readHosts = (value: string) =>
+	value.split(SEPARATORS).flatMap((token) => {
+		const [, scheme, rest = ""] =
+			token.match(/^(?:\w+=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
+		const authority = rest.split(/[/?#]/, 1)[0] ?? "";
+		const afterUser = rest.slice(rest.lastIndexOf("@") + 1);
+		const candidates = [
+			...(scheme || !rest.includes("@")
+				? [authority.slice(authority.lastIndexOf("@") + 1)]
+				: []),
+			// Without a scheme, a domain after the @ is an email address. A password can also hold a slash.
+			...(rest.includes("@") && !readHost(afterUser).includes(".")
+				? [afterUser]
+				: []),
+		];
+		return candidates.map(readHost);
+	});
+
+const readHost = (address: string) =>
+	(address.split(/[:/?#]/, 1)[0] ?? "")
+		.toLowerCase()
+		.replace(/^tasks\./, "")
+		.replace(/\.$/, "");
+
+/** These list who may call the service, which is the opposite of what it depends on. */
+const ALLOWED_CALLERS = /CORS|ORIGIN|ALLOWED/i;
+
+const readVariables = (env: string | null, shared: SharedVariables) => {
+	const variables = {
+		service: parseEnv(env ?? ""),
+		project: parseEnv(shared.project ?? ""),
+		environment: parseEnv(shared.environment ?? ""),
+	};
+	// One unknown reference must not hide the other connections, so it is left as is.
+	return Object.entries(variables.service).map(
+		([key, value]): Variable => [
+			key,
+			resolveVariableReferences(
+				value,
+				variables,
+				(_scope, _ref, match) => match,
+			),
+		],
 	);
-
-/**
- * Resolves references like prepareEnvironmentVariables does, except that it leaves
- * an unknown one as is: one bad variable must not hide the other connections.
- */
-const resolveVariables = (env: string | null, shared: SharedVariables) => {
-	const own = parseEnv(env ?? "");
-	const project = parseEnv(shared.project ?? "");
-	const environment = parseEnv(shared.environment ?? "");
-	return Object.entries(own).map(([key, value]): [string, string] => [
-		key,
-		value
-			.replace(/\$\{\{project\.(.*?)\}\}/g, (ref, name) => project[name] ?? ref)
-			.replace(
-				/\$\{\{environment\.(.*?)\}\}/g,
-				(ref, name) => environment[name] ?? ref,
-			)
-			.replace(/\$\{\{(.*?)\}\}/g, (ref, name) => own[name] ?? ref),
-	]);
 };
 
-const readComposeVariables = (composeFile: string): [string, string][] => {
-	let services: unknown;
+const readComposeVariables = (composeFile: string): Variable[] => {
+	let services: ComposeSpecification["services"];
 	try {
-		services = parseYaml(composeFile)?.services;
+		services = parseYaml(composeFile, {
+			maxAliasCount: 10000,
+			merge: true,
+		})?.services;
 	} catch {
 		return [];
 	}
 	return Object.values(services ?? {}).flatMap((service) => {
 		const environment = service?.environment;
 		if (Array.isArray(environment)) {
-			return environment.map((entry): [string, string] => {
+			return environment.map((entry): Variable => {
 				const [key = "", ...value] = String(entry).split("=");
 				return [key, value.join("=")];
 			});
 		}
 		return Object.entries(environment ?? {}).map(
-			([key, value]): [string, string] => [key, String(value ?? "")],
+			([key, value]): Variable => [key, String(value ?? "")],
 		);
 	});
 };
@@ -88,25 +107,27 @@ export const findServiceConnections = (
 	const owners = new Map<string, Set<string>>();
 	for (const service of services) {
 		for (const host of service.hosts) {
-			owners.set(host, (owners.get(host) ?? new Set()).add(service.id));
+			const key = host.toLowerCase();
+			owners.set(key, (owners.get(key) ?? new Set()).add(service.id));
 		}
 	}
-	// Services can share a domain and split it by path, which leaves no single target.
-	const targets = [...owners].flatMap(([host, ids]) => {
-		const [id] = ids;
-		return ids.size === 1 && id ? [{ id, pattern: hostPattern(host) }] : [];
-	});
 
 	return services.flatMap((service) => {
 		const variables = [
-			...service.envs.flatMap((env) => resolveVariables(env, shared)),
+			...service.envs.flatMap((env) => readVariables(env, shared)),
 			...readComposeVariables(service.composeFile ?? ""),
 		];
 		const keysByTarget = new Map<string, Set<string>>();
 		for (const [key, value] of variables) {
-			for (const { id, pattern } of targets) {
-				if (id === service.id || !pattern.test(value)) continue;
-				keysByTarget.set(id, (keysByTarget.get(id) ?? new Set()).add(key));
+			if (ALLOWED_CALLERS.test(key)) continue;
+			for (const host of readHosts(value)) {
+				// Services can share a domain and split it by path, which leaves no single target.
+				const [target, ...others] = owners.get(host) ?? [];
+				if (!target || others.length > 0 || target === service.id) continue;
+				keysByTarget.set(
+					target,
+					(keysByTarget.get(target) ?? new Set()).add(key),
+				);
 			}
 		}
 		return [...keysByTarget].map(([to, keys]) => ({
@@ -126,7 +147,7 @@ export const findEnvironmentConnections = async (
 		includeDomains,
 	}: { canAccess: (serviceId: string) => boolean; includeDomains: boolean },
 ) => {
-	const domains = { columns: { host: true } } as const;
+	const domains = { columns: { host: true, enabled: true } } as const;
 	const environment = await db.query.environments.findFirst({
 		where: eq(environments.environmentId, environmentId),
 		columns: { env: true },
@@ -144,8 +165,8 @@ export const findEnvironmentConnections = async (
 			compose: {
 				columns: {
 					composeId: true,
-					appName: true,
 					env: true,
+					sourceType: true,
 					composeFile: true,
 				},
 				with: { domains },
@@ -160,8 +181,12 @@ export const findEnvironmentConnections = async (
 	});
 	if (!environment) return [];
 
-	const domainHosts = (service: { domains: { host: string }[] }) =>
-		includeDomains ? service.domains.map((domain) => domain.host) : [];
+	const domainHosts = (service: {
+		domains: { host: string; enabled: boolean }[];
+	}) =>
+		includeDomains
+			? service.domains.filter((d) => d.enabled).map((d) => d.host)
+			: [];
 	const database = (
 		id: string,
 		row: { appName: string; env: string | null },
@@ -181,7 +206,8 @@ export const findEnvironmentConnections = async (
 			id: row.composeId,
 			hosts: domainHosts(row),
 			envs: [row.env],
-			composeFile: row.composeFile,
+			// Compose files from Git are only read when they are deployed.
+			composeFile: row.sourceType === "raw" ? row.composeFile : undefined,
 		})),
 		...environment.postgres.map((row) => database(row.postgresId, row)),
 		...environment.mysql.map((row) => database(row.mysqlId, row)),
@@ -191,70 +217,8 @@ export const findEnvironmentConnections = async (
 		...environment.libsql.map((row) => database(row.libsqlId, row)),
 	];
 
-	return findServiceConnections(
-		services.filter((service) => canAccess(service.id)),
-		{ project: environment.project.env, environment: environment.env },
-	);
-};
-
-export interface ServiceReplicas {
-	serviceId: string;
-	desired: number;
-	/** Null when Docker could not be reached. */
-	tasks: HighAvailabilityReplica[] | null;
-	networks: string[];
-}
-
-export const findEnvironmentReplicas = async (
-	environmentId: string,
-	canAccess: (serviceId: string) => boolean,
-): Promise<ServiceReplicas[]> => {
-	const environment = await db.query.environments.findFirst({
-		where: eq(environments.environmentId, environmentId),
-		columns: { environmentId: true },
-		with: {
-			applications: {
-				columns: {
-					applicationId: true,
-					appName: true,
-					serverId: true,
-					replicas: true,
-					modeSwarm: true,
-					networkSwarm: true,
-					networkIds: true,
-					detachDokployNetwork: true,
-				},
-			},
-		},
-	});
-	const replicated = (environment?.applications ?? []).filter(
-		(application) =>
-			canAccess(application.applicationId) && desiredReplicas(application) > 1,
-	);
-
-	const nodesByServer = new Map<string | null, ReturnType<typeof listNodes>>();
-	const nodesOf = (serverId: string | null) => {
-		const nodes = nodesByServer.get(serverId) ?? listNodes(serverId);
-		nodesByServer.set(serverId, nodes);
-		return nodes;
-	};
-
-	return Promise.all(
-		replicated.map(async (application) => {
-			const [tasks, networks] = await Promise.all([
-				nodesOf(application.serverId)
-					.then((nodes) =>
-						listReplicas(application.serverId, application.appName, nodes),
-					)
-					.catch(() => null),
-				resolveServiceNetworks(application),
-			]);
-			return {
-				serviceId: application.applicationId,
-				desired: desiredReplicas(application),
-				tasks,
-				networks: networks.flatMap(({ Target }) => (Target ? [Target] : [])),
-			};
-		}),
-	);
+	return findServiceConnections(services, {
+		project: environment.project.env,
+		environment: environment.env,
+	}).filter(({ from, to }) => canAccess(from) && canAccess(to));
 };

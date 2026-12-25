@@ -17,7 +17,11 @@ vi.mock("@dokploy/server/services/permission", () => ({
 	checkEnvironmentAccess: vi.fn(async (_ctx, environmentId: string) => {
 		if (environmentId !== "env-1") throw new Error("no access");
 	}),
-	findMemberByUserId: vi.fn(async () => state.member),
+	getServiceAccess: vi.fn(
+		async () => (id: string) =>
+			state.member.role === "owner" ||
+			state.member.accessedServices.includes(id),
+	),
 	hasPermission: vi.fn(async (_ctx, permission: Record<string, string[]>) =>
 		Object.keys(permission).every((name) => state.granted.has(name)),
 	),
@@ -39,7 +43,7 @@ const caller = environmentRouter.createCaller({
 describe("environment.connections and environment.replicas access", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		state.granted = new Set(["envVars", "domain"]);
+		state.granted = new Set(["envVars", "domain", "service"]);
 		state.member = { role: "member", accessedServices: ["api"] };
 		state.connections.mockResolvedValue([{ from: "a", to: "b", keys: [] }]);
 		state.replicas.mockResolvedValue([]);
@@ -67,7 +71,17 @@ describe("environment.connections and environment.replicas access", () => {
 		expect(state.connections.mock.calls[0]?.[1].canAccess("db")).toBe(true);
 	});
 
+	it("returns no replicas without permission to read services", async () => {
+		state.granted = new Set(["envVars", "domain"]);
+		expect(await caller.replicas({ environmentId: "env-1" })).toEqual([]);
+		expect(state.replicas).not.toHaveBeenCalled();
+	});
+
 	it("uses domains only with permission to read them", async () => {
+		await caller.connections({ environmentId: "env-1" });
+		expect(state.connections.mock.calls[0]?.[1].includeDomains).toBe(true);
+
+		state.connections.mockClear();
 		state.granted = new Set(["envVars"]);
 		await caller.connections({ environmentId: "env-1" });
 		expect(state.connections.mock.calls[0]?.[1].includeDomains).toBe(false);

@@ -1,12 +1,4 @@
-import {
-	Loader2,
-	Maximize2Icon,
-	MinusIcon,
-	NetworkIcon,
-	PlusIcon,
-	SplineIcon,
-	Undo2Icon,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -22,12 +14,7 @@ import {
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
-import {
-	CanvasConnections,
-	type ServiceReplicas,
-	useConnections,
-	useReplicas,
-} from "./canvas-connections";
+import { CanvasConnections } from "./canvas-connections";
 import {
 	arrangeByConnections,
 	gridPositions,
@@ -36,11 +23,17 @@ import {
 	type Point,
 	STACK_OFFSET,
 } from "./canvas-layout";
+import { CanvasToolbar } from "./canvas-toolbar";
 import { CreateServiceMenu } from "./create-service-menu";
 import { EmptyCanvas } from "./empty-canvas";
 import { ServiceDependents } from "./service-dependents";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
+import {
+	type ReplicaSummary,
+	useConnections,
+	useReplicas,
+} from "./use-environment-graph";
 
 interface Props {
 	services: CanvasService[];
@@ -78,7 +71,7 @@ const CanvasNode = memo(
 		handlers,
 	}: {
 		service: CanvasService;
-		replicas?: ServiceReplicas;
+		replicas?: ReplicaSummary;
 		x: number;
 		y: number;
 		dimmed: boolean;
@@ -99,7 +92,9 @@ const CanvasNode = memo(
 				handlers.current.startDrag(e, service.id, { x, y });
 			}}
 			onClickCapture={(e) => handlers.current.clickCapture(e)}
-			onPointerEnter={() => handlers.current.hover(service.id)}
+			onPointerEnter={(e) =>
+				e.pointerType !== "touch" && handlers.current.hover(service.id)
+			}
 			onPointerLeave={() => handlers.current.hover(undefined)}
 			onFocus={() => handlers.current.hover(service.id)}
 			onBlur={() => handlers.current.hover(undefined)}
@@ -152,12 +147,14 @@ export const Canvas = ({
 		() => localStorage.getItem(CONNECTIONS_KEY) !== "hidden",
 	);
 	const [hoveredId, setHoveredId] = useState<string>();
+	// Touch has no hover, so the last card touched stays highlighted until the background is.
+	const [touchedId, setTouchedId] = useState<string>();
 	const [heights, setHeights] = useState<Record<string, number>>({});
 	const [beforeArrange, setBeforeArrange] = useState<Record<
 		string,
 		Point
 	> | null>(null);
-	const connections = useConnections(environmentId);
+	const { connections } = useConnections(environmentId);
 	const replicas = useReplicas(environmentId);
 	const [confirm, setConfirm] = useState<{
 		service: CanvasService;
@@ -167,8 +164,13 @@ export const Canvas = ({
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
 		setView(INITIAL_VIEW);
-		setBeforeArrange(null);
+		setHoveredId(undefined);
+		setTouchedId(undefined);
 	}, [storageKey]);
+
+	const serviceIds = services.map((service) => service.id).join();
+	// The old arrangement has no place for a service added since.
+	useEffect(() => setBeforeArrange(null), [serviceIds, storageKey]);
 
 	// Cards grow with a domain or replicas, and the lines have to meet their edges.
 	useLayoutEffect(() => {
@@ -304,6 +306,7 @@ export const Canvas = ({
 		const zoom = view.zoom;
 		const current = { id, moved: false };
 		drag.current = current;
+		if (id && e.pointerType === "touch") setTouchedId(id);
 
 		const onMove = (event: PointerEvent) => {
 			if (pinching.current) {
@@ -327,12 +330,16 @@ export const Canvas = ({
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			if (id && current.moved) {
+				setBeforeArrange(null);
 				setPositions((p) => {
 					localStorage.setItem(storageKey, JSON.stringify(p));
 					return p;
 				});
 			}
-			if (!id && !current.moved) onOpen(undefined);
+			if (!id && !current.moved) {
+				setTouchedId(undefined);
+				onOpen(undefined);
+			}
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -356,6 +363,7 @@ export const Canvas = ({
 			...positionOf(service.id, at),
 			height: heightOf(service.id),
 		}));
+		const marginX = columns === 1 ? 16 : INITIAL_VIEW.x;
 		const minX = Math.min(...points.map((p) => p.x));
 		const minY = Math.min(...points.map((p) => p.y));
 		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
@@ -363,17 +371,25 @@ export const Canvas = ({
 		const zoom = clampZoom(
 			Math.min(
 				1,
-				(rect.width - INITIAL_VIEW.x * 2) / width,
+				(rect.width - marginX * 2) / width,
 				(rect.height - INITIAL_VIEW.y * 2) / height,
 			),
 		);
 		setView({
 			zoom,
-			x:
-				Math.max(INITIAL_VIEW.x, (rect.width - width * zoom) / 2) - minX * zoom,
+			x: Math.max(marginX, (rect.width - width * zoom) / 2) - minX * zoom,
 			y: INITIAL_VIEW.y - minY * zoom,
 		});
 	};
+
+	const fittedKey = useRef("");
+	// A layout arranged on a larger screen would open cut off on a phone.
+	useEffect(() => {
+		if (columns > 1 || fittedKey.current === storageKey) return;
+		if (!services.length || services.some(({ id }) => !heights[id])) return;
+		fittedKey.current = storageKey;
+		if (Object.keys(positions).length > 0) fitView();
+	}, [columns, storageKey, services, heights, positions]);
 
 	const moveTo = (next: Record<string, Point>) => {
 		setPositions(next);
@@ -405,12 +421,15 @@ export const Canvas = ({
 		setShowConnections(!showConnections);
 	};
 
-	const focusedId = showConnections ? (hoveredId ?? selectedId) : undefined;
+	const activeId = hoveredId ?? selectedId ?? touchedId;
 	const related = new Set(
 		connections.flatMap(({ from, to }) =>
-			from === focusedId || to === focusedId ? [from, to] : [],
+			showConnections && (from === activeId || to === activeId)
+				? [from, to]
+				: [],
 		),
 	);
+	const focusedId = related.size > 0 ? activeId : undefined;
 	const boxes = new Map(
 		services.map((service) => {
 			const { x, y } = positionOf(service.id);
@@ -435,7 +454,7 @@ export const Canvas = ({
 			?.then(() => toast.success(`${service.name}: ${action} requested`))
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
+			utils.environment.invalidate(),
 			utils[service.type].one.invalidate(),
 		]);
 	};
@@ -532,62 +551,16 @@ export const Canvas = ({
 							projectName={projectName}
 						/>
 					</div>
-					<div className="absolute bottom-5 left-6 flex border border-input bg-card overflow-hidden rounded-lg">
-						<button
-							type="button"
-							aria-label="Zoom out"
-							onClick={() => zoomBy(1 / 1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<MinusIcon className="size-3.5" />
-						</button>
-						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[11px] text-muted-foreground">
-							{Math.round(view.zoom * 100)}%
-						</span>
-						<button
-							type="button"
-							aria-label="Zoom in"
-							onClick={() => zoomBy(1.2)}
-							className="flex size-8 items-center justify-center text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<PlusIcon className="size-3.5" />
-						</button>
-						<button
-							type="button"
-							aria-label="Fit to view"
-							onClick={() => fitView()}
-							className="flex size-8 items-center justify-center border-l border-input text-muted-foreground hover:bg-accent hover:text-foreground"
-						>
-							<Maximize2Icon className="size-3.5" />
-						</button>
-						{connections.length > 0 && (
-							<>
-								<button
-									type="button"
-									aria-pressed={showConnections}
-									onClick={toggleConnections}
-									className="flex h-8 items-center gap-1.5 border-l border-input px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-								>
-									<SplineIcon className="size-3.5" />
-									<span className="max-sm:sr-only">Connections</span>
-								</button>
-								<button
-									type="button"
-									onClick={toggleArrange}
-									className="flex h-8 items-center gap-1.5 border-l border-input px-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-								>
-									{beforeArrange ? (
-										<Undo2Icon className="size-3.5" />
-									) : (
-										<NetworkIcon className="size-3.5" />
-									)}
-									<span className="max-sm:sr-only">
-										{beforeArrange ? "Undo arrange" : "Arrange by connections"}
-									</span>
-								</button>
-							</>
-						)}
-					</div>
+					<CanvasToolbar
+						zoom={view.zoom}
+						onZoom={zoomBy}
+						onFit={() => fitView()}
+						hasConnections={connections.length > 0}
+						showConnections={showConnections}
+						onToggleConnections={toggleConnections}
+						arranged={!!beforeArrange}
+						onToggleArrange={toggleArrange}
+					/>
 				</>
 			)}
 			<AlertDialog

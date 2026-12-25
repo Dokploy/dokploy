@@ -65,7 +65,7 @@ export const ServiceActions = ({
 			?.then(() => toast.success(`${label} requested`))
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
-			utils.environment.one.invalidate(),
+			utils.environment.invalidate(),
 			utils[service.type].one.invalidate(),
 		]);
 	};

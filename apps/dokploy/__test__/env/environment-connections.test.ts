@@ -51,6 +51,7 @@ describe("findServiceConnections", () => {
 		"http://my-api-x1y2z3:3000",
 		"https://api-x1y2z3.example.com",
 		"https://example.api-x1y2z3",
+		"https://example.com/api-x1y2z3/v1",
 	])("ignores %s, which only contains the host", (value) => {
 		expect(
 			findServiceConnections([service("web", `URL=${value}`), service("api")]),
@@ -109,6 +110,36 @@ describe("findServiceConnections", () => {
 		).toEqual([{ from: "web", to: "api", keys: ["API"] }]);
 	});
 
+	it.each([
+		"db-x1y2z3",
+		"DB-X1Y2Z3:5432",
+		"postgres://orders:pa/ss#word@db-x1y2z3:5432/orders",
+		"jdbc:postgresql://db-x1y2z3:5432/orders",
+		"orders:password@tcp(db-x1y2z3:3306)/orders",
+		"host=db-x1y2z3 port=5432 user=orders",
+		"Server=db-x1y2z3;Port=5432;Database=orders",
+		"mongodb://user:password@other:27017,db-x1y2z3:27017/orders",
+		'{"url":"redis://db-x1y2z3:6379"}',
+	])("finds the host in %s", (value) => {
+		expect(
+			findServiceConnections([service("api", `DB='${value}'`), service("db")]),
+		).toEqual([{ from: "api", to: "db", keys: ["DB"] }]);
+	});
+
+	it.each([
+		"EMAIL_FROM=noreply@acme.com",
+		"EMAIL_FROM=Acme <noreply@acme.com>",
+		"CORS_ORIGIN=https://acme.com",
+		"ALLOWED_HOSTS=acme.com",
+	])("does not take %s for a dependency", (variable) => {
+		expect(
+			findServiceConnections([
+				service("api", variable),
+				service("web", null, ["web-x1y2z3", "acme.com"]),
+			]),
+		).toEqual([]);
+	});
+
 	it("reads the variables of a compose file, as a map or a list", () => {
 		const composeFile = `
 services:
@@ -132,6 +163,28 @@ services:
 		).toEqual([
 			{ from: "stack", to: "db", keys: ["DB_HOST"] },
 			{ from: "stack", to: "cache", keys: ["REDIS_URL"] },
+		]);
+	});
+
+	it("follows anchors and defaults in a compose file", () => {
+		const composeFile = `
+x-shared: &shared
+  DB_HOST: db-x1y2z3
+services:
+  one:
+    environment:
+      <<: *shared
+      CACHE_HOST: \${CACHE_HOST:-cache-x1y2z3}
+`;
+		expect(
+			findServiceConnections([
+				{ id: "stack", hosts: [], envs: [null], composeFile },
+				service("db"),
+				service("cache"),
+			]),
+		).toEqual([
+			{ from: "stack", to: "db", keys: ["DB_HOST"] },
+			{ from: "stack", to: "cache", keys: ["CACHE_HOST"] },
 		]);
 	});
 

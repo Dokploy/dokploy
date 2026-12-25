@@ -418,6 +418,18 @@ export const checkServicePermissionAndAccess = async (
 	}
 };
 
+/** Tells which services the user can open, for lists that hold many of them. */
+export const getServiceAccess = async (ctx: PermissionCtx) => {
+	const { role, accessedServices } = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	return (serviceId: string) =>
+		role === "owner" ||
+		role === "admin" ||
+		accessedServices.includes(serviceId);
+};
+
 export const checkServiceAccess = async (
 	ctx: PermissionCtx,
 	serviceId: string,

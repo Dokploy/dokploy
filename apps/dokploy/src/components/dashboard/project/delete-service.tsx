@@ -67,7 +67,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 						backup: undefined,
 					}),
 				});
-				await utils.environment.one.invalidate();
+				await utils.environment.invalidate();
 				await utils.project.all.invalidate();
 			})
 			.catch((error: Error) => toast.error(error.message));

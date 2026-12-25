@@ -10,15 +10,15 @@ import {
 } from "~/components/ui/context-menu";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import type { ServiceReplicas as Replicas } from "./canvas-connections";
 import { ServiceBadge } from "./service-badge";
 import { ServiceReplicas } from "./service-replicas";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
+import type { ReplicaSummary } from "./use-environment-graph";
 
 interface Props {
 	service: CanvasService;
-	replicas?: Replicas;
+	replicas?: ReplicaSummary;
 	selected: boolean;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;

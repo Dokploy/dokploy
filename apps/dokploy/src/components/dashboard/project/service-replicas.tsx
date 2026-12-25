@@ -1,12 +1,12 @@
 import { cn } from "~/lib/utils";
-import type { ServiceReplicas as Replicas } from "./canvas-connections";
+import type { ReplicaSummary } from "./use-environment-graph";
 
 const VISIBLE_TASKS = 2;
 
 export const ServiceReplicas = ({
-	replicas: { desired, tasks, networks },
+	replicas: { desired, tasks, network },
 }: {
-	replicas: Replicas;
+	replicas: ReplicaSummary;
 }) => {
 	const running = tasks?.filter((task) => task.state === "running").length;
 	const visible = tasks?.slice(0, VISIBLE_TASKS) ?? [];
@@ -21,7 +21,10 @@ export const ServiceReplicas = ({
 							{index > 0 && (
 								<span aria-hidden className="h-px w-3 flex-none bg-input" />
 							)}
-							<span className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-input px-2 py-1 text-foreground/85">
+							<span
+								title={task.state}
+								className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-input px-2 py-1 text-foreground/85"
+							>
 								<span
 									aria-hidden
 									className={cn(
@@ -32,6 +35,7 @@ export const ServiceReplicas = ({
 									)}
 								/>
 								<span className="truncate">{task.node}</span>
+								<span className="sr-only">{task.state}</span>
 							</span>
 						</span>
 					))}
@@ -42,7 +46,7 @@ export const ServiceReplicas = ({
 				{running === undefined
 					? `${desired} replicas`
 					: `${running} of ${desired} replicas`}
-				{networks[0] && ` on ${networks[0]}`}
+				{network && ` on ${network}`}
 			</span>
 		</span>
 	);

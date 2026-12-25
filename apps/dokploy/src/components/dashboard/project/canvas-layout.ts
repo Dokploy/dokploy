@@ -1,3 +1,6 @@
+import chunk from "lodash/chunk";
+import mean from "lodash/mean";
+
 export type Point = { x: number; y: number };
 export type Box = Point & { width: number; height: number };
 export type Link = { from: string; to: string };
@@ -10,11 +13,6 @@ export const STACK_OFFSET = 6;
 const COLUMN_GAP = 60;
 const ROW_GAP = 90;
 const MAX_ROW = 6;
-
-const chunk = <T>(items: T[], size: number) =>
-	Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
-		items.slice(i * size, (i + 1) * size),
-	);
 
 const GRID_STEP = { x: 260, y: 170 };
 const GRID_GAP = 34;
@@ -58,9 +56,6 @@ const getLevels = (ids: string[], links: Link[]) => {
 	return levels;
 };
 
-const average = (values: number[]) =>
-	values.reduce((sum, value) => sum + value, 0) / values.length;
-
 /**
  * Puts what everything depends on at the bottom and what depends on it above.
  * Services without connections go in rows of their own below the rest.
@@ -94,7 +89,7 @@ export const arrangeByConnections = (
 					const neighbours = links.flatMap((link) =>
 						link.from === id ? [link.to] : link.to === id ? [link.from] : [],
 					);
-					return [id, average(neighbours.map((n) => order.get(n) ?? 0))];
+					return [id, mean(neighbours.map((n) => order.get(n) ?? 0))];
 				}),
 			);
 			layer.sort((a, b) => (target.get(a) ?? 0) - (target.get(b) ?? 0));
@@ -132,21 +127,85 @@ const NORMAL: Record<Side, Point> = {
 	right: { x: 1, y: 0 },
 };
 
-const getSides = (from: Box, to: Box): [Side, Side] => {
+type Sides = [Side, Side];
+
+const facingSides = (from: Box, to: Box): Sides => {
 	if (to.y >= from.y + from.height) return ["bottom", "top"];
 	if (from.y >= to.y + to.height) return ["top", "bottom"];
 	return to.x >= from.x ? ["right", "left"] : ["left", "right"];
 };
 
-/** Lines that leave a card from the same side get their own port, ordered by where they go. */
-const getPort = (box: Box, side: Side, others: Box[], other: Box): Port => {
+const DETOURS: Sides[] = [
+	["right", "right"],
+	["bottom", "bottom"],
+	["top", "top"],
+	["left", "left"],
+];
+
+export const contains = (box: Box, { x, y }: Point) =>
+	x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+
+const getCurve = (start: Port, target: Port) => {
+	const out = NORMAL[start.side];
+	const into = NORMAL[target.side];
+	const end = { x: target.x + into.x * ARROW, y: target.y + into.y * ARROW };
+	const distance = Math.hypot(end.x - start.x, end.y - start.y);
+	const across = Math.abs(out.x === 0 ? end.y - start.y : end.x - start.x) / 2;
+	const bend =
+		start.side === target.side
+			? Math.min(90, 36 + distance * 0.1)
+			: Math.max(36, across);
+	return {
+		start,
+		a: { x: start.x + out.x * bend, y: start.y + out.y * bend },
+		b: { x: end.x + into.x * bend, y: end.y + into.y * bend },
+		end,
+		into,
+	};
+};
+
+type Curve = ReturnType<typeof getCurve>;
+
+const pointAt = ({ start, a, b, end }: Curve, t: number): Point => {
+	const u = 1 - t;
+	const mix = (axis: "x" | "y") =>
+		u ** 3 * start[axis] +
+		3 * u ** 2 * t * a[axis] +
+		3 * u * t ** 2 * b[axis] +
+		t ** 3 * end[axis];
+	return { x: mix("x"), y: mix("y") };
+};
+
+const SAMPLES = Array.from({ length: 15 }, (_, i) => (i + 1) / 16);
+
+/** The facing sides, unless the line would run behind another card and going around avoids it. */
+const getSides = (from: Box, to: Box, boxes: Box[]): Sides => {
+	const others = boxes.filter((box) => box !== from && box !== to);
+	const hidden = (sides: Sides) => {
+		const curve = getCurve(getPort(from, sides[0]), getPort(to, sides[1]));
+		return SAMPLES.filter((t) => {
+			const point = pointAt(curve, t);
+			return others.some((box) => contains(box, point));
+		}).length;
+	};
+	let best = facingSides(from, to);
+	let fewest = hidden(best);
+	for (const sides of DETOURS) {
+		if (fewest === 0) break;
+		const count = hidden(sides);
+		if (count < fewest) {
+			best = sides;
+			fewest = count;
+		}
+	}
+	return best;
+};
+
+const getPort = (box: Box, side: Side, index = 0, count = 1): Port => {
 	const vertical = side === "left" || side === "right";
-	const sorted = [...others].sort((a, b) =>
-		vertical ? a.y - b.y || a.x - b.x : a.x - b.x || a.y - b.y,
-	);
 	const length = vertical ? box.height : NODE_WIDTH;
-	const spacing = Math.min(PORT_SPACING, (length - 32) / sorted.length);
-	const shift = (sorted.indexOf(other) - (sorted.length - 1) / 2) * spacing;
+	const spacing = Math.min(PORT_SPACING, (length - 32) / count);
+	const shift = (index - (count - 1) / 2) * spacing;
 	return {
 		side,
 		x: vertical
@@ -162,39 +221,49 @@ export const routeLinks = <T extends Link>(
 	links: T[],
 	boxes: Map<string, Box>,
 ) => {
+	const all = [...boxes.values()];
 	const routes = links.flatMap((link) => {
 		const from = boxes.get(link.from);
 		const to = boxes.get(link.to);
-		return from && to ? [{ link, from, to, sides: getSides(from, to) }] : [];
+		return from && to
+			? [{ link, from, to, sides: getSides(from, to, all) }]
+			: [];
 	});
-	const othersOn = (box: Box, side: Side) =>
-		routes.flatMap((route) => {
-			if (route.from === box && route.sides[0] === side) return [route.to];
-			if (route.to === box && route.sides[1] === side) return [route.from];
-			return [];
-		});
+	type Route = (typeof routes)[number];
 
-	return routes.map(({ link, from, to, sides }) => {
-		const start = getPort(from, sides[0], othersOn(from, sides[0]), to);
-		const port = getPort(to, sides[1], othersOn(to, sides[1]), from);
-		const out = NORMAL[start.side];
-		const into = NORMAL[port.side];
-		const end = { x: port.x + into.x * ARROW, y: port.y + into.y * ARROW };
-		const bend = Math.max(
-			36,
-			(out.x === 0 ? Math.abs(end.y - start.y) : Math.abs(end.x - start.x)) / 2,
+	/** Every line on a side gets its own port, ordered by where it goes. */
+	const portOf = (route: Route, box: Box, side: Side) => {
+		const farEnd = (r: Route) => (r.from === box ? r.to : r.from);
+		const vertical = side === "left" || side === "right";
+		const onSide = routes
+			.filter(
+				(r) =>
+					(r.from === box && r.sides[0] === side) ||
+					(r.to === box && r.sides[1] === side),
+			)
+			.sort((r1, r2) => {
+				const a = farEnd(r1);
+				const b = farEnd(r2);
+				return vertical ? a.y - b.y || a.x - b.x : a.x - b.x || a.y - b.y;
+			});
+		return getPort(box, side, onSide.indexOf(route), onSide.length);
+	};
+
+	return routes.map((route) => {
+		const { link, from, to, sides } = route;
+		const target = portOf(route, to, sides[1]);
+		const curve = getCurve(portOf(route, from, sides[0]), target);
+		const { start, a, b, end, into } = curve;
+		const wing = { x: into.y * 4.5, y: into.x * 4.5 };
+		const isMutual = links.some(
+			(other) => other.from === link.to && other.to === link.from,
 		);
-		const a = { x: start.x + out.x * bend, y: start.y + out.y * bend };
-		const b = { x: end.x + into.x * bend, y: end.y + into.y * bend };
-		const side = { x: into.y * 4.5, y: into.x * 4.5 };
 		return {
 			link,
 			path: `M${start.x} ${start.y} C${a.x} ${a.y} ${b.x} ${b.y} ${end.x} ${end.y}`,
-			arrow: `M${end.x - side.x} ${end.y - side.y} L${end.x + side.x} ${end.y + side.y} L${port.x} ${port.y}Z`,
-			middle: {
-				x: (start.x + 3 * a.x + 3 * b.x + end.x) / 8,
-				y: (start.y + 3 * a.y + 3 * b.y + end.y) / 8,
-			},
+			arrow: `M${end.x - wing.x} ${end.y - wing.y} L${end.x + wing.x} ${end.y + wing.y} L${target.x} ${target.y}Z`,
+			// Two services that use each other get parallel lines, so their labels sit near opposite ends.
+			label: pointAt(curve, isMutual ? 0.3 : 0.5),
 		};
 	});
 };

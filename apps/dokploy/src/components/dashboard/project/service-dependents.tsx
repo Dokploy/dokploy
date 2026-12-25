@@ -1,18 +1,26 @@
 import { api } from "~/utils/api";
-import { useConnections } from "./canvas-connections";
+import { getDependents } from "./connections";
 import { type CanvasService, getEnvironmentServices } from "./services";
+import { useConnections } from "./use-environment-graph";
 
 /** Warns about the services that lose a connection when this one goes away. */
 export const ServiceDependents = ({ service }: { service: CanvasService }) => {
 	const { environmentId } = service;
-	const connections = useConnections(environmentId);
+	const { connections, isLoading } = useConnections(environmentId);
 	const { data: environment } = api.environment.one.useQuery({ environmentId });
-	const services = getEnvironmentServices(environment);
-	const dependents = connections.flatMap(({ from, to, keys }) => {
-		const dependent = services.find((s) => s.id === from);
-		return to === service.id && dependent ? [{ ...dependent, keys }] : [];
-	});
+	const dependents = getDependents(
+		service.id,
+		connections,
+		getEnvironmentServices(environment),
+	);
 
+	if (isLoading) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				Checking which services connect to it…
+			</p>
+		);
+	}
 	if (dependents.length === 0) return null;
 
 	return (
@@ -24,8 +32,8 @@ export const ServiceDependents = ({ service }: { service: CanvasService }) => {
 			</p>
 			<ul className="grid max-h-40 gap-1.5 overflow-y-auto">
 				{dependents.map((dependent) => (
-					<li key={dependent.id} className="flex justify-between gap-4">
-						<span className="truncate">{dependent.name}</span>
+					<li key={dependent.service.id} className="flex justify-between gap-4">
+						<span className="truncate">{dependent.service.name}</span>
 						<span className="truncate text-muted-foreground">
 							{dependent.keys.join(", ")}
 						</span>
