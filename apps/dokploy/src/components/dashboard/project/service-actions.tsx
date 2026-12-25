@@ -26,6 +26,7 @@ import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import { DeleteServiceDialog } from "./delete-service";
 import { RelocateServiceDialog } from "./relocate-service";
+import { ServiceDependents } from "./service-dependents";
 import type { CanvasService } from "./services";
 
 interface Props {
@@ -266,6 +267,7 @@ export const ServiceActions = ({
 							{confirm?.description}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					{confirm?.destructive && <ServiceDependents service={service} />}
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction

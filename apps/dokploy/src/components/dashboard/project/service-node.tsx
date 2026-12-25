@@ -10,12 +10,15 @@ import {
 } from "~/components/ui/context-menu";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import type { ServiceReplicas as Replicas } from "./canvas-connections";
 import { ServiceBadge } from "./service-badge";
+import { ServiceReplicas } from "./service-replicas";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
 
 interface Props {
 	service: CanvasService;
+	replicas?: Replicas;
 	selected: boolean;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;
@@ -24,6 +27,7 @@ interface Props {
 
 export const ServiceNode = ({
 	service,
+	replicas,
 	selected,
 	canDeploy,
 	onOpen,
@@ -42,7 +46,7 @@ export const ServiceNode = ({
 					aria-pressed={selected}
 					onClick={() => onOpen()}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
+						"relative flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
 						selected &&
 							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
 					)}
@@ -66,6 +70,7 @@ export const ServiceNode = ({
 							<span className="truncate">{service.domain}</span>
 						</span>
 					)}
+					{replicas && <ServiceReplicas replicas={replicas} />}
 				</button>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">

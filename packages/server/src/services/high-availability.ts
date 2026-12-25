@@ -81,7 +81,7 @@ const countEligibleNodes = (
 const otherConstraints = (placement: PlacementSwarm | null) =>
 	(placement?.Constraints ?? []).filter((c) => !isWorkersOnlyConstraint(c));
 
-const desiredReplicas = (
+export const desiredReplicas = (
 	application: Pick<Application, "modeSwarm" | "replicas">,
 ) =>
 	application.modeSwarm
@@ -197,7 +197,7 @@ export const getHighAvailabilityChecks = (
 	];
 };
 
-const listNodes = async (serverId: string | null) => {
+export const listNodes = async (serverId: string | null) => {
 	const docker = await getRemoteDocker(serverId);
 	const nodes: DockerNode[] = await docker.listNodes();
 	return nodes;
@@ -248,7 +248,7 @@ export const getHighAvailabilityReplicas = async (applicationId: string) => {
 	};
 };
 
-const listReplicas = async (
+export const listReplicas = async (
 	serverId: string | null,
 	appName: string,
 	nodes: DockerNode[],

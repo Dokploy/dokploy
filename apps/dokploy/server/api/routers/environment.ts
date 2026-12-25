@@ -4,6 +4,8 @@ import {
 	duplicateEnvironment,
 	filterEnvironmentServices,
 	findEnvironmentById,
+	findEnvironmentConnections,
+	findEnvironmentReplicas,
 	findEnvironmentsByProjectId,
 	IS_CLOUD,
 	updateEnvironmentById,
@@ -17,6 +19,7 @@ import {
 	checkPermission,
 	findMemberByUserId,
 	hasPermission,
+	type PermissionCtx,
 } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
@@ -37,6 +40,16 @@ import {
 	environments,
 	projects,
 } from "@/server/db/schema";
+
+const serviceAccessOf = async (ctx: PermissionCtx) => {
+	const { role, accessedServices } = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	return role === "owner" || role === "admin"
+		? () => true
+		: (serviceId: string) => accessedServices.includes(serviceId);
+};
 
 export const environmentRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -125,6 +138,27 @@ export const environmentRouter = createTRPCRouter({
 			}
 
 			return environment;
+		}),
+
+	connections: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			await checkEnvironmentAccess(ctx, input.environmentId, "read");
+			if (!(await hasPermission(ctx, { envVars: ["read"] }))) return [];
+			return findEnvironmentConnections(input.environmentId, {
+				canAccess: await serviceAccessOf(ctx),
+				includeDomains: await hasPermission(ctx, { domain: ["read"] }),
+			});
+		}),
+
+	replicas: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			await checkEnvironmentAccess(ctx, input.environmentId, "read");
+			return findEnvironmentReplicas(
+				input.environmentId,
+				await serviceAccessOf(ctx),
+			);
 		}),
 
 	byProjectId: protectedProcedure

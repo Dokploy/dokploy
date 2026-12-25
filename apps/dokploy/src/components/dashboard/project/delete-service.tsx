@@ -15,6 +15,7 @@ import {
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { api } from "~/utils/api";
+import { ServiceDependents } from "./service-dependents";
 import type { CanvasService } from "./services";
 
 interface Props {
@@ -91,6 +92,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 						can't be undone.
 					</DialogDescription>
 				</DialogHeader>
+				<ServiceDependents service={service} />
 				<form
 					id="delete-service"
 					className="grid gap-3"
