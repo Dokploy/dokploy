@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
+import { TagPatternsInput } from "~/components/shared/tag-patterns-input";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -47,7 +48,6 @@ import {
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { DEFAULT_GITHUB_URL } from "~/utils/github-utils";
-import { parseTriggerTagPatterns } from "~/utils/parse-trigger-tag-patterns";
 
 const GithubProviderSchema = z.object({
 	buildPath: z.string().min(1, "Path is required").default("/"),
@@ -64,7 +64,7 @@ const GithubProviderSchema = z.object({
 	githubId: z.string().min(1, "Github Provider is required"),
 	watchPaths: z.array(z.string()).optional(),
 	triggerType: z.enum(["push", "tag"]).default("push"),
-	triggerTags: z.string().default(""),
+	triggerTags: z.array(z.string()).default([]),
 	enableSubmodules: z.boolean().default(false),
 });
 
@@ -91,7 +91,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			githubId: "",
 			branch: "",
 			triggerType: "push",
-			triggerTags: "",
+			triggerTags: [],
 			enableSubmodules: false,
 		},
 		resolver: zodResolver(GithubProviderSchema),
@@ -143,7 +143,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 				githubId: data.githubId || "",
 				watchPaths: data.watchPaths || [],
 				triggerType: data.triggerType || "push",
-				triggerTags: data.triggerTags?.join(", ") || "",
+				triggerTags: data.triggerTags || [],
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
@@ -159,7 +159,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			githubId: data.githubId,
 			watchPaths: data.watchPaths || [],
 			triggerType: data.triggerType,
-			triggerTags: parseTriggerTagPatterns(data.triggerTags),
+			triggerTags: data.triggerTags,
 			enableSubmodules: data.enableSubmodules,
 		})
 			.then(async () => {
@@ -477,18 +477,26 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 								name="triggerTags"
 								render={({ field }) => (
 									<FormItem className="md:col-span-2">
-										<FormLabel>Tag patterns (optional)</FormLabel>
-										<FormControl>
-											<Input {...field} placeholder="all-*, go-*" />
-										</FormControl>
-										<p className="text-sm text-muted-foreground">
-											Separate patterns with commas, e.g. go-*, node-*. Commas
-											inside braces stay in one pattern: {"{go,node}-*"}. Use *
-											to match any characters. Matching is case-sensitive; leave
-											empty to deploy on any tag. Example: all-*, go-* matches
-											go-1, go-2 or all-1. Use a new tag name for each release.
-											Add all-* to each service to deploy them together.
-										</p>
+										<div className="flex items-center gap-2">
+											<FormLabel>Tag Patterns (optional)</FormLabel>
+											<TooltipProvider>
+												<Tooltip>
+													<TooltipTrigger asChild>
+														<HelpCircle className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
+													</TooltipTrigger>
+													<TooltipContent>
+														<p>
+															Only tags matching one of these deploy this
+															service. Leave empty to deploy on every tag.
+														</p>
+													</TooltipContent>
+												</Tooltip>
+											</TooltipProvider>
+										</div>
+										<TagPatternsInput
+											value={field.value ?? []}
+											onChange={field.onChange}
+										/>
 										<FormMessage />
 									</FormItem>
 								)}
