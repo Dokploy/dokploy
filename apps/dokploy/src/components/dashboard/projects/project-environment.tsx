@@ -64,6 +64,10 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 		},
 		resolver: zodResolver(updateProjectSchema),
 	});
+	// Read formState during render so React Hook Form subscribes to
+	// isDirty; reading it only in event callbacks can miss early edits.
+	const { isDirty } = form.formState;
+
 	useEffect(() => {
 		if (!isOpen) form.reset({ env: data?.env ?? "" });
 	}, [isOpen, data?.env, form]);
@@ -121,7 +125,19 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 					</DropdownMenuItem>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-6xl">
+			<DialogContent
+				className="sm:max-w-6xl"
+				onEscapeKeyDown={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+				onInteractOutside={(e) => {
+					if (isDirty && !confirm("Discard unsaved changes?")) {
+						e.preventDefault();
+					}
+				}}
+			>
 				<DialogHeader>
 					<DialogTitle>Project variables</DialogTitle>
 				</DialogHeader>
