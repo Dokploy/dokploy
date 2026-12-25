@@ -35,6 +35,7 @@ import {
 } from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { InvitationLinkDialog } from "./invitation-link-dialog";
 
 const addInvitation = z
 	.object({
@@ -111,6 +112,11 @@ export const AddInvitation = () => {
 	const { data: customRoles } = api.customRole.all.useQuery();
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const [error, setError] = useState<string | null>(null);
+	const [newInvitation, setNewInvitation] = useState<{
+		id: string;
+		email: string;
+	} | null>(null);
+	const [linkOpen, setLinkOpen] = useState(false);
 
 	const form = useForm<AddInvitation>({
 		defaultValues: {
@@ -149,6 +155,11 @@ export const AddInvitation = () => {
 		}
 	}, [form, activeOrganization?.defaultRole]);
 
+	const showInvitationLink = (created: { id: string; email: string }) => {
+		setNewInvitation(created);
+		setLinkOpen(true);
+	};
+
 	const onSubmit = async (data: AddInvitation) => {
 		setError(null);
 
@@ -177,9 +188,13 @@ export const AddInvitation = () => {
 						})
 						.catch((error: any) => {
 							toast.error(error.message);
+							showInvitationLink(result!);
 						});
 				} else {
 					toast.success("Invitation created");
+					if (!isCloud && result) {
+						showInvitationLink(result);
+					}
 				}
 
 				setOpen(false);
@@ -380,6 +395,13 @@ export const AddInvitation = () => {
 					</form>
 				</Form>
 			</DialogContent>
+			{newInvitation && (
+				<InvitationLinkDialog
+					invitation={newInvitation}
+					open={linkOpen}
+					onOpenChange={setLinkOpen}
+				/>
+			)}
 		</Dialog>
 	);
 };

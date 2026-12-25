@@ -1,5 +1,4 @@
 import { Link, useParams } from "@tanstack/react-router";
-import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { Mail, MoreHorizontal, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -7,6 +6,10 @@ import { toast } from "sonner";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
 import { AddUserPermissions } from "~/components/dashboard/settings/users/add-permissions";
 import { ChangeRole } from "~/components/dashboard/settings/users/change-role";
+import {
+	copyInvitationLink,
+	InvitationLinkDialog,
+} from "~/components/dashboard/settings/users/invitation-link-dialog";
 import { RemoveUserDialog } from "~/components/dashboard/settings/users/project-assignments/remove-user-dialog";
 import { ShowProjectAssignments } from "~/components/dashboard/settings/users/project-assignments/show-project-assignments";
 import { SecuritySettings } from "~/components/dashboard/settings/users/security-settings";
@@ -329,8 +332,16 @@ function InvitationsTable() {
 		isPending,
 		refetch,
 	} = api.organization.allInvitations.useQuery();
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { mutateAsync: inviteMember } =
+		api.organization.inviteMember.useMutation();
 	const { mutateAsync: removeInvitation } =
 		api.organization.removeInvitation.useMutation();
+	const [newInvitation, setNewInvitation] = useState<{
+		id: string;
+		email: string;
+	} | null>(null);
+	const [linkOpen, setLinkOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const q = query.trim().toLowerCase();
 	const rows = invitations
@@ -355,6 +366,23 @@ function InvitationsTable() {
 		refetch();
 	};
 
+	const inviteAgain = async (email: string, role: string) => {
+		try {
+			const created = await inviteMember({ email, role });
+			toast.success("Invitation created");
+			// Cloud emails the link; self-hosted admins have to share it themselves.
+			if (!isCloud && created) {
+				setNewInvitation(created);
+				setLinkOpen(true);
+			}
+		} catch (error) {
+			toast.error("Couldn't invite again", {
+				description: error instanceof Error ? error.message : undefined,
+			});
+		}
+		refetch();
+	};
+
 	const remove = async (invitationId: string) => {
 		await removeInvitation({ invitationId });
 		toast.success("Invitation removed");
@@ -371,6 +399,13 @@ function InvitationsTable() {
 				/>
 				<AddInvitation />
 			</div>
+			{newInvitation && (
+				<InvitationLinkDialog
+					invitation={newInvitation}
+					open={linkOpen}
+					onOpenChange={setLinkOpen}
+				/>
+			)}
 			{isPending ? (
 				<ListLoader />
 			) : rows?.length === 0 && !q ? (
@@ -435,12 +470,7 @@ function InvitationsTable() {
 											{open && (
 												<DropdownMenuItem
 													className="cursor-pointer"
-													onSelect={() => {
-														copy(
-															`${window.location.origin}/invitation?token=${invitation.id}`,
-														);
-														toast.success("Invitation link copied");
-													}}
+													onSelect={() => copyInvitationLink(invitation.id)}
 												>
 													Copy invitation link
 												</DropdownMenuItem>
@@ -451,6 +481,19 @@ function InvitationsTable() {
 													onSelect={() => cancel(invitation.id)}
 												>
 													Cancel invitation
+												</DropdownMenuItem>
+											)}
+											{status === "expired" && (
+												<DropdownMenuItem
+													className="cursor-pointer"
+													onSelect={() =>
+														inviteAgain(
+															invitation.email,
+															invitation.role ?? "member",
+														)
+													}
+												>
+													Invite again
 												</DropdownMenuItem>
 											)}
 											<DropdownMenuItem
