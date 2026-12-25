@@ -7,9 +7,8 @@ import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { ProjectCard } from "./project-card";
-import { getProjectServices } from "./project-services";
 import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
@@ -17,6 +16,29 @@ const PAGE_SIZE = 15;
 const GRID =
 	"grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3";
 const VIEW_KEY = "projects-view";
+
+type Project = RouterOutputs["project"]["all"][number];
+
+export interface ProjectRow {
+	project: Project;
+	serviceCount: number;
+	lastDeployedAt?: string;
+}
+
+const countServices = (project: Project) =>
+	project.environments.reduce(
+		(total, env) =>
+			total +
+			env.applications.length +
+			env.compose.length +
+			env.postgres.length +
+			env.mysql.length +
+			env.mariadb.length +
+			env.mongo.length +
+			env.redis.length +
+			env.libsql.length,
+		0,
+	);
 
 export const ProjectsHome = () => {
 	const { q = "" } = useSearch({ from: "/_app/projects" });
@@ -49,7 +71,7 @@ export const ProjectsHome = () => {
 		return (projects ?? []).map((project) => {
 			return {
 				project,
-				services: getProjectServices(project),
+				serviceCount: countServices(project),
 				lastDeployedAt: lastDeployedAt.get(project.projectId),
 			};
 		});
@@ -115,11 +137,11 @@ export const ProjectsHome = () => {
 						{Array.from({ length: 3 }, (_, i) => (
 							<div
 								key={i}
-								className="flex h-[152px] flex-col gap-2.5 rounded-lg border border-border bg-card p-4"
+								className="flex h-[116px] flex-col gap-2.5 rounded-lg border border-border bg-card p-4"
 							>
 								<Skeleton className="h-4 w-32" />
 								<Skeleton className="h-3 w-44" />
-								<Skeleton className="mt-auto h-7 w-36" />
+								<Skeleton className="mt-auto h-3 w-20" />
 							</div>
 						))}
 					</div>

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { ProjectActions } from "./project-actions";
-import type { ProjectRow } from "./project-services";
+import type { ProjectRow } from "./projects-home";
 
 interface Props {
 	rows: ProjectRow[];
@@ -26,7 +26,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 				</tr>
 			</thead>
 			<tbody>
-				{rows.map(({ project, services, lastDeployedAt }) => (
+				{rows.map(({ project, serviceCount, lastDeployedAt }) => (
 					<tr
 						key={project.projectId}
 						className="group relative transition-colors hover:bg-card"
@@ -48,7 +48,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 						<td
 							className={`${TD} text-[13px] text-muted-foreground tabular-nums`}
 						>
-							{services.length}
+							{serviceCount}
 						</td>
 						<td className={`${TD} text-[13px] text-muted-foreground`}>
 							{project.environments.map((env) => env.name).join(", ")}
@@ -65,7 +65,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 						<td className={`${TD} w-12 text-right`}>
 							<ProjectActions
 								project={project}
-								hasServices={services.length > 0}
+								hasServices={serviceCount > 0}
 							/>
 						</td>
 					</tr>
