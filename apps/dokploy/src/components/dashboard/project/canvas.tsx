@@ -1,5 +1,12 @@
 import { Loader2 } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	memo,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -168,7 +175,10 @@ export const Canvas = ({
 		setTouchedId(undefined);
 	}, [storageKey]);
 
-	const serviceIds = services.map((service) => service.id).join();
+	const serviceIds = services
+		.map((service) => service.id)
+		.sort()
+		.join();
 	// The old arrangement has no place for a service added since.
 	useEffect(() => setBeforeArrange(null), [serviceIds, storageKey]);
 
@@ -291,10 +301,14 @@ export const Canvas = ({
 	}, [selectedId]);
 
 	const heightOf = (id: string) => heights[id] ?? NODE_HEIGHT;
-	const grid = gridPositions(
-		services.map((service) => service.id),
-		columns,
-		heightOf,
+	const grid = useMemo(
+		() =>
+			gridPositions(
+				services.map((service) => service.id),
+				columns,
+				(id) => heights[id] ?? NODE_HEIGHT,
+			),
+		[services, columns, heights],
 	);
 	const positionOf = (id: string, at = positions): Point =>
 		at[id] ?? grid[id] ?? { x: 0, y: 0 };
@@ -430,20 +444,25 @@ export const Canvas = ({
 		),
 	);
 	const focusedId = related.size > 0 ? activeId : undefined;
-	const boxes = new Map(
-		services.map((service) => {
-			const { x, y } = positionOf(service.id);
-			const stack = replicas.has(service.id) ? STACK_OFFSET : 0;
-			return [
-				service.id,
-				{
-					x,
-					y: y - stack,
-					width: NODE_WIDTH + stack,
-					height: heightOf(service.id) + stack,
-				},
-			];
-		}),
+	// Routing every line is too slow to repeat on each pan or hover.
+	const boxes = useMemo(
+		() =>
+			new Map(
+				services.map(({ id }) => {
+					const { x, y } = positions[id] ?? grid[id] ?? { x: 0, y: 0 };
+					const stack = replicas.has(id) ? STACK_OFFSET : 0;
+					return [
+						id,
+						{
+							x,
+							y: y - stack,
+							width: NODE_WIDTH + stack,
+							height: (heights[id] ?? NODE_HEIGHT) + stack,
+						},
+					];
+				}),
+			),
+		[services, positions, grid, heights, replicas],
 	);
 
 	const runAction = async (

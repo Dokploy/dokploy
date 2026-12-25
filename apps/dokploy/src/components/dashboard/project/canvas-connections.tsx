@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { cn } from "~/lib/utils";
 import { type Box, contains, routeLinks } from "./canvas-layout";
 import { isBroken } from "./connections";
@@ -19,7 +20,11 @@ export const CanvasConnections = ({
 }: Props) => {
 	const byId = new Map(services.map((service) => [service.id, service]));
 	const cards = [...boxes.values()];
-	const lines = routeLinks(connections, boxes).map((route) => {
+	const routes = useMemo(
+		() => routeLinks(connections, boxes),
+		[connections, boxes],
+	);
+	const lines = routes.map((route) => {
 		const { from, to, keys } = route.link;
 		const focused = from === focusedId || to === focusedId;
 		const broken = isBroken(byId.get(from), byId.get(to));

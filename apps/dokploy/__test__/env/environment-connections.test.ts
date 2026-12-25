@@ -118,6 +118,9 @@ describe("findServiceConnections", () => {
 		"orders:password@tcp(db-x1y2z3:3306)/orders",
 		"host=db-x1y2z3 port=5432 user=orders",
 		"Server=db-x1y2z3;Port=5432;Database=orders",
+		"-Xmx1g -Dspring.datasource.url=jdbc:postgresql://db-x1y2z3:5432/orders",
+		"-Dredis.host=db-x1y2z3",
+		"--redis-url=redis://db-x1y2z3:6379",
 		"mongodb://user:password@other:27017,db-x1y2z3:27017/orders",
 		'{"url":"redis://db-x1y2z3:6379"}',
 	])("finds the host in %s", (value) => {

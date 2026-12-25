@@ -33,7 +33,7 @@ const SEPARATORS = /(?::-|[\s,;|"'`<>{}[\]()])+/;
 const readHosts = (value: string) =>
 	value.split(SEPARATORS).flatMap((token) => {
 		const [, scheme, rest = ""] =
-			token.match(/^(?:\w+=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
+			token.match(/^(?:[\w.-]+=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
 		const authority = rest.split(/[/?#]/, 1)[0] ?? "";
 		const afterUser = rest.slice(rest.lastIndexOf("@") + 1);
 		const candidates = [
