@@ -279,6 +279,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									applicationId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -287,6 +288,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									libsqlId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -295,6 +297,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									mariadbId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -303,6 +306,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									mongoId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -311,6 +315,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									mysqlId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -319,6 +324,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									postgresId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -327,6 +333,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									redisId: true,
 									name: true,
+									appName: true,
 									applicationStatus: true,
 								},
 							},
@@ -335,6 +342,7 @@ export const projectRouter = createTRPCRouter({
 								columns: {
 									composeId: true,
 									name: true,
+									appName: true,
 									composeStatus: true,
 								},
 							},
@@ -363,6 +371,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								applicationId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -370,6 +379,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								mariadbId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -377,6 +387,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								mongoId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -384,6 +395,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								mysqlId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -391,6 +403,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								postgresId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -398,6 +411,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								redisId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},
@@ -405,6 +419,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								composeId: true,
 								name: true,
+								appName: true,
 								composeStatus: true,
 							},
 						},
@@ -412,6 +427,7 @@ export const projectRouter = createTRPCRouter({
 							columns: {
 								libsqlId: true,
 								name: true,
+								appName: true,
 								applicationStatus: true,
 							},
 						},

@@ -2,6 +2,7 @@ import {
 	Box,
 	Clock,
 	Cpu,
+	Folder,
 	Hourglass,
 	Layers,
 	MemoryStick,
@@ -29,9 +30,14 @@ import {
 	TableRow,
 } from "~/components/ui/table";
 import { cn } from "~/lib/utils";
-import type { RouterOutputs } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 import { ContainerMonitoring } from "../container/show-container-monitoring";
 import { formatBytes, formatPercent, formatRate } from "./metric-chart";
+import {
+	findOwner,
+	listServiceOwners,
+	type ServiceOwner,
+} from "./project-usage";
 
 const Head = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => (
 	<TableHead>
@@ -40,6 +46,21 @@ const Head = ({ icon, children }: { icon: ReactNode; children: ReactNode }) => (
 			{children}
 		</span>
 	</TableHead>
+);
+
+const OwnerCell = ({ owner }: { owner?: ServiceOwner }) => (
+	<TableCell className="whitespace-nowrap">
+		{owner ? (
+			<div className="flex flex-col">
+				<span>{owner.projectName}</span>
+				<span className="text-xs text-muted-foreground">
+					{owner.environmentName} / {owner.serviceName}
+				</span>
+			</div>
+		) : (
+			<span className="text-muted-foreground">-</span>
+		)}
+	</TableCell>
 );
 
 interface Props {
@@ -55,13 +76,23 @@ export const ShowServerContainers = ({
 }: Props) => {
 	const [selected, setSelected] = useState<string | null>(null);
 	const [filter, setFilter] = useState("");
+	const { data: projects } = api.project.all.useQuery();
 
-	const query = filter.toLowerCase();
-	const rows = containers.filter((container) =>
-		[container.name, container.image, container.service ?? ""].some((value) =>
-			value.toLowerCase().includes(query),
-		),
+	const owners = listServiceOwners(projects ?? []);
+	const ownerById = new Map(
+		containers.map((container) => [container.id, findOwner(container, owners)]),
 	);
+	const query = filter.toLowerCase();
+	const rows = containers.filter((container) => {
+		const owner = ownerById.get(container.id);
+		return [
+			container.name,
+			container.image,
+			container.service ?? "",
+			owner?.projectName ?? "",
+			owner?.serviceName ?? "",
+		].some((value) => value.toLowerCase().includes(query));
+	});
 
 	return (
 		<Card className="bg-transparent">
@@ -97,6 +128,7 @@ export const ShowServerContainers = ({
 							<TableHeader>
 								<TableRow>
 									<Head icon={<Box className="size-4" />}>Name</Head>
+									<Head icon={<Folder className="size-4" />}>Project</Head>
 									<Head icon={<Cpu className="size-4" />}>CPU</Head>
 									<Head icon={<MemoryStick className="size-4" />}>Memory</Head>
 									<Head icon={<Network className="size-4" />}>Net</Head>
@@ -118,6 +150,7 @@ export const ShowServerContainers = ({
 										<TableCell className="max-w-[240px] truncate font-medium">
 											{container.name}
 										</TableCell>
+										<OwnerCell owner={ownerById.get(container.id)} />
 										<TableCell>{formatPercent(container.cpu)}</TableCell>
 										<TableCell>{formatBytes(container.memUsed)}</TableCell>
 										<TableCell className="whitespace-nowrap">
