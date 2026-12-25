@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { docker, paths } from "@dokploy/server/constants";
+import type { ServiceModeSwarm } from "@dokploy/server/db/schema/shared";
 import { isEncrypted } from "@dokploy/server/lib/encryption";
 import type { Compose } from "@dokploy/server/services/compose";
 import type { ContainerInfo, ResourceRequirements } from "dockerode";
@@ -674,6 +675,38 @@ export const calculateResources = ({
 	};
 };
 
+export const isJobMode = (mode?: ServiceModeSwarm | null) =>
+	!!(mode?.ReplicatedJob || mode?.GlobalJob);
+
+const modeKind = (mode?: ServiceModeSwarm | null) =>
+	(["ReplicatedJob", "GlobalJob", "Global"] as const).find(
+		(kind) => mode?.[kind],
+	) ?? "Replicated";
+
+/**
+ * Swarm cannot change a service's mode in place ("service mode change is not
+ * allowed"); the service has to be removed and created again.
+ */
+export const isSwarmModeChange = (
+	current?: ServiceModeSwarm | null,
+	next?: ServiceModeSwarm | null,
+) => modeKind(current) !== modeKind(next);
+
+/**
+ * Swarm stores job counts as unsigned integers and rejects anything else at
+ * deploy time, which during a mode switch is after the old service is gone.
+ */
+export const assertValidSwarmMode = (mode?: ServiceModeSwarm | null) => {
+	const job = mode?.ReplicatedJob;
+	for (const [name, value] of Object.entries(job ?? {})) {
+		if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+			throw new Error(
+				`Replicated Job ${name} must be a whole number of 0 or more, got ${value}`,
+			);
+		}
+	}
+};
+
 export const generateConfigContainer = (
 	application: Partial<ApplicationNested>,
 ) => {
@@ -737,16 +770,19 @@ export const generateConfigContainer = (
 						Order: "start-first",
 					},
 				}),
-		...(updateConfigSwarm
-			? { UpdateConfig: updateConfigSwarm }
-			: {
-					// default config if no updateConfigSwarm provided
-					UpdateConfig: {
-						Parallelism: 1,
-						Order: "start-first",
-						FailureAction: "rollback",
-					},
-				}),
+		// Swarm rejects job services that carry an update config.
+		...(isJobMode(modeSwarm)
+			? {}
+			: updateConfigSwarm
+				? { UpdateConfig: updateConfigSwarm }
+				: {
+						// default config if no updateConfigSwarm provided
+						UpdateConfig: {
+							Parallelism: 1,
+							Order: "start-first",
+							FailureAction: "rollback",
+						},
+					}),
 		...(stopGracePeriodSwarm !== null &&
 			stopGracePeriodSwarm !== undefined && {
 				StopGracePeriod: stopGracePeriodSwarm,

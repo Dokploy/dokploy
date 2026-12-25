@@ -56,7 +56,7 @@ const menuItems = [
 		id: "mode",
 		field: "modeSwarm",
 		label: "Mode",
-		description: "Replicated with a number of tasks, or global.",
+		description: "Replicated, global, or a job that runs to completion.",
 	},
 	{
 		id: "network",

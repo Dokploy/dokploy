@@ -14,11 +14,13 @@ import {
 	waitForSwarmServiceUpdate,
 } from "../docker/swarm-update";
 import {
+	assertValidSwarmMode,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
 	generateShmMount,
 	generateVolumeMounts,
+	isSwarmModeChange,
 	prepareEnvironmentVariables,
 } from "../docker/utils";
 import { sleep } from "../process/execAsync";
@@ -231,9 +233,17 @@ export const mechanizeDockerContainer = async (
 		console.log(error);
 		return null;
 	});
-	const forceUpdate = inspect
-		? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
-		: 0;
+	assertValidSwarmMode(Mode);
+	const recreate = !!inspect && isSwarmModeChange(inspect.Spec?.Mode, Mode);
+	// Like the update path below, keep service-level labels added outside
+	// Dokploy (e.g. traefik.* for the Swarm provider) when recreating.
+	const createSettings = recreate
+		? { ...settings, Labels: inspect?.Spec?.Labels ?? {} }
+		: settings;
+	const forceUpdate =
+		inspect && !recreate
+			? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
+			: 0;
 	const hadRunningTasks = inspect
 		? await docker
 				.listTasks({
@@ -247,7 +257,11 @@ export const mechanizeDockerContainer = async (
 		: false;
 
 	const mutateService = async () => {
-		if (inspect) {
+		if (inspect && recreate) {
+			await service.remove();
+			await waitForServiceRemoval(docker, appName);
+		}
+		if (inspect && !recreate) {
 			await service.update({
 				version: Number(inspect.Version.Index),
 				...settings,
@@ -261,9 +275,9 @@ export const mechanizeDockerContainer = async (
 				},
 			});
 		} else if (authConfig) {
-			await docker.createService(authConfig, settings);
+			await docker.createService(authConfig, createSettings);
 		} else {
-			await docker.createService(settings);
+			await docker.createService(createSettings);
 		}
 		return true as const;
 	};
@@ -303,6 +317,7 @@ export const mechanizeDockerContainer = async (
 
 	if (
 		!inspect ||
+		recreate ||
 		!hadRunningTasks ||
 		settings.Mode?.ReplicatedJob ||
 		settings.Mode?.GlobalJob
@@ -322,6 +337,25 @@ export const mechanizeDockerContainer = async (
 			updateConfig: settings.UpdateConfig,
 		}),
 	});
+};
+
+const waitForServiceRemoval = async (
+	docker: Awaited<ReturnType<typeof getRemoteDocker>>,
+	appName: string,
+) => {
+	const deadline = Date.now() + 30_000;
+	while (Date.now() < deadline) {
+		const exists = await docker
+			.getService(appName)
+			.inspect()
+			.then(() => true)
+			.catch(() => false);
+		if (!exists) return;
+		await sleep(500);
+	}
+	throw new Error(
+		`Swarm did not remove service ${appName} in time to change its mode`,
+	);
 };
 
 const getImageName = async (application: ApplicationNested) => {
