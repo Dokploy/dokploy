@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -31,8 +32,12 @@ export const DeleteServerModal = ({
 	onOpenChange,
 }: Props) => {
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+	const [uninstall, setUninstall] = useState(false);
 	const open = controlledOpen ?? uncontrolledOpen;
-	const setOpen = onOpenChange ?? setUncontrolledOpen;
+	const setOpen = (next: boolean) => {
+		(onOpenChange ?? setUncontrolledOpen)(next);
+		if (!next) setUninstall(false);
+	};
 	const utils = api.useUtils();
 
 	const { services, isLoading, deletingId, deleteService } = useServerServices(
@@ -46,7 +51,7 @@ export const DeleteServerModal = ({
 
 	const handleDeleteServer = async () => {
 		try {
-			const result = await deleteServer({ serverId });
+			const result = await deleteServer({ serverId, uninstall });
 			toast.success(`Server ${serverName} deleted successfully`);
 			if (result?.vectorAgentRemovalWarning) {
 				toast.error(
@@ -84,10 +89,33 @@ export const DeleteServerModal = ({
 						<Loader2 className="size-5 animate-spin text-muted-foreground" />
 					</div>
 				) : canDelete ? (
-					<AlertBlock type="info">
-						No services are associated with this server. You can delete it
-						safely.
-					</AlertBlock>
+					<div className="flex flex-col gap-3">
+						<AlertBlock type="info">
+							No services are associated with this server. You can delete it
+							safely.
+						</AlertBlock>
+						<label
+							htmlFor="delete-server-uninstall"
+							className="flex items-start gap-2 text-sm"
+						>
+							<Checkbox
+								id="delete-server-uninstall"
+								className="mt-0.5"
+								checked={uninstall}
+								disabled={isDeletingServer}
+								onCheckedChange={(checked) => setUninstall(checked === true)}
+							/>
+							<span className="flex flex-col gap-1">
+								Also uninstall Dokploy from the server
+								<span className="text-muted-foreground">
+									Removes Traefik, the monitoring agents, sandboxes, the Dokploy
+									network and everything in /etc/dokploy, including
+									certificates. Leaves Docker Swarm if nothing else uses it.
+									Docker, the build tools, volumes and the SSH key stay.
+								</span>
+							</span>
+						</label>
+					</div>
 				) : (
 					<div className="flex flex-col gap-3">
 						<AlertBlock type="warning">
@@ -109,7 +137,8 @@ export const DeleteServerModal = ({
 					</Button>
 					<Button
 						variant="destructive"
-						disabled={!canDelete || isDeletingServer}
+						disabled={!canDelete}
+						isLoading={isDeletingServer}
 						onClick={handleDeleteServer}
 					>
 						<Trash2 />
