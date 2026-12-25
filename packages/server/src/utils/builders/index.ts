@@ -166,9 +166,10 @@ export const mechanizeDockerContainer = async (
 		application.sourceType !== "docker" &&
 		!application.registry &&
 		!application.buildRegistry;
-	const image = isLocalBuildImage
+	const pinnedLocalImage = isLocalBuildImage
 		? await pinLocalImageTag(docker, appName, baseImage)
-		: baseImage;
+		: undefined;
+	const image = pinnedLocalImage?.image ?? baseImage;
 
 	const settings: CreateServiceOptions = {
 		authconfig: authConfig,
@@ -242,7 +243,7 @@ export const mechanizeDockerContainer = async (
 	const forceUpdate = inspect
 		? Number(inspect.Spec.TaskTemplate.ForceUpdate ?? 0) + 1
 		: 0;
-	const hadRunningTasks = inspect
+	const runningTasks = inspect
 		? await docker
 				.listTasks({
 					filters: JSON.stringify({
@@ -250,9 +251,32 @@ export const mechanizeDockerContainer = async (
 						"desired-state": ["running"],
 					}),
 				})
-				.then((tasks) => tasks.length > 0)
-				.catch(() => true)
+				.catch(() => null)
+		: null;
+	const hadRunningTasks = inspect
+		? runningTasks
+			? runningTasks.length > 0
+			: true
 		: false;
+
+	// If an existing local-build service still references the mutable :latest tag,
+	// point :latest back to the currently running container's image before updating
+	// the service to the new immutable sha-* tag so Swarm's PreviousSpec rolls back
+	// to the working image even on the first deploy after upgrading.
+	const preservedLegacyLatest =
+		isLocalBuildImage &&
+		pinnedLocalImage?.imageId &&
+		inspect &&
+		runningTasks &&
+		runningTasks.length > 0
+			? await preserveLegacyLatestForRollback(
+					docker,
+					appName,
+					inspect.Spec?.TaskTemplate?.ContainerSpec?.Image,
+					runningTasks,
+					pinnedLocalImage.imageId,
+				)
+			: false;
 
 	const mutateService = async () => {
 		if (inspect) {
@@ -315,6 +339,9 @@ export const mechanizeDockerContainer = async (
 		settings.Mode?.ReplicatedJob ||
 		settings.Mode?.GlobalJob
 	) {
+		if (preservedLegacyLatest && pinnedLocalImage?.imageId) {
+			await retagLatestImage(docker, appName, pinnedLocalImage.imageId);
+		}
 		return;
 	}
 
@@ -331,8 +358,11 @@ export const mechanizeDockerContainer = async (
 				updateConfig: settings.UpdateConfig,
 			}),
 		});
+		if (preservedLegacyLatest && pinnedLocalImage?.imageId) {
+			await retagLatestImage(docker, appName, pinnedLocalImage.imageId);
+		}
 	} catch (error) {
-		if (isLocalBuildImage) {
+		if (isLocalBuildImage && !preservedLegacyLatest) {
 			await restoreLatestTagAfterRollback(docker, service, appName, image);
 		}
 		throw error;
@@ -345,23 +375,78 @@ const pinLocalImageTag = async (
 	docker: Dockerode,
 	appName: string,
 	imageName: string,
-): Promise<string> => {
+): Promise<{ image: string; imageId?: string }> => {
 	try {
-		const localImage = docker.getImage(imageName);
-		const imageInfo = await localImage.inspect();
-		const shortId = imageInfo?.Id?.replace(/^[a-z0-9]+:/i, "").slice(0, 12);
-		if (!shortId || !/^[a-f0-9]+$/i.test(shortId)) {
-			return imageName;
+		const imageInfo = await docker.getImage(imageName).inspect();
+		const imageId = imageInfo?.Id;
+		const shortId = imageId?.replace(/^[a-z0-9]+:/i, "").slice(0, 12);
+		if (!imageId || !shortId || !/^[a-f0-9]+$/i.test(shortId)) {
+			return { image: imageName };
 		}
 		const pinnedTag = `${LOCAL_IMAGE_TAG_PREFIX}${shortId.toLowerCase()}`;
-		await localImage.tag({ repo: appName, tag: pinnedTag });
-		return `${appName}:${pinnedTag}`;
+		await docker.getImage(imageId).tag({ repo: appName, tag: pinnedTag });
+		return { image: `${appName}:${pinnedTag}`, imageId };
 	} catch (error) {
 		console.warn(
 			`Failed to pin local image ${imageName} to an immutable tag; falling back to ${imageName}:`,
 			error,
 		);
-		return imageName;
+		return { image: imageName };
+	}
+};
+
+const preserveLegacyLatestForRollback = async (
+	docker: Dockerode,
+	appName: string,
+	previousSpecImage: string | undefined,
+	runningTasks: Array<{
+		Status?: { State?: string; ContainerStatus?: { ContainerID?: string } };
+	}>,
+	newImageId: string,
+): Promise<boolean> => {
+	const latestTag = `${appName}:latest`;
+	const normalizedPrevious = previousSpecImage?.split("@")[0];
+	if (normalizedPrevious !== latestTag) {
+		return false;
+	}
+	const runningTask =
+		runningTasks.find(
+			(task) =>
+				task.Status?.State === "running" &&
+				task.Status?.ContainerStatus?.ContainerID,
+		) ?? runningTasks.find((task) => task.Status?.ContainerStatus?.ContainerID);
+	const containerId = runningTask?.Status?.ContainerStatus?.ContainerID;
+	if (!containerId) {
+		return false;
+	}
+	try {
+		const containerInfo = await docker.getContainer(containerId).inspect();
+		const previousImageId = containerInfo?.Image;
+		if (!previousImageId || previousImageId === newImageId) {
+			return false;
+		}
+		await docker
+			.getImage(previousImageId)
+			.tag({ repo: appName, tag: "latest" });
+		return true;
+	} catch (error) {
+		console.warn(
+			`Failed to preserve ${latestTag} for legacy Swarm rollback:`,
+			error,
+		);
+		return false;
+	}
+};
+
+const retagLatestImage = async (
+	docker: Dockerode,
+	appName: string,
+	imageId: string,
+): Promise<void> => {
+	try {
+		await docker.getImage(imageId).tag({ repo: appName, tag: "latest" });
+	} catch (error) {
+		console.warn(`Failed to update ${appName}:latest to ${imageId}:`, error);
 	}
 };
 
