@@ -14,6 +14,7 @@ vi.mock("@dokploy/server/db", () => ({
 
 import { prepareEnvironmentVariables } from "@dokploy/server/utils/docker/utils";
 import {
+	prepareEnvironmentVariablesWithVault,
 	resolveVaultReferences,
 	withResolvedVaultRefs,
 } from "@dokploy/server/utils/vault";
@@ -156,6 +157,62 @@ describe("resolveVaultReferences", () => {
 		await expect(
 			resolveVaultReferences("FOO=${{vault.doppler-prod.MISSING}}", scope),
 		).rejects.toThrow('secret "MISSING" not found');
+	});
+
+	it("resolves organization-scoped references without projectId (e.g. Traefik env)", async () => {
+		findMany.mockResolvedValue([
+			{
+				name: "vault",
+				providerType: "doppler",
+				config: { providerType: "doppler", serviceToken: "dp.st.token" },
+				assignments: [],
+			},
+		]);
+		mockFetch.mockResolvedValue(jsonResponse({ IONOS_API_KEY: "secret-key" }));
+
+		const resolved = await resolveVaultReferences(
+			"IONOS_API_KEY=${{vault.vault.IONOS_API_KEY}}",
+			{ organizationId: "org-1" },
+		);
+
+		expect(resolved).toBe("IONOS_API_KEY=secret-key");
+		expect(prepareEnvironmentVariables(resolved)).toEqual([
+			"IONOS_API_KEY=secret-key",
+		]);
+	});
+
+	it("still throws for unknown providers in organization-scoped resolution", async () => {
+		findMany.mockResolvedValue([]);
+
+		await expect(
+			resolveVaultReferences("IONOS_API_KEY=${{vault.missing.IONOS_API_KEY}}", {
+				organizationId: "org-1",
+			}),
+		).rejects.toThrow('Vault provider "missing" not found');
+	});
+
+	it("preserves secret values containing # and quotes when preparing Traefik env", async () => {
+		findMany.mockResolvedValue([
+			{
+				name: "vault",
+				providerType: "doppler",
+				config: { providerType: "doppler", serviceToken: "dp.st.token" },
+				assignments: [],
+			},
+		]);
+		mockFetch.mockResolvedValue(
+			jsonResponse({ IONOS_API_KEY: 'abc#def "quoted"' }),
+		);
+
+		const envs = await prepareEnvironmentVariablesWithVault(
+			"IONOS_API_KEY=${{vault.vault.IONOS_API_KEY}}\nAUTH=Bearer ${{IONOS_API_KEY}}",
+			{ organizationId: "org-1" },
+		);
+
+		expect(envs).toEqual([
+			'IONOS_API_KEY=abc#def "quoted"',
+			'AUTH=Bearer abc#def "quoted"',
+		]);
 	});
 });
 
