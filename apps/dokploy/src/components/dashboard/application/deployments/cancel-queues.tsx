@@ -14,7 +14,7 @@ import { api } from "~/utils/api";
 
 interface Props {
 	id: string;
-	type: "application" | "compose";
+	type: "application" | "compose" | "kubernetes";
 	children: React.ReactNode;
 }
 
@@ -22,7 +22,9 @@ export const CancelQueues = ({ id, type, children }: Props) => {
 	const { mutateAsync, isPending } =
 		type === "application"
 			? api.application.cleanQueues.useMutation()
-			: api.compose.cleanQueues.useMutation();
+			: type === "kubernetes"
+				? api.kubernetes.cleanQueues.useMutation()
+				: api.compose.cleanQueues.useMutation();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 
 	if (isCloud) {
@@ -48,6 +50,7 @@ export const CancelQueues = ({ id, type, children }: Props) => {
 							await mutateAsync({
 								applicationId: id || "",
 								composeId: id || "",
+								kubernetesId: id || "",
 							})
 								.then(() => {
 									toast.success("Queues are being cleaned");

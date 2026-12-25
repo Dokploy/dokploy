@@ -1,8 +1,8 @@
 import { prepareEnvironmentVariablesForShell } from "../docker/utils";
 import { getBuildAppDirectory } from "../filesystem/directory";
-import type { ApplicationNested } from ".";
+import type { BuildSource } from ".";
 
-export const getHerokuCommand = (application: ApplicationNested) => {
+export const getHerokuCommand = (application: BuildSource) => {
 	const { env, appName, cleanCache } = application;
 
 	const buildAppDirectory = getBuildAppDirectory(application);

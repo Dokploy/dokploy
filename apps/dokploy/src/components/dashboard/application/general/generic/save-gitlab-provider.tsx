@@ -47,6 +47,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const GitlabProviderSchema = z.object({
 	buildPath: z.string().min(1, "Path is required").default("/"),
@@ -75,10 +76,10 @@ interface Props {
 
 export const SaveGitlabProvider = ({ applicationId }: Props) => {
 	const { data: gitlabProviders } = api.gitlab.gitlabProviders.useQuery();
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const { mutateAsync, isPending: isSavingGitlabProvider } =
-		api.application.saveGitlabProvider.useMutation();
+		useServiceMutation("saveGitlabProvider");
 
 	const form = useForm({
 		defaultValues: {

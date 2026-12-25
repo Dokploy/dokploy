@@ -14,14 +14,16 @@ import { api } from "~/utils/api";
 
 interface Props {
 	id: string;
-	type: "application" | "compose";
+	type: "application" | "compose" | "kubernetes";
 	children: React.ReactNode;
 }
 export const RefreshToken = ({ id, type, children }: Props) => {
 	const { mutateAsync } =
 		type === "application"
 			? api.application.refreshToken.useMutation()
-			: api.compose.refreshToken.useMutation();
+			: type === "kubernetes"
+				? api.kubernetes.refreshToken.useMutation()
+				: api.compose.refreshToken.useMutation();
 	const utils = api.useUtils();
 	return (
 		<AlertDialog>
@@ -41,12 +43,15 @@ export const RefreshToken = ({ id, type, children }: Props) => {
 							await mutateAsync({
 								applicationId: id || "",
 								composeId: id || "",
+								kubernetesId: id || "",
 							})
 								.then(() => {
 									if (type === "application") {
 										utils.application.one.invalidate({
 											applicationId: id,
 										});
+									} else if (type === "kubernetes") {
+										utils.kubernetes.one.invalidate({ kubernetesId: id });
 									} else {
 										utils.compose.one.invalidate({
 											composeId: id,

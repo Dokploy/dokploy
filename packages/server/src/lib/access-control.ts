@@ -9,7 +9,7 @@ import { createAccessControl } from "better-auth/plugins/access";
  * The rest are Dokploy-specific resources.
  *
  * Enterprise-only resources (only assignable via custom roles):
- * deployment, envVars, server, registry, certificate, backup, domain, logs, monitoring, ai
+ * deployment, envVars, server, kubernetes, registry, certificate, backup, domain, logs, monitoring, ai
  */
 export const statements = {
 	// better-auth organization plugin defaults
@@ -38,6 +38,7 @@ export const statements = {
 	projectEnvVars: ["read", "write"],
 	environmentEnvVars: ["read", "write"],
 	server: ["read", "create", "delete", "terminal"],
+	kubernetes: ["read", "create", "delete"],
 	registry: ["read", "create", "delete"],
 	certificate: ["read", "create", "update", "delete"],
 	backup: ["read", "create", "update", "delete", "restore"],
@@ -68,6 +69,7 @@ export const enterpriseOnlyResources = new Set<string>([
 	"projectEnvVars",
 	"environmentEnvVars",
 	"server",
+	"kubernetes",
 	"registry",
 	"certificate",
 	"backup",
@@ -111,6 +113,7 @@ export const ownerRole = ac.newRole({
 	projectEnvVars: ["read", "write"],
 	environmentEnvVars: ["read", "write"],
 	server: ["read", "create", "delete", "terminal"],
+	kubernetes: ["read", "create", "delete"],
 	registry: ["read", "create", "delete"],
 	certificate: ["read", "create", "update", "delete"],
 	backup: ["read", "create", "update", "delete", "restore"],
@@ -154,6 +157,7 @@ export const adminRole = ac.newRole({
 	projectEnvVars: ["read", "write"],
 	environmentEnvVars: ["read", "write"],
 	server: ["read", "create", "delete", "terminal"],
+	kubernetes: ["read", "create", "delete"],
 	registry: ["read", "create", "delete"],
 	certificate: ["read", "create", "update", "delete"],
 	backup: ["read", "create", "update", "delete", "restore"],
@@ -208,6 +212,7 @@ export const memberRole = ac.newRole({
 	monitoring: ["read"],
 	// Org-level enterprise resources — member cannot manage these
 	server: [],
+	kubernetes: [],
 	registry: [],
 	certificate: [],
 	destination: [],

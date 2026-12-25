@@ -49,7 +49,8 @@ export type Services = {
 		| "mongo"
 		| "redis"
 		| "compose"
-		| "libsql";
+		| "libsql"
+		| "kubernetes";
 	description?: string | null;
 	id: string;
 	createdAt: string;
@@ -160,6 +161,14 @@ export const extractServices = (data: Environment | undefined) => {
 			assignedTo: item.assignedTo,
 		})) || [];
 
+	const kubernetes: Services[] =
+		data?.kubernetes?.map((item) => ({
+			...item,
+			type: "kubernetes" as const,
+			id: item.kubernetesId,
+			status: item.applicationStatus,
+		})) || [];
+
 	applications.push(
 		...mysql,
 		...redis,
@@ -168,6 +177,7 @@ export const extractServices = (data: Environment | undefined) => {
 		...mariadb,
 		...compose,
 		...libsql,
+		...kubernetes,
 	);
 
 	applications.sort((a, b) => {

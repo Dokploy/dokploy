@@ -1,12 +1,14 @@
 import {
 	deployApplication,
 	deployCompose,
+	deployKubernetes,
 	deployPreviewApplication,
 	rebuildApplication,
 	rebuildCompose,
 	rebuildPreviewApplication,
 	updateApplicationStatus,
 	updateCompose,
+	updateKubernetes,
 	updatePreviewDeployment,
 } from "@dokploy/server";
 import type { InMemoryJob } from "./in-memory-queue";
@@ -52,6 +54,16 @@ export const processDeploymentJob = async (job: InMemoryJob) => {
 					freshVolumes: job.data.freshVolumes,
 				});
 			}
+		} else if (job.data.applicationType === "kubernetes") {
+			await updateKubernetes(job.data.kubernetesId, {
+				applicationStatus: "running",
+			});
+			await deployKubernetes({
+				kubernetesId: job.data.kubernetesId,
+				titleLog: job.data.titleLog,
+				descriptionLog: job.data.descriptionLog,
+				pullCode: job.data.type === "deploy",
+			});
 		} else if (job.data.applicationType === "application-preview") {
 			await updatePreviewDeployment(job.data.previewDeploymentId, {
 				previewStatus: "running",

@@ -35,6 +35,7 @@ import {
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const GitProviderSchema = z.object({
 	buildPath: z.string().min(1, "Path is required").default("/"),
@@ -57,12 +58,11 @@ interface Props {
 }
 
 export const SaveGitProvider = ({ applicationId }: Props) => {
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 	const { data: sshKeys } = api.sshKey.allForApps.useQuery();
 	const navigate = useNavigate();
 
-	const { mutateAsync, isPending } =
-		api.application.saveGitProvider.useMutation();
+	const { mutateAsync, isPending } = useServiceMutation("saveGitProvider");
 
 	const form = useForm({
 		defaultValues: {

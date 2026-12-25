@@ -14,7 +14,7 @@ import { api } from "~/utils/api";
 
 interface Props {
 	id: string;
-	type: "application" | "compose";
+	type: "application" | "compose" | "kubernetes";
 	children: React.ReactNode;
 }
 
@@ -22,7 +22,9 @@ export const KillBuild = ({ id, type, children }: Props) => {
 	const { mutateAsync, isPending } =
 		type === "application"
 			? api.application.killBuild.useMutation()
-			: api.compose.killBuild.useMutation();
+			: type === "kubernetes"
+				? api.kubernetes.killBuild.useMutation()
+				: api.compose.killBuild.useMutation();
 
 	return (
 		<AlertDialog>
@@ -41,6 +43,7 @@ export const KillBuild = ({ id, type, children }: Props) => {
 							await mutateAsync({
 								applicationId: id || "",
 								composeId: id || "",
+								kubernetesId: id || "",
 							})
 								.then(() => {
 									toast.success("Build killed successfully");

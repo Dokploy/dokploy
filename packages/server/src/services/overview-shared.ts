@@ -8,7 +8,8 @@ export type OverviewServiceType =
 	| "mongo"
 	| "redis"
 	| "compose"
-	| "libsql";
+	| "libsql"
+	| "kubernetes";
 
 export interface OverviewService {
 	id: string;
@@ -81,14 +82,17 @@ export const getServiceOverviewIcon = (service: {
 }):
 	| { kind: "db"; engine: string }
 	| { kind: "custom"; url: string }
-	| { kind: "generic"; type: "application" | "compose" } => {
+	| { kind: "generic"; type: "application" | "compose" | "kubernetes" } => {
 	if (DB_ENGINE_ICON_TYPES.has(service.type)) {
 		return { kind: "db", engine: service.type };
 	}
 	if (service.icon) {
 		return { kind: "custom", url: service.icon };
 	}
-	return { kind: "generic", type: service.type as "application" | "compose" };
+	return {
+		kind: "generic",
+		type: service.type as "application" | "compose" | "kubernetes",
+	};
 };
 
 export type OverviewBackupKind = "backup" | "volumeBackup";

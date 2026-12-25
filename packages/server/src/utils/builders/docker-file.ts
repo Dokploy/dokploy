@@ -7,10 +7,10 @@ import {
 	getBuildAppDirectory,
 	getDockerContextPath,
 } from "../filesystem/directory";
-import type { ApplicationNested } from ".";
+import type { BuildSource } from ".";
 import { createEnvFileCommand } from "./utils";
 
-export const getDockerCommand = (application: ApplicationNested) => {
+export const getDockerCommand = (application: BuildSource) => {
 	const {
 		appName,
 		env,

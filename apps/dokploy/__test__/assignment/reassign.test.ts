@@ -48,6 +48,7 @@ const emptyServices = {
 	mongo: [],
 	redis: [],
 	libsql: [],
+	kubernetes: [],
 };
 
 // "Shop" was created by alice; bob added "shop-db" inside it.

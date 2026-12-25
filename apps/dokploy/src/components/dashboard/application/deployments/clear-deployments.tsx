@@ -14,7 +14,7 @@ import { api } from "~/utils/api";
 
 interface Props {
 	id: string;
-	type: "application" | "compose";
+	type: "application" | "compose" | "kubernetes";
 	children: React.ReactNode;
 }
 
@@ -23,7 +23,9 @@ export const ClearDeployments = ({ id, type, children }: Props) => {
 	const { mutateAsync, isPending } =
 		type === "application"
 			? api.application.clearDeployments.useMutation()
-			: api.compose.clearDeployments.useMutation();
+			: type === "kubernetes"
+				? api.kubernetes.clearDeployments.useMutation()
+				: api.compose.clearDeployments.useMutation();
 
 	return (
 		<AlertDialog>
@@ -45,12 +47,13 @@ export const ClearDeployments = ({ id, type, children }: Props) => {
 							await mutateAsync({
 								applicationId: id || "",
 								composeId: id || "",
+								kubernetesId: id || "",
 							})
 								.then(async () => {
 									toast.success("Old deployments cleared successfully");
 									await utils.deployment.allByType.invalidate({
 										id,
-										type: type as "application" | "compose",
+										type,
 									});
 								})
 								.catch((err) => {

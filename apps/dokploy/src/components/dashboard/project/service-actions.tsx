@@ -45,6 +45,7 @@ export const ServiceActions = ({
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { runServiceAction } = useServiceActions();
 	const redeployApplication = api.application.redeploy.useMutation();
+	const redeployKubernetes = api.kubernetes.redeploy.useMutation();
 	const redeployCompose = api.compose.redeploy.useMutation();
 	const reloadMutations = {
 		application: api.application.reload.useMutation(),
@@ -74,10 +75,12 @@ export const ServiceActions = ({
 			? () => redeployApplication.mutateAsync({ applicationId: service.id })
 			: service.type === "compose"
 				? () => redeployCompose.mutateAsync({ composeId: service.id })
-				: undefined;
+				: service.type === "kubernetes"
+					? () => redeployKubernetes.mutateAsync({ kubernetesId: service.id })
+					: undefined;
 
 	const reload =
-		appName && service.type !== "compose"
+		appName && service.type !== "compose" && service.type !== "kubernetes"
 			? () =>
 					reloadMutations[
 						service.type as keyof typeof reloadMutations
@@ -109,7 +112,7 @@ export const ServiceActions = ({
 
 	return (
 		<>
-			{canDeploy && appName && (
+			{canDeploy && appName && service.type !== "kubernetes" && (
 				<DockerTerminalModal
 					appName={appName}
 					serverId={serverId ?? ""}

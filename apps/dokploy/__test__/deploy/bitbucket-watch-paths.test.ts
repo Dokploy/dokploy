@@ -16,11 +16,15 @@ vi.mock("drizzle-orm", () => ({
 
 vi.mock("@/server/db/schema", () => ({
 	applications: { refreshToken: "application.refreshToken" },
+	kubernetes: { refreshToken: "kubernetes.refreshToken" },
 }));
 
 vi.mock("@dokploy/server/db", () => ({
 	db: {
-		query: { applications: { findFirst: mocks.applicationsFindFirst } },
+		query: {
+			applications: { findFirst: mocks.applicationsFindFirst },
+			kubernetes: { findFirst: vi.fn() },
+		},
 	},
 }));
 

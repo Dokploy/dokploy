@@ -116,6 +116,11 @@ export const cleanQueuesByCompose = async (composeId: string) => {
 	}
 };
 
+export const cleanQueuesByKubernetes = (kubernetesId: string) =>
+	myQueue.removeWaiting(
+		(data) => "kubernetesId" in data && data.kubernetesId === kubernetesId,
+	);
+
 export const cleanAllDeploymentQueue = async () => {
 	myQueue.clearWaiting();
 	return true;

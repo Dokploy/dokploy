@@ -4,6 +4,7 @@ import { AddApplication } from "~/components/dashboard/project/add-application";
 import { AddCompose } from "~/components/dashboard/project/add-compose";
 import { AddDatabase } from "~/components/dashboard/project/add-database";
 import { AddImport } from "~/components/dashboard/project/add-import";
+import { AddKubernetes } from "~/components/dashboard/project/add-kubernetes";
 import { AddTemplate } from "~/components/dashboard/project/add-template";
 import { Button } from "~/components/ui/button";
 import {
@@ -47,6 +48,9 @@ export const CreateServiceMenu = ({
 					projectName={projectName}
 					onClose={close}
 				/>
+				{permissions.kubernetes.read && (
+					<AddKubernetes environmentId={environmentId} onClose={close} />
+				)}
 				<AddDatabase
 					environmentId={environmentId}
 					projectName={projectName}

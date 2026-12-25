@@ -112,6 +112,14 @@ export const trackDeploymentResult = async (
 					},
 				},
 			},
+			kubernetes: {
+				columns: { sourceType: true, buildType: true },
+				with: {
+					environment: {
+						with: { project: { columns: { organizationId: true } } },
+					},
+				},
+			},
 			server: { columns: { organizationId: true, serverType: true } },
 		},
 	});
@@ -129,6 +137,14 @@ export const trackDeploymentResult = async (
 			service_type: "application",
 			source_type: deployment.application.sourceType,
 			build_type: deployment.application.buildType,
+		};
+	} else if (deployment.kubernetes) {
+		event = succeeded ? "deployment_succeeded" : "deployment_failed";
+		organizationId = deployment.kubernetes.environment.project.organizationId;
+		properties = {
+			service_type: "kubernetes",
+			source_type: deployment.kubernetes.sourceType,
+			build_type: deployment.kubernetes.buildType,
 		};
 	} else if (deployment.compose) {
 		event = succeeded ? "deployment_succeeded" : "deployment_failed";

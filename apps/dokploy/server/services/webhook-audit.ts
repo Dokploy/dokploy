@@ -3,7 +3,7 @@ import { db } from "@dokploy/server/db";
 import { requestNetworkFields } from "@dokploy/server/lib/audit-stream";
 import { createAuditLog } from "@dokploy/server/services/proprietary/audit-log";
 import { eq } from "drizzle-orm";
-import { applications, compose } from "@/server/db/schema";
+import { applications, compose, kubernetes } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 
 // Gitea also sends the GitHub header, so it has to be checked first.
@@ -58,6 +58,14 @@ const findDeployTarget = async (job: DeploymentJob) => {
 		});
 		return target && { ...target, id: job.composeId };
 	}
+	if (job.applicationType === "kubernetes") {
+		const target = await db.query.kubernetes.findFirst({
+			where: eq(kubernetes.kubernetesId, job.kubernetesId),
+			columns: { appName: true },
+			with: withOrganization,
+		});
+		return target && { ...target, id: job.kubernetesId };
+	}
 	const target = await db.query.applications.findFirst({
 		where: eq(applications.applicationId, job.applicationId),
 		columns: { appName: true },
@@ -83,7 +91,9 @@ export const auditWebhookDeploy = async (
 			userRole: "webhook",
 			action: "deploy",
 			resourceType:
-				job.applicationType === "compose" ? "compose" : "application",
+				job.applicationType === "application-preview"
+					? "application"
+					: job.applicationType,
 			resourceId: target.id,
 			resourceName: target.appName,
 			metadata: {

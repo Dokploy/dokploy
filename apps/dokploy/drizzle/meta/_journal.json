@@ -1590,6 +1590,13 @@
       "when": 1798172879534,
       "tag": "0226_database_schedules",
       "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1798186706737,
+      "tag": "0227_kubernetes",
+      "breakpoints": true
     }
   ]
 }

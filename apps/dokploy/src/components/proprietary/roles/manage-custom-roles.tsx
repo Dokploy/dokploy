@@ -117,6 +117,10 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 		label: "Servers",
 		description: "Manage remote servers and nodes",
 	},
+	kubernetes: {
+		label: "Kubernetes",
+		description: "Manage Kubernetes clusters and deploy applications to them",
+	},
 	registry: {
 		label: "Registries",
 		description: "Manage Docker image registries",
@@ -354,6 +358,17 @@ const ACTION_META: Record<
 			description: "Open an SSH root shell on remote servers",
 		},
 	},
+	kubernetes: {
+		read: {
+			label: "Read",
+			description: "View clusters and create applications on them",
+		},
+		create: { label: "Create", description: "Connect new clusters" },
+		delete: {
+			label: "Delete",
+			description: "Remove clusters from the organization",
+		},
+	},
 	registry: {
 		read: { label: "Read", description: "View configured Docker registries" },
 		create: { label: "Create", description: "Add new Docker registries" },
@@ -582,6 +597,7 @@ const ROLE_PRESETS: {
 			projectEnvVars: ["read"],
 			environmentEnvVars: ["read"],
 			server: ["read"],
+			kubernetes: ["read"],
 			registry: ["read"],
 			certificate: ["read"],
 			backup: ["read"],
@@ -651,6 +667,7 @@ const ROLE_PRESETS: {
 			projectEnvVars: ["read", "write"],
 			environmentEnvVars: ["read", "write"],
 			server: ["read", "create", "delete", "terminal"],
+			kubernetes: ["read", "create", "delete"],
 			registry: ["read", "create", "delete"],
 			certificate: ["read", "create", "delete"],
 			backup: ["read", "create", "delete", "restore"],

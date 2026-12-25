@@ -38,6 +38,7 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 
 	const mutations = {
 		application: api.application.delete.useMutation(),
+		kubernetes: api.kubernetes.delete.useMutation(),
 		compose: api.compose.delete.useMutation(),
 		postgres: api.postgres.remove.useMutation(),
 		mysql: api.mysql.remove.useMutation(),

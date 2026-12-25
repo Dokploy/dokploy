@@ -14,6 +14,26 @@ export const certificateType = pgEnum("certificateType", [
 	"custom",
 ]);
 
+export const sourceType = pgEnum("sourceType", [
+	"docker",
+	"git",
+	"github",
+	"gitlab",
+	"bitbucket",
+	"gitea",
+	"azure-devops",
+	"drop",
+]);
+
+export const buildType = pgEnum("buildType", [
+	"dockerfile",
+	"heroku_buildpacks",
+	"paketo_buildpacks",
+	"nixpacks",
+	"static",
+	"railpack",
+]);
+
 export const triggerType = pgEnum("triggerType", ["push", "tag"]);
 
 export const sqldNode = pgEnum("sqldNode", ["primary", "replica"]);

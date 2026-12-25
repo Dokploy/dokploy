@@ -7,7 +7,7 @@ import {
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
 import { eq } from "drizzle-orm";
-import { applications } from "@/server/db/schema";
+import { applications, kubernetes } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { auditWebhookDeploy } from "@/server/services/webhook-audit";
@@ -53,17 +53,23 @@ export default async function handler(
 			sendJson(res, 200, { message: "Ping received, webhook is active" });
 			return;
 		}
-		const application = await db.query.applications.findFirst({
-			where: eq(applications.refreshToken, refreshToken),
-			with: {
-				environment: {
-					with: {
-						project: true,
-					},
-				},
-				bitbucket: true,
-			},
+		const kubernetesService = await db.query.kubernetes.findFirst({
+			where: eq(kubernetes.refreshToken, refreshToken),
+			with: { bitbucket: true },
 		});
+		const application =
+			kubernetesService ??
+			(await db.query.applications.findFirst({
+				where: eq(applications.refreshToken, refreshToken),
+				with: {
+					environment: {
+						with: {
+							project: true,
+						},
+					},
+					bitbucket: true,
+				},
+			}));
 
 		if (!application) {
 			sendJson(res, 404, { message: "Application Not Found" });
@@ -278,11 +284,18 @@ export default async function handler(
 
 		try {
 			const jobData: DeploymentJob = {
-				applicationId: application.applicationId as string,
+				...("kubernetesId" in application
+					? {
+							kubernetesId: application.kubernetesId,
+							applicationType: "kubernetes",
+						}
+					: {
+							applicationId: application.applicationId,
+							applicationType: "application",
+						}),
 				titleLog: deploymentTitle,
 				...(deploymentHash && { descriptionLog: `Hash: ${deploymentHash}` }),
 				type: "deploy",
-				applicationType: "application",
 				server: !!application.serverId,
 				serverId: application.serverId ?? undefined,
 			};

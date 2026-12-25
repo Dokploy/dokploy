@@ -1,10 +1,10 @@
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 export const CreateMenuItemContent = ({
 	icon: Icon,
 	label,
 }: {
-	icon: LucideIcon;
+	icon: ComponentType<{ className?: string }>;
 	label: string;
 }) => (
 	<span className="flex items-center gap-3">

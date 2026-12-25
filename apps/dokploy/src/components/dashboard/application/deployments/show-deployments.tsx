@@ -28,6 +28,7 @@ interface Props {
 	type:
 		| "application"
 		| "compose"
+		| "kubernetes"
 		| "schedule"
 		| "server"
 		| "backup"
@@ -96,6 +97,9 @@ export const ShowDeployments = ({
 		isPending: isCancellingCompose,
 	} = api.compose.cancelDeployment.useMutation();
 
+	const cancelKubernetesDeployment =
+		api.kubernetes.cancelDeployment.useMutation();
+
 	const [url, setUrl] = useState("");
 
 	const webhookUrl = useMemo(
@@ -130,7 +134,8 @@ export const ShowDeployments = ({
 		setUrl(document.location.origin);
 	}, []);
 
-	const isService = type === "application" || type === "compose";
+	const isService =
+		type === "application" || type === "compose" || type === "kubernetes";
 	const [latest, ...history] = deployments ?? [];
 	const active =
 		latest && (latest.status === "done" || latest.status === "running")
@@ -373,12 +378,18 @@ export const ShowDeployments = ({
 							variant="destructive"
 							size="sm"
 							isLoading={
-								type === "application" ? isCancellingApp : isCancellingCompose
+								isCancellingApp ||
+								isCancellingCompose ||
+								cancelKubernetesDeployment.isPending
 							}
 							onClick={async () => {
 								try {
 									if (type === "application") {
 										await cancelApplicationDeployment({ applicationId: id });
+									} else if (type === "kubernetes") {
+										await cancelKubernetesDeployment.mutateAsync({
+											kubernetesId: id,
+										});
 									} else {
 										await cancelComposeDeployment({ composeId: id });
 									}
@@ -410,7 +421,7 @@ export const ShowDeployments = ({
 				<>
 					{active
 						? renderRow(active, true)
-						: (type === "application" || type === "compose") && (
+						: isService && (
 								<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
 									There is no active deployment for this service.
 								</div>

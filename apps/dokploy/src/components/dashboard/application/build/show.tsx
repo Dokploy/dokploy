@@ -25,7 +25,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 // Railpack versions from https://github.com/railwayapp/railpack/releases
 export const RAILPACK_VERSIONS = [
@@ -212,12 +212,8 @@ const resetData = (data: ApplicationData): AddTemplate => {
 };
 
 export const ShowBuildChooseForm = ({ applicationId }: Props) => {
-	const { mutateAsync, isPending } =
-		api.application.saveBuildType.useMutation();
-	const { data, refetch } = api.application.one.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId },
-	);
+	const { mutateAsync, isPending } = useServiceMutation("saveBuildType");
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const form = useForm({
 		defaultValues: {

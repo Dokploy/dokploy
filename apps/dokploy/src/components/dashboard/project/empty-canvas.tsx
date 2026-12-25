@@ -7,12 +7,14 @@ import {
 	PuzzleIcon,
 	Rocket,
 } from "lucide-react";
-import { forwardRef } from "react";
+import { type ComponentType, forwardRef } from "react";
 import { AddApplication } from "~/components/dashboard/project/add-application";
 import { AddCompose } from "~/components/dashboard/project/add-compose";
 import { AddDatabase } from "~/components/dashboard/project/add-database";
 import { AddImport } from "~/components/dashboard/project/add-import";
+import { AddKubernetes } from "~/components/dashboard/project/add-kubernetes";
 import { AddTemplate } from "~/components/dashboard/project/add-template";
+import { KubernetesIcon } from "~/components/icons/kubernetes-icon";
 import { api } from "~/utils/api";
 
 interface Props {
@@ -80,6 +82,17 @@ export const EmptyCanvas = ({ environmentId, projectName }: Props) => {
 							/>
 						</div>
 						<div className="grid gap-3 sm:grid-cols-2">
+							{permissions.kubernetes.read && (
+								<AddKubernetes
+									environmentId={environmentId}
+									trigger={
+										<ServiceRow
+											icon={KubernetesIcon}
+											title="Kubernetes application"
+										/>
+									}
+								/>
+							)}
 							<AddTemplate
 								environmentId={environmentId}
 								trigger={
@@ -129,7 +142,7 @@ ServiceCard.displayName = "ServiceCard";
 
 const ServiceRow = forwardRef<
 	HTMLButtonElement,
-	{ icon: LucideIcon; title: string }
+	{ icon: ComponentType<{ className?: string }>; title: string }
 >(({ icon: Icon, title, ...props }, ref) => (
 	<button
 		ref={ref}

@@ -29,7 +29,7 @@ export const UnitInput = ({
 			<input
 				type="number"
 				min={0}
-				step={step}
+				step="any"
 				value={value ? current : ""}
 				placeholder={placeholder}
 				disabled={disabled}

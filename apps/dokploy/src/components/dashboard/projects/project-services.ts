@@ -15,6 +15,7 @@ export const getProjectServices = (project: Project) =>
 			name: s.name,
 			status: s.composeStatus,
 		})),
+		...env.kubernetes.map((s) => toService(s.kubernetesId, s)),
 		...env.postgres.map((s) => toService(s.postgresId, s)),
 		...env.mysql.map((s) => toService(s.mysqlId, s)),
 		...env.mariadb.map((s) => toService(s.mariadbId, s)),

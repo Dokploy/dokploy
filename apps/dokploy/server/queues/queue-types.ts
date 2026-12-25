@@ -19,6 +19,15 @@ type DeployJob =
 			freshVolumes?: boolean;
 	  }
 	| {
+			kubernetesId: string;
+			titleLog: string;
+			descriptionLog: string;
+			server?: boolean;
+			type: "deploy" | "redeploy";
+			applicationType: "kubernetes";
+			serverId?: string;
+	  }
+	| {
 			applicationId: string;
 			titleLog: string;
 			descriptionLog: string;

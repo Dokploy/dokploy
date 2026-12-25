@@ -16,6 +16,7 @@ import {
 import { Secrets } from "~/components/ui/secrets";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const addEnvironmentSchema = z.object({
 	env: z.string(),
@@ -33,18 +34,9 @@ interface Props {
 export const ShowEnvironment = ({ applicationId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canWrite = permissions?.envVars.write ?? false;
-	const utils = api.useUtils();
-	const { mutateAsync, isPending } =
-		api.application.saveEnvironment.useMutation();
+	const { mutateAsync, isPending } = useServiceMutation("saveEnvironment");
 
-	const { data, refetch } = api.application.one.useQuery(
-		{
-			applicationId,
-		},
-		{
-			enabled: !!applicationId,
-		},
-	);
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const completionSource = useEnvCompletionSource({
 		projectEnv: data?.environment?.project?.env,
@@ -98,11 +90,8 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 			.then(async () => {
 				toast.success("Variables saved");
 				// Otherwise the reset effect re-applies the pre-save cached value
-				utils.application.one.setData({ applicationId }, (prev) =>
-					prev ? { ...prev, ...formData } : prev,
-				);
-				form.reset(formData);
 				await refetch();
+				form.reset(formData);
 			})
 			.catch(() => {
 				toast.error("Error saving variables");

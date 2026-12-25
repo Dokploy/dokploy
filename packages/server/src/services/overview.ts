@@ -7,6 +7,7 @@ import {
 	destinations,
 	domains,
 	environments,
+	kubernetes,
 	libsql,
 	mariadb,
 	mongo,
@@ -42,7 +43,8 @@ type TypeQueryConfig = {
 		| typeof mongo
 		| typeof redis
 		| typeof compose
-		| typeof libsql;
+		| typeof libsql
+		| typeof kubernetes;
 	idColumn: { name: string };
 	statusColumn: { name: string };
 	hasIcon: boolean;
@@ -161,9 +163,16 @@ const SERVICE_TYPE_CONFIGS: TypeQueryConfig[] = [
 		statusColumn: { name: "applicationStatus" },
 		hasIcon: false,
 	},
+	{
+		type: "kubernetes",
+		table: kubernetes,
+		idColumn: { name: "kubernetesId" },
+		statusColumn: { name: "applicationStatus" },
+		hasIcon: true,
+	},
 ];
 
-// Only application/compose have a deployments FK, so lastDeployAt only applies to those.
+// Only application/compose/kubernetes have a deployments FK, so lastDeployAt only applies to those.
 async function attachLastDeployAt(
 	services: OverviewService[],
 ): Promise<OverviewService[]> {
@@ -174,7 +183,11 @@ async function attachLastDeployAt(
 		.filter((s) => s.type === "compose")
 		.map((s) => s.id);
 
-	const [appDeploys, composeDeploys] = await Promise.all([
+	const kubernetesIds = services
+		.filter((s) => s.type === "kubernetes")
+		.map((s) => s.id);
+
+	const [appDeploys, composeDeploys, kubernetesDeploys] = await Promise.all([
 		applicationIds.length > 0
 			? db
 					.select({
@@ -195,6 +208,16 @@ async function attachLastDeployAt(
 					.where(inArray(deployments.composeId, composeIds))
 					.groupBy(deployments.composeId)
 			: Promise.resolve([]),
+		kubernetesIds.length > 0
+			? db
+					.select({
+						kubernetesId: deployments.kubernetesId,
+						lastDeployAt: max(deployments.createdAt),
+					})
+					.from(deployments)
+					.where(inArray(deployments.kubernetesId, kubernetesIds))
+					.groupBy(deployments.kubernetesId)
+			: Promise.resolve([]),
 	]);
 
 	const lastAppDeploy = new Map<string, string>();
@@ -210,7 +233,17 @@ async function attachLastDeployAt(
 		}
 	}
 
+	const lastKubernetesDeploy = new Map(
+		kubernetesDeploys.map((row) => [row.kubernetesId, row.lastDeployAt]),
+	);
+
 	return services.map((service) => {
+		if (service.type === "kubernetes") {
+			return {
+				...service,
+				lastDeployAt: lastKubernetesDeploy.get(service.id) ?? null,
+			};
+		}
 		if (service.type === "application") {
 			return {
 				...service,

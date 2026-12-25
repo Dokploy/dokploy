@@ -14,6 +14,7 @@ import {
 	compose,
 	deployments,
 	environments,
+	kubernetes,
 	projects,
 } from "@dokploy/server/db/schema";
 import { encodeBase64 } from "@dokploy/server/utils/docker/utils";
@@ -36,6 +37,7 @@ import {
 } from "./application";
 import { findBackupById } from "./backup";
 import { type Compose, findComposeById, updateCompose } from "./compose";
+import { findKubernetesById, type Kubernetes } from "./kubernetes";
 import {
 	findPreviewDeploymentById,
 	type PreviewDeployment,
@@ -75,6 +77,17 @@ export async function resolveServicePath(
 				label: "Compose",
 			};
 		}
+		if (data?.kubernetesId) {
+			const service = await findKubernetesById(data.kubernetesId as string);
+			const { environment } = service;
+			if (environment.project.organizationId !== orgId) {
+				return { href: null, label: "Kubernetes" };
+			}
+			return {
+				href: `/project/${environment.projectId}?environmentId=${environment.environmentId}&service=${service.kubernetesId}`,
+				label: "Kubernetes",
+			};
+		}
 	} catch {
 		// not found or unauthorized
 	}
@@ -98,6 +111,7 @@ export const findDeploymentById = async (deploymentId: string) => {
 			compose: {
 				columns: { composeId: true, appName: true, name: true, serverId: true },
 			},
+			kubernetes: { columns: { appName: true, name: true } },
 			schedule: true,
 		},
 	});
@@ -363,6 +377,47 @@ echo "Initializing deployment\n" >> ${logFilePath};
 			message: "Error creating the deployment",
 		});
 	}
+};
+
+export const createDeploymentKubernetes = async (
+	{ kubernetesId, appName, serverId }: Kubernetes,
+	{ title, description }: { title: string; description: string },
+) => {
+	await removeLastTenDeployments(kubernetesId, "kubernetes", serverId);
+	const { LOGS_PATH } = paths(!!serverId);
+	const logsPath = path.join(LOGS_PATH, appName);
+	const logPath = path.join(
+		logsPath,
+		`${appName}-${format(new Date(), "yyyy-MM-dd:HH:mm:ss")}.log`,
+	);
+	const [deployment] = await db
+		.insert(deployments)
+		.values({
+			kubernetesId,
+			title: title || "Deployment",
+			description,
+			logPath,
+			buildServerId: serverId,
+			startedAt: new Date().toISOString(),
+		})
+		.returning();
+
+	const command = `mkdir -p ${logsPath}; echo "Initializing deployment" >> ${logPath};`;
+	try {
+		if (serverId) {
+			await execAsyncRemote(serverId, command);
+		} else {
+			await execAsync(command);
+		}
+	} catch (error) {
+		await updateDeployment(deployment!.deploymentId, {
+			status: "error",
+			errorMessage: `An error have occurred: ${error instanceof Error ? error.message : error}`,
+			finishedAt: new Date().toISOString(),
+		});
+		throw error;
+	}
+	return deployment!;
 };
 
 export const createDeploymentBackup = async (
@@ -663,6 +718,7 @@ const getDeploymentsByType = async (
 	type:
 		| "application"
 		| "compose"
+		| "kubernetes"
 		| "server"
 		| "schedule"
 		| "previewDeployment"
@@ -696,6 +752,7 @@ const removeLastTenDeployments = async (
 	type:
 		| "application"
 		| "compose"
+		| "kubernetes"
 		| "server"
 		| "schedule"
 		| "previewDeployment"
@@ -859,6 +916,16 @@ const centralizedDeploymentsWith = {
 			},
 		},
 	},
+	kubernetes: {
+		columns: { kubernetesId: true, name: true, appName: true, icon: true },
+		with: {
+			environment: {
+				columns: { environmentId: true, name: true },
+				with: { project: { columns: { projectId: true, name: true } } },
+			},
+			server: { columns: { serverId: true, name: true, serverType: true } },
+		},
+	},
 	server: {
 		columns: { serverId: true, name: true, serverType: true },
 	},
@@ -913,8 +980,31 @@ async function getComposeIdsInOrg(
 	return rows.map((r) => r.composeId);
 }
 
+async function getKubernetesIdsInOrg(
+	orgId: string,
+	accessedServices: string[] | null,
+): Promise<string[]> {
+	const rows = await db
+		.select({ kubernetesId: kubernetes.kubernetesId })
+		.from(kubernetes)
+		.innerJoin(
+			environments,
+			eq(kubernetes.environmentId, environments.environmentId),
+		)
+		.innerJoin(projects, eq(environments.projectId, projects.projectId))
+		.where(
+			and(
+				eq(projects.organizationId, orgId),
+				accessedServices
+					? inArray(kubernetes.kubernetesId, accessedServices)
+					: undefined,
+			),
+		);
+	return rows.map((r) => r.kubernetesId);
+}
+
 /**
- * All deployments for applications and compose in the org.
+ * All deployments for applications, compose and Kubernetes in the org.
  * Pass accessedServices for members (only those services), null for owner/admin.
  */
 export const findAllDeploymentsCentralized = async (
@@ -925,18 +1015,26 @@ export const findAllDeploymentsCentralized = async (
 		return [];
 	}
 
-	const [appIds, compIds] = await Promise.all([
+	const [appIds, compIds, kubernetesIds] = await Promise.all([
 		getApplicationIdsInOrg(orgId, accessedServices),
 		getComposeIdsInOrg(orgId, accessedServices),
+		getKubernetesIdsInOrg(orgId, accessedServices),
 	]);
 
-	if (appIds.length === 0 && compIds.length === 0) {
+	if (
+		appIds.length === 0 &&
+		compIds.length === 0 &&
+		kubernetesIds.length === 0
+	) {
 		return [];
 	}
 
 	const conditions = [
 		...(appIds.length > 0 ? [inArray(deployments.applicationId, appIds)] : []),
 		...(compIds.length > 0 ? [inArray(deployments.composeId, compIds)] : []),
+		...(kubernetesIds.length > 0
+			? [inArray(deployments.kubernetesId, kubernetesIds)]
+			: []),
 	];
 	const whereClause =
 		conditions.length === 0
@@ -1128,7 +1226,7 @@ export const clearOldDeployments = async (
 };
 
 const deploymentOwnerQuery = {
-	columns: { applicationId: true, composeId: true },
+	columns: { applicationId: true, composeId: true, kubernetesId: true },
 	with: {
 		server: { columns: { organizationId: true } },
 		schedule: {

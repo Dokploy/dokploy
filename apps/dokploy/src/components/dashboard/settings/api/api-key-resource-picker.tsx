@@ -23,6 +23,7 @@ const toServiceNodes = (environment: Environment): ResourceNode[] =>
 		...environment.mongo.map((s) => [s.mongoId, s.name]),
 		...environment.redis.map((s) => [s.redisId, s.name]),
 		...environment.libsql.map((s) => [s.libsqlId, s.name]),
+		...environment.kubernetes.map((s) => [s.kubernetesId, s.name]),
 	].map(([id = "", name = ""]) => ({
 		id,
 		name,

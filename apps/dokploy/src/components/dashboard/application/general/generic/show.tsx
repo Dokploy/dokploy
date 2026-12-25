@@ -1,5 +1,5 @@
 import { Loader2, UploadCloud } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SaveDockerProvider } from "~/components/dashboard/application/general/generic/save-docker-provider";
 import { SaveGitProvider } from "~/components/dashboard/application/general/generic/save-git-provider";
@@ -17,6 +17,11 @@ import {
 	useConnectedRepoProviders,
 } from "~/components/shared/source-picker";
 import { api } from "~/utils/api";
+import {
+	KubernetesContext,
+	useServiceMutation,
+	useServiceQuery,
+} from "~/utils/hooks/use-service";
 import { SaveAzureDevopsProvider } from "./save-azure-devops-provider";
 import { SaveBitbucketProvider } from "./save-bitbucket-provider";
 import { SaveDragNDrop } from "./save-drag-n-drop";
@@ -44,12 +49,12 @@ interface Props {
 }
 
 export const ShowProviderForm = ({ applicationId }: Props) => {
+	const isKubernetes = useContext(KubernetesContext);
 	const { connected, isLoading } = useConnectedRepoProviders();
-	const { data: application, refetch } = api.application.one.useQuery({
-		applicationId,
-	});
-	const { mutateAsync: disconnectGitProvider } =
-		api.application.disconnectGitProvider.useMutation();
+	const { data: application, refetch } = useServiceQuery(applicationId);
+	const { mutateAsync: disconnectGitProvider } = useServiceMutation(
+		"disconnectGitProvider",
+	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canEdit = !!permissions?.service.create;
 
@@ -129,7 +134,13 @@ export const ShowProviderForm = ({ applicationId }: Props) => {
 	return (
 		<div className="flex flex-col gap-4 rounded-lg border p-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<SourceKindTabs value={kind} options={KINDS} onChange={setKind} />
+				<SourceKindTabs
+					value={kind}
+					options={
+						isKubernetes ? KINDS.filter((k) => k.value !== "drop") : KINDS
+					}
+					onChange={setKind}
+				/>
 				{summary && (
 					<button
 						type="button"

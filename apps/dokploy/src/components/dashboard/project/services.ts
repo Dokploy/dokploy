@@ -1,9 +1,9 @@
-import type { ServiceType } from "@dokploy/server/db/schema";
+import type { EnvironmentServiceType } from "@dokploy/server/db/schema";
 import type { RouterOutputs } from "~/utils/api";
 
 export interface CanvasService {
 	id: string;
-	type: ServiceType;
+	type: EnvironmentServiceType;
 	name: string;
 	environmentId: string;
 	status?: string | null;
@@ -56,6 +56,16 @@ export const getEnvironmentServices = (
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
+			icon: s.icon,
+			domain: s.domains[0]?.host,
+		})),
+		...environment.kubernetes.map((s) => ({
+			id: s.kubernetesId,
+			type: "kubernetes" as const,
+			name: s.name,
+			environmentId: environment.environmentId,
+			status: s.applicationStatus,
+			serverName: s.cluster.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
 		})),

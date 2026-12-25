@@ -47,6 +47,7 @@ import {
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { DEFAULT_GITHUB_URL } from "~/utils/github-utils";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const GithubProviderSchema = z.object({
 	buildPath: z.string().min(1, "Path is required").default("/"),
@@ -74,10 +75,10 @@ interface Props {
 
 export const SaveGithubProvider = ({ applicationId }: Props) => {
 	const { data: githubProviders } = api.github.githubProviders.useQuery();
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const { mutateAsync, isPending: isSavingGithubProvider } =
-		api.application.saveGithubProvider.useMutation();
+		useServiceMutation("saveGithubProvider");
 
 	const form = useForm({
 		defaultValues: {

@@ -3,6 +3,7 @@ import { ShowProviderForm } from "~/components/dashboard/application/general/gen
 import { SwitchRow } from "~/components/shared/switch-row";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 interface Props {
 	applicationId: string;
@@ -10,11 +11,8 @@ interface Props {
 
 export const ShowGeneralApplication = ({ applicationId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data, refetch } = api.application.one.useQuery(
-		{ applicationId },
-		{ enabled: !!applicationId },
-	);
-	const { mutateAsync: update } = api.application.update.useMutation();
+	const { data, refetch } = useServiceQuery(applicationId);
+	const { mutateAsync: update } = useServiceMutation("update");
 
 	const toggle = async (
 		field: "autoDeploy" | "cleanCache",

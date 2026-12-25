@@ -49,6 +49,7 @@ const findOrganizationResources = async (organizationId: string) => {
 						mongo: { columns: { mongoId: true } },
 						redis: { columns: { redisId: true } },
 						libsql: { columns: { libsqlId: true } },
+						kubernetes: { columns: { kubernetesId: true } },
 					},
 				},
 			},

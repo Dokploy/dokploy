@@ -1,7 +1,7 @@
 import { getDockerCommand } from "@dokploy/server/utils/builders/docker-file";
 import { getCreateFileCommand } from "../docker/utils";
 import { getBuildAppDirectory } from "../filesystem/directory";
-import type { ApplicationNested } from ".";
+import type { BuildSource } from ".";
 
 const nginxSpaConfig = `
 worker_processes 1;
@@ -28,7 +28,7 @@ http {
 }
 `;
 
-export const getStaticCommand = (application: ApplicationNested) => {
+export const getStaticCommand = (application: BuildSource) => {
 	const { publishDirectory, isStaticSpa } = application;
 	const buildAppDirectory = getBuildAppDirectory(application);
 	let command = "";

@@ -83,6 +83,8 @@ export const RESOURCE_LABELS: Record<AuditResourceType, string> = {
 	twoFactor: "Two-Factor Authentication",
 	user: "User",
 	vaultProvider: "Vault Provider",
+	kubernetes: "Kubernetes",
+	kubernetesCluster: "Kubernetes Cluster",
 	volumeBackup: "Volume Backup",
 	whitelabeling: "Whitelabeling",
 };

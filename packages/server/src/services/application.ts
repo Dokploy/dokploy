@@ -44,6 +44,7 @@ import {
 	writeDeploymentErrorLog,
 } from "./deployment";
 import { commentPreviewStatus } from "./github";
+import type { Kubernetes } from "./kubernetes";
 import { generateApplyPatchesCommand } from "./patch";
 import {
 	assertPreviewSource,
@@ -177,8 +178,8 @@ export const updateApplicationStatus = async (
 	return application;
 };
 
-const getCloneCommand = async (
-	application: Awaited<ReturnType<typeof findApplicationById>> & {
+export const getCloneCommand = async (
+	application: Pick<Application, keyof Kubernetes & keyof Application> & {
 		pullRequestNumber?: string | null;
 	},
 ) => {

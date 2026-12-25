@@ -7,6 +7,7 @@ import {
 
 const mocks = vi.hoisted(() => ({
 	applicationsFindFirst: vi.fn(),
+	kubernetesFindFirst: vi.fn(),
 	queueAdd: vi.fn(),
 }));
 
@@ -18,6 +19,7 @@ vi.mock("@/server/db/schema", () => ({
 	applications: {
 		refreshToken: "application.refreshToken",
 	},
+	kubernetes: { refreshToken: "kubernetes.refreshToken" },
 }));
 
 vi.mock("@dokploy/server/db", () => ({
@@ -26,6 +28,7 @@ vi.mock("@dokploy/server/db", () => ({
 			applications: {
 				findFirst: mocks.applicationsFindFirst,
 			},
+			kubernetes: { findFirst: mocks.kubernetesFindFirst },
 		},
 	},
 }));
@@ -141,6 +144,28 @@ describe("Deploy webhook for docker applications", () => {
 
 		expect(res.status).toHaveBeenCalledExactlyOnceWith(301);
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
+	});
+
+	it("queues a kubernetes service by its own id", async () => {
+		mocks.applicationsFindFirst.mockResolvedValue(undefined);
+		mocks.kubernetesFindFirst.mockResolvedValueOnce({
+			kubernetesId: "kubernetes-id",
+			sourceType: "docker",
+			dockerImage: `${IMAGE}:latest`,
+			autoDeploy: true,
+			serverId: null,
+		});
+		const res = createResponse();
+
+		await callHandler(createRequest({}, {}), res);
+
+		expect(res.status).toHaveBeenCalledExactlyOnceWith(200);
+		const [, job] = mocks.queueAdd.mock.calls[0] ?? [];
+		expect(job).toMatchObject({
+			kubernetesId: "kubernetes-id",
+			applicationType: "kubernetes",
+		});
+		expect(job).not.toHaveProperty("applicationId");
 	});
 
 	it("deploys the configured image when the request has no image info", async () => {

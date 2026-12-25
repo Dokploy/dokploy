@@ -26,7 +26,8 @@ export const deploy = async (jobData: DeploymentJob) => {
 
 type CancelDeploymentData =
 	| { applicationId: string; applicationType: "application" }
-	| { composeId: string; applicationType: "compose" };
+	| { composeId: string; applicationType: "compose" }
+	| { kubernetesId: string; applicationType: "kubernetes" };
 
 export const cancelDeployment = async (cancelData: CancelDeploymentData) => {
 	try {

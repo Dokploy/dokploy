@@ -25,6 +25,13 @@ export const serviceType = pgEnum("serviceType", [
 
 export type ServiceType = (typeof serviceType.enumValues)[number];
 
+export const environmentServiceTypes = [
+	...serviceType.enumValues,
+	"kubernetes",
+] as const;
+
+export type EnvironmentServiceType = (typeof environmentServiceTypes)[number];
+
 export const mountType = pgEnum("mountType", ["bind", "volume", "file"]);
 
 export const mounts = pgTable("mount", {

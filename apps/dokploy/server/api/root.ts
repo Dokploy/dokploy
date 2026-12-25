@@ -21,6 +21,8 @@ import { gitProviderRouter } from "./routers/git-provider";
 import { giteaRouter } from "./routers/gitea";
 import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
+import { kubernetesRouter } from "./routers/kubernetes";
+import { kubernetesClusterRouter } from "./routers/kubernetes-cluster";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
 import { mcpRouter } from "./routers/mcp";
@@ -118,6 +120,8 @@ export const appRouter = createTRPCRouter({
 	stripe: stripeRouter,
 	swarm: swarmRouter,
 	user: userRouter,
+	kubernetes: kubernetesRouter,
+	kubernetesCluster: kubernetesClusterRouter,
 	vaultProvider: vaultProviderRouter,
 	ai: aiRouter,
 	organization: organizationRouter,

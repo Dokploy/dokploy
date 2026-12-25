@@ -19,6 +19,7 @@ import {
 	Receipt,
 	ScrollText,
 	ShieldCheck,
+	Ship,
 	Smartphone,
 	Tags,
 	User,
@@ -198,6 +199,14 @@ export const SETTINGS_SECTION_META: {
 			"How deployments run: how many builds each server can run at the same time.",
 		isEnabled: ({ permissions, isCloud }) =>
 			!!permissions?.server.read && !isCloud,
+	},
+	{
+		key: "kubernetes",
+		label: "Kubernetes",
+		group: "Platform",
+		icon: Ship,
+		description: "Clusters your applications can be deployed to.",
+		isEnabled: ({ permissions }) => !!permissions?.kubernetes.read,
 	},
 	{
 		key: "billing",

@@ -2,7 +2,10 @@ import { db } from "@dokploy/server/db";
 import {
 	applications,
 	compose,
+	type EnvironmentServiceType,
+	environmentServiceTypes,
 	environments,
+	kubernetes,
 	libsql,
 	mariadb,
 	member,
@@ -11,13 +14,9 @@ import {
 	postgres,
 	projects,
 	redis,
-	type ServiceType,
 } from "@dokploy/server/db/schema";
 import { findOrganizationProjectTree } from "@dokploy/server/services/project";
-import {
-	SERVICE_ID_FIELD,
-	SERVICE_TYPES,
-} from "@dokploy/server/services/project-export-import/queries";
+import { SERVICE_ID_FIELD } from "@dokploy/server/services/project-export-import/queries";
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -26,7 +25,7 @@ type Writer = Pick<typeof db, "update">;
 
 export const setServicesAssignedTo = async (
 	serviceIds: string[],
-	serviceType: ServiceType,
+	serviceType: EnvironmentServiceType,
 	assignedTo: string,
 	executor: Writer = db,
 ) => {
@@ -80,6 +79,12 @@ export const setServicesAssignedTo = async (
 				.set({ assignedTo })
 				.where(inArray(libsql.libsqlId, serviceIds));
 			break;
+		case "kubernetes":
+			await executor
+				.update(kubernetes)
+				.set({ assignedTo })
+				.where(inArray(kubernetes.kubernetesId, serviceIds));
+			break;
 	}
 };
 
@@ -97,7 +102,7 @@ export const reassignResources = async (input: {
 	targetUserId: string;
 	projectIds: string[];
 	environmentIds: string[];
-	services: { id: string; type: ServiceType }[];
+	services: { id: string; type: EnvironmentServiceType }[];
 }) => {
 	const target = await db.query.member.findFirst({
 		where: and(
@@ -121,7 +126,7 @@ export const reassignResources = async (input: {
 	const serviceParents = new Map<
 		string,
 		{
-			type: ServiceType;
+			type: EnvironmentServiceType;
 			environmentId: string;
 			projectId: string;
 			assignedTo: string | null;
@@ -134,10 +139,12 @@ export const reassignResources = async (input: {
 				projectId: project.projectId,
 				assignedTo: env.assignedTo,
 			});
-			for (const type of SERVICE_TYPES) {
+			for (const type of environmentServiceTypes) {
 				const rows = env[type === "application" ? "applications" : type];
 				for (const row of rows as Record<string, unknown>[]) {
-					serviceParents.set(row[SERVICE_ID_FIELD[type]] as string, {
+					const idField =
+						type === "kubernetes" ? "kubernetesId" : SERVICE_ID_FIELD[type];
+					serviceParents.set(row[idField] as string, {
 						type,
 						environmentId: env.environmentId,
 						projectId: project.projectId,
@@ -186,7 +193,7 @@ export const reassignResources = async (input: {
 		)
 		.map(([id, parent]) => ({ id, type: parent.type }));
 
-	const serviceIdsByType = new Map<ServiceType, string[]>();
+	const serviceIdsByType = new Map<EnvironmentServiceType, string[]>();
 	for (const service of services) {
 		serviceIdsByType.set(service.type, [
 			...(serviceIdsByType.get(service.type) ?? []),

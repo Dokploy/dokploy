@@ -1,7 +1,7 @@
 import fs, { promises as fsPromises } from "node:fs";
 import path from "node:path";
 import { paths } from "@dokploy/server/constants";
-import type { Application } from "@dokploy/server/services/application";
+import type { BuildSource } from "../builders";
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 
 export const recreateDirectory = async (pathFolder: string): Promise<void> => {
@@ -74,7 +74,7 @@ export const removeComposeDirectory = async (
 	}
 };
 
-export const getBuildAppDirectory = (application: Application) => {
+export const getBuildAppDirectory = (application: BuildSource) => {
 	const serverId = application.buildServerId || application.serverId;
 	const { APPLICATIONS_PATH } = paths(!!serverId);
 	const { appName, buildType, sourceType, customGitBuildPath, dockerfile } =
@@ -109,7 +109,7 @@ export const getBuildAppDirectory = (application: Application) => {
 	return path.join(APPLICATIONS_PATH, appName, "code", buildPath ?? "");
 };
 
-export const getDockerContextPath = (application: Application) => {
+export const getDockerContextPath = (application: BuildSource) => {
 	const { APPLICATIONS_PATH } = paths(!!application.serverId);
 	const { appName, dockerContextPath } = application;
 

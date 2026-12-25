@@ -1,3 +1,4 @@
+import { skipToken } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Label } from "~/components/ui/label";
@@ -17,9 +18,12 @@ export type ResourceLimitServiceType =
 
 export const useResourceProfile = (
 	id: string,
-	type: ResourceLimitServiceType,
+	type: ResourceLimitServiceType | "kubernetes",
 ) =>
-	api.resourceLimitProfile.forService.useQuery({ id, type }, { enabled: !!id });
+	api.resourceLimitProfile.forService.useQuery(
+		type === "kubernetes" ? skipToken : { id, type },
+		{ enabled: !!id },
+	);
 
 export const describeProfileLimits = (
 	limits:

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 	})),
 	githubFindFirst: vi.fn(),
 	applicationsFindMany: vi.fn(),
+	kubernetesFindMany: vi.fn(),
 	composeFindMany: vi.fn(),
 	queueAdd: vi.fn(),
 	verify: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock("@/server/db/schema", () => ({
 		owner: "compose.owner",
 		githubId: "compose.githubId",
 	},
+	kubernetes: { branch: "kubernetes.branch" },
 	github: {
 		githubInstallationId: "github.githubInstallationId",
 	},
@@ -63,6 +65,7 @@ vi.mock("@dokploy/server/db", () => ({
 			applications: {
 				findMany: mocks.applicationsFindMany,
 			},
+			kubernetes: { findMany: mocks.kubernetesFindMany },
 			compose: {
 				findMany: mocks.composeFindMany,
 			},
@@ -173,6 +176,7 @@ const createTagRequest = (tagName: string) => {
 describe("GitHub app webhook auto-deploy", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mocks.kubernetesFindMany.mockResolvedValue([]);
 		mocks.githubFindFirst.mockResolvedValue({
 			githubId: "github-provider-id",
 			githubInstallationId: 12345,

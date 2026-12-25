@@ -122,6 +122,8 @@ export const AUDIT_RESOURCE_TYPES = [
 	"compose",
 	"network",
 	"vaultProvider",
+	"kubernetes",
+	"kubernetesCluster",
 	"dnsProvider",
 	"sandbox",
 	"telemetryProvider",

@@ -15,7 +15,7 @@ import { db } from "@dokploy/server/db";
 import { Webhooks } from "@octokit/webhooks";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
-import { applications, compose, github } from "@/server/db/schema";
+import { applications, compose, github, kubernetes } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
 import { queuePreviewDeployment } from "@/server/services/preview-deployment";
@@ -152,13 +152,31 @@ export default async function handler(
 				),
 			});
 
-			for (const app of apps) {
+			const kubernetesServices = await db.query.kubernetes.findMany({
+				where: and(
+					eq(kubernetes.sourceType, "github"),
+					eq(kubernetes.autoDeploy, true),
+					eq(kubernetes.triggerType, "tag"),
+					eq(kubernetes.repository, repository),
+					eq(kubernetes.owner, owner),
+					eq(kubernetes.githubId, githubResult.githubId),
+				),
+			});
+
+			for (const app of [...apps, ...kubernetesServices]) {
 				const jobData: DeploymentJob = {
-					applicationId: app.applicationId as string,
+					...("kubernetesId" in app
+						? {
+								kubernetesId: app.kubernetesId,
+								applicationType: "kubernetes",
+							}
+						: {
+								applicationId: app.applicationId,
+								applicationType: "application",
+							}),
 					titleLog: deploymentTitle,
 					descriptionLog: `Hash: ${deploymentHash}`,
 					type: "deploy",
-					applicationType: "application",
 					server: !!app.serverId,
 					serverId: app.serverId ?? undefined,
 				};
@@ -223,7 +241,8 @@ export default async function handler(
 				);
 			}
 
-			const totalApps = apps.length + composeApps.length;
+			const totalApps =
+				apps.length + kubernetesServices.length + composeApps.length;
 
 			if (totalApps === 0) {
 				sendJson(res, 200, { message: "No apps configured to deploy on tag" });
@@ -267,13 +286,32 @@ export default async function handler(
 				),
 			});
 
-			for (const app of apps) {
+			const kubernetesServices = await db.query.kubernetes.findMany({
+				where: and(
+					eq(kubernetes.sourceType, "github"),
+					eq(kubernetes.autoDeploy, true),
+					eq(kubernetes.triggerType, "push"),
+					eq(kubernetes.branch, branchName),
+					eq(kubernetes.repository, repository),
+					eq(kubernetes.owner, owner),
+					eq(kubernetes.githubId, githubResult.githubId),
+				),
+			});
+
+			for (const app of [...apps, ...kubernetesServices]) {
 				const jobData: DeploymentJob = {
-					applicationId: app.applicationId as string,
+					...("kubernetesId" in app
+						? {
+								kubernetesId: app.kubernetesId,
+								applicationType: "kubernetes",
+							}
+						: {
+								applicationId: app.applicationId,
+								applicationType: "application",
+							}),
 					titleLog: deploymentTitle,
 					descriptionLog: `Hash: ${deploymentHash}`,
 					type: "deploy",
-					applicationType: "application",
 					server: !!app.serverId,
 					serverId: app.serverId ?? undefined,
 				};
@@ -355,7 +393,8 @@ export default async function handler(
 				);
 			}
 
-			const totalApps = apps.length + composeApps.length;
+			const totalApps =
+				apps.length + kubernetesServices.length + composeApps.length;
 			const emptyApps = totalApps === 0;
 
 			if (emptyApps) {

@@ -36,7 +36,7 @@ export const deploymentFunction = inngest.createFunction(
 		cancelOn: [
 			{
 				event: "deployment/cancelled",
-				if: "async.data.applicationId == event.data.applicationId || async.data.composeId == event.data.composeId",
+				if: "async.data.applicationId == event.data.applicationId || async.data.composeId == event.data.composeId || async.data.kubernetesId == event.data.kubernetesId",
 				timeout: "1h", // Allow cancellation for up to 1 hour
 			},
 		],
@@ -170,7 +170,9 @@ app.post(
 			const identifier =
 				data.applicationType === "application"
 					? `applicationId: ${data.applicationId}`
-					: `composeId: ${data.composeId}`;
+					: data.applicationType === "compose"
+						? `composeId: ${data.composeId}`
+						: `kubernetesId: ${data.kubernetesId}`;
 
 			logger.info("Deployment cancellation event sent", {
 				...data,

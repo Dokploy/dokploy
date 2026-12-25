@@ -39,6 +39,7 @@ import {
 import { Switch } from "~/components/ui/switch";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const Schema = z.object({
 	azureDevopsId: z.string().min(1, "Azure DevOps account is required"),
@@ -61,16 +62,13 @@ interface Props {
 
 export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 	const { data: providers } = api.azureDevops.azureDevopsProviders.useQuery();
-	const application = api.application.one.useQuery(
-		{ applicationId: id },
-		{ enabled: type === "application" },
-	);
+	const application = useServiceQuery(id, type === "application");
 	const compose = api.compose.one.useQuery(
 		{ composeId: id },
 		{ enabled: type === "compose" },
 	);
 	const service = type === "application" ? application : compose;
-	const saveApplication = api.application.saveAzureDevopsProvider.useMutation();
+	const saveApplication = useServiceMutation("saveAzureDevopsProvider");
 	const saveCompose = api.compose.update.useMutation();
 
 	const form = useForm<Schema>({

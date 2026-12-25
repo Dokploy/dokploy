@@ -34,6 +34,7 @@ import { initOnboardingEmailJobs } from "@/server/utils/onboarding-emails";
 import { setupDockerContainerLogsWebSocketServer } from "@/server/wss/docker-container-logs";
 import { setupDockerContainerTerminalWebSocketServer } from "@/server/wss/docker-container-terminal";
 import { setupDrawerLogsWebSocketServer } from "@/server/wss/drawer-logs";
+import { setupKubernetesLogsWebSocketServer } from "@/server/wss/kubernetes-logs";
 import { setupDeploymentLogsWebSocketServer } from "@/server/wss/listen-deployment";
 import { setupSandboxExecWebSocketServer } from "@/server/wss/sandbox-exec";
 import { setupTerminalWebSocketServer } from "@/server/wss/terminal";
@@ -356,6 +357,7 @@ const main = async () => {
 	setupDrawerLogsWebSocketServer(server);
 	setupDeploymentLogsWebSocketServer(server);
 	setupDockerContainerLogsWebSocketServer(server);
+	setupKubernetesLogsWebSocketServer(server);
 	setupDockerContainerTerminalWebSocketServer(server);
 	setupTerminalWebSocketServer(server);
 	setupSandboxExecWebSocketServer(server);

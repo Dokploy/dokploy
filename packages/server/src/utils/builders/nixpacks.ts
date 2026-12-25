@@ -4,9 +4,9 @@ import { nanoid } from "nanoid";
 import { quote } from "shell-quote";
 import { prepareEnvironmentVariablesForShell } from "../docker/utils";
 import { getBuildAppDirectory } from "../filesystem/directory";
-import type { ApplicationNested } from ".";
+import type { BuildSource } from ".";
 
-export const getNixpacksCommand = (application: ApplicationNested) => {
+export const getNixpacksCommand = (application: BuildSource) => {
 	const { env, appName, publishDirectory, cleanCache } = application;
 
 	const buildAppDirectory = getBuildAppDirectory(application);

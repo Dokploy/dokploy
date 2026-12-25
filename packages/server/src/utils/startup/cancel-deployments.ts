@@ -2,6 +2,7 @@ import {
 	applications,
 	compose,
 	deployments,
+	kubernetes,
 	previewDeployments,
 	schedules,
 } from "@dokploy/server/db/schema";
@@ -74,6 +75,11 @@ export const initCancelDeployments = async () => {
 						)
 					: eq(applications.applicationStatus, "running"),
 			);
+
+		await db
+			.update(kubernetes)
+			.set({ applicationStatus: "idle" })
+			.where(eq(kubernetes.applicationStatus, "running"));
 
 		await db
 			.update(compose)

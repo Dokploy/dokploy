@@ -16,9 +16,11 @@ import {
 	createRedis,
 	createSecurity,
 	deleteProject,
+	duplicateKubernetes,
 	findApplicationById,
 	findComposeById,
 	findEnvironmentById,
+	findKubernetesById,
 	findLibsqlById,
 	findMariadbById,
 	findMongoById,
@@ -73,7 +75,9 @@ import {
 	apiUpdateProject,
 	applications,
 	compose,
+	environmentServiceTypes,
 	environments,
+	kubernetes,
 	libsql,
 	mariadb,
 	mongo,
@@ -81,7 +85,6 @@ import {
 	postgres,
 	projects,
 	redis,
-	serviceType,
 } from "@/server/db/schema";
 import { cancelDatabaseSchedules } from "@/server/utils/backup";
 import { getBillingStatus, hasPlanAccess } from "@/server/utils/billing";
@@ -181,6 +184,18 @@ export const projectRouter = createTRPCRouter({
 									with: { server: { columns: { name: true } } },
 									where: buildAccessFilter(compose.composeId, accessedServices),
 								},
+								kubernetes: {
+									columns: {
+										...serviceColumns,
+										kubernetesId: true,
+										icon: true,
+									},
+									with: { server: { columns: { name: true } } },
+									where: buildAccessFilter(
+										kubernetes.kubernetesId,
+										accessedServices,
+									),
+								},
 								libsql: {
 									columns: { ...serviceColumns, libsqlId: true },
 									with: { server: { columns: { name: true } } },
@@ -278,6 +293,17 @@ export const projectRouter = createTRPCRouter({
 								),
 								columns: {
 									applicationId: true,
+									name: true,
+									applicationStatus: true,
+								},
+							},
+							kubernetes: {
+								where: buildAccessFilter(
+									kubernetes.kubernetesId,
+									accessedServices,
+								),
+								columns: {
+									kubernetesId: true,
 									name: true,
 									applicationStatus: true,
 								},
@@ -408,6 +434,13 @@ export const projectRouter = createTRPCRouter({
 								composeStatus: true,
 							},
 						},
+						kubernetes: {
+							columns: {
+								kubernetesId: true,
+								name: true,
+								applicationStatus: true,
+							},
+						},
 						libsql: {
 							columns: {
 								libsqlId: true,
@@ -442,7 +475,7 @@ export const projectRouter = createTRPCRouter({
 				services: z.array(
 					z.object({
 						id: z.string().min(1),
-						type: z.enum(serviceType.enumValues),
+						type: z.enum(environmentServiceTypes),
 					}),
 				),
 			}),
@@ -540,6 +573,10 @@ export const projectRouter = createTRPCRouter({
 							where: applyFilter(compose.composeId),
 							columns: { composeStatus: true },
 						},
+						kubernetes: {
+							where: applyFilter(kubernetes.kubernetesId),
+							columns: { applicationStatus: true },
+						},
 						libsql: {
 							where: applyFilter(libsql.libsqlId),
 							columns: { applicationStatus: true },
@@ -583,7 +620,7 @@ export const projectRouter = createTRPCRouter({
 		for (const project of rows) {
 			for (const env of project.environments) {
 				environmentsCount++;
-				applicationsCount += env.applications.length;
+				applicationsCount += env.applications.length + env.kubernetes.length;
 				composeCount += env.compose.length;
 				databasesCount +=
 					env.libsql.length +
@@ -595,6 +632,7 @@ export const projectRouter = createTRPCRouter({
 
 				for (const a of env.applications) bump(a.applicationStatus);
 				for (const c of env.compose) bump(c.composeStatus);
+				for (const s of env.kubernetes) bump(s.applicationStatus);
 				for (const s of env.libsql) bump(s.applicationStatus);
 				for (const s of env.mariadb) bump(s.applicationStatus);
 				for (const s of env.mongo) bump(s.applicationStatus);
@@ -850,6 +888,7 @@ export const projectRouter = createTRPCRouter({
 								"mysql",
 								"postgres",
 								"redis",
+								"kubernetes",
 							]),
 						}),
 					)
@@ -913,6 +952,11 @@ export const projectRouter = createTRPCRouter({
 					} else if (service.type === "compose") {
 						await assertServiceRepositoryAllowed(
 							await findComposeById(service.id),
+						);
+					} else if (service.type === "kubernetes") {
+						await checkPermission(ctx, { kubernetes: ["read"] });
+						await assertServiceRepositoryAllowed(
+							await findKubernetesById(service.id),
 						);
 					}
 				}
@@ -1039,6 +1083,14 @@ export const projectRouter = createTRPCRouter({
 								}
 
 								return newApplication.applicationId;
+							}
+							case "kubernetes": {
+								const newKubernetes = await duplicateKubernetes(
+									id,
+									targetProject?.environmentId || "",
+									input.duplicateInSameProject ? " (copy)" : "",
+								);
+								return newKubernetes.kubernetesId;
 							}
 							case "compose": {
 								const {

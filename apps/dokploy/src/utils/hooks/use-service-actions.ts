@@ -1,4 +1,4 @@
-import type { ServiceType } from "@dokploy/server/db/schema";
+import type { EnvironmentServiceType } from "@dokploy/server/db/schema";
 import { api } from "~/utils/api";
 
 type ServiceAction = "start" | "stop" | "deploy" | "move" | "delete";
@@ -21,6 +21,13 @@ export const useServiceActions = () => {
 		deploy: api.application.deploy.useMutation(),
 		move: api.application.move.useMutation(),
 		delete: api.application.delete.useMutation(),
+	};
+	const kubernetes = {
+		start: api.kubernetes.start.useMutation(),
+		stop: api.kubernetes.stop.useMutation(),
+		deploy: api.kubernetes.deploy.useMutation(),
+		move: api.kubernetes.move.useMutation(),
+		delete: api.kubernetes.delete.useMutation(),
 	};
 	const compose = {
 		start: api.compose.start.useMutation(),
@@ -74,7 +81,7 @@ export const useServiceActions = () => {
 
 	const runServiceAction = (
 		action: ServiceAction,
-		service: { id: string; type: ServiceType },
+		service: { id: string; type: EnvironmentServiceType },
 		options: ServiceActionOptions = {},
 	) => {
 		const { id } = service;
@@ -87,6 +94,13 @@ export const useServiceActions = () => {
 							targetEnvironmentId,
 						})
 					: application[action].mutateAsync({ applicationId: id });
+			case "kubernetes":
+				return action === "move"
+					? kubernetes.move.mutateAsync({
+							kubernetesId: id,
+							targetEnvironmentId,
+						})
+					: kubernetes[action].mutateAsync({ kubernetesId: id });
 			case "compose":
 				if (action === "move") {
 					return compose.move.mutateAsync({

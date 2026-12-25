@@ -10,6 +10,7 @@ import { ShowRegistry } from "./cluster/registry/show-registry";
 import { ShowDestinations } from "./destination/show-destinations";
 import { ShowDnsProviders } from "./dns/show-dns-providers";
 import { ShowGitProviders } from "./git/show-git-providers";
+import { ShowKubernetesClusters } from "./kubernetes/show-kubernetes-clusters";
 import { ShowNotifications } from "./notifications/show-notifications";
 import { SETTINGS_SECTION_META } from "./section-meta";
 import { BuildsSection } from "./sections/builds-section";
@@ -48,6 +49,7 @@ const SECTION_COMPONENTS: Record<string, ComponentType> = {
 	certificates: ShowCertificates,
 	server: WebServerSection,
 	deployments: BuildsSection,
+	kubernetes: ShowKubernetesClusters,
 	billing: ShowBilling,
 	invoices: ShowBillingInvoices,
 	"cloud-servers": ShowCloudServers,

@@ -49,6 +49,9 @@ export const getGroup = (data: DeploymentJob): string => {
 	if (data.applicationType === "compose") {
 		return `compose:${data.composeId}`;
 	}
+	if (data.applicationType === "kubernetes") {
+		return `kubernetes:${data.kubernetesId}`;
+	}
 	return `application:${data.applicationId}`;
 };
 

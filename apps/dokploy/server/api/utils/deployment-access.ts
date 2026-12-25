@@ -13,6 +13,7 @@ const getOwningServiceId = (deployment: DeploymentOwner) => {
 	return (
 		deployment.applicationId ??
 		deployment.composeId ??
+		deployment.kubernetesId ??
 		deployment.previewDeployment?.applicationId ??
 		(schedule && getScheduleServiceId(schedule)) ??
 		backup?.postgresId ??

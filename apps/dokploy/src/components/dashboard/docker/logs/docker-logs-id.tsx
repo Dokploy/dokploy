@@ -22,7 +22,7 @@ import { VirtualLogList } from "./virtual-log-list";
 interface Props {
 	containerId: string;
 	serverId?: string | null;
-	runType: "swarm" | "native";
+	runType: "swarm" | "native" | "kubernetes";
 	serviceId?: string;
 	fill?: boolean;
 	listClassName?: string;
@@ -74,7 +74,8 @@ export const DockerLogsId: React.FC<Props> = ({
 			serverId: serverId ?? undefined,
 		},
 		{
-			enabled: hasContainer && !!permissions?.docker.read,
+			enabled:
+				hasContainer && runType !== "kubernetes" && !!permissions?.docker.read,
 		},
 	);
 
@@ -162,7 +163,7 @@ export const DockerLogsId: React.FC<Props> = ({
 
 		const wsUrl = `${protocol}//${
 			window.location.host
-		}/docker-container-logs?${params.toString()}`;
+		}/${runType === "kubernetes" ? "kubernetes-logs" : "docker-container-logs"}?${params.toString()}`;
 		const ws = new WebSocket(wsUrl);
 
 		const resetNoDataTimeout = () => {

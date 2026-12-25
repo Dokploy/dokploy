@@ -138,7 +138,10 @@ export const deploymentRouter = createTRPCRouter({
 		);
 		return jobs.filter((job) => {
 			const serviceId = String(
-				job.data?.applicationId ?? job.data?.composeId ?? "",
+				job.data?.applicationId ??
+					job.data?.composeId ??
+					job.data?.kubernetesId ??
+					"",
 			);
 			return (
 				job.servicePath.href &&
@@ -305,6 +308,7 @@ export const deploymentRouter = createTRPCRouter({
 			const command = `tail -n ${input.tail} "${deployment.logPath}" 2>/dev/null || echo ""`;
 			const serverId =
 				deployment.serverId ||
+				deployment.buildServerId ||
 				deployment.application?.serverId ||
 				deployment.compose?.serverId ||
 				(deployment.scheduleId &&

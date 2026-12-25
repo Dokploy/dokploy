@@ -15,7 +15,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 interface Props {
 	applicationId: string;
@@ -35,16 +35,9 @@ const AddRedirectSchema = z.object({
 type AddCommand = z.infer<typeof AddRedirectSchema>;
 
 export const AddCommand = ({ applicationId }: Props) => {
-	const { data } = api.application.one.useQuery(
-		{
-			applicationId,
-		},
-		{ enabled: !!applicationId },
-	);
+	const { data, refetch } = useServiceQuery(applicationId);
 
-	const utils = api.useUtils();
-
-	const { mutateAsync, isPending } = api.application.update.useMutation();
+	const { mutateAsync, isPending } = useServiceMutation("update");
 
 	const form = useForm<AddCommand>({
 		defaultValues: {
@@ -76,9 +69,7 @@ export const AddCommand = ({ applicationId }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Command Updated");
-				await utils.application.one.invalidate({
-					applicationId,
-				});
+				await refetch();
 			})
 			.catch(() => {
 				toast.error("Error updating the command");

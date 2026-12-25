@@ -183,6 +183,22 @@ export const findEnvironmentById = async (environmentId: string) => {
 					icon: true,
 				},
 			},
+			kubernetes: {
+				with: {
+					cluster: { columns: { name: true } },
+					domains: { columns: { host: true } },
+					server: { columns: { name: true, serverId: true } },
+				},
+				columns: {
+					kubernetesId: true,
+					name: true,
+					createdAt: true,
+					applicationStatus: true,
+					description: true,
+					serverId: true,
+					icon: true,
+				},
+			},
 			libsql: {
 				with: {
 					server: {
@@ -260,6 +276,10 @@ export const findEnvironmentsByProjectId = async (projectId: string) => {
 				},
 				with: { server: { columns: { name: true } } },
 			},
+			kubernetes: {
+				columns: { ...serviceColumns, kubernetesId: true, icon: true },
+				with: { server: { columns: { name: true } } },
+			},
 			libsql: {
 				columns: { ...serviceColumns, libsqlId: true },
 				with: { server: { columns: { name: true } } },
@@ -282,6 +302,7 @@ const environmentHasServices = (
 	return (
 		(env.applications?.length ?? 0) > 0 ||
 		(env.compose?.length ?? 0) > 0 ||
+		(env.kubernetes?.length ?? 0) > 0 ||
 		(env.libsql?.length ?? 0) > 0 ||
 		(env.mariadb?.length ?? 0) > 0 ||
 		(env.mongo?.length ?? 0) > 0 ||
@@ -364,6 +385,7 @@ export const duplicateEnvironment = async (
 interface EnvironmentWithServices {
 	applications: { applicationId: string }[];
 	compose: { composeId: string }[];
+	kubernetes: { kubernetesId: string }[];
 	libsql: { libsqlId: string }[];
 	mariadb: { mariadbId: string }[];
 	mongo: { mongoId: string }[];
@@ -382,6 +404,9 @@ export const filterEnvironmentServices = <T extends EnvironmentWithServices>(
 	),
 	compose: environment.compose.filter((comp) =>
 		accessedServices.includes(comp.composeId),
+	),
+	kubernetes: environment.kubernetes.filter((service) =>
+		accessedServices.includes(service.kubernetesId),
 	),
 	libsql: environment.libsql.filter((db) =>
 		accessedServices.includes(db.libsqlId),

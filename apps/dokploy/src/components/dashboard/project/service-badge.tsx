@@ -28,7 +28,7 @@ export const ServiceBadge = ({
 		<ServiceTypeIcon
 			type={service.type}
 			icon={service.icon}
-			className="size-4"
+			className={service.type === "kubernetes" ? "size-5" : "size-4"}
 		/>
 	</span>
 );

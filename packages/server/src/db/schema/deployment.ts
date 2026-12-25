@@ -6,6 +6,7 @@ import { z } from "zod";
 import { applications } from "./application";
 import { backups } from "./backups";
 import { compose } from "./compose";
+import { kubernetes } from "./kubernetes";
 import { previewDeployments } from "./preview-deployments";
 import { rollbacks } from "./rollbacks";
 import { schedules } from "./schedule";
@@ -33,6 +34,9 @@ export const deployments = pgTable("deployment", {
 		{ onDelete: "cascade" },
 	),
 	composeId: text("composeId").references(() => compose.composeId, {
+		onDelete: "cascade",
+	}),
+	kubernetesId: text("kubernetesId").references(() => kubernetes.kubernetesId, {
 		onDelete: "cascade",
 	}),
 	serverId: text("serverId").references(() => server.serverId, {
@@ -76,6 +80,10 @@ export const deploymentsRelations = relations(deployments, ({ one }) => ({
 	compose: one(compose, {
 		fields: [deployments.composeId],
 		references: [compose.composeId],
+	}),
+	kubernetes: one(kubernetes, {
+		fields: [deployments.kubernetesId],
+		references: [kubernetes.kubernetesId],
 	}),
 	server: one(server, {
 		fields: [deployments.serverId],
@@ -219,6 +227,7 @@ export const apiFindAllByType = z.object({
 	type: z.enum([
 		"application",
 		"compose",
+		"kubernetes",
 		"server",
 		"schedule",
 		"previewDeployment",

@@ -114,7 +114,7 @@ export const getRegistryTag = (registry: Registry, imageName: string) => {
 		: `${targetPrefix}/${repositoryName}`;
 };
 
-const getRegistryCommands = (
+export const getRegistryCommands = (
 	registry: Registry,
 	imageName: string,
 	registryTag: string,

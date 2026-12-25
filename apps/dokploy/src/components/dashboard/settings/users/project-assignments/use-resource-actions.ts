@@ -1,4 +1,4 @@
-import type { ServiceType } from "@dokploy/server/db/schema";
+import type { EnvironmentServiceType } from "@dokploy/server/db/schema";
 import { toast } from "sonner";
 import { pluralize } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -6,7 +6,7 @@ import { useServiceActions } from "~/utils/hooks/use-service-actions";
 
 interface ServiceRef {
 	id: string;
-	type: ServiceType;
+	type: EnvironmentServiceType;
 	name: string;
 }
 

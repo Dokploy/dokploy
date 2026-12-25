@@ -37,6 +37,7 @@ const AUDITED_ROWS: Record<
 			["mongo", schema.mongo, "mongoId"],
 			["redis", schema.redis, "redisId"],
 			["libsql", schema.libsql, "libsqlId"],
+			["kubernetes", schema.kubernetes, "kubernetesId"],
 			["project", schema.projects, "projectId"],
 			["environment", schema.environments, "environmentId"],
 			["server", schema.server, "serverId"],

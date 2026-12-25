@@ -2,6 +2,8 @@ import {
 	BUILD_TOKEN_REGEX,
 	isSafeBuildPath,
 } from "@dokploy/server/db/schema/utils";
+import type { Application } from "@dokploy/server/services/application";
+import type { Kubernetes } from "@dokploy/server/services/kubernetes";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
@@ -50,7 +52,16 @@ export type ApplicationNested = InferResultType<
 	}
 >;
 
-const assertSafeBuildFields = (application: ApplicationNested) => {
+export type BuildSource = Pick<
+	Application,
+	keyof Kubernetes & keyof Application
+> & {
+	buildServerId?: string | null;
+	dropBuildPath?: string | null;
+	environment: { env: string; project: { env: string } };
+};
+
+const assertSafeBuildFields = (application: BuildSource) => {
 	const paths = {
 		buildPath: application.buildPath,
 		gitlabBuildPath: application.gitlabBuildPath,
@@ -81,33 +92,30 @@ const assertSafeBuildFields = (application: ApplicationNested) => {
 	}
 };
 
+export const getBuilderCommand = (application: BuildSource) => {
+	assertSafeBuildFields(application);
+	switch (application.buildType) {
+		case "nixpacks":
+			return getNixpacksCommand(application);
+		case "heroku_buildpacks":
+			return getHerokuCommand(application);
+		case "paketo_buildpacks":
+			return getPaketoCommand(application);
+		case "static":
+			return getStaticCommand(application);
+		case "dockerfile":
+			return getDockerCommand(application);
+		case "railpack":
+			return getRailpackCommand(application);
+	}
+};
+
 export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 	const application = await withResolvedVaultRefs(rawApplication);
 	let command = "";
 
 	if (application.sourceType !== "docker") {
-		assertSafeBuildFields(application);
-		const { buildType } = application;
-		switch (buildType) {
-			case "nixpacks":
-				command = getNixpacksCommand(application);
-				break;
-			case "heroku_buildpacks":
-				command = getHerokuCommand(application);
-				break;
-			case "paketo_buildpacks":
-				command = getPaketoCommand(application);
-				break;
-			case "static":
-				command = getStaticCommand(application);
-				break;
-			case "dockerfile":
-				command = getDockerCommand(application);
-				break;
-			case "railpack":
-				command = getRailpackCommand(application);
-				break;
-		}
+		command = getBuilderCommand(application);
 	}
 
 	if (

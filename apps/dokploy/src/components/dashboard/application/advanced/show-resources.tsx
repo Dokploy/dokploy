@@ -84,7 +84,7 @@ export type ServiceType =
 
 interface Props {
 	id: string;
-	type: ServiceType | "application";
+	type: ServiceType | "kubernetes";
 }
 
 type AddResources = z.infer<typeof addResourcesSchema>;
@@ -93,6 +93,8 @@ export const ShowResources = ({ id, type }: Props) => {
 	const queryMap = {
 		application: () =>
 			api.application.one.useQuery({ applicationId: id }, { enabled: !!id }),
+		kubernetes: () =>
+			api.kubernetes.one.useQuery({ kubernetesId: id }, { enabled: !!id }),
 		libsql: () => api.libsql.one.useQuery({ libsqlId: id }, { enabled: !!id }),
 		mariadb: () =>
 			api.mariadb.one.useQuery({ mariadbId: id }, { enabled: !!id }),
@@ -108,6 +110,7 @@ export const ShowResources = ({ id, type }: Props) => {
 
 	const mutationMap = {
 		application: () => api.application.update.useMutation(),
+		kubernetes: () => api.kubernetes.update.useMutation(),
 		libsql: () => api.libsql.update.useMutation(),
 		mariadb: () => api.mariadb.update.useMutation(),
 		mongo: () => api.mongo.update.useMutation(),
@@ -168,6 +171,7 @@ export const ShowResources = ({ id, type }: Props) => {
 	const onSubmit = async (formData: AddResources) => {
 		await mutateAsync({
 			applicationId: id || "",
+			kubernetesId: id || "",
 			libsqlId: id || "",
 			mariadbId: id || "",
 			mongoId: id || "",
@@ -199,7 +203,7 @@ export const ShowResources = ({ id, type }: Props) => {
 				<CardTitle>Resources</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<ResourceProfileNotice id={id} type={type} />
+				{type !== "kubernetes" && <ResourceProfileNotice id={id} type={type} />}
 				<Form {...form}>
 					<form
 						id="hook-form-resources"
@@ -303,21 +307,23 @@ export const ShowResources = ({ id, type }: Props) => {
 							/>
 						</div>
 
-						<button
-							type="button"
-							onClick={() => setAdvanced(!advanced)}
-							className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-						>
-							<ChevronRight
-								className={cn(
-									"size-3.5 transition-transform",
-									advanced && "rotate-90",
-								)}
-							/>
-							Shared memory & ulimits
-						</button>
+						{type !== "kubernetes" && (
+							<button
+								type="button"
+								onClick={() => setAdvanced(!advanced)}
+								className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+							>
+								<ChevronRight
+									className={cn(
+										"size-3.5 transition-transform",
+										advanced && "rotate-90",
+									)}
+								/>
+								Shared memory & ulimits
+							</button>
+						)}
 
-						{advanced && (
+						{advanced && type !== "kubernetes" && (
 							<div className="flex flex-col gap-6 border-l border-border pl-4">
 								<div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3">
 									<span className="pt-2 text-sm">SHM</span>

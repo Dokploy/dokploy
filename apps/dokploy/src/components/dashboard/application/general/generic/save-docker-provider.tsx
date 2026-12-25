@@ -14,7 +14,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const DockerProviderSchema = z.object({
 	dockerImage: z.string().min(1, {
@@ -32,9 +32,9 @@ interface Props {
 }
 
 export const SaveDockerProvider = ({ applicationId }: Props) => {
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 
-	const { mutateAsync } = api.application.saveDockerProvider.useMutation();
+	const { mutateAsync } = useServiceMutation("saveDockerProvider");
 	const form = useForm<DockerProvider>({
 		defaultValues: {
 			dockerImage: "",

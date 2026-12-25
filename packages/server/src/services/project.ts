@@ -2,6 +2,7 @@ import { db } from "@dokploy/server/db";
 import {
 	type apiCreateProject,
 	applications,
+	kubernetes,
 	libsql,
 	mariadb,
 	mongo,
@@ -132,6 +133,13 @@ export const findOrganizationProjectTree = (organizationId: string) =>
 							composeStatus: true,
 						},
 					},
+					kubernetes: {
+						columns: {
+							...projectTreeServiceColumns,
+							kubernetesId: true,
+							applicationStatus: true,
+						},
+					},
 					libsql: {
 						columns: {
 							...projectTreeServiceColumns,
@@ -164,6 +172,10 @@ export const findProjectById = async (projectId: string) => {
 							composeId: true,
 							composeStatus: true,
 						},
+						with: { server: { columns: { name: true } } },
+					},
+					kubernetes: {
+						columns: { ...serviceColumns, kubernetesId: true, icon: true },
 						with: { server: { columns: { name: true } } },
 					},
 					libsql: {
@@ -244,6 +256,10 @@ export const validUniqueServerAppName = async (appName: string) => {
 					appName: true,
 				},
 			},
+			kubernetes: {
+				where: eq(kubernetes.appName, appName),
+				columns: { appName: true },
+			},
 			libsql: {
 				where: eq(libsql.appName, appName),
 				columns: {
@@ -287,6 +303,7 @@ export const validUniqueServerAppName = async (appName: string) => {
 	const nonEmptyProjects = query.filter(
 		(project) =>
 			project.applications.length > 0 ||
+			project.kubernetes.length > 0 ||
 			project.libsql.length > 0 ||
 			project.mariadb.length > 0 ||
 			project.mongo.length > 0 ||

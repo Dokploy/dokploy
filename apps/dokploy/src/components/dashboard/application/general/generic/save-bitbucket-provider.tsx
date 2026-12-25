@@ -47,6 +47,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const BitbucketProviderSchema = z.object({
 	buildPath: z.string().min(1, "Path is required").default("/"),
@@ -75,10 +76,10 @@ interface Props {
 export const SaveBitbucketProvider = ({ applicationId }: Props) => {
 	const { data: bitbucketProviders } =
 		api.bitbucket.bitbucketProviders.useQuery();
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const { mutateAsync, isPending: isSavingBitbucketProvider } =
-		api.application.saveBitbucketProvider.useMutation();
+		useServiceMutation("saveBitbucketProvider");
 
 	const form = useForm({
 		defaultValues: {

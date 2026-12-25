@@ -25,6 +25,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 const updateApplicationSchema = z.object({
 	name: z.string().min(1, {
@@ -43,15 +44,8 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const utils = api.useUtils();
 	const { mutateAsync, error, isError, isPending } =
-		api.application.update.useMutation();
-	const { data } = api.application.one.useQuery(
-		{
-			applicationId,
-		},
-		{
-			enabled: !!applicationId,
-		},
-	);
+		useServiceMutation("update");
+	const { data, refetch } = useServiceQuery(applicationId);
 	const form = useForm<UpdateApplication>({
 		defaultValues: {
 			description: data?.description ?? "",
@@ -76,7 +70,7 @@ export const UpdateApplication = ({ applicationId }: Props) => {
 		})
 			.then(() => {
 				toast.success("Application updated successfully");
-				utils.application.one.invalidate({ applicationId });
+				refetch();
 				utils.environment.one.invalidate();
 				setIsOpen(false);
 			})

@@ -47,6 +47,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useServiceMutation, useServiceQuery } from "~/utils/hooks/use-service";
 
 interface GiteaRepository {
 	name: string;
@@ -89,10 +90,10 @@ interface Props {
 
 export const SaveGiteaProvider = ({ applicationId }: Props) => {
 	const { data: giteaProviders } = api.gitea.giteaProviders.useQuery();
-	const { data, refetch } = api.application.one.useQuery({ applicationId });
+	const { data, refetch } = useServiceQuery(applicationId);
 
 	const { mutateAsync, isPending: isSavingGiteaProvider } =
-		api.application.saveGiteaProvider.useMutation();
+		useServiceMutation("saveGiteaProvider");
 
 	const form = useForm({
 		defaultValues: {

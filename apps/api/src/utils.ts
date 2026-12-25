@@ -1,12 +1,14 @@
 import {
 	deployApplication,
 	deployCompose,
+	deployKubernetes,
 	deployPreviewApplication,
 	rebuildApplication,
 	rebuildCompose,
 	rebuildPreviewApplication,
 	updateApplicationStatus,
 	updateCompose,
+	updateKubernetes,
 	updatePreviewDeployment,
 } from "@dokploy/server";
 import type { DeployJob } from "./schema.js";
@@ -50,6 +52,16 @@ export const deploy = async (job: DeployJob) => {
 					});
 				}
 			}
+		} else if (job.applicationType === "kubernetes") {
+			await updateKubernetes(job.kubernetesId, {
+				applicationStatus: "running",
+			});
+			await deployKubernetes({
+				kubernetesId: job.kubernetesId,
+				titleLog: job.titleLog || "Manual deployment",
+				descriptionLog: job.descriptionLog || "",
+				pullCode: job.type === "deploy",
+			});
 		} else if (job.applicationType === "application-preview") {
 			await updatePreviewDeployment(job.previewDeploymentId, {
 				previewStatus: "running",
@@ -79,6 +91,8 @@ export const deploy = async (job: DeployJob) => {
 			await updateCompose(job.composeId, {
 				composeStatus: "error",
 			});
+		} else if (job.applicationType === "kubernetes") {
+			await updateKubernetes(job.kubernetesId, { applicationStatus: "error" });
 		} else if (job.applicationType === "application-preview") {
 			await updatePreviewDeployment(job.previewDeploymentId, {
 				previewStatus: "error",

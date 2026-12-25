@@ -3,6 +3,7 @@ import {
 	applications,
 	compose,
 	environments,
+	kubernetes,
 	libsql,
 	mariadb,
 	member,
@@ -276,6 +277,7 @@ const serviceTables = [
 	[mongo, mongo.mongoId],
 	[redis, redis.redisId],
 	[libsql, libsql.libsqlId],
+	[kubernetes, kubernetes.kubernetesId],
 ] as const;
 
 export const findServiceSource = async (serviceId: string) => {

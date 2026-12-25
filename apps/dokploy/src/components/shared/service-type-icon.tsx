@@ -1,4 +1,4 @@
-import type { ServiceType } from "@dokploy/server/db/schema";
+import type { EnvironmentServiceType } from "@dokploy/server/db/schema";
 import { Boxes, GlobeIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import {
@@ -9,15 +9,17 @@ import {
 	PostgresqlIcon,
 	RedisIcon,
 } from "~/components/icons/data-tools-icons";
+import { KubernetesIcon } from "~/components/icons/kubernetes-icon";
 import { cn } from "~/lib/utils";
 
 /** Every service type with its display label and icon, in the order filters list them. */
 export const SERVICE_TYPE_OPTIONS: {
-	value: ServiceType;
+	value: EnvironmentServiceType;
 	label: string;
 	icon: ComponentType<{ className?: string }>;
 }[] = [
 	{ value: "application", label: "Application", icon: GlobeIcon },
+	{ value: "kubernetes", label: "Kubernetes", icon: KubernetesIcon },
 	{ value: "postgres", label: "PostgreSQL", icon: PostgresqlIcon },
 	{ value: "mariadb", label: "MariaDB", icon: MariadbIcon },
 	{ value: "mongo", label: "MongoDB", icon: MongodbIcon },
@@ -28,7 +30,7 @@ export const SERVICE_TYPE_OPTIONS: {
 ];
 
 interface Props {
-	type: ServiceType;
+	type: EnvironmentServiceType;
 	/** A custom icon set on the service takes precedence over the type icon. */
 	icon?: string | null;
 	className?: string;

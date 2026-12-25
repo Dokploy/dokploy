@@ -6,6 +6,9 @@ import type { CanvasService } from "./services";
 const ApplicationPanel = lazy(() =>
 	import("./application-panel").then((m) => ({ default: m.ApplicationPanel })),
 );
+const KubernetesPanel = lazy(() =>
+	import("./kubernetes-panel").then((m) => ({ default: m.KubernetesPanel })),
+);
 const ComposePanel = lazy(() =>
 	import("./compose-panel").then((m) => ({ default: m.ComposePanel })),
 );
@@ -39,7 +42,9 @@ const PanelFallback = () => (
 
 export const ServiceDetails = ({ service }: { service: CanvasService }) => (
 	<Suspense fallback={<PanelFallback />}>
-		{service.type === "application" ? (
+		{service.type === "kubernetes" ? (
+			<KubernetesPanel key={service.id} service={service} />
+		) : service.type === "application" ? (
 			<ApplicationPanel key={service.id} service={service} />
 		) : service.type === "compose" ? (
 			<ComposePanel key={service.id} service={service} />
