@@ -252,6 +252,42 @@ MIXED="\"Double \${{ENVIRONMENT}}\""
 			'MIXED="Double production"',
 		]);
 	});
+
+	it("resolves references inside a referenced variable", () => {
+		const serviceEnv = `
+DB_HOST=\${{project.DB_HOST}}
+DB_NAME=\${{environment.DB_NAME}}
+DB_ADDRESS=\${{DB_HOST}}:5432
+DATABASE_URL=postgres://\${{DB_ADDRESS}}/\${{DB_NAME}}
+`;
+
+		const resolved = prepareEnvironmentVariables(
+			serviceEnv,
+			"DB_HOST=db.internal",
+			"DB_NAME=staging",
+		);
+
+		expect(resolved).toEqual([
+			"DB_HOST=db.internal",
+			"DB_NAME=staging",
+			"DB_ADDRESS=db.internal:5432",
+			"DATABASE_URL=postgres://db.internal:5432/staging",
+		]);
+	});
+
+	it("does not loop on circular self references", () => {
+		const serviceEnv = `
+LOOP=\${{LOOP}}
+FIRST=\${{SECOND}}
+SECOND=\${{FIRST}}
+`;
+
+		expect(prepareEnvironmentVariables(serviceEnv, "")).toEqual([
+			"LOOP=${{LOOP}}",
+			"FIRST=${{FIRST}}",
+			"SECOND=${{SECOND}}",
+		]);
+	});
 });
 
 describe("prepareEnvironmentVariables with undecryptable values", () => {

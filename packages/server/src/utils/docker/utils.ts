@@ -491,7 +491,7 @@ export const prepareEnvironmentVariables = (
 	const environmentVars = parse(environmentEnv ?? "");
 	const serviceVars = parse(serviceEnv ?? "");
 
-	const resolvedVars = Object.entries(serviceVars).map(([key, value]) => {
+	const resolveValue = (value: string, resolving: string[]): string => {
 		let resolvedValue = value;
 
 		// Replace project variables
@@ -523,17 +523,22 @@ export const prepareEnvironmentVariables = (
 		}
 
 		// Replace self-references (service variables)
-		resolvedValue = resolvedValue.replace(/\$\{\{(.*?)\}\}/g, (_, ref) => {
-			if (serviceVars[ref] !== undefined) {
-				return serviceVars[ref];
+		return resolvedValue.replace(/\$\{\{(.*?)\}\}/g, (match, ref) => {
+			const referencedValue = serviceVars[ref];
+			if (referencedValue === undefined) {
+				throw new Error(`Invalid service environment variable: ${ref}`);
 			}
-			throw new Error(`Invalid service environment variable: ${ref}`);
+			// A circular reference cannot be resolved, so it stays as it is
+			if (resolving.includes(ref)) {
+				return match;
+			}
+			return resolveValue(referencedValue, [...resolving, ref]);
 		});
+	};
 
-		return `${key}=${resolvedValue}`;
-	});
-
-	return resolvedVars;
+	return Object.entries(serviceVars).map(
+		([key, value]) => `${key}=${resolveValue(value, [key])}`,
+	);
 };
 
 export const prepareEnvironmentVariablesForShell = (
