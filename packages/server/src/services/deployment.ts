@@ -42,7 +42,7 @@ import {
 	updatePreviewDeployment,
 } from "./preview-deployment";
 import { removeRollbackById } from "./rollbacks";
-import { findScheduleById } from "./schedule";
+import { findScheduleById, getScheduleServerId } from "./schedule";
 import { findServerById, type Server } from "./server";
 import { findVolumeBackupById } from "./volume-backups";
 
@@ -453,10 +453,7 @@ export const createDeploymentSchedule = async (
 ) => {
 	const schedule = await findScheduleById(deployment.scheduleId);
 
-	const serverId =
-		schedule.application?.serverId ||
-		schedule.compose?.serverId ||
-		schedule.server?.serverId;
+	const serverId = getScheduleServerId(schedule);
 	await removeLastTenDeployments(deployment.scheduleId, "schedule", serverId);
 	await db
 		.update(deployments)
@@ -1140,6 +1137,12 @@ const deploymentOwnerQuery = {
 				scheduleType: true,
 				applicationId: true,
 				composeId: true,
+				postgresId: true,
+				mysqlId: true,
+				mariadbId: true,
+				mongoId: true,
+				redisId: true,
+				libsqlId: true,
 			},
 			with: { server: { columns: { organizationId: true } } },
 		},

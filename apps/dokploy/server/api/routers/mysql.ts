@@ -60,7 +60,7 @@ import {
 	mysql as mysqlTable,
 	projects,
 } from "@/server/db/schema";
-import { cancelJobs } from "@/server/utils/backup";
+import { cancelDatabaseSchedules, cancelJobs } from "@/server/utils/backup";
 
 export const mysqlRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -358,6 +358,7 @@ export const mysqlRouter = createTRPCRouter({
 			const cleanupOperations = [
 				async () => await removeService(mongo?.appName, mongo.serverId),
 				async () => await cancelJobs(backups),
+				async () => await cancelDatabaseSchedules([input.mysqlId]),
 				async () => await removeMySqlById(input.mysqlId),
 			];
 

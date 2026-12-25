@@ -1,48 +1,19 @@
+import { db } from "@dokploy/server/db";
+import {
+	databaseScheduleTypes,
+	schedules,
+} from "@dokploy/server/db/schema/schedule";
 import {
 	type BackupScheduleList,
 	IS_CLOUD,
 	removeScheduleBackup,
+	removeScheduleJob,
 } from "@dokploy/server/index";
-
-type QueueJob =
-	| {
-			type: "backup";
-			cronSchedule: string;
-			backupId: string;
-	  }
-	| {
-			type: "server";
-			cronSchedule: string;
-			serverId: string;
-	  }
-	| {
-			type: "schedule";
-			cronSchedule: string;
-			scheduleId: string;
-			timezone?: string | null;
-	  }
-	| {
-			type: "volume-backup";
-			cronSchedule: string;
-			volumeBackupId: string;
-	  };
-const postJob = async (path: string, job: QueueJob) => {
-	const result = await fetch(`${process.env.JOBS_URL}${path}`, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			"X-API-Key": process.env.API_KEY || "NO-DEFINED",
-		},
-		body: JSON.stringify(job),
-	});
-	const data = await result.json();
-	if (!result.ok) {
-		throw new Error(
-			`Jobs service ${path} failed (${result.status}): ${JSON.stringify(data)}`,
-		);
-	}
-	return data;
-};
+import {
+	postJob,
+	type QueueJob,
+} from "@dokploy/server/utils/backups/jobs-service";
+import { inArray, or } from "drizzle-orm";
 
 export const schedule = (job: QueueJob) => postJob("/create-backup", job);
 
@@ -62,6 +33,34 @@ export const cancelJobs = async (backups: BackupScheduleList) => {
 			} else {
 				removeScheduleBackup(backup.backupId);
 			}
+		}
+	}
+};
+
+export const cancelDatabaseSchedules = async (databaseIds: string[]) => {
+	if (databaseIds.length === 0) return;
+	const jobs = await db.query.schedules.findMany({
+		where: or(
+			...databaseScheduleTypes.map((type) =>
+				inArray(schedules[`${type}Id`], databaseIds),
+			),
+		),
+		columns: { scheduleId: true, cronExpression: true, timezone: true },
+	});
+	for (const { scheduleId, cronExpression, timezone } of jobs) {
+		if (!IS_CLOUD) {
+			removeScheduleJob(scheduleId);
+			continue;
+		}
+		try {
+			await removeJob({
+				type: "schedule",
+				scheduleId,
+				cronSchedule: cronExpression,
+				timezone,
+			});
+		} catch (error) {
+			console.error(`Could not cancel schedule ${scheduleId}`, error);
 		}
 	}
 };
