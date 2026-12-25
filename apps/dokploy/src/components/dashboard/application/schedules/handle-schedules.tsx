@@ -433,7 +433,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 												placeholder={
 													'# Runs on the server\necho "Hello, world!"'
 												}
-												className="h-64 font-mono"
+												className="h-[min(16rem,calc(90dvh-31rem))] min-h-24 font-mono"
 												{...field}
 											/>
 										</FormControl>

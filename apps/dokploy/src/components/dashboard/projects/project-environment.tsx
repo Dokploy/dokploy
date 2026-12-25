@@ -166,7 +166,7 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													wrapperClassName="h-[min(30rem,calc(90dvh-15rem))] min-h-48 font-mono"
 													placeholder={`NODE_ENV=production
 PORT=3000
 

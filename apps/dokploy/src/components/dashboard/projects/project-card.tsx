@@ -11,7 +11,7 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 	const envCount = project.environments.length;
 
 	return (
-		<article className="relative flex flex-col gap-[18px] border border-border bg-card p-[22px] transition-[border-color,transform] duration-200 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-0.5 hover:border-muted-foreground/40 rounded-lg">
+		<article className="relative flex flex-col gap-[18px] border border-border bg-card p-[22px] transition-[border-color,transform] duration-200 ease-[cubic-bezier(.22,1,.36,1)] hover:-translate-y-0.5 hover:border-muted-foreground/40 has-data-[state=open]:-translate-y-0.5 has-data-[state=open]:border-muted-foreground/40 rounded-lg">
 			<div className="flex items-start gap-3">
 				<span className="flex size-10 flex-none items-center justify-center bg-muted text-[15px] font-medium uppercase ring-1 ring-input ring-inset rounded-md">
 					{project.name.slice(0, 2)}
