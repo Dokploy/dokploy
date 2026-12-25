@@ -36,30 +36,48 @@ const readSpecification = ({ sourceType, composeFile }: ComposeSource) => {
 
 const REFERENCE = /\$(?:(\w+)|\{(\w+)(?:(:?)([-+?])([^{}]*))?\})/g;
 const MAX_NESTING = 10;
+const MAX_INSERTED_LENGTH = 8192;
 
-/** Replaces `${VAR}` and its default forms the way Docker Compose does. */
+/**
+ * Replaces `${VAR}` and its default forms the way Docker Compose does. A value is
+ * inserted once and never read again, or one that repeats itself would grow without end.
+ */
 export const interpolateCompose = (
 	value: string,
 	variables: Record<string, string>,
 ) => {
-	const ESCAPED = "\0";
-	let result = value.replaceAll("$$", ESCAPED);
+	const MARK = "\0";
+	const inserted: string[] = [];
+	let budget = MAX_INSERTED_LENGTH;
+	const insert = (text: string) => {
+		if (text.length > budget) return "";
+		budget -= text.length;
+		return `${MARK}${inserted.push(text) - 1}${MARK}`;
+	};
+
+	let result = value.replaceAll(MARK, "").replace(/\$\$/g, () => insert("$"));
 	// The innermost reference goes first, so a default can hold another one.
 	for (let i = 0; i < MAX_NESTING; i++) {
 		const next = result.replace(
 			REFERENCE,
 			(_match, plain, braced, colon, operator, word = "") => {
-				const current = variables[plain ?? braced];
+				const name = plain ?? braced;
+				const current = Object.hasOwn(variables, name)
+					? variables[name]
+					: undefined;
 				const isSet = colon ? !!current : current !== undefined;
-				if (operator === "-") return isSet ? (current ?? "") : word;
 				if (operator === "+") return isSet ? word : "";
-				return current ?? "";
+				if (operator === "-" && !isSet) return word;
+				return current ? insert(current) : "";
 			},
 		);
 		if (next === result) break;
 		result = next;
 	}
-	return result.replaceAll(ESCAPED, "$");
+	return result
+		.split(MARK)
+		.map((part, i) => (i % 2 === 1 ? inserted[Number(part)] : part))
+		.join("");
 };
 
 export const readComposeVariables = (

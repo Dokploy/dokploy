@@ -1,4 +1,5 @@
 import { findServiceConnections } from "@dokploy/server/services/environment-connections";
+import { interpolateCompose } from "@dokploy/server/utils/docker/compose/connections";
 import { describe, expect, it } from "vitest";
 
 const stack = (composeFile: string, overrides = {}) => ({
@@ -93,6 +94,32 @@ services:
 			service("db"),
 		]);
 		expect(connections.map(({ to }) => to)).toEqual(expected);
+	});
+
+	it("follow variables that use earlier ones", () => {
+		const composeFile = JSON.stringify({
+			services: { one: { environment: { URL: "http://${C}:80" } } },
+		});
+		const env = "A=db-x1y2z3\nB=${A}\nC=${B}";
+		expect(
+			findServiceConnections([
+				{ ...stack(composeFile), envs: [env] },
+				service("db"),
+			]),
+		).toEqual([{ from: "stack", to: "db", keys: ["A", "B", "C", "URL"] }]);
+	});
+
+	it("stay small when a value repeats itself or others", () => {
+		const many = "${A}".repeat(50);
+		expect(interpolateCompose(many, { A: many }).length).toBeLessThan(10_000);
+
+		const env: Record<string, string> = { V0: "x".repeat(50) };
+		for (let i = 1; i < 100; i++) {
+			env[`V${i}`] = interpolateCompose(`\${V${i - 1}}`.repeat(50), env);
+		}
+		expect(
+			Math.max(...Object.values(env).map((value) => value.length)),
+		).toBeLessThan(10_000);
 	});
 
 	it("name both the variable and the one that uses it", () => {

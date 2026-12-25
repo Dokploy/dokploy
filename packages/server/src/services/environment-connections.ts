@@ -112,9 +112,10 @@ export const findServiceConnections = (
 	return services.flatMap((service) => {
 		const variables = service.envs.flatMap((env) => readVariables(env, shared));
 		if (service.compose) {
-			const env = Object.fromEntries(variables);
+			const env: Record<string, string> = {};
 			for (const variable of variables) {
 				variable[1] = interpolateCompose(variable[1], env);
+				env[variable[0]] = variable[1];
 			}
 			variables.push(...readComposeVariables(service.compose, env));
 		}
