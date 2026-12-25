@@ -5,7 +5,9 @@ const mocks = vi.hoisted(() => ({
 	findBackupById: vi.fn(),
 	updateBackupById: vi.fn(),
 	findPostgresById: vi.fn(),
+	findComposeById: vi.fn(),
 	restorePostgresBackup: vi.fn(),
+	restoreComposeBackup: vi.fn(),
 	restoreWebServerBackup: vi.fn(),
 	findDestinationRow: vi.fn(),
 }));
@@ -30,6 +32,7 @@ vi.mock("@dokploy/server", () => ({
 	findBackupById: mocks.findBackupById,
 	updateBackupById: mocks.updateBackupById,
 	findPostgresById: mocks.findPostgresById,
+	findComposeById: mocks.findComposeById,
 	scheduleBackup: vi.fn(),
 	removeScheduleBackup: vi.fn(),
 }));
@@ -40,6 +43,7 @@ vi.mock("@dokploy/server/lib/auth", () => ({
 
 vi.mock("@dokploy/server/utils/restore", () => ({
 	restorePostgresBackup: mocks.restorePostgresBackup,
+	restoreComposeBackup: mocks.restoreComposeBackup,
 	restoreWebServerBackup: mocks.restoreWebServerBackup,
 }));
 
@@ -47,7 +51,10 @@ vi.mock("@dokploy/server/utils/backups/compose", () => ({
 	runComposeBackup: vi.fn(),
 }));
 
-vi.mock("@dokploy/server/utils/backups/utils", () => ({
+vi.mock("@dokploy/server/utils/backups/utils", async (importOriginal) => ({
+	getBackupShortId: (
+		await importOriginal<typeof import("@dokploy/server/utils/backups/utils")>()
+	).getBackupShortId,
 	getS3Credentials: vi.fn(),
 	normalizeS3Path: vi.fn(),
 }));
@@ -220,7 +227,7 @@ describe("restore access by role", () => {
 		mocks.findPostgresById.mockResolvedValue({
 			postgresId: "pg-1",
 			appName: "app",
-			backups: [{ appName: "backup-a1" }],
+			backups: [{ appName: "backup-sunny-aaaaaa" }],
 		});
 	});
 
@@ -262,10 +269,14 @@ describe("restore access by role", () => {
 	});
 
 	it.each([
-		"dokploy/server1/app/backup-a1-2024.sql.gz",
-		"old-prefix/app/backup-a1-2024.sql.gz",
+		"dokploy/server1/app/backup-sunny-aaaaaa-2024.sql.gz",
+		"old-prefix/app/backup-sunny-aaaaaa-2024.sql.gz",
 		"app/dokploy/server1/2024.sql.gz",
 		"app/backup-deleted-2024.sql.gz",
+		"app/old/shop-export.sql.gz",
+		"dokploy/server1/app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
+		"nightly/app/daily-2024-01-01T00-00-00-000Z-aaaaaa.sql.gz.bin",
+		"app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
 	])("restores its own backup from %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -281,6 +292,10 @@ describe("restore access by role", () => {
 		"dokploy/server1/other-app/backup-b1-2024.sql.gz",
 		"other-app/app/2024.sql.gz",
 		"app/other-app/backup-b1-2024.sql.gz",
+		"dokploy/server1/other-app/2024-01-01T00-00-00-000Z-bbbbbb.sql.gz",
+		"dokploy/server1/other-app/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
+		"app/other-app/2024-01-01T00-00-00-000Z-bbbbbb.sql.gz",
+		"dokploy/server1/app_db/2024-01-01T00-00-00-000Z-aaaaaa.sql.gz",
 	])("rejects another service's backup at %s", async (backupFile) => {
 		mocks.findDestinationRow.mockResolvedValue(ownDestination);
 		const stream = await callerAs("member").restoreBackupWithLogs({
@@ -294,5 +309,35 @@ describe("restore access by role", () => {
 			"Error: Backup file does not belong to this service",
 		);
 		expect(mocks.restorePostgresBackup).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["dokploy/cmp_db/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", true],
+		["dokploy/cmp_cache/2024-01-01T00-00-00-000Z-cccccc.sql.gz", true],
+		["dokploy/cmp_oldname/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", true],
+		["dokploy/cmp_oldname/2024-01-01T00-00-00-000Z-zzzzzz.sql.gz", false],
+		["dokploy/cmp2_db/2024-01-01T00-00-00-000Z-kkkkkk.sql.gz", false],
+		["cmp_db/other-app/2024-01-01T00-00-00-000Z-cccccc.sql.gz", false],
+	])("restores %s into a compose service: %s", async (backupFile, restored) => {
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		mocks.findComposeById.mockResolvedValue({
+			composeId: "cmp-1",
+			appName: "cmp",
+			backups: [
+				{ appName: "backup-wild-kkkkkk", serviceName: "db" },
+				{ appName: "backup-calm-cccccc", serviceName: "cache" },
+			],
+		});
+		const stream = await callerAs("member").restoreBackupWithLogs({
+			...restoreInput,
+			databaseId: "cmp-1",
+			backupType: "compose",
+			destinationId: "dest-a",
+			metadata: { serviceName: "db" },
+			backupFile,
+		});
+		for await (const _ of stream as AsyncIterable<string>) {
+		}
+		expect(mocks.restoreComposeBackup).toHaveBeenCalledTimes(restored ? 1 : 0);
 	});
 });

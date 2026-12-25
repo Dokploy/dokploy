@@ -1,14 +1,44 @@
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 import { Button } from "~/components/ui/button";
-import { wasNestedPopupJustClosed } from "~/components/ui/nested-popup-context";
+import {
+	CloseOwnerMenuContext,
+	wasNestedPopupJustClosed,
+} from "~/components/ui/nested-popup-context";
 import { cn } from "~/lib/utils";
 
+function useCloseOwnerMenu(open: boolean | undefined) {
+	const closeOwnerMenu = React.useContext(CloseOwnerMenuContext);
+	const wasOpen = React.useRef(open);
+	React.useEffect(() => {
+		if (wasOpen.current && open === false) closeOwnerMenu?.();
+		wasOpen.current = open;
+	}, [open, closeOwnerMenu]);
+	return (next: boolean) => {
+		if (!next && open === undefined) closeOwnerMenu?.();
+	};
+}
+
 function Dialog({
+	open,
+	onOpenChange,
 	...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+	const onClose = useCloseOwnerMenu(open);
+	return (
+		<CloseOwnerMenuContext.Provider value={null}>
+			<DialogPrimitive.Root
+				data-slot="dialog"
+				open={open}
+				onOpenChange={(next) => {
+					onOpenChange?.(next);
+					onClose(next);
+				}}
+				{...props}
+			/>
+		</CloseOwnerMenuContext.Provider>
+	);
 }
 
 function DialogTrigger({
@@ -175,4 +205,5 @@ export {
 	DialogPortal,
 	DialogTitle,
 	DialogTrigger,
+	useCloseOwnerMenu,
 };

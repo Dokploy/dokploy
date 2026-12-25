@@ -5,6 +5,7 @@ import { vi } from "vitest";
 const state = globalThis as {
 	initialTestEnv?: NodeJS.ProcessEnv;
 	initialFetch?: typeof fetch;
+	sshPool?: unknown;
 };
 state.initialTestEnv ??= { ...process.env };
 state.initialFetch ??= globalThis.fetch;
@@ -13,6 +14,7 @@ for (const key of Object.keys(process.env)) {
 }
 Object.assign(process.env, state.initialTestEnv);
 globalThis.fetch = state.initialFetch;
+delete state.sshPool;
 vi.restoreAllMocks();
 vi.useRealTimers();
 vi.resetModules();

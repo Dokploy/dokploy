@@ -1,4 +1,5 @@
 import { db } from "@dokploy/server/db";
+import { hasPermission } from "@dokploy/server/services/permission";
 import {
 	assertTransferPermission,
 	BundleCryptoError,
@@ -95,6 +96,9 @@ export const projectExportImportRouter = createTRPCRouter({
 				organizationId,
 				serverId,
 				assignedTo: ctx.user.id,
+				keepResourceLimitsOverride: await hasPermission(ctx, {
+					resourceLimits: ["override"],
+				}),
 			}).catch((error) => {
 				if (error instanceof BundleFormatError) {
 					throw new TRPCError({ code: "BAD_REQUEST", message: error.message });

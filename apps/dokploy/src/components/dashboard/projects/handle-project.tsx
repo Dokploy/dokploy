@@ -1,6 +1,6 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { PlusIcon, SquarePen } from "lucide-react";
+import { Plus, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -137,11 +137,9 @@ export const HandleProject = ({ projectId }: Props) => {
 
 					if (environmentIdToUse && projectIdToUse) {
 						navigate({
-							to: "/dashboard/project/$projectId/environment/$environmentId",
-							params: {
-								projectId: projectIdToUse,
-								environmentId: environmentIdToUse,
-							},
+							to: "/project/$projectId",
+							params: { projectId: projectIdToUse },
+							search: { environmentId: environmentIdToUse },
 						});
 					}
 				} else {
@@ -160,10 +158,9 @@ export const HandleProject = ({ projectId }: Props) => {
 			<DialogTrigger asChild>
 				{projectId ? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
-						<SquarePen className="size-4" />
 						<span>Update</span>
 					</DropdownMenuItem>
 				) : (
@@ -239,9 +236,11 @@ export const HandleProject = ({ projectId }: Props) => {
 					<DialogFooter>
 						<Button
 							isLoading={form.formState.isSubmitting}
+							disabled={!!projectId && !data}
 							form="hook-form-add-project"
 							type="submit"
 						>
+							{!projectId && <Plus />}
 							{projectId ? "Update" : "Create"}
 						</Button>
 					</DialogFooter>

@@ -25,7 +25,9 @@ import {
 	getTraefikOverview,
 	getUpdateData,
 	getWebServerSettings,
+	type ImagePullProgress,
 	IS_CLOUD,
+	IS_DEMO,
 	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
@@ -35,6 +37,7 @@ import {
 	paths,
 	prepareEnvironmentVariables,
 	processLogs,
+	pullDokployImage,
 	pullTraefikImage,
 	readConfig,
 	readConfigInPath,
@@ -62,6 +65,7 @@ import {
 	writeTraefikSetup,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
@@ -668,12 +672,75 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	getUpdateData: protectedProcedure.mutation(async () => {
-		if (IS_CLOUD) {
+		if (IS_CLOUD || IS_DEMO) {
 			return DEFAULT_UPDATE_DATA;
 		}
 
 		return await getUpdateData(packageInfo.version);
 	}),
+	pullUpdateImage: adminProcedure
+		.meta({
+			openapi: {
+				path: "/settings/pull-update-image",
+				method: "POST",
+				override: true,
+				enabled: false,
+			},
+		})
+		.subscription(async function* ({ signal }) {
+			if (IS_CLOUD) {
+				yield { type: "done" as const };
+				return;
+			}
+
+			const resourceType = await getDockerResourceType("dokploy");
+			if (resourceType !== "service") {
+				yield {
+					type: "error" as const,
+					message:
+						"Dokploy is not running as a Docker service, so in-panel updates are unavailable here. Update manually instead.",
+				};
+				return;
+			}
+
+			const data = await getUpdateData(packageInfo.version);
+			if (!data.updateAvailable || !data.latestVersion) {
+				yield {
+					type: "error" as const,
+					message: "No update available.",
+				};
+				return;
+			}
+
+			let latest = null as ImagePullProgress | null;
+			let finished = false;
+			let failure = null as string | null;
+
+			pullDokployImage(data.latestVersion, (progress) => {
+				latest = progress;
+			})
+				.catch((error) => {
+					failure = error instanceof Error ? error.message : String(error);
+				})
+				.finally(() => {
+					finished = true;
+				});
+
+			while (!finished) {
+				if (signal?.aborted) return;
+				if (latest) {
+					yield { type: "progress" as const, progress: latest };
+					latest = null;
+				}
+				await new Promise((r) => setTimeout(r, 300));
+			}
+
+			if (failure) {
+				yield { type: "error" as const, message: failure };
+				return;
+			}
+			yield { type: "done" as const, version: data.latestVersion };
+		}),
 	updateServer: adminProcedure.mutation(async ({ ctx }) => {
 		if (IS_CLOUD) {
 			return true;
@@ -1094,6 +1161,13 @@ export const settingsRouter = createTRPCRouter({
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
 	}),
+	demo: publicProcedure.query(() => {
+		if (!IS_DEMO) return null;
+		return {
+			email: process.env.DEMO_EMAIL ?? "",
+			password: process.env.DEMO_PASSWORD ?? "",
+		};
+	}),
 	isAdminPresent: publicProcedure.query(async () => {
 		return await isAdminPresent();
 	}),
@@ -1382,7 +1456,7 @@ export const settingsRouter = createTRPCRouter({
 	updateLogCleanup: adminProcedure
 		.input(
 			z.object({
-				cronExpression: z.string().nullable(),
+				cronExpression: cronExpressionSchema.or(z.literal("")).nullable(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {

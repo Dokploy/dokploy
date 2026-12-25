@@ -10,77 +10,61 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DashboardRouteRouteImport } from './routes/dashboard/route'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as InvitationRouteImport } from './routes/invitation'
+import { Route as McpConsentRouteImport } from './routes/mcp-consent'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OwnershipTransferRouteImport } from './routes/ownership-transfer'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
+import { Route as AppProjectsRouteImport } from './routes/_app/projects'
+import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
-import { Route as DashboardDeploymentsRouteImport } from './routes/dashboard/deployments'
-import { Route as DashboardDockerRouteImport } from './routes/dashboard/docker'
+import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
-import { Route as DashboardMonitoringRouteImport } from './routes/dashboard/monitoring'
-import { Route as DashboardNetworksRouteImport } from './routes/dashboard/networks'
-import { Route as DashboardOverviewRouteImport } from './routes/dashboard/overview'
-import { Route as DashboardProjectsRouteImport } from './routes/dashboard/projects'
-import { Route as DashboardRequestsRouteImport } from './routes/dashboard/requests'
-import { Route as DashboardSchedulesRouteImport } from './routes/dashboard/schedules'
-import { Route as DashboardSwarmRouteImport } from './routes/dashboard/swarm'
-import { Route as DashboardTraefikRouteImport } from './routes/dashboard/traefik'
-import { Route as DashboardSandboxesIndexRouteImport } from './routes/dashboard/sandboxes/index'
-import { Route as DashboardSandboxesSandboxIdRouteImport } from './routes/dashboard/sandboxes/$sandboxId'
-import { Route as DashboardSettingsAiRouteImport } from './routes/dashboard/settings/ai'
-import { Route as DashboardSettingsAuditLogsRouteImport } from './routes/dashboard/settings/audit-logs'
-import { Route as DashboardSettingsBillingRouteImport } from './routes/dashboard/settings/billing'
-import { Route as DashboardSettingsCertificatesRouteImport } from './routes/dashboard/settings/certificates'
-import { Route as DashboardSettingsCloudServersRouteImport } from './routes/dashboard/settings/cloud-servers'
-import { Route as DashboardSettingsDeploymentsRouteImport } from './routes/dashboard/settings/deployments'
-import { Route as DashboardSettingsDestinationsRouteImport } from './routes/dashboard/settings/destinations'
-import { Route as DashboardSettingsGitProvidersRouteImport } from './routes/dashboard/settings/git-providers'
-import { Route as DashboardSettingsInvoicesRouteImport } from './routes/dashboard/settings/invoices'
-import { Route as DashboardSettingsLicenseRouteImport } from './routes/dashboard/settings/license'
-import { Route as DashboardSettingsLogsAndMetricsRouteImport } from './routes/dashboard/settings/logs-and-metrics'
-import { Route as DashboardSettingsNotificationsRouteImport } from './routes/dashboard/settings/notifications'
-import { Route as DashboardSettingsProfileRouteImport } from './routes/dashboard/settings/profile'
-import { Route as DashboardSettingsRegistryRouteImport } from './routes/dashboard/settings/registry'
-import { Route as DashboardSettingsSecretsRouteImport } from './routes/dashboard/settings/secrets'
-import { Route as DashboardSettingsServerRouteImport } from './routes/dashboard/settings/server'
-import { Route as DashboardSettingsServersRouteImport } from './routes/dashboard/settings/servers'
-import { Route as DashboardSettingsSessionsRouteImport } from './routes/dashboard/settings/sessions'
-import { Route as DashboardSettingsSshKeysRouteImport } from './routes/dashboard/settings/ssh-keys'
-import { Route as DashboardSettingsSsoRouteImport } from './routes/dashboard/settings/sso'
-import { Route as DashboardSettingsTagsRouteImport } from './routes/dashboard/settings/tags'
-import { Route as DashboardSettingsUsersRouteImport } from './routes/dashboard/settings/users'
-import { Route as DashboardSettingsWhitelabelingRouteImport } from './routes/dashboard/settings/whitelabeling'
-import { Route as DashboardSettingsDnsIndexRouteImport } from './routes/dashboard/settings/dns/index'
-import { Route as DashboardSettingsDnsDnsProviderIdIndexRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/index'
-import { Route as DashboardSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/dashboard/settings/dns/$dnsProviderId/$zoneId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/index'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-import { Route as DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRouteImport } from './routes/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
+import { Route as AppInfrastructureIndexRouteImport } from './routes/_app/infrastructure/index'
+import { Route as AppInfrastructureServerIdRouteRouteImport } from './routes/_app/infrastructure/$serverId/route'
+import { Route as AppProjectProjectIdRouteImport } from './routes/_app/project/$projectId'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
+import { Route as AppInfrastructureServerIdIndexRouteImport } from './routes/_app/infrastructure/$serverId/index'
+import { Route as AppInfrastructureServerIdDockerRouteImport } from './routes/_app/infrastructure/$serverId/docker'
+import { Route as AppInfrastructureServerIdMonitoringRouteImport } from './routes/_app/infrastructure/$serverId/monitoring'
+import { Route as AppInfrastructureServerIdNetworksRouteImport } from './routes/_app/infrastructure/$serverId/networks'
+import { Route as AppInfrastructureServerIdRequestsRouteImport } from './routes/_app/infrastructure/$serverId/requests'
+import { Route as AppInfrastructureServerIdSandboxesRouteImport } from './routes/_app/infrastructure/$serverId/sandboxes'
+import { Route as AppInfrastructureServerIdSchedulesRouteImport } from './routes/_app/infrastructure/$serverId/schedules'
+import { Route as AppInfrastructureServerIdSecurityRouteImport } from './routes/_app/infrastructure/$serverId/security'
+import { Route as AppInfrastructureServerIdTraefikRouteImport } from './routes/_app/infrastructure/$serverId/traefik'
+import { Route as AppSettingsUsersTabRouteImport } from './routes/_app/settings/users.$tab'
+import { Route as AppSettingsDnsDnsProviderIdIndexRouteImport } from './routes/_app/settings/dns/$dnsProviderId/index'
+import { Route as AppSettingsDnsDnsProviderIdZoneIdRouteImport } from './routes/_app/settings/dns/$dnsProviderId/$zoneId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardRouteRoute = DashboardRouteRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvitationRoute = InvitationRouteImport.update({
   id: '/invitation',
   path: '/invitation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpConsentRoute = McpConsentRouteImport.update({
+  id: '/mcp-consent',
+  path: '/mcp-consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnershipTransferRoute = OwnershipTransferRouteImport.update({
@@ -113,668 +97,344 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppProjectsRoute = AppProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppServicesRoute = AppServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AcceptInvitationAcceptInvitationRoute =
   AcceptInvitationAcceptInvitationRouteImport.update({
     id: '/accept-invitation/$acceptInvitation',
     path: '/accept-invitation/$acceptInvitation',
     getParentRoute: () => rootRouteImport,
   } as any)
-const DashboardDeploymentsRoute = DashboardDeploymentsRouteImport.update({
-  id: '/deployments',
-  path: '/deployments',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardDockerRoute = DashboardDockerRouteImport.update({
-  id: '/docker',
-  path: '/docker',
-  getParentRoute: () => DashboardRouteRoute,
+const DashboardSplatRoute = DashboardSplatRouteImport.update({
+  id: '/dashboard/$',
+  path: '/dashboard/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardHomeRoute = DashboardHomeRouteImport.update({
-  id: '/home',
-  path: '/home',
-  getParentRoute: () => DashboardRouteRoute,
+  id: '/dashboard/home',
+  path: '/dashboard/home',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const DashboardMonitoringRoute = DashboardMonitoringRouteImport.update({
-  id: '/monitoring',
-  path: '/monitoring',
-  getParentRoute: () => DashboardRouteRoute,
+const AppInfrastructureIndexRoute = AppInfrastructureIndexRouteImport.update({
+  id: '/infrastructure/',
+  path: '/infrastructure/',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const DashboardNetworksRoute = DashboardNetworksRouteImport.update({
-  id: '/networks',
-  path: '/networks',
-  getParentRoute: () => DashboardRouteRoute,
+const AppInfrastructureServerIdRouteRoute =
+  AppInfrastructureServerIdRouteRouteImport.update({
+    id: '/infrastructure/$serverId',
+    path: '/infrastructure/$serverId',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppProjectProjectIdRoute = AppProjectProjectIdRouteImport.update({
+  id: '/project/$projectId',
+  path: '/project/$projectId',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const DashboardOverviewRoute = DashboardOverviewRouteImport.update({
-  id: '/overview',
-  path: '/overview',
-  getParentRoute: () => DashboardRouteRoute,
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const DashboardProjectsRoute = DashboardProjectsRouteImport.update({
-  id: '/projects',
-  path: '/projects',
-  getParentRoute: () => DashboardRouteRoute,
+const AppSettingsSectionRoute = AppSettingsSectionRouteImport.update({
+  id: '/settings/$section',
+  path: '/settings/$section',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const DashboardRequestsRoute = DashboardRequestsRouteImport.update({
-  id: '/requests',
-  path: '/requests',
-  getParentRoute: () => DashboardRouteRoute,
+const AppInfrastructureServerIdIndexRoute =
+  AppInfrastructureServerIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdDockerRoute =
+  AppInfrastructureServerIdDockerRouteImport.update({
+    id: '/docker',
+    path: '/docker',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdMonitoringRoute =
+  AppInfrastructureServerIdMonitoringRouteImport.update({
+    id: '/monitoring',
+    path: '/monitoring',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdNetworksRoute =
+  AppInfrastructureServerIdNetworksRouteImport.update({
+    id: '/networks',
+    path: '/networks',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdRequestsRoute =
+  AppInfrastructureServerIdRequestsRouteImport.update({
+    id: '/requests',
+    path: '/requests',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdSandboxesRoute =
+  AppInfrastructureServerIdSandboxesRouteImport.update({
+    id: '/sandboxes',
+    path: '/sandboxes',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdSchedulesRoute =
+  AppInfrastructureServerIdSchedulesRouteImport.update({
+    id: '/schedules',
+    path: '/schedules',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdSecurityRoute =
+  AppInfrastructureServerIdSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppInfrastructureServerIdTraefikRoute =
+  AppInfrastructureServerIdTraefikRouteImport.update({
+    id: '/traefik',
+    path: '/traefik',
+    getParentRoute: () => AppInfrastructureServerIdRouteRoute,
+  } as any)
+const AppSettingsUsersTabRoute = AppSettingsUsersTabRouteImport.update({
+  id: '/settings/users/$tab',
+  path: '/settings/users/$tab',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const DashboardSchedulesRoute = DashboardSchedulesRouteImport.update({
-  id: '/schedules',
-  path: '/schedules',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSwarmRoute = DashboardSwarmRouteImport.update({
-  id: '/swarm',
-  path: '/swarm',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardTraefikRoute = DashboardTraefikRouteImport.update({
-  id: '/traefik',
-  path: '/traefik',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSandboxesIndexRoute = DashboardSandboxesIndexRouteImport.update({
-  id: '/sandboxes/',
-  path: '/sandboxes/',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSandboxesSandboxIdRoute =
-  DashboardSandboxesSandboxIdRouteImport.update({
-    id: '/sandboxes/$sandboxId',
-    path: '/sandboxes/$sandboxId',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsAiRoute = DashboardSettingsAiRouteImport.update({
-  id: '/settings/ai',
-  path: '/settings/ai',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSettingsAuditLogsRoute =
-  DashboardSettingsAuditLogsRouteImport.update({
-    id: '/settings/audit-logs',
-    path: '/settings/audit-logs',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsBillingRoute =
-  DashboardSettingsBillingRouteImport.update({
-    id: '/settings/billing',
-    path: '/settings/billing',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsCertificatesRoute =
-  DashboardSettingsCertificatesRouteImport.update({
-    id: '/settings/certificates',
-    path: '/settings/certificates',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsCloudServersRoute =
-  DashboardSettingsCloudServersRouteImport.update({
-    id: '/settings/cloud-servers',
-    path: '/settings/cloud-servers',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsDeploymentsRoute =
-  DashboardSettingsDeploymentsRouteImport.update({
-    id: '/settings/deployments',
-    path: '/settings/deployments',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsDestinationsRoute =
-  DashboardSettingsDestinationsRouteImport.update({
-    id: '/settings/destinations',
-    path: '/settings/destinations',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsGitProvidersRoute =
-  DashboardSettingsGitProvidersRouteImport.update({
-    id: '/settings/git-providers',
-    path: '/settings/git-providers',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsInvoicesRoute =
-  DashboardSettingsInvoicesRouteImport.update({
-    id: '/settings/invoices',
-    path: '/settings/invoices',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsLicenseRoute =
-  DashboardSettingsLicenseRouteImport.update({
-    id: '/settings/license',
-    path: '/settings/license',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsLogsAndMetricsRoute =
-  DashboardSettingsLogsAndMetricsRouteImport.update({
-    id: '/settings/logs-and-metrics',
-    path: '/settings/logs-and-metrics',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsNotificationsRoute =
-  DashboardSettingsNotificationsRouteImport.update({
-    id: '/settings/notifications',
-    path: '/settings/notifications',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsProfileRoute =
-  DashboardSettingsProfileRouteImport.update({
-    id: '/settings/profile',
-    path: '/settings/profile',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsRegistryRoute =
-  DashboardSettingsRegistryRouteImport.update({
-    id: '/settings/registry',
-    path: '/settings/registry',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsSecretsRoute =
-  DashboardSettingsSecretsRouteImport.update({
-    id: '/settings/secrets',
-    path: '/settings/secrets',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsServerRoute = DashboardSettingsServerRouteImport.update({
-  id: '/settings/server',
-  path: '/settings/server',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSettingsServersRoute =
-  DashboardSettingsServersRouteImport.update({
-    id: '/settings/servers',
-    path: '/settings/servers',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsSessionsRoute =
-  DashboardSettingsSessionsRouteImport.update({
-    id: '/settings/sessions',
-    path: '/settings/sessions',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsSshKeysRoute =
-  DashboardSettingsSshKeysRouteImport.update({
-    id: '/settings/ssh-keys',
-    path: '/settings/ssh-keys',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsSsoRoute = DashboardSettingsSsoRouteImport.update({
-  id: '/settings/sso',
-  path: '/settings/sso',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSettingsTagsRoute = DashboardSettingsTagsRouteImport.update({
-  id: '/settings/tags',
-  path: '/settings/tags',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSettingsUsersRoute = DashboardSettingsUsersRouteImport.update({
-  id: '/settings/users',
-  path: '/settings/users',
-  getParentRoute: () => DashboardRouteRoute,
-} as any)
-const DashboardSettingsWhitelabelingRoute =
-  DashboardSettingsWhitelabelingRouteImport.update({
-    id: '/settings/whitelabeling',
-    path: '/settings/whitelabeling',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsDnsIndexRoute =
-  DashboardSettingsDnsIndexRouteImport.update({
-    id: '/settings/dns/',
-    path: '/settings/dns/',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardSettingsDnsDnsProviderIdIndexRoute =
-  DashboardSettingsDnsDnsProviderIdIndexRouteImport.update({
+const AppSettingsDnsDnsProviderIdIndexRoute =
+  AppSettingsDnsDnsProviderIdIndexRouteImport.update({
     id: '/settings/dns/$dnsProviderId/',
     path: '/settings/dns/$dnsProviderId/',
-    getParentRoute: () => DashboardRouteRoute,
+    getParentRoute: () => AppRouteRoute,
   } as any)
-const DashboardSettingsDnsDnsProviderIdZoneIdRoute =
-  DashboardSettingsDnsDnsProviderIdZoneIdRouteImport.update({
+const AppSettingsDnsDnsProviderIdZoneIdRoute =
+  AppSettingsDnsDnsProviderIdZoneIdRouteImport.update({
     id: '/settings/dns/$dnsProviderId/$zoneId',
     path: '/settings/dns/$dnsProviderId/$zoneId',
-    getParentRoute: () => DashboardRouteRoute,
+    getParentRoute: () => AppRouteRoute,
   } as any)
-const DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport.update({
-    id: '/project/$projectId/environment/$environmentId/',
-    path: '/project/$projectId/environment/$environmentId/',
-    getParentRoute: () => DashboardRouteRoute,
-  } as any)
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/application/$applicationId',
-      path: '/project/$projectId/environment/$environmentId/services/application/$applicationId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/compose/$composeId',
-      path: '/project/$projectId/environment/$environmentId/services/compose/$composeId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/libsql/$libsqlId',
-      path: '/project/$projectId/environment/$environmentId/services/libsql/$libsqlId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId',
-      path: '/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/mongo/$mongoId',
-      path: '/project/$projectId/environment/$environmentId/services/mongo/$mongoId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/mysql/$mysqlId',
-      path: '/project/$projectId/environment/$environmentId/services/mysql/$mysqlId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/postgres/$postgresId',
-      path: '/project/$projectId/environment/$environmentId/services/postgres/$postgresId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
-const DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute =
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRouteImport.update(
-    {
-      id: '/project/$projectId/environment/$environmentId/services/redis/$redisId',
-      path: '/project/$projectId/environment/$environmentId/services/redis/$redisId',
-      getParentRoute: () => DashboardRouteRoute,
-    } as any,
-  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
-  '/dashboard/deployments': typeof DashboardDeploymentsRoute
-  '/dashboard/docker': typeof DashboardDockerRoute
+  '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/dashboard/monitoring': typeof DashboardMonitoringRoute
-  '/dashboard/networks': typeof DashboardNetworksRoute
-  '/dashboard/overview': typeof DashboardOverviewRoute
-  '/dashboard/projects': typeof DashboardProjectsRoute
-  '/dashboard/requests': typeof DashboardRequestsRoute
-  '/dashboard/schedules': typeof DashboardSchedulesRoute
-  '/dashboard/swarm': typeof DashboardSwarmRoute
-  '/dashboard/traefik': typeof DashboardTraefikRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
-  '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
-  '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
-  '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
-  '/dashboard/settings/certificates': typeof DashboardSettingsCertificatesRoute
-  '/dashboard/settings/cloud-servers': typeof DashboardSettingsCloudServersRoute
-  '/dashboard/settings/deployments': typeof DashboardSettingsDeploymentsRoute
-  '/dashboard/settings/destinations': typeof DashboardSettingsDestinationsRoute
-  '/dashboard/settings/git-providers': typeof DashboardSettingsGitProvidersRoute
-  '/dashboard/settings/invoices': typeof DashboardSettingsInvoicesRoute
-  '/dashboard/settings/license': typeof DashboardSettingsLicenseRoute
-  '/dashboard/settings/logs-and-metrics': typeof DashboardSettingsLogsAndMetricsRoute
-  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
-  '/dashboard/settings/profile': typeof DashboardSettingsProfileRoute
-  '/dashboard/settings/registry': typeof DashboardSettingsRegistryRoute
-  '/dashboard/settings/secrets': typeof DashboardSettingsSecretsRoute
-  '/dashboard/settings/server': typeof DashboardSettingsServerRoute
-  '/dashboard/settings/servers': typeof DashboardSettingsServersRoute
-  '/dashboard/settings/sessions': typeof DashboardSettingsSessionsRoute
-  '/dashboard/settings/ssh-keys': typeof DashboardSettingsSshKeysRoute
-  '/dashboard/settings/sso': typeof DashboardSettingsSsoRoute
-  '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
-  '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
-  '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
-  '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
-  '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
-  '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
-  '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute
+  '/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/project/$projectId': typeof AppProjectProjectIdRoute
+  '/settings/$section': typeof AppSettingsSectionRoute
+  '/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/settings/': typeof AppSettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/infrastructure/$serverId/': typeof AppInfrastructureServerIdIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId/': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
-  '/dashboard/deployments': typeof DashboardDeploymentsRoute
-  '/dashboard/docker': typeof DashboardDockerRoute
+  '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/dashboard/monitoring': typeof DashboardMonitoringRoute
-  '/dashboard/networks': typeof DashboardNetworksRoute
-  '/dashboard/overview': typeof DashboardOverviewRoute
-  '/dashboard/projects': typeof DashboardProjectsRoute
-  '/dashboard/requests': typeof DashboardRequestsRoute
-  '/dashboard/schedules': typeof DashboardSchedulesRoute
-  '/dashboard/swarm': typeof DashboardSwarmRoute
-  '/dashboard/traefik': typeof DashboardTraefikRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
-  '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
-  '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
-  '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
-  '/dashboard/settings/certificates': typeof DashboardSettingsCertificatesRoute
-  '/dashboard/settings/cloud-servers': typeof DashboardSettingsCloudServersRoute
-  '/dashboard/settings/deployments': typeof DashboardSettingsDeploymentsRoute
-  '/dashboard/settings/destinations': typeof DashboardSettingsDestinationsRoute
-  '/dashboard/settings/git-providers': typeof DashboardSettingsGitProvidersRoute
-  '/dashboard/settings/invoices': typeof DashboardSettingsInvoicesRoute
-  '/dashboard/settings/license': typeof DashboardSettingsLicenseRoute
-  '/dashboard/settings/logs-and-metrics': typeof DashboardSettingsLogsAndMetricsRoute
-  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
-  '/dashboard/settings/profile': typeof DashboardSettingsProfileRoute
-  '/dashboard/settings/registry': typeof DashboardSettingsRegistryRoute
-  '/dashboard/settings/secrets': typeof DashboardSettingsSecretsRoute
-  '/dashboard/settings/server': typeof DashboardSettingsServerRoute
-  '/dashboard/settings/servers': typeof DashboardSettingsServersRoute
-  '/dashboard/settings/sessions': typeof DashboardSettingsSessionsRoute
-  '/dashboard/settings/ssh-keys': typeof DashboardSettingsSshKeysRoute
-  '/dashboard/settings/sso': typeof DashboardSettingsSsoRoute
-  '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
-  '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
-  '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
-  '/dashboard/sandboxes': typeof DashboardSandboxesIndexRoute
-  '/dashboard/settings/dns': typeof DashboardSettingsDnsIndexRoute
-  '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
-  '/dashboard/settings/dns/$dnsProviderId': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute
+  '/project/$projectId': typeof AppProjectProjectIdRoute
+  '/settings/$section': typeof AppSettingsSectionRoute
+  '/infrastructure': typeof AppInfrastructureIndexRoute
+  '/settings': typeof AppSettingsIndexRoute
+  '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/infrastructure/$serverId': typeof AppInfrastructureServerIdIndexRoute
+  '/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/settings/dns/$dnsProviderId': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRouteRouteWithChildren
+  '/_app': typeof AppRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
+  '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
+  '/_app/projects': typeof AppProjectsRoute
+  '/_app/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
-  '/dashboard/deployments': typeof DashboardDeploymentsRoute
-  '/dashboard/docker': typeof DashboardDockerRoute
+  '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
-  '/dashboard/monitoring': typeof DashboardMonitoringRoute
-  '/dashboard/networks': typeof DashboardNetworksRoute
-  '/dashboard/overview': typeof DashboardOverviewRoute
-  '/dashboard/projects': typeof DashboardProjectsRoute
-  '/dashboard/requests': typeof DashboardRequestsRoute
-  '/dashboard/schedules': typeof DashboardSchedulesRoute
-  '/dashboard/swarm': typeof DashboardSwarmRoute
-  '/dashboard/traefik': typeof DashboardTraefikRoute
-  '/dashboard/sandboxes/$sandboxId': typeof DashboardSandboxesSandboxIdRoute
-  '/dashboard/settings/ai': typeof DashboardSettingsAiRoute
-  '/dashboard/settings/audit-logs': typeof DashboardSettingsAuditLogsRoute
-  '/dashboard/settings/billing': typeof DashboardSettingsBillingRoute
-  '/dashboard/settings/certificates': typeof DashboardSettingsCertificatesRoute
-  '/dashboard/settings/cloud-servers': typeof DashboardSettingsCloudServersRoute
-  '/dashboard/settings/deployments': typeof DashboardSettingsDeploymentsRoute
-  '/dashboard/settings/destinations': typeof DashboardSettingsDestinationsRoute
-  '/dashboard/settings/git-providers': typeof DashboardSettingsGitProvidersRoute
-  '/dashboard/settings/invoices': typeof DashboardSettingsInvoicesRoute
-  '/dashboard/settings/license': typeof DashboardSettingsLicenseRoute
-  '/dashboard/settings/logs-and-metrics': typeof DashboardSettingsLogsAndMetricsRoute
-  '/dashboard/settings/notifications': typeof DashboardSettingsNotificationsRoute
-  '/dashboard/settings/profile': typeof DashboardSettingsProfileRoute
-  '/dashboard/settings/registry': typeof DashboardSettingsRegistryRoute
-  '/dashboard/settings/secrets': typeof DashboardSettingsSecretsRoute
-  '/dashboard/settings/server': typeof DashboardSettingsServerRoute
-  '/dashboard/settings/servers': typeof DashboardSettingsServersRoute
-  '/dashboard/settings/sessions': typeof DashboardSettingsSessionsRoute
-  '/dashboard/settings/ssh-keys': typeof DashboardSettingsSshKeysRoute
-  '/dashboard/settings/sso': typeof DashboardSettingsSsoRoute
-  '/dashboard/settings/tags': typeof DashboardSettingsTagsRoute
-  '/dashboard/settings/users': typeof DashboardSettingsUsersRoute
-  '/dashboard/settings/whitelabeling': typeof DashboardSettingsWhitelabelingRoute
-  '/dashboard/sandboxes/': typeof DashboardSandboxesIndexRoute
-  '/dashboard/settings/dns/': typeof DashboardSettingsDnsIndexRoute
-  '/dashboard/settings/dns/$dnsProviderId/$zoneId': typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
-  '/dashboard/settings/dns/$dnsProviderId/': typeof DashboardSettingsDnsDnsProviderIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId/': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute
-  '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId': typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute
+  '/_app/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/_app/project/$projectId': typeof AppProjectProjectIdRoute
+  '/_app/settings/$section': typeof AppSettingsSectionRoute
+  '/_app/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
+  '/_app/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
+  '/_app/infrastructure/$serverId/networks': typeof AppInfrastructureServerIdNetworksRoute
+  '/_app/infrastructure/$serverId/requests': typeof AppInfrastructureServerIdRequestsRoute
+  '/_app/infrastructure/$serverId/sandboxes': typeof AppInfrastructureServerIdSandboxesRoute
+  '/_app/infrastructure/$serverId/schedules': typeof AppInfrastructureServerIdSchedulesRoute
+  '/_app/infrastructure/$serverId/security': typeof AppInfrastructureServerIdSecurityRoute
+  '/_app/infrastructure/$serverId/traefik': typeof AppInfrastructureServerIdTraefikRoute
+  '/_app/settings/users/$tab': typeof AppSettingsUsersTabRoute
+  '/_app/infrastructure/$serverId/': typeof AppInfrastructureServerIdIndexRoute
+  '/_app/settings/dns/$dnsProviderId/$zoneId': typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  '/_app/settings/dns/$dnsProviderId/': typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/dashboard'
     | '/invitation'
+    | '/mcp-consent'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
-    | '/dashboard/deployments'
-    | '/dashboard/docker'
+    | '/dashboard/$'
     | '/dashboard/home'
-    | '/dashboard/monitoring'
-    | '/dashboard/networks'
-    | '/dashboard/overview'
-    | '/dashboard/projects'
-    | '/dashboard/requests'
-    | '/dashboard/schedules'
-    | '/dashboard/swarm'
-    | '/dashboard/traefik'
-    | '/dashboard/sandboxes/$sandboxId'
-    | '/dashboard/settings/ai'
-    | '/dashboard/settings/audit-logs'
-    | '/dashboard/settings/billing'
-    | '/dashboard/settings/certificates'
-    | '/dashboard/settings/cloud-servers'
-    | '/dashboard/settings/deployments'
-    | '/dashboard/settings/destinations'
-    | '/dashboard/settings/git-providers'
-    | '/dashboard/settings/invoices'
-    | '/dashboard/settings/license'
-    | '/dashboard/settings/logs-and-metrics'
-    | '/dashboard/settings/notifications'
-    | '/dashboard/settings/profile'
-    | '/dashboard/settings/registry'
-    | '/dashboard/settings/secrets'
-    | '/dashboard/settings/server'
-    | '/dashboard/settings/servers'
-    | '/dashboard/settings/sessions'
-    | '/dashboard/settings/ssh-keys'
-    | '/dashboard/settings/sso'
-    | '/dashboard/settings/tags'
-    | '/dashboard/settings/users'
-    | '/dashboard/settings/whitelabeling'
-    | '/dashboard/sandboxes/'
-    | '/dashboard/settings/dns/'
-    | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
-    | '/dashboard/settings/dns/$dnsProviderId/'
-    | '/dashboard/project/$projectId/environment/$environmentId/'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
+    | '/infrastructure/$serverId'
+    | '/project/$projectId'
+    | '/settings/$section'
+    | '/infrastructure/'
+    | '/settings/'
+    | '/infrastructure/$serverId/docker'
+    | '/infrastructure/$serverId/monitoring'
+    | '/infrastructure/$serverId/networks'
+    | '/infrastructure/$serverId/requests'
+    | '/infrastructure/$serverId/sandboxes'
+    | '/infrastructure/$serverId/schedules'
+    | '/infrastructure/$serverId/security'
+    | '/infrastructure/$serverId/traefik'
+    | '/settings/users/$tab'
+    | '/infrastructure/$serverId/'
+    | '/settings/dns/$dnsProviderId/$zoneId'
+    | '/settings/dns/$dnsProviderId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/dashboard'
     | '/invitation'
+    | '/mcp-consent'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
-    | '/dashboard/deployments'
-    | '/dashboard/docker'
+    | '/dashboard/$'
     | '/dashboard/home'
-    | '/dashboard/monitoring'
-    | '/dashboard/networks'
-    | '/dashboard/overview'
-    | '/dashboard/projects'
-    | '/dashboard/requests'
-    | '/dashboard/schedules'
-    | '/dashboard/swarm'
-    | '/dashboard/traefik'
-    | '/dashboard/sandboxes/$sandboxId'
-    | '/dashboard/settings/ai'
-    | '/dashboard/settings/audit-logs'
-    | '/dashboard/settings/billing'
-    | '/dashboard/settings/certificates'
-    | '/dashboard/settings/cloud-servers'
-    | '/dashboard/settings/deployments'
-    | '/dashboard/settings/destinations'
-    | '/dashboard/settings/git-providers'
-    | '/dashboard/settings/invoices'
-    | '/dashboard/settings/license'
-    | '/dashboard/settings/logs-and-metrics'
-    | '/dashboard/settings/notifications'
-    | '/dashboard/settings/profile'
-    | '/dashboard/settings/registry'
-    | '/dashboard/settings/secrets'
-    | '/dashboard/settings/server'
-    | '/dashboard/settings/servers'
-    | '/dashboard/settings/sessions'
-    | '/dashboard/settings/ssh-keys'
-    | '/dashboard/settings/sso'
-    | '/dashboard/settings/tags'
-    | '/dashboard/settings/users'
-    | '/dashboard/settings/whitelabeling'
-    | '/dashboard/sandboxes'
-    | '/dashboard/settings/dns'
-    | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
-    | '/dashboard/settings/dns/$dnsProviderId'
-    | '/dashboard/project/$projectId/environment/$environmentId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
+    | '/project/$projectId'
+    | '/settings/$section'
+    | '/infrastructure'
+    | '/settings'
+    | '/infrastructure/$serverId/docker'
+    | '/infrastructure/$serverId/monitoring'
+    | '/infrastructure/$serverId/networks'
+    | '/infrastructure/$serverId/requests'
+    | '/infrastructure/$serverId/sandboxes'
+    | '/infrastructure/$serverId/schedules'
+    | '/infrastructure/$serverId/security'
+    | '/infrastructure/$serverId/traefik'
+    | '/settings/users/$tab'
+    | '/infrastructure/$serverId'
+    | '/settings/dns/$dnsProviderId/$zoneId'
+    | '/settings/dns/$dnsProviderId'
   id:
     | '__root__'
     | '/'
-    | '/dashboard'
+    | '/_app'
     | '/invitation'
+    | '/mcp-consent'
+    | '/onboarding'
     | '/ownership-transfer'
     | '/register'
     | '/reset-password'
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
+    | '/_app/projects'
+    | '/_app/services'
     | '/accept-invitation/$acceptInvitation'
-    | '/dashboard/deployments'
-    | '/dashboard/docker'
+    | '/dashboard/$'
     | '/dashboard/home'
-    | '/dashboard/monitoring'
-    | '/dashboard/networks'
-    | '/dashboard/overview'
-    | '/dashboard/projects'
-    | '/dashboard/requests'
-    | '/dashboard/schedules'
-    | '/dashboard/swarm'
-    | '/dashboard/traefik'
-    | '/dashboard/sandboxes/$sandboxId'
-    | '/dashboard/settings/ai'
-    | '/dashboard/settings/audit-logs'
-    | '/dashboard/settings/billing'
-    | '/dashboard/settings/certificates'
-    | '/dashboard/settings/cloud-servers'
-    | '/dashboard/settings/deployments'
-    | '/dashboard/settings/destinations'
-    | '/dashboard/settings/git-providers'
-    | '/dashboard/settings/invoices'
-    | '/dashboard/settings/license'
-    | '/dashboard/settings/logs-and-metrics'
-    | '/dashboard/settings/notifications'
-    | '/dashboard/settings/profile'
-    | '/dashboard/settings/registry'
-    | '/dashboard/settings/secrets'
-    | '/dashboard/settings/server'
-    | '/dashboard/settings/servers'
-    | '/dashboard/settings/sessions'
-    | '/dashboard/settings/ssh-keys'
-    | '/dashboard/settings/sso'
-    | '/dashboard/settings/tags'
-    | '/dashboard/settings/users'
-    | '/dashboard/settings/whitelabeling'
-    | '/dashboard/sandboxes/'
-    | '/dashboard/settings/dns/'
-    | '/dashboard/settings/dns/$dnsProviderId/$zoneId'
-    | '/dashboard/settings/dns/$dnsProviderId/'
-    | '/dashboard/project/$projectId/environment/$environmentId/'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-    | '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
+    | '/_app/infrastructure/$serverId'
+    | '/_app/project/$projectId'
+    | '/_app/settings/$section'
+    | '/_app/infrastructure/'
+    | '/_app/settings/'
+    | '/_app/infrastructure/$serverId/docker'
+    | '/_app/infrastructure/$serverId/monitoring'
+    | '/_app/infrastructure/$serverId/networks'
+    | '/_app/infrastructure/$serverId/requests'
+    | '/_app/infrastructure/$serverId/sandboxes'
+    | '/_app/infrastructure/$serverId/schedules'
+    | '/_app/infrastructure/$serverId/security'
+    | '/_app/infrastructure/$serverId/traefik'
+    | '/_app/settings/users/$tab'
+    | '/_app/infrastructure/$serverId/'
+    | '/_app/settings/dns/$dnsProviderId/$zoneId'
+    | '/_app/settings/dns/$dnsProviderId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DashboardRouteRoute: typeof DashboardRouteRouteWithChildren
+  AppRouteRoute: typeof AppRouteRouteWithChildren
   InvitationRoute: typeof InvitationRoute
+  McpConsentRoute: typeof McpConsentRoute
+  OnboardingRoute: typeof OnboardingRoute
   OwnershipTransferRoute: typeof OwnershipTransferRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -782,6 +442,8 @@ export interface RootRouteChildren {
   SignInRequirementRoute: typeof SignInRequirementRoute
   SwaggerRoute: typeof SwaggerRoute
   AcceptInvitationAcceptInvitationRoute: typeof AcceptInvitationAcceptInvitationRoute
+  DashboardSplatRoute: typeof DashboardSplatRoute
+  DashboardHomeRoute: typeof DashboardHomeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -793,11 +455,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteRouteImport
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invitation': {
@@ -805,6 +467,20 @@ declare module '@tanstack/react-router' {
       path: '/invitation'
       fullPath: '/invitation'
       preLoaderRoute: typeof InvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-consent': {
+      id: '/mcp-consent'
+      path: '/mcp-consent'
+      fullPath: '/mcp-consent'
+      preLoaderRoute: typeof McpConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ownership-transfer': {
@@ -849,6 +525,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/projects': {
+      id: '/_app/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AppProjectsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/services': {
+      id: '/_app/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof AppServicesRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/accept-invitation/$acceptInvitation': {
       id: '/accept-invitation/$acceptInvitation'
       path: '/accept-invitation/$acceptInvitation'
@@ -856,466 +546,217 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AcceptInvitationAcceptInvitationRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dashboard/deployments': {
-      id: '/dashboard/deployments'
-      path: '/deployments'
-      fullPath: '/dashboard/deployments'
-      preLoaderRoute: typeof DashboardDeploymentsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/docker': {
-      id: '/dashboard/docker'
-      path: '/docker'
-      fullPath: '/dashboard/docker'
-      preLoaderRoute: typeof DashboardDockerRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/dashboard/$': {
+      id: '/dashboard/$'
+      path: '/dashboard/$'
+      fullPath: '/dashboard/$'
+      preLoaderRoute: typeof DashboardSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/dashboard/home': {
       id: '/dashboard/home'
-      path: '/home'
+      path: '/dashboard/home'
       fullPath: '/dashboard/home'
       preLoaderRoute: typeof DashboardHomeRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      parentRoute: typeof rootRouteImport
     }
-    '/dashboard/monitoring': {
-      id: '/dashboard/monitoring'
+    '/_app/infrastructure/': {
+      id: '/_app/infrastructure/'
+      path: '/infrastructure'
+      fullPath: '/infrastructure/'
+      preLoaderRoute: typeof AppInfrastructureIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/infrastructure/$serverId': {
+      id: '/_app/infrastructure/$serverId'
+      path: '/infrastructure/$serverId'
+      fullPath: '/infrastructure/$serverId'
+      preLoaderRoute: typeof AppInfrastructureServerIdRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/project/$projectId': {
+      id: '/_app/project/$projectId'
+      path: '/project/$projectId'
+      fullPath: '/project/$projectId'
+      preLoaderRoute: typeof AppProjectProjectIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings/$section': {
+      id: '/_app/settings/$section'
+      path: '/settings/$section'
+      fullPath: '/settings/$section'
+      preLoaderRoute: typeof AppSettingsSectionRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/infrastructure/$serverId/': {
+      id: '/_app/infrastructure/$serverId/'
+      path: '/'
+      fullPath: '/infrastructure/$serverId/'
+      preLoaderRoute: typeof AppInfrastructureServerIdIndexRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
+    }
+    '/_app/infrastructure/$serverId/docker': {
+      id: '/_app/infrastructure/$serverId/docker'
+      path: '/docker'
+      fullPath: '/infrastructure/$serverId/docker'
+      preLoaderRoute: typeof AppInfrastructureServerIdDockerRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
+    }
+    '/_app/infrastructure/$serverId/monitoring': {
+      id: '/_app/infrastructure/$serverId/monitoring'
       path: '/monitoring'
-      fullPath: '/dashboard/monitoring'
-      preLoaderRoute: typeof DashboardMonitoringRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/infrastructure/$serverId/monitoring'
+      preLoaderRoute: typeof AppInfrastructureServerIdMonitoringRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/networks': {
-      id: '/dashboard/networks'
+    '/_app/infrastructure/$serverId/networks': {
+      id: '/_app/infrastructure/$serverId/networks'
       path: '/networks'
-      fullPath: '/dashboard/networks'
-      preLoaderRoute: typeof DashboardNetworksRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/infrastructure/$serverId/networks'
+      preLoaderRoute: typeof AppInfrastructureServerIdNetworksRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/overview': {
-      id: '/dashboard/overview'
-      path: '/overview'
-      fullPath: '/dashboard/overview'
-      preLoaderRoute: typeof DashboardOverviewRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/projects': {
-      id: '/dashboard/projects'
-      path: '/projects'
-      fullPath: '/dashboard/projects'
-      preLoaderRoute: typeof DashboardProjectsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/requests': {
-      id: '/dashboard/requests'
+    '/_app/infrastructure/$serverId/requests': {
+      id: '/_app/infrastructure/$serverId/requests'
       path: '/requests'
-      fullPath: '/dashboard/requests'
-      preLoaderRoute: typeof DashboardRequestsRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/infrastructure/$serverId/requests'
+      preLoaderRoute: typeof AppInfrastructureServerIdRequestsRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/schedules': {
-      id: '/dashboard/schedules'
-      path: '/schedules'
-      fullPath: '/dashboard/schedules'
-      preLoaderRoute: typeof DashboardSchedulesRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/swarm': {
-      id: '/dashboard/swarm'
-      path: '/swarm'
-      fullPath: '/dashboard/swarm'
-      preLoaderRoute: typeof DashboardSwarmRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/traefik': {
-      id: '/dashboard/traefik'
-      path: '/traefik'
-      fullPath: '/dashboard/traefik'
-      preLoaderRoute: typeof DashboardTraefikRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/sandboxes/': {
-      id: '/dashboard/sandboxes/'
+    '/_app/infrastructure/$serverId/sandboxes': {
+      id: '/_app/infrastructure/$serverId/sandboxes'
       path: '/sandboxes'
-      fullPath: '/dashboard/sandboxes/'
-      preLoaderRoute: typeof DashboardSandboxesIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/infrastructure/$serverId/sandboxes'
+      preLoaderRoute: typeof AppInfrastructureServerIdSandboxesRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/sandboxes/$sandboxId': {
-      id: '/dashboard/sandboxes/$sandboxId'
-      path: '/sandboxes/$sandboxId'
-      fullPath: '/dashboard/sandboxes/$sandboxId'
-      preLoaderRoute: typeof DashboardSandboxesSandboxIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/_app/infrastructure/$serverId/schedules': {
+      id: '/_app/infrastructure/$serverId/schedules'
+      path: '/schedules'
+      fullPath: '/infrastructure/$serverId/schedules'
+      preLoaderRoute: typeof AppInfrastructureServerIdSchedulesRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/settings/ai': {
-      id: '/dashboard/settings/ai'
-      path: '/settings/ai'
-      fullPath: '/dashboard/settings/ai'
-      preLoaderRoute: typeof DashboardSettingsAiRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/_app/infrastructure/$serverId/security': {
+      id: '/_app/infrastructure/$serverId/security'
+      path: '/security'
+      fullPath: '/infrastructure/$serverId/security'
+      preLoaderRoute: typeof AppInfrastructureServerIdSecurityRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/settings/audit-logs': {
-      id: '/dashboard/settings/audit-logs'
-      path: '/settings/audit-logs'
-      fullPath: '/dashboard/settings/audit-logs'
-      preLoaderRoute: typeof DashboardSettingsAuditLogsRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/_app/infrastructure/$serverId/traefik': {
+      id: '/_app/infrastructure/$serverId/traefik'
+      path: '/traefik'
+      fullPath: '/infrastructure/$serverId/traefik'
+      preLoaderRoute: typeof AppInfrastructureServerIdTraefikRouteImport
+      parentRoute: typeof AppInfrastructureServerIdRouteRoute
     }
-    '/dashboard/settings/billing': {
-      id: '/dashboard/settings/billing'
-      path: '/settings/billing'
-      fullPath: '/dashboard/settings/billing'
-      preLoaderRoute: typeof DashboardSettingsBillingRouteImport
-      parentRoute: typeof DashboardRouteRoute
+    '/_app/settings/users/$tab': {
+      id: '/_app/settings/users/$tab'
+      path: '/settings/users/$tab'
+      fullPath: '/settings/users/$tab'
+      preLoaderRoute: typeof AppSettingsUsersTabRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/dashboard/settings/certificates': {
-      id: '/dashboard/settings/certificates'
-      path: '/settings/certificates'
-      fullPath: '/dashboard/settings/certificates'
-      preLoaderRoute: typeof DashboardSettingsCertificatesRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/cloud-servers': {
-      id: '/dashboard/settings/cloud-servers'
-      path: '/settings/cloud-servers'
-      fullPath: '/dashboard/settings/cloud-servers'
-      preLoaderRoute: typeof DashboardSettingsCloudServersRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/deployments': {
-      id: '/dashboard/settings/deployments'
-      path: '/settings/deployments'
-      fullPath: '/dashboard/settings/deployments'
-      preLoaderRoute: typeof DashboardSettingsDeploymentsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/destinations': {
-      id: '/dashboard/settings/destinations'
-      path: '/settings/destinations'
-      fullPath: '/dashboard/settings/destinations'
-      preLoaderRoute: typeof DashboardSettingsDestinationsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/git-providers': {
-      id: '/dashboard/settings/git-providers'
-      path: '/settings/git-providers'
-      fullPath: '/dashboard/settings/git-providers'
-      preLoaderRoute: typeof DashboardSettingsGitProvidersRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/invoices': {
-      id: '/dashboard/settings/invoices'
-      path: '/settings/invoices'
-      fullPath: '/dashboard/settings/invoices'
-      preLoaderRoute: typeof DashboardSettingsInvoicesRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/license': {
-      id: '/dashboard/settings/license'
-      path: '/settings/license'
-      fullPath: '/dashboard/settings/license'
-      preLoaderRoute: typeof DashboardSettingsLicenseRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/logs-and-metrics': {
-      id: '/dashboard/settings/logs-and-metrics'
-      path: '/settings/logs-and-metrics'
-      fullPath: '/dashboard/settings/logs-and-metrics'
-      preLoaderRoute: typeof DashboardSettingsLogsAndMetricsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/notifications': {
-      id: '/dashboard/settings/notifications'
-      path: '/settings/notifications'
-      fullPath: '/dashboard/settings/notifications'
-      preLoaderRoute: typeof DashboardSettingsNotificationsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/profile': {
-      id: '/dashboard/settings/profile'
-      path: '/settings/profile'
-      fullPath: '/dashboard/settings/profile'
-      preLoaderRoute: typeof DashboardSettingsProfileRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/registry': {
-      id: '/dashboard/settings/registry'
-      path: '/settings/registry'
-      fullPath: '/dashboard/settings/registry'
-      preLoaderRoute: typeof DashboardSettingsRegistryRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/secrets': {
-      id: '/dashboard/settings/secrets'
-      path: '/settings/secrets'
-      fullPath: '/dashboard/settings/secrets'
-      preLoaderRoute: typeof DashboardSettingsSecretsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/server': {
-      id: '/dashboard/settings/server'
-      path: '/settings/server'
-      fullPath: '/dashboard/settings/server'
-      preLoaderRoute: typeof DashboardSettingsServerRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/servers': {
-      id: '/dashboard/settings/servers'
-      path: '/settings/servers'
-      fullPath: '/dashboard/settings/servers'
-      preLoaderRoute: typeof DashboardSettingsServersRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/sessions': {
-      id: '/dashboard/settings/sessions'
-      path: '/settings/sessions'
-      fullPath: '/dashboard/settings/sessions'
-      preLoaderRoute: typeof DashboardSettingsSessionsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/ssh-keys': {
-      id: '/dashboard/settings/ssh-keys'
-      path: '/settings/ssh-keys'
-      fullPath: '/dashboard/settings/ssh-keys'
-      preLoaderRoute: typeof DashboardSettingsSshKeysRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/sso': {
-      id: '/dashboard/settings/sso'
-      path: '/settings/sso'
-      fullPath: '/dashboard/settings/sso'
-      preLoaderRoute: typeof DashboardSettingsSsoRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/tags': {
-      id: '/dashboard/settings/tags'
-      path: '/settings/tags'
-      fullPath: '/dashboard/settings/tags'
-      preLoaderRoute: typeof DashboardSettingsTagsRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/users': {
-      id: '/dashboard/settings/users'
-      path: '/settings/users'
-      fullPath: '/dashboard/settings/users'
-      preLoaderRoute: typeof DashboardSettingsUsersRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/whitelabeling': {
-      id: '/dashboard/settings/whitelabeling'
-      path: '/settings/whitelabeling'
-      fullPath: '/dashboard/settings/whitelabeling'
-      preLoaderRoute: typeof DashboardSettingsWhitelabelingRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/dns/': {
-      id: '/dashboard/settings/dns/'
-      path: '/settings/dns'
-      fullPath: '/dashboard/settings/dns/'
-      preLoaderRoute: typeof DashboardSettingsDnsIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/settings/dns/$dnsProviderId/': {
-      id: '/dashboard/settings/dns/$dnsProviderId/'
+    '/_app/settings/dns/$dnsProviderId/': {
+      id: '/_app/settings/dns/$dnsProviderId/'
       path: '/settings/dns/$dnsProviderId'
-      fullPath: '/dashboard/settings/dns/$dnsProviderId/'
-      preLoaderRoute: typeof DashboardSettingsDnsDnsProviderIdIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/settings/dns/$dnsProviderId/'
+      preLoaderRoute: typeof AppSettingsDnsDnsProviderIdIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/dashboard/settings/dns/$dnsProviderId/$zoneId': {
-      id: '/dashboard/settings/dns/$dnsProviderId/$zoneId'
+    '/_app/settings/dns/$dnsProviderId/$zoneId': {
+      id: '/_app/settings/dns/$dnsProviderId/$zoneId'
       path: '/settings/dns/$dnsProviderId/$zoneId'
-      fullPath: '/dashboard/settings/dns/$dnsProviderId/$zoneId'
-      preLoaderRoute: typeof DashboardSettingsDnsDnsProviderIdZoneIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/'
-      path: '/project/$projectId/environment/$environmentId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-      path: '/project/$projectId/environment/$environmentId/services/application/$applicationId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/application/$applicationId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-      path: '/project/$projectId/environment/$environmentId/services/compose/$composeId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/compose/$composeId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-      path: '/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/libsql/$libsqlId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-      path: '/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/mariadb/$mariadbId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-      path: '/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/mongo/$mongoId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-      path: '/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/mysql/$mysqlId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-      path: '/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/postgres/$postgresId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
-    }
-    '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId': {
-      id: '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
-      path: '/project/$projectId/environment/$environmentId/services/redis/$redisId'
-      fullPath: '/dashboard/project/$projectId/environment/$environmentId/services/redis/$redisId'
-      preLoaderRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRouteImport
-      parentRoute: typeof DashboardRouteRoute
+      fullPath: '/settings/dns/$dnsProviderId/$zoneId'
+      preLoaderRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRouteImport
+      parentRoute: typeof AppRouteRoute
     }
   }
 }
 
-interface DashboardRouteRouteChildren {
-  DashboardDeploymentsRoute: typeof DashboardDeploymentsRoute
-  DashboardDockerRoute: typeof DashboardDockerRoute
-  DashboardHomeRoute: typeof DashboardHomeRoute
-  DashboardMonitoringRoute: typeof DashboardMonitoringRoute
-  DashboardNetworksRoute: typeof DashboardNetworksRoute
-  DashboardOverviewRoute: typeof DashboardOverviewRoute
-  DashboardProjectsRoute: typeof DashboardProjectsRoute
-  DashboardRequestsRoute: typeof DashboardRequestsRoute
-  DashboardSchedulesRoute: typeof DashboardSchedulesRoute
-  DashboardSwarmRoute: typeof DashboardSwarmRoute
-  DashboardTraefikRoute: typeof DashboardTraefikRoute
-  DashboardSandboxesSandboxIdRoute: typeof DashboardSandboxesSandboxIdRoute
-  DashboardSettingsAiRoute: typeof DashboardSettingsAiRoute
-  DashboardSettingsAuditLogsRoute: typeof DashboardSettingsAuditLogsRoute
-  DashboardSettingsBillingRoute: typeof DashboardSettingsBillingRoute
-  DashboardSettingsCertificatesRoute: typeof DashboardSettingsCertificatesRoute
-  DashboardSettingsCloudServersRoute: typeof DashboardSettingsCloudServersRoute
-  DashboardSettingsDeploymentsRoute: typeof DashboardSettingsDeploymentsRoute
-  DashboardSettingsDestinationsRoute: typeof DashboardSettingsDestinationsRoute
-  DashboardSettingsGitProvidersRoute: typeof DashboardSettingsGitProvidersRoute
-  DashboardSettingsInvoicesRoute: typeof DashboardSettingsInvoicesRoute
-  DashboardSettingsLicenseRoute: typeof DashboardSettingsLicenseRoute
-  DashboardSettingsLogsAndMetricsRoute: typeof DashboardSettingsLogsAndMetricsRoute
-  DashboardSettingsNotificationsRoute: typeof DashboardSettingsNotificationsRoute
-  DashboardSettingsProfileRoute: typeof DashboardSettingsProfileRoute
-  DashboardSettingsRegistryRoute: typeof DashboardSettingsRegistryRoute
-  DashboardSettingsSecretsRoute: typeof DashboardSettingsSecretsRoute
-  DashboardSettingsServerRoute: typeof DashboardSettingsServerRoute
-  DashboardSettingsServersRoute: typeof DashboardSettingsServersRoute
-  DashboardSettingsSessionsRoute: typeof DashboardSettingsSessionsRoute
-  DashboardSettingsSshKeysRoute: typeof DashboardSettingsSshKeysRoute
-  DashboardSettingsSsoRoute: typeof DashboardSettingsSsoRoute
-  DashboardSettingsTagsRoute: typeof DashboardSettingsTagsRoute
-  DashboardSettingsUsersRoute: typeof DashboardSettingsUsersRoute
-  DashboardSettingsWhitelabelingRoute: typeof DashboardSettingsWhitelabelingRoute
-  DashboardSandboxesIndexRoute: typeof DashboardSandboxesIndexRoute
-  DashboardSettingsDnsIndexRoute: typeof DashboardSettingsDnsIndexRoute
-  DashboardSettingsDnsDnsProviderIdZoneIdRoute: typeof DashboardSettingsDnsDnsProviderIdZoneIdRoute
-  DashboardSettingsDnsDnsProviderIdIndexRoute: typeof DashboardSettingsDnsDnsProviderIdIndexRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute: typeof DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute
+interface AppInfrastructureServerIdRouteRouteChildren {
+  AppInfrastructureServerIdDockerRoute: typeof AppInfrastructureServerIdDockerRoute
+  AppInfrastructureServerIdMonitoringRoute: typeof AppInfrastructureServerIdMonitoringRoute
+  AppInfrastructureServerIdNetworksRoute: typeof AppInfrastructureServerIdNetworksRoute
+  AppInfrastructureServerIdRequestsRoute: typeof AppInfrastructureServerIdRequestsRoute
+  AppInfrastructureServerIdSandboxesRoute: typeof AppInfrastructureServerIdSandboxesRoute
+  AppInfrastructureServerIdSchedulesRoute: typeof AppInfrastructureServerIdSchedulesRoute
+  AppInfrastructureServerIdSecurityRoute: typeof AppInfrastructureServerIdSecurityRoute
+  AppInfrastructureServerIdTraefikRoute: typeof AppInfrastructureServerIdTraefikRoute
+  AppInfrastructureServerIdIndexRoute: typeof AppInfrastructureServerIdIndexRoute
 }
 
-const DashboardRouteRouteChildren: DashboardRouteRouteChildren = {
-  DashboardDeploymentsRoute: DashboardDeploymentsRoute,
-  DashboardDockerRoute: DashboardDockerRoute,
-  DashboardHomeRoute: DashboardHomeRoute,
-  DashboardMonitoringRoute: DashboardMonitoringRoute,
-  DashboardNetworksRoute: DashboardNetworksRoute,
-  DashboardOverviewRoute: DashboardOverviewRoute,
-  DashboardProjectsRoute: DashboardProjectsRoute,
-  DashboardRequestsRoute: DashboardRequestsRoute,
-  DashboardSchedulesRoute: DashboardSchedulesRoute,
-  DashboardSwarmRoute: DashboardSwarmRoute,
-  DashboardTraefikRoute: DashboardTraefikRoute,
-  DashboardSandboxesSandboxIdRoute: DashboardSandboxesSandboxIdRoute,
-  DashboardSettingsAiRoute: DashboardSettingsAiRoute,
-  DashboardSettingsAuditLogsRoute: DashboardSettingsAuditLogsRoute,
-  DashboardSettingsBillingRoute: DashboardSettingsBillingRoute,
-  DashboardSettingsCertificatesRoute: DashboardSettingsCertificatesRoute,
-  DashboardSettingsCloudServersRoute: DashboardSettingsCloudServersRoute,
-  DashboardSettingsDeploymentsRoute: DashboardSettingsDeploymentsRoute,
-  DashboardSettingsDestinationsRoute: DashboardSettingsDestinationsRoute,
-  DashboardSettingsGitProvidersRoute: DashboardSettingsGitProvidersRoute,
-  DashboardSettingsInvoicesRoute: DashboardSettingsInvoicesRoute,
-  DashboardSettingsLicenseRoute: DashboardSettingsLicenseRoute,
-  DashboardSettingsLogsAndMetricsRoute: DashboardSettingsLogsAndMetricsRoute,
-  DashboardSettingsNotificationsRoute: DashboardSettingsNotificationsRoute,
-  DashboardSettingsProfileRoute: DashboardSettingsProfileRoute,
-  DashboardSettingsRegistryRoute: DashboardSettingsRegistryRoute,
-  DashboardSettingsSecretsRoute: DashboardSettingsSecretsRoute,
-  DashboardSettingsServerRoute: DashboardSettingsServerRoute,
-  DashboardSettingsServersRoute: DashboardSettingsServersRoute,
-  DashboardSettingsSessionsRoute: DashboardSettingsSessionsRoute,
-  DashboardSettingsSshKeysRoute: DashboardSettingsSshKeysRoute,
-  DashboardSettingsSsoRoute: DashboardSettingsSsoRoute,
-  DashboardSettingsTagsRoute: DashboardSettingsTagsRoute,
-  DashboardSettingsUsersRoute: DashboardSettingsUsersRoute,
-  DashboardSettingsWhitelabelingRoute: DashboardSettingsWhitelabelingRoute,
-  DashboardSandboxesIndexRoute: DashboardSandboxesIndexRoute,
-  DashboardSettingsDnsIndexRoute: DashboardSettingsDnsIndexRoute,
-  DashboardSettingsDnsDnsProviderIdZoneIdRoute:
-    DashboardSettingsDnsDnsProviderIdZoneIdRoute,
-  DashboardSettingsDnsDnsProviderIdIndexRoute:
-    DashboardSettingsDnsDnsProviderIdIndexRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdIndexRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesApplicationApplicationIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesComposeComposeIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesLibsqlLibsqlIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMariadbMariadbIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMongoMongoIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesMysqlMysqlIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesPostgresPostgresIdRoute,
-  DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute:
-    DashboardProjectProjectIdEnvironmentEnvironmentIdServicesRedisRedisIdRoute,
+const AppInfrastructureServerIdRouteRouteChildren: AppInfrastructureServerIdRouteRouteChildren =
+  {
+    AppInfrastructureServerIdDockerRoute: AppInfrastructureServerIdDockerRoute,
+    AppInfrastructureServerIdMonitoringRoute:
+      AppInfrastructureServerIdMonitoringRoute,
+    AppInfrastructureServerIdNetworksRoute:
+      AppInfrastructureServerIdNetworksRoute,
+    AppInfrastructureServerIdRequestsRoute:
+      AppInfrastructureServerIdRequestsRoute,
+    AppInfrastructureServerIdSandboxesRoute:
+      AppInfrastructureServerIdSandboxesRoute,
+    AppInfrastructureServerIdSchedulesRoute:
+      AppInfrastructureServerIdSchedulesRoute,
+    AppInfrastructureServerIdSecurityRoute:
+      AppInfrastructureServerIdSecurityRoute,
+    AppInfrastructureServerIdTraefikRoute:
+      AppInfrastructureServerIdTraefikRoute,
+    AppInfrastructureServerIdIndexRoute: AppInfrastructureServerIdIndexRoute,
+  }
+
+const AppInfrastructureServerIdRouteRouteWithChildren =
+  AppInfrastructureServerIdRouteRoute._addFileChildren(
+    AppInfrastructureServerIdRouteRouteChildren,
+  )
+
+interface AppRouteRouteChildren {
+  AppProjectsRoute: typeof AppProjectsRoute
+  AppServicesRoute: typeof AppServicesRoute
+  AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
+  AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
+  AppSettingsSectionRoute: typeof AppSettingsSectionRoute
+  AppInfrastructureIndexRoute: typeof AppInfrastructureIndexRoute
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppSettingsUsersTabRoute: typeof AppSettingsUsersTabRoute
+  AppSettingsDnsDnsProviderIdZoneIdRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRoute
+  AppSettingsDnsDnsProviderIdIndexRoute: typeof AppSettingsDnsDnsProviderIdIndexRoute
 }
 
-const DashboardRouteRouteWithChildren = DashboardRouteRoute._addFileChildren(
-  DashboardRouteRouteChildren,
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppProjectsRoute: AppProjectsRoute,
+  AppServicesRoute: AppServicesRoute,
+  AppInfrastructureServerIdRouteRoute:
+    AppInfrastructureServerIdRouteRouteWithChildren,
+  AppProjectProjectIdRoute: AppProjectProjectIdRoute,
+  AppSettingsSectionRoute: AppSettingsSectionRoute,
+  AppInfrastructureIndexRoute: AppInfrastructureIndexRoute,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppSettingsUsersTabRoute: AppSettingsUsersTabRoute,
+  AppSettingsDnsDnsProviderIdZoneIdRoute:
+    AppSettingsDnsDnsProviderIdZoneIdRoute,
+  AppSettingsDnsDnsProviderIdIndexRoute: AppSettingsDnsDnsProviderIdIndexRoute,
+}
+
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DashboardRouteRoute: DashboardRouteRouteWithChildren,
+  AppRouteRoute: AppRouteRouteWithChildren,
   InvitationRoute: InvitationRoute,
+  McpConsentRoute: McpConsentRoute,
+  OnboardingRoute: OnboardingRoute,
   OwnershipTransferRoute: OwnershipTransferRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
@@ -1323,6 +764,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRequirementRoute: SignInRequirementRoute,
   SwaggerRoute: SwaggerRoute,
   AcceptInvitationAcceptInvitationRoute: AcceptInvitationAcceptInvitationRoute,
+  DashboardSplatRoute: DashboardSplatRoute,
+  DashboardHomeRoute: DashboardHomeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

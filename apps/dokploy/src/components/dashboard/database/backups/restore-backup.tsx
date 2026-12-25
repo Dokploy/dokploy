@@ -1,11 +1,9 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import copy from "copy-to-clipboard";
 import debounce from "lodash/debounce";
 import {
+	ArchiveRestore,
 	CheckIcon,
 	ChevronsUpDown,
-	Copy,
-	DatabaseZap,
 	Lock,
 	RefreshCw,
 	RotateCcw,
@@ -15,7 +13,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { DrawerLogs } from "~/components/shared/drawer-logs";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -28,7 +25,6 @@ import {
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -55,12 +51,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import type { ServiceType } from "../../application/advanced/show-resources";
@@ -75,6 +65,7 @@ interface Props {
 	databaseType?: DatabaseType;
 	serverId?: string | null;
 	backupType?: "database" | "compose";
+	defaultDatabase?: string;
 	trigger?: React.ReactNode;
 }
 
@@ -97,24 +88,30 @@ const RestoreBackupSchema = z
 			.object({
 				postgres: z
 					.object({
-						databaseUser: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
 					})
 					.optional(),
 				mariadb: z
 					.object({
-						databaseUser: z.string(),
-						databasePassword: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
+						databasePassword: z.string({
+							error: "Database password is required",
+						}),
 					})
 					.optional(),
 				mongo: z
 					.object({
-						databaseUser: z.string(),
-						databasePassword: z.string(),
+						databaseUser: z.string({ error: "Database user is required" }),
+						databasePassword: z.string({
+							error: "Database password is required",
+						}),
 					})
 					.optional(),
 				mysql: z
 					.object({
-						databaseRootPassword: z.string(),
+						databaseRootPassword: z.string({
+							error: "Root password is required",
+						}),
 					})
 					.optional(),
 				serviceName: z.string().optional(),
@@ -202,13 +199,16 @@ export const RestoreBackup = ({
 	databaseType,
 	serverId,
 	backupType = "database",
+	defaultDatabase,
 	trigger,
 }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
+	const [destinationPickerOpen, setDestinationPickerOpen] = useState(false);
+	const [filePickerOpen, setFilePickerOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
 
-	const { data: destinations = [] } = api.destination.all.useQuery();
+	const { data: destinations = [] } = api.destination.backupOptions.useQuery();
 
 	const form = useForm({
 		defaultValues: {
@@ -219,7 +219,7 @@ export const RestoreBackup = ({
 					? "dokploy"
 					: databaseType === "libsql"
 						? "iku.db"
-						: "",
+						: (defaultDatabase ?? ""),
 			databaseType:
 				backupType === "compose" ? ("postgres" as DatabaseType) : databaseType,
 			backupType: backupType,
@@ -322,28 +322,22 @@ export const RestoreBackup = ({
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
 				{trigger ?? (
-					<Button variant="outline">
-						<RotateCcw className="mr-2 size-4" />
-						Restore Backup
+					<Button variant="outline" size="xs">
+						<RotateCcw className="size-3.5" />
+						Restore
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle className="flex items-center">
-						<RotateCcw className="mr-2 size-4" />
-						Restore Backup
-					</DialogTitle>
-					<DialogDescription>
-						Select a destination and search for backup files
-					</DialogDescription>
+					<DialogTitle>Restore backup</DialogTitle>
 				</DialogHeader>
 
 				<Form {...form}>
 					<form
 						id="hook-form-restore-backup"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="grid w-full min-w-0 grid-cols-1 gap-4"
 					>
 						<FormField
 							control={form.control}
@@ -351,7 +345,10 @@ export const RestoreBackup = ({
 							render={({ field }) => (
 								<FormItem className="">
 									<FormLabel>Destination</FormLabel>
-									<Popover>
+									<Popover
+										open={destinationPickerOpen}
+										onOpenChange={setDestinationPickerOpen}
+									>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -365,7 +362,7 @@ export const RestoreBackup = ({
 														? destinations.find(
 																(d) => d.destinationId === field.value,
 															)?.name
-														: "Select Destination"}
+														: "Select a destination"}
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
@@ -388,6 +385,7 @@ export const RestoreBackup = ({
 																		"destinationId",
 																		destination.destinationId,
 																	);
+																	setDestinationPickerOpen(false);
 																}}
 															>
 																{destination.name}
@@ -416,24 +414,12 @@ export const RestoreBackup = ({
 							name="backupFile"
 							render={({ field }) => (
 								<FormItem className="">
-									<FormLabel className="flex items-center justify-between gap-2">
-										<span className="shrink-0">Search Backup Files</span>
-										{field.value && (
-											<Badge variant="outline" className="min-w-0 max-w-[70%]">
-												<span className="min-w-0 truncate">{field.value}</span>
-												<Copy
-													className="ml-2 size-4 cursor-pointer"
-													onClick={(e) => {
-														e.stopPropagation();
-														e.preventDefault();
-														copy(field.value);
-														toast.success("Backup file copied to clipboard");
-													}}
-												/>
-											</Badge>
-										)}
-									</FormLabel>
-									<Popover modal>
+									<FormLabel>Backup file</FormLabel>
+									<Popover
+										modal
+										open={filePickerOpen}
+										onOpenChange={setFilePickerOpen}
+									>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
@@ -444,7 +430,7 @@ export const RestoreBackup = ({
 													)}
 												>
 													<span className="min-w-0 flex-1 truncate text-left">
-														{field.value || "Search and select a backup file"}
+														{field.value || "Search a backup file"}
 													</span>
 													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
 												</Button>
@@ -462,16 +448,16 @@ export const RestoreBackup = ({
 													className="h-9"
 												/>
 												{isPending ? (
-													<div className="py-6 text-center text-sm">
-														Loading backup files...
+													<div className="py-6 text-center text-sm text-muted-foreground">
+														Loading…
 													</div>
 												) : files.length === 0 && search ? (
 													<div className="py-6 text-center text-sm text-muted-foreground">
-														No backup files found for "{search}"
+														No files match "{search}"
 													</div>
 												) : files.length === 0 ? (
 													<div className="py-6 text-center text-sm text-muted-foreground">
-														No backup files available
+														No backups in this destination
 													</div>
 												) : (
 													<CommandList className="max-h-64">
@@ -488,12 +474,13 @@ export const RestoreBackup = ({
 																		} else {
 																			setSearch(file.Path);
 																			setDebouncedSearchTerm(file.Path);
+																			setFilePickerOpen(false);
 																		}
 																	}}
 																>
-																	<div className="flex w-full flex-col gap-1">
+																	<div className="flex w-full flex-col gap-0.5">
 																		<div className="flex w-full items-start justify-between gap-2">
-																			<span className="min-w-0 flex-1 break-all font-medium">
+																			<span className="min-w-0 flex-1 break-all">
 																				{file.Path.endsWith(".bin") && (
 																					<Lock className="mr-1.5 inline size-3.5 text-muted-foreground" />
 																				)}
@@ -509,19 +496,11 @@ export const RestoreBackup = ({
 																				)}
 																			/>
 																		</div>
-																		<div className="flex items-center gap-4 text-xs text-muted-foreground">
-																			<span>
-																				Size: {formatBytes(file.Size)}
-																			</span>
-																			{file.IsDir && (
-																				<span className="text-blue-500">
-																					Directory
-																				</span>
-																			)}
-																			{file.Hashes?.MD5 && (
-																				<span>MD5: {file.Hashes.MD5}</span>
-																			)}
-																		</div>
+																		<span className="text-xs text-muted-foreground">
+																			{file.IsDir
+																				? "Folder"
+																				: formatBytes(file.Size)}
+																		</span>
 																	</div>
 																</CommandItem>
 															))}
@@ -540,10 +519,10 @@ export const RestoreBackup = ({
 							name="databaseName"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Database Name</FormLabel>
+									<FormLabel>Database name</FormLabel>
 									<FormControl>
 										<Input
-											placeholder="Enter database name"
+											placeholder="postgres"
 											{...field}
 											disabled={
 												databaseType === "web-server" ||
@@ -557,13 +536,13 @@ export const RestoreBackup = ({
 						/>
 
 						{backupType === "compose" && (
-							<>
+							<div className="grid gap-4 sm:grid-cols-2">
 								<FormField
 									control={form.control}
 									name="databaseType"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Database Type</FormLabel>
+											<FormLabel>Database type</FormLabel>
 											<Select
 												value={field.value}
 												onValueChange={(value: DatabaseType) => {
@@ -594,7 +573,7 @@ export const RestoreBackup = ({
 									name="metadata.serviceName"
 									render={({ field }) => (
 										<FormItem className="w-full">
-											<FormLabel>Service Name</FormLabel>
+											<FormLabel>Service</FormLabel>
 											<div className="flex gap-2">
 												<Select
 													onValueChange={field.onChange}
@@ -602,7 +581,7 @@ export const RestoreBackup = ({
 												>
 													<FormControl>
 														<SelectTrigger>
-															<SelectValue placeholder="Select a service name" />
+															<SelectValue placeholder="Select a service" />
 														</SelectTrigger>
 													</FormControl>
 
@@ -622,67 +601,23 @@ export const RestoreBackup = ({
 														)}
 													</SelectContent>
 												</Select>
-												<TooltipProvider delayDuration={0}>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="secondary"
-																type="button"
-																isLoading={isLoadingServices}
-																onClick={() => {
-																	if (cacheType === "fetch") {
-																		refetchServices();
-																	} else {
-																		setCacheType("fetch");
-																	}
-																}}
-															>
-																<RefreshCw className="size-4 text-muted-foreground" />
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent
-															side="left"
-															sideOffset={5}
-															className="max-w-40"
-														>
-															<p>
-																Fetch: Will clone the repository and load the
-																services
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-												<TooltipProvider delayDuration={0}>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="secondary"
-																type="button"
-																isLoading={isLoadingServices}
-																onClick={() => {
-																	if (cacheType === "cache") {
-																		refetchServices();
-																	} else {
-																		setCacheType("cache");
-																	}
-																}}
-															>
-																<DatabaseZap className="size-4 text-muted-foreground" />
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent
-															side="left"
-															sideOffset={5}
-															className="max-w-40"
-														>
-															<p>
-																Cache: If you previously deployed this compose,
-																it will read the services from the last
-																deployment/fetch from the repository
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
+												<Button
+													variant="outline"
+													size="icon"
+													type="button"
+													className="shrink-0"
+													title="Clone the repository and reload services"
+													isLoading={isLoadingServices}
+													onClick={() => {
+														if (cacheType === "fetch") {
+															refetchServices();
+														} else {
+															setCacheType("fetch");
+														}
+													}}
+												>
+													<RefreshCw className="size-4 text-muted-foreground" />
+												</Button>
 											</div>
 
 											<FormMessage />
@@ -696,9 +631,13 @@ export const RestoreBackup = ({
 										name="metadata.postgres.databaseUser"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Database User</FormLabel>
+												<FormLabel>User</FormLabel>
 												<FormControl>
-													<Input placeholder="Enter database user" {...field} />
+													<Input
+														placeholder="postgres"
+														{...field}
+														value={field.value ?? ""}
+													/>
 												</FormControl>
 												<FormMessage />
 											</FormItem>
@@ -713,11 +652,12 @@ export const RestoreBackup = ({
 											name="metadata.mariadb.databaseUser"
 											render={({ field }) => (
 												<FormItem>
-													<FormLabel>Database User</FormLabel>
+													<FormLabel>User</FormLabel>
 													<FormControl>
 														<Input
-															placeholder="Enter database user"
+															placeholder="postgres"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -729,12 +669,13 @@ export const RestoreBackup = ({
 											name="metadata.mariadb.databasePassword"
 											render={({ field }) => (
 												<FormItem>
-													<FormLabel>Database Password</FormLabel>
+													<FormLabel>Password</FormLabel>
 													<FormControl>
 														<Input
 															type="password"
-															placeholder="Enter database password"
+															placeholder="************"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -751,11 +692,12 @@ export const RestoreBackup = ({
 											name="metadata.mongo.databaseUser"
 											render={({ field }) => (
 												<FormItem>
-													<FormLabel>Database User</FormLabel>
+													<FormLabel>User</FormLabel>
 													<FormControl>
 														<Input
-															placeholder="Enter database user"
+															placeholder="postgres"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -767,12 +709,13 @@ export const RestoreBackup = ({
 											name="metadata.mongo.databasePassword"
 											render={({ field }) => (
 												<FormItem>
-													<FormLabel>Database Password</FormLabel>
+													<FormLabel>Password</FormLabel>
 													<FormControl>
 														<Input
 															type="password"
-															placeholder="Enter database password"
+															placeholder="************"
 															{...field}
+															value={field.value ?? ""}
 														/>
 													</FormControl>
 													<FormMessage />
@@ -788,12 +731,13 @@ export const RestoreBackup = ({
 										name="metadata.mysql.databaseRootPassword"
 										render={({ field }) => (
 											<FormItem>
-												<FormLabel>Root Password</FormLabel>
+												<FormLabel>Root password</FormLabel>
 												<FormControl>
 													<Input
 														type="password"
-														placeholder="Enter root password"
+														placeholder="************"
 														{...field}
+														value={field.value ?? ""}
 													/>
 												</FormControl>
 												<FormMessage />
@@ -801,19 +745,24 @@ export const RestoreBackup = ({
 										)}
 									/>
 								)}
-							</>
+							</div>
 						)}
 
 						<DialogFooter>
 							<Button
+								variant="secondary"
+								type="button"
+								onClick={() => setIsOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button
 								isLoading={isDeploying}
 								form="hook-form-restore-backup"
 								type="submit"
-								// disabled={
-								// 	!form.watch("backupFile") ||
-								// 	(backupType === "compose" && !form.watch("databaseType"))
-								// }
+								disabled={!form.watch("backupFile")}
 							>
+								<ArchiveRestore />
 								Restore
 							</Button>
 						</DialogFooter>
@@ -821,12 +770,12 @@ export const RestoreBackup = ({
 				</Form>
 
 				<DrawerLogs
+					title="Restore logs"
 					isOpen={isDrawerOpen}
 					onClose={() => {
 						setIsDrawerOpen(false);
 						setFilteredLogs([]);
 						setIsDeploying(false);
-						// refetch();
 					}}
 					filteredLogs={filteredLogs}
 				/>

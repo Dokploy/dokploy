@@ -1,8 +1,8 @@
+import { Eye } from "lucide-react";
+import { Slot } from "radix-ui";
 import { useState } from "react";
 import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "~/components/ui/dialog";
-import type { RouterOutputs } from "~/utils/api";
-import { ShowDeployment } from "../deployments/show-deployment";
+import { StackedPanel } from "./show-deployment";
 import { ShowDeployments } from "./show-deployments";
 
 interface Props {
@@ -15,55 +15,54 @@ interface Props {
 		| "backup"
 		| "previewDeployment"
 		| "volumeBackup";
+	title?: string;
 	serverId?: string;
 	refreshToken?: string;
 	children?: React.ReactNode;
 }
 
-const formatDuration = (seconds: number) => {
-	if (seconds < 60) return `${seconds}s`;
-	const minutes = Math.floor(seconds / 60);
-	const remainingSeconds = seconds % 60;
-	return `${minutes}m ${remainingSeconds}s`;
+const TITLES: Record<Props["type"], string> = {
+	application: "Deployments",
+	compose: "Deployments",
+	schedule: "Schedule runs",
+	server: "Deployments",
+	backup: "Backup runs",
+	previewDeployment: "Preview deployments",
+	volumeBackup: "Volume backup runs",
 };
 
 export const ShowDeploymentsModal = ({
 	id,
 	type,
+	title,
 	serverId,
 	refreshToken,
 	children,
 }: Props) => {
-	const [activeLog, setActiveLog] = useState<
-		RouterOutputs["deployment"]["all"][number] | null
-	>(null);
 	const [isOpen, setIsOpen] = useState(false);
 	return (
-		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			<DialogTrigger asChild>
-				{children ? (
-					children
-				) : (
-					<Button className="sm:w-auto w-full" size="sm" variant="outline">
-						View Logs
+		<>
+			<Slot.Root onClick={() => setIsOpen(true)}>
+				{children ?? (
+					<Button size="sm" variant="outline">
+						<Eye />
+						View logs
 					</Button>
 				)}
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-5xl p-0">
-				<ShowDeployments
-					id={id}
-					type={type}
-					serverId={serverId}
-					refreshToken={refreshToken}
-				/>
-			</DialogContent>
-			<ShowDeployment
-				serverId={serverId || ""}
-				open={Boolean(activeLog && activeLog.logPath !== null)}
-				onClose={() => setActiveLog(null)}
-				logPath={activeLog?.logPath || ""}
-				errorMessage={activeLog?.errorMessage || ""}
-			/>
-		</Dialog>
+			</Slot.Root>
+			{isOpen && (
+				<StackedPanel
+					title={title ?? TITLES[type]}
+					onClose={() => setIsOpen(false)}
+				>
+					<ShowDeployments
+						id={id}
+						type={type}
+						serverId={serverId}
+						refreshToken={refreshToken}
+					/>
+				</StackedPanel>
+			)}
+		</>
 	);
 };

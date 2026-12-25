@@ -2,7 +2,7 @@ import { findServerById } from "@dokploy/server/services/server";
 import { nanoid } from "nanoid";
 import { quote } from "shell-quote";
 import { Client, type ClientChannel } from "ssh2";
-import { sshKeepalive } from "../process/execAsync";
+import { sshKeepalive } from "../process/sshPool";
 import {
 	buildSandboxKillCommand,
 	createSandboxOutputSink,

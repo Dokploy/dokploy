@@ -141,7 +141,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 			<div className="flex w-full flex-col gap-5 ">
 				<Card className="bg-background">
 					<CardHeader>
-						<CardTitle className="text-xl">Advanced Settings</CardTitle>
+						<CardTitle>Image & command</CardTitle>
 					</CardHeader>
 					<CardContent className="flex flex-col gap-4">
 						<Form {...form}>
@@ -201,23 +201,18 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 
 								<div className="space-y-2">
 									<div className="flex items-center justify-between">
-										<FormLabel>Arguments (Args)</FormLabel>
+										<FormLabel>Arguments</FormLabel>
 										<Button
 											type="button"
-											variant="outline"
-											size="sm"
+											variant="ghost"
+											size="xs"
+											className="text-muted-foreground"
 											onClick={() => append({ value: "" })}
 										>
-											<Plus className="h-4 w-4 mr-1" />
-											Add Argument
+											<Plus className="size-3.5" />
+											Add
 										</Button>
 									</div>
-
-									{fields.length === 0 && (
-										<p className="text-sm text-muted-foreground">
-											No arguments added yet. Click "Add Argument" to add one.
-										</p>
-									)}
 
 									{fields.map((field, index) => (
 										<FormField
@@ -239,11 +234,13 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 														</FormControl>
 														<Button
 															type="button"
-															variant="destructive"
-															size="icon"
+															variant="ghost"
+															size="icon-sm"
+															className="shrink-0 text-muted-foreground hover:text-destructive"
+															aria-label="Remove argument"
 															onClick={() => remove(index)}
 														>
-															<Trash2 className="h-4 w-4" />
+															<Trash2 className="size-3.5" />
 														</Button>
 													</div>
 													<FormMessage />
@@ -254,7 +251,11 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 								</div>
 
 								<div className="flex w-full justify-end">
-									<Button isLoading={form.formState.isSubmitting} type="submit">
+									<Button
+										size="sm"
+										isLoading={form.formState.isSubmitting}
+										type="submit"
+									>
 										Save
 									</Button>
 								</div>

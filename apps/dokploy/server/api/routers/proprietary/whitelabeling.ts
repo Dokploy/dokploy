@@ -13,6 +13,7 @@ import {
 	protectedProcedure,
 	publicProcedure,
 } from "../../trpc";
+import { audit } from "../../utils/audit";
 
 /** Invalidate the SSR branding caches in _document.tsx so the next request picks up fresh settings. */
 function clearBrandingSSRCache() {
@@ -54,6 +55,11 @@ export const whitelabelingRouter = createTRPCRouter({
 
 			// Clear the cache so Next.js SSR applies changes immediately
 			clearBrandingSSRCache();
+
+			await audit(ctx, {
+				action: "update",
+				resourceType: "whitelabeling",
+			});
 
 			return { success: true };
 		}),
@@ -98,6 +104,12 @@ export const whitelabelingRouter = createTRPCRouter({
 
 		// Clear the cache so Next.js SSR applies changes immediately
 		clearBrandingSSRCache();
+
+		await audit(ctx, {
+			action: "update",
+			resourceType: "whitelabeling",
+			metadata: { type: "reset" },
+		});
 
 		return { success: true };
 	}),

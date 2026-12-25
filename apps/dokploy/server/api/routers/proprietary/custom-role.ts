@@ -6,6 +6,10 @@ import {
 	user,
 } from "@dokploy/server/db/schema";
 import { statements } from "@dokploy/server/lib/access-control";
+import {
+	countApiKeysWithRole,
+	renameApiKeysRole,
+} from "@dokploy/server/services/api-key-access";
 import { DOMAIN_PATTERN_REGEX } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { and, count, eq } from "drizzle-orm";
@@ -234,6 +238,11 @@ export const customRoleRouter = createTRPCRouter({
 							eq(member.role, input.roleName),
 						),
 					);
+				await renameApiKeysRole(
+					ctx.session.activeOrganizationId,
+					input.roleName,
+					input.newRoleName,
+				);
 			}
 
 			const [updated] = await db
@@ -295,6 +304,17 @@ export const customRoleRouter = createTRPCRouter({
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: `Cannot delete role "${input.roleName}": ${assignedMembers.length} member(s) are currently assigned to it. Reassign them first.`,
+				});
+			}
+
+			const apiKeyCount = await countApiKeysWithRole(
+				ctx.session.activeOrganizationId,
+				input.roleName,
+			);
+			if (apiKeyCount > 0) {
+				throw new TRPCError({
+					code: "BAD_REQUEST",
+					message: `Cannot delete role "${input.roleName}": ${apiKeyCount} API key(s) use it. Delete them first.`,
 				});
 			}
 

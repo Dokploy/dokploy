@@ -10,6 +10,7 @@ import {
 	enterpriseProcedure,
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
+import { audit } from "@/server/api/utils/audit";
 
 const providerIdSchema = z
 	.string()
@@ -54,6 +55,11 @@ export const scimRouter = createTRPCRouter({
 				},
 				headers: requestToHeaders(ctx.req),
 			});
+			await audit(ctx, {
+				action: "create",
+				resourceType: "scim",
+				resourceName: input.providerId,
+			});
 			return { scimToken: result.scimToken, providerId: input.providerId };
 		}),
 	deleteProvider: enterpriseProcedure
@@ -76,6 +82,12 @@ export const scimRouter = createTRPCRouter({
 						"SCIM provider not found or you do not have permission to delete it",
 				});
 			}
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "scim",
+				resourceId: deleted.id,
+				resourceName: input.providerId,
+			});
 			return { success: true };
 		}),
 });

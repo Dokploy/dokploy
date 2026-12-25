@@ -1,6 +1,7 @@
 import {
 	createWSClient,
 	httpBatchLink,
+	httpBatchStreamLink,
 	httpLink,
 	splitLink,
 	TRPCClientError,
@@ -12,6 +13,8 @@ import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import superjson from "superjson";
 import type { AppRouter } from "@/server/api/root";
+import { isDemoReadOnlyError } from "~/lib/demo";
+import { onDemoBlocked } from "~/lib/demo-notice";
 import {
 	isSensitiveVerificationError,
 	requestSensitiveVerification,
@@ -107,9 +110,24 @@ const signInRequirementLink: TRPCLink<AppRouter> =
 			}),
 		);
 
+const demoReadOnlyLink: TRPCLink<AppRouter> =
+	() =>
+	({ next, op }) =>
+		observable((observer) =>
+			next(op).subscribe({
+				next: (value) => observer.next(value),
+				complete: () => observer.complete(),
+				error: (error) => {
+					if (isDemoReadOnlyError(error)) onDemoBlocked();
+					observer.error(error);
+				},
+			}),
+		);
+
 export const links =
 	typeof window !== "undefined"
 		? [
+				demoReadOnlyLink,
 				signInRequirementLink,
 				sensitiveActionLink,
 				splitLink({
@@ -125,7 +143,7 @@ export const links =
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),
-						false: httpBatchLink({
+						false: httpBatchStreamLink({
 							url: `${getBaseUrl()}/api/trpc`,
 							transformer: superjson,
 						}),

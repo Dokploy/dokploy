@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, Globe2, HardDrive } from "lucide-react";
+import { Code2, FolderOpen, Globe2, HardDrive, Import, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,13 +8,7 @@ import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -145,16 +139,11 @@ export const ShowImport = ({ composeId }: Props) => {
 
 	return (
 		<>
-			<Card className="bg-background">
+			<Card>
 				<CardHeader>
-					<CardTitle className="text-xl">Import</CardTitle>
-					<CardDescription>Import your Template configuration</CardDescription>
+					<CardTitle>Import template</CardTitle>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4">
-					<AlertBlock type="warning">
-						Warning: Importing a template will remove all existing environment
-						variables, mounts, and domains from this service.
-					</AlertBlock>
 					<Form {...form}>
 						<form
 							onSubmit={form.handleSubmit(onSubmit)}
@@ -165,11 +154,11 @@ export const ShowImport = ({ composeId }: Props) => {
 								name="base64"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Configuration (Base64)</FormLabel>
+										<FormLabel>Base64 configuration</FormLabel>
 										<FormControl>
 											<Textarea
-												placeholder="Enter your Base64 configuration here..."
-												className="font-mono min-h-[200px]"
+												placeholder="Paste the template export"
+												className="min-h-24 font-mono"
 												{...field}
 											/>
 										</FormControl>
@@ -180,20 +169,19 @@ export const ShowImport = ({ composeId }: Props) => {
 							<div className="flex justify-end gap-2">
 								<Button
 									type="button"
-									className="w-fit"
+									size="sm"
 									variant="outline"
 									isLoading={isLoadingTemplate}
 									onClick={handleLoadTemplate}
 								>
+									<FolderOpen />
 									Load
 								</Button>
 							</div>
 							<Dialog open={showModal} onOpenChange={setShowModal}>
 								<DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col">
 									<DialogHeader>
-										<DialogTitle className="text-2xl font-bold">
-											Template Information
-										</DialogTitle>
+										<DialogTitle>Template Information</DialogTitle>
 										<DialogDescription className="space-y-2">
 											<p>Review the template information before importing</p>
 											<AlertBlock type="warning">
@@ -304,7 +292,7 @@ export const ShowImport = ({ composeId }: Props) => {
 
 									<div className="flex justify-end gap-2 pt-4">
 										<Button
-											variant="outline"
+											variant="secondary"
 											onClick={() => setShowModal(false)}
 										>
 											Cancel
@@ -315,6 +303,7 @@ export const ShowImport = ({ composeId }: Props) => {
 											onClick={form.handleSubmit(onSubmit)}
 											className="w-fit"
 										>
+											<Import />
 											Import
 										</Button>
 									</div>
@@ -344,7 +333,10 @@ export const ShowImport = ({ composeId }: Props) => {
 					</ScrollArea>
 
 					<div className="flex justify-end gap-2 pt-4">
-						<Button onClick={() => setShowMountContent(false)}>Close</Button>
+						<Button onClick={() => setShowMountContent(false)}>
+							<X />
+							Close
+						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>

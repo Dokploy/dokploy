@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@dokploy/server/db", () => ({
-	db: { query: { applications: { findFirst: vi.fn() } } },
+	db: {
+		query: {
+			applications: { findFirst: vi.fn() },
+			github: {
+				findFirst: async () => ({
+					githubAppId: 1,
+					githubPrivateKey: "key",
+					githubInstallationId: "1",
+				}),
+			},
+		},
+	},
 }));
 
 vi.mock("@dokploy/server/services/deployment", async (importOriginal) => ({
@@ -24,10 +35,15 @@ vi.mock(
 	}),
 );
 
-vi.mock("@dokploy/server/services/github", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@dokploy/server/services/github")>()),
-	issueCommentExists: vi.fn(),
-	updateIssueComment: vi.fn(),
+const { updateComment, createComment } = vi.hoisted(() => ({
+	updateComment: vi.fn(),
+	createComment: vi.fn(),
+}));
+
+vi.mock("octokit", () => ({
+	Octokit: class {
+		rest = { issues: { updateComment, createComment } };
+	},
 }));
 
 vi.mock("@dokploy/server/utils/providers/github", async (importOriginal) => ({
@@ -63,10 +79,6 @@ import {
 	createDeploymentPreview,
 	updateDeploymentStatus,
 } from "@dokploy/server/services/deployment";
-import {
-	issueCommentExists,
-	updateIssueComment,
-} from "@dokploy/server/services/github";
 import {
 	findPreviewDeploymentById,
 	updatePreviewDeployment,
@@ -105,6 +117,7 @@ describe.each([
 			githubId: "gh-1",
 			serverId: null,
 			buildServerId: null,
+			mounts: [],
 			previewEnv: "",
 			previewBuildArgs: "",
 			previewBuildSecrets: "",
@@ -121,31 +134,40 @@ describe.each([
 			pullRequestCommentId: "99",
 			domain: { host: "pr-7.example.com", https: false, path: "/" },
 		} as never);
-		vi.mocked(issueCommentExists).mockResolvedValue(true);
+		updateComment.mockRejectedValue(githubDown);
 		vi.mocked(execAsync).mockResolvedValue({ stdout: "", stderr: "" });
 	});
 
 	it("keeps a deployed build as done", async () => {
-		vi.mocked(updateIssueComment)
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValue(githubDown);
-
 		await expect(run(input)).resolves.toBe(true);
 
 		expect(updateDeploymentStatus).toHaveBeenCalledWith("dep-1", "done");
 		expect(updateDeploymentStatus).not.toHaveBeenCalledWith("dep-1", "error");
+		expect(updateComment).toHaveBeenCalledTimes(2);
 		expect(previewStatuses()).toEqual(["done"]);
 	});
 
 	it("marks a failed build as error", async () => {
 		vi.mocked(execAsync).mockRejectedValue(new Error("docker build failed"));
-		vi.mocked(updateIssueComment)
-			.mockResolvedValueOnce(undefined)
-			.mockRejectedValue(githubDown);
-
 		await expect(run(input)).rejects.toThrow("docker build failed");
 
 		expect(updateDeploymentStatus).toHaveBeenCalledWith("dep-1", "error");
 		expect(previewStatuses()).toEqual(["error"]);
+	});
+
+	it("recreates a deleted comment once and keeps using it", async () => {
+		updateComment
+			.mockRejectedValueOnce(
+				Object.assign(new Error("Not Found"), { status: 404 }),
+			)
+			.mockResolvedValue(undefined);
+		createComment.mockResolvedValue({ data: { id: 100 } });
+
+		await expect(run(input)).resolves.toBe(true);
+
+		expect(createComment).toHaveBeenCalledTimes(1);
+		expect(updateComment).toHaveBeenLastCalledWith(
+			expect.objectContaining({ comment_id: 100 }),
+		);
 	});
 });

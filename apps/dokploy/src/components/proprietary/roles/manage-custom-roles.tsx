@@ -1,33 +1,30 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
 	ChevronRight,
-	Globe,
 	Loader2,
-	PlusIcon,
+	Pencil,
+	Plus,
 	ShieldCheck,
-	Sparkles,
-	TrashIcon,
-	Users,
+	Trash2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { EnterpriseFeatureGate } from "~/components/proprietary/enterprise-feature-gate";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	EmptyState,
+	ListLoader,
+	ListToolbar,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -193,6 +190,11 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 		label: "Logs & Metrics",
 		description:
 			"Manage the providers (Grafana Loki, Prometheus, Datadog, New Relic, etc.) that container logs and metrics are shipped to",
+	},
+	resourceLimits: {
+		label: "Resource Limits",
+		description:
+			"Raise a service's CPU and memory limits above the resource profile of its server",
 	},
 	ai: {
 		label: "AI Settings",
@@ -475,6 +477,13 @@ const ACTION_META: Record<
 		},
 		delete: { label: "Delete", description: "Remove secret providers" },
 	},
+	resourceLimits: {
+		override: {
+			label: "Override",
+			description:
+				"Override the server's resource profile for a service and set its limits",
+		},
+	},
 	dnsProvider: {
 		read: {
 			label: "Read",
@@ -672,45 +681,27 @@ const createRoleSchema = z.object({
 
 type CreateRoleSchema = z.infer<typeof createRoleSchema>;
 
-export const ManageCustomRoles = () => {
-	return (
-		<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl max-w-5xl mx-auto w-full">
-			<div className="rounded-xl bg-background shadow-md">
-				<CardHeader>
-					<CardTitle className="text-xl flex flex-row gap-2">
-						<ShieldCheck className="size-6 text-muted-foreground self-center" />
-						Custom Roles
-					</CardTitle>
-					<CardDescription>
-						Create and manage custom roles with fine-grained permissions
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="px-3 sm:px-6 border-t pt-6">
-					<EnterpriseFeatureGate
-						lockedProps={{
-							title: "Custom Roles",
-							description:
-								"Custom roles with fine-grained permissions are part of Dokploy Enterprise. Add a valid license to create and assign custom roles.",
-							ctaLabel: "Go to License",
-						}}
-					>
-						<CustomRolesContent />
-					</EnterpriseFeatureGate>
-				</CardContent>
-			</div>
-		</Card>
-	);
-};
+export const ManageCustomRoles = () => (
+	<EnterpriseFeatureGate
+		lockedProps={{
+			title: "Custom Roles",
+			description:
+				"Custom roles with fine-grained permissions are part of Dokploy Enterprise. Add a valid license to create and assign custom roles.",
+		}}
+	>
+		<CustomRolesContent />
+	</EnterpriseFeatureGate>
+);
 
 interface HandleCustomRoleProps {
 	roleName?: string;
 	initialPermissions?: Record<string, string[]>;
 	initialAllowedDomains?: string[];
 	initialRequireHttps?: boolean;
-	onSuccess: () => void;
+	onSuccess: (roleName: string) => void;
 }
 
-function HandleCustomRole({
+export function HandleCustomRole({
 	roleName,
 	initialPermissions,
 	initialAllowedDomains,
@@ -799,7 +790,7 @@ function HandleCustomRole({
 			if (!isEdit) {
 				setOpen(false);
 			}
-			onSuccess();
+			onSuccess(data.roleName);
 		} catch (error) {
 			let message = `Error ${isEdit ? "updating" : "creating"} role`;
 			if (error instanceof Error) {
@@ -822,149 +813,157 @@ function HandleCustomRole({
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				{isEdit ? (
-					<Button variant="outline" size="sm" className="h-7 text-xs">
-						Edit
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
+					>
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="sm">
-						<PlusIcon className="size-4 mr-1" />
-						Create Role
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add role
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-h-[85vh] sm:max-w-5xl overflow-y-auto space-y-2">
+			<DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-hidden sm:max-w-[880px]">
 				<DialogHeader>
-					<DialogTitle>
-						{isEdit ? "Edit Role" : "Create Custom Role"}
-					</DialogTitle>
-					<DialogDescription>
-						{isEdit
-							? "Update permissions for this role"
-							: "Define a new role with specific permissions"}
-					</DialogDescription>
+					<DialogTitle>{isEdit ? "Edit role" : "Add role"}</DialogTitle>
 				</DialogHeader>
-				<Form {...form}>
-					<form
-						id="handle-role-form"
-						onSubmit={form.handleSubmit(handleSubmit)}
-						className="space-y-4"
-					>
-						<FormField
-							control={form.control}
-							name="roleName"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Role Name</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="e.g. developer, viewer, deployer"
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-					</form>
-				</Form>
-				{!isEdit && (
-					<div className="space-y-2 mt-4">
-						<p className="text-sm font-medium flex items-center gap-1.5">
-							<Sparkles className="size-3.5 text-muted-foreground" />
-							Start from a preset
-						</p>
-						<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-							{ROLE_PRESETS.map((preset) => (
-								<button
-									key={preset.name}
-									type="button"
-									className="rounded-lg border p-3 text-left hover:bg-muted/50 transition-colors cursor-pointer space-y-1"
-									onClick={() => {
-										form.setValue("roleName", preset.name);
-										setPermissions({ ...preset.permissions });
-									}}
-								>
-									<p className="text-sm font-medium">{preset.label}</p>
-									<p className="text-xs text-muted-foreground leading-snug">
-										{preset.description}
-									</p>
-								</button>
-							))}
-						</div>
-					</div>
-				)}
-				<div className="rounded-lg border">
-					<button
-						type="button"
-						className="flex w-full items-center gap-2 p-4 text-left text-sm font-medium"
-						onClick={() => setDomainsOpen((v) => !v)}
-					>
-						<ChevronRight
-							className={`size-4 text-muted-foreground transition-transform ${domainsOpen ? "rotate-90" : ""}`}
-						/>
-						<Globe className="size-4 text-muted-foreground" />
-						Domain restrictions
-						{allowedDomains.length > 0 && (
-							<span className="text-xs font-normal text-muted-foreground">
-								({allowedDomains.length})
-							</span>
-						)}
-					</button>
-					{domainsOpen && (
-						<div className="space-y-3 px-4 pb-4">
-							<div className="space-y-1">
-								<Label htmlFor="allowed-domains">Allowed domains</Label>
-								<p className="text-xs text-muted-foreground">
-									Members can only use one-level subdomains under these
-									wildcards (e.g. <code>*.lab.example.com</code> allows{" "}
-									<code>app.lab.example.com</code>). One per line. Leave empty
-									for no restriction.
-								</p>
-							</div>
-							<Textarea
-								id="allowed-domains"
-								placeholder="*.lab.example.com"
-								className="font-mono text-sm"
-								rows={3}
-								value={allowedDomainsText}
-								onChange={(e) => setAllowedDomainsText(e.target.value)}
+				<div className="-mx-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-1">
+					<Form {...form}>
+						<form
+							id="handle-role-form"
+							onSubmit={(event) => {
+								// React bubbles submit through portals, into the form this dialog is opened from.
+								event.stopPropagation();
+								form.handleSubmit(handleSubmit)(event);
+							}}
+							className="space-y-4"
+						>
+							<FormField
+								control={form.control}
+								name="roleName"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Role name</FormLabel>
+										<FormControl>
+											<Input
+												placeholder="e.g. developer, viewer, deployer"
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
 							/>
-							<div className="flex items-center justify-between gap-4">
-								<div className="space-y-0.5">
-									<Label htmlFor="require-https">Require HTTPS</Label>
-									<p className="text-xs text-muted-foreground">
-										Domains created by these members must have HTTPS enabled.
-									</p>
-								</div>
-								<Switch
-									id="require-https"
-									checked={allowedDomains.length > 0 && requireHttps}
-									disabled={allowedDomains.length === 0}
-									onCheckedChange={setRequireHttps}
-								/>
+						</form>
+					</Form>
+					{!isEdit && (
+						<div className="space-y-2">
+							<p className="text-sm font-medium">Start from a preset</p>
+							<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+								{ROLE_PRESETS.map((preset) => (
+									<button
+										key={preset.name}
+										type="button"
+										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/40"
+										onClick={() => {
+											form.setValue("roleName", preset.name);
+											setPermissions({ ...preset.permissions });
+										}}
+									>
+										<p className="text-sm font-medium">{preset.label}</p>
+										<p className="text-xs text-muted-foreground leading-snug">
+											{preset.description}
+										</p>
+									</button>
+								))}
 							</div>
-							{allowedDomains.length > 0 && (
-								<p className="text-xs text-muted-foreground">
-									Traefik labels inside compose files are not validated. Roles
-									with allowed domains cannot write Traefik files, use the
-									server terminal or set Traefik labels.
-								</p>
-							)}
 						</div>
 					)}
+					<div className="rounded-lg border border-border">
+						<button
+							type="button"
+							className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium"
+							onClick={() => setDomainsOpen((v) => !v)}
+						>
+							<ChevronRight
+								className={`size-4 text-muted-foreground transition-transform ${domainsOpen ? "rotate-90" : ""}`}
+							/>
+							Domain restrictions
+							{allowedDomains.length > 0 && (
+								<span className="text-xs font-normal text-muted-foreground">
+									({allowedDomains.length})
+								</span>
+							)}
+						</button>
+						{domainsOpen && (
+							<div className="space-y-3 px-4 pb-4">
+								<div className="space-y-1">
+									<Label htmlFor="allowed-domains">Allowed domains</Label>
+									<p className="text-xs text-muted-foreground">
+										Members can only use one-level subdomains under these
+										wildcards (e.g. <code>*.lab.example.com</code> allows{" "}
+										<code>app.lab.example.com</code>). One per line. Leave empty
+										for no restriction.
+									</p>
+								</div>
+								<Textarea
+									id="allowed-domains"
+									placeholder="*.lab.example.com"
+									className="font-mono text-sm"
+									rows={3}
+									value={allowedDomainsText}
+									onChange={(e) => setAllowedDomainsText(e.target.value)}
+								/>
+								<div className="flex items-center justify-between gap-4">
+									<div className="space-y-0.5">
+										<Label htmlFor="require-https">Require HTTPS</Label>
+										<p className="text-xs text-muted-foreground">
+											Domains created by these members must have HTTPS enabled.
+										</p>
+									</div>
+									<Switch
+										id="require-https"
+										checked={allowedDomains.length > 0 && requireHttps}
+										disabled={allowedDomains.length === 0}
+										onCheckedChange={setRequireHttps}
+									/>
+								</div>
+								{allowedDomains.length > 0 && (
+									<p className="text-xs text-muted-foreground">
+										Traefik labels inside compose files are not validated. Roles
+										with allowed domains cannot write Traefik files, use the
+										server terminal or set Traefik labels.
+									</p>
+								)}
+							</div>
+						)}
+					</div>
+					<PermissionEditor
+						resources={visibleResources}
+						permissions={permissions}
+						onToggle={togglePermission}
+					/>
 				</div>
-				<PermissionEditor
-					resources={visibleResources}
-					permissions={permissions}
-					onToggle={togglePermission}
-				/>
 				<DialogFooter>
+					<Button
+						variant="secondary"
+						type="button"
+						onClick={() => setOpen(false)}
+					>
+						Cancel
+					</Button>
 					<Button
 						isLoading={isEdit ? isUpdating : isCreating}
 						form="handle-role-form"
 						type="submit"
 					>
-						{isEdit ? "Save Changes" : "Create Role"}
+						{!isEdit && <Plus />}
+						{isEdit ? "Save" : "Add role"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -1008,17 +1007,16 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 	};
 
 	return (
-		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border bg-muted/20 p-4">
-			<div className="space-y-0.5">
-				<p className="text-sm font-medium">Default role for new members</p>
+		<div className="flex flex-col justify-between gap-3 rounded-lg border border-border px-4 py-3 sm:flex-row sm:items-center">
+			<div className="min-w-0 space-y-0.5">
+				<p className="text-sm font-medium">Default role</p>
 				<p className="text-xs text-muted-foreground">
-					Assigned automatically to users joining through SSO and preselected
-					when creating invitations.
+					Given to users joining through SSO and preselected in invitations.
 				</p>
 			</div>
 			<div className="flex items-center gap-2">
 				<Select value={value} onValueChange={setSelectedRole}>
-					<SelectTrigger className="w-40">
+					<SelectTrigger size="sm" className="w-40">
 						<SelectValue placeholder="Select a role" />
 					</SelectTrigger>
 					<SelectContent>
@@ -1032,7 +1030,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					</SelectContent>
 				</Select>
 				<Button
-					size="sm"
+					size="xs"
 					isLoading={isUpdating}
 					disabled={value === currentRole}
 					onClick={onSave}
@@ -1075,141 +1073,112 @@ const CustomRolesContent = () => {
 	};
 
 	if (isPending) {
-		return (
-			<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[15vh]">
-				<span>Loading...</span>
-				<Loader2 className="animate-spin size-4" />
-			</div>
-		);
+		return <ListLoader />;
 	}
 
 	return (
-		<div className="space-y-4">
+		<div className="space-y-3">
 			<DefaultRoleSection
 				customRoles={customRoles?.map((role) => role.role) ?? []}
 			/>
-			<div className="flex justify-end">
-				<HandleCustomRole onSuccess={refetch} />
-			</div>
-
 			{customRoles?.length === 0 ? (
-				<div className="flex flex-col items-center gap-3 min-h-[15vh] justify-center text-center py-8">
-					<div className="rounded-full bg-muted p-4">
-						<ShieldCheck className="size-7 text-muted-foreground" />
-					</div>
-					<div className="space-y-1">
-						<p className="text-sm font-medium">No custom roles yet</p>
-						<p className="text-xs text-muted-foreground">
-							Create a role to define fine-grained access for your team members.
-						</p>
-					</div>
-				</div>
+				<EmptyState
+					icon={ShieldCheck}
+					title="No custom roles yet"
+					description="Create a role to define fine-grained access for your team."
+					action={<HandleCustomRole onSuccess={() => refetch()} />}
+				/>
 			) : (
-				<div className="grid gap-3">
-					{customRoles?.map((role) => {
-						const totalPermissions = Object.values(role.permissions).flat()
-							.length;
-						const enabledResources = Object.entries(role.permissions).filter(
-							([, actions]) => (actions as string[]).length > 0,
-						);
-						return (
-							<div
-								key={role.role}
-								className="rounded-lg border bg-muted/20 p-4 space-y-3"
-							>
-								<div className="flex items-start justify-between gap-2">
-									<div className="flex items-center gap-2.5 min-w-0">
-										<div className="rounded-md bg-primary/10 p-1.5 shrink-0">
-											<ShieldCheck className="size-4 text-primary" />
-										</div>
-										<div className="min-w-0">
-											<div className="flex items-center gap-2">
-												<p className="font-semibold text-sm truncate">
-													{role.role}
-												</p>
-												{role.memberCount > 0 && (
-													<MembersBadge
-														roleName={role.role}
-														count={role.memberCount}
-													/>
-												)}
-											</div>
-											<p className="text-xs text-muted-foreground">
-												{enabledResources.length} resource
-												{enabledResources.length !== 1 ? "s" : ""} ·{" "}
-												{totalPermissions} permission
-												{totalPermissions !== 1 ? "s" : ""}
-											</p>
-										</div>
-									</div>
-									<div className="flex items-center gap-1.5 shrink-0">
-										<HandleCustomRole
-											roleName={role.role}
-											initialPermissions={role.permissions}
-											initialAllowedDomains={role.allowedDomains}
-											initialRequireHttps={role.requireHttps}
-											onSuccess={refetch}
-										/>
-										<DialogAction
-											title="Delete Role"
-											description={
-												<div className="space-y-3">
-													{role.memberCount > 0 && (
-														<AlertBlock type="error">
-															<strong>
-																{role.memberCount} member
-																{role.memberCount !== 1 ? "s are" : " is"}{" "}
-																currently assigned
-															</strong>{" "}
-															to this role. Reassign them before deleting.
-														</AlertBlock>
-													)}
-													<span>
-														Are you sure you want to delete the{" "}
-														<strong>"{role.role}"</strong> role? This action
-														cannot be undone.
-													</span>
-												</div>
-											}
-											disabled={role.memberCount > 0}
-											type="destructive"
-											onClick={() => handleDelete(role.role)}
-										>
-											<Button variant="ghost" size="icon" className="h-7 w-7">
-												<TrashIcon className="size-3.5 text-red-500" />
-											</Button>
-										</DialogAction>
-									</div>
-								</div>
-
-								{enabledResources.length > 0 && (
-									<div className="flex flex-wrap gap-1.5 pt-1 border-t">
-										{enabledResources.map(([resource, actions]) => (
-											<div
-												key={resource}
-												className="flex items-center gap-1 rounded-md bg-background border px-2 py-1"
+				<>
+					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">
+						<HandleCustomRole onSuccess={() => refetch()} />
+					</ListToolbar>
+					<RowList>
+						{customRoles?.map((role) => {
+							const enabled = Object.entries(role.permissions).filter(
+								([, actions]) => (actions as string[]).length > 0,
+							);
+							const readOnly = enabled.every(([, actions]) =>
+								(actions as string[]).every((a) => a === "read"),
+							);
+							const labels = enabled.map(
+								([resource]) => RESOURCE_META[resource]?.label || resource,
+							);
+							return (
+								<Row
+									key={role.role}
+									title={<span className="truncate">{role.role}</span>}
+									meta={
+										<span title={labels.join(", ")}>
+											{enabled.length === 0
+												? "No access"
+												: `${readOnly ? "Read-only" : "Read & write"} · ${labels.slice(0, 3).join(", ")}${labels.length > 3 ? ` +${labels.length - 3}` : ""}`}
+											{role.allowedDomains?.length
+												? ` · ${role.allowedDomains.length} allowed domain${role.allowedDomains.length === 1 ? "" : "s"}`
+												: ""}
+										</span>
+									}
+									status={
+										role.memberCount > 0 ? (
+											<MembersBadge
+												roleName={role.role}
+												count={role.memberCount}
+											/>
+										) : (
+											<span className="text-xs text-muted-foreground/70">
+												No members
+											</span>
+										)
+									}
+									actions={
+										<>
+											<HandleCustomRole
+												roleName={role.role}
+												initialPermissions={role.permissions}
+												initialAllowedDomains={role.allowedDomains}
+												initialRequireHttps={role.requireHttps}
+												onSuccess={() => refetch()}
+											/>
+											<DialogAction
+												title="Delete role"
+												description={
+													role.memberCount > 0 ? (
+														<span className="block app-error">
+															{role.memberCount} member
+															{role.memberCount !== 1 ? "s are" : " is"}{" "}
+															assigned to this role. Reassign them before
+															deleting.
+														</span>
+													) : (
+														`"${role.role}" will be deleted. This can't be undone.`
+													)
+												}
+												disabled={role.memberCount > 0}
+												type="destructive"
+												onClick={() => handleDelete(role.role)}
 											>
-												<span className="text-xs font-medium text-foreground">
-													{RESOURCE_META[resource]?.label || resource}
-												</span>
-												<span className="text-muted-foreground text-xs">·</span>
-												<span className="text-xs text-muted-foreground">
-													{(actions as string[])
-														.map((a) => ACTION_META[resource]?.[a]?.label || a)
-														.join(", ")}
-												</span>
-											</div>
-										))}
-									</div>
-								)}
-							</div>
-						);
-					})}
-				</div>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground hover:text-destructive"
+													aria-label="Delete"
+												>
+													<Trash2 className="size-3.5" />
+												</Button>
+											</DialogAction>
+										</>
+									}
+								/>
+							);
+						})}
+					</RowList>
+				</>
 			)}
 		</div>
 	);
 };
+
+const ROLE_TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 
 function MembersBadge({
 	roleName,
@@ -1228,10 +1197,9 @@ function MembersBadge({
 			<PopoverTrigger asChild>
 				<button
 					type="button"
-					className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/80 transition-colors cursor-pointer"
+					className="text-xs text-foreground/85 underline-offset-4 hover:text-foreground hover:underline"
 				>
-					<Users className="size-3" />
-					{count}
+					{count} member{count === 1 ? "" : "s"}
 				</button>
 			</PopoverTrigger>
 			<PopoverContent className="w-64 p-2" align="start">
@@ -1275,7 +1243,8 @@ function MembersBadge({
 	);
 }
 
-/** Reusable permission toggle grid with descriptions */
+const MATRIX_ACTIONS = ["read", "create", "update", "delete"];
+
 function PermissionEditor({
 	resources,
 	permissions,
@@ -1285,49 +1254,85 @@ function PermissionEditor({
 	permissions: Record<string, string[]>;
 	onToggle: (resource: string, action: string) => void;
 }) {
+	const has = (resource: string, action: string) =>
+		permissions[resource]?.includes(action) ?? false;
 	return (
-		<div className="space-y-3 mt-4">
+		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-				{resources.map(([resource, actions]) => {
-					const meta = RESOURCE_META[resource];
-					return (
-						<div key={resource} className="rounded-lg border p-3 space-y-3">
-							<div>
-								<p className="text-sm font-medium">{meta?.label || resource}</p>
-								{meta?.description && (
-									<p className="text-xs text-muted-foreground">
-										{meta.description}
-									</p>
-								)}
-							</div>
-							<div className="flex flex-col gap-2">
-								{actions.map((action) => {
-									const actionMeta = ACTION_META[resource]?.[action];
-									return (
-										<div
+			<div className="rounded-lg border border-border">
+				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
+						<tr>
+							<th className={`${ROLE_TH} w-full`}>Resource</th>
+							{MATRIX_ACTIONS.map((action) => (
+								<th key={action} className={`${ROLE_TH} px-2 text-center`}>
+									{action}
+								</th>
+							))}
+							<th className={`${ROLE_TH} px-3`}>Other</th>
+						</tr>
+					</thead>
+					<tbody>
+						{resources.map(([resource, actions]) => {
+							const meta = RESOURCE_META[resource];
+							const extra = actions.filter((a) => !MATRIX_ACTIONS.includes(a));
+							return (
+								<tr
+									key={resource}
+									className="hover:bg-muted [&:last-child>td]:border-b-0"
+								>
+									<td className="border-b border-accent px-[18px] py-2.5">
+										<span className="text-foreground">
+											{meta?.label || resource}
+										</span>
+										{meta?.description && (
+											<span
+												className="block max-w-[320px] truncate text-xs text-muted-foreground/70"
+												title={meta.description}
+											>
+												{meta.description}
+											</span>
+										)}
+									</td>
+									{MATRIX_ACTIONS.map((action) => (
+										<td
 											key={action}
-											className="flex items-center gap-3 cursor-pointer rounded-md border p-2 hover:bg-muted/50 transition-colors"
-											onClick={() => onToggle(resource, action)}
+											className="border-b border-accent px-2 py-2.5 text-center"
 										>
-											<Switch
-												checked={
-													permissions[resource]?.includes(action) ?? false
-												}
-												onCheckedChange={() => onToggle(resource, action)}
-											/>
-											<div className="flex flex-col">
-												<span className="text-xs font-medium">
-													{actionMeta?.label || action}
-												</span>
-											</div>
+											{actions.includes(action) ? (
+												<Checkbox
+													aria-label={`${ACTION_META[resource]?.[action]?.label || action} ${meta?.label || resource}`}
+													checked={has(resource, action)}
+													onCheckedChange={() => onToggle(resource, action)}
+												/>
+											) : (
+												<span className="text-muted-foreground/70">·</span>
+											)}
+										</td>
+									))}
+									<td className="border-b border-accent px-3 py-2.5">
+										<div className="flex flex-col gap-1.5">
+											{extra.map((action) => (
+												<label
+													key={action}
+													htmlFor={`perm-${resource}-${action}`}
+													className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-xs text-foreground/85"
+												>
+													<Checkbox
+														id={`perm-${resource}-${action}`}
+														checked={has(resource, action)}
+														onCheckedChange={() => onToggle(resource, action)}
+													/>
+													{ACTION_META[resource]?.[action]?.label || action}
+												</label>
+											))}
 										</div>
-									);
-								})}
-							</div>
-						</div>
-					);
-				})}
+									</td>
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
 			</div>
 		</div>
 	);

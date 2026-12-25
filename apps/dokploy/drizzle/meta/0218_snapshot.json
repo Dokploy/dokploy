@@ -1,5 +1,5 @@
 {
-  "id": "254a4fed-b2a4-4857-b0a5-595fb935d3a2",
+  "id": "781f749d-52b5-4486-ab3e-33ebc13236eb",
   "prevId": "84254337-f4c3-4c41-86ed-6233d9a0c044",
   "version": "7",
   "dialect": "postgresql",
@@ -1503,12 +1503,6 @@
           "primaryKey": false,
           "notNull": false,
           "default": "'push'"
-        },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
         },
         "autoDeploy": {
           "name": "autoDeploy",
@@ -3180,12 +3174,6 @@
           "notNull": false,
           "default": "'push'"
         },
-        "triggerTags": {
-          "name": "triggerTags",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "composeStatus": {
           "name": "composeStatus",
           "type": "applicationStatus",
@@ -4243,6 +4231,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "excludedRepositories": {
+          "name": "excludedRepositories",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         }
       },
       "indexes": {},

@@ -1,12 +1,13 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Fingerprint, KeyRound, LogOut } from "lucide-react";
+import { Fingerprint, KeyRound, LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
-import { OnboardingLayout } from "~/components/layouts/onboarding-layout";
-import { AlertBlock } from "~/components/shared/alert-block";
+import {
+	AuthError,
+	OnboardingLayout,
+} from "~/components/layouts/onboarding-layout";
 import { Button } from "~/components/ui/button";
-import { CardDescription, CardTitle } from "~/components/ui/card";
 import { authClient } from "~/lib/auth-client";
 import { clearPricingSelection } from "~/lib/pricing-selection";
 import {
@@ -23,18 +24,10 @@ export const Route = createFileRoute("/sign-in-requirement")({
 			throw redirect({ to: "/" });
 		}
 	},
-	component: SignInRequirementPage,
+	component: SignInRequirement,
 });
 
-const DASHBOARD_PATH = "/dashboard/projects";
-
-function SignInRequirementPage() {
-	return (
-		<OnboardingLayout>
-			<SignInRequirement />
-		</OnboardingLayout>
-	);
-}
+const DASHBOARD_PATH = "/projects";
 
 function SignInRequirement() {
 	const {
@@ -53,14 +46,18 @@ function SignInRequirement() {
 
 	if (isError) {
 		return (
-			<AlertBlock type="error">
-				Could not load your sign-in status. Reload the page to try again.
-			</AlertBlock>
+			<OnboardingLayout title="Sign-in requirement">
+				<AuthError>
+					Could not load your sign-in status. Reload the page to try again.
+				</AuthError>
+			</OnboardingLayout>
 		);
 	}
 
 	if (isLoading || !status?.block || !status.organization) {
-		return <CardDescription>Loading...</CardDescription>;
+		return (
+			<OnboardingLayout title="Sign-in requirement" description="Loading..." />
+		);
 	}
 
 	const blockedOrganization = status.organization;
@@ -166,27 +163,28 @@ function SignInRequirement() {
 	const isPasskey = status.block === "PASSKEY_REQUIRED";
 
 	return (
-		<div className="flex flex-col gap-6 w-full max-w-md">
-			<div className="flex flex-col gap-2">
-				<CardTitle className="text-2xl font-bold">
-					{isPasskey
-						? `${blockedOrganization.name} requires signing in with a passkey`
-						: `${blockedOrganization.name} requires two-factor authentication`}
-				</CardTitle>
-				<CardDescription>
-					{isPasskey
-						? "This organization only accepts sessions started with a passkey or with its SSO."
-						: "Set up two-factor authentication on your account to continue. It will be asked every time you sign in with your password."}
-				</CardDescription>
-			</div>
-
+		<OnboardingLayout
+			title={
+				isPasskey ? "Passkey required" : "Two-factor authentication required"
+			}
+			description={
+				isPasskey
+					? `${blockedOrganization.name} only accepts sessions started with a passkey or with its SSO.`
+					: `${blockedOrganization.name} requires two-factor authentication. Set it up to continue; it will be asked every time you sign in with your password.`
+			}
+			footer={
+				<button type="button" onClick={signOut} disabled={isBusy}>
+					Sign out
+				</button>
+			}
+		>
 			{isPasskey ? (
-				<div className="flex flex-col gap-3">
+				<div className="flex flex-col gap-2">
 					{status.enforceSSO ? (
-						<AlertBlock type="info">
+						<p className="text-xs text-muted-foreground">
 							Password and passkey sign-in are disabled on this server. Sign in
 							with SSO to continue.
-						</AlertBlock>
+						</p>
 					) : (
 						<>
 							{status.hasPasskey && (
@@ -207,11 +205,11 @@ function SignInRequirement() {
 										: "Register a passkey"}
 								</Button>
 							) : !status.hasPasskey || status.twoFactorEnabled ? (
-								<AlertBlock type="warning">
+								<p className="text-xs text-yellow-600 dark:text-yellow-500">
 									{status.hasPasskey
 										? "Lost your passkey? Sign in again with your password and authenticator code to register a new one."
 										: "Sign in again with your password and authenticator code to register a passkey."}
-								</AlertBlock>
+								</p>
 							) : null}
 						</>
 					)}
@@ -221,20 +219,21 @@ function SignInRequirement() {
 							onClick={() => signInWithSSO(status.ssoProviderId as string)}
 							disabled={isBusy}
 						>
+							<LogIn />
 							Continue with SSO
 						</Button>
 					)}
 				</div>
 			) : status.canChangeSignInFactors ? (
-				<div className="flex flex-col gap-3">
-					<Enable2FA onEnabled={returnToBlockedOrganization} />
-				</div>
+				<Enable2FA onEnabled={returnToBlockedOrganization}>
+					<Button className="h-10 w-full">Set up 2FA</Button>
+				</Enable2FA>
 			) : (
-				<div className="flex flex-col gap-3">
-					<AlertBlock type="warning">
+				<div className="flex flex-col gap-2">
+					<p className="text-xs text-yellow-600 dark:text-yellow-500">
 						Another organization you belong to requires passkey sign-in. Sign in
 						with your passkey to set up two-factor authentication.
-					</AlertBlock>
+					</p>
 					<Button onClick={signInWithPasskey} disabled={isBusy}>
 						<KeyRound className="size-4" />
 						Sign in with passkey
@@ -244,42 +243,40 @@ function SignInRequirement() {
 
 			{otherOrganizations.length > 0 && (
 				<div className="flex flex-col gap-2">
-					<span className="text-sm font-medium">
+					<span className="text-xs text-muted-foreground">
 						Or continue in another organization
 					</span>
-					{otherOrganizations.map((org) => (
-						<div
-							key={org.id}
-							className="flex items-center justify-between gap-2 rounded-md border p-2"
-						>
-							<span className="text-sm truncate">{org.name}</span>
-							<div className="flex gap-2">
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() => makeDefault(org.id)}
-									disabled={isBusy}
-								>
-									Make default
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									onClick={() => switchOrganization(org.id)}
-									disabled={isBusy}
-								>
-									Switch
-								</Button>
+					<div className="divide-y divide-border rounded-lg border border-border">
+						{otherOrganizations.map((org) => (
+							<div
+								key={org.id}
+								className="flex items-center justify-between gap-2 py-1.5 pr-1.5 pl-3"
+							>
+								<span className="truncate text-sm">{org.name}</span>
+								<div className="flex shrink-0 gap-1">
+									<Button
+										variant="ghost"
+										size="xs"
+										className="text-muted-foreground"
+										onClick={() => makeDefault(org.id)}
+										disabled={isBusy}
+									>
+										Make default
+									</Button>
+									<Button
+										variant="outline"
+										size="xs"
+										onClick={() => switchOrganization(org.id)}
+										disabled={isBusy}
+									>
+										Switch
+									</Button>
+								</div>
 							</div>
-						</div>
-					))}
+						))}
+					</div>
 				</div>
 			)}
-
-			<Button variant="ghost" onClick={signOut} disabled={isBusy}>
-				<LogOut className="size-4" />
-				Sign out
-			</Button>
-		</div>
+		</OnboardingLayout>
 	);
 }

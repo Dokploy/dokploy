@@ -87,6 +87,9 @@ function Input({
 				)}
 				ref={setRefs}
 				{...props}
+				placeholder={
+					props.placeholder ?? (isPassword ? "************" : undefined)
+				}
 			/>
 			{isPassword && (
 				<div className="absolute inset-y-0 right-0 flex items-center gap-1 pr-3 text-muted-foreground">

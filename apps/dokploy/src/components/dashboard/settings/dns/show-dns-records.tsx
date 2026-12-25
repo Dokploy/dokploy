@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
 	type ColumnDef,
 	flexRender,
@@ -10,12 +9,10 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import {
-	ArrowLeft,
 	ArrowUpDown,
 	Cloud,
 	CloudOff,
 	ListTree,
-	Loader2,
 	PenBoxIcon,
 	PlusIcon,
 	Search,
@@ -23,17 +20,10 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { BillingLink } from "~/components/shared/alert-block";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { FocusShortcutInput } from "~/components/shared/focus-shortcut-input";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Select,
 	SelectContent,
@@ -63,6 +53,7 @@ import {
 	PROXIABLE_TYPES,
 } from "./dns-record-panel";
 import { DnsRecordTypeBadge } from "./dns-record-type-badge";
+import { DnsBreadcrumb } from "./show-dns-zones";
 
 interface Props {
 	dnsProviderId: string;
@@ -83,15 +74,17 @@ const SortableHeader = ({
 	title: string;
 	className?: string;
 }) => (
-	<Button
-		variant="ghost"
-		size="xs"
-		className={cn("-ml-2.5 text-muted-foreground", className)}
+	<button
+		type="button"
+		className={cn(
+			"app-label inline-flex items-center gap-1 hover:text-foreground",
+			className,
+		)}
 		onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
 	>
 		{title}
 		<ArrowUpDown className="size-3" />
-	</Button>
+	</button>
 );
 
 export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
@@ -112,7 +105,10 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 	const { data: provider } = api.dnsProvider.one.useQuery({ dnsProviderId });
 	const { data: zones } = api.dnsProvider.listZones.useQuery({ dnsProviderId });
 	const { data, isPending, isError, error } =
-		api.dnsProvider.listRecords.useQuery({ dnsProviderId, zoneId });
+		api.dnsProvider.listRecords.useQuery(
+			{ dnsProviderId, zoneId },
+			{ retry: false },
+		);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { mutateAsync: deleteRecord } =
 		api.dnsProvider.deleteRecord.useMutation();
@@ -185,7 +181,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 				),
 				cell: ({ row }) => (
 					<span
-						className="block max-w-[32ch] truncate font-mono text-xs text-muted-foreground"
+						className="block max-w-[32ch] truncate text-muted-foreground"
 						title={row.original.content}
 					>
 						{row.original.content}
@@ -275,7 +271,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 											<Button
 												variant="ghost"
 												size="icon-sm"
-												className="text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+												className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
 												isLoading={deletingId === record.id}
 											>
 												<Trash2 className="size-4" />
@@ -319,274 +315,243 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 	});
 
 	return (
-		<div className="w-full ">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md">
-					<div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
-						<div className="flex flex-1 flex-row items-center gap-3">
-							<Button variant="ghost" size="icon" asChild>
-								<Link
-									to="/dashboard/settings/dns/$dnsProviderId"
-									params={{ dnsProviderId }}
-								>
-									<ArrowLeft className="size-4" />
-									<span className="sr-only">Back to domains</span>
-								</Link>
-							</Button>
-							<CardHeader className="flex-1 p-0">
-								<CardTitle className="text-xl">
-									{zoneName || "DNS records"}
-								</CardTitle>
-								<CardDescription>
-									Records managed through {provider?.name ?? "this provider"}.
-									Changes are written straight to the provider.
-								</CardDescription>
-							</CardHeader>
-						</div>
-						{canWrite && (
-							<Button
-								onClick={() => {
-									setEditing(null);
-									setIsPanelOpen(true);
-								}}
-							>
-								<PlusIcon className="size-4" />
-								Add Record
-							</Button>
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<DnsBreadcrumb
+					providerName={provider?.name}
+					dnsProviderId={dnsProviderId}
+					zoneName={zoneName || undefined}
+				/>
+				{canWrite && (
+					<Button
+						size="sm"
+						onClick={() => {
+							setEditing(null);
+							setIsPanelOpen(true);
+						}}
+					>
+						<PlusIcon className="size-4" />
+						Add record
+					</Button>
+				)}
+			</div>
+			<div>
+				{isError && (
+					<p className="app-error">
+						{error.message}
+						<BillingLink message={error.message} />
+					</p>
+				)}
+				<div
+					className={cn(
+						"flex flex-col-reverse lg:flex-row lg:items-start",
+						isPanelOpen && "gap-4",
+					)}
+				>
+					<div className="flex min-w-0 flex-1 flex-col gap-4">
+						{isError ? null : isPending ? (
+							<ListLoader rows={6} />
+						) : data?.length === 0 ? (
+							<EmptyState
+								icon={ListTree}
+								title="No records in this zone"
+								description="Add an A or CNAME record to point this domain at a server."
+							/>
+						) : (
+							<>
+								<div className="flex flex-wrap items-center gap-2">
+									<label className="app-field flex h-9 min-w-52 flex-1 items-center gap-2.5 border px-3">
+										<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
+										<input
+											type="search"
+											placeholder="Search records"
+											value={search}
+											onChange={(e) => {
+												setSearch(e.target.value);
+												resetToFirstPage();
+											}}
+											className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
+										/>
+									</label>
+									<Select
+										value={typeFilter}
+										onValueChange={(value) => {
+											setTypeFilter(value);
+											resetToFirstPage();
+										}}
+									>
+										<SelectTrigger className="h-9 w-36">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value="all">All types</SelectItem>
+											{availableTypes.map((type) => (
+												<SelectItem key={type} value={type}>
+													{type}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+
+								<div className="overflow-hidden rounded-lg border">
+									<Table>
+										<TableHeader className="[&_tr]:border-b">
+											{table.getHeaderGroups().map((headerGroup) => (
+												<TableRow
+													key={headerGroup.id}
+													className="hover:bg-transparent"
+												>
+													{headerGroup.headers.map((header) => (
+														<TableHead
+															key={header.id}
+															className={cn(
+																"app-label h-10 px-4 font-normal",
+																header.id === "actions" && "text-right",
+															)}
+														>
+															{header.isPlaceholder
+																? null
+																: flexRender(
+																		header.column.columnDef.header,
+																		header.getContext(),
+																	)}
+														</TableHead>
+													))}
+												</TableRow>
+											))}
+										</TableHeader>
+										<TableBody>
+											{table.getRowModel().rows.length ? (
+												table.getRowModel().rows.map((row) => {
+													const isEditable = (
+														DNS_RECORD_TYPES as readonly string[]
+													).includes(row.original.type);
+													const isSelected =
+														isPanelOpen && editing?.id === row.original.id;
+													return (
+														<TableRow
+															key={row.id}
+															data-state={isSelected ? "selected" : undefined}
+															onClick={
+																canWrite && isEditable
+																	? () => openEdit(row.original)
+																	: undefined
+															}
+															className={cn(
+																"duration-150 ease-out",
+																canWrite && isEditable && "cursor-pointer",
+															)}
+														>
+															{row.getVisibleCells().map((cell) => (
+																<TableCell
+																	key={cell.id}
+																	onClick={
+																		cell.column.id === "actions"
+																			? (event) => event.stopPropagation()
+																			: undefined
+																	}
+																	className="px-4 py-2 text-[13px]"
+																>
+																	{flexRender(
+																		cell.column.columnDef.cell,
+																		cell.getContext(),
+																	)}
+																</TableCell>
+															))}
+														</TableRow>
+													);
+												})
+											) : (
+												<TableRow className="hover:bg-transparent">
+													<TableCell
+														colSpan={columns.length}
+														className="h-24 text-center text-muted-foreground"
+													>
+														No records match your filters.
+													</TableCell>
+												</TableRow>
+											)}
+										</TableBody>
+									</Table>
+								</div>
+
+								<div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
+									<span>
+										{filteredRecords.length}{" "}
+										{filteredRecords.length === 1 ? "record" : "records"}
+									</span>
+									<div className="flex items-center gap-4">
+										<Select
+											value={String(pagination.pageSize)}
+											onValueChange={(value) =>
+												setPagination({ pageIndex: 0, pageSize: Number(value) })
+											}
+										>
+											<SelectTrigger className="h-8 w-[110px]">
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												{PAGE_SIZES.map((size) => (
+													<SelectItem key={size} value={String(size)}>
+														{size} / page
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<button
+											type="button"
+											className="app-label hover:text-foreground disabled:opacity-40"
+											onClick={() => table.previousPage()}
+											disabled={!table.getCanPreviousPage()}
+										>
+											← Prev
+										</button>
+										<span className="whitespace-nowrap tabular-nums">
+											{pageIndex + 1} / {pageCount}
+										</span>
+										<button
+											type="button"
+											className="app-label hover:text-foreground disabled:opacity-40"
+											onClick={() => table.nextPage()}
+											disabled={!table.getCanNextPage()}
+										>
+											Next →
+										</button>
+									</div>
+								</div>
+							</>
 						)}
 					</div>
 
-					<CardContent className="px-3 sm:px-6 min-h-[60vh] border-t py-8">
-						{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-						<div className="flex flex-col-reverse gap-4 lg:flex-row lg:items-start">
-							<div className="flex min-w-0 flex-1 flex-col gap-4">
-								{isPending ? (
-									<div className="flex min-h-[45vh] flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
-										<span>Loading...</span>
-										<Loader2 className="animate-spin size-4" />
-									</div>
-								) : data?.length === 0 ? (
-									<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
-										<div className="rounded-full bg-muted p-4">
-											<ListTree className="size-10 text-muted-foreground" />
-										</div>
-										<div className="space-y-1 text-center">
-											<p className="text-sm font-medium">
-												No records in this zone
-											</p>
-											<p className="max-w-sm text-sm text-muted-foreground">
-												Add an A or CNAME record to point this domain at one of
-												your servers.
-											</p>
-										</div>
-									</div>
-								) : (
-									<>
-										<div className="flex flex-wrap items-center gap-2">
-											<div className="relative min-w-52 flex-1">
-												<FocusShortcutInput
-													placeholder="Filter records..."
-													value={search}
-													onChange={(e) => {
-														setSearch(e.target.value);
-														resetToFirstPage();
-													}}
-													className="pr-10"
-												/>
-												<Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-											</div>
-											<Select
-												value={typeFilter}
-												onValueChange={(value) => {
-													setTypeFilter(value);
-													resetToFirstPage();
-												}}
-											>
-												<SelectTrigger className="w-36">
-													<SelectValue />
-												</SelectTrigger>
-												<SelectContent>
-													<SelectItem value="all">All types</SelectItem>
-													{availableTypes.map((type) => (
-														<SelectItem key={type} value={type}>
-															{type}
-														</SelectItem>
-													))}
-												</SelectContent>
-											</Select>
-											<span className="ml-auto text-xs text-muted-foreground tabular-nums">
-												{filteredRecords.length} of {data?.length ?? 0}
-											</span>
-										</div>
-
-										<div className="overflow-hidden rounded-lg border">
-											<Table>
-												<TableHeader className="[&_tr]:border-b">
-													{table.getHeaderGroups().map((headerGroup) => (
-														<TableRow
-															key={headerGroup.id}
-															className="bg-muted/40 hover:bg-muted/40"
-														>
-															{headerGroup.headers.map((header) => (
-																<TableHead
-																	key={header.id}
-																	className={cn(
-																		"h-9 px-4 text-xs",
-																		header.id === "actions" && "text-right",
-																	)}
-																>
-																	{header.isPlaceholder
-																		? null
-																		: flexRender(
-																				header.column.columnDef.header,
-																				header.getContext(),
-																			)}
-																</TableHead>
-															))}
-														</TableRow>
-													))}
-												</TableHeader>
-												<TableBody>
-													{table.getRowModel().rows.length ? (
-														table.getRowModel().rows.map((row) => {
-															const isEditable = (
-																DNS_RECORD_TYPES as readonly string[]
-															).includes(row.original.type);
-															const isSelected =
-																isPanelOpen && editing?.id === row.original.id;
-															return (
-																<TableRow
-																	key={row.id}
-																	data-state={
-																		isSelected ? "selected" : undefined
-																	}
-																	onClick={
-																		canWrite && isEditable
-																			? () => openEdit(row.original)
-																			: undefined
-																	}
-																	className={cn(
-																		"duration-150 ease-out",
-																		canWrite && isEditable && "cursor-pointer",
-																	)}
-																>
-																	{row.getVisibleCells().map((cell) => (
-																		<TableCell
-																			key={cell.id}
-																			onClick={
-																				cell.column.id === "actions"
-																					? (event) => event.stopPropagation()
-																					: undefined
-																			}
-																			className="px-4 py-2"
-																		>
-																			{flexRender(
-																				cell.column.columnDef.cell,
-																				cell.getContext(),
-																			)}
-																		</TableCell>
-																	))}
-																</TableRow>
-															);
-														})
-													) : (
-														<TableRow className="hover:bg-transparent">
-															<TableCell
-																colSpan={columns.length}
-																className="h-24 text-center text-muted-foreground"
-															>
-																No records match your filters.
-															</TableCell>
-														</TableRow>
-													)}
-												</TableBody>
-											</Table>
-										</div>
-
-										<div className="flex flex-wrap items-center justify-between gap-4">
-											<div className="flex items-center gap-2">
-												<span className="text-sm text-muted-foreground">
-													Rows per page
-												</span>
-												<Select
-													value={String(pagination.pageSize)}
-													onValueChange={(value) =>
-														setPagination({
-															pageIndex: 0,
-															pageSize: Number(value),
-														})
-													}
-												>
-													<SelectTrigger size="sm" className="w-20">
-														<SelectValue />
-													</SelectTrigger>
-													<SelectContent>
-														{PAGE_SIZES.map((size) => (
-															<SelectItem key={size} value={String(size)}>
-																{size}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-											</div>
-											<div className="flex items-center gap-4">
-												<span className="text-sm text-muted-foreground tabular-nums">
-													Page {pageIndex + 1} of {pageCount}
-												</span>
-												<div className="flex gap-2">
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => table.previousPage()}
-														disabled={!table.getCanPreviousPage()}
-													>
-														Previous
-													</Button>
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => table.nextPage()}
-														disabled={!table.getCanNextPage()}
-													>
-														Next
-													</Button>
-												</div>
-											</div>
-										</div>
-									</>
-								)}
-							</div>
-
+					<div
+						className={cn(
+							"t-panel-track grid lg:shrink-0 lg:grid-rows-[1fr]",
+							isPanelOpen
+								? "grid-rows-[1fr] lg:grid-cols-[1fr]"
+								: "grid-rows-[0fr] lg:grid-cols-[0fr]",
+						)}
+					>
+						<div className="overflow-hidden">
 							<div
-								className={cn(
-									"t-panel-track grid lg:shrink-0 lg:grid-rows-[1fr]",
-									isPanelOpen
-										? "grid-rows-[1fr] lg:grid-cols-[1fr]"
-										: "grid-rows-[0fr] lg:grid-cols-[0fr]",
-								)}
+								data-open={isPanelOpen}
+								className="t-panel-slide-x w-full lg:w-[380px]"
 							>
-								<div className="overflow-hidden">
-									<div
-										data-open={isPanelOpen}
-										className="t-panel-slide-x w-full lg:w-[380px]"
-									>
-										{canWrite && (
-											<DnsRecordPanel
-												key={editing?.id ?? "new"}
-												dnsProviderId={dnsProviderId}
-												zoneId={zoneId}
-												zoneName={zoneName}
-												record={editing}
-												onClose={() => setIsPanelOpen(false)}
-											/>
-										)}
-									</div>
-								</div>
+								{canWrite && (
+									<DnsRecordPanel
+										key={editing?.id ?? "new"}
+										dnsProviderId={dnsProviderId}
+										zoneId={zoneId}
+										zoneName={zoneName}
+										record={editing}
+										onClose={() => setIsPanelOpen(false)}
+									/>
+								)}
 							</div>
 						</div>
-					</CardContent>
+					</div>
 				</div>
-			</Card>
+			</div>
 		</div>
 	);
 };

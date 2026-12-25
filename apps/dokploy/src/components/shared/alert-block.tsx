@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import { cn } from "~/lib/utils";
 
@@ -7,24 +8,16 @@ interface Props extends React.ComponentPropsWithoutRef<"div"> {
 }
 
 const iconMap = {
-	info: {
-		className: "bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400",
-		icon: Info,
-	},
+	info: { className: "text-blue-600 dark:text-blue-400", icon: Info },
 	success: {
-		className:
-			"bg-green-50 dark:bg-green-950 text-green-600 dark:text-green-400",
+		className: "text-green-600 dark:text-green-500",
 		icon: CheckCircle2,
 	},
 	warning: {
-		className:
-			"bg-orange-50 dark:bg-orange-950 text-orange-600 dark:text-orange-400",
+		className: "text-yellow-600 dark:text-yellow-500",
 		icon: AlertCircle,
 	},
-	error: {
-		className: "bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-400",
-		icon: AlertTriangle,
-	},
+	error: { className: "text-destructive", icon: AlertTriangle },
 };
 
 export function AlertBlock({
@@ -39,19 +32,33 @@ export function AlertBlock({
 		<div
 			{...props}
 			className={cn(
-				"flex items-start flex-row gap-4 rounded-lg p-2",
-				iconClassName,
+				"flex flex-row items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2",
 				className,
 			)}
 		>
-			<div className="shrink-0 mt-0.5">
-				{icon || <Icon className="text-current" />}
+			<div className={cn("mt-0.5 shrink-0 [&_svg]:size-3.5", iconClassName)}>
+				{icon || <Icon />}
 			</div>
-			<div className="flex-1 min-w-0">
-				<span className="text-sm text-current wrap-break-word overflow-wrap-anywhere whitespace-pre-wrap">
+			<div className="min-w-0 flex-1">
+				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-foreground/85">
 					{children}
 				</span>
+				{typeof children === "string" && <BillingLink message={children} />}
 			</div>
 		</div>
+	);
+}
+
+// The server's plan gate error reaches every form; give it a way out.
+export function BillingLink({ message }: { message?: string }) {
+	if (!message?.startsWith("Subscribe to a plan")) return null;
+	return (
+		<Link
+			to="/settings/$section"
+			params={{ section: "billing" }}
+			className="ml-1.5 font-medium text-foreground underline-offset-4 hover:underline"
+		>
+			Go to Billing →
+		</Link>
 	);
 }

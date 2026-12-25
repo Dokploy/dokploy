@@ -17,7 +17,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { ScrollArea } from "~/components/ui/scroll-area";
 import {
 	Table,
 	TableBody,
@@ -63,8 +62,13 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<DialogTrigger asChild>
-							<Button variant="ghost" size="icon" className="size-8">
-								<FolderOpen className="size-4" />
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground"
+								aria-label="Backup files"
+							>
+								<FolderOpen className="size-3.5" />
 							</Button>
 						</DialogTrigger>
 					</TooltipTrigger>
@@ -72,7 +76,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 				</Tooltip>
 			</TooltipProvider>
 
-			<DialogContent className="sm:max-w-3xl">
+			<DialogContent className="overflow-hidden sm:max-w-3xl">
 				<DialogHeader>
 					<DialogTitle>Backup Files</DialogTitle>
 					<DialogDescription>
@@ -98,7 +102,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 				)}
 
 				{!isError && !!files?.length && (
-					<ScrollArea className="h-[60vh]">
+					<div className="-mx-6 min-h-0 overflow-y-auto px-6">
 						<Table>
 							<TableHeader>
 								<TableRow>
@@ -156,7 +160,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 								))}
 							</TableBody>
 						</Table>
-					</ScrollArea>
+					</div>
 				)}
 			</DialogContent>
 		</Dialog>

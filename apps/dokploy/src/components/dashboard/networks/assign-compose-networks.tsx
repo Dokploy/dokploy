@@ -17,6 +17,7 @@ import {
 import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Command,
+	CommandEmpty,
 	CommandGroup,
 	CommandInput,
 	CommandItem,
@@ -337,37 +338,40 @@ const ServiceRow = ({
 													No networks available on this server.
 												</div>
 											) : (
-												<CommandGroup>
-													{availableNetworks.map((n) => {
-														const isSelected = field.value.includes(
-															n.networkId,
-														);
-														return (
-															<CommandItem
-																key={n.networkId}
-																value={n.name}
-																onSelect={() => toggle(n.networkId)}
-																className="cursor-pointer"
-															>
-																<Checkbox
-																	checked={isSelected}
-																	className="mr-2"
-																	onCheckedChange={() => toggle(n.networkId)}
-																/>
-																<span>{n.name}</span>
-																<Badge variant="outline" className="ml-2">
-																	{n.driver}
-																</Badge>
-																<Check
-																	className={cn(
-																		"ml-auto size-4",
-																		isSelected ? "opacity-100" : "opacity-0",
-																	)}
-																/>
-															</CommandItem>
-														);
-													})}
-												</CommandGroup>
+												<>
+													<CommandEmpty>No networks match.</CommandEmpty>
+													<CommandGroup>
+														{availableNetworks.map((n) => {
+															const isSelected = field.value.includes(
+																n.networkId,
+															);
+															return (
+																<CommandItem
+																	key={n.networkId}
+																	value={n.name}
+																	onSelect={() => toggle(n.networkId)}
+																	className="cursor-pointer"
+																>
+																	<Checkbox
+																		checked={isSelected}
+																		className="mr-2"
+																		onCheckedChange={() => toggle(n.networkId)}
+																	/>
+																	<span>{n.name}</span>
+																	<Badge variant="outline" className="ml-2">
+																		{n.driver}
+																	</Badge>
+																	<Check
+																		className={cn(
+																			"ml-auto size-4",
+																			isSelected ? "opacity-100" : "opacity-0",
+																		)}
+																	/>
+																</CommandItem>
+															);
+														})}
+													</CommandGroup>
+												</>
 											)}
 										</CommandList>
 									</Command>

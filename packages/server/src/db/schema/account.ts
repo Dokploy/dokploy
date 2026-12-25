@@ -3,11 +3,13 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	text,
 	timestamp,
 } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
+import type { ApiKeyAccess } from "../../lib/api-key-access";
 import { network } from "./network";
 import { projects } from "./project";
 import { server } from "./server";
@@ -32,13 +34,8 @@ export const account = pgTable("account", {
 	refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
 	scope: text("scope"),
 	password: text("password"),
-	is2FAEnabled: boolean("is2FAEnabled").notNull().default(false),
 	createdAt: timestamp("created_at").notNull(),
 	updatedAt: timestamp("updated_at").notNull(),
-	resetPasswordToken: text("resetPasswordToken"),
-	resetPasswordExpiresAt: text("resetPasswordExpiresAt"),
-	confirmationToken: text("confirmationToken"),
-	confirmationExpiresAt: text("confirmationExpiresAt"),
 });
 
 export const accountRelations = relations(account, ({ one }) => ({
@@ -291,6 +288,7 @@ export const apikey = pgTable("apikey", {
 	updatedAt: timestamp("updated_at").notNull(),
 	permissions: text("permissions"),
 	metadata: text("metadata"),
+	access: jsonb("access").$type<ApiKeyAccess>(),
 });
 
 export const apikeyRelations = relations(apikey, ({ one }) => ({

@@ -39,6 +39,7 @@ import {
 import { checkServicePermissionAndAccess } from "@dokploy/server/services/permission";
 import { runComposeBackup } from "@dokploy/server/utils/backups/compose";
 import {
+	getBackupShortId,
 	getS3Credentials,
 	getS3CredentialsOptions,
 	normalizeS3Path,
@@ -658,16 +659,26 @@ export const backupRouter = createTRPCRouter({
 				...folders: string[]
 			) => {
 				const name = input.backupFile.split("/").at(-1) ?? "";
+				const parentFolder = input.backupFile.split("/").at(-2) ?? "";
+				const shortId = /Z-([a-z0-9]{6})\.(sql|bson)\.gz(\.bin)?$/.exec(
+					name,
+				)?.[1];
 				if (
 					input.backupFile.split("/").includes("..") ||
-					// new files start with their backup's appName, older ones sit in <service>/
 					!(
-						backups.some((b) => name.startsWith(`${b.appName}-`)) ||
+						backups.some(
+							(b) =>
+								name.startsWith(`${b.appName}-`) ||
+								(shortId === getBackupShortId(b.appName) &&
+									(folders.includes(parentFolder) ||
+										(input.backupType === "compose" &&
+											parentFolder.startsWith(`${folders[0]}_`)))),
+						) ||
 						folders.some(
 							(folder) =>
 								input.backupFile.startsWith(`${folder}/`) &&
 								(input.backupFile === `${folder}/${name}` ||
-									!name.startsWith("backup-")),
+									(!name.startsWith("backup-") && !shortId)),
 						)
 					)
 				) {

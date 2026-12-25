@@ -84,18 +84,18 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 		leave(
 			project?.projectId && project.environmentId
 				? {
-						to: "/dashboard/project/$projectId/environment/$environmentId",
-						params: {
-							projectId: project.projectId,
-							environmentId: project.environmentId,
-						},
+						to: "/project/$projectId",
+						params: { projectId: project.projectId },
+						search: { environmentId: project.environmentId },
 					}
-				: { to: "/dashboard/home" },
+				: { to: "/projects" },
 		);
 
 	const skip = () => {
 		if (screen === "deploy") {
 			trackOnboarding("first_deploy_option_chosen", { option: "skip" });
+		} else if (screen === "plan") {
+			trackOnboarding("onboarding_path_chosen", { path: "skip_plan" });
 		} else {
 			trackOnboarding("onboarding_path_chosen", { path: "look_around" });
 		}
@@ -106,8 +106,8 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 		<OnboardingShell
 			steps={STEPS.map((title) => ({ id: title, title }))}
 			currentIndex={STEP_INDEX[screen]}
-			onSkip={screen === "plan" || screen === "cloud" ? undefined : skip}
-			skipLabel={screen === "deploy" ? "Skip for now" : "Look around first"}
+			onSkip={screen === "plan" && !status?.canSkipPlan ? undefined : skip}
+			wide={screen === "plan"}
 		>
 			{screen === "path" && (
 				<PathScreen
@@ -119,7 +119,6 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 						trackOnboarding("onboarding_path_chosen", { path: "need" });
 						setScreen("provider");
 					}}
-					onSkip={skip}
 				/>
 			)}
 			{screen === "plan" && <PlanScreen />}

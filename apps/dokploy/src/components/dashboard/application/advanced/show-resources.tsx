@@ -1,18 +1,19 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { InfoIcon, Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	ResourceProfileNotice,
+	useResourceProfile,
+} from "~/components/proprietary/resource-limits/resource-profile-notice";
+import {
+	formatCpu,
+	formatMemory,
+} from "~/components/proprietary/resource-limits/units";
+import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
@@ -23,40 +24,15 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import {
-	createConverter,
-	NumberInputWithSteps,
-} from "~/components/ui/number-input";
-import {
 	Select,
 	SelectContent,
 	SelectItem,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { MB, NANO_CPU, UnitInput } from "~/components/ui/unit-input";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-
-const CPU_STEP = 0.25;
-const MEMORY_STEP_MB = 256;
-
-const formatNumber = (value: number, decimals = 2): string =>
-	Number.isInteger(value) ? String(value) : value.toFixed(decimals);
-
-const cpuConverter = createConverter(1_000_000_000, (cpu) =>
-	cpu <= 0 ? "" : `${formatNumber(cpu)} CPU`,
-);
-
-const memoryConverter = createConverter(1024 * 1024, (mb) => {
-	if (mb <= 0) return "";
-	return mb >= 1024
-		? `${formatNumber(mb / 1024)} GB`
-		: `${formatNumber(mb)} MB`;
-});
 
 const ulimitSchema = z.object({
 	Name: z.string().min(1, "Name is required"),
@@ -144,6 +120,20 @@ export const ShowResources = ({ id, type }: Props) => {
 		? mutationMap[type]()
 		: api.mongo.update.useMutation();
 
+	const { data: profile } = useResourceProfile(id, type);
+	const locked = !!profile?.resourceLimitsOverride && !profile.canOverride;
+	const profilePlaceholder = (
+		field: "memoryLimit" | "memoryReservation" | "cpuLimit" | "cpuReservation",
+		fallback: string,
+	) => {
+		const value = profile?.limits?.[field];
+		if (!value) return fallback;
+		const formatted = field.startsWith("memory")
+			? formatMemory(value)
+			: formatCpu(value);
+		return `Profile: ${formatted}`;
+	};
+
 	const form = useForm({
 		defaultValues: {
 			cpuLimit: "",
@@ -156,6 +146,7 @@ export const ShowResources = ({ id, type }: Props) => {
 		resolver: zodResolver(addResourcesSchema),
 	});
 
+	const [advanced, setAdvanced] = useState(false);
 	const { fields, append, remove } = useFieldArray({
 		control: form.control,
 		name: "ulimitsSwarm",
@@ -197,386 +188,291 @@ export const ShowResources = ({ id, type }: Props) => {
 				toast.success("Resources Updated");
 				await refetch();
 			})
-			.catch(() => {
-				toast.error("Error updating the resources");
+			.catch((error) => {
+				toast.error(error?.message || "Error updating the resources");
 			});
 	};
 
 	return (
 		<Card className="bg-background">
 			<CardHeader>
-				<CardTitle className="text-xl">Resources</CardTitle>
-				<CardDescription>
-					If you want to decrease or increase the resources to a specific.
-					application or database
-				</CardDescription>
+				<CardTitle>Resources</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<AlertBlock type="info">
-					Please remember to click Redeploy after modify the resources to apply
-					the changes.
-				</AlertBlock>
+				<ResourceProfileNotice id={id} type={type} />
 				<Form {...form}>
 					<form
-						id="hook-form"
+						id="hook-form-resources"
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-8 "
+						className="grid w-full gap-5"
 					>
-						<div className="grid w-full md:grid-cols-2 gap-4">
+						<div className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
+							<span />
+							<span className="app-label">Limit</span>
+							<span className="app-label">Reservation</span>
+							<span className="pt-2 text-sm">Memory</span>
 							<FormField
 								control={form.control}
 								name="memoryLimit"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<div
-												className="flex items-center gap-2"
-												onClick={(e) => e.preventDefault()}
-											>
-												<FormLabel>Memory Limit</FormLabel>
-												<TooltipProvider>
-													<Tooltip delayDuration={0}>
-														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
-														</TooltipTrigger>
-														<TooltipContent>
-															<p>
-																Memory hard limit in bytes. Example: 1GB =
-																1073741824 bytes. Use +/- buttons to adjust by
-																256 MB.
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-											<FormControl>
-												<NumberInputWithSteps
-													value={field.value}
-													onChange={field.onChange}
-													placeholder="1073741824 (1GB in bytes)"
-													step={MEMORY_STEP_MB}
-													converter={memoryConverter}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
-							/>
-							<FormField
-								control={form.control}
-								name="memoryReservation"
 								render={({ field }) => (
 									<FormItem>
-										<div
-											className="flex items-center gap-2"
-											onClick={(e) => e.preventDefault()}
-										>
-											<FormLabel>Memory Reservation</FormLabel>
-											<TooltipProvider>
-												<Tooltip delayDuration={0}>
-													<TooltipTrigger type="button">
-														<InfoIcon className="h-4 w-4 text-muted-foreground" />
-													</TooltipTrigger>
-													<TooltipContent>
-														<p>
-															Memory soft limit in bytes. Example: 256MB =
-															268435456 bytes. Use +/- buttons to adjust by 256
-															MB.
-														</p>
-													</TooltipContent>
-												</Tooltip>
-											</TooltipProvider>
-										</div>
 										<FormControl>
-											<NumberInputWithSteps
+											<UnitInput
 												value={field.value}
 												onChange={field.onChange}
-												placeholder="268435456 (256MB in bytes)"
-												step={MEMORY_STEP_MB}
-												converter={memoryConverter}
+												unit="MB"
+												factor={MB}
+												step={256}
+												placeholder={profilePlaceholder(
+													"memoryLimit",
+													"No limit",
+												)}
+												disabled={locked}
 											/>
 										</FormControl>
 										<FormMessage />
 									</FormItem>
 								)}
 							/>
-
+							<FormField
+								control={form.control}
+								name="memoryReservation"
+								render={({ field }) => (
+									<FormItem>
+										<FormControl>
+											<UnitInput
+												value={field.value}
+												onChange={field.onChange}
+												unit="MB"
+												factor={MB}
+												step={256}
+												placeholder={profilePlaceholder(
+													"memoryReservation",
+													"None",
+												)}
+												disabled={locked}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<span className="pt-2 text-sm">CPU</span>
 							<FormField
 								control={form.control}
 								name="cpuLimit"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<div
-												className="flex items-center gap-2"
-												onClick={(e) => e.preventDefault()}
-											>
-												<FormLabel>CPU Limit</FormLabel>
-												<TooltipProvider>
-													<Tooltip delayDuration={0}>
-														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
-														</TooltipTrigger>
-														<TooltipContent>
-															<p>
-																CPU quota in units of 10^-9 CPUs. Example: 2
-																CPUs = 2000000000. Use +/- buttons to adjust by
-																0.25 CPU.
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-											<FormControl>
-												<NumberInputWithSteps
-													value={field.value}
-													onChange={field.onChange}
-													placeholder="2000000000 (2 CPUs)"
-													step={CPU_STEP}
-													converter={cpuConverter}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
+								render={({ field }) => (
+									<FormItem>
+										<FormControl>
+											<UnitInput
+												value={field.value}
+												onChange={field.onChange}
+												unit="CPU"
+												factor={NANO_CPU}
+												step={0.25}
+												placeholder={profilePlaceholder("cpuLimit", "No limit")}
+												disabled={locked}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
 							/>
 							<FormField
 								control={form.control}
 								name="cpuReservation"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<div
-												className="flex items-center gap-2"
-												onClick={(e) => e.preventDefault()}
-											>
-												<FormLabel>CPU Reservation</FormLabel>
-												<TooltipProvider>
-													<Tooltip delayDuration={0}>
-														<TooltipTrigger type="button">
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
-														</TooltipTrigger>
-														<TooltipContent>
-															<p>
-																CPU shares (relative weight). Example: 1 CPU =
-																1000000000. Use +/- buttons to adjust by 0.25
-																CPU.
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-											<FormControl>
-												<NumberInputWithSteps
-													value={field.value}
-													onChange={field.onChange}
-													placeholder="1000000000 (1 CPU)"
-													step={CPU_STEP}
-													converter={cpuConverter}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
+								render={({ field }) => (
+									<FormItem>
+										<FormControl>
+											<UnitInput
+												value={field.value}
+												onChange={field.onChange}
+												unit="CPU"
+												factor={NANO_CPU}
+												step={0.25}
+												placeholder={profilePlaceholder(
+													"cpuReservation",
+													"None",
+												)}
+												disabled={locked}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
 							/>
 						</div>
 
-						<div className="grid w-full md:grid-cols-2 gap-4">
-							<FormField
-								control={form.control}
-								name="shmSize"
-								render={({ field }) => {
-									return (
-										<FormItem>
-											<div
-												className="flex items-center gap-2"
-												onClick={(e) => e.preventDefault()}
-											>
-												<FormLabel>SHM Size</FormLabel>
-												<TooltipProvider>
-													<Tooltip delayDuration={0}>
-														<TooltipTrigger>
-															<InfoIcon className="h-4 w-4 text-muted-foreground" />
-														</TooltipTrigger>
-														<TooltipContent>
-															<p>
-																Size of /dev/shm (shared memory) in bytes.
-																Default is 64MB. Use +/- buttons to adjust by
-																256 MB.
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-											<FormControl>
-												<NumberInputWithSteps
-													value={field.value}
-													onChange={field.onChange}
-													placeholder="67108864 (64MB in bytes)"
-													step={MEMORY_STEP_MB}
-													converter={memoryConverter}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									);
-								}}
+						<button
+							type="button"
+							onClick={() => setAdvanced(!advanced)}
+							className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+						>
+							<ChevronRight
+								className={cn(
+									"size-3.5 transition-transform",
+									advanced && "rotate-90",
+								)}
 							/>
-						</div>
+							Shared memory & ulimits
+						</button>
 
-						{/* Ulimits Section */}
-						<div className="space-y-4">
-							<div className="flex items-center justify-between">
-								<div className="flex items-center gap-2">
-									<FormLabel className="text-base">Ulimits</FormLabel>
-									<TooltipProvider>
-										<Tooltip delayDuration={0}>
-											<TooltipTrigger type="button">
-												<InfoIcon className="h-4 w-4 text-muted-foreground" />
-											</TooltipTrigger>
-											<TooltipContent className="max-w-xs">
-												<p>
-													Set resource limits for the container. Each ulimit has
-													a soft limit (warning threshold) and hard limit
-													(maximum allowed). Use -1 for unlimited.
-												</p>
-											</TooltipContent>
-										</Tooltip>
-									</TooltipProvider>
+						{advanced && (
+							<div className="flex flex-col gap-6 border-l border-border pl-4">
+								<div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-x-3">
+									<span className="pt-2 text-sm">SHM</span>
+									<FormField
+										control={form.control}
+										name="shmSize"
+										render={({ field }) => (
+											<FormItem>
+												<FormControl>
+													<UnitInput
+														value={field.value}
+														onChange={field.onChange}
+														unit="MB"
+														factor={MB}
+														step={64}
+														placeholder="64 (default)"
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
 								</div>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									onClick={() =>
-										append({ Name: "nofile", Soft: 65535, Hard: 65535 })
-									}
-								>
-									<Plus className="h-4 w-4 mr-1" />
-									Add Ulimit
-								</Button>
-							</div>
-
-							{fields.length > 0 && (
-								<div className="space-y-3">
-									{fields.map((field, index) => (
-										<div
-											key={field.id}
-											className="flex items-start gap-3 p-3 border rounded-lg bg-muted/30"
+								<div className="space-y-4">
+									<div className="flex items-center justify-between">
+										<span className="text-sm">Ulimits</span>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onClick={() =>
+												append({ Name: "nofile", Soft: 65535, Hard: 65535 })
+											}
 										>
-											<FormField
-												control={form.control}
-												name={`ulimitsSwarm.${index}.Name`}
-												render={({ field }) => (
-													<FormItem className="flex-1">
-														<FormLabel className="text-xs">Type</FormLabel>
-														<Select
-															onValueChange={field.onChange}
-															value={field.value}
-														>
-															<FormControl>
-																<SelectTrigger>
-																	<SelectValue placeholder="Select ulimit" />
-																</SelectTrigger>
-															</FormControl>
-															<SelectContent>
-																{ULIMIT_PRESETS.map((preset) => (
-																	<SelectItem
-																		key={preset.value}
-																		value={preset.value}
-																	>
-																		{preset.label}
-																	</SelectItem>
-																))}
-															</SelectContent>
-														</Select>
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-											<FormField
-												control={form.control}
-												name={`ulimitsSwarm.${index}.Soft`}
-												render={({ field }) => (
-													<FormItem className="w-32">
-														<FormLabel className="text-xs">
-															Soft Limit
-														</FormLabel>
-														<FormControl>
-															<Input
-																type="number"
-																min={-1}
-																placeholder="65535"
-																{...field}
-																value={
-																	typeof field.value === "number"
-																		? field.value
-																		: ""
-																}
-																onChange={(e) =>
-																	field.onChange(Number(e.target.value))
-																}
-															/>
-														</FormControl>
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-											<FormField
-												control={form.control}
-												name={`ulimitsSwarm.${index}.Hard`}
-												render={({ field }) => (
-													<FormItem className="w-32">
-														<FormLabel className="text-xs">
-															Hard Limit
-														</FormLabel>
-														<FormControl>
-															<Input
-																type="number"
-																min={-1}
-																placeholder="65535"
-																{...field}
-																value={
-																	typeof field.value === "number"
-																		? field.value
-																		: ""
-																}
-																onChange={(e) =>
-																	field.onChange(Number(e.target.value))
-																}
-															/>
-														</FormControl>
-														<FormMessage />
-													</FormItem>
-												)}
-											/>
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon"
-												className="mt-6 text-destructive hover:text-destructive"
-												onClick={() => remove(index)}
-											>
-												<Trash2 className="h-4 w-4" />
-											</Button>
-										</div>
-									))}
-								</div>
-							)}
+											<Plus className="h-4 w-4 mr-1" />
+											Add Ulimit
+										</Button>
+									</div>
 
-							{fields.length === 0 && (
-								<p className="text-sm text-muted-foreground">
-									No ulimits configured. Click &quot;Add Ulimit&quot; to set
-									resource limits.
-								</p>
-							)}
-						</div>
+									{fields.length > 0 && (
+										<div className="space-y-3">
+											{fields.map((field, index) => (
+												<div
+													key={field.id}
+													className="flex items-start gap-3 p-3 border rounded-lg bg-muted/30"
+												>
+													<FormField
+														control={form.control}
+														name={`ulimitsSwarm.${index}.Name`}
+														render={({ field }) => (
+															<FormItem className="flex-1">
+																<FormLabel className="text-xs">Type</FormLabel>
+																<Select
+																	onValueChange={field.onChange}
+																	value={field.value}
+																>
+																	<FormControl>
+																		<SelectTrigger>
+																			<SelectValue placeholder="Select ulimit" />
+																		</SelectTrigger>
+																	</FormControl>
+																	<SelectContent>
+																		{ULIMIT_PRESETS.map((preset) => (
+																			<SelectItem
+																				key={preset.value}
+																				value={preset.value}
+																			>
+																				{preset.label}
+																			</SelectItem>
+																		))}
+																	</SelectContent>
+																</Select>
+																<FormMessage />
+															</FormItem>
+														)}
+													/>
+													<FormField
+														control={form.control}
+														name={`ulimitsSwarm.${index}.Soft`}
+														render={({ field }) => (
+															<FormItem className="w-32">
+																<FormLabel className="text-xs">
+																	Soft Limit
+																</FormLabel>
+																<FormControl>
+																	<Input
+																		type="number"
+																		min={-1}
+																		placeholder="65535"
+																		{...field}
+																		value={
+																			typeof field.value === "number"
+																				? field.value
+																				: ""
+																		}
+																		onChange={(e) =>
+																			field.onChange(Number(e.target.value))
+																		}
+																	/>
+																</FormControl>
+																<FormMessage />
+															</FormItem>
+														)}
+													/>
+													<FormField
+														control={form.control}
+														name={`ulimitsSwarm.${index}.Hard`}
+														render={({ field }) => (
+															<FormItem className="w-32">
+																<FormLabel className="text-xs">
+																	Hard Limit
+																</FormLabel>
+																<FormControl>
+																	<Input
+																		type="number"
+																		min={-1}
+																		placeholder="65535"
+																		{...field}
+																		value={
+																			typeof field.value === "number"
+																				? field.value
+																				: ""
+																		}
+																		onChange={(e) =>
+																			field.onChange(Number(e.target.value))
+																		}
+																	/>
+																</FormControl>
+																<FormMessage />
+															</FormItem>
+														)}
+													/>
+													<Button
+														type="button"
+														variant="ghost"
+														size="icon"
+														className="mt-6 text-destructive hover:text-destructive"
+														onClick={() => remove(index)}
+													>
+														<Trash2 className="h-4 w-4" />
+													</Button>
+												</div>
+											))}
+										</div>
+									)}
+
+									{fields.length === 0 && (
+										<p className="text-sm text-muted-foreground">No ulimits.</p>
+									)}
+								</div>
+							</div>
+						)}
 
 						<div className="flex w-full justify-end">
-							<Button isLoading={isPending} type="submit">
+							<Button isLoading={isPending} type="submit" size="sm">
 								Save
 							</Button>
 						</div>

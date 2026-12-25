@@ -1,21 +1,19 @@
 import type { IUpdateData } from "@dokploy/server/index";
 import {
-	Bug,
+	ArrowUpRight,
+	CheckCircle2,
 	Download,
-	Info,
+	Loader2,
 	RefreshCcw,
-	Server,
-	Sparkles,
-	Stars,
-	X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
-	DialogClose,
 	DialogContent,
+	DialogDescription,
+	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
@@ -25,6 +23,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ToggleAutoCheckUpdates } from "./toggle-auto-check-updates";
 import { UpdateWebServer } from "./update-webserver";
@@ -112,8 +111,8 @@ export const UpdateServer = ({
 									)}
 									{updateData && (
 										<span className="absolute right-2 flex h-2 w-2 group-data-[collapsible=icon]:hidden">
-											<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-											<span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+											<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-600 opacity-75 dark:bg-green-500" />
+											<span className="relative inline-flex rounded-full h-2 w-2 bg-green-600 dark:bg-green-500" />
 										</span>
 									)}
 								</Button>
@@ -127,166 +126,94 @@ export const UpdateServer = ({
 					</TooltipProvider>
 				)}
 			</DialogTrigger>
-			<DialogContent className="max-w-lg" showCloseButton={false}>
-				<div className="flex items-center gap-2 mb-8">
-					<DialogTitle className="text-2xl font-semibold mr-auto">
-						Web Server Update
-					</DialogTitle>
-					{dokployVersion && (
-						<div className="flex items-center gap-1.5 rounded-full px-3 py-1 bg-muted">
-							<Server className="h-4 w-4 text-muted-foreground" />
-							<span className="text-sm text-muted-foreground">
-								{dokployVersion}{" "}
-								{(releaseTag === "canary" || releaseTag === "feature") &&
-									`(${releaseTag})`}
+			<DialogContent className="gap-0 p-0 sm:max-w-[520px]">
+				<DialogHeader className="gap-1.5 p-5 pb-4">
+					<DialogTitle>Web Server Update</DialogTitle>
+					<DialogDescription>
+						Check for new Dokploy releases and update this server.
+					</DialogDescription>
+				</DialogHeader>
+
+				<div className="flex flex-col gap-4 px-5 pb-5">
+					<div className="divide-y divide-border rounded-lg border border-border bg-card">
+						<div className="flex items-center justify-between gap-3 px-3.5 py-3">
+							<span className="app-label">Current</span>
+							<span className="flex items-center gap-2 text-sm font-medium">
+								{dokployVersion ?? "—"}
+								{(releaseTag === "canary" || releaseTag === "feature") && (
+									<span className="rounded-md border border-border px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+										{releaseTag}
+									</span>
+								)}
 							</span>
 						</div>
-					)}
-					<DialogClose asChild>
-						<Button variant="ghost" size="icon-sm" className="shrink-0">
-							<X />
-							<span className="sr-only">Close</span>
-						</Button>
-					</DialogClose>
-				</div>
-
-				{/* Initial state */}
-				{!hasCheckedUpdate && (
-					<div className="mb-8">
-						<p className="text text-muted-foreground">
-							Check for new releases and update Dokploy.
-							<br />
-							<br />
-							We recommend checking for updates regularly to ensure you have the
-							latest features and security improvements.
-						</p>
-					</div>
-				)}
-
-				{/* Update available state */}
-				{isUpdateAvailable && latestVersion && (
-					<div className="mb-8">
-						<div className="inline-flex items-center gap-2 rounded-lg px-3 py-2 border border-emerald-900 bg-emerald-900 dark:bg-emerald-900/40 mb-4 w-full">
-							<div className="flex items-center gap-1.5">
-								<Download className="h-4 w-4 text-emerald-400" />
-								<span className="text font-medium text-emerald-400 ">
-									New version available:
+						<div className="flex items-center justify-between gap-3 px-3.5 py-3">
+							<span className="app-label">Latest</span>
+							{isPending ? (
+								<span className="flex items-center gap-2 text-sm text-muted-foreground">
+									<Loader2 className="size-3.5 animate-spin" />
+									Checking…
 								</span>
-							</div>
-							<span className="text font-semibold text-emerald-300">
-								{latestVersion}
-							</span>
-						</div>
-
-						<div className="space-y-4 text-muted-foreground">
-							<p className="text">
-								A new version of the server software is available. Consider
-								updating if you:
-							</p>
-							<ul className="space-y-3">
-								<li className="flex items-start gap-2">
-									<Stars className="h-5 w-5 mt-0.5 text-[#5B9DFF]" />
-									<span className="text">
-										Want to access the latest features and improvements
+							) : isUpdateAvailable && latestVersion ? (
+								<span className="flex items-center gap-2 text-sm font-medium">
+									<span className="rounded-md bg-green-600/10 px-1.5 py-0.5 text-xs font-normal text-green-600 dark:bg-green-500/10 dark:text-green-500">
+										New
 									</span>
-								</li>
-								<li className="flex items-start gap-2">
-									<Bug className="h-5 w-5 mt-0.5 text-[#5B9DFF]" />
-									<span className="text">
-										Are experiencing issues that may be resolved in the new
-										version
-									</span>
-								</li>
-							</ul>
+									{latestVersion}
+								</span>
+							) : hasCheckedUpdate ? (
+								<span className="flex items-center gap-1.5 text-sm text-green-600 dark:text-green-500">
+									<CheckCircle2 className="size-3.5" />
+									Up to date
+								</span>
+							) : (
+								<span className="text-sm text-muted-foreground">
+									Not checked yet
+								</span>
+							)}
 						</div>
 					</div>
-				)}
 
-				{/* Up to date state */}
-				{hasCheckedUpdate && !isUpdateAvailable && !isPending && (
-					<div className="mb-8">
-						<div className="flex flex-col items-center gap-6 mb-6">
-							<div className="rounded-full p-4 bg-emerald-400/40">
-								<Sparkles className="h-8 w-8 text-emerald-400" />
-							</div>
-							<div className="text-center space-y-2">
-								<h3 className="text-lg font-medium">
-									You are using the latest version
-								</h3>
-								<p className="text text-muted-foreground">
-									Your server is up to date with all the latest features and
-									security improvements.
-								</p>
-							</div>
-						</div>
-					</div>
-				)}
-
-				{hasCheckedUpdate && isPending && (
-					<div className="mb-8">
-						<div className="flex flex-col items-center gap-6 mb-6">
-							<div className="rounded-full p-4 bg-[#5B9DFF]/40 text-foreground">
-								<RefreshCcw className="h-8 w-8 animate-spin" />
-							</div>
-							<div className="text-center space-y-2">
-								<h3 className="text-lg font-medium">Checking for updates...</h3>
-								<p className="text text-muted-foreground">
-									Please wait while we pull the latest version information from
-									Docker Hub.
-								</p>
-							</div>
-						</div>
-					</div>
-				)}
-
-				{isUpdateAvailable && (
-					<div className="rounded-lg bg-[#16254D] p-4 mb-8">
-						<div className="flex gap-2">
-							<Info className="h-5 w-5 shrink-0 text-[#5B9DFF]" />
-							<div className="text-[#5B9DFF]">
-								We recommend reviewing the{" "}
-								<a
-									href="https://github.com/Dokploy/dokploy/releases"
-									target="_blank"
-									className="text-white underline hover:text-zinc-200"
-									rel="noopener"
-								>
-									release notes
-								</a>{" "}
-								for any breaking changes before updating.
-							</div>
-						</div>
-					</div>
-				)}
-
-				<div className="flex items-center justify-between pt-2">
-					<ToggleAutoCheckUpdates disabled={isPending} />
+					{isUpdateAvailable && latestVersion ? (
+						<p className="text-sm text-muted-foreground">
+							Updating brings the latest features and fixes. Review the{" "}
+							<a
+								href="https://github.com/Dokploy/dokploy/releases"
+								target="_blank"
+								rel="noopener"
+								className="inline-flex items-center gap-0.5 text-foreground underline underline-offset-3 hover:text-foreground/80"
+							>
+								release notes
+								<ArrowUpRight className="size-3" />
+							</a>{" "}
+							for breaking changes before updating.
+						</p>
+					) : hasCheckedUpdate && !isPending ? (
+						<p className="text-sm text-muted-foreground">
+							Your server is running the latest version.
+						</p>
+					) : (
+						<p className="text-sm text-muted-foreground">
+							We recommend checking regularly to get the latest features and
+							security fixes.
+						</p>
+					)}
 				</div>
 
-				<div className="flex items-center justify-end mt-4">
-					<div className="flex items-center gap-2">
-						<Button variant="outline" onClick={() => onOpenChange?.(false)}>
+				<div className="flex flex-col gap-3 border-t border-border bg-muted/40 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+					<ToggleAutoCheckUpdates disabled={isPending} />
+					<div className="flex items-center justify-end gap-2">
+						<Button variant="secondary" onClick={() => onOpenChange?.(false)}>
 							Cancel
 						</Button>
 						{isUpdateAvailable ? (
-							<UpdateWebServer buttonClassName="w-auto" />
+							<UpdateWebServer latestVersion={latestVersion} />
 						) : (
-							<Button
-								variant="secondary"
-								onClick={handleCheckUpdates}
-								disabled={isPending}
-							>
-								{isPending ? (
-									<>
-										<RefreshCcw className="h-4 w-4 animate-spin" />
-										Checking for updates
-									</>
-								) : (
-									<>
-										<RefreshCcw className="h-4 w-4" />
-										Check for updates
-									</>
-								)}
+							<Button onClick={handleCheckUpdates} disabled={isPending}>
+								<RefreshCcw
+									className={cn("size-4", isPending && "animate-spin")}
+								/>
+								{isPending ? "Checking" : "Check for updates"}
 							</Button>
 						)}
 					</div>

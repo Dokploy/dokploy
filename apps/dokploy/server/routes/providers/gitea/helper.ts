@@ -38,5 +38,5 @@ export const redirectWithError = (res: ServerResponse, error: string) =>
 	redirect(
 		res,
 		307,
-		`/dashboard/settings/git-providers?error=${encodeURIComponent(error)}`,
+		`/settings/git-providers?error=${encodeURIComponent(error)}`,
 	);

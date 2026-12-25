@@ -1,4 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -7,13 +8,12 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import { api } from "~/utils/api";
 
 export const labelsFormSchema = z.object({
@@ -110,7 +110,6 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 					{} as Record<string, string>,
 				) || {};
 
-			// If no labels, send null to clear the database
 			const labelsToSend =
 				Object.keys(labelsObject).length > 0 ? labelsObject : null;
 
@@ -125,10 +124,10 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 				labelsSwarm: labelsToSend,
 			});
 
-			toast.success("Labels updated successfully");
+			toast.success("Labels updated");
 			refetch();
 		} catch (error) {
-			toast.error("Error updating labels", {
+			toast.error("Couldn't update labels", {
 				description: error instanceof Error ? error.message : undefined,
 			});
 		} finally {
@@ -138,64 +137,68 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<div>
-					<FormLabel>Labels</FormLabel>
-					<FormDescription>
-						Add key-value labels to your service
-					</FormDescription>
-					<div className="space-y-2 mt-2">
-						{fields.map((field, index) => (
-							<div key={field.id} className="flex gap-2">
-								<FormField
-									control={form.control}
-									name={`labels.${index}.key`}
-									render={({ field }) => (
-										<FormItem className="flex-1">
-											<FormControl>
-												<Input {...field} placeholder="com.example.app.name" />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name={`labels.${index}.value`}
-									render={({ field }) => (
-										<FormItem className="flex-1">
-											<FormControl>
-												<Input {...field} placeholder="my-app" />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<Button
-									type="button"
-									variant="destructive"
-									size="sm"
-									onClick={() => remove(index)}
-								>
-									Remove
-								</Button>
-							</div>
-						))}
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+				<div className="space-y-2">
+					<div className="flex items-center justify-between gap-2">
+						<Label>Labels</Label>
 						<Button
 							type="button"
-							variant="outline"
-							size="sm"
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>
-							Add Label
+							<Plus />
+							Add label
 						</Button>
 					</div>
+					{fields.length === 0 && (
+						<p className="text-xs text-muted-foreground">No labels.</p>
+					)}
+					{fields.map((field, index) => (
+						<div key={field.id} className="flex items-start gap-2">
+							<FormField
+								control={form.control}
+								name={`labels.${index}.key`}
+								render={({ field }) => (
+									<FormItem className="flex-1">
+										<FormControl>
+											<Input {...field} placeholder="com.example.team" />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name={`labels.${index}.value`}
+								render={({ field }) => (
+									<FormItem className="flex-1">
+										<FormControl>
+											<Input {...field} placeholder="backend" />
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Remove label"
+								onClick={() => remove(index)}
+							>
+								<Trash2 className="size-4" />
+							</Button>
+						</div>
+					))}
 				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({ labels: [] });
 						}}
@@ -203,7 +206,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Labels
+						Save
 					</Button>
 				</div>
 			</form>

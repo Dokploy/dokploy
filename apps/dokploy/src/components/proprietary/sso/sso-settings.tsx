@@ -3,34 +3,31 @@
 import {
 	Eye,
 	KeyRound,
-	Loader2,
-	LogIn,
 	Pencil,
 	Plus,
-	Shield,
+	ShieldCheck,
 	Trash2,
+	X,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	EmptyState,
+	ListLoader,
+	Row,
+	RowList,
+} from "~/components/shared/list-states";
+import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useUrl } from "~/utils/hooks/use-url";
 import { RegisterOidcDialog } from "./register-oidc-dialog";
@@ -158,443 +155,319 @@ export const SSOSettings = () => {
 		setEditingValue("");
 	};
 
+	const oidc = parseOidcConfig(detailsProvider?.oidcConfig ?? null);
+	const saml = parseSamlConfig(detailsProvider?.samlConfig ?? null);
+	const details: [string, string | undefined, boolean?][] = detailsProvider
+		? [
+				["Provider ID", detailsProvider.providerId, true],
+				["Issuer", detailsProvider.issuer],
+				["Domains", detailsProvider.domain.split(",").join(", ")],
+				["Client ID", oidc?.clientId, true],
+				["Scopes", oidc?.scopes?.join(" ")],
+				["SSO URL", saml?.entryPoint],
+				[
+					"Callback URL",
+					`${baseURL || "{baseURL}"}${detailsProvider.samlConfig ? "/api/auth/sso/saml2/callback/" : "/api/auth/sso/callback/"}${detailsProvider.providerId}`,
+					true,
+				],
+			]
+		: [];
+
 	return (
-		<div className="flex flex-col gap-4 rounded-lg border p-4">
-			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-				<div className="flex flex-col gap-2">
-					<div className="flex items-center gap-2">
-						<LogIn className="size-6 text-muted-foreground" />
-						<CardTitle className="text-xl">Single Sign-On (SSO)</CardTitle>
-					</div>
-					<CardDescription>
-						Configure OIDC or SAML identity providers for enterprise sign-in.
-						Users can sign in with their organization&apos;s IdP.
-					</CardDescription>
+		<div className="flex flex-col gap-3">
+			<div className="flex flex-wrap items-end justify-between gap-3">
+				<div className="min-w-0">
+					<p className="text-sm font-medium">Identity providers</p>
+					<p className="text-xs text-muted-foreground">
+						OIDC or SAML providers your members can sign in with.
+					</p>
 				</div>
-				<div className="flex flex-wrap gap-2 shrink-0">
+				<div className="flex flex-wrap items-center gap-1.5">
 					<Button
-						variant="outline"
-						size="sm"
+						variant="ghost"
+						size="xs"
+						className="text-muted-foreground"
 						onClick={() => setManageOriginsOpen(true)}
 					>
-						<Shield className="mr-2 size-4" />
-						Manage origins
+						<ShieldCheck />
+						Trusted origins
 					</Button>
 					<ScimDialog>
-						<Button variant="outline" size="sm">
-							<KeyRound className="mr-2 size-4" />
-							Manage SCIM
+						<Button variant="ghost" size="xs" className="text-muted-foreground">
+							<ShieldCheck />
+							SCIM
 						</Button>
 					</ScimDialog>
+					<RegisterSamlDialog>
+						<Button variant="outline" size="xs">
+							<Plus className="size-3.5" />
+							SAML
+						</Button>
+					</RegisterSamlDialog>
+					<RegisterOidcDialog>
+						<Button size="xs">
+							<Plus className="size-3.5" />
+							OIDC
+						</Button>
+					</RegisterOidcDialog>
 				</div>
 			</div>
 
 			{isPending ? (
-				<div className="flex items-center gap-2 justify-center min-h-[25vh]">
-					<Loader2 className="size-6 text-muted-foreground animate-spin" />
-					<span className="text-sm text-muted-foreground">
-						Loading providers...
-					</span>
-				</div>
+				<ListLoader rows={2} />
+			) : !providers?.length ? (
+				<EmptyState
+					icon={KeyRound}
+					title="No identity providers"
+					description="Connect an OIDC or SAML provider to sign in with SSO."
+				/>
 			) : (
-				<>
-					{providers && providers.length > 0 && (
-						<div className="flex flex-wrap items-center gap-2">
-							<RegisterOidcDialog>
-								<Button variant="secondary" size="sm">
-									<LogIn className="mr-2 size-4" />
-									Add OIDC provider
-								</Button>
-							</RegisterOidcDialog>
-							<RegisterSamlDialog>
-								<Button variant="secondary" size="sm">
-									<LogIn className="mr-2 size-4" />
-									Add SAML provider
-								</Button>
-							</RegisterSamlDialog>
-						</div>
-					)}
-
-					{providers && providers.length > 0 ? (
-						<div className="space-y-3">
-							<span className="text-sm font-medium">Registered providers</span>
-							<div className="grid gap-3 sm:grid-cols-2">
-								{providers.map((provider) => {
-									const isOidc = !!provider.oidcConfig;
-									const isSaml = !!provider.samlConfig;
-
-									return (
-										<Card
-											key={provider.id}
-											className="overflow-hidden bg-background"
+				<RowList>
+					{providers.map((provider) => {
+						const isOidc = !!provider.oidcConfig;
+						const isSaml = !!provider.samlConfig;
+						return (
+							<Row
+								key={provider.id}
+								title={
+									<>
+										<span className="truncate">{provider.providerId}</span>
+										<span className="rounded border border-border px-1.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+											{isSaml ? "SAML" : "OIDC"}
+										</span>
+									</>
+								}
+								meta={`${provider.domain.split(",").join(", ")} · ${provider.issuer}`}
+								actions={
+									<>
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="text-muted-foreground"
+											aria-label="Details"
+											onClick={() =>
+												setDetailsProvider({
+													id: provider.id,
+													providerId: provider.providerId,
+													issuer: provider.issuer,
+													domain: provider.domain,
+													oidcConfig: provider.oidcConfig,
+													samlConfig: provider.samlConfig,
+													organizationId: provider.organizationId,
+												})
+											}
 										>
-											<CardHeader className="pb-2">
-												<div className="flex items-start justify-between gap-2">
-													<div className="flex flex-col gap-1">
-														<CardTitle className="text-base font-medium">
-															{provider.providerId}
-														</CardTitle>
-														<CardDescription className="text-xs">
-															{provider.issuer}
-														</CardDescription>
-														<div className="flex flex-wrap gap-1 mt-1">
-															<Badge variant="secondary" className="text-xs">
-																{provider.domain}
-															</Badge>
-															{isOidc && (
-																<Badge variant="outline" className="text-xs">
-																	OIDC
-																</Badge>
-															)}
-															{isSaml && (
-																<Badge variant="outline" className="text-xs">
-																	SAML
-																</Badge>
-															)}
-														</div>
-													</div>
-												</div>
-											</CardHeader>
-											<CardContent className="flex flex-wrap gap-2 pt-0">
+											<Eye className="size-3.5" />
+										</Button>
+										{isOidc && (
+											<RegisterOidcDialog providerId={provider.providerId}>
 												<Button
 													variant="ghost"
-													size="sm"
-													onClick={() =>
-														setDetailsProvider({
-															id: provider.id,
-															providerId: provider.providerId,
-															issuer: provider.issuer,
-															domain: provider.domain,
-															oidcConfig: provider.oidcConfig,
-															samlConfig: provider.samlConfig,
-															organizationId: provider.organizationId,
-														})
-													}
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Edit"
 												>
-													<Eye className="mr-1 size-3" />
-													View details
+													<Pencil className="size-3.5" />
 												</Button>
-												{isOidc && (
-													<RegisterOidcDialog providerId={provider.providerId}>
-														<Button variant="ghost" size="sm">
-															<Pencil className="mr-1 size-3" />
-															Edit
-														</Button>
-													</RegisterOidcDialog>
-												)}
-												{isSaml && (
-													<RegisterSamlDialog providerId={provider.providerId}>
-														<Button variant="ghost" size="sm">
-															<Pencil className="mr-1 size-3" />
-															Edit
-														</Button>
-													</RegisterSamlDialog>
-												)}
-												<DialogAction
-													title="Remove SSO provider"
-													description={`Remove provider "${provider.providerId}"? Users will no longer be able to sign in with this IdP.`}
-													type="destructive"
-													onClick={async () => {
-														try {
-															await deleteProvider({
-																providerId: provider.providerId,
-															});
-															toast.success("Provider removed");
-															await utils.sso.listProviders.invalidate();
-														} catch (err) {
-															toast.error(
-																err instanceof Error
-																	? err.message
-																	: "Failed to remove provider",
-															);
-														}
-													}}
+											</RegisterOidcDialog>
+										)}
+										{isSaml && (
+											<RegisterSamlDialog providerId={provider.providerId}>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Edit"
 												>
-													<Button
-														variant="ghost"
-														size="sm"
-														className="text-destructive hover:text-destructive"
-														disabled={isDeleting}
-													>
-														<Trash2 className="mr-1 size-3" />
-														Remove
-													</Button>
-												</DialogAction>
-											</CardContent>
-										</Card>
-									);
-								})}
-							</div>
-						</div>
-					) : (
-						<div className="flex flex-col items-center gap-4 justify-center min-h-[30vh] text-center">
-							<div className="flex flex-col items-center gap-2 max-w-[400px]">
-								<div className="rounded-full bg-muted p-4">
-									<LogIn className="size-8 text-muted-foreground" />
-								</div>
-								<div className="space-y-1">
-									<h3 className="text-lg font-semibold">No SSO providers</h3>
-									<p className="text-sm text-muted-foreground">
-										Add an OIDC or SAML provider so users can sign in with their
-										organization&apos;s IdP (e.g. Okta, Azure AD).
-									</p>
-								</div>
-							</div>
-							<div className="flex flex-wrap gap-2 justify-center">
-								<RegisterOidcDialog>
-									<Button variant="secondary">
-										<LogIn className="mr-2 size-4" />
-										Add OIDC provider
-									</Button>
-								</RegisterOidcDialog>
-								<RegisterSamlDialog>
-									<Button variant="outline">
-										<LogIn className="mr-2 size-4" />
-										Add SAML provider
-									</Button>
-								</RegisterSamlDialog>
-							</div>
-						</div>
-					)}
-				</>
+													<Pencil className="size-3.5" />
+												</Button>
+											</RegisterSamlDialog>
+										)}
+										<DialogAction
+											title="Remove SSO provider"
+											description={`Remove "${provider.providerId}"? Members can no longer sign in with this IdP.`}
+											type="destructive"
+											onClick={async () => {
+												try {
+													await deleteProvider({
+														providerId: provider.providerId,
+													});
+													toast.success("Provider removed");
+													await utils.sso.listProviders.invalidate();
+												} catch (err) {
+													toast.error(
+														err instanceof Error
+															? err.message
+															: "Failed to remove provider",
+													);
+												}
+											}}
+										>
+											<Button
+												variant="ghost"
+												size="icon-sm"
+												className="text-muted-foreground hover:text-destructive"
+												aria-label="Remove"
+												disabled={isDeleting}
+											>
+												<Trash2 className="size-3.5" />
+											</Button>
+										</DialogAction>
+									</>
+								}
+							/>
+						);
+					})}
+				</RowList>
 			)}
 
 			<Dialog
 				open={!!detailsProvider}
 				onOpenChange={(open) => !open && setDetailsProvider(null)}
 			>
-				<DialogContent className="sm:max-w-[480px]">
-					{detailsProvider && (
-						<>
-							<DialogHeader>
-								<DialogTitle>SSO provider details</DialogTitle>
-								<DialogDescription>
-									Use Edit to change provider settings (OIDC or SAML).
-								</DialogDescription>
-							</DialogHeader>
-							<div className="grid gap-3 py-2">
-								<div className="grid gap-1">
-									<span className="text-xs font-medium text-muted-foreground">
-										Provider ID
-									</span>
-									<p className="rounded-md bg-muted px-2 py-1.5 font-mono text-sm">
-										{detailsProvider.providerId}
-									</p>
-								</div>
-								<div className="grid gap-1">
-									<span className="text-xs font-medium text-muted-foreground">
-										Issuer URL
-									</span>
-									<p className="break-all rounded-md bg-muted px-2 py-1.5 text-sm">
-										{detailsProvider.issuer}
-									</p>
-								</div>
-								<div className="grid gap-1">
-									<span className="text-xs font-medium text-muted-foreground">
-										Domain
-									</span>
-									<p className="rounded-md bg-muted px-2 py-1.5 text-sm">
-										{detailsProvider.domain}
-									</p>
-								</div>
-								{detailsProvider.oidcConfig && (
-									<>
-										{(() => {
-											const oidc = parseOidcConfig(detailsProvider.oidcConfig);
-											if (!oidc) return null;
-											return (
-												<>
-													{oidc.clientId && (
-														<div className="grid gap-1">
-															<span className="text-xs font-medium text-muted-foreground">
-																Client ID
-															</span>
-															<p className="rounded-md bg-muted px-2 py-1.5 font-mono text-sm">
-																{oidc.clientId}
-															</p>
-														</div>
-													)}
-													{oidc.scopes && oidc.scopes.length > 0 && (
-														<div className="grid gap-1">
-															<span className="text-xs font-medium text-muted-foreground">
-																Scopes
-															</span>
-															<p className="rounded-md bg-muted px-2 py-1.5 text-sm">
-																{oidc.scopes.join(" ")}
-															</p>
-														</div>
-													)}
-												</>
-											);
-										})()}
-									</>
-								)}
-								{detailsProvider.samlConfig && (
-									<>
-										{(() => {
-											const saml = parseSamlConfig(detailsProvider.samlConfig);
-											if (!saml?.entryPoint) return null;
-											return (
-												<div className="grid gap-1">
-													<span className="text-xs font-medium text-muted-foreground">
-														Entry point
-													</span>
-													<p className="break-all rounded-md bg-muted px-2 py-1.5 text-sm">
-														{saml.entryPoint}
-													</p>
-												</div>
-											);
-										})()}
-									</>
-								)}
-								<div className="grid gap-1">
-									<span className="text-xs font-medium text-muted-foreground">
-										Callback URL (configure in your IdP)
-									</span>
-									<p className="break-all rounded-md bg-muted px-2 py-1.5 font-mono text-xs">
-										{baseURL || "{baseURL}"}
-										{detailsProvider.samlConfig
-											? "/api/auth/sso/saml2/callback/"
-											: "/api/auth/sso/callback/"}
-										{detailsProvider.providerId}
-									</p>
-									{!baseURL && (
-										<p className="text-xs text-muted-foreground">
-											Replace {"{baseURL}"} with your Dokploy URL (e.g. https://
-											your-domain.com).
-										</p>
-									)}
-								</div>
-							</div>
-							<DialogFooter>
-								<Button
-									variant="outline"
-									onClick={() => setDetailsProvider(null)}
+				<DialogContent className="sm:max-w-xl">
+					<DialogHeader>
+						<DialogTitle>{detailsProvider?.providerId}</DialogTitle>
+					</DialogHeader>
+					<dl className="divide-y divide-border rounded-lg border border-border text-sm">
+						{details
+							.filter(([, value]) => value)
+							.map(([label, value, mono]) => (
+								<div
+									key={label}
+									className="grid gap-1 px-4 py-2.5 sm:grid-cols-[8rem_1fr] sm:gap-3"
 								>
-									Close
-								</Button>
-							</DialogFooter>
-						</>
-					)}
+									<dt className="text-xs text-muted-foreground sm:pt-0.5">
+										{label}
+									</dt>
+									<dd
+										className={cn(
+											"min-w-0 break-all",
+											mono && "font-mono text-xs sm:pt-0.5",
+										)}
+									>
+										{value}
+									</dd>
+								</div>
+							))}
+					</dl>
+					<DialogFooter>
+						<Button variant="ghost" onClick={() => setDetailsProvider(null)}>
+							<X />
+							Close
+						</Button>
+					</DialogFooter>
 				</DialogContent>
 			</Dialog>
 
 			<Dialog open={manageOriginsOpen} onOpenChange={setManageOriginsOpen}>
-				<DialogContent className="sm:max-w-[480px]">
+				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
-						<DialogTitle className="flex items-center gap-2">
-							<Shield className="size-5" />
-							Trusted origins
-						</DialogTitle>
-						<DialogDescription>
-							Manage allowed origins for SSO callbacks. Add, edit, or remove
-							origins for your account.
-						</DialogDescription>
+						<DialogTitle>Trusted origins</DialogTitle>
 					</DialogHeader>
-					<div className="space-y-4 py-2">
-						<div className="space-y-2">
-							<span className="text-sm font-medium">Current origins</span>
-							{trustedOrigins.length === 0 ? (
-								<p className="rounded-md border border-dashed bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground">
-									No trusted origins yet. Add one below.
-								</p>
-							) : (
-								<ul className="flex flex-col gap-2">
-									{trustedOrigins.map((origin) => (
-										<li
-											key={origin}
-											className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2"
-										>
-											{editingOrigin === origin ? (
-												<>
-													<Input
-														value={editingValue}
-														onChange={(e) => setEditingValue(e.target.value)}
-														placeholder="https://..."
-														className="flex-1 font-mono text-sm"
-														autoFocus
-													/>
-													<Button
-														size="sm"
-														onClick={handleSaveEdit}
-														disabled={!editingValue.trim() || isUpdatingOrigin}
-													>
-														Save
-													</Button>
-													<Button
-														size="sm"
-														variant="ghost"
-														onClick={handleCancelEdit}
-													>
-														Cancel
-													</Button>
-												</>
-											) : (
-												<>
-													<span className="flex-1 break-all font-mono text-sm">
-														{origin}
-													</span>
-													<Button
-														variant="ghost"
-														size="icon"
-														className="size-8 shrink-0"
-														onClick={() => handleStartEdit(origin)}
-													>
-														<Pencil className="size-3.5" />
-													</Button>
-													<DialogAction
-														title="Remove trusted origin"
-														description={`Remove "${origin}" from trusted origins?`}
-														type="destructive"
-														onClick={async () => handleRemoveOrigin(origin)}
-													>
-														<Button
-															variant="ghost"
-															size="icon"
-															className="size-8 shrink-0 text-destructive hover:text-destructive"
-															disabled={isRemovingOrigin}
-														>
-															<Trash2 className="size-3.5" />
-														</Button>
-													</DialogAction>
-												</>
-											)}
-										</li>
-									))}
-								</ul>
-							)}
+					<div className="grid gap-3">
+						<p className="text-xs text-muted-foreground">
+							Origins allowed to receive SSO callbacks.
+						</p>
+						<div className="flex gap-2">
+							<Input
+								value={newOriginInput}
+								onChange={(e) => setNewOriginInput(e.target.value)}
+								placeholder="https://example.com"
+								className="font-mono text-sm"
+								onKeyDown={(e) => {
+									if (e.key === "Enter") {
+										e.preventDefault();
+										void handleAddOrigin();
+									}
+								}}
+							/>
+							<Button
+								onClick={handleAddOrigin}
+								disabled={!newOriginInput.trim()}
+								isLoading={isAddingOrigin}
+							>
+								<Plus />
+								Add
+							</Button>
 						</div>
-						<div className="space-y-2">
-							<span className="text-sm font-medium">Add trusted origin</span>
-							<div className="flex gap-2">
-								<Input
-									value={newOriginInput}
-									onChange={(e) => setNewOriginInput(e.target.value)}
-									placeholder="https://example.com"
-									className="font-mono text-sm"
-									onKeyDown={(e) => {
-										if (e.key === "Enter") {
-											e.preventDefault();
-											void handleAddOrigin();
-										}
-									}}
-								/>
-								<Button
-									size="sm"
-									onClick={handleAddOrigin}
-									disabled={!newOriginInput.trim() || isAddingOrigin}
-								>
-									<Plus className="mr-1 size-4" />
-									Add
-								</Button>
+						{trustedOrigins.length > 0 && (
+							<div className="divide-y divide-border rounded-lg border border-border">
+								{trustedOrigins.map((origin) => (
+									<div
+										key={origin}
+										className="flex min-h-11 items-center gap-2 px-4 py-1.5"
+									>
+										{editingOrigin === origin ? (
+											<>
+												<Input
+													value={editingValue}
+													onChange={(e) => setEditingValue(e.target.value)}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") {
+															e.preventDefault();
+															void handleSaveEdit();
+														}
+													}}
+													className="h-8 flex-1 font-mono text-sm"
+													autoFocus
+												/>
+												<Button
+													size="xs"
+													onClick={handleSaveEdit}
+													disabled={!editingValue.trim()}
+													isLoading={isUpdatingOrigin}
+												>
+													Save
+												</Button>
+												<Button
+													size="xs"
+													variant="secondary"
+													onClick={handleCancelEdit}
+												>
+													Cancel
+												</Button>
+											</>
+										) : (
+											<>
+												<span className="flex-1 break-all font-mono text-sm">
+													{origin}
+												</span>
+												<Button
+													variant="ghost"
+													size="icon-sm"
+													className="text-muted-foreground"
+													aria-label="Edit"
+													onClick={() => handleStartEdit(origin)}
+												>
+													<Pencil className="size-3.5" />
+												</Button>
+												<DialogAction
+													title="Remove trusted origin"
+													description={`Remove "${origin}" from trusted origins?`}
+													type="destructive"
+													onClick={async () => handleRemoveOrigin(origin)}
+												>
+													<Button
+														variant="ghost"
+														size="icon-sm"
+														className="text-muted-foreground hover:text-destructive"
+														aria-label="Remove"
+														disabled={isRemovingOrigin}
+													>
+														<Trash2 className="size-3.5" />
+													</Button>
+												</DialogAction>
+											</>
+										)}
+									</div>
+								))}
 							</div>
-						</div>
+						)}
 					</div>
 					<DialogFooter>
-						<Button
-							variant="outline"
-							onClick={() => setManageOriginsOpen(false)}
-						>
+						<Button variant="ghost" onClick={() => setManageOriginsOpen(false)}>
+							<X />
 							Close
 						</Button>
 					</DialogFooter>
