@@ -524,12 +524,16 @@ export const applicationRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.applicationId, {
 				envVars: ["write"],
 			});
-			await updateApplication(input.applicationId, {
-				env: input.env,
-				buildArgs: input.buildArgs,
-				buildSecrets: input.buildSecrets,
-				createEnvFile: input.createEnvFile,
-			});
+			const { applicationId, ...environmentFields } = input;
+			const fieldsToUpdate = Object.fromEntries(
+				Object.entries(environmentFields).filter(
+					([, value]) => value !== undefined,
+				),
+			);
+			if (Object.keys(fieldsToUpdate).length === 0) {
+				return true;
+			}
+			await updateApplication(applicationId, fieldsToUpdate);
 			const application = await findApplicationById(input.applicationId);
 			await audit(ctx, {
 				action: "update",
