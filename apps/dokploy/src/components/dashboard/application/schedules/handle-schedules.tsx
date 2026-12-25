@@ -1,3 +1,4 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -57,8 +58,7 @@ import { getTimezoneLabel, TIMEZONES } from "./timezones";
 const formSchema = z
 	.object({
 		name: z.string().min(1, "Name is required"),
-		description: z.string().optional(),
-		cronExpression: z.string().min(1, "Cron expression is required"),
+		cronExpression: cronExpressionSchema,
 		shellType: z.enum(["bash", "sh"]).default("bash"),
 		command: z.string(),
 		enabled: z.boolean().default(true),
@@ -120,7 +120,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		resolver: standardSchemaResolver(formSchema),
 		defaultValues: {
 			name: "",
-			description: "",
 			cronExpression: "",
 			shellType: "bash",
 			command: "",
@@ -160,7 +159,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		if (scheduleId && schedule) {
 			form.reset({
 				name: schedule.name,
-				description: schedule.description || "",
 				cronExpression: schedule.cronExpression,
 				shellType: schedule.shellType,
 				command: schedule.command,
@@ -266,34 +264,19 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							/>
 						)}
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<FormField
-								control={form.control}
-								name="name"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input placeholder="Nightly cleanup" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="description"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Description</FormLabel>
-										<FormControl>
-											<Input placeholder="Optional" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Name</FormLabel>
+									<FormControl>
+										<Input placeholder="Nightly cleanup" {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 
 						<ScheduleFormField
 							name="cronExpression"

@@ -1,3 +1,7 @@
+import {
+	INVALID_CRON_MESSAGE,
+	isValidCron,
+} from "@dokploy/server/db/validations/cron";
 import { format } from "date-fns";
 import {
 	Activity,
@@ -193,8 +197,8 @@ export const ShowRequests = () => {
 								className="grid gap-2"
 								onSubmit={async (e) => {
 									e.preventDefault();
-									if (!cronExpression?.trim()) {
-										toast.error("Please enter a valid cron expression");
+									if (!isValidCron(cronExpression ?? "")) {
+										toast.error(INVALID_CRON_MESSAGE);
 										return;
 									}
 									try {

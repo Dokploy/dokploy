@@ -49,6 +49,7 @@ const schema = z
 		previewCertificateType: z.enum(["letsencrypt", "none", "custom"]),
 		previewCustomCertResolver: z.string().optional(),
 		previewRequireCollaboratorPermissions: z.boolean(),
+		previewIsolatedVolumes: z.boolean(),
 	})
 	.superRefine((input, ctx) => {
 		if (
@@ -92,6 +93,7 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 			previewPath: "/",
 			previewCertificateType: "none",
 			previewRequireCollaboratorPermissions: true,
+			previewIsolatedVolumes: true,
 		},
 		resolver: zodResolver(schema),
 	});
@@ -105,8 +107,9 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 		setIsEnabled(data?.isPreviewDeploymentsActive || false);
 	}, [data?.isPreviewDeploymentsActive]);
 
+	const { isDirty } = form.formState;
 	useEffect(() => {
-		if (data) {
+		if (data && !isDirty) {
 			form.reset({
 				env: data.previewEnv || "",
 				buildArgs: data.previewBuildArgs || "",
@@ -121,9 +124,10 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 				previewCustomCertResolver: data.previewCustomCertResolver || "",
 				previewRequireCollaboratorPermissions:
 					data.previewRequireCollaboratorPermissions ?? true,
+				previewIsolatedVolumes: data.previewIsolatedVolumes,
 			});
 		}
-	}, [data]);
+	}, [data, isDirty]);
 
 	const onSubmit = async (formData: Schema) => {
 		updateApplication({
@@ -141,9 +145,11 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 			previewCustomCertResolver: formData.previewCustomCertResolver,
 			previewRequireCollaboratorPermissions:
 				formData.previewRequireCollaboratorPermissions,
+			previewIsolatedVolumes: formData.previewIsolatedVolumes,
 		})
 			.then(() => {
 				toast.success("Preview deployments settings updated");
+				form.reset(formData);
 				refetch();
 				setIsOpen(false);
 			})
@@ -170,35 +176,51 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 						className="grid w-full gap-6"
 					>
 						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
-							<ToggleRow
-								title="Enabled"
-								description="Deploy a preview for every pull request."
-								checked={isEnabled}
-								onCheckedChange={(checked) => {
-									updateApplication({
-										isPreviewDeploymentsActive: checked,
-										applicationId,
-									})
-										.then(() => {
-											refetch();
-											toast.success(
-												checked
-													? "Preview deployments enabled"
-													: "Preview deployments disabled",
-											);
-										})
-										.catch((error) => {
-											toast.error(error.message);
-										});
-								}}
-							/>
+							{data?.sourceType === "github" && (
+								<>
+									<ToggleRow
+										title="Deploy pull requests"
+										description="Create a preview for every pull request automatically."
+										checked={isEnabled}
+										onCheckedChange={(checked) => {
+											updateApplication({
+												isPreviewDeploymentsActive: checked,
+												applicationId,
+											})
+												.then(() => {
+													refetch();
+													toast.success(
+														checked
+															? "Preview deployments enabled"
+															: "Preview deployments disabled",
+													);
+												})
+												.catch((error) => {
+													toast.error(error.message);
+												});
+										}}
+									/>
+									<FormField
+										control={form.control}
+										name="previewRequireCollaboratorPermissions"
+										render={({ field }) => (
+											<ToggleRow
+												title="Collaborators only"
+												description="Only pull requests from users with admin, maintain or write access."
+												checked={field.value}
+												onCheckedChange={field.onChange}
+											/>
+										)}
+									/>
+								</>
+							)}
 							<FormField
 								control={form.control}
-								name="previewRequireCollaboratorPermissions"
+								name="previewIsolatedVolumes"
 								render={({ field }) => (
 									<ToggleRow
-										title="Collaborators only"
-										description="Only pull requests from users with admin, maintain or write access."
+										title="Isolated volumes"
+										description="Each preview gets its own empty volumes and skips bind mounts. When off, previews share the application's data."
 										checked={field.value}
 										onCheckedChange={field.onChange}
 									/>
@@ -281,56 +303,58 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 									</FormItem>
 								)}
 							/>
-							<FormField
-								control={form.control}
-								name="previewLabels"
-								render={({ field }) => (
-									<FormItem className="sm:col-span-2">
-										<FormLabel>Trigger labels</FormLabel>
-										<div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input px-2 py-1.5 focus-within:ring-1 focus-within:ring-ring">
-											{field.value?.map((label, index) => (
-												<Badge
-													key={`${label}-${index}`}
-													variant="secondary"
-													className="gap-1"
-												>
-													{label}
-													<button
-														type="button"
-														aria-label={`Remove ${label}`}
-														className="hover:text-destructive"
-														onClick={() =>
-															field.onChange(
-																field.value?.filter((_, i) => i !== index),
-															)
-														}
+							{data?.sourceType === "github" && (
+								<FormField
+									control={form.control}
+									name="previewLabels"
+									render={({ field }) => (
+										<FormItem className="sm:col-span-2">
+											<FormLabel>Trigger labels</FormLabel>
+											<div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input px-2 py-1.5 focus-within:ring-1 focus-within:ring-ring">
+												{field.value?.map((label, index) => (
+													<Badge
+														key={`${label}-${index}`}
+														variant="secondary"
+														className="gap-1"
 													>
-														<X className="size-3" />
-													</button>
-												</Badge>
-											))}
-											<input
-												className="min-w-32 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-												placeholder={
-													field.value?.length
-														? "Add label"
-														: "Any pull request. Type a label and press Enter"
-												}
-												onKeyDown={(e) => {
-													if (e.key !== "Enter") return;
-													e.preventDefault();
-													const label = e.currentTarget.value.trim();
-													if (label && !field.value?.includes(label)) {
-														field.onChange([...(field.value || []), label]);
+														{label}
+														<button
+															type="button"
+															aria-label={`Remove ${label}`}
+															className="hover:text-destructive"
+															onClick={() =>
+																field.onChange(
+																	field.value?.filter((_, i) => i !== index),
+																)
+															}
+														>
+															<X className="size-3" />
+														</button>
+													</Badge>
+												))}
+												<input
+													className="min-w-32 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+													placeholder={
+														field.value?.length
+															? "Add label"
+															: "Any pull request. Type a label and press Enter"
 													}
-													e.currentTarget.value = "";
-												}}
-											/>
-										</div>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
+													onKeyDown={(e) => {
+														if (e.key !== "Enter") return;
+														e.preventDefault();
+														const label = e.currentTarget.value.trim();
+														if (label && !field.value?.includes(label)) {
+															field.onChange([...(field.value || []), label]);
+														}
+														e.currentTarget.value = "";
+													}}
+												/>
+											</div>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							)}
 						</div>
 
 						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
@@ -408,20 +432,21 @@ export const ShowPreviewSettings = ({ applicationId }: Props) => {
 							label="Environment"
 							placeholder={"NODE_ENV=production\nPORT=3000"}
 						/>
-						{data?.buildType === "dockerfile" && (
-							<>
-								<EnvEditor
-									name="buildArgs"
-									label="Build arguments"
-									placeholder="NPM_TOKEN=xyz"
-								/>
-								<EnvEditor
-									name="buildSecrets"
-									label="Build secrets"
-									placeholder="NPM_TOKEN=xyz"
-								/>
-							</>
-						)}
+						{data?.sourceType !== "docker" &&
+							data?.buildType === "dockerfile" && (
+								<>
+									<EnvEditor
+										name="buildArgs"
+										label="Build arguments"
+										placeholder="NPM_TOKEN=xyz"
+									/>
+									<EnvEditor
+										name="buildSecrets"
+										label="Build secrets"
+										placeholder="NPM_TOKEN=xyz"
+									/>
+								</>
+							)}
 					</form>
 				</Form>
 				<DialogFooter>

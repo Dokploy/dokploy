@@ -4,13 +4,22 @@ import { ProjectPage } from "~/components/dashboard/project/project-page";
 export const Route = createFileRoute("/_app/project/$projectId")({
 	validateSearch: (
 		search: Record<string, unknown>,
-	): { environmentId?: string; service?: string; tab?: string } => ({
+	): {
+		environmentId?: string;
+		service?: string;
+		tab?: string;
+		deployment?: string;
+		backup?: string;
+	} => ({
 		environmentId:
 			typeof search.environmentId === "string"
 				? search.environmentId
 				: undefined,
 		service: typeof search.service === "string" ? search.service : undefined,
 		tab: typeof search.tab === "string" ? search.tab : undefined,
+		deployment:
+			typeof search.deployment === "string" ? search.deployment : undefined,
+		backup: typeof search.backup === "string" ? search.backup : undefined,
 	}),
 	loaderDeps: ({ search }) => ({ environmentId: search.environmentId }),
 	loader: async ({ context, params, deps }) => {

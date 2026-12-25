@@ -289,15 +289,11 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
 													</span>
-												) : null}
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												) : (
+													<CommandEmpty>No repositories found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
-														{repositories && repositories.length === 0 && (
-															<CommandEmpty>
-																No repositories found.
-															</CommandEmpty>
-														)}
 														{repositories?.map((repo) => {
 															return (
 																<CommandItem
@@ -382,19 +378,19 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													placeholder="Search branch..."
 													className="h-9"
 												/>
-												{status === "pending" && fetchStatus === "fetching" && (
-													<span className="py-6 text-center text-sm text-muted-foreground">
-														Loading Branches....
-													</span>
-												)}
-												{!repository?.owner && (
+												{!repository?.owner ? (
 													<span className="py-6 text-center text-sm text-muted-foreground">
 														Select a repository
 													</span>
+												) : status === "pending" &&
+													fetchStatus === "fetching" ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Loading Branches....
+													</span>
+												) : (
+													<CommandEmpty>No branch found.</CommandEmpty>
 												)}
 												<CommandList className="max-h-96">
-													<CommandEmpty>No branch found.</CommandEmpty>
-
 													<CommandGroup>
 														{branches?.map((branch) => (
 															<CommandItem

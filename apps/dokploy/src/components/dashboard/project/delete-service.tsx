@@ -58,7 +58,13 @@ export const DeleteServiceDialog = ({ service, open, onOpenChange }: Props) => {
 				onOpenChange(false);
 				await navigate({
 					to: ".",
-					search: (prev) => ({ ...prev, service: undefined, tab: undefined }),
+					search: (prev) => ({
+						...prev,
+						service: undefined,
+						tab: undefined,
+						deployment: undefined,
+						backup: undefined,
+					}),
 				});
 				await utils.environment.one.invalidate();
 				await utils.project.all.invalidate();

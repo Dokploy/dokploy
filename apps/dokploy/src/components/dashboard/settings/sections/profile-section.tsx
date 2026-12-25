@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { AddApiKey } from "~/components/dashboard/settings/api/add-api-key";
+import { API_KEY_ACCESS_LABELS } from "~/components/dashboard/settings/api/api-key-access-fields";
 import { LinkingAccount } from "~/components/dashboard/settings/linking-account/linking-account";
 import { TransferOwnership } from "~/components/dashboard/settings/ownership/transfer-ownership";
 import { AvatarPicker } from "~/components/dashboard/settings/profile/avatar-picker";
@@ -89,6 +90,7 @@ export function ProfileSection() {
 					<ApiKeysPanel />
 				</Block>
 			)}
+			<ConnectedApps />
 			{data.isInstanceOwner && (
 				<Block
 					title="Ownership"
@@ -440,6 +442,13 @@ function ApiKeysPanel() {
 											{key.prefix}…
 										</span>
 									)}
+									{key.access && (
+										<StatusPill tone="muted">
+											{key.access.type === "role"
+												? key.access.role
+												: API_KEY_ACCESS_LABELS[key.access.type]}
+										</StatusPill>
+									)}
 								</span>
 								<span className="text-xs text-muted-foreground">
 									Created {formatDistanceToNow(new Date(key.createdAt))} ago
@@ -490,6 +499,63 @@ function ApiKeysPanel() {
 				<AddApiKey />
 			</div>
 		</div>
+	);
+}
+
+function ConnectedApps() {
+	const { data: connections, refetch } = api.mcp.connections.useQuery();
+	const { mutateAsync, isPending } = api.mcp.revokeConnection.useMutation();
+
+	if (!connections?.length) return null;
+
+	return (
+		<Block
+			title="Connected apps"
+			description="AI clients that can act on Dokploy as you."
+		>
+			<ul className={cn(panel, "divide-y divide-border")}>
+				{connections.map((connection) => {
+					const name = connection.clientName || "Unnamed app";
+					return (
+						<li
+							key={connection.id}
+							className="flex items-center justify-between gap-4 px-4 py-3"
+						>
+							<div className="flex min-w-0 flex-col gap-0.5">
+								<span className="truncate font-medium text-sm">{name}</span>
+								<span className="text-xs text-muted-foreground">
+									{connection.organizationName}
+									{connection.createdAt &&
+										` · connected ${formatDistanceToNow(new Date(connection.createdAt))} ago`}
+								</span>
+							</div>
+							<DialogAction
+								title="Disconnect app"
+								description={`Disconnect "${name}" from ${connection.organizationName}? It loses access immediately.`}
+								type="destructive"
+								onClick={async () => {
+									try {
+										await mutateAsync({ id: connection.id });
+										await refetch();
+										toast.success("App disconnected");
+									} catch (error) {
+										toast.error(
+											error instanceof Error
+												? error.message
+												: "Error disconnecting the app",
+										);
+									}
+								}}
+							>
+								<Button variant="outline" size="sm" disabled={isPending}>
+									Disconnect
+								</Button>
+							</DialogAction>
+						</li>
+					);
+				})}
+			</ul>
+		</Block>
 	);
 }
 

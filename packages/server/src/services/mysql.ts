@@ -7,6 +7,7 @@ import {
 } from "@dokploy/server/db/schema";
 import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
+import { startBackupSchedules } from "@dokploy/server/utils/backups/utils";
 import { buildMysql } from "@dokploy/server/utils/databases/mysql";
 import {
 	pullImage,
@@ -157,6 +158,7 @@ export const deployMySql = async (
 		}
 
 		await buildMysql(mysql);
+		await startBackupSchedules(mysqlId, "mysql", onData);
 		for (const line of (await resolveServiceResources(mysql, "mysql"))
 			.adjustments) {
 			onData?.(line);

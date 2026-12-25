@@ -318,10 +318,13 @@ export const environmentRouter = createTRPCRouter({
 					}
 				}
 
+				await checkEnvironmentCreationPermission(ctx, environment.projectId);
+
 				const duplicatedEnvironment = await duplicateEnvironment(
 					input,
 					ctx.user.id,
 				);
+				await addNewEnvironment(ctx, duplicatedEnvironment.environmentId);
 				await audit(ctx, {
 					action: "create",
 					resourceType: "environment",

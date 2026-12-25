@@ -127,6 +127,9 @@ export const applications = pgTable("application", {
 	previewRequireCollaboratorPermissions: boolean(
 		"previewRequireCollaboratorPermissions",
 	).default(true),
+	previewIsolatedVolumes: boolean("previewIsolatedVolumes")
+		.notNull()
+		.default(true),
 	rollbackActive: boolean("rollbackActive").default(false),
 	buildArgs: encryptedText("buildArgs"),
 	buildSecrets: encryptedText("buildSecrets"),
@@ -138,9 +141,6 @@ export const applications = pgTable("application", {
 		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
-	title: text("title"),
-	enabled: boolean("enabled"),
-	subtitle: text("subtitle"),
 	command: text("command"),
 	args: text("args").array(),
 	icon: text("icon"),
@@ -359,9 +359,6 @@ const createSchema = createInsertSchema(applications, {
 	cpuReservation: z.string().optional(),
 	cpuLimit: z.string().optional(),
 	shmSize: optionalShmSizeSchema,
-	title: z.string().optional(),
-	enabled: z.boolean().optional(),
-	subtitle: z.string().optional(),
 	dockerImage: z.string().optional(),
 	username: z.string().optional(),
 	isPreviewDeploymentsActive: z.boolean().optional(),

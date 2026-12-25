@@ -39,6 +39,7 @@ export * from "./services/logs-and-metrics/service";
 export * from "./services/logs-and-metrics/types";
 export * from "./services/logs-and-metrics/vector-agent";
 export * from "./services/mariadb";
+export * from "./services/mcp-oauth";
 export * from "./services/mongo";
 export * from "./services/mount";
 export * from "./services/mysql";

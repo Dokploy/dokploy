@@ -22,6 +22,7 @@ import {
 	publicProcedure,
 	requireSensitiveVerification,
 } from "@/server/api/trpc";
+import { audit } from "@/server/api/utils/audit";
 
 export const ssoRouter = createTRPCRouter({
 	showSignInWithSSO: publicProcedure.query(async () => {
@@ -213,6 +214,13 @@ export const ssoRouter = createTRPCRouter({
 				body: updateBody,
 				headers: requestToHeaders(ctx.req),
 			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "sso",
+				resourceId: existing.id,
+				resourceName: input.providerId,
+				metadata: { issuer: input.issuer, domains: input.domains },
+			});
 			return { success: true };
 		}),
 	deleteProvider: enterpriseProcedure
@@ -258,6 +266,16 @@ export const ssoRouter = createTRPCRouter({
 				});
 			}
 
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "sso",
+				resourceId: deleted.id,
+				resourceName: input.providerId,
+				metadata: {
+					issuer: providerToDelete.issuer,
+					domains: providerToDelete.domain.split(","),
+				},
+			});
 			return { success: true };
 		}),
 	register: enterpriseProcedure
@@ -295,6 +313,12 @@ export const ssoRouter = createTRPCRouter({
 				},
 				headers: requestToHeaders(ctx.req),
 			});
+			await audit(ctx, {
+				action: "create",
+				resourceType: "sso",
+				resourceName: input.providerId,
+				metadata: { issuer: input.issuer, domains: input.domains },
+			});
 			return { success: true };
 		}),
 	addTrustedOrigin: enterpriseProcedure
@@ -325,6 +349,12 @@ export const ssoRouter = createTRPCRouter({
 				.set({ trustedOrigins: next })
 				.where(eq(user.id, ownerId));
 			invalidateTrustedOriginsCache();
+			await audit(ctx, {
+				action: "create",
+				resourceType: "sso",
+				resourceName: normalized,
+				metadata: { type: "trustedOrigin" },
+			});
 			return { success: true };
 		}),
 	removeTrustedOrigin: enterpriseProcedure
@@ -354,6 +384,12 @@ export const ssoRouter = createTRPCRouter({
 				.set({ trustedOrigins: next })
 				.where(eq(user.id, ownerId));
 			invalidateTrustedOriginsCache();
+			await audit(ctx, {
+				action: "delete",
+				resourceType: "sso",
+				resourceName: normalized,
+				metadata: { type: "trustedOrigin" },
+			});
 			return { success: true };
 		}),
 	updateTrustedOrigin: enterpriseProcedure
@@ -389,6 +425,12 @@ export const ssoRouter = createTRPCRouter({
 				.set({ trustedOrigins: next })
 				.where(eq(user.id, ownerId));
 			invalidateTrustedOriginsCache();
+			await audit(ctx, {
+				action: "update",
+				resourceType: "sso",
+				resourceName: newNorm,
+				metadata: { type: "trustedOrigin", before: oldNorm, after: newNorm },
+			});
 			return { success: true };
 		}),
 });

@@ -56,8 +56,11 @@ export const Route = createFileRoute("/dashboard/$")({
 				params: { section: parts[1] === "users" ? "users" : parts[1] },
 			});
 		}
-		if (parts[0] === "deployments" || parts[0] === "overview") {
-			throw redirect({ to: "/deployments" });
+		if (parts[0] === "overview") {
+			throw redirect({ to: "/services" });
+		}
+		if (parts[0] === "deployments") {
+			throw redirect({ to: "/services", search: { view: "deployments" } });
 		}
 		const section =
 			parts[0] === "docker" && tab === "networks"

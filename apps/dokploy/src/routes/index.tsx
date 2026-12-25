@@ -37,6 +37,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { authClient } from "~/lib/auth-client";
+import { getMcpResumeUrl } from "~/lib/mcp-oauth";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
@@ -53,8 +54,11 @@ const _TwoFactorSchema = z.object({
 type LoginForm = z.infer<typeof LoginSchema>;
 
 export const Route = createFileRoute("/")({
-	validateSearch: (search: Record<string, unknown>): { error?: string } => ({
+	validateSearch: (
+		search: Record<string, unknown>,
+	): { error?: string; mcp?: string } => ({
 		error: typeof search.error === "string" ? search.error : undefined,
+		mcp: typeof search.mcp === "string" ? search.mcp : undefined,
 	}),
 	beforeLoad: async ({ context }) => {
 		const isCloud = await context.trpc.settings.isCloud.fetch();
@@ -109,6 +113,13 @@ function Home() {
 			password: "",
 		},
 	});
+	const { data: demo } = api.settings.demo.useQuery();
+
+	useEffect(() => {
+		if (demo?.email) {
+			loginForm.reset({ email: demo.email, password: demo.password });
+		}
+	}, [demo, loginForm]);
 
 	useEffect(() => {
 		if (!queryError) return;
@@ -133,6 +144,11 @@ function Home() {
 	}, [queryError]);
 
 	const goToDashboard = async () => {
+		const resumeUrl = getMcpResumeUrl();
+		if (resumeUrl) {
+			window.location.assign(resumeUrl);
+			return;
+		}
 		await queryClient.invalidateQueries({ refetchType: "none" });
 		await navigate({ to: "/projects" });
 	};
@@ -318,44 +334,48 @@ function Home() {
 					</Button>
 				</form>
 			</Form>
-			<AuthDivider />
-			<div
-				className={cn(
-					"grid gap-2",
-					providerCount === 2 && "grid-cols-2",
-					providerCount === 3 && "grid-cols-3",
-					providerCount === 4 && "grid-cols-4",
-				)}
-			>
-				<Button
-					variant="outline"
-					className="w-full"
-					type="button"
-					aria-label="Sign in with passkey"
-					title={providerDisplay === "icon" ? "Passkey" : undefined}
-					onClick={onPasskeySignIn}
-					isLoading={isPasskeyLoading}
-				>
-					<Fingerprint className="size-[18px]" />
-					{providerDisplay === "full" && "Sign in with passkey"}
-					{providerDisplay === "short" && "Passkey"}
-				</Button>
-				{openSSO && (
-					<Button
-						variant="outline"
-						className="w-full"
-						type="button"
-						aria-label="Sign in with SSO"
-						title={providerDisplay === "icon" ? "SSO" : undefined}
-						onClick={openSSO}
+			{!demo && (
+				<>
+					<AuthDivider />
+					<div
+						className={cn(
+							"grid gap-2",
+							providerCount === 2 && "grid-cols-2",
+							providerCount === 3 && "grid-cols-3",
+							providerCount === 4 && "grid-cols-4",
+						)}
 					>
-						<LogIn className="size-[18px]" />
-						{providerDisplay !== "icon" && "SSO"}
-					</Button>
-				)}
-				{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
-				{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
-			</div>
+						<Button
+							variant="outline"
+							className="w-full"
+							type="button"
+							aria-label="Sign in with passkey"
+							title={providerDisplay === "icon" ? "Passkey" : undefined}
+							onClick={onPasskeySignIn}
+							isLoading={isPasskeyLoading}
+						>
+							<Fingerprint className="size-[18px]" />
+							{providerDisplay === "full" && "Sign in with passkey"}
+							{providerDisplay === "short" && "Passkey"}
+						</Button>
+						{openSSO && (
+							<Button
+								variant="outline"
+								className="w-full"
+								type="button"
+								aria-label="Sign in with SSO"
+								title={providerDisplay === "icon" ? "SSO" : undefined}
+								onClick={openSSO}
+							>
+								<LogIn className="size-[18px]" />
+								{providerDisplay !== "icon" && "SSO"}
+							</Button>
+						)}
+						{IS_CLOUD && <SignInWithGithub display={providerDisplay} />}
+						{IS_CLOUD && <SignInWithGoogle display={providerDisplay} />}
+					</div>
+				</>
+			)}
 		</div>
 	);
 
@@ -412,10 +432,12 @@ function Home() {
 			description={
 				isTwoFactor
 					? "Enter the 6-digit code from your authenticator app."
-					: undefined
+					: demo?.email
+						? "This is the Dokploy demo. The login is already filled in, just press Continue."
+						: undefined
 			}
 			footer={
-				isTwoFactor ? undefined : IS_CLOUD ? (
+				isTwoFactor || demo ? undefined : IS_CLOUD ? (
 					<>
 						<span>
 							No account? <Link to="/register">Create one</Link>
