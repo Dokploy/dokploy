@@ -4,6 +4,7 @@ import { getServerIpLinkTarget } from "~/components/dashboard/project/database-c
 import {
 	fetchCurrentPublicIp,
 	invalidateServerIpQueries,
+	submitServerIp,
 } from "~/components/dashboard/settings/web-server/update-server-ip";
 
 describe("getServerIpLinkTarget", () => {
@@ -103,5 +104,53 @@ describe("fetchCurrentPublicIp", () => {
 				isError: false,
 			})),
 		).toBeNull();
+	});
+});
+
+describe("submitServerIp", () => {
+	test("blocks submission while public IP refresh is in flight", async () => {
+		const mutateAsync = vi.fn(async () => undefined);
+		const invalidateSettings = vi.fn(async () => undefined);
+		const invalidateIp = vi.fn(async () => undefined);
+
+		const submitted = await submitServerIp({
+			serverIp: "1.2.3.4",
+			isFetchingPublicIp: true,
+			mutateAsync,
+			utils: {
+				settings: {
+					getWebServerSettings: { invalidate: invalidateSettings },
+					getIp: { invalidate: invalidateIp },
+				},
+			},
+		});
+
+		expect(submitted).toBe(false);
+		expect(mutateAsync).not.toHaveBeenCalled();
+		expect(invalidateSettings).not.toHaveBeenCalled();
+		expect(invalidateIp).not.toHaveBeenCalled();
+	});
+
+	test("saves the IP and invalidates queries once refresh is not in flight", async () => {
+		const mutateAsync = vi.fn(async () => undefined);
+		const invalidateSettings = vi.fn(async () => undefined);
+		const invalidateIp = vi.fn(async () => undefined);
+
+		const submitted = await submitServerIp({
+			serverIp: "198.51.100.42",
+			isFetchingPublicIp: false,
+			mutateAsync,
+			utils: {
+				settings: {
+					getWebServerSettings: { invalidate: invalidateSettings },
+					getIp: { invalidate: invalidateIp },
+				},
+			},
+		});
+
+		expect(submitted).toBe(true);
+		expect(mutateAsync).toHaveBeenCalledWith({ serverIp: "198.51.100.42" });
+		expect(invalidateSettings).toHaveBeenCalledTimes(1);
+		expect(invalidateIp).toHaveBeenCalledTimes(1);
 	});
 });

@@ -55,6 +55,25 @@ export async function fetchCurrentPublicIp(
 	return result.data;
 }
 
+export async function submitServerIp({
+	serverIp,
+	isFetchingPublicIp,
+	mutateAsync,
+	utils,
+}: {
+	serverIp: string;
+	isFetchingPublicIp: boolean;
+	mutateAsync: (input: { serverIp: string }) => Promise<unknown>;
+	utils: Parameters<typeof invalidateServerIpQueries>[0];
+}): Promise<boolean> {
+	if (isFetchingPublicIp) {
+		return false;
+	}
+	await mutateAsync({ serverIp });
+	await invalidateServerIpQueries(utils);
+	return true;
+}
+
 const schema = z.object({
 	serverIp: z.string(),
 });
@@ -102,17 +121,19 @@ export const UpdateServerIp = ({ children }: Props) => {
 	};
 
 	const onSubmit = async (data: Schema) => {
-		await mutateAsync({
-			serverIp: data.serverIp,
-		})
-			.then(async () => {
-				toast.success("Server IP Updated");
-				await invalidateServerIpQueries(utils);
-				setIsOpen(false);
-			})
-			.catch(() => {
-				toast.error("Error updating the IP of the server");
+		try {
+			const submitted = await submitServerIp({
+				serverIp: data.serverIp,
+				isFetchingPublicIp,
+				mutateAsync,
+				utils,
 			});
+			if (!submitted) return;
+			toast.success("Server IP Updated");
+			setIsOpen(false);
+		} catch {
+			toast.error("Error updating the IP of the server");
+		}
 	};
 
 	return (
@@ -179,7 +200,7 @@ export const UpdateServerIp = ({ children }: Props) => {
 					<DialogFooter>
 						<Button
 							isLoading={isPending}
-							disabled={isPending}
+							disabled={isPending || isFetchingPublicIp}
 							form="hook-form-update-server-ip"
 							type="submit"
 						>
