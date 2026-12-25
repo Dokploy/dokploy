@@ -7,7 +7,7 @@ import {
 describe("isBroken", () => {
 	it.each([
 		["done", "idle", true],
-		["done", "error", true],
+		["done", "error", false],
 		["done", "done", false],
 		["done", "running", false],
 		["idle", "idle", false],

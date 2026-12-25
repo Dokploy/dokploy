@@ -2,8 +2,12 @@ import { db } from "@dokploy/server/db";
 import { environments } from "@dokploy/server/db/schema";
 import { parse as parseEnv } from "dotenv";
 import { eq } from "drizzle-orm";
-import { parse as parseYaml } from "yaml";
-import type { ComposeSpecification } from "../utils/docker/types";
+import {
+	type ComposeSource,
+	getComposeNames,
+	interpolateCompose,
+	readComposeVariables,
+} from "../utils/docker/compose/connections";
 import { resolveVariableReferences } from "../utils/docker/utils";
 
 export interface ServiceConnection {
@@ -17,7 +21,7 @@ export interface ConnectionService {
 	id: string;
 	hosts: string[];
 	envs: (string | null)[];
-	composeFile?: string;
+	compose?: ComposeSource;
 }
 
 type Variable = [key: string, value: string];
@@ -27,25 +31,34 @@ interface SharedVariables {
 	environment?: string | null;
 }
 
-const SEPARATORS = /(?::-|[\s,;|"'`<>{}[\]()])+/;
+const SEPARATORS = /[\s,;|"'`<>{}[\]()]+/;
+
+const ADDRESS_KEY = /HOST|SERVER|ADDR|URL|URI|ENDPOINT|BROKER/i;
 
 /** Lists the hosts in a value, whether it is a bare host, a URL or a connection string. */
-const readHosts = (value: string) =>
+const readHosts = ([key, value]: Variable) =>
 	value.split(SEPARATORS).flatMap((token) => {
-		const [, scheme, rest = ""] =
-			token.match(/^(?:[\w.-]+=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
+		const [, prefix = "", scheme, rest = ""] =
+			token.match(/^(?:([\w.-]+)=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
 		const authority = rest.split(/[/?#]/, 1)[0] ?? "";
+		const hasUser = rest.includes("@");
 		const afterUser = rest.slice(rest.lastIndexOf("@") + 1);
 		const candidates = [
-			...(scheme || !rest.includes("@")
+			...(scheme || !hasUser
 				? [authority.slice(authority.lastIndexOf("@") + 1)]
 				: []),
 			// Without a scheme, a domain after the @ is an email address. A password can also hold a slash.
-			...(rest.includes("@") && !readHost(afterUser).includes(".")
-				? [afterUser]
-				: []),
+			...(hasUser && !readHost(afterUser).includes(".") ? [afterUser] : []),
 		];
-		return candidates.map(readHost);
+		const isAddress =
+			!!scheme ||
+			hasUser ||
+			/^[^:]+:\d{3,5}$/.test(authority) ||
+			ADDRESS_KEY.test(prefix || key);
+		return candidates.map((address) => ({
+			host: readHost(address),
+			isAddress,
+		}));
 	});
 
 const readHost = (address: string) =>
@@ -76,51 +89,46 @@ const readVariables = (env: string | null, shared: SharedVariables) => {
 	);
 };
 
-const readComposeVariables = (composeFile: string): Variable[] => {
-	let services: ComposeSpecification["services"];
-	try {
-		services = parseYaml(composeFile, {
-			maxAliasCount: 10000,
-			merge: true,
-		})?.services;
-	} catch {
-		return [];
-	}
-	return Object.values(services ?? {}).flatMap((service) => {
-		const environment = service?.environment;
-		if (Array.isArray(environment)) {
-			return environment.map((entry): Variable => {
-				const [key = "", ...value] = String(entry).split("=");
-				return [key, value.join("=")];
-			});
-		}
-		return Object.entries(environment ?? {}).map(
-			([key, value]): Variable => [key, String(value ?? "")],
-		);
-	});
-};
-
 export const findServiceConnections = (
 	services: ConnectionService[],
 	shared: SharedVariables = {},
 ): ServiceConnection[] => {
 	const owners = new Map<string, Set<string>>();
-	for (const service of services) {
-		for (const host of service.hosts) {
+	const commonNames = new Set<string>();
+	const composeNames = new Map(
+		services.flatMap(({ id, compose }) =>
+			compose ? [[id, getComposeNames(compose)]] : [],
+		),
+	);
+	for (const { id, hosts } of services) {
+		const { hosts: composeHosts = [], names = [] } = composeNames.get(id) ?? {};
+		for (const host of [...hosts, ...composeHosts, ...names]) {
 			const key = host.toLowerCase();
-			owners.set(key, (owners.get(key) ?? new Set()).add(service.id));
+			owners.set(key, (owners.get(key) ?? new Set()).add(id));
 		}
+		for (const name of names) commonNames.add(name.toLowerCase());
 	}
 
 	return services.flatMap((service) => {
-		const variables = [
-			...service.envs.flatMap((env) => readVariables(env, shared)),
-			...readComposeVariables(service.composeFile ?? ""),
-		];
+		const variables = service.envs.flatMap((env) => readVariables(env, shared));
+		if (service.compose) {
+			const env = Object.fromEntries(variables);
+			for (const variable of variables) {
+				variable[1] = interpolateCompose(variable[1], env);
+			}
+			variables.push(...readComposeVariables(service.compose, env));
+		}
+		const local = composeNames.get(service.id);
+
 		const keysByTarget = new Map<string, Set<string>>();
-		for (const [key, value] of variables) {
+		for (const variable of variables) {
+			const [key] = variable;
 			if (ALLOWED_CALLERS.test(key)) continue;
-			for (const host of readHosts(value)) {
+			for (const { host, isAddress } of readHosts(variable)) {
+				// CACHE_DRIVER=redis names a driver, not the service called redis.
+				if (commonNames.has(host) && (!isAddress || local?.isLocalName(host))) {
+					continue;
+				}
 				// Services can share a domain and split it by path, which leaves no single target.
 				const [target, ...others] = owners.get(host) ?? [];
 				if (!target || others.length > 0 || target === service.id) continue;
@@ -147,7 +155,9 @@ export const findEnvironmentConnections = async (
 		includeDomains,
 	}: { canAccess: (serviceId: string) => boolean; includeDomains: boolean },
 ) => {
-	const domains = { columns: { host: true, enabled: true } } as const;
+	const domains = {
+		columns: { host: true, enabled: true, serviceName: true },
+	} as const;
 	const environment = await db.query.environments.findFirst({
 		where: eq(environments.environmentId, environmentId),
 		columns: { env: true },
@@ -165,9 +175,15 @@ export const findEnvironmentConnections = async (
 			compose: {
 				columns: {
 					composeId: true,
+					appName: true,
 					env: true,
 					sourceType: true,
+					composeType: true,
 					composeFile: true,
+					randomize: true,
+					suffix: true,
+					isolatedDeployment: true,
+					serviceNetworks: true,
 				},
 				with: { domains },
 			},
@@ -206,8 +222,7 @@ export const findEnvironmentConnections = async (
 			id: row.composeId,
 			hosts: domainHosts(row),
 			envs: [row.env],
-			// Compose files from Git are only read when they are deployed.
-			composeFile: row.sourceType === "raw" ? row.composeFile : undefined,
+			compose: row,
 		})),
 		...environment.postgres.map((row) => database(row.postgresId, row)),
 		...environment.mysql.map((row) => database(row.mysqlId, row)),

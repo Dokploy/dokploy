@@ -162,7 +162,18 @@ describe("findEnvironmentConnections", () => {
 
 	it("ignores a compose file left from before the source changed to Git", async () => {
 		const composeFile = "services: {one: {environment: {DB: db-x1}}}";
-		const compose = { composeId: "stack", env: null, composeFile, domains: [] };
+		const compose = {
+			composeId: "stack",
+			appName: "stack-x1",
+			env: null,
+			composeType: "docker-compose",
+			composeFile,
+			randomize: false,
+			suffix: "",
+			isolatedDeployment: false,
+			serviceNetworks: [],
+			domains: [],
+		};
 		setEnvironment({
 			applications: [application("db")],
 			compose: [{ ...compose, sourceType: "github" }],

@@ -1,0 +1,138 @@
+import { parse } from "yaml";
+import type { ComposeSpecification } from "../types";
+
+const DOKPLOY_NETWORK = "dokploy-network";
+
+export interface ComposeSource {
+	appName: string;
+	sourceType: string;
+	composeType: string;
+	composeFile: string;
+	randomize: boolean;
+	suffix: string;
+	isolatedDeployment: boolean;
+	serviceNetworks:
+		| {
+				serviceName: string;
+				attachDokployNetwork?: boolean;
+				detachDokployNetwork?: boolean;
+		  }[]
+		| null;
+	domains: { serviceName: string | null }[];
+}
+
+/** Compose files from Git are only read when they are deployed. */
+const readSpecification = ({ sourceType, composeFile }: ComposeSource) => {
+	if (sourceType !== "raw") return null;
+	try {
+		return parse(composeFile, {
+			maxAliasCount: 10000,
+			merge: true,
+		}) as ComposeSpecification | null;
+	} catch {
+		return null;
+	}
+};
+
+const REFERENCE = /\$(?:(\w+)|\{(\w+)(?:(:?)([-+?])([^{}]*))?\})/g;
+const MAX_NESTING = 10;
+
+/** Replaces `${VAR}` and its default forms the way Docker Compose does. */
+export const interpolateCompose = (
+	value: string,
+	variables: Record<string, string>,
+) => {
+	const ESCAPED = "\0";
+	let result = value.replaceAll("$$", ESCAPED);
+	// The innermost reference goes first, so a default can hold another one.
+	for (let i = 0; i < MAX_NESTING; i++) {
+		const next = result.replace(
+			REFERENCE,
+			(_match, plain, braced, colon, operator, word = "") => {
+				const current = variables[plain ?? braced];
+				const isSet = colon ? !!current : current !== undefined;
+				if (operator === "-") return isSet ? (current ?? "") : word;
+				if (operator === "+") return isSet ? word : "";
+				return current ?? "";
+			},
+		);
+		if (next === result) break;
+		result = next;
+	}
+	return result.replaceAll(ESCAPED, "$");
+};
+
+export const readComposeVariables = (
+	compose: ComposeSource,
+	variables: Record<string, string>,
+) =>
+	Object.values(readSpecification(compose)?.services ?? {})
+		.flatMap((service) => {
+			const environment = service?.environment;
+			if (!Array.isArray(environment)) return Object.entries(environment ?? {});
+			return environment.map((entry): [string, string] => {
+				const [key = "", ...value] = String(entry).split("=");
+				return [key, value.join("=")];
+			});
+		})
+		.map(([key, value]): [string, string] => [
+			key,
+			interpolateCompose(String(value ?? ""), variables),
+		]);
+
+/**
+ * Lists the names that reach a compose's services from other services, which takes
+ * dokploy-network. It follows what addDomainToCompose does on deploy.
+ */
+export const getComposeNames = (compose: ComposeSource) => {
+	const { appName, composeType, isolatedDeployment } = compose;
+	const specification = readSpecification(compose);
+	const suffix =
+		compose.randomize && compose.suffix ? `-${compose.suffix}` : "";
+	const isDokployNetwork = (key: string) =>
+		(specification?.networks?.[key]?.name ?? key) === DOKPLOY_NETWORK;
+
+	const attached = new Set<string>();
+	const aliases = new Map<string, string[]>();
+	for (const [key, service] of Object.entries(specification?.services ?? {})) {
+		const name = `${key}${suffix}`;
+		const networks = Array.isArray(service?.networks)
+			? service.networks.map((network) => [network, null] as const)
+			: Object.entries(service?.networks ?? {});
+		const joined = networks.filter(([network]) => isDokployNetwork(network));
+		if (joined.length > 0) attached.add(name);
+		aliases.set(name, [
+			...(service?.container_name
+				? [`${service.container_name}${suffix}`]
+				: []),
+			...joined.flatMap(([, options]) => options?.aliases ?? []),
+		]);
+	}
+
+	// Domains and network settings are saved with the name the service has once deployed.
+	for (const { serviceName } of compose.domains) {
+		if (serviceName && (!specification || aliases.has(serviceName))) {
+			attached.add(serviceName);
+		}
+	}
+	for (const settings of compose.serviceNetworks ?? []) {
+		if (settings.detachDokployNetwork) attached.delete(settings.serviceName);
+		else if (settings.attachDokployNetwork) attached.add(settings.serviceName);
+	}
+
+	const reachable = isolatedDeployment ? [] : [...attached];
+	return {
+		/** Unique to this compose. */
+		hosts: reachable.map((name) =>
+			composeType === "stack" ? `${appName}_${name}` : `${appName}-${name}-1`,
+		),
+		/** Short names, often as common as `redis` or `api`. */
+		names: reachable.flatMap((name) => [name, ...(aliases.get(name) ?? [])]),
+		/** Whether the compose finds this name among its own services first. */
+		isLocalName: (name: string) =>
+			!specification ||
+			[...aliases]
+				.flat(2)
+				.some((local) => local.toLowerCase() === name.toLowerCase()),
+	};
+};

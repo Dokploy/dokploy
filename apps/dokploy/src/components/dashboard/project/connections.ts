@@ -6,11 +6,11 @@ interface Connection {
 	keys: string[];
 }
 
+// An error status is not enough: a failed deployment leaves the previous one running.
 export const isBroken = (
 	from: Pick<CanvasService, "status"> | undefined,
 	to: Pick<CanvasService, "status"> | undefined,
-) =>
-	from?.status === "done" && (to?.status === "idle" || to?.status === "error");
+) => from?.status === "done" && to?.status === "idle";
 
 export const getDependents = <T extends Pick<CanvasService, "id">>(
 	serviceId: string,
