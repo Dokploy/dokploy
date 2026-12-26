@@ -47,6 +47,7 @@ const baseDomain: Domain = {
 	stripPath: false,
 	middlewares: null,
 	forwardAuthEnabled: false,
+	maintenanceEnabled: false,
 	enabled: true,
 };
 

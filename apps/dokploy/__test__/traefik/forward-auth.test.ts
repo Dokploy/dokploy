@@ -38,6 +38,7 @@ const baseDomain: Domain = {
 	stripPath: false,
 	middlewares: null,
 	forwardAuthEnabled: false,
+	maintenanceEnabled: false,
 	enabled: true,
 };
 
@@ -67,6 +68,7 @@ describe("createRouterConfig forward-auth wiring", () => {
 		const domain: Domain = {
 			...baseDomain,
 			forwardAuthEnabled: true,
+			maintenanceEnabled: false,
 		};
 		const config = await createRouterConfig(app, domain, "websecure");
 		expect(config.middlewares).toContain(
@@ -78,6 +80,7 @@ describe("createRouterConfig forward-auth wiring", () => {
 		const domain: Domain = {
 			...baseDomain,
 			forwardAuthEnabled: true,
+			maintenanceEnabled: false,
 			middlewares: ["rate-limit@file"],
 		};
 		const config = await createRouterConfig(app, domain, "websecure");
@@ -94,6 +97,7 @@ describe("createRouterConfig forward-auth wiring", () => {
 			...baseDomain,
 			https: true,
 			forwardAuthEnabled: true,
+			maintenanceEnabled: false,
 		};
 		const config = await createRouterConfig(app, domain, "web");
 		expect(config.middlewares).toContain("redirect-to-https");
