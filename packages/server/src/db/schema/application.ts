@@ -1,4 +1,8 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
+import {
+	REGISTRY_IMAGE_NAME_MESSAGE,
+	REGISTRY_IMAGE_NAME_REGEX,
+} from "@dokploy/server/utils/registry-image-name";
 import { relations } from "drizzle-orm";
 import {
 	bigint,
@@ -68,6 +72,11 @@ import {
 
 const buildPath = z.string().refine(isSafeBuildPath, BUILD_PATH_MESSAGE);
 const buildToken = z.string().regex(BUILD_TOKEN_REGEX, BUILD_TOKEN_MESSAGE);
+const registryImageName = z
+	.string()
+	.trim()
+	.max(255)
+	.regex(REGISTRY_IMAGE_NAME_REGEX, REGISTRY_IMAGE_NAME_MESSAGE);
 export const sourceType = pgEnum("sourceType", [
 	"docker",
 	"git",
@@ -183,6 +192,10 @@ export const applications = pgTable("application", {
 	password: text("password"),
 	dockerImage: text("dockerImage"),
 	registryUrl: text("registryUrl"),
+	// Repository name used for registry pushes; defaults to appName, which
+	// carries Dokploy's random suffix and does not exist on registries that
+	// require an existing project path (e.g. GitLab Container Registry).
+	registryImageName: text("registryImageName"),
 	// Git
 	customGitUrl: text("customGitUrl"),
 	customGitBranch: text("customGitBranch"),
@@ -366,6 +379,7 @@ const createSchema = createInsertSchema(applications, {
 	password: z.string().optional(),
 	args: z.array(z.string()).optional(),
 	registryUrl: z.string().optional(),
+	registryImageName: registryImageName.nullable().optional(),
 	customGitSSHKeyId: z.string().optional(),
 	repository: z.string().optional(),
 	dockerfile: buildPath.optional(),

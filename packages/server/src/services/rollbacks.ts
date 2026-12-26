@@ -7,7 +7,10 @@ import {
 	deployments as deploymentsSchema,
 	rollbacks,
 } from "../db/schema";
-import { getRegistryTag } from "../utils/cluster/upload";
+import {
+	getRegistryTag,
+	getRollbackRegistryImageName,
+} from "../utils/cluster/upload";
 import {
 	generateBindMounts,
 	generateConfigContainer,
@@ -275,7 +278,10 @@ const rollbackApplication = async (
 
 	let rollbackImage = image;
 	if (rollbackRegistry) {
-		rollbackImage = getRegistryTag(rollbackRegistry, image);
+		rollbackImage = getRegistryTag(
+			rollbackRegistry,
+			getRollbackRegistryImageName(resolvedContext, image),
+		);
 	}
 
 	const settings: CreateServiceOptions = {

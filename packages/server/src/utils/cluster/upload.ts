@@ -8,6 +8,40 @@ import { createRollback } from "@dokploy/server/services/rollbacks";
 import { quote } from "shell-quote";
 import type { ApplicationNested } from "../builders";
 
+export const getRegistryRepositoryImageName = (
+	application: Pick<
+		ApplicationNested,
+		"appName" | "sourceType" | "dockerImage" | "registryImageName"
+	>,
+	tag = "latest",
+) => {
+	if (application.sourceType === "docker") {
+		return application.dockerImage || "";
+	}
+	const repositoryName =
+		application.registryImageName?.trim() || application.appName;
+	return `${repositoryName}:${tag}`;
+};
+
+/**
+ * Repository image for a rollback. Docker-source apps keep the saved
+ * `appName:vN` image as written (dockerImage is the image they pull, not the
+ * saved rollback); other apps push to their usual repository with the saved tag.
+ */
+export const getRollbackRegistryImageName = (
+	application: Pick<
+		ApplicationNested,
+		"appName" | "sourceType" | "dockerImage" | "registryImageName"
+	>,
+	image: string,
+) => {
+	if (application.sourceType === "docker") {
+		return image;
+	}
+	const tag = image ? image.slice(image.lastIndexOf(":") + 1) : "latest";
+	return getRegistryRepositoryImageName(application, tag);
+};
+
 export const uploadImageRemoteCommand = async (
 	application: ApplicationNested,
 ) => {
@@ -20,15 +54,19 @@ export const uploadImageRemoteCommand = async (
 	}
 
 	const { appName } = application;
+	// The image built on the server is always appName:latest; the registry
+	// repository can be overridden to fit registries that need an existing
+	// project path (e.g. GitLab Container Registry).
 	const imageName =
 		application.sourceType === "docker"
 			? application.dockerImage || ""
 			: `${appName}:latest`;
+	const repositoryImageName = getRegistryRepositoryImageName(application);
 
 	const commands: string[] = [];
 	if (registry) {
 		const r = await findRegistryByIdWithCredentials(registry.registryId);
-		const registryTag = getRegistryTag(r, imageName);
+		const registryTag = getRegistryTag(r, repositoryImageName);
 		if (registryTag) {
 			commands.push(`echo "📦 [Enabled Registry Swarm]"`);
 			commands.push(getRegistryCommands(r, imageName, registryTag));
@@ -36,7 +74,7 @@ export const uploadImageRemoteCommand = async (
 	}
 	if (buildRegistry) {
 		const r = await findRegistryByIdWithCredentials(buildRegistry.registryId);
-		const buildRegistryTag = getRegistryTag(r, imageName);
+		const buildRegistryTag = getRegistryTag(r, repositoryImageName);
 		if (buildRegistryTag) {
 			commands.push(`echo "🔑 [Enabled Build Registry]"`);
 			commands.push(getRegistryCommands(r, imageName, buildRegistryTag));
@@ -65,7 +103,12 @@ export const uploadImageRemoteCommand = async (
 		const r = await findRegistryByIdWithCredentials(
 			rollbackRegistry.registryId,
 		);
-		const rollbackRegistryTag = getRegistryTag(r, rollback?.image || "");
+		const rollbackRegistryTag = getRegistryTag(
+			r,
+			rollback?.image
+				? getRollbackRegistryImageName(application, rollback.image)
+				: "",
+		);
 		if (rollbackRegistryTag) {
 			commands.push(`echo "🔄 [Enabled Rollback Registry]"`);
 			commands.push(getRegistryCommands(r, imageName, rollbackRegistryTag));

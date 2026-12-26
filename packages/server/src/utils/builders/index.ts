@@ -7,7 +7,11 @@ import { findRegistryByIdWithCredentials } from "@dokploy/server/services/regist
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
-import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
+import {
+	getRegistryRepositoryImageName,
+	getRegistryTag,
+	uploadImageRemoteCommand,
+} from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import {
 	getSwarmServiceUpdateTimeoutMs,
@@ -331,14 +335,15 @@ const getImageName = async (application: ApplicationNested) => {
 	if (sourceType === "docker") {
 		return dockerImage || "ERROR-NO-IMAGE-PROVIDED";
 	}
+	const repositoryImageName = getRegistryRepositoryImageName(application);
 
 	if (registry) {
 		const r = await findRegistryByIdWithCredentials(registry.registryId);
-		return getRegistryTag(r, imageName);
+		return getRegistryTag(r, repositoryImageName);
 	}
 	if (buildRegistry) {
 		const r = await findRegistryByIdWithCredentials(buildRegistry.registryId);
-		return getRegistryTag(r, imageName);
+		return getRegistryTag(r, repositoryImageName);
 	}
 
 	return imageName;

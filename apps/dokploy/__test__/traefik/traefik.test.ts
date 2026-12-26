@@ -43,6 +43,7 @@ const baseApp: ApplicationNested = {
 	branch: null,
 	dockerBuildStage: "",
 	registryUrl: "",
+	registryImageName: null,
 	watchPaths: [],
 	buildArgs: null,
 	buildSecrets: null,

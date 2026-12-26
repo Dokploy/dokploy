@@ -63,6 +63,7 @@ const baseApp: ApplicationNested = {
 	logDriverSwarm: null,
 	serverId: "",
 	registryUrl: "",
+	registryImageName: null,
 	branch: null,
 	dockerBuildStage: "",
 	isPreviewDeploymentsActive: false,

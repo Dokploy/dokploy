@@ -1,3 +1,7 @@
+import {
+	REGISTRY_IMAGE_NAME_MESSAGE,
+	REGISTRY_IMAGE_NAME_REGEX,
+} from "@dokploy/server/utils/registry-image-name";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -9,11 +13,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
+import { Input } from "~/components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -33,6 +39,15 @@ const schema = z
 	.object({
 		buildServerId: z.string().optional(),
 		buildRegistryId: z.string().optional(),
+		registryImageName: z
+			.string()
+			.trim()
+			.max(255)
+			.refine(
+				(value) => value === "" || REGISTRY_IMAGE_NAME_REGEX.test(value),
+				REGISTRY_IMAGE_NAME_MESSAGE,
+			)
+			.optional(),
 	})
 	.refine(
 		(data) => {
@@ -70,6 +85,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 		defaultValues: {
 			buildServerId: data?.buildServerId || "",
 			buildRegistryId: data?.buildRegistryId || "",
+			registryImageName: data?.registryImageName || "",
 		},
 		resolver: zodResolver(schema),
 	});
@@ -79,6 +95,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 			form.reset({
 				buildServerId: data?.buildServerId || "",
 				buildRegistryId: data?.buildRegistryId || "",
+				registryImageName: data?.registryImageName || "",
 			});
 		}
 	}, [form, form.reset, data]);
@@ -94,6 +111,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 				formData?.buildRegistryId === "none" || !formData?.buildRegistryId
 					? null
 					: formData?.buildRegistryId,
+			registryImageName: formData?.registryImageName?.trim() || null,
 		})
 			.then(async () => {
 				toast.success("Build server updated");
@@ -219,6 +237,28 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 								)}
 							/>
 						</div>
+
+						<FormField
+							control={form.control}
+							name="registryImageName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Registry image name</FormLabel>
+									<FormControl>
+										<Input
+											placeholder={data?.appName || "my-project"}
+											{...field}
+										/>
+									</FormControl>
+									<FormDescription>
+										Repository name pushed to the registry. Leave empty to use
+										the app name. Must match an existing project name on
+										registries that require one, like GitLab Container Registry.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 
 						<div className="flex justify-end">
 							<Button isLoading={isPending} type="submit" size="sm">

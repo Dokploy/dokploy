@@ -427,6 +427,9 @@ const runPreviewDeployment = async (
 		application.buildSecrets = `${application.previewBuildSecrets ?? ""}\n${deployUrl}`;
 		application.rollbackActive = false;
 		application.rollbackRegistry = null;
+		// Previews push their own appName image; sharing the override would
+		// overwrite the production repository.
+		application.registryImageName = null;
 		// The source application already holds its published ports.
 		application.ports = [];
 		if (application.endpointSpecSwarm) {

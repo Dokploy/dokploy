@@ -30,6 +30,7 @@ import {
 	hasActiveCloudServers,
 	IS_CLOUD,
 	renameVolumeForDuplicate,
+	updateApplication,
 	updateProjectById,
 	updateUser,
 } from "@dokploy/server";
@@ -989,6 +990,11 @@ export const projectRouter = createTRPCRouter({
 										? `${application.name} (copy)`
 										: application.name,
 									environmentId: targetProject?.environmentId || "",
+								});
+								// The copy gets its own appName: an inherited repository override would
+								// make both applications push to the same repository and latest tag.
+								await updateApplication(newApplication.applicationId, {
+									registryImageName: null,
 								});
 
 								for (const domain of domains) {
