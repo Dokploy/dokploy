@@ -76,6 +76,7 @@ export const findPostgresById = async (postgresId: string) => {
 				with: {
 					destination: {
 						columns: {
+							createdAt: false,
 							accessKey: false,
 							secretAccessKey: false,
 							encryptionKey: false,
