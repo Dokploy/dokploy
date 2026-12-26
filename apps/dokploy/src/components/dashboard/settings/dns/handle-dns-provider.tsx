@@ -1,16 +1,19 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronRight, FlaskConical, Pencil, Plus } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { dnsProviderIcons } from "~/components/icons/dns-provider-icons";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -19,7 +22,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -33,11 +35,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
 const providerLabels = {
@@ -59,6 +57,33 @@ const ovhEndpointLabels = {
 } as const;
 
 type ProviderType = keyof typeof providerLabels;
+
+const providerHints: Record<ProviderType, ReactNode> = {
+	cloudflare:
+		"Use a token scoped to Zone → DNS → Edit, not the Global API Key.",
+	route53: (
+		<>
+			IAM credentials with <code>route53:ListHostedZones</code>,{" "}
+			<code>ListResourceRecordSets</code> and{" "}
+			<code>ChangeResourceRecordSets</code>.
+		</>
+	),
+	porkbun:
+		"Keys from porkbun.com/account/api, with API access enabled on each domain.",
+	infomaniak: (
+		<>
+			Token from manager.infomaniak.com with <code>domain:read</code>,{" "}
+			<code>dns:read</code> and <code>dns:write</code>.
+		</>
+	),
+	ovh: (
+		<>
+			Create all three keys on api.ovh.com/createToken with{" "}
+			<code>GET /domain/zone</code> plus GET, POST, PUT and DELETE on{" "}
+			<code>/domain/zone/*</code>. The first right must be granted on its own.
+		</>
+	),
+};
 
 const DnsProviderSchema = z.object({
 	name: z
@@ -230,6 +255,10 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 					dnsProviderId ? "DNS provider updated" : "DNS provider created",
 				);
 				utils.dnsProvider.all.invalidate();
+				if (dnsProviderId) {
+					utils.dnsProvider.one.invalidate({ dnsProviderId });
+					utils.dnsProvider.listZones.invalidate({ dnsProviderId });
+				}
 				setIsOpen(false);
 			})
 			.catch(() => {});
@@ -255,339 +284,242 @@ export const HandleDnsProvider = ({ dnsProviderId }: Props) => {
 			});
 	};
 
+	const textField = (
+		name:
+			| "apiToken"
+			| "accessKeyId"
+			| "secretAccessKey"
+			| "apiKey"
+			| "secretApiKey"
+			| "applicationKey"
+			| "applicationSecret"
+			| "consumerKey",
+		label: string,
+		secret?: boolean,
+	) => (
+		<FormField
+			control={form.control}
+			name={name}
+			render={({ field }) => (
+				<FormItem>
+					<FormLabel>{label}</FormLabel>
+					<FormControl>
+						<Input
+							type={secret ? "password" : "text"}
+							autoComplete="off"
+							{...field}
+						/>
+					</FormControl>
+					<FormMessage />
+				</FormItem>
+			)}
+		/>
+	);
+
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
-			{dnsProviderId ? (
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<DialogTrigger asChild>
-							<Button
-								variant="ghost"
-								size="icon"
-								className="text-muted-foreground"
-							>
-								<PenBoxIcon className="size-4" />
-								<span className="sr-only">Edit provider</span>
-							</Button>
-						</DialogTrigger>
-					</TooltipTrigger>
-					<TooltipContent>Edit provider</TooltipContent>
-				</Tooltip>
-			) : (
-				<DialogTrigger asChild>
-					<Button>
-						<PlusIcon className="size-4" />
-						Add Provider
+			<DialogTrigger asChild>
+				{dnsProviderId ? (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
+					>
+						<Pencil className="size-3.5" />
 					</Button>
-				</DialogTrigger>
-			)}
-			<DialogContent className="max-h-screen overflow-y-auto sm:max-w-lg">
+				) : (
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add provider
+					</Button>
+				)}
+			</DialogTrigger>
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{dnsProviderId ? "Update DNS Provider" : "Add DNS Provider"}
+						{dnsProviderId
+							? `Edit ${providerLabels[providerType]}`
+							: "Add DNS provider"}
 					</DialogTitle>
-					<DialogDescription>
-						Connect a DNS provider to create records for your domains
-						automatically instead of setting them up by hand.
-					</DialogDescription>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
 				<Form {...form}>
 					<form
+						id="hook-form-dns-provider"
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="prod-cloudflare" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="providerType"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Provider</FormLabel>
-									<Select
-										onValueChange={field.onChange}
-										value={field.value}
-										disabled={!!dnsProviderId}
+						{!dnsProviderId && (
+							<div className="grid grid-cols-3 gap-0.5 rounded-lg border border-border p-0.5 sm:grid-cols-5">
+								{(Object.keys(providerLabels) as ProviderType[]).map(
+									(value) => {
+										const ProviderIcon = dnsProviderIcons[value];
+										return (
+											<button
+												key={value}
+												type="button"
+												onClick={() => form.setValue("providerType", value)}
+												className={cn(
+													"flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-xs transition-colors",
+													providerType === value
+														? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
+														: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+												)}
+											>
+												<ProviderIcon className="size-5" />
+												{providerLabels[value]}
+											</button>
+										);
+									},
+								)}
+							</div>
+						)}
+
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem
+										className={cn(
+											providerType !== "cloudflare" &&
+												providerType !== "infomaniak" &&
+												"sm:col-span-2",
+										)}
 									>
+										<FormLabel>Name</FormLabel>
 										<FormControl>
-											<SelectTrigger>
-												<SelectValue placeholder="Select a provider" />
-											</SelectTrigger>
+											<Input placeholder={`prod-${providerType}`} {...field} />
 										</FormControl>
-										<SelectContent>
-											{Object.entries(providerLabels).map(([value, label]) => {
-												const ProviderIcon =
-													dnsProviderIcons[value as ProviderType];
-												return (
-													<SelectItem key={value} value={value}>
-														<div className="flex flex-row items-center gap-2">
-															<ProviderIcon className="size-4 shrink-0" />
-															{label}
-														</div>
-													</SelectItem>
-												);
-											})}
-										</SelectContent>
-									</Select>
-									<FormMessage />
-								</FormItem>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							{(providerType === "cloudflare" ||
+								providerType === "infomaniak") &&
+								textField("apiToken", "API token", true)}
+							{providerType === "route53" && (
+								<>
+									{textField("accessKeyId", "Access key ID")}
+									{textField("secretAccessKey", "Secret access key", true)}
+								</>
 							)}
-						/>
+							{providerType === "porkbun" && (
+								<>
+									{textField("apiKey", "API key")}
+									{textField("secretApiKey", "Secret API key", true)}
+								</>
+							)}
+							{providerType === "ovh" && (
+								<>
+									<FormField
+										control={form.control}
+										name="endpoint"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>API endpoint</FormLabel>
+												<Select
+													onValueChange={field.onChange}
+													value={field.value}
+												>
+													<FormControl>
+														<SelectTrigger className="w-full">
+															<SelectValue placeholder="Select an endpoint" />
+														</SelectTrigger>
+													</FormControl>
+													<SelectContent>
+														{Object.entries(ovhEndpointLabels).map(
+															([value, label]) => (
+																<SelectItem key={value} value={value}>
+																	{label}
+																</SelectItem>
+															),
+														)}
+													</SelectContent>
+												</Select>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									{textField("applicationKey", "Application key")}
+									{textField("applicationSecret", "Application secret", true)}
+									{textField("consumerKey", "Consumer key", true)}
+								</>
+							)}
+						</div>
 
-						{providerType === "cloudflare" && (
-							<FormField
-								control={form.control}
-								name="apiToken"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>API Token</FormLabel>
-										<FormControl>
-											<Input type="password" {...field} />
-										</FormControl>
-										<FormDescription>
-											Create a token scoped to Zone → DNS → Edit for the zones
-											you want Dokploy to manage. Avoid the Global API Key.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						)}
-
-						{providerType === "route53" && (
-							<>
-								<FormField
-									control={form.control}
-									name="accessKeyId"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Access Key ID</FormLabel>
-											<FormControl>
-												<Input {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="secretAccessKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret Access Key</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormDescription>
-												Use an IAM user/role scoped to{" "}
-												<code>route53:ListHostedZones</code>,{" "}
-												<code>route53:ListResourceRecordSets</code> and{" "}
-												<code>route53:ChangeResourceRecordSets</code> — avoid
-												root account credentials.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</>
-						)}
-
-						{providerType === "porkbun" && (
-							<>
-								<FormField
-									control={form.control}
-									name="apiKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API Key</FormLabel>
-											<FormControl>
-												<Input {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="secretApiKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Secret API Key</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormDescription>
-												Create API keys at porkbun.com/account/api and make sure
-												API access is enabled for the domains you want Dokploy
-												to manage.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</>
-						)}
-
-						{providerType === "infomaniak" && (
-							<FormField
-								control={form.control}
-								name="apiToken"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>API Token</FormLabel>
-										<FormControl>
-											<Input type="password" {...field} />
-										</FormControl>
-										<FormDescription>
-											Create a token at manager.infomaniak.com with the{" "}
-											<code>domain:read</code>, <code>dns:read</code> and{" "}
-											<code>dns:write</code> scopes.
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						)}
+						<p className="text-xs text-muted-foreground">
+							{providerHints[providerType]}
+						</p>
 
 						{providerType === "ovh" && (
-							<>
-								<FormField
-									control={form.control}
-									name="endpoint"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>API Endpoint</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												value={field.value}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select an endpoint" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													{Object.entries(ovhEndpointLabels).map(
-														([value, label]) => (
-															<SelectItem key={value} value={value}>
-																{label}
-															</SelectItem>
-														),
-													)}
-												</SelectContent>
-											</Select>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="applicationKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Application Key</FormLabel>
-											<FormControl>
-												<Input {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="applicationSecret"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Application Secret</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="consumerKey"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Consumer Key</FormLabel>
-											<FormControl>
-												<Input type="password" {...field} />
-											</FormControl>
-											<FormDescription>
-												Create the three keys at once on
-												api.ovh.com/createToken, with exactly these five rights:
-												<br />
-												<code>GET /domain/zone</code>
-												<br />
-												<code>GET /domain/zone/*</code>
-												<br />
-												<code>POST /domain/zone/*</code>
-												<br />
-												<code>PUT /domain/zone/*</code>
-												<br />
-												<code>DELETE /domain/zone/*</code>
-												<br />
-												The first one lists your zones and has to be granted on
-												its own: OVH matches rights per exact path, so{" "}
-												<code>/domain/zone/*</code> does not cover it.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="zone"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Zone (optional)</FormLabel>
-											<FormControl>
-												<Input placeholder="example.com" {...field} />
-											</FormControl>
-											<FormDescription>
-												Restrict this provider to a single DNS zone: Dokploy
-												will only list and change records in it. Leave empty to
-												use every zone the credentials can access. When set, the{" "}
-												<code>GET /domain/zone</code> right is not needed. This
-												is enforced by Dokploy only, so also limit the OVH token
-												to that zone if you need a hard guarantee.
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</>
-						)}
-
-						<DialogFooter className="flex w-full flex-row justify-between gap-2 sm:justify-between">
-							<Button
-								type="button"
-								variant="secondary"
-								isLoading={isTesting}
-								onClick={onTestConnection}
+							<Collapsible
+								className="rounded-lg border border-border"
+								defaultOpen={!!form.getValues("zone")}
 							>
-								Test Connection
-							</Button>
-							<Button type="submit" isLoading={isPending}>
-								{dnsProviderId ? "Update" : "Create"}
-							</Button>
-						</DialogFooter>
+								<CollapsibleTrigger className="group flex w-full items-center gap-2 px-4 py-3 text-sm font-medium">
+									<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+									Advanced
+									<span className="ml-auto text-xs font-normal text-muted-foreground">
+										Single zone
+									</span>
+								</CollapsibleTrigger>
+								<CollapsibleContent className="grid gap-4 border-t border-border px-4 py-4">
+									<FormField
+										control={form.control}
+										name="zone"
+										render={({ field }) => (
+											<FormItem>
+												<FormLabel>Zone</FormLabel>
+												<FormControl>
+													<Input placeholder="example.com" {...field} />
+												</FormControl>
+												<p className="text-xs text-muted-foreground">
+													Only list and change records in this zone. The{" "}
+													<code>GET /domain/zone</code> right isn't needed then.
+													Enforced by Dokploy only, so also scope the OVH token
+													for a hard guarantee.
+												</p>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</CollapsibleContent>
+							</Collapsible>
+						)}
 					</form>
 				</Form>
+
+				{isError && <p className="app-error">{extractErrorMessage(error)}</p>}
+
+				<DialogFooter className="sm:justify-between">
+					<Button
+						type="button"
+						variant="secondary"
+						isLoading={isTesting}
+						onClick={onTestConnection}
+					>
+						<FlaskConical />
+						Test
+					</Button>
+					<div className="flex flex-col-reverse gap-2 sm:flex-row">
+						<Button
+							variant="secondary"
+							type="button"
+							onClick={() => setIsOpen(false)}
+						>
+							Cancel
+						</Button>
+						<Button
+							type="submit"
+							form="hook-form-dns-provider"
+							isLoading={isPending}
+						>
+							{!dnsProviderId && <Plus />}
+							{dnsProviderId ? "Save" : "Add provider"}
+						</Button>
+					</div>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

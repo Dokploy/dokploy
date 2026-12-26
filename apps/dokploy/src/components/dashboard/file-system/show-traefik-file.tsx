@@ -1,23 +1,19 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock, LockOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
-import { Label } from "~/components/ui/label";
 import { api } from "~/utils/api";
 import { validateAndFormatYAML } from "../application/advanced/traefik/update-traefik-config";
 
@@ -95,103 +91,87 @@ export const ShowTraefikFile = ({ path, serverId }: Props) => {
 	};
 
 	return (
-		<div>
-			{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-			<Form {...form}>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					className="w-full relative z-5"
-				>
-					<div className="flex flex-col overflow-auto">
-						{isLoadingFile ? (
-							<div className="w-full flex-col gap-2 flex items-center justify-center h-[55vh]">
-								<span className="text-muted-foreground text-lg font-medium">
-									Loading...
-								</span>
-								<Loader2 className="animate-spin size-8 text-muted-foreground" />
-							</div>
+		<Form {...form}>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="flex h-full flex-col"
+			>
+				<div className="flex items-center gap-2 border-b border-border px-3 py-2">
+					<span
+						className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+						title={path}
+					>
+						{path.split("/traefik/").pop()}
+					</span>
+					<Button
+						type="button"
+						variant="ghost"
+						size="xs"
+						className="text-muted-foreground"
+						onClick={() => setCanEdit(!canEdit)}
+					>
+						{canEdit ? (
+							<Lock className="size-3.5" />
 						) : (
-							<FormField
-								control={form.control}
-								name="traefikConfig"
-								render={({ field }) => (
-									<FormItem className="relative">
-										<FormLabel>Traefik config</FormLabel>
-										<FormDescription className="break-all">
-											{path}
-										</FormDescription>
-										<FormControl>
-											<CodeEditor
-												lineWrapping
-												wrapperClassName="h-140 font-mono"
-												placeholder={`http:
-routers:
-    router-name:
-        rule: Host('domain.com')
-        service: container-name
-        entryPoints:
-            - web
-        tls: false
-        middlewares: []
-                                                    `}
-												{...field}
-											/>
-										</FormControl>
-
-										<pre>
-											<FormMessage />
-										</pre>
-										<div className="flex justify-end absolute z-50 right-6 top-8">
-											<Button
-												className="shadow-xs"
-												variant="secondary"
-												type="button"
-												onClick={async () => {
-													setCanEdit(!canEdit);
-												}}
-											>
-												{canEdit ? "Unlock" : "Lock"}
-											</Button>
-										</div>
-									</FormItem>
-								)}
-							/>
+							<LockOpen className="size-3.5" />
 						)}
+						{canEdit ? "Unlock" : "Lock"}
+					</Button>
+					<Button
+						size="xs"
+						isLoading={isPending}
+						disabled={canEdit || isLoadingFile}
+						type="submit"
+					>
+						Save
+					</Button>
+				</div>
+				{isError && (
+					<p className="border-b border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+						{error?.message}
+					</p>
+				)}
+				{isLoadingFile ? (
+					<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+						<Loader2 className="size-4 animate-spin" />
+						Loading file
 					</div>
-					<div className="flex flex-col gap-4">
-						<div className="flex items-center space-x-2">
-							<Checkbox
-								id="skip-yaml-validation"
-								checked={skipYamlValidation}
-								onCheckedChange={(checked) =>
-									setSkipYamlValidation(checked === true)
-								}
-							/>
-							<Label
-								htmlFor="skip-yaml-validation"
-								className="text-sm font-normal cursor-pointer"
-							>
-								Skip YAML validation (for Go templating)
-							</Label>
-						</div>
-						<p className="text-sm text-muted-foreground -mt-2">
-							Traefik supports Go templating in dynamic configs (e.g.{" "}
-							<code className="text-xs">{"{{range}}"}</code>). Configs using
-							templates will fail standard YAML validation. Check this to save
-							without validation.
-						</p>
-						<div className="flex justify-end">
-							<Button
-								isLoading={isPending}
-								disabled={canEdit || isLoadingFile}
-								type="submit"
-							>
-								Update
-							</Button>
-						</div>
-					</div>
-				</form>
-			</Form>
-		</div>
+				) : (
+					<FormField
+						control={form.control}
+						name="traefikConfig"
+						render={({ field }) => (
+							<FormItem className="flex-1">
+								<FormControl>
+									<CodeEditor
+										lineWrapping
+										wrapperClassName="h-[540px] font-mono"
+										placeholder={
+											"http:\n  routers:\n    my-router:\n      rule: Host(`example.com`)\n      service: my-service"
+										}
+										{...field}
+									/>
+								</FormControl>
+								<FormMessage className="px-3" />
+							</FormItem>
+						)}
+					/>
+				)}
+				<label
+					htmlFor="skip-yaml-validation"
+					className="flex cursor-pointer items-center gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground"
+				>
+					<Checkbox
+						id="skip-yaml-validation"
+						checked={skipYamlValidation}
+						onCheckedChange={(checked) =>
+							setSkipYamlValidation(checked === true)
+						}
+					/>
+					Skip YAML validation (needed for Go templates like{" "}
+					<code>{"{{range}}"}</code>)
+				</label>
+			</form>
+		</Form>
 	);
 };

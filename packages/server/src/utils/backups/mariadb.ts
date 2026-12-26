@@ -11,8 +11,8 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getBackupFileName,
 	getBackupFolder,
+	getDatabaseBackupFileName,
 	getRcloneFlags,
 	getS3CredentialsOptions,
 	getUploadRemote,
@@ -29,16 +29,12 @@ export const runMariadbBackup = async (
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(
-		backup.customName,
-		"sql.gz",
-		backup.appName,
-	);
+	const backupFileName = getDatabaseBackupFileName(backup, "sql.gz");
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "MariaDB Backup",
-		description: "MariaDB Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 	try {
 		const rcloneDestination = getUploadRemote(destination, bucketDestination);
@@ -67,6 +63,7 @@ export const runMariadbBackup = async (
 			databaseType: "mariadb",
 			type: "success",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "done");
@@ -77,9 +74,10 @@ export const runMariadbBackup = async (
 			projectName: project.name,
 			databaseType: "mariadb",
 			type: "error",
-			// @ts-ignore
+			// @ts-expect-error
 			errorMessage: error?.message || "Error message not provided",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 		await updateDeploymentStatus(deployment.deploymentId, "error");

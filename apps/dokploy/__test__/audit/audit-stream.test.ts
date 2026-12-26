@@ -237,6 +237,16 @@ describe("requestNetworkFields", () => {
 		});
 	});
 
+	it("ignores the Cloudflare header on self-hosted instances", () => {
+		constants.IS_CLOUD = false;
+		const { ip } = requestNetworkFields(
+			{ "cf-connecting-ip": "203.0.113.7" },
+			"10.0.0.9",
+		);
+		constants.IS_CLOUD = true;
+		expect(ip).toBe("10.0.0.9");
+	});
+
 	it("falls back to the first forwarded hop, then the socket", () => {
 		expect(
 			requestNetworkFields(

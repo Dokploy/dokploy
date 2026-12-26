@@ -7,7 +7,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -91,7 +90,17 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 
 	useEffect(() => {
 		if (data?.rollbackConfigSwarm) {
-			form.reset(data.rollbackConfigSwarm);
+			const config = data.rollbackConfigSwarm;
+			form.reset({
+				Parallelism: config.Parallelism,
+				Delay:
+					typeof config.Delay === "number" ? config.Delay / 1e9 : undefined,
+				FailureAction: config.FailureAction,
+				Monitor:
+					typeof config.Monitor === "number" ? config.Monitor / 1e9 : undefined,
+				MaxFailureRatio: config.MaxFailureRatio,
+				Order: config.Order,
+			});
 		}
 	}, [data, form]);
 
@@ -100,7 +109,6 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 	) => {
 		setIsLoading(true);
 		try {
-			// Check if all values are empty, if so, send null to clear the database
 			const hasAnyValue = Object.values(formData).some(
 				(value) => value !== undefined && value !== null && value !== "",
 			);
@@ -113,13 +121,25 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 				mariadbId: id || "",
 				mongoId: id || "",
 				libsqlId: id || "",
-				rollbackConfigSwarm: (hasAnyValue ? formData : null) as any,
+				rollbackConfigSwarm: (hasAnyValue
+					? {
+							...formData,
+							Delay:
+								formData.Delay === undefined
+									? undefined
+									: Math.round(formData.Delay * 1e9),
+							Monitor:
+								formData.Monitor === undefined
+									? undefined
+									: Math.round(formData.Monitor * 1e9),
+						}
+					: null) as any,
 			});
 
-			toast.success("Rollback config updated successfully");
+			toast.success("Rollback config updated");
 			refetch();
 		} catch {
-			toast.error("Error updating rollback config");
+			toast.error("Couldn't update rollback config");
 		} finally {
 			setIsLoading(false);
 		}
@@ -127,123 +147,148 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-				<FormField
-					control={form.control}
-					name="Parallelism"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Parallelism</FormLabel>
-							<FormDescription>
-								Number of tasks to rollback simultaneously
-							</FormDescription>
-							<FormControl>
-								<Input type="number" placeholder="1" {...field} />
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="Delay"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Delay (nanoseconds)</FormLabel>
-							<FormDescription>Delay between task rollbacks</FormDescription>
-							<FormControl>
-								<Input type="number" placeholder="10000000000" {...field} />
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="FailureAction"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Failure Action</FormLabel>
-							<FormDescription>Action on rollback failure</FormDescription>
-							<Select onValueChange={field.onChange} value={field.value}>
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+				<div className="grid gap-4 sm:grid-cols-2">
+					<FormField
+						control={form.control}
+						name="Parallelism"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Parallelism</FormLabel>
 								<FormControl>
-									<SelectTrigger>
-										<SelectValue placeholder="Select failure action" />
-									</SelectTrigger>
+									<Input
+										type="number"
+										placeholder="1"
+										{...field}
+										value={field.value ?? ""}
+									/>
 								</FormControl>
-								<SelectContent>
-									<SelectItem value="pause">Pause</SelectItem>
-									<SelectItem value="continue">Continue</SelectItem>
-								</SelectContent>
-							</Select>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
 
-				<FormField
-					control={form.control}
-					name="Monitor"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Monitor (nanoseconds)</FormLabel>
-							<FormDescription>
-								Duration to monitor for failure after rollback
-							</FormDescription>
-							<FormControl>
-								<Input type="number" placeholder="10000000000" {...field} />
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="MaxFailureRatio"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Max Failure Ratio</FormLabel>
-							<FormDescription>
-								Maximum failure ratio tolerated (0-1)
-							</FormDescription>
-							<FormControl>
-								<Input type="number" step="0.01" placeholder="0.1" {...field} />
-							</FormControl>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				<FormField
-					control={form.control}
-					name="Order"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Order</FormLabel>
-							<FormDescription>Rollback order strategy</FormDescription>
-							<Select onValueChange={field.onChange} value={field.value}>
+					<FormField
+						control={form.control}
+						name="MaxFailureRatio"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Max failure ratio</FormLabel>
 								<FormControl>
-									<SelectTrigger>
-										<SelectValue placeholder="Select order" />
-									</SelectTrigger>
+									<Input
+										type="number"
+										step="0.01"
+										placeholder="0.1"
+										{...field}
+										value={field.value ?? ""}
+									/>
 								</FormControl>
-								<SelectContent>
-									<SelectItem value="stop-first">Stop First</SelectItem>
-									<SelectItem value="start-first">Start First</SelectItem>
-								</SelectContent>
-							</Select>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+
+					<FormField
+						control={form.control}
+						name="Delay"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Delay</FormLabel>
+								<div className="relative">
+									<FormControl>
+										<Input
+											type="number"
+											step="any"
+											placeholder="10"
+											className="pr-8"
+											{...field}
+											value={field.value ?? ""}
+										/>
+									</FormControl>
+									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+										s
+									</span>
+								</div>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+
+					<FormField
+						control={form.control}
+						name="Monitor"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Monitor</FormLabel>
+								<div className="relative">
+									<FormControl>
+										<Input
+											type="number"
+											step="any"
+											placeholder="5"
+											className="pr-8"
+											{...field}
+											value={field.value ?? ""}
+										/>
+									</FormControl>
+									<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+										s
+									</span>
+								</div>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+
+					<FormField
+						control={form.control}
+						name="FailureAction"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Failure action</FormLabel>
+								<Select onValueChange={field.onChange} value={field.value}>
+									<FormControl>
+										<SelectTrigger>
+											<SelectValue placeholder="Docker default" />
+										</SelectTrigger>
+									</FormControl>
+									<SelectContent>
+										<SelectItem value="pause">Pause</SelectItem>
+										<SelectItem value="continue">Continue</SelectItem>
+									</SelectContent>
+								</Select>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+
+					<FormField
+						control={form.control}
+						name="Order"
+						render={({ field }) => (
+							<FormItem>
+								<FormLabel>Order</FormLabel>
+								<Select onValueChange={field.onChange} value={field.value}>
+									<FormControl>
+										<SelectTrigger>
+											<SelectValue placeholder="Docker default" />
+										</SelectTrigger>
+									</FormControl>
+									<SelectContent>
+										<SelectItem value="stop-first">Stop first</SelectItem>
+										<SelectItem value="start-first">Start first</SelectItem>
+									</SelectContent>
+								</Select>
+								<FormMessage />
+							</FormItem>
+						)}
+					/>
+				</div>
 
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({
 								Parallelism: undefined,
@@ -258,7 +303,7 @@ export const RollbackConfigForm = ({ id, type }: RollbackConfigFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Rollback Config
+						Save
 					</Button>
 				</div>
 			</form>

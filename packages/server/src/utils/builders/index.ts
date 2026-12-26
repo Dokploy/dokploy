@@ -4,6 +4,7 @@ import {
 } from "@dokploy/server/db/schema/utils";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
+import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
@@ -13,7 +14,6 @@ import {
 	waitForSwarmServiceUpdate,
 } from "../docker/swarm-update";
 import {
-	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
@@ -128,26 +128,9 @@ export const mechanizeDockerContainer = async (
 	) => Promise<true | undefined>,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
-	const {
-		appName,
-		env,
-		mounts,
-		cpuLimit,
-		memoryLimit,
-		memoryReservation,
-		cpuReservation,
-		shmSize,
-		command,
-		args,
-		ports,
-	} = application;
+	const { appName, env, mounts, shmSize, command, args, ports } = application;
 
-	const resources = calculateResources({
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
-	});
+	const resources = await calculateServiceResources(application, "application");
 
 	const volumesMount = generateVolumeMounts(mounts);
 

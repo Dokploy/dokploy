@@ -3,18 +3,17 @@ import type {
 	TelemetrySignal,
 } from "@dokploy/server/services/logs-and-metrics/types";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBoxIcon, PlusIcon } from "lucide-react";
+import { Pencil, PlugZap, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { SwitchRow } from "~/components/dashboard/application/schedules/schedule-fields";
 import { telemetryProviderIcons } from "~/components/icons/telemetry-provider-icons";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -37,7 +36,6 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 
 const TOP_LEVEL_KEYS = new Set(["endpoint", "apiKey", "apiSecret"]);
@@ -335,32 +333,29 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 				{telemetryProviderId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10 "
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5  text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button className="cursor-pointer space-x-3">
-						<PlusIcon className="h-4 w-4" />
+					<Button size="xs">
+						<Plus className="size-3.5" />
 						Add provider
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+			<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>
-						{telemetryProviderId ? "Edit provider" : "Add a provider"}
+						{telemetryProviderId ? "Edit provider" : "Add provider"}
 					</DialogTitle>
-					<DialogDescription>
-						Vector ships container logs and host/container metrics from every
-						server you deploy it on to this provider.
-					</DialogDescription>
 				</DialogHeader>
 				{(isError || testIsError || testByIdIsError) && (
-					<AlertBlock type="error" className="w-full">
+					<div className="app-error break-words">
 						{testError?.message || testByIdError?.message || error?.message}
-					</AlertBlock>
+					</div>
 				)}
 
 				<Form {...form}>
@@ -369,63 +364,65 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="name"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Name</FormLabel>
-									<FormControl>
-										<Input placeholder="e.g. Production Loki" {...field} />
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="providerType"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Provider</FormLabel>
-									<Select
-										value={field.value}
-										onValueChange={(value) => {
-											field.onChange(value);
-											form.setValue("signals", "");
-											form.setValue("fields", {});
-											form.clearErrors();
-										}}
-										disabled={!!telemetryProviderId}
-									>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="name"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Name</FormLabel>
 										<FormControl>
-											<SelectTrigger>
-												<SelectValue placeholder="Select a provider" />
-											</SelectTrigger>
+											<Input placeholder="e.g. Production Loki" {...field} />
 										</FormControl>
-										<SelectContent>
-											{availableTypes?.map((type) => {
-												const ProviderIcon =
-													telemetryProviderIcons[
-														type.type as keyof typeof telemetryProviderIcons
-													];
-												return (
-													<SelectItem key={type.type} value={type.type}>
-														<div className="flex flex-row items-center gap-2">
-															{ProviderIcon && (
-																<ProviderIcon className="size-4 shrink-0" />
-															)}
-															{type.label}
-														</div>
-													</SelectItem>
-												);
-											})}
-										</SelectContent>
-									</Select>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="providerType"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Provider</FormLabel>
+										<Select
+											value={field.value}
+											onValueChange={(value) => {
+												field.onChange(value);
+												form.setValue("signals", "");
+												form.setValue("fields", {});
+												form.clearErrors();
+											}}
+											disabled={!!telemetryProviderId}
+										>
+											<FormControl>
+												<SelectTrigger>
+													<SelectValue placeholder="Select a provider" />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{availableTypes?.map((type) => {
+													const ProviderIcon =
+														telemetryProviderIcons[
+															type.type as keyof typeof telemetryProviderIcons
+														];
+													return (
+														<SelectItem key={type.type} value={type.type}>
+															<div className="flex flex-row items-center gap-2">
+																{ProviderIcon && (
+																	<ProviderIcon className="size-4 shrink-0" />
+																)}
+																{type.label}
+															</div>
+														</SelectItem>
+													);
+												})}
+											</SelectContent>
+										</Select>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
 
 						{selectedType && (
 							<FormField
@@ -463,13 +460,12 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 									<FormItem>
 										<FormLabel>
 											{credentialField.label}
-											{!credentialField.required && " (Optional)"}
+											{!credentialField.required && (
+												<span className="font-normal text-muted-foreground">
+													optional
+												</span>
+											)}
 										</FormLabel>
-										{credentialField.helpText && (
-											<FormDescription>
-												{credentialField.helpText}
-											</FormDescription>
-										)}
 										<div className="flex flex-row gap-2">
 											<FormControl>
 												<Input
@@ -517,6 +513,11 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 													</Button>
 												)}
 										</div>
+										{credentialField.helpText && (
+											<FormDescription className="text-xs">
+												{credentialField.helpText}
+											</FormDescription>
+										)}
 										<FormMessage />
 									</FormItem>
 								)}
@@ -527,45 +528,51 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 							control={form.control}
 							name="enabled"
 							render={({ field }) => (
-								<FormItem className="flex flex-row items-center gap-2 space-y-0">
-									<FormControl>
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-									</FormControl>
-									<FormLabel>Enabled</FormLabel>
-								</FormItem>
+								<div className="rounded-lg border border-border">
+									<SwitchRow
+										title="Enabled"
+										description="Agents only ship to enabled providers."
+										checked={field.value}
+										onCheckedChange={field.onChange}
+									/>
+								</div>
 							)}
 						/>
 					</form>
 				</Form>
 
-				<DialogFooter className="flex flex-col w-full sm:justify-between gap-4 flex-wrap sm:flex-col">
-					{isPartiallyTouched && (
-						<span className="text-xs text-muted-foreground">
-							You changed something that needs a fresh credential to test — fill
-							in every credential field to test with the new values, or revert
-							it to test with what's already saved.
-						</span>
-					)}
-					<div className="flex flex-row gap-2 justify-between">
+				{isPartiallyTouched && (
+					<p className="text-xs text-muted-foreground">
+						Fill in every credential field to test the new values, or revert
+						your change to test what's saved.
+					</p>
+				)}
+				<DialogFooter className="sm:justify-between">
+					<Button
+						type="button"
+						variant="outline"
+						isLoading={isTesting}
+						disabled={!providerType || isPartiallyTouched}
+						onClick={onTest}
+					>
+						<PlugZap />
+						Test connection
+					</Button>
+					<div className="flex items-center gap-2">
 						<Button
 							type="button"
 							variant="secondary"
-							isLoading={isTesting}
-							disabled={!providerType || isPartiallyTouched}
-							onClick={onTest}
+							onClick={() => setIsOpen(false)}
 						>
-							Test connection
+							Cancel
 						</Button>
 						<Button
 							type="submit"
 							form="hook-form-telemetry-provider"
 							isLoading={isSaving}
-							disabled={isSaving}
 						>
-							{telemetryProviderId ? "Update" : "Create"}
+							{!telemetryProviderId && <Plus />}
+							{telemetryProviderId ? "Save" : "Add provider"}
 						</Button>
 					</div>
 				</DialogFooter>

@@ -5,7 +5,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -66,24 +65,25 @@ export const StopGracePeriodForm = ({ id, type }: StopGracePeriodFormProps) => {
 		? mutationMap[type]()
 		: api.mongo.update.useMutation();
 
-	const form = useForm<any>({
+	const form = useForm<{ value: string }>({
 		defaultValues: {
-			value: null as number | null,
+			value: "",
 		},
 	});
 
 	useEffect(() => {
 		if (hasStopGracePeriodSwarm(data)) {
 			const value = data.stopGracePeriodSwarm;
-			const normalizedValue =
-				value === null || value === undefined ? null : Number(value);
 			form.reset({
-				value: normalizedValue,
+				value:
+					value === null || value === undefined
+						? ""
+						: String(Number(value) / 1e9),
 			});
 		}
 	}, [data, form]);
 
-	const onSubmit = async (formData: any) => {
+	const onSubmit = async (formData: { value: string }) => {
 		setIsLoading(true);
 		try {
 			await mutateAsync({
@@ -94,13 +94,16 @@ export const StopGracePeriodForm = ({ id, type }: StopGracePeriodFormProps) => {
 				mariadbId: id || "",
 				mongoId: id || "",
 				libsqlId: id || "",
-				stopGracePeriodSwarm: formData.value,
+				stopGracePeriodSwarm:
+					formData.value === ""
+						? null
+						: Math.round(Number(formData.value) * 1e9),
 			});
 
-			toast.success("Stop grace period updated successfully");
+			toast.success("Stop grace period updated");
 			refetch();
 		} catch {
-			toast.error("Error updating stop grace period");
+			toast.error("Couldn't update stop grace period");
 		} finally {
 			setIsLoading(false);
 		}
@@ -108,35 +111,27 @@ export const StopGracePeriodForm = ({ id, type }: StopGracePeriodFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 				<FormField
 					control={form.control}
 					name="value"
 					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Stop Grace Period (nanoseconds)</FormLabel>
-							<FormDescription>
-								Time to wait before forcefully killing the container
-								<br />
-								Examples: 30000000000 (30s), 120000000000 (2m)
-							</FormDescription>
-							<FormControl>
-								<Input
-									type="number"
-									placeholder="30000000000"
-									{...field}
-									value={
-										field?.value !== null && field?.value !== undefined
-											? field.value.toString()
-											: ""
-									}
-									onChange={(e) =>
-										field.onChange(
-											e.target.value ? Number(e.target.value) : null,
-										)
-									}
-								/>
-							</FormControl>
+						<FormItem className="sm:max-w-[calc(50%-0.5rem)]">
+							<FormLabel>Grace period</FormLabel>
+							<div className="relative">
+								<FormControl>
+									<Input
+										type="number"
+										step="any"
+										placeholder="30"
+										className="pr-8"
+										{...field}
+									/>
+								</FormControl>
+								<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+									s
+								</span>
+							</div>
 							<FormMessage />
 						</FormItem>
 					)}
@@ -145,17 +140,17 @@ export const StopGracePeriodForm = ({ id, type }: StopGracePeriodFormProps) => {
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({
-								value: null,
+								value: "",
 							});
 						}}
 					>
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Stop Grace Period
+						Save
 					</Button>
 				</div>
 			</form>

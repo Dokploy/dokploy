@@ -21,12 +21,6 @@ vi.mock("@dokploy/server/constants", async (importOriginal) => {
 	};
 });
 
-if (typeof window === "undefined") {
-	const undici = require("undici");
-	globalThis.File = undici.File as any;
-	globalThis.FileList = undici.FileList as any;
-}
-
 const app = { appName: "attacker", serverId: null, buildServerId: null } as any;
 
 describe("zip-slip within BASE_PATH (cross-service write)", () => {

@@ -2,7 +2,6 @@ import { Tags } from "lucide-react";
 import * as React from "react";
 import { HandleTag } from "~/components/dashboard/settings/tags/handle-tag";
 import { TagBadge } from "~/components/shared/tag-badge";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -58,19 +57,21 @@ export function TagFilter({
 		<div className={cn("flex items-center gap-2", className)}>
 			<Popover open={open} onOpenChange={setOpen}>
 				<PopoverTrigger asChild>
-					<Button
-						variant="outline"
-						size="sm"
-						className={cn("gap-2", selectedTags.length > 0 && "border-primary")}
-					>
-						<Tags className="h-4 w-4" />
-						<span>Tags</span>
-						{selectedTags.length > 0 && (
-							<Badge variant="secondary" className="ml-1 px-1 py-0">
-								{selectedTags.length}
-							</Badge>
+					<button
+						type="button"
+						className={cn(
+							"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors",
+							selectedTags.length > 0
+								? "border-border bg-foreground/10 text-foreground"
+								: "border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground",
 						)}
-					</Button>
+					>
+						<Tags className="size-3.5" />
+						Tags
+						{selectedTags.length > 0 && (
+							<span className="tabular-nums">· {selectedTags.length}</span>
+						)}
+					</button>
 				</PopoverTrigger>
 				<PopoverContent className="w-64 p-0" align="start">
 					<Command>

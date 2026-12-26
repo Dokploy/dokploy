@@ -19,7 +19,7 @@ import {
 import { and, eq, isNull } from "drizzle-orm";
 import type { z } from "zod";
 import { CONNECT_FAILURES } from "@/lib/onboarding";
-import { audit } from "@/server/api/utils/audit";
+import { type AuditCtx, audit } from "@/server/api/utils/audit";
 import {
 	type apiCreateServer,
 	organization,
@@ -41,12 +41,14 @@ export const createServerWithSideEffects = async ({
 	actor,
 	ownerId,
 	sessionId,
+	auditCtx,
 }: {
 	input: z.infer<typeof apiCreateServer>;
 	organizationId: string;
 	actor: { id: string; email: string; role: string };
 	ownerId: string;
 	sessionId?: string | null;
+	auditCtx?: AuditCtx;
 }) => {
 	const newServer = await createServer(input, organizationId);
 	try {
@@ -59,7 +61,10 @@ export const createServerWithSideEffects = async ({
 		console.error("Failed to schedule docker cleanup:", error);
 	}
 	await audit(
-		{ user: actor, session: { activeOrganizationId: organizationId } },
+		auditCtx ?? {
+			user: actor,
+			session: { activeOrganizationId: organizationId },
+		},
 		{
 			action: "create",
 			resourceType: "server",
@@ -233,7 +238,6 @@ export const registerConnectedServer = async ({
 		newServer = await createServerWithSideEffects({
 			input: {
 				name: sshKey.name,
-				description: sshKey.description ?? "",
 				ipAddress,
 				port: 22,
 				username: "root",

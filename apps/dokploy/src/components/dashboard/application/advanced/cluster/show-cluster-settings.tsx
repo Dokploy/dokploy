@@ -1,19 +1,17 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { Server } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import {
 	Form,
 	FormControl,
@@ -122,42 +120,32 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 			replicas: data?.replicas,
 		})
 			.then(async () => {
-				toast.success("Command Updated");
+				toast.success("Swarm settings updated");
 				await refetch();
 			})
 			.catch(() => {
-				toast.error("Error updating the command");
+				toast.error("Error updating swarm settings");
 			});
 	};
 
 	return (
-		<Card className="bg-background">
-			<CardHeader className="flex flex-row justify-between">
-				<div>
-					<CardTitle className="text-xl">Cluster Settings</CardTitle>
-					<CardDescription>
-						Modify swarm settings for the service.
-					</CardDescription>
-				</div>
-				<AddSwarmSettings id={id} type={type} />
+		<Card>
+			<CardHeader>
+				<CardTitle>Swarm</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
-				<AlertBlock type="info">
-					Please remember to click Redeploy after modify the cluster settings to
-					apply the changes.
-				</AlertBlock>
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
-						className="grid w-full gap-4"
+						className="flex flex-col gap-3"
 					>
-						<div className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="replicas"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Replicas</FormLabel>
+						<FormField
+							control={form.control}
+							name="replicas"
+							render={({ field }) => (
+								<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
+									<FormLabel>Replicas</FormLabel>
+									<div className="w-24 shrink-0">
 										<FormControl>
 											<Input
 												placeholder="1"
@@ -170,80 +158,77 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 												value={field.value || ""}
 											/>
 										</FormControl>
-
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
-
-						{type === "application" && (
-							<>
-								{registries && registries?.length === 0 ? (
-									<div className="pt-10">
-										<div className="flex flex-col items-center gap-3">
-											<Server className="size-8 text-muted-foreground" />
-											<span className="text-base text-muted-foreground">
-												To use a cluster feature, you need to configure at least
-												a registry first. Please, go to{" "}
-												<Link
-													to="/dashboard/docker"
-													search={{ tab: "swarm", subtab: "nodes" }}
-													className="text-foreground"
-												>
-													Settings
-												</Link>{" "}
-												to do so.
-											</span>
-										</div>
 									</div>
-								) : (
-									<>
-										<FormField
-											control={form.control}
-											name="registryId"
-											render={({ field }) => (
-												<FormItem>
-													<FormLabel>Select a registry</FormLabel>
-													<Select
-														onValueChange={field.onChange}
-														value={field.value}
-													>
-														<SelectTrigger>
-															<SelectValue placeholder="Select a registry" />
-														</SelectTrigger>
-														<SelectContent>
-															<SelectGroup>
-																{registries?.map((registry) => (
-																	<SelectItem
-																		key={registry.registryId}
-																		value={registry.registryId}
-																	>
-																		{registry.registryName}
-																	</SelectItem>
-																))}
-																<SelectItem value={"none"}>None</SelectItem>
-																<SelectLabel>
-																	Registries ({registries?.length})
-																</SelectLabel>
-															</SelectGroup>
-														</SelectContent>
-													</Select>
-												</FormItem>
-											)}
-										/>
-									</>
-								)}
-							</>
-						)}
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+
+						{type === "application" &&
+							(registries && registries?.length === 0 ? (
+								<p className="text-xs text-muted-foreground">
+									Multi-node deploys need a{" "}
+									<Link
+										to="/settings/$section"
+										params={{ section: "registry" }}
+										className="text-foreground underline"
+									>
+										registry
+									</Link>
+									.
+								</p>
+							) : (
+								<FormField
+									control={form.control}
+									name="registryId"
+									render={({ field }) => (
+										<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
+											<FormLabel>Registry</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												value={field.value}
+											>
+												<SelectTrigger className="w-56">
+													<SelectValue placeholder="Select a registry" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectGroup>
+														{registries?.map((registry) => (
+															<SelectItem
+																key={registry.registryId}
+																value={registry.registryId}
+															>
+																{registry.registryName}
+															</SelectItem>
+														))}
+														<SelectItem value={"none"}>None</SelectItem>
+														<SelectLabel>
+															Registries ({registries?.length})
+														</SelectLabel>
+													</SelectGroup>
+												</SelectContent>
+											</Select>
+										</FormItem>
+									)}
+								/>
+							))}
 
 						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" className="w-fit">
+							<Button isLoading={isPending} type="submit" size="sm">
 								Save
 							</Button>
 						</div>
 					</form>
 				</Form>
+				<Collapsible className="group/spec flex flex-col gap-2">
+					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+						<ChevronRight className="size-3.5 transition-transform group-data-[state=open]/spec:rotate-90" />
+						Advanced service spec
+					</CollapsibleTrigger>
+					<CollapsibleContent>
+						<AddSwarmSettings id={id} type={type} values={data ?? undefined} />
+					</CollapsibleContent>
+				</Collapsible>
 			</CardContent>
 		</Card>
 	);

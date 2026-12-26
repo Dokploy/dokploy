@@ -30,7 +30,7 @@ beforeEach(() => {
 	mockGithubAuth.mockResolvedValue({ token: "installation-token" });
 });
 
-const cloneCommand = (enableSubmodules: boolean) =>
+const cloneCommand = (enableSubmodules: boolean, pullRequestNumber?: string) =>
 	cloneGithubRepository({
 		appName: "example-app",
 		owner: "octo-org",
@@ -38,6 +38,7 @@ const cloneCommand = (enableSubmodules: boolean) =>
 		branch: "main",
 		githubId: "github-provider",
 		enableSubmodules,
+		pullRequestNumber,
 		serverId: null,
 		outputPathOverride: "/tmp/example-app",
 	});
@@ -70,5 +71,22 @@ describe("GitHub repository clone authentication", () => {
 			"url.https://github.com/.insteadOf=ssh://git@github.com:22/",
 		);
 		expect(command).toContain("credential.https://github.com.helper=");
+	});
+	it("fetches a pull request head and authenticates its SSH submodules", async () => {
+		const command = await cloneCommand(true, "42");
+		expect(command).toContain("refs/pull/42/head");
+		expect(command).toContain("checkout -q FETCH_HEAD");
+		expect(command).toContain("credential.https://github.com.helper=");
+		expect(command).toContain(
+			"url.https://github.com/.insteadOf=git@github.com:",
+		);
+		expect(command).toContain("submodule update --init --depth 1");
+		expect(command).not.toContain("extraheader");
+	});
+
+	it("does not update submodules when disabled for a pull request", async () => {
+		const command = await cloneCommand(false, "42");
+		expect(command).toContain("refs/pull/42/head");
+		expect(command).not.toContain("submodule update");
 	});
 });

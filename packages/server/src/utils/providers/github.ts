@@ -191,6 +191,7 @@ interface CloneGithubRepository {
 	enableSubmodules: boolean;
 	serverId: string | null;
 	outputPathOverride?: string;
+	pullRequestNumber?: string | null;
 }
 export const cloneGithubRepository = async ({
 	type = "application",
@@ -207,6 +208,7 @@ export const cloneGithubRepository = async ({
 		enableSubmodules,
 		serverId,
 		outputPathOverride,
+		pullRequestNumber,
 	} = entity;
 	const { APPLICATIONS_PATH, COMPOSE_PATH } = paths(!!serverId);
 
@@ -245,7 +247,15 @@ export const cloneGithubRepository = async ({
 	const cloneUrl = `${cloneBase.protocol}//${repoclone}`;
 
 	command += `echo ${quote([`Cloning Repo ${repoclone} to ${outputPath}: ✅`])};`;
-	command += `git ${cloneConfig} clone --branch ${quote([String(branch ?? "")])} --depth 1 ${quote([String(cloneUrl ?? "")])} ${quote([String(outputPath ?? "")])} --progress;`;
+	if (pullRequestNumber) {
+		const git = `git ${cloneConfig} -C ${quote([outputPath])}`;
+		command += `${git} init -q;`;
+		command += `${git} remote add origin ${quote([cloneUrl])};`;
+		command += `${git} fetch --depth 1 --progress origin ${quote([`refs/pull/${pullRequestNumber}/head`])};`;
+		command += `${git} checkout -q FETCH_HEAD;`;
+	} else {
+		command += `git ${cloneConfig} clone --branch ${quote([String(branch ?? "")])} --depth 1 ${quote([String(cloneUrl ?? "")])} ${quote([String(outputPath ?? "")])} --progress;`;
+	}
 	if (enableSubmodules) {
 		command += `${getGitSubmoduleUpdateCommand({
 			cloneBaseUrl: cloneBase.origin,

@@ -232,7 +232,11 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 												className="h-9"
 											/>
 											<CommandList className="max-h-96">
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												<CommandEmpty>
+													{isLoadingRepositories
+														? "Loading Repositories...."
+														: "No repositories found."}
+												</CommandEmpty>
 												<CommandGroup>
 													{repositories?.map((repo) => (
 														<CommandItem
@@ -303,7 +307,11 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 												className="h-9"
 											/>
 											<CommandList className="max-h-96">
-												<CommandEmpty>No branch found.</CommandEmpty>
+												<CommandEmpty>
+													{isLoadingBranches
+														? "Loading Branches...."
+														: "No branch found."}
+												</CommandEmpty>
 												<CommandGroup>
 													{branches?.map((branch) => (
 														<CommandItem

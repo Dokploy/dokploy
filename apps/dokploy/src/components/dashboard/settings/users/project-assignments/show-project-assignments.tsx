@@ -1,15 +1,8 @@
-import { Folder, Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ListLoader } from "~/components/shared/list-states";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { toPickerUser, UserPicker } from "~/components/shared/user-picker";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
-import { Input } from "~/components/ui/input";
 import {
 	Select,
 	SelectContent,
@@ -83,96 +76,76 @@ export const ShowProjectAssignments = () => {
 		type !== "all";
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-2.5 rounded-xl max-w-5xl mx-auto">
-				<div className="rounded-xl bg-background shadow-md">
-					<CardHeader>
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<Folder className="size-6 text-muted-foreground self-center" />
-							Project Assignments
-						</CardTitle>
-						<CardDescription>
-							Every project, environment and service in this organization, and
-							the user it is assigned to. New items are assigned to whoever
-							creates them. Select items to reassign them, or start, stop or
-							delete them.
-						</CardDescription>
-					</CardHeader>
-					<CardContent className="space-y-4 py-8 border-t">
-						{isPending ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[25vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
-						) : (
-							<>
-								<div className="flex flex-col gap-2 lg:flex-row">
-									<div className="relative flex-1">
-										<Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-										<Input
-											placeholder="Search projects, environments and services..."
-											value={search}
-											onChange={(event) => setSearch(event.target.value)}
-											className="pl-9"
-										/>
-									</div>
-									<UserPicker
-										users={members.map(toPickerUser)}
-										value={assignee}
-										onChange={setAssignee}
-										placeholder="All users"
-										options={ASSIGNEE_FILTERS}
-										className="lg:w-56"
-									/>
-									<Select value={status} onValueChange={setStatus}>
-										<SelectTrigger className="lg:w-36">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="all">Any status</SelectItem>
-											<SelectItem value="running">Running</SelectItem>
-											<SelectItem value="stopped">Stopped</SelectItem>
-											<SelectItem value="error">Error</SelectItem>
-										</SelectContent>
-									</Select>
-									<Select value={type} onValueChange={setType}>
-										<SelectTrigger className="lg:w-40">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="all">Any type</SelectItem>
-											{SERVICE_TYPE_OPTIONS.map((option) => (
-												<SelectItem key={option.value} value={option.value}>
-													{option.label}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</div>
-								<ResourceActions
-									projects={projects}
-									members={members}
-									selection={selection}
-									onDone={() => setSelection(emptySelection())}
-								/>
-								{visible.length === 0 ? (
-									<div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
-										Nothing matches the current filters
-									</div>
-								) : (
-									<ResourceTree
-										projects={visible}
-										assigneeNames={assigneeNames}
-										selection={selection}
-										onSelectionChange={setSelection}
-										expandAll={isFiltering}
-									/>
-								)}
-							</>
-						)}
-					</CardContent>
-				</div>
-			</Card>
+		<div className="flex flex-col gap-3">
+			{isPending ? (
+				<ListLoader rows={6} />
+			) : (
+				<>
+					<div className="flex flex-col gap-2 lg:flex-row">
+						<label className="app-field flex h-9 min-w-0 flex-1 items-center gap-2 border px-2.5 text-sm">
+							<Search className="size-3.5 shrink-0 text-muted-foreground/70" />
+							<input
+								type="search"
+								placeholder="Search projects, environments and services"
+								value={search}
+								onChange={(event) => setSearch(event.target.value)}
+								className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
+							/>
+						</label>
+						<UserPicker
+							users={members.map(toPickerUser)}
+							value={assignee}
+							onChange={setAssignee}
+							placeholder="All users"
+							options={ASSIGNEE_FILTERS}
+							className="h-9 lg:w-52"
+						/>
+						<Select value={status} onValueChange={setStatus}>
+							<SelectTrigger size="sm" className="lg:w-36">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">Any status</SelectItem>
+								<SelectItem value="running">Running</SelectItem>
+								<SelectItem value="stopped">Stopped</SelectItem>
+								<SelectItem value="error">Error</SelectItem>
+							</SelectContent>
+						</Select>
+						<Select value={type} onValueChange={setType}>
+							<SelectTrigger size="sm" className="lg:w-40">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="all">Any type</SelectItem>
+								{SERVICE_TYPE_OPTIONS.map((option) => (
+									<SelectItem key={option.value} value={option.value}>
+										{option.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<ResourceActions
+						projects={projects}
+						members={members}
+						selection={selection}
+						onDone={() => setSelection(emptySelection())}
+					/>
+					{visible.length === 0 ? (
+						<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+							Nothing matches the current filters.
+						</p>
+					) : (
+						<ResourceTree
+							projects={visible}
+							assigneeNames={assigneeNames}
+							selection={selection}
+							onSelectionChange={setSelection}
+							expandAll={isFiltering}
+						/>
+					)}
+				</>
+			)}
 		</div>
 	);
 };

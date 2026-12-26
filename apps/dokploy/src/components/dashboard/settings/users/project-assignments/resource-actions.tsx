@@ -1,4 +1,4 @@
-import { Ban, Play, Trash2, UserRoundPen } from "lucide-react";
+import { Play, Trash2, UserRoundPen } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -13,7 +13,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { pluralize } from "~/lib/utils";
+import { cn, pluralize } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import {
 	type Selection,
@@ -108,6 +108,9 @@ const resolveDeletion = (
 	};
 };
 
+const ACTION_BUTTON =
+	"h-8 gap-1.5 px-2.5 text-muted-foreground hover:text-foreground";
+
 export const ResourceActions = ({
 	projects,
 	members,
@@ -155,19 +158,43 @@ export const ResourceActions = ({
 	const deletion = resolveDeletion(projects, selected);
 
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<span className="text-sm text-muted-foreground">
-				{count > 0 ? `${count} selected` : "Select items to act on them"}
-			</span>
-			<div className="ml-auto flex flex-wrap gap-2">
+		<div
+			className={cn(
+				"flex min-h-10 flex-wrap items-center gap-2 rounded-lg px-3",
+				count > 0 ? "border bg-background" : "px-0",
+			)}
+		>
+			{count === 0 ? (
+				<span className="text-sm text-muted-foreground">
+					{pluralize(projects.length, "project")}
+				</span>
+			) : (
+				<span className="flex items-center gap-3 text-sm font-medium text-foreground">
+					{count} selected
+					<button
+						type="button"
+						onClick={onDone}
+						className="font-normal text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+					>
+						Clear
+					</button>
+				</span>
+			)}
+			<div
+				className={cn(
+					"ml-auto flex flex-wrap items-center gap-1",
+					count === 0 && "hidden",
+				)}
+			>
 				<Dialog open={isReassignOpen} onOpenChange={setIsReassignOpen}>
 					<DialogTrigger asChild>
 						<Button
-							variant="outline"
+							variant="ghost"
 							size="sm"
+							className={ACTION_BUTTON}
 							disabled={count === 0 || isBusy}
 						>
-							<UserRoundPen className="size-4" />
+							<UserRoundPen className="size-3.5" />
 							Reassign
 						</Button>
 					</DialogTrigger>
@@ -198,29 +225,35 @@ export const ResourceActions = ({
 								disabled={!assignee}
 								onClick={onReassign}
 							>
+								<UserRoundPen />
 								Reassign
 							</Button>
 						</DialogFooter>
 					</DialogContent>
 				</Dialog>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={selected.services.length === 0 || isBusy}
-					onClick={() => run(() => startServices(selected.services))}
-				>
-					<Play className="size-4" />
-					Start
-				</Button>
-				<Button
-					variant="outline"
-					size="sm"
-					disabled={selected.services.length === 0 || isBusy}
-					onClick={() => run(() => stopServices(selected.services))}
-				>
-					<Ban className="size-4" />
-					Stop
-				</Button>
+				{selected.services.length > 0 && (
+					<>
+						<Button
+							variant="ghost"
+							size="sm"
+							className={ACTION_BUTTON}
+							disabled={isBusy}
+							onClick={() => run(() => startServices(selected.services))}
+						>
+							<Play className="size-3.5" />
+							Start
+						</Button>
+						<Button
+							variant="ghost"
+							size="sm"
+							className={ACTION_BUTTON}
+							disabled={isBusy}
+							onClick={() => run(() => stopServices(selected.services))}
+						>
+							Stop
+						</Button>
+					</>
+				)}
 				<DialogAction
 					title="Delete selected items"
 					description={`This deletes ${pluralize(deletion.services.length, "service")}, ${pluralize(deletion.environments.length, "environment")} and ${pluralize(deletion.projects.length, "project")}, including everything inside the selected projects and environments. This cannot be undone.`}
@@ -229,12 +262,12 @@ export const ResourceActions = ({
 					onClick={() => run(() => deleteResources(deletion))}
 				>
 					<Button
-						variant="outline"
+						variant="ghost"
 						size="sm"
-						className="text-red-500 hover:text-red-600"
+						className="h-8 gap-1.5 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
 						disabled={count === 0 || isBusy}
 					>
-						<Trash2 className="size-4" />
+						<Trash2 className="size-3.5" />
 						Delete
 					</Button>
 				</DialogAction>

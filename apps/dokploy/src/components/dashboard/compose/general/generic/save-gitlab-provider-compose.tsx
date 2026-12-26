@@ -1,6 +1,6 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, X } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Plus, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -289,15 +289,11 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
 													</span>
-												) : null}
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												) : (
+													<CommandEmpty>No repositories found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
-														{repositories && repositories.length === 0 && (
-															<CommandEmpty>
-																No repositories found.
-															</CommandEmpty>
-														)}
 														{repositories?.map((repo) => {
 															return (
 																<CommandItem
@@ -382,19 +378,19 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													placeholder="Search branch..."
 													className="h-9"
 												/>
-												{status === "pending" && fetchStatus === "fetching" && (
-													<span className="py-6 text-center text-sm text-muted-foreground">
-														Loading Branches....
-													</span>
-												)}
-												{!repository?.owner && (
+												{!repository?.owner ? (
 													<span className="py-6 text-center text-sm text-muted-foreground">
 														Select a repository
 													</span>
+												) : status === "pending" &&
+													fetchStatus === "fetching" ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Loading Branches....
+													</span>
+												) : (
+													<CommandEmpty>No branch found.</CommandEmpty>
 												)}
 												<CommandList className="max-h-96">
-													<CommandEmpty>No branch found.</CommandEmpty>
-
 													<CommandGroup>
 														{branches?.map((branch) => (
 															<CommandItem
@@ -513,6 +509,7 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 													}
 												}}
 											>
+												<Plus />
 												Add
 											</Button>
 										</div>

@@ -1,6 +1,6 @@
 "use client";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PlusIcon, ServerIcon, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -63,10 +63,10 @@ export const HandleAiProviders = () => {
 		try {
 			await mutateAsync({ providers: data.providers });
 			await utils.ai.getCustomProviders.invalidate();
-			toast.success("Custom providers saved successfully");
+			toast.success("Presets saved");
 			setOpen(false);
 		} catch (error) {
-			toast.error("Failed to save custom providers", {
+			toast.error("Failed to save presets", {
 				description: error instanceof Error ? error.message : "Unknown error",
 			});
 		}
@@ -75,83 +75,99 @@ export const HandleAiProviders = () => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" className="cursor-pointer space-x-3">
-					<ServerIcon className="h-4 w-4" />
-					Custom Presets
+				<Button variant="outline" size="xs">
+					Presets
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Custom AI Providers</DialogTitle>
-					<DialogDescription>
-						Define your own AI providers, like an internal LLM platform. When at
-						least one is defined, only these providers can be used in AI
-						configurations.
-					</DialogDescription>
+					<DialogTitle>Provider presets</DialogTitle>
 				</DialogHeader>
+				<p className="text-xs text-muted-foreground">
+					Your own providers, like an internal LLM gateway. Once you add one,
+					only these can be used.
+				</p>
 				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-						{fields.length === 0 && (
-							<p className="text-sm text-muted-foreground">
-								No custom providers defined. The built-in provider list will be
-								used.
+					<form
+						id="hook-form-ai-presets"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="flex flex-col gap-2"
+					>
+						{fields.length === 0 ? (
+							<p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
+								No presets. The built-in providers are used.
 							</p>
+						) : (
+							fields.map((fieldItem, index) => (
+								<div key={fieldItem.id} className="flex items-start gap-2">
+									<FormField
+										control={form.control}
+										name={`providers.${index}.name`}
+										render={({ field }) => (
+											<FormItem className="flex-1">
+												<FormControl>
+													<Input placeholder="Internal LLM" {...field} />
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name={`providers.${index}.apiUrl`}
+										render={({ field }) => (
+											<FormItem className="flex-[2]">
+												<FormControl>
+													<Input
+														placeholder="https://llm.internal.company/v1"
+														{...field}
+													/>
+												</FormControl>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										className="text-muted-foreground hover:text-destructive"
+										aria-label="Remove"
+										onClick={() => remove(index)}
+									>
+										<Trash2 className="size-3.5" />
+									</Button>
+								</div>
+							))
 						)}
-						{fields.map((fieldItem, index) => (
-							<div key={fieldItem.id} className="flex gap-2 items-start">
-								<FormField
-									control={form.control}
-									name={`providers.${index}.name`}
-									render={({ field }) => (
-										<FormItem className="flex-1">
-											<FormControl>
-												<Input placeholder="Internal LLM" {...field} />
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name={`providers.${index}.apiUrl`}
-									render={({ field }) => (
-										<FormItem className="flex-[2]">
-											<FormControl>
-												<Input
-													placeholder="https://llm.internal.company/v1"
-													{...field}
-												/>
-											</FormControl>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									className="group hover:bg-red-500/10"
-									onClick={() => remove(index)}
-								>
-									<Trash2 className="size-4 text-primary group-hover:text-red-500" />
-								</Button>
-							</div>
-						))}
-						<div className="flex justify-between">
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => append({ name: "", apiUrl: "" })}
-							>
-								<PlusIcon className="h-4 w-4" />
-								Add Provider
-							</Button>
-							<Button type="submit" isLoading={isPending}>
-								Save
-							</Button>
-						</div>
+						<Button
+							type="button"
+							variant="ghost"
+							size="xs"
+							className="self-start text-muted-foreground"
+							onClick={() => append({ name: "", apiUrl: "" })}
+						>
+							<Plus className="size-3.5" />
+							Add preset
+						</Button>
 					</form>
 				</Form>
+				<DialogFooter>
+					<Button
+						type="button"
+						variant="secondary"
+						onClick={() => setOpen(false)}
+					>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						form="hook-form-ai-presets"
+						isLoading={isPending}
+					>
+						Save
+					</Button>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

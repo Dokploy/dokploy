@@ -121,10 +121,9 @@ export const ExportProject = ({
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
+					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
-					<Download className="size-4" />
 					<span>Export project</span>
 				</DropdownMenuItem>
 			</DialogTrigger>
@@ -209,6 +208,7 @@ export const ExportProject = ({
 						}
 						onClick={handleExport}
 					>
+						<Download />
 						Export
 					</Button>
 				</DialogFooter>

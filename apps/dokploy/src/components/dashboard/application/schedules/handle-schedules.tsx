@@ -1,18 +1,10 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import {
-	CheckIcon,
-	ChevronsUpDown,
-	DatabaseZap,
-	Info,
-	PenBoxIcon,
-	PlusCircle,
-	RefreshCw,
-} from "lucide-react";
+import { CheckIcon, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { type Control, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
 import {
@@ -26,7 +18,7 @@ import {
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
+	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -34,7 +26,6 @@ import {
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -54,34 +45,20 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Switch } from "~/components/ui/switch";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import type { CacheType } from "../domains/handle-domain";
+import {
+	ComposeServiceField,
+	ScheduleFormField,
+	SwitchRow,
+} from "./schedule-fields";
 import { getTimezoneLabel, TIMEZONES } from "./timezones";
-
-export const commonCronExpressions = [
-	{ label: "Every minute", value: "* * * * *" },
-	{ label: "Every hour", value: "0 * * * *" },
-	{ label: "Every day at midnight", value: "0 0 * * *" },
-	{ label: "Every Sunday at midnight", value: "0 0 * * 0" },
-	{ label: "Every month on the 1st at midnight", value: "0 0 1 * *" },
-	{ label: "Every 15 minutes", value: "*/15 * * * *" },
-	{ label: "Every weekday at midnight", value: "0 0 * * 1-5" },
-	{ label: "Custom", value: "custom" },
-];
 
 const formSchema = z
 	.object({
 		name: z.string().min(1, "Name is required"),
-		description: z.string().optional(),
-		cronExpression: z.string().min(1, "Cron expression is required"),
+		cronExpression: cronExpressionSchema,
 		shellType: z.enum(["bash", "sh"]).default("bash"),
 		command: z.string(),
 		enabled: z.boolean().default(true),
@@ -135,88 +112,6 @@ interface Props {
 	scheduleType?: "application" | "compose" | "server" | "dokploy-server";
 }
 
-export const ScheduleFormField = ({
-	name,
-	formControl,
-}: {
-	name: string;
-	formControl: Control<any>;
-}) => {
-	const [selectedOption, setSelectedOption] = useState("");
-
-	return (
-		<FormField
-			control={formControl}
-			name={name}
-			render={({ field }) => (
-				<FormItem>
-					<FormLabel className="flex items-center gap-2">
-						Schedule
-						<TooltipProvider>
-							<Tooltip>
-								<TooltipTrigger asChild>
-									<Info className="w-4 h-4 text-muted-foreground cursor-help" />
-								</TooltipTrigger>
-								<TooltipContent className="flex-col items-start">
-									<p>Cron expression format: minute hour day month weekday</p>
-									<p>Example: 0 0 * * * (daily at midnight)</p>
-								</TooltipContent>
-							</Tooltip>
-						</TooltipProvider>
-					</FormLabel>
-					<div className="flex flex-col gap-2">
-						<Select
-							value={selectedOption}
-							onValueChange={(value) => {
-								setSelectedOption(value);
-								field.onChange(value === "custom" ? "" : value);
-							}}
-						>
-							<FormControl>
-								<SelectTrigger>
-									<SelectValue placeholder="Select a predefined schedule" />
-								</SelectTrigger>
-							</FormControl>
-							<SelectContent>
-								{commonCronExpressions.map((expr) => (
-									<SelectItem key={expr.value} value={expr.value}>
-										{expr.label}
-										{expr.value !== "custom" && ` (${expr.value})`}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<div className="relative">
-							<FormControl>
-								<Input
-									placeholder="Custom cron expression (e.g., 0 0 * * *)"
-									{...field}
-									onChange={(e) => {
-										const value = e.target.value;
-										const commonExpression = commonCronExpressions.find(
-											(expression) => expression.value === value,
-										);
-										if (commonExpression) {
-											setSelectedOption(commonExpression.value);
-										} else {
-											setSelectedOption("custom");
-										}
-										field.onChange(e);
-									}}
-								/>
-							</FormControl>
-						</div>
-					</div>
-					<FormDescription>
-						Choose a predefined schedule or enter a custom cron expression
-					</FormDescription>
-					<FormMessage />
-				</FormItem>
-			)}
-		/>
-	);
-};
-
 export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [cacheType, setCacheType] = useState<CacheType>("cache");
@@ -225,7 +120,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		resolver: standardSchemaResolver(formSchema),
 		defaultValues: {
 			name: "",
-			description: "",
 			cronExpression: "",
 			shellType: "bash",
 			command: "",
@@ -265,7 +159,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		if (scheduleId && schedule) {
 			form.reset({
 				name: schedule.name,
-				description: schedule.description || "",
 				cronExpression: schedule.cronExpression,
 				shellType: schedule.shellType,
 				command: schedule.command,
@@ -324,15 +217,16 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 				{scheduleId ? (
 					<Button
 						variant="ghost"
-						size="icon"
-						className="group hover:bg-blue-500/10"
+						size="icon-sm"
+						className="text-muted-foreground"
+						aria-label="Edit"
 					>
-						<PenBoxIcon className="size-3.5 text-primary group-hover:text-blue-500" />
+						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button>
-						<PlusCircle className="w-4 h-4 mr-2" />
-						Add Schedule
+					<Button size="xs">
+						<Plus className="size-3.5" />
+						Add schedule
 					</Button>
 				)}
 			</DialogTrigger>
@@ -344,120 +238,30 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 				)}
 			>
 				<DialogHeader>
-					<DialogTitle>{scheduleId ? "Edit" : "Create"} Schedule</DialogTitle>
-					<DialogDescription>
-						{scheduleId ? "Manage" : "Create"} a schedule to run a task at a
-						specific time or interval.
-					</DialogDescription>
+					<DialogTitle>
+						{scheduleId ? "Edit schedule" : "New schedule"}
+					</DialogTitle>
 				</DialogHeader>
 				<Form {...form}>
-					<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+					<form
+						id="hook-form-schedule"
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid gap-5"
+					>
 						{scheduleTypeForm === "compose" && (
-							<div className="flex flex-col w-full gap-4">
-								{errorServices && (
-									<AlertBlock type="warning" className="wrap-anywhere">
-										{errorServices?.message}
-									</AlertBlock>
-								)}
-								<FormField
-									control={form.control}
-									name="serviceName"
-									render={({ field }) => (
-										<FormItem className="w-full">
-											<FormLabel>Service Name</FormLabel>
-											<div className="flex gap-2">
-												<Select
-													onValueChange={field.onChange}
-													defaultValue={field.value || ""}
-												>
-													<FormControl>
-														<SelectTrigger>
-															<SelectValue placeholder="Select a service name" />
-														</SelectTrigger>
-													</FormControl>
-
-													<SelectContent>
-														{services?.map((service, index) => (
-															<SelectItem
-																value={service}
-																key={`${service}-${index}`}
-															>
-																{service}
-															</SelectItem>
-														))}
-														<SelectItem value="none" disabled>
-															Empty
-														</SelectItem>
-													</SelectContent>
-												</Select>
-												<TooltipProvider delayDuration={0}>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="secondary"
-																type="button"
-																isLoading={isLoadingServices}
-																onClick={() => {
-																	if (cacheType === "fetch") {
-																		refetchServices();
-																	} else {
-																		setCacheType("fetch");
-																	}
-																}}
-															>
-																<RefreshCw className="size-4 text-muted-foreground" />
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent
-															side="left"
-															sideOffset={5}
-															className="max-w-40"
-														>
-															<p>
-																Fetch: Will clone the repository and load the
-																services
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-												<TooltipProvider delayDuration={0}>
-													<Tooltip>
-														<TooltipTrigger asChild>
-															<Button
-																variant="secondary"
-																type="button"
-																isLoading={isLoadingServices}
-																onClick={() => {
-																	if (cacheType === "cache") {
-																		refetchServices();
-																	} else {
-																		setCacheType("cache");
-																	}
-																}}
-															>
-																<DatabaseZap className="size-4 text-muted-foreground" />
-															</Button>
-														</TooltipTrigger>
-														<TooltipContent
-															side="left"
-															sideOffset={5}
-															className="max-w-40"
-														>
-															<p>
-																Cache: If you previously deployed this compose,
-																it will read the services from the last
-																deployment/fetch from the repository
-															</p>
-														</TooltipContent>
-													</Tooltip>
-												</TooltipProvider>
-											</div>
-
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</div>
+							<ComposeServiceField
+								formControl={form.control}
+								services={services}
+								isLoading={isLoadingServices}
+								error={errorServices}
+								onRefresh={() => {
+									if (cacheType === "fetch") {
+										refetchServices();
+									} else {
+										setCacheType("fetch");
+									}
+								}}
+							/>
 						)}
 
 						<FormField
@@ -465,35 +269,10 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							name="name"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										Task Name
-									</FormLabel>
+									<FormLabel>Name</FormLabel>
 									<FormControl>
-										<Input placeholder="Daily Database Backup" {...field} />
+										<Input placeholder="Nightly cleanup" {...field} />
 									</FormControl>
-									<FormDescription>
-										A descriptive name for your scheduled task
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="Backs up the database every day at midnight"
-											{...field}
-										/>
-									</FormControl>
-									<FormDescription>
-										Optional description of what this schedule does
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
@@ -509,41 +288,23 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							name="timezone"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										Timezone
-										<TooltipProvider>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<Info className="w-4 h-4 text-muted-foreground cursor-help" />
-												</TooltipTrigger>
-												<TooltipContent>
-													<p>
-														Select a timezone for the schedule. If not
-														specified, UTC will be used.
-													</p>
-												</TooltipContent>
-											</Tooltip>
-										</TooltipProvider>
-									</FormLabel>
+									<FormLabel>Timezone</FormLabel>
 									<Popover>
 										<PopoverTrigger asChild>
 											<FormControl>
 												<Button
 													variant="outline"
-													className={cn(
-														"w-full justify-between",
-														!field.value && "text-muted-foreground",
-													)}
+													className="w-full justify-between"
 												>
 													{getTimezoneLabel(field.value)}
-													<ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+													<ChevronsUpDown className="size-4 shrink-0 opacity-50" />
 												</Button>
 											</FormControl>
 										</PopoverTrigger>
 										<PopoverContent className="w-[400px] p-0" align="start">
 											<Command>
 												<CommandInput
-													placeholder="Search timezone..."
+													placeholder="Search timezone"
 													className="h-9"
 												/>
 												<CommandList>
@@ -556,14 +317,12 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 																		<CommandItem
 																			key={tz.value}
 																			value={`${region} ${tz.label} ${tz.value}`}
-																			onSelect={() => {
-																				field.onChange(tz.value);
-																			}}
+																			onSelect={() => field.onChange(tz.value)}
 																		>
 																			{tz.value}
 																			<CheckIcon
 																				className={cn(
-																					"ml-auto h-4 w-4",
+																					"ml-auto size-4",
 																					field.value === tz.value
 																						? "opacity-100"
 																						: "opacity-0",
@@ -579,9 +338,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 											</Command>
 										</PopoverContent>
 									</Popover>
-									<FormDescription>
-										Optional: Choose a timezone for the schedule execution time
-									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
@@ -589,55 +345,49 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 
 						{(scheduleTypeForm === "application" ||
 							scheduleTypeForm === "compose") && (
-							<>
-								<FormField
-									control={form.control}
-									name="shellType"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel className="flex items-center gap-2">
-												Shell Type
-											</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												defaultValue={field.value}
-											>
+							<div className="grid gap-2">
+								<FormLabel>Command</FormLabel>
+								<div className="flex gap-2">
+									<FormField
+										control={form.control}
+										name="shellType"
+										render={({ field }) => (
+											<FormItem className="w-24 shrink-0">
+												<Select
+													onValueChange={field.onChange}
+													value={field.value}
+												>
+													<FormControl>
+														<SelectTrigger aria-label="Shell">
+															<SelectValue />
+														</SelectTrigger>
+													</FormControl>
+													<SelectContent>
+														<SelectItem value="bash">bash</SelectItem>
+														<SelectItem value="sh">sh</SelectItem>
+													</SelectContent>
+												</Select>
+											</FormItem>
+										)}
+									/>
+									<FormField
+										control={form.control}
+										name="command"
+										render={({ field }) => (
+											<FormItem className="flex-1">
 												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Select shell type" />
-													</SelectTrigger>
+													<Input
+														placeholder="npm run cleanup"
+														className="font-mono"
+														{...field}
+													/>
 												</FormControl>
-												<SelectContent>
-													<SelectItem value="bash">Bash</SelectItem>
-													<SelectItem value="sh">Sh</SelectItem>
-												</SelectContent>
-											</Select>
-											<FormDescription>
-												Choose the shell to execute your command
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-								<FormField
-									control={form.control}
-									name="command"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel className="flex items-center gap-2">
-												Command
-											</FormLabel>
-											<FormControl>
-												<Input placeholder="npm run backup" {...field} />
-											</FormControl>
-											<FormDescription>
-												The command to execute in your container
-											</FormDescription>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
-							</>
+												<FormMessage />
+											</FormItem>
+										)}
+									/>
+								</div>
+							</div>
 						)}
 
 						{(scheduleTypeForm === "dokploy-server" ||
@@ -649,16 +399,14 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 									<FormItem>
 										<FormLabel>Script</FormLabel>
 										<FormControl>
-											<FormControl>
-												<CodeEditor
-													language="shell"
-													placeholder={`# This is a comment
-echo "Hello, world!"
-`}
-													className="h-96 font-mono"
-													{...field}
-												/>
-											</FormControl>
+											<CodeEditor
+												language="shell"
+												placeholder={
+													'# Runs on the server\necho "Hello, world!"'
+												}
+												className="h-64 font-mono"
+												{...field}
+											/>
 										</FormControl>
 										<FormMessage />
 									</FormItem>
@@ -666,27 +414,31 @@ echo "Hello, world!"
 							/>
 						)}
 
-						<FormField
-							control={form.control}
-							name="enabled"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel className="flex items-center gap-2">
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-										/>
-										Enabled
-									</FormLabel>
-								</FormItem>
-							)}
-						/>
-
-						<Button type="submit" isLoading={isPending} className="w-full">
-							{scheduleId ? "Update" : "Create"} Schedule
-						</Button>
+						<div className="rounded-lg border border-border">
+							<FormField
+								control={form.control}
+								name="enabled"
+								render={({ field }) => (
+									<SwitchRow
+										title="Enabled"
+										description="Run on the schedule above."
+										checked={field.value ?? false}
+										onCheckedChange={field.onChange}
+									/>
+								)}
+							/>
+						</div>
 					</form>
 				</Form>
+				<DialogFooter>
+					<Button variant="secondary" onClick={() => setIsOpen(false)}>
+						Cancel
+					</Button>
+					<Button form="hook-form-schedule" type="submit" isLoading={isPending}>
+						{!scheduleId && <Plus />}
+						{scheduleId ? "Save" : "Create"}
+					</Button>
+				</DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

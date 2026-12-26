@@ -1,4 +1,4 @@
-import { FilePlus } from "lucide-react";
+import { FilePlus, Plus } from "lucide-react";
 import { useState } from "react";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Button } from "~/components/ui/button";
@@ -46,7 +46,7 @@ export const CreateFileDialog = ({
 					variant="ghost"
 					size="icon"
 					type="button"
-					className={`h-6 w-6 ${alwaysVisible ? "" : "opacity-0 group-hover:opacity-100"}`}
+					className={`h-6 w-6 ${alwaysVisible ? "" : "opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100"}`}
 					title="Create file"
 				>
 					<FilePlus className="h-3 w-3" />
@@ -90,12 +90,13 @@ export const CreateFileDialog = ({
 					</div>
 					<DialogFooter>
 						<DialogClose asChild>
-							<Button variant="outline" type="button">
+							<Button variant="secondary" type="button">
 								Cancel
 							</Button>
 						</DialogClose>
 						<DialogClose asChild>
 							<Button type="submit" disabled={!filename.trim()}>
+								<Plus />
 								Create
 							</Button>
 						</DialogClose>

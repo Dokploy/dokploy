@@ -1,4 +1,4 @@
-import { Fingerprint, Loader2, Plus, Trash2 } from "lucide-react";
+import { Fingerprint, Loader2, Plus, Settings, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DateTooltip } from "~/components/shared/date-tooltip";
@@ -8,7 +8,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -90,18 +89,14 @@ export const ManagePasskeys = () => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="secondary">
-					<Fingerprint className="size-4 text-muted-foreground" />
-					Passkeys
+				<Button variant="outline" size="xs">
+					<Settings />
+					Manage passkeys
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Passkeys</DialogTitle>
-					<DialogDescription>
-						Sign in without a password using your device's biometrics, security
-						key, or password manager.
-					</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">
@@ -139,6 +134,7 @@ export const ManagePasskeys = () => {
 										)}
 									</div>
 									<DialogAction
+										type="destructive"
 										title="Remove this passkey?"
 										description={`You will no longer be able to sign in with it. This action cannot be undone.${lastPasskeyWarning}`}
 										onClick={() => handleDeletePasskey(passkey.id)}

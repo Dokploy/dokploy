@@ -44,6 +44,7 @@
     "@aws-sdk/client-secrets-manager": "^3.1108.0",
     "@aws-sdk/client-ssm": "3.1108.0",
     "@better-auth/api-key": "1.6.23",
+    "@better-auth/oauth-provider": "1.6.23",
     "@better-auth/passkey": "1.6.23",
     "@better-auth/scim": "1.6.23",
     "@better-auth/sso": "1.6.23",
@@ -62,6 +63,7 @@
     "better-auth": "1.6.23",
     "bl": "6.0.11",
     "boxen": "^7.1.1",
+    "cron-parser": "5.11.0",
     "date-fns": "3.6.0",
     "dockerode": "4.0.2",
     "dotenv": "16.4.5",
@@ -91,7 +93,7 @@
     "ssh2": "~1.16.0",
     "tar-stream": "3.2.1",
     "toml": "5.0.1",
-    "undici": "^6.29.1",
+    "undici": "^8.14.1",
     "ws": "8.23.1",
     "yaml": "2.8.3",
     "zod": "^4.6.6"
@@ -122,7 +124,7 @@
   },
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": "^24.22.1",
+    "node": "^26.15.1",
     "pnpm": ">=10.22.0"
   }
 }

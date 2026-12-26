@@ -1,13 +1,19 @@
 import { Link } from "@tanstack/react-router";
+import { TRPCClientError } from "@trpc/client";
 import { Logo } from "~/components/shared/logo";
-import { buttonVariants } from "~/components/ui/button";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
 
 interface Props {
 	statusCode?: number;
+	error?: unknown;
+	onRetry?: () => void;
 }
 
-export function ErrorPage({ statusCode }: Props) {
+export function ErrorPage({ statusCode, error, onRetry }: Props) {
+	const trpcData = error instanceof TRPCClientError ? error.data : undefined;
+	const message = error instanceof Error ? error.message : String(error ?? "");
+	const stack = trpcData?.stack || (error instanceof Error ? error.stack : "");
 	const displayStatusCode = statusCode || 500;
 	const { config: whitelabeling } = useWhitelabelingPublic();
 	const appName = whitelabeling?.appName || "Dokploy";
@@ -44,9 +50,34 @@ export function ErrorPage({ statusCode }: Props) {
 								{errorDescription}
 							</p>
 						)}
+						{message && (
+							<div className="mx-auto mt-6 max-w-2xl rounded-lg border border-border bg-muted/40 p-4 text-left">
+								<p className="break-words font-mono text-sm">{message}</p>
+								{trpcData?.code && (
+									<p className="mt-1 font-mono text-xs text-muted-foreground">
+										{trpcData.code}
+									</p>
+								)}
+								{stack && (
+									<details className="mt-3">
+										<summary className="cursor-pointer text-xs text-muted-foreground">
+											Stack trace
+										</summary>
+										<pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all font-mono text-[11px] text-muted-foreground">
+											{stack}
+										</pre>
+									</details>
+								)}
+							</div>
+						)}
 						<div className="mt-5 flex flex-col justify-center items-center gap-2 sm:flex-row sm:gap-3">
+							{onRetry && (
+								<Button variant="secondary" onClick={onRetry}>
+									Try again
+								</Button>
+							)}
 							<Link
-								to="/dashboard/home"
+								to="/projects"
 								className={buttonVariants({
 									variant: "secondary",
 									className: "flex flex-row gap-2",

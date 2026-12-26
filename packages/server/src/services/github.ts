@@ -8,7 +8,12 @@ import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { authGithub } from "../utils/providers/github";
-import { updatePreviewDeployment } from "./preview-deployment";
+import type { Application } from "./application";
+import { type Domain, getDomainHost } from "./domain";
+import {
+	type PreviewDeployment,
+	updatePreviewDeployment,
+} from "./preview-deployment";
 
 export type Github = typeof github.$inferSelect;
 export const createGithub = async (
@@ -101,97 +106,72 @@ export const getIssueComment = (
 
 	return finished;
 };
-interface CommentExists {
-	owner: string;
-	repository: string;
-	comment_id: number;
-	githubId: string;
-}
-export const issueCommentExists = async ({
-	owner,
-	repository,
-	comment_id,
-	githubId,
-}: CommentExists) => {
-	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
+
+export const isPullRequestOpen = async (
+	application: Pick<Application, "githubId" | "owner" | "repository">,
+	pullRequestNumber: number,
+) => {
 	try {
-		await octokit.rest.issues.getComment({
-			owner: owner || "",
-			repo: repository || "",
-			comment_id: comment_id,
+		const octokit = authGithub(
+			await findGithubById(application.githubId || ""),
+		);
+		const { data } = await octokit.rest.pulls.get({
+			owner: application.owner || "",
+			repo: application.repository || "",
+			pull_number: pullRequestNumber,
 		});
+		return data.state === "open";
+	} catch (error) {
+		console.error("Failed to read the pull request state:", error);
 		return true;
-	} catch {
-		return false;
 	}
 };
-interface Comment {
-	owner: string;
-	repository: string;
-	issue_number: string;
-	body: string;
-	comment_id: number;
-	githubId: string;
-}
-export const updateIssueComment = async ({
-	owner,
-	repository,
-	issue_number,
-	body,
-	comment_id,
-	githubId,
-}: Comment) => {
-	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
 
-	await octokit.rest.issues.updateComment({
-		owner: owner || "",
-		repo: repository || "",
-		issue_number: issue_number,
-		body,
-		comment_id: comment_id,
-	});
-};
+export const commentPreviewStatus = async (
+	application: Pick<Application, "name" | "githubId" | "owner" | "repository">,
+	preview: PreviewDeployment & { domain: Domain | null },
+	status: "success" | "error" | "running" | "initializing",
+) => {
+	if (!preview.pullRequestNumber || !preview.domain || !application.githubId) {
+		return;
+	}
+	try {
+		const octokit = authGithub(await findGithubById(application.githubId));
+		const repo = {
+			owner: application.owner || "",
+			repo: application.repository || "",
+		};
+		const body = `### Dokploy Preview Deployment\n\n${getIssueComment(
+			application.name,
+			status,
+			getDomainHost(preview.domain),
+		)}`;
 
-interface CommentCreate {
-	appName: string;
-	owner: string;
-	repository: string;
-	issue_number: string;
-	previewDomain: string;
-	githubId: string;
-	previewDeploymentId: string;
-}
+		if (preview.pullRequestCommentId) {
+			try {
+				await octokit.rest.issues.updateComment({
+					...repo,
+					comment_id: Number(preview.pullRequestCommentId),
+					body,
+				});
+				return;
+			} catch (error) {
+				if ((error as { status?: number }).status !== 404) throw error;
+			}
+		}
 
-export const createPreviewDeploymentComment = async ({
-	owner,
-	repository,
-	issue_number,
-	previewDomain,
-	appName,
-	githubId,
-	previewDeploymentId,
-}: CommentCreate) => {
-	const github = await findGithubById(githubId);
-	const octokit = authGithub(github);
-
-	const runningComment = getIssueComment(
-		appName,
-		"initializing",
-		previewDomain,
-	);
-
-	const issue = await octokit.rest.issues.createComment({
-		owner: owner || "",
-		repo: repository || "",
-		issue_number: Number.parseInt(issue_number),
-		body: `### Dokploy Preview Deployment\n\n${runningComment}`,
-	});
-
-	return await updatePreviewDeployment(previewDeploymentId, {
-		pullRequestCommentId: `${issue.data.id}`,
-	}).then((response) => response[0]);
+		const { data } = await octokit.rest.issues.createComment({
+			...repo,
+			issue_number: Number(preview.pullRequestNumber),
+			body,
+		});
+		preview.pullRequestCommentId = `${data.id}`;
+		await updatePreviewDeployment(preview.previewDeploymentId, {
+			pullRequestCommentId: preview.pullRequestCommentId,
+		});
+	} catch (error) {
+		console.error("Failed to update preview comment:", error);
+	}
 };
 
 /**

@@ -36,10 +36,6 @@ export const user = pgTable("user", {
 		.$defaultFn(() => nanoid()),
 	firstName: text("firstName").notNull().default(""),
 	lastName: text("lastName").notNull().default(""),
-	isRegistered: boolean("isRegistered").notNull().default(false),
-	expirationDate: text("expirationDate")
-		.notNull()
-		.$defaultFn(() => new Date().toISOString()),
 	createdAt2: text("createdAt")
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
@@ -103,7 +99,6 @@ export const usersRelations = relations(user, ({ one, many }) => ({
 
 const createSchema = createInsertSchema(user, {
 	id: z.string().min(1),
-	isRegistered: z.boolean().optional(),
 }).omit({
 	role: true,
 	trustedOrigins: true,

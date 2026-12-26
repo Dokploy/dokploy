@@ -73,7 +73,7 @@ export const useServerServices = (serverId: string, enabled: boolean) => {
 			}
 			toast.success(`${service.name} deleted successfully`);
 			await refetch();
-			utils.server.all.invalidate();
+			utils.server.invalidate();
 		} catch (error: any) {
 			toast.error(error.message);
 		} finally {
@@ -112,6 +112,7 @@ export const ServerServicesList = ({
 						</Button>
 					</a>
 					<DialogAction
+						type="destructive"
 						title="Delete Service"
 						description={`This will permanently delete "${service.name}" and all its associated data.`}
 						onClick={() => onDelete(service)}

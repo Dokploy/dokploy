@@ -17,6 +17,7 @@ import {
 import slug from "slugify";
 import { Client } from "ssh2";
 import { recreateDirectory } from "../utils/filesystem/directory";
+import { retireSshConnections } from "../utils/process/sshPool";
 import { deployAgent } from "./monitoring-setup";
 
 export const slugify = (text: string | undefined) => {
@@ -44,8 +45,6 @@ export const serverSetup = async (
 
 	const fullPath = path.join(LOGS_PATH, slugifyName);
 
-	await recreateDirectory(fullPath);
-
 	const deployment = await createServerDeployment({
 		serverId: server.serverId,
 		title: "Setup Server",
@@ -62,6 +61,8 @@ export const serverSetup = async (
 	};
 
 	try {
+		await recreateDirectory(fullPath);
+
 		const isBuildServer = server.serverType === "build";
 		onData?.(
 			isBuildServer
@@ -302,6 +303,8 @@ const installRequirements = async (
 					stream
 						.on("close", () => {
 							client.end();
+							// Open connections don't see the docker group the setup just added.
+							retireSshConnections(serverId);
 							resolve();
 						})
 						.on("data", (data: string) => {

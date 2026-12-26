@@ -282,10 +282,6 @@ export const testGiteaConnection = async (input: { giteaId: string }) => {
 			page++;
 		}
 
-		await updateGitea(giteaId, {
-			lastAuthenticatedAt: Math.floor(Date.now() / 1000),
-		});
-
 		return allRepos;
 	} catch (error) {
 		throw error;

@@ -170,7 +170,7 @@ export const sendServerSetupFailedEmail = async (
 			title: failure.title,
 			body: failure.body,
 			fix: failure.fix,
-			returnUrl: `${WEBSITE_URL}/dashboard/home?onboarding=connect`,
+			returnUrl: `${WEBSITE_URL}/onboarding?onboarding=connect`,
 		}),
 	);
 	await sendEmail({

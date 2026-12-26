@@ -1,8 +1,12 @@
-import { EyeOff, Loader2, Search } from "lucide-react";
+import { EyeOff, FolderGit2, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
-import { Badge } from "~/components/ui/badge";
+import {
+	EmptyState,
+	ListLoader,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -38,17 +42,18 @@ export const ManageRepositoryExclusions = ({ gitProviderId }: Props) => {
 						<DialogTrigger asChild>
 							<Button
 								variant="ghost"
-								size="icon"
-								className="group hover:bg-blue-500/10"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-foreground"
+								aria-label="Excluded repositories"
 							>
-								<EyeOff className="size-3.5 text-primary group-hover:text-blue-500" />
+								<EyeOff className="size-3.5" />
 							</Button>
 						</DialogTrigger>
 					</TooltipTrigger>
 					<TooltipContent>Excluded repositories</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>
-			<DialogContent className="sm:max-w-2xl">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
 					<DialogTitle>Excluded repositories</DialogTitle>
 					<DialogDescription>
@@ -58,7 +63,7 @@ export const ManageRepositoryExclusions = ({ gitProviderId }: Props) => {
 				</DialogHeader>
 				<ExclusionsEditor
 					gitProviderId={gitProviderId}
-					onSaved={() => setIsOpen(false)}
+					onClose={() => setIsOpen(false)}
 				/>
 			</DialogContent>
 		</Dialog>
@@ -67,8 +72,8 @@ export const ManageRepositoryExclusions = ({ gitProviderId }: Props) => {
 
 const ExclusionsEditor = ({
 	gitProviderId,
-	onSaved,
-}: Props & { onSaved: () => void }) => {
+	onClose,
+}: Props & { onClose: () => void }) => {
 	const utils = api.useUtils();
 	const { data, isPending, error } =
 		api.gitProvider.repositoryExclusions.useQuery({ gitProviderId });
@@ -129,7 +134,7 @@ const ExclusionsEditor = ({
 					utils.gitea.getGiteaRepositories.invalidate(),
 					utils.bitbucket.getBitbucketRepositories.invalidate(),
 				]);
-				onSaved();
+				onClose();
 			})
 			.catch((err) => {
 				toast.error(err?.message ?? "Error updating excluded repositories");
@@ -141,12 +146,7 @@ const ExclusionsEditor = ({
 	}
 
 	if (isPending) {
-		return (
-			<div className="flex items-center justify-center gap-2 min-h-[25vh] text-sm text-muted-foreground">
-				<Loader2 className="size-5 animate-spin" />
-				Loading repositories...
-			</div>
-		);
+		return <ListLoader rows={5} />;
 	}
 
 	return (
@@ -159,7 +159,7 @@ const ExclusionsEditor = ({
 			)}
 			<div className="flex items-center gap-3">
 				<div className="relative flex-1">
-					<Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+					<Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
 						placeholder="Search repositories"
 						value={search}
@@ -167,36 +167,49 @@ const ExclusionsEditor = ({
 						className="pl-9"
 					/>
 				</div>
-				<span className="text-sm text-muted-foreground whitespace-nowrap">
+				<span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
 					{selected.size} excluded
 				</span>
 			</div>
 
-			<div className="h-[50vh] overflow-y-auto rounded-md border">
-				{visibleRows.length === 0 ? (
-					<p className="p-6 text-center text-sm text-muted-foreground">
-						No repositories found
-					</p>
-				) : (
-					visibleRows.map((repo) => (
+			{visibleRows.length === 0 ? (
+				<EmptyState
+					icon={FolderGit2}
+					title="No repositories found"
+					description={
+						search
+							? "No repository matches your search."
+							: "This provider has no repositories to exclude."
+					}
+				/>
+			) : (
+				<div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border">
+					{visibleRows.map((repo) => (
 						<label
 							key={repo.id}
 							htmlFor={`exclude-${repo.id}`}
-							className="flex cursor-pointer items-center gap-3 border-b px-3 py-2 last:border-b-0 hover:bg-muted/50"
+							className="flex cursor-pointer items-center gap-3 border-b border-border px-4 py-2.5 transition-colors last:border-b-0 hover:bg-muted"
 						>
 							<Checkbox
 								id={`exclude-${repo.id}`}
 								checked={selected.has(repo.id)}
 								onCheckedChange={(checked) => toggle(repo.id, checked === true)}
 							/>
-							<span className="flex-1 truncate text-sm">{repo.name}</span>
-							{repo.missing && <Badge variant="outline">Not found</Badge>}
+							<span className="min-w-0 flex-1 truncate text-sm">
+								{repo.name}
+							</span>
+							{repo.missing && (
+								<StatusPill tone="warning">Not found</StatusPill>
+							)}
 						</label>
-					))
-				)}
-			</div>
+					))}
+				</div>
+			)}
 
 			<DialogFooter>
+				<Button variant="outline" onClick={onClose}>
+					Cancel
+				</Button>
 				<Button onClick={onSave} isLoading={isSaving} disabled={!edited}>
 					Save
 				</Button>
