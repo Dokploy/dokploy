@@ -111,3 +111,25 @@ describe("getRailpackCommand", () => {
 		);
 	});
 });
+
+describe("getRailpackCommand version fallback", () => {
+	it("falls back to the default version when railpackVersion is null", () => {
+		const command = getRailpackCommand(
+			createApplication({ railpackVersion: null }),
+		);
+
+		expect(command).toContain("railpack-frontend:v0.15.4");
+		expect(command).toContain("RAILPACK_VERSION=0.15.4");
+		expect(command).not.toContain("vnull");
+		expect(command).not.toContain("=null");
+	});
+
+	it("uses the configured version when set", () => {
+		const command = getRailpackCommand(
+			createApplication({ railpackVersion: "0.9.0" }),
+		);
+
+		expect(command).toContain("railpack-frontend:v0.9.0");
+		expect(command).toContain("RAILPACK_VERSION=0.9.0");
+	});
+});

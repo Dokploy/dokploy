@@ -79,11 +79,11 @@ export const apiCreateRegistry = createSchema
 		username: registryUsernameSchema,
 		password: z.string().min(1),
 		registryUrl: registryUrlSchema,
-		registryType: z.enum(["cloud"]),
 		imagePrefix: z.string().nullable().optional(),
 	})
 	.required()
 	.extend({
+		registryType: z.enum(["cloud"]).optional().default("cloud"),
 		serverId: z.string().optional(),
 	});
 
@@ -92,7 +92,7 @@ export const apiTestRegistry = createSchema.pick({}).extend({
 	username: registryUsernameSchema,
 	password: z.string().min(1),
 	registryUrl: registryUrlSchema,
-	registryType: z.enum(["cloud"]),
+	registryType: z.enum(["cloud"]).optional().default("cloud"),
 	imagePrefix: z.string().nullable().optional(),
 	serverId: z.string().optional(),
 });
