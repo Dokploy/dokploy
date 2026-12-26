@@ -70,6 +70,7 @@ export const findLibsqlById = async (libsqlId: string) => {
 				with: {
 					destination: {
 						columns: {
+							createdAt: false,
 							accessKey: false,
 							secretAccessKey: false,
 							encryptionKey: false,
