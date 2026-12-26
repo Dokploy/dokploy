@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { nanoid } from "nanoid";
 import type { ApiKeyAccess } from "../../lib/api-key-access";
+import { DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT } from "../../utils/organization-membership-limit";
 import { network } from "./network";
 import { projects } from "./project";
 import { server } from "./server";
@@ -74,6 +75,9 @@ export const organization = pgTable("organization", {
 	})
 		.notNull()
 		.default("none"),
+	membershipLimit: integer("membership_limit")
+		.notNull()
+		.default(DEFAULT_ORGANIZATION_MEMBERSHIP_LIMIT),
 	ownerId: text("owner_id")
 		.notNull()
 		.references(() => user.id, { onDelete: "cascade" }),
