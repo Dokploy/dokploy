@@ -32,6 +32,7 @@ import {
 	scheduleBackup,
 	updateBackupById,
 } from "@dokploy/server";
+import { getComposeBackupCredentialsError } from "@dokploy/server/db/validations/backup";
 import {
 	findDestinationById,
 	findDestinationByIdForOrganization,
@@ -99,6 +100,14 @@ const assertWebServerBackupAccess = async (
 	);
 };
 
+const assertComposeBackupCredentials = (
+	databaseType: string,
+	metadata: unknown,
+) => {
+	const message = getComposeBackupCredentialsError(databaseType, metadata);
+	if (message) throw new TRPCError({ code: "BAD_REQUEST", message });
+};
+
 export const backupRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateBackup)
@@ -121,6 +130,10 @@ export const backupRouter = createTRPCRouter({
 					);
 				} else {
 					await assertWebServerBackupAccess(ctx, input.destinationId);
+				}
+
+				if (input.backupType === "compose") {
+					assertComposeBackupCredentials(input.databaseType, input.metadata);
 				}
 
 				if (IS_CLOUD) {
@@ -242,6 +255,10 @@ export const backupRouter = createTRPCRouter({
 				} else {
 					await assertWebServerBackupAccess(ctx, existing.destinationId);
 					await assertWebServerBackupAccess(ctx, input.destinationId);
+				}
+
+				if (existing.backupType === "compose") {
+					assertComposeBackupCredentials(input.databaseType, input.metadata);
 				}
 
 				await updateBackupById(input.backupId, input);

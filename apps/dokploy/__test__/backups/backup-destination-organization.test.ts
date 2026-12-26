@@ -221,6 +221,70 @@ describe("backup endpoints scope destinations to the active organization", () =>
 	});
 });
 
+describe("compose backups need database credentials", () => {
+	const composeCreate = {
+		...createInput,
+		postgresId: undefined,
+		composeId: "cmp-1",
+		backupType: "compose" as const,
+		serviceName: "db",
+		destinationId: "dest-a",
+	};
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mocks.findDestinationRow.mockResolvedValue(ownDestination);
+		mocks.createBackup.mockResolvedValue({ backupId: "backup-1" });
+		mocks.findBackupById.mockResolvedValue({
+			backupId: "backup-1",
+			composeId: "cmp-1",
+			destinationId: "dest-a",
+			enabled: false,
+			databaseType: "postgres",
+			backupType: "compose",
+		});
+	});
+
+	it.each([
+		["postgres", undefined, "metadata.postgres.databaseUser"],
+		["postgres", null, "metadata.postgres.databaseUser"],
+		["postgres", { postgres: { databaseUser: "" } }, "databaseUser"],
+		["postgres", { postgres: { databaseUser: { op: "x" } } }, "databaseUser"],
+		["mariadb", { mariadb: { databaseUser: "app" } }, "databasePassword"],
+		["mongo", { postgres: { databaseUser: "app" } }, "metadata.mongo"],
+		["mysql", {}, "metadata.mysql.databaseRootPassword"],
+	] as const)(
+		"rejects creating a %s backup with %j",
+		async (databaseType, metadata, message) => {
+			await expect(
+				caller.create({ ...composeCreate, databaseType, metadata }),
+			).rejects.toThrow(message);
+			expect(mocks.createBackup).not.toHaveBeenCalled();
+		},
+	);
+
+	it("rejects removing the credentials on update", async () => {
+		await expect(
+			caller.update({
+				...updateInput,
+				destinationId: "dest-a",
+				metadata: {},
+			}),
+		).rejects.toThrow("metadata.postgres.databaseUser");
+		expect(mocks.updateBackupById).not.toHaveBeenCalled();
+	});
+
+	it("accepts complete credentials", async () => {
+		const metadata = { postgres: { databaseUser: "app" } };
+
+		await caller.create({ ...composeCreate, metadata });
+		await caller.update({ ...updateInput, destinationId: "dest-a", metadata });
+
+		expect(mocks.createBackup).toHaveBeenCalledTimes(1);
+		expect(mocks.updateBackupById).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe("restore access by role", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
