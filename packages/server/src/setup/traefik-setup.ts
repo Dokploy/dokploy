@@ -118,6 +118,10 @@ const recreateStandaloneTraefik = async ({
 				"/var/run/docker.sock:/var/run/docker.sock",
 			],
 			PortBindings: portBindings,
+			LogConfig: {
+				Type: "json-file",
+				Config: { "max-size": "50m", "max-file": "3" },
+			},
 		},
 		Env: env,
 	};
