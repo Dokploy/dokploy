@@ -84,6 +84,7 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			? (data as { createEnvFile?: boolean; sourceType?: string } | undefined)
 			: undefined;
 
+	const { isDirty } = form.formState;
 	const showCreateEnvFileToggle =
 		type === "compose" &&
 		(composeData?.sourceType !== "raw" || composeData?.createEnvFile === false);
@@ -92,14 +93,15 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		(showCreateEnvFileToggle &&
 			currentCreateEnvFile !== (composeData?.createEnvFile ?? true));
 
+	// Skip reset while editing so background refetches don't wipe edits
 	useEffect(() => {
-		if (data) {
+		if (data && !isDirty) {
 			form.reset({
 				environment: data.env || "",
 				createEnvFile: composeData?.createEnvFile ?? true,
 			});
 		}
-	}, [data, form]);
+	}, [data, isDirty, form]);
 
 	const onSubmit = async (formData: EnvironmentSchema) => {
 		mutateAsync({
@@ -117,7 +119,9 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Environments Added");
+				// Refetch before clearing isDirty, or the reset effect re-applies the pre-save value
 				await refetch();
+				form.reset(formData);
 			})
 			.catch(() => {
 				toast.error("Error adding environment");
