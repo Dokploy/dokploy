@@ -9,7 +9,7 @@ import {
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, sql } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
 import type { ApiKeyAccess } from "../lib/api-key-access";
 import { auth } from "../lib/auth";
@@ -502,6 +502,13 @@ export const createOrganizationUserWithCredentials = async ({
 };
 
 export const updateUser = async (userId: string, userData: Partial<User>) => {
+	const userColumns = getTableColumns(user);
+	const updates = Object.fromEntries(
+		Object.entries(userData).filter(
+			([key, value]) => key in userColumns && value !== undefined,
+		),
+	) as Partial<User>;
+
 	// Validate email if it's being updated
 	if (userData.email !== undefined) {
 		if (!userData.email || userData.email.trim() === "") {
@@ -532,11 +539,15 @@ export const updateUser = async (userId: string, userData: Partial<User>) => {
 		}
 	}
 
+	if (Object.keys(updates).length === 0) {
+		return db.query.user.findFirst({
+			where: eq(user.id, userId),
+		});
+	}
+
 	const userResult = await db
 		.update(user)
-		.set({
-			...userData,
-		})
+		.set(updates)
 		.where(eq(user.id, userId))
 		.returning()
 		.then((res) => res[0]);
