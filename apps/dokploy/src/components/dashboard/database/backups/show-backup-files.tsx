@@ -140,6 +140,7 @@ export const ShowBackupFiles = ({ backupId }: Props) => {
 										</TableCell>
 										<TableCell>
 											<Button
+												aria-label="Download backup"
 												variant="ghost"
 												size="icon"
 												className="size-8"

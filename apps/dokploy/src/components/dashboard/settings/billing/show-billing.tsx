@@ -399,6 +399,7 @@ export const ShowBilling = () => {
 									</span>
 									<div className="flex items-center gap-2 w-fit">
 										<Button
+											aria-label="Fewer servers"
 											variant="outline"
 											size="icon"
 											className="h-8 w-8"
@@ -437,6 +438,7 @@ export const ShowBilling = () => {
 											className="w-20 h-8"
 										/>
 										<Button
+											aria-label="More servers"
 											variant="outline"
 											size="icon"
 											className="h-8 w-8"
@@ -833,6 +835,7 @@ export const ShowBilling = () => {
 												Servers:
 											</span>
 											<Button
+												aria-label="Fewer servers"
 												disabled={hobbyServerQuantity <= 1}
 												variant="outline"
 												size="icon"
@@ -855,6 +858,7 @@ export const ShowBilling = () => {
 												className="text-center"
 											/>
 											<Button
+												aria-label="More servers"
 												variant="outline"
 												size="icon"
 												onClick={() => setHobbyServerQuantity((q) => q + 1)}
@@ -952,6 +956,7 @@ export const ShowBilling = () => {
 											</span>
 											<div className="flex items-center gap-2">
 												<Button
+													aria-label="Fewer servers"
 													disabled={
 														startupServerQuantity <= STARTUP_SERVERS_INCLUDED
 													}
@@ -980,6 +985,7 @@ export const ShowBilling = () => {
 													className="h-8 text-center"
 												/>
 												<Button
+													aria-label="More servers"
 													variant="outline"
 													size="icon"
 													className="h-8 w-8"
@@ -1160,6 +1166,7 @@ export const ShowBilling = () => {
 
 											<div className="flex items-center space-x-2">
 												<Button
+													aria-label="Fewer servers"
 													disabled={hobbyServerQuantity <= 1}
 													variant="outline"
 													onClick={() => {
@@ -1180,6 +1187,7 @@ export const ShowBilling = () => {
 												/>
 
 												<Button
+													aria-label="More servers"
 													variant="outline"
 													onClick={() => {
 														setHobbyServerQuantity(hobbyServerQuantity + 1);

@@ -106,6 +106,7 @@ function Input({
 						</button>
 					)}
 					<button
+						aria-label={showPassword ? "Hide password" : "Show password"}
 						type="button"
 						className="hover:text-foreground focus:outline-none"
 						onClick={() => setShowPassword(!showPassword)}
@@ -127,7 +128,12 @@ function Input({
 			{enableCopyButton ? (
 				<div className="flex w-full items-center space-x-2">
 					{inputElement}
-					<Button type="button" variant={"secondary"} onClick={handleCopy}>
+					<Button
+						aria-label="Copy value"
+						type="button"
+						variant={"secondary"}
+						onClick={handleCopy}
+					>
 						<Clipboard className="size-4 text-muted-foreground" />
 					</Button>
 				</div>

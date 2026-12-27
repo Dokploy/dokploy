@@ -76,6 +76,7 @@ export const DnsHelperModal = ({ domain, serverIp }: Props) => {
 											</p>
 										</div>
 										<Button
+											aria-label="Copy server IP"
 											variant="ghost"
 											size="icon"
 											onClick={() => copyToClipboard(serverIp || "")}

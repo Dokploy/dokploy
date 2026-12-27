@@ -485,6 +485,7 @@ export const SaveGiteaProviderCompose = ({ composeId }: Props) => {
 												}}
 											/>
 											<Button
+												aria-label="Add watch path"
 												type="button"
 												variant="outline"
 												size="icon"
