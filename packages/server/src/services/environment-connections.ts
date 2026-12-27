@@ -48,7 +48,10 @@ const readHosts = ([key, value]: Variable) =>
 			token.match(/^(?:([\w.-]+)=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
 		if (ALLOWED_CALLERS.test(prefix)) return [];
 		const authority = rest.split(/[/?#]/, 1)[0] ?? "";
-		const hasUser = rest.includes("@");
+		// In a URL, an @ after the first slash belongs to the path, unless a password holds that slash.
+		const hasUser =
+			rest.includes("@") &&
+			(!scheme || (!authority.includes("@") && /:(?!\d+$)/.test(authority)));
 		const afterUser = rest.slice(rest.lastIndexOf("@") + 1);
 		const candidates = [
 			...(scheme || !hasUser

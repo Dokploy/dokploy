@@ -134,6 +134,7 @@ describe("findServiceConnections", () => {
 		"postgres://orders:pa/ss#word@db-x1y2z3:5432/orders",
 		"jdbc:postgresql://db-x1y2z3:5432/orders",
 		"orders:password@tcp(db-x1y2z3:3306)/orders",
+		"orders/password@db-x1y2z3:1521/orders",
 		"host=db-x1y2z3 port=5432 user=orders",
 		"Server=db-x1y2z3;Port=5432;Database=orders",
 		"-Xmx1g -Dspring.datasource.url=jdbc:postgresql://db-x1y2z3:5432/orders",
@@ -152,6 +153,9 @@ describe("findServiceConnections", () => {
 		"EMAIL_FROM=Acme <noreply@acme.com>",
 		"CORS_ORIGIN=https://acme.com",
 		"ALLOWED_HOSTS=acme.com",
+		"URL=https://example.com/reset@web-x1y2z3",
+		"URL=https://example.com:8080/reset@web-x1y2z3",
+		"URL=https://user:secret@example.com/reset@web-x1y2z3",
 	])("does not take %s for a dependency", (variable) => {
 		expect(
 			findServiceConnections([

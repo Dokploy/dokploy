@@ -180,13 +180,15 @@ services:
 		["bad escapes", `"${"\\q".repeat(100_000)}"`],
 		["deep nesting", "[".repeat(200_000)],
 	])("give up quickly on %s", (_name, composeFile) => {
-		const start = performance.now();
+		// CPU time, because a busy machine stretches the clock.
+		const start = process.cpuUsage();
 		const { variables } = readCompose(
 			stack(composeFile).compose,
 			createBudget(),
 		);
+		const { user, system } = process.cpuUsage(start);
 		expect(variables).toEqual([]);
-		expect(performance.now() - start).toBeLessThan(2000);
+		expect((user + system) / 1000).toBeLessThan(2000);
 	});
 
 	it("accept the tags of Compose without a warning", () => {
@@ -341,6 +343,13 @@ networks:
 		expect(find({ domains })).toBe(true);
 		expect(find({ serviceNetworks: attach })).toBe(true);
 		expect(find({ domains, serviceNetworks: detach })).toBe(false);
+		const removed = [{ serviceName: "removed", attachDokployNetwork: true }];
+		expect(
+			finds(
+				"DB=postgres://removed:5432/app",
+				stack(joined, { serviceNetworks: removed }),
+			),
+		).toBe(false);
 		expect(find({ domains, isolatedDeployment: true })).toBe(false);
 	});
 

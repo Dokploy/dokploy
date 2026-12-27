@@ -176,12 +176,12 @@ export const readCompose = (compose: ComposeSource, budget: Budget) => {
 	}
 
 	// Domains and network settings are saved with the name the service has once deployed.
+	const exists = (name: string) => !file || aliases.has(name);
 	for (const { serviceName } of compose.domains) {
-		if (serviceName && (!file || aliases.has(serviceName))) {
-			attached.add(serviceName);
-		}
+		if (serviceName && exists(serviceName)) attached.add(serviceName);
 	}
 	for (const settings of compose.serviceNetworks ?? []) {
+		if (!exists(settings.serviceName)) continue;
 		if (settings.detachDokployNetwork) attached.delete(settings.serviceName);
 		else if (settings.attachDokployNetwork) attached.add(settings.serviceName);
 	}
