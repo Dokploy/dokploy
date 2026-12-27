@@ -16,6 +16,7 @@ import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
 import type { ServiceType } from "../advanced/show-resources";
 import { EnvSaveBar } from "./show";
+import { useVariablesSavedToast } from "./use-variables-saved-toast";
 
 const addEnvironmentSchema = z.object({
 	environment: z.string(),
@@ -32,6 +33,7 @@ interface Props {
 export const ShowEnvironment = ({ id, type }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canWrite = permissions?.envVars.write ?? false;
+	const showSavedToast = useVariablesSavedToast({ id, type });
 	const queryMap = {
 		compose: () =>
 			api.compose.one.useQuery({ composeId: id }, { enabled: !!id }),
@@ -116,11 +118,11 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 			}),
 		})
 			.then(async () => {
-				toast.success("Environments Added");
+				showSavedToast();
 				await refetch();
 			})
 			.catch(() => {
-				toast.error("Error adding environment");
+				toast.error("Error saving variables");
 			});
 	};
 

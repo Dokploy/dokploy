@@ -16,6 +16,7 @@ import {
 import { Secrets } from "~/components/ui/secrets";
 import { Switch } from "~/components/ui/switch";
 import { api } from "~/utils/api";
+import { useVariablesSavedToast } from "./use-variables-saved-toast";
 
 const addEnvironmentSchema = z.object({
 	env: z.string(),
@@ -34,6 +35,10 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canWrite = permissions?.envVars.write ?? false;
 	const utils = api.useUtils();
+	const showSavedToast = useVariablesSavedToast({
+		id: applicationId,
+		type: "application",
+	});
 	const { mutateAsync, isPending } =
 		api.application.saveEnvironment.useMutation();
 
@@ -96,7 +101,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 			applicationId,
 		})
 			.then(async () => {
-				toast.success("Variables saved");
+				showSavedToast();
 				// Otherwise the reset effect re-applies the pre-save cached value
 				utils.application.one.setData({ applicationId }, (prev) =>
 					prev ? { ...prev, ...formData } : prev,
