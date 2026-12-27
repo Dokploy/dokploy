@@ -1,8 +1,12 @@
+import { eq } from "drizzle-orm";
+import { db } from "../db";
+import { environments } from "../db/schema";
 import type { PlacementSwarm } from "../db/schema/shared";
 import { getAuthConfig } from "../utils/builders";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { findApplicationById, updateApplication } from "./application";
 import type { DockerNode } from "./cluster";
+import { resolveServiceNetworks } from "./network";
 
 const SPREAD_BY_NODE = "node.id";
 const WORKERS_ONLY = "node.role==worker";
@@ -236,7 +240,7 @@ export const getHighAvailabilityReplicas = async (applicationId: string) => {
 		application.serverId,
 		application.appName,
 		nodes,
-	);
+	).catch(() => []);
 
 	return {
 		tasks,
@@ -254,20 +258,79 @@ const listReplicas = async (
 	nodes: DockerNode[],
 ): Promise<HighAvailabilityReplica[]> => {
 	const docker = await getRemoteDocker(serverId);
-	const tasks = await docker
-		.listTasks({
-			filters: JSON.stringify({
-				service: [appName],
-				"desired-state": ["running"],
-			}),
-		})
-		.catch(() => []);
+	const tasks = await docker.listTasks({
+		filters: JSON.stringify({
+			service: [appName],
+			"desired-state": ["running"],
+		}),
+	});
 	const hostnames = new Map(nodes.map((n) => [n.ID, n.Description.Hostname]));
 
 	return tasks.map((t) => ({
 		node: hostnames.get(t.NodeID) ?? t.NodeID ?? "unassigned",
 		state: t.Status?.State ?? "unknown",
 	}));
+};
+
+export interface ReplicaSummary {
+	serviceId: string;
+	desired: number;
+	/** Null when Docker could not be reached. */
+	tasks: HighAvailabilityReplica[] | null;
+	network?: string;
+}
+
+export const findEnvironmentReplicas = async (
+	environmentId: string,
+	canAccess: (serviceId: string) => boolean,
+): Promise<ReplicaSummary[]> => {
+	const environment = await db.query.environments.findFirst({
+		where: eq(environments.environmentId, environmentId),
+		columns: { environmentId: true },
+		with: {
+			applications: {
+				columns: {
+					applicationId: true,
+					appName: true,
+					serverId: true,
+					replicas: true,
+					modeSwarm: true,
+					networkSwarm: true,
+					networkIds: true,
+					detachDokployNetwork: true,
+				},
+			},
+		},
+	});
+	const replicated = (environment?.applications ?? []).filter(
+		(application) =>
+			canAccess(application.applicationId) && desiredReplicas(application) > 1,
+	);
+
+	const nodesByServer = new Map<string | null, Promise<DockerNode[]>>();
+	const nodesOf = (serverId: string | null) => {
+		const nodes = nodesByServer.get(serverId) ?? listNodes(serverId);
+		nodesByServer.set(serverId, nodes);
+		return nodes;
+	};
+
+	return Promise.all(
+		replicated.map(async (application) => {
+			const { applicationId, appName, serverId } = application;
+			const [tasks, networks] = await Promise.all([
+				nodesOf(serverId)
+					.then((nodes) => listReplicas(serverId, appName, nodes))
+					.catch(() => null),
+				resolveServiceNetworks(application),
+			]);
+			return {
+				serviceId: applicationId,
+				desired: desiredReplicas(application),
+				tasks,
+				network: networks[0]?.Target,
+			};
+		}),
+	);
 };
 
 export const rebalanceHighAvailability = async (applicationId: string) => {

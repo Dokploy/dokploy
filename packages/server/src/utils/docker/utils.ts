@@ -469,6 +469,21 @@ export const removeService = async (
 	}
 };
 
+type VariableScope = "project" | "environment" | "service";
+
+export const resolveVariableReferences = (
+	value: string,
+	variables: Record<VariableScope, Record<string, string>>,
+	onMissing: (scope: VariableScope, ref: string, match: string) => string,
+) => {
+	const replaceFrom = (scope: VariableScope) => (match: string, ref: string) =>
+		variables[scope][ref] ?? onMissing(scope, ref, match);
+	return value
+		.replace(/\$\{\{project\.(.*?)\}\}/g, replaceFrom("project"))
+		.replace(/\$\{\{environment\.(.*?)\}\}/g, replaceFrom("environment"))
+		.replace(/\$\{\{(.*?)\}\}/g, replaceFrom("service"));
+};
+
 export const prepareEnvironmentVariables = (
 	serviceEnv: string | null,
 	projectEnv?: string | null,
@@ -491,47 +506,26 @@ export const prepareEnvironmentVariables = (
 	const environmentVars = parse(environmentEnv ?? "");
 	const serviceVars = parse(serviceEnv ?? "");
 
-	const resolvedVars = Object.entries(serviceVars).map(([key, value]) => {
-		let resolvedValue = value;
-
-		// Replace project variables
-		if (projectVars) {
-			resolvedValue = resolvedValue.replace(
-				/\$\{\{project\.(.*?)\}\}/g,
-				(_, ref) => {
-					if (projectVars[ref] !== undefined) {
-						return projectVars[ref];
-					}
+	const resolvedVars = Object.entries(serviceVars).map(
+		([key, value]) =>
+			`${key}=${resolveVariableReferences(
+				value,
+				{
+					project: projectVars,
+					environment: environmentVars,
+					service: serviceVars,
+				},
+				(scope, ref) => {
 					throw new Error(
-						`Invalid project environment variable: project.${ref}`,
+						{
+							project: `Invalid project environment variable: project.${ref}`,
+							environment: `Invalid environment variable: environment.${ref}`,
+							service: `Invalid service environment variable: ${ref}`,
+						}[scope],
 					);
 				},
-			);
-		}
-
-		// Replace environment variables
-		if (environmentVars) {
-			resolvedValue = resolvedValue.replace(
-				/\$\{\{environment\.(.*?)\}\}/g,
-				(_, ref) => {
-					if (environmentVars[ref] !== undefined) {
-						return environmentVars[ref];
-					}
-					throw new Error(`Invalid environment variable: environment.${ref}`);
-				},
-			);
-		}
-
-		// Replace self-references (service variables)
-		resolvedValue = resolvedValue.replace(/\$\{\{(.*?)\}\}/g, (_, ref) => {
-			if (serviceVars[ref] !== undefined) {
-				return serviceVars[ref];
-			}
-			throw new Error(`Invalid service environment variable: ${ref}`);
-		});
-
-		return `${key}=${resolvedValue}`;
-	});
+			)}`,
+	);
 
 	return resolvedVars;
 };
