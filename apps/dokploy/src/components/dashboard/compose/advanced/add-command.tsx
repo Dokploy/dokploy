@@ -1,9 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "~/components/ui/button";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
@@ -46,7 +44,7 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 
 	const utils = api.useUtils();
 
-	const { mutateAsync, isPending } = api.compose.update.useMutation();
+	const { mutateAsync } = api.compose.update.useMutation();
 
 	const form = useForm<AddCommand>({
 		defaultValues: {
@@ -56,32 +54,27 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 		resolver: zodResolver(AddRedirectSchema),
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				command: data.command || "",
-				pullImages: data.pullImages ?? false,
-			});
-		}
-	}, [form, form.reset, form.formState.isSubmitSuccessful, data]);
-
 	const onSubmit = async (formData: AddCommand) => {
 		await mutateAsync({
 			composeId,
 			command: formData.command,
 			pullImages: formData.pullImages,
-		})
-			.then(async () => {
-				toast.success("Command Updated");
-				refetch();
-				await utils.compose.one.invalidate({
-					composeId,
-				});
-			})
-			.catch(() => {
-				toast.error("Error updating the command");
-			});
+		});
+		refetch();
+		await utils.compose.one.invalidate({
+			composeId,
+		});
 	};
+
+	useSettingsForm({
+		label: "Deploy command",
+		form,
+		saved: data && {
+			command: data.command || "",
+			pullImages: data.pullImages ?? false,
+		},
+		onSubmit,
+	});
 
 	return (
 		<Card>
@@ -91,7 +84,7 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="grid w-full gap-4"
 					>
 						<div className="flex flex-col gap-4">
@@ -138,11 +131,6 @@ export const AddCommandCompose = ({ composeId }: Props) => {
 									</FormItem>
 								)}
 							/>
-						</div>
-						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" size="sm">
-								Save
-							</Button>
 						</div>
 					</form>
 				</Form>
