@@ -2,6 +2,7 @@ import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
@@ -18,6 +19,7 @@ import { parse, stringify } from "yaml";
 import { paths } from "../constants";
 import { sleep } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
+import { removeEmptyMaps } from "../utils/traefik/application";
 import type { FileConfig } from "../utils/traefik/file-types";
 import type { MainTraefikConfig } from "../utils/traefik/types";
 
@@ -469,6 +471,28 @@ export const createDefaultServerTraefikConfig = () => {
 		yamlStr,
 		"utf8",
 	);
+};
+
+// Releases before 0.30.3 left these files behind for applications without a domain.
+export const repairEmptyTraefikConfigs = () => {
+	const { DYNAMIC_TRAEFIK_PATH } = paths();
+	if (!existsSync(DYNAMIC_TRAEFIK_PATH)) return;
+	for (const file of readdirSync(DYNAMIC_TRAEFIK_PATH)) {
+		if (!file.endsWith(".yml")) continue;
+		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, file);
+		try {
+			const config = parse(readFileSync(configPath, "utf8")) as FileConfig;
+			if (!config || !removeEmptyMaps(config)) continue;
+			if (Object.keys(config).length === 0) {
+				rmSync(configPath);
+			} else {
+				writeFileSync(configPath, stringify(config), "utf8");
+			}
+			console.log(`Removed empty Traefik sections from ${file}`);
+		} catch (error) {
+			console.error(`Could not check ${configPath} for empty sections`, error);
+		}
+	}
 };
 
 export const getDefaultTraefikConfig = () => {

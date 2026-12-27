@@ -296,6 +296,19 @@ export const writeTraefikConfigInPath = async (
 	}
 };
 
+// Traefik rejects an empty `routers: {}`, `services: {}` or `http: {}` and stops loading every file.
+export const removeEmptyMaps = (config: FileConfig) => {
+	const http = config.http as Record<string, object | null> | undefined;
+	if (!http) return false;
+	const emptyKeys = Object.keys(http).filter(
+		(key) => Object.keys(http[key] ?? {}).length === 0,
+	);
+	for (const key of emptyKeys) delete http[key];
+	const isEmpty = Object.keys(http).length === 0;
+	if (isEmpty) delete config.http;
+	return isEmpty || emptyKeys.length > 0;
+};
+
 export const writeTraefikConfig = (
 	traefikConfig: FileConfig,
 	appName: string,
@@ -303,6 +316,7 @@ export const writeTraefikConfig = (
 	try {
 		const { DYNAMIC_TRAEFIK_PATH } = paths();
 		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+		removeEmptyMaps(traefikConfig);
 		const yamlStr = stringify(traefikConfig);
 		fs.writeFileSync(configPath, yamlStr, "utf8");
 	} catch (e) {
@@ -319,6 +333,7 @@ export const writeTraefikConfigRemote = async (
 	try {
 		const { DYNAMIC_TRAEFIK_PATH } = paths(true);
 		const configPath = path.join(DYNAMIC_TRAEFIK_PATH, `${appName}.yml`);
+		removeEmptyMaps(traefikConfig);
 		const yamlStr = stringify(traefikConfig);
 		await writeFileRemote(serverId, configPath, yamlStr);
 	} catch (e) {
