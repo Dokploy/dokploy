@@ -29,6 +29,7 @@ interface Props {
 }
 
 type Point = { x: number; y: number };
+type View = Point & { zoom: number };
 
 const COLUMNS = 4;
 const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
@@ -103,11 +104,12 @@ export const Canvas = ({
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
+	const autoPan = useRef<{ from: View; to: View } | null>(null);
 	const columns = Math.min(
 		COLUMNS,
 		Math.max(1, Math.floor((window.innerWidth - INITIAL_VIEW.x) / 260)),
 	);
-	const [view, setView] = useState(INITIAL_VIEW);
+	const [view, setView] = useState<View>(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
 	const [panning, setPanning] = useState(false);
 	const [confirm, setConfirm] = useState<{
@@ -118,6 +120,7 @@ export const Canvas = ({
 	useEffect(() => {
 		setPositions(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
 		setView(INITIAL_VIEW);
+		autoPan.current = null;
 	}, [storageKey]);
 
 	useEffect(() => {
@@ -194,33 +197,49 @@ export const Canvas = ({
 	}, [services.length]);
 
 	useEffect(() => {
+		const animateTo = (next: View) => {
+			setPanning(true);
+			setView(next);
+			const timer = setTimeout(() => setPanning(false), 300);
+			return () => {
+				clearTimeout(timer);
+				setPanning(false);
+			};
+		};
+		const from = autoPan.current?.to === view ? autoPan.current.from : view;
+		if (!selectedId) {
+			autoPan.current = null;
+			return from === view ? undefined : animateTo(from);
+		}
 		const viewport = viewportRef.current;
-		const node = viewport?.querySelector(`[data-node-id="${selectedId}"]`);
+		const node = viewport?.querySelector<HTMLElement>(
+			`[data-node-id="${selectedId}"]`,
+		);
 		if (!viewport || !node || window.innerWidth < 768) return;
 		const rect = viewport.getBoundingClientRect();
-		const box = node.getBoundingClientRect();
+		const left = rect.left + view.x + node.offsetLeft * view.zoom;
+		const top = rect.top + view.y + node.offsetTop * view.zoom;
+		const width = node.offsetWidth * view.zoom;
+		const right = left + width;
+		const bottom = top + node.offsetHeight * view.zoom;
 		// Mirrors the drawer width in service-panel.tsx: clamp(680px, 66vw, 1120px).
 		const drawer = Math.min(1120, Math.max(680, window.innerWidth * 0.66));
 		const visibleRight = rect.right - drawer;
 		const margin = 32;
-		if (box.left >= rect.left + margin && box.right <= visibleRight - margin) {
+		if (left >= rect.left + margin && right <= visibleRight - margin) {
 			return;
 		}
-		const target = rect.left + (visibleRight - rect.left - box.width) / 2;
-		const dx = Math.max(target, rect.left + margin) - box.left;
+		const target = rect.left + (visibleRight - rect.left - width) / 2;
+		const dx = Math.max(target, rect.left + margin) - left;
 		const dy =
-			box.top < rect.top + margin
-				? rect.top + margin - box.top
-				: box.bottom > rect.bottom - margin
-					? rect.bottom - margin - box.bottom
+			top < rect.top + margin
+				? rect.top + margin - top
+				: bottom > rect.bottom - margin
+					? rect.bottom - margin - bottom
 					: 0;
-		setPanning(true);
-		setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-		const timer = setTimeout(() => setPanning(false), 300);
-		return () => {
-			clearTimeout(timer);
-			setPanning(false);
-		};
+		const to = { ...view, x: view.x + dx, y: view.y + dy };
+		autoPan.current = { from, to };
+		return animateTo(to);
 	}, [selectedId]);
 
 	const positionOf = (id: string, index: number) =>
