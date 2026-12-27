@@ -47,6 +47,40 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 	const { data, refetch } = queryMap[type]
 		? queryMap[type]()
 		: api.mongo.one.useQuery({ mongoId: id }, { enabled: !!id });
+	const utils = api.useUtils();
+	const setCachedEnv = (env: string, createEnvFile: boolean) => {
+		const setDataMap = {
+			compose: () =>
+				utils.compose.one.setData({ composeId: id }, (prev) =>
+					prev ? { ...prev, env, createEnvFile } : prev,
+				),
+			libsql: () =>
+				utils.libsql.one.setData({ libsqlId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mariadb: () =>
+				utils.mariadb.one.setData({ mariadbId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mongo: () =>
+				utils.mongo.one.setData({ mongoId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			mysql: () =>
+				utils.mysql.one.setData({ mysqlId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			postgres: () =>
+				utils.postgres.one.setData({ postgresId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+			redis: () =>
+				utils.redis.one.setData({ redisId: id }, (prev) =>
+					prev ? { ...prev, env } : prev,
+				),
+		};
+		(setDataMap[type] ?? setDataMap.mongo)();
+	};
 	const [isEnvVisible, setIsEnvVisible] = useState(true);
 	const completionSource = useEnvCompletionSource({
 		projectEnv: data?.environment?.project?.env,
@@ -119,9 +153,23 @@ export const ShowEnvironment = ({ id, type }: Props) => {
 		})
 			.then(async () => {
 				toast.success("Environments Added");
-				// Refetch before clearing isDirty, or the reset effect re-applies the pre-save value
-				await refetch();
+				// Otherwise the reset effect re-applies the pre-save cached value,
+				// including when the refetch below fails
+				setCachedEnv(formData.environment, formData.createEnvFile);
+				// Keep edits typed while the save was in flight, as unsaved changes
+				const current = form.getValues();
 				form.reset(formData);
+				if (current.environment !== formData.environment) {
+					form.setValue("environment", current.environment, {
+						shouldDirty: true,
+					});
+				}
+				if (current.createEnvFile !== formData.createEnvFile) {
+					form.setValue("createEnvFile", current.createEnvFile, {
+						shouldDirty: true,
+					});
+				}
+				await refetch();
 			})
 			.catch(() => {
 				toast.error("Error adding environment");
