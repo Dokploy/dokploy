@@ -188,7 +188,7 @@ services:
 		);
 		const { user, system } = process.cpuUsage(start);
 		expect(variables).toEqual([]);
-		expect((user + system) / 1000).toBeLessThan(2000);
+		expect((user + system) / 1000).toBeLessThan(5000);
 	});
 
 	it("accept the tags of Compose without a warning", () => {

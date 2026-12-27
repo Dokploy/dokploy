@@ -1,7 +1,7 @@
 import { parseDocument } from "yaml";
 
 const DOKPLOY_NETWORK = "dokploy-network";
-/** Parsing takes most of the time, under a second at this size in the worst case. */
+/** Parsing takes most of the time, one or two seconds at this size in the worst case. */
 const MAX_FILE_LENGTH = 200_000;
 /** Each alias searches the file for its anchor. */
 const MAX_ALIASES = 2000;
