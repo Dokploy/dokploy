@@ -231,6 +231,7 @@ describe("commands", () => {
 		["command: 'worker --redis ${REDIS:-redis://cache-x1y2z3}'", ["command"]],
 		["command: worker --cors-origin http://cache-x1y2z3", []],
 		["command: worker --cors-origin=http://cache-x1y2z3", []],
+		["command: 'worker --cors-origin \"http://cache-x1y2z3\"'", []],
 		["command: worker", []],
 		["command: {a: b}", []],
 		["command:", []],
@@ -260,7 +261,13 @@ describe("commands", () => {
 			0;
 		expect(finds("app --redis-host redis")).toBe(true);
 		expect(finds("app --cache redis:6379")).toBe(true);
+		expect(finds('app --redis-host "redis"')).toBe(true);
+		expect(finds("app --redis-host='redis'")).toBe(true);
+		expect(finds('sh -c "app --redis-host \\"redis\\""')).toBe(true);
+		expect(finds("sh -c 'REDIS_HOST=\"redis\" app'")).toBe(true);
+		expect(finds("sh -c 'REDIS_HOST=redis app'")).toBe(true);
 		expect(finds("app --driver redis")).toBe(false);
+		expect(finds('app --driver "redis"')).toBe(false);
 		expect(finds("redis")).toBe(false);
 	});
 });

@@ -89,11 +89,14 @@ function* readList(node: unknown, budget: Budget) {
 }
 
 /**
- * Writes `--redis-host cache` as `--redis-host=cache`, so the flag tells what its
+ * Writes `--redis-host "cache"` as `--redis-host=cache`, so the flag tells what its
  * value is, as the name of a variable does.
  */
 export const joinFlags = (command: string) =>
-	command.replace(/(^|\s)(--?[\w.-]+)\s+(?=[^\s-])/g, "$1$2=");
+	command
+		.replace(/\\(?=["'])/g, "")
+		.replace(/(^|\s)(--?[\w.-]+)\s+(?=[^\s-])/g, "$1$2=")
+		.replace(/=(["'])([^\s"'=]+)\1/g, "=$2");
 
 const parseFile = ({ sourceType, composeFile }: ComposeSource) => {
 	// Compose files from Git are only read when they are deployed.
