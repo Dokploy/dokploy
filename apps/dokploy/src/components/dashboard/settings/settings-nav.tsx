@@ -44,7 +44,7 @@ export function SettingsNav({
 			<nav
 				aria-label="Settings"
 				className={cn(
-					"box-border flex flex-col gap-[18px] px-4 pt-6 pb-10 max-[760px]:pt-1 max-[760px]:pb-5 min-[761px]:sticky min-[761px]:top-[114px] min-[761px]:max-h-[calc(100vh-114px)] min-[761px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]",
+					"box-border flex flex-col gap-[18px] px-4 pt-6 pb-10 max-[760px]:pt-1 max-[760px]:pb-5 min-[761px]:sticky min-[761px]:top-[114px] min-[761px]:max-h-[calc(100vh-114px-var(--banner-height,0px))] min-[761px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]",
 					!open && "max-[760px]:hidden",
 				)}
 			>
