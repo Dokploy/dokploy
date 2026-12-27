@@ -103,6 +103,18 @@ describe("findEnvironmentConnections", () => {
 		]);
 	});
 
+	it("reads the command and arguments of an application", async () => {
+		setEnvironment({
+			applications: [
+				application("web", { command: "node app", args: ["--db", "db-x1"] }),
+				application("db"),
+			],
+		});
+		expect(await find()).toEqual([
+			{ from: "web", to: "db", keys: ["command"] },
+		]);
+	});
+
 	it("resolves project and environment variables", async () => {
 		setEnvironment({
 			project: { env: "DB=db-x1" },

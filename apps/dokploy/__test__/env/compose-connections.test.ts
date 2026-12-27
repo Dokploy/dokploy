@@ -213,6 +213,58 @@ services:
 	});
 });
 
+describe("commands", () => {
+	const keysOf = (fields: string, env: string | null = null) =>
+		findServiceConnections([
+			{ ...stack(`services: {one: {${fields}}}`), envs: [env] },
+			service("cache"),
+		]).flatMap(({ keys }) => keys);
+
+	it.each([
+		["command: worker --redis redis://cache-x1y2z3:6379", ["command"]],
+		["command: [worker, --redis, 'redis://cache-x1y2z3:6379']", ["command"]],
+		[
+			"entrypoint: [sh, -c, 'wait-for cache-x1y2z3:6379 && run']",
+			["entrypoint"],
+		],
+		["command: 'sh -c \"redis-cli -h cache-x1y2z3 ping\"'", ["command"]],
+		["command: 'worker --redis ${REDIS:-redis://cache-x1y2z3}'", ["command"]],
+		["command: worker --cors-origin http://cache-x1y2z3", []],
+		["command: worker --cors-origin=http://cache-x1y2z3", []],
+		["command: worker", []],
+		["command: {a: b}", []],
+		["command:", []],
+	])("of a compose: %s", (fields, expected) => {
+		expect(keysOf(fields)).toEqual(expected);
+	});
+
+	it("follow a variable of the compose", () => {
+		expect(
+			keysOf("command: worker --redis $REDIS", "REDIS=redis://cache-x1y2z3"),
+		).toEqual(["REDIS", "command"]);
+	});
+
+	it("of an application count too", () => {
+		expect(
+			findServiceConnections([
+				{ ...service("web"), command: "node app --db db-x1y2z3" },
+				service("db"),
+			]),
+		).toEqual([{ from: "web", to: "db", keys: ["command"] }]);
+	});
+
+	it("use the flag to tell an address from a common word", () => {
+		const target = stack("services: {redis: {networks: [dokploy-network]}}");
+		const finds = (command: string) =>
+			findServiceConnections([{ ...service("web"), command }, target]).length >
+			0;
+		expect(finds("app --redis-host redis")).toBe(true);
+		expect(finds("app --cache redis:6379")).toBe(true);
+		expect(finds("app --driver redis")).toBe(false);
+		expect(finds("redis")).toBe(false);
+	});
+});
+
 describe("services of a compose as targets", () => {
 	const joined = `
 services:

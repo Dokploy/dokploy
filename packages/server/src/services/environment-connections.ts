@@ -6,6 +6,7 @@ import {
 	type ComposeSource,
 	createBudget,
 	interpolateCompose,
+	joinFlags,
 	readCompose,
 } from "../utils/docker/compose/connections";
 import { resolveVariableReferences } from "../utils/docker/utils";
@@ -25,6 +26,7 @@ export interface ConnectionService {
 	/** Reachable from any server. */
 	domains?: string[];
 	envs: (string | null)[];
+	command?: string;
 	compose?: ComposeSource;
 }
 
@@ -44,6 +46,7 @@ const readHosts = ([key, value]: Variable) =>
 	value.split(SEPARATORS).flatMap((token) => {
 		const [, prefix = "", scheme, rest = ""] =
 			token.match(/^(?:([\w.-]+)=)?([a-z][\w+.:-]*:\/\/)?(.*)$/i) ?? [];
+		if (ALLOWED_CALLERS.test(prefix)) return [];
 		const authority = rest.split(/[/?#]/, 1)[0] ?? "";
 		const hasUser = rest.includes("@");
 		const afterUser = rest.slice(rest.lastIndexOf("@") + 1);
@@ -122,6 +125,9 @@ export const findServiceConnections = (
 
 	return services.flatMap((service) => {
 		const variables = service.envs.flatMap((env) => readVariables(env, shared));
+		if (service.command) {
+			variables.push(["command", joinFlags(service.command)]);
+		}
 		const compose = composes.get(service.id);
 		if (compose) {
 			const env: Record<string, string> = {};
@@ -191,6 +197,8 @@ export const findEnvironmentConnections = async (
 					serverId: true,
 					env: true,
 					buildArgs: true,
+					command: true,
+					args: true,
 				},
 				with: { domains },
 			},
@@ -243,6 +251,7 @@ export const findEnvironmentConnections = async (
 			hosts: [row.appName],
 			domains: domainHosts(row),
 			envs: [row.env, row.buildArgs],
+			command: [row.command, ...(row.args ?? [])].filter(Boolean).join(" "),
 		})),
 		...environment.compose.map((row) => ({
 			id: row.composeId,

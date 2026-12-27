@@ -88,6 +88,13 @@ function* readList(node: unknown, budget: Budget) {
 	}
 }
 
+/**
+ * Writes `--redis-host cache` as `--redis-host=cache`, so the flag tells what its
+ * value is, as the name of a variable does.
+ */
+export const joinFlags = (command: string) =>
+	command.replace(/(^|\s)(--?[\w.-]+)\s+(?=[^\s-])/g, "$1$2=");
+
 const parseFile = ({ sourceType, composeFile }: ComposeSource) => {
 	// Compose files from Git are only read when they are deployed.
 	if (sourceType !== "raw" || composeFile.length > MAX_FILE_LENGTH) return null;
@@ -147,6 +154,10 @@ export const readCompose = (compose: ComposeSource, budget: Budget) => {
 					const text = readScalar(value, budget);
 					if (text) variables.push([variable, text]);
 				}
+			} else if (field === "command" || field === "entrypoint") {
+				const text =
+					readScalar(node, budget) ?? [...readList(node, budget)].join(" ");
+				variables.push([field, joinFlags(text)]);
 			} else if (field === "networks") {
 				for (const network of readList(node, budget)) {
 					if (dokployNetworks.has(network)) attached.add(name);
