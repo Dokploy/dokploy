@@ -9,6 +9,7 @@ import { ProjectSettings } from "./project-settings";
 import { ProjectSwitcher } from "./project-switcher";
 import { ServiceDetails } from "./service-details";
 import { getEnvironmentServices } from "./services";
+import { LeaveGuardProvider, useLeaveGuard } from "./settings-drafts";
 import { SharedVariables } from "./shared-variables";
 
 const route = getRouteApi("/_app/project/$projectId");
@@ -24,6 +25,7 @@ export const ProjectPage = () => {
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
 	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("canvas");
+	const leaveGuard = useLeaveGuard();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const views = VIEWS.filter(
 		(v) =>
@@ -64,7 +66,12 @@ export const ProjectPage = () => {
 					type="button"
 					role="tab"
 					aria-selected={v.id === view}
-					onClick={() => setView(v.id)}
+					onClick={() => {
+						if (v.id === view) return;
+						const open = () => setView(v.id);
+						if (leaveGuard.current) leaveGuard.current(open);
+						else open();
+					}}
 					className={cn(
 						"flex-none px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
 						"aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]",
@@ -126,7 +133,11 @@ export const ProjectPage = () => {
 							})
 						}
 					/>
-					{selected && <ServiceDetails service={selected} />}
+					{selected && (
+						<LeaveGuardProvider value={leaveGuard}>
+							<ServiceDetails service={selected} />
+						</LeaveGuardProvider>
+					)}
 				</div>
 			)}
 			{view === "variables" && environmentId && (
