@@ -27,6 +27,8 @@ export const UnitInput = ({
 	const toStored = (next: number) =>
 		next <= 0 ? "" : String(Math.round(next * factor));
 	const set = (next: number) => onChange(toStored(next));
+	const increase = () => set((Math.floor(current / step) + 1) * step);
+	const decrease = () => set((Math.ceil(current / step) - 1) * step);
 	const typing = draft !== "" && toStored(Number(draft)) === (value ?? "");
 	return (
 		<div className="flex h-9 items-center rounded-md border has-[:disabled]:opacity-60 border-input bg-card pr-1 focus-within:border-muted-foreground/30">
@@ -45,7 +47,8 @@ export const UnitInput = ({
 				onKeyDown={(e) => {
 					if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
 					e.preventDefault();
-					set(current + (e.key === "ArrowUp" ? step : -step));
+					if (e.key === "ArrowUp") increase();
+					else decrease();
 				}}
 				className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
 			/>
@@ -54,7 +57,7 @@ export const UnitInput = ({
 				type="button"
 				aria-label={`Decrease by ${step} ${unit}`}
 				disabled={disabled || current <= 0}
-				onClick={() => set(current - step)}
+				onClick={decrease}
 				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
 			>
 				<Minus className="size-3.5" />
@@ -63,7 +66,7 @@ export const UnitInput = ({
 				type="button"
 				aria-label={`Increase by ${step} ${unit}`}
 				disabled={disabled}
-				onClick={() => set(current + step)}
+				onClick={increase}
 				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
 			>
 				<Plus className="size-3.5" />
