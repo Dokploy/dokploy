@@ -213,6 +213,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="Memory limit"
 												value={field.value}
 												onChange={field.onChange}
 												unit="MB"
@@ -236,6 +237,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="Memory reservation"
 												value={field.value}
 												onChange={field.onChange}
 												unit="MB"
@@ -260,6 +262,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="CPU limit"
 												value={field.value}
 												onChange={field.onChange}
 												unit="CPU"
@@ -280,6 +283,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="CPU reservation"
 												value={field.value}
 												onChange={field.onChange}
 												unit="CPU"
@@ -323,6 +327,7 @@ export const ShowResources = ({ id, type }: Props) => {
 											<FormItem>
 												<FormControl>
 													<UnitInput
+														label="Shared memory"
 														value={field.value}
 														onChange={field.onChange}
 														unit="MB"
