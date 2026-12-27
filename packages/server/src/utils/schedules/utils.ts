@@ -6,6 +6,7 @@ import {
 	createDeploymentSchedule,
 	updateDeployment,
 	updateDeploymentStatus,
+	writeDeploymentErrorLog,
 } from "@dokploy/server/services/deployment";
 import {
 	assertScheduleTarget,
@@ -123,6 +124,9 @@ export const runCommand = async (scheduleId: string) => {
 							serverId: serverId || null,
 							command: `cat >> ${quote([deployment.logPath])}`,
 						},
+					}).catch(async (error) => {
+						await writeDeploymentErrorLog(deployment, serverId, error);
+						throw error;
 					});
 					await updateDeploymentStatus(deployment.deploymentId, "done");
 					return { ...deployment, status: "done" as const };

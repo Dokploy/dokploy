@@ -46,6 +46,7 @@ vi.mock("@dokploy/server/services/deployment", async (importOriginal) => ({
 	updateDeploymentStatus: vi.fn(async (_id: string, status: string) => {
 		state.statuses.push(status);
 	}),
+	writeDeploymentErrorLog: vi.fn(),
 }));
 
 vi.mock("@dokploy/server/services/schedule", async (importOriginal) => ({
@@ -108,6 +109,9 @@ vi.mock("@dokploy/server/utils/process/spawnAsync", () => ({
 }));
 
 const { db } = await import("@dokploy/server/db");
+const { writeDeploymentErrorLog } = await import(
+	"@dokploy/server/services/deployment"
+);
 const { runCommand } = await import("@dokploy/server/utils/schedules/utils");
 
 const running = (nodeId: string, containerId: string): Task => ({
@@ -159,6 +163,7 @@ beforeEach(async () => {
 	state.statuses = [];
 	state.lookups = [];
 	state.isCloud = false;
+	vi.mocked(writeDeploymentErrorLog).mockClear();
 	vi.mocked(db.query.server.findMany).mockImplementation((async () =>
 		state.orgServers.map((serverId) => ({ serverId }))) as never);
 });
@@ -248,6 +253,21 @@ describe("schedules whose swarm task runs on another node", () => {
 		expect(result.status).toBe("error");
 		expect(state.statuses).toEqual(["error"]);
 		expect(state.pipes).toHaveLength(1);
+	});
+
+	it("logs why the worker could not be used, on the service's own server", async () => {
+		state.hosts["server-1"] = state.hosts[LOCAL] as Host;
+		state.schedule = schedule("application", service("server-1"));
+		state.pipeError = new Error("SSH connection error: connect ECONNREFUSED");
+
+		const result = await runCommand("schedule-1");
+
+		expect(result.status).toBe("error");
+		expect(writeDeploymentErrorLog).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({ logPath: state.logPath }),
+			"server-1",
+			state.pipeError,
+		);
 	});
 
 	it("names the node when it is not a server of the organization", async () => {
