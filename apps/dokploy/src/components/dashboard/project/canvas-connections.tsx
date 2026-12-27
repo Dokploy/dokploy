@@ -1,9 +1,17 @@
 import { useMemo } from "react";
 import { cn } from "~/lib/utils";
-import { type Box, contains, routeLinks } from "./canvas-layout";
+import type { Box } from "./canvas-layout";
+import { routeLinks } from "./canvas-routing";
 import { isBroken } from "./connections";
 import type { CanvasService } from "./services";
 import type { ServiceConnection } from "./use-environment-graph";
+
+const getLabel = ({ keys }: ServiceConnection) =>
+	keys.length > 1 ? `${keys[0]} +${keys.length - 1}` : (keys[0] ?? "");
+
+/** Close to the real width of the 11px text, without measuring each label. */
+const getLabelWidth = (connection: ServiceConnection) =>
+	getLabel(connection).length * 7 + 14;
 
 interface Props {
 	connections: ServiceConnection[];
@@ -19,13 +27,12 @@ export const CanvasConnections = ({
 	focusedId,
 }: Props) => {
 	const byId = new Map(services.map((service) => [service.id, service]));
-	const cards = [...boxes.values()];
 	const routes = useMemo(
-		() => routeLinks(connections, boxes),
+		() => routeLinks(connections, boxes, getLabelWidth),
 		[connections, boxes],
 	);
 	const lines = routes.map((route) => {
-		const { from, to, keys } = route.link;
+		const { from, to } = route.link;
 		const focused = from === focusedId || to === focusedId;
 		const broken = isBroken(byId.get(from), byId.get(to));
 		return {
@@ -33,10 +40,8 @@ export const CanvasConnections = ({
 			id: `${from}:${to}`,
 			broken,
 			focused,
-			text: keys.length > 1 ? `${keys[0]} +${keys.length - 1}` : keys[0],
-			showLabel:
-				(focused || (broken && !focusedId)) &&
-				!cards.some((card) => contains(card, route.label)),
+			text: getLabel(route.link),
+			place: focused || (broken && !focusedId) ? route.label : undefined,
 			className: cn(
 				"transition-opacity duration-150 motion-reduce:transition-none",
 				broken
@@ -68,23 +73,24 @@ export const CanvasConnections = ({
 					</g>
 				))}
 			</svg>
-			{lines
-				.filter((line) => line.showLabel)
-				.map((line) => (
-					<span
-						key={line.id}
-						aria-hidden
-						className={cn(
-							"absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-md border bg-background px-1.5 py-0.5 text-[11px] whitespace-nowrap",
-							line.broken
-								? "border-destructive/40 text-destructive"
-								: "border-input text-foreground",
-						)}
-						style={{ left: line.label.x, top: line.label.y }}
-					>
-						{line.text}
-					</span>
-				))}
+			{lines.map(
+				(line) =>
+					line.place && (
+						<span
+							key={line.id}
+							aria-hidden
+							className={cn(
+								"absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-md border bg-background px-1.5 py-0.5 text-[11px] whitespace-nowrap",
+								line.broken
+									? "border-destructive/40 text-destructive"
+									: "border-input text-foreground",
+							)}
+							style={{ left: line.place.x, top: line.place.y }}
+						>
+							{line.text}
+						</span>
+					),
+			)}
 		</>
 	);
 };
