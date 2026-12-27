@@ -1,4 +1,5 @@
 import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
 
 export const MB = 1024 * 1024;
 export const NANO_CPU = 1_000_000_000;
@@ -22,20 +23,30 @@ export const UnitInput = ({
 	disabled?: boolean;
 }) => {
 	const current = value ? Number(value) / factor : 0;
-	const set = (next: number) =>
-		onChange(next <= 0 ? "" : String(Math.round(next * factor)));
+	const [draft, setDraft] = useState("");
+	const toStored = (next: number) =>
+		next <= 0 ? "" : String(Math.round(next * factor));
+	const set = (next: number) => onChange(toStored(next));
+	const typing = draft !== "" && toStored(Number(draft)) === (value ?? "");
 	return (
 		<div className="flex h-9 items-center rounded-md border has-[:disabled]:opacity-60 border-input bg-card pr-1 focus-within:border-muted-foreground/30">
 			<input
 				type="number"
 				min={0}
-				step={step}
-				value={value ? current : ""}
+				step="any"
+				value={typing ? draft : value ? current : ""}
 				placeholder={placeholder}
 				disabled={disabled}
-				onChange={(e) =>
-					e.target.value === "" ? onChange("") : set(Number(e.target.value))
-				}
+				onChange={(e) => {
+					setDraft(e.target.value);
+					set(Number(e.target.value));
+				}}
+				onBlur={() => setDraft("")}
+				onKeyDown={(e) => {
+					if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+					e.preventDefault();
+					set(current + (e.key === "ArrowUp" ? step : -step));
+				}}
 				className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
 			/>
 			<span className="pr-1.5 text-xs text-muted-foreground">{unit}</span>
