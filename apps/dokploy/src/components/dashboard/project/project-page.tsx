@@ -24,6 +24,7 @@ export const ProjectPage = () => {
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
 	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("canvas");
+	const [hasUnsavedVariables, setHasUnsavedVariables] = useState(false);
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const views = VIEWS.filter(
 		(v) =>
@@ -71,6 +72,15 @@ export const ProjectPage = () => {
 					)}
 				>
 					{v.label}
+					{v.id === "variables" && hasUnsavedVariables && (
+						<>
+							<span
+								aria-hidden
+								className="ml-1.5 inline-block size-1.5 rounded-full bg-yellow-600 align-middle dark:bg-yellow-500"
+							/>
+							<span className="sr-only">, unsaved changes</span>
+						</>
+					)}
 				</button>
 			))}
 		</div>
@@ -129,11 +139,20 @@ export const ProjectPage = () => {
 					{selected && <ServiceDetails service={selected} />}
 				</div>
 			)}
-			{view === "variables" && environmentId && (
-				<div className="min-h-0 flex-1 overflow-auto">
+			{/* Stays mounted while it holds unsaved edits, so looking at the canvas doesn't lose them. */}
+			{(view === "variables" || hasUnsavedVariables) && environmentId && (
+				<div
+					className={cn(
+						"min-h-0 flex-1 overflow-auto",
+						view !== "variables" && "hidden",
+					)}
+				>
 					<SharedVariables
+						key={environmentId}
 						projectId={projectId}
 						environmentId={environmentId}
+						visible={view === "variables"}
+						onUnsavedChange={setHasUnsavedVariables}
 					/>
 				</div>
 			)}
