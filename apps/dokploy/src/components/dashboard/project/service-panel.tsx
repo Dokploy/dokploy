@@ -14,10 +14,18 @@ import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
+import type { Draft } from "./save-drafts";
 import { ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
+import {
+	DraftDot,
+	DraftProvider,
+	DraftSection,
+	UnsavedChanges,
+	useDraftStore,
+} from "./settings-drafts";
 
 export interface Section {
 	id: string;
@@ -69,6 +77,8 @@ export const ServicePanel = ({
 		? "settings"
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
+	const { drafts, register } = useDraftStore();
+
 	const setTab = (id?: string) =>
 		navigate({
 			search: (prev) => ({
@@ -107,8 +117,12 @@ export const ServicePanel = ({
 			}),
 		});
 	const close = () => {
-		// motion-reduce disables the exit animation, so animationend would never fire.
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+		// motion-reduce disables the exit animation, so animationend would never fire. With
+		// unsaved edits the panel has to stay in place while the leave dialog is open.
+		if (
+			drafts.length > 0 ||
+			window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		) {
 			unmount();
 			return;
 		}
@@ -262,17 +276,28 @@ export const ServicePanel = ({
 							className="h-10 flex-none px-2.5 text-[13px] text-muted-foreground hover:text-foreground aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]"
 						>
 							{s.label}
+							{s.id === "settings" && drafts.length > 0 && (
+								<>
+									<DraftDot className="ml-1.5 align-middle" />
+									<span className="sr-only">, unsaved changes</span>
+								</>
+							)}
 						</button>
 					))}
 				</div>
 			</div>
-			{current === "settings" ? (
-				<SettingsPage
-					key="settings"
-					sections={settings}
-					target={settingsTarget}
-				/>
-			) : (
+			{/* Stays mounted while it holds unsaved edits, so looking at the logs doesn't lose them. */}
+			{(current === "settings" || drafts.length > 0) && (
+				<DraftProvider value={register}>
+					<SettingsPage
+						sections={settings}
+						drafts={drafts}
+						visible={current === "settings"}
+						target={settingsTarget}
+					/>
+				</DraftProvider>
+			)}
+			{current !== "settings" && (
 				<TabContent
 					key={current}
 					fill={tabs.find((s) => s.id === current)?.fill}
@@ -280,6 +305,11 @@ export const ServicePanel = ({
 					{tabs.find((s) => s.id === current)?.content}
 				</TabContent>
 			)}
+			<UnsavedChanges
+				drafts={drafts}
+				visible={current === "settings"}
+				onOpen={(draft) => setTab(draft.sectionId)}
+			/>
 		</aside>
 	);
 };
@@ -312,15 +342,21 @@ const SettingsSection = ({ section }: { section: Section }) => (
 		className="flex flex-col gap-3"
 	>
 		<h3 className="app-label">{section.label}</h3>
-		<div className="flex flex-col gap-3">{section.content}</div>
+		<div className="flex flex-col gap-3">
+			<DraftSection value={section.id}>{section.content}</DraftSection>
+		</div>
 	</section>
 );
 
 const SettingsPage = ({
 	sections,
+	drafts,
+	visible,
 	target,
 }: {
 	sections: Section[];
+	drafts: Draft[];
+	visible: boolean;
 	target?: string;
 }) => {
 	const scrollRef = useRef<HTMLDivElement>(null);
@@ -345,8 +381,8 @@ const SettingsPage = ({
 	};
 
 	useEffect(() => {
-		if (target) scrollTo(target);
-	}, [target]);
+		if (visible && target) scrollTo(target);
+	}, [visible, target]);
 
 	useEffect(() => {
 		const root = scrollRef.current;
@@ -384,7 +420,7 @@ const SettingsPage = ({
 	}, [firstId]);
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
+		<div className={cn("flex min-h-0 flex-1 flex-col", !visible && "hidden")}>
 			<div className="px-[22px] pt-4 pb-2">
 				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
 					<Search className="size-3.5 shrink-0" />
@@ -401,7 +437,13 @@ const SettingsPage = ({
 				ref={scrollRef}
 				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
-				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
+				<div
+					className={cn(
+						"flex min-w-0 flex-1 flex-col gap-10",
+						// Room to scroll the last fields clear of the unsaved changes pop-up.
+						drafts.length > 0 ? "pb-48" : "pb-12",
+					)}
+				>
 					{sections.map((s) => (
 						<SettingsSection key={s.id} section={s} />
 					))}

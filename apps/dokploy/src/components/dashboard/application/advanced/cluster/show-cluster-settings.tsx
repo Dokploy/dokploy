@@ -1,11 +1,9 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "~/components/ui/button";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Collapsible,
@@ -72,7 +70,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 		redis: () => api.redis.update.useMutation(),
 	};
 
-	const { mutateAsync, isPending } = mutationMap[type]
+	const { mutateAsync } = mutationMap[type]
 		? mutationMap[type]()
 		: api.mongo.update.useMutation();
 
@@ -88,18 +86,8 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 		resolver: zodResolver(AddRedirectSchema),
 	});
 
-	const savedReplicas = data?.replicas;
 	const savedRegistryId =
 		data && "registryId" in data ? data.registryId : undefined;
-
-	// Not on the whole `data`: the page polls it and a reset would wipe unsaved edits
-	useEffect(() => {
-		if (savedReplicas === undefined) return;
-		form.reset({
-			...(type === "application" ? { registryId: savedRegistryId || "" } : {}),
-			replicas: savedReplicas || 1,
-		});
-	}, [form, id, type, savedReplicas, savedRegistryId]);
 
 	const onSubmit = async (data: AddCommand) => {
 		await mutateAsync({
@@ -118,32 +106,38 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 					}
 				: {}),
 			replicas: data?.replicas,
-		})
-			.then(async () => {
-				toast.success("Swarm settings updated");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error updating swarm settings");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Replicas",
+		form,
+		saved: data && {
+			...(type === "application"
+				? { registryId: savedRegistryId || "none" }
+				: {}),
+			replicas: data.replicas || 1,
+		},
+		onSubmit,
+	});
 
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>Swarm</CardTitle>
+				<CardTitle>Replicas</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="flex flex-col gap-3"
 					>
 						<FormField
 							control={form.control}
 							name="replicas"
 							render={({ field }) => (
-								<FormItem className="flex flex-row items-center justify-between gap-3 space-y-0">
+								<FormItem className="flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 space-y-0">
 									<FormLabel>Replicas</FormLabel>
 									<div className="w-24 shrink-0">
 										<FormControl>
@@ -159,7 +153,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 											/>
 										</FormControl>
 									</div>
-									<FormMessage />
+									<FormMessage className="basis-full text-right" />
 								</FormItem>
 							)}
 						/>
@@ -212,12 +206,6 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 									)}
 								/>
 							))}
-
-						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" size="sm">
-								Save
-							</Button>
-						</div>
 					</form>
 				</Form>
 				<Collapsible className="group/spec flex flex-col gap-2">
