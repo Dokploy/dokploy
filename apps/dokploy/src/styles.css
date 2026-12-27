@@ -623,7 +623,7 @@ html:not(.dark) body[data-drawer-stacked] .app-stackable {
 	filter: brightness(0.94);
 }
 
-/* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */
+/* Settings pages stack many reused cards; their long descriptions turn the page into a wall of text. */
 html
 	[data-settings-section]
 	:is([data-slot="card-description"], [data-slot="form-description"]) {
@@ -635,7 +635,7 @@ html
 	aside[aria-label="Service details"]
 	[data-settings-section]
 	[data-slot="card"]:not([data-slot="card"] *) {
-	gap: 1rem;
+	gap: 0.25rem;
 	padding: 1.25rem;
 	border: 1px solid var(--border);
 	border-radius: 0.75rem;
@@ -663,8 +663,45 @@ html
 	display: none;
 }
 
-/* A group with a single card would repeat its name right above the card title. */
-html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
+/* Save in the unsaved changes pop-up is the only primary action in settings. */
+html [data-settings-section] [data-slot="card"] button[data-variant="default"] {
+	border: 1px solid var(--input);
+	background: transparent;
+	color: var(--foreground);
+}
+
+html
+	[data-settings-section]
+	[data-slot="card"]
+	button[data-variant="default"]:hover {
+	background: var(--accent);
+}
+
+/* The card already names the setting, so an empty one only needs a line and its button. */
+html [data-settings-section] [data-slot="empty-state"] {
+	flex-flow: row wrap;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	padding: 0;
+	border: 0;
+	text-align: left;
+}
+
+html [data-settings-section] [data-slot="empty-state"] > :first-child {
+	display: none;
+}
+
+html [data-settings-section] [data-slot="empty-state"] > :nth-child(2) {
+	flex: 1 1 16rem;
+	max-width: none;
+	align-items: flex-start;
+}
+
+html
+	[data-settings-section]
+	[data-slot="empty-state"]
+	> :nth-child(2)
+	> :first-child:not(:last-child) {
 	display: none;
 }
 

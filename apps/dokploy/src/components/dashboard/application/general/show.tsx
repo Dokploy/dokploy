@@ -31,6 +31,7 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 
 	return (
 		<>
+			<ShowProviderForm applicationId={applicationId} />
 			{permissions?.service.create && (
 				<div
 					className={cn(
@@ -65,7 +66,6 @@ export const ShowGeneralApplication = ({ applicationId }: Props) => {
 					/>
 				</div>
 			)}
-			<ShowProviderForm applicationId={applicationId} />
 		</>
 	);
 };

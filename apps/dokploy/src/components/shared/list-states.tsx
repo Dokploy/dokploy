@@ -46,7 +46,7 @@ export function EmptyState({
 	className?: string;
 }) {
 	return (
-		<div className={cn(EMPTY_STATE_CLASS, className)}>
+		<div data-slot="empty-state" className={cn(EMPTY_STATE_CLASS, className)}>
 			<EmptyStateContent icon={icon} title={title} description={description} />
 			{action && (
 				<div className="flex flex-wrap items-center justify-center gap-2 pt-1">

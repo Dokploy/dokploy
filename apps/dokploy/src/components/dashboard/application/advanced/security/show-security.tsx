@@ -31,7 +31,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 	return (
 		<Card>
 			<CardHeader className="flex flex-row items-center justify-between gap-4">
-				<CardTitle>Security</CardTitle>
+				<CardTitle>Password protection</CardTitle>
 				{!!data?.security.length && addButton}
 			</CardHeader>
 			<CardContent className="flex flex-col gap-3">

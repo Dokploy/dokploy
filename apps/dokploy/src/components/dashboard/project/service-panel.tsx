@@ -12,6 +12,13 @@ import {
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "~/components/ui/select";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import type { Draft } from "./save-drafts";
@@ -32,8 +39,23 @@ export interface Section {
 	label: string;
 	content: ReactNode;
 	hidden?: boolean;
-	settings?: boolean;
 	fill?: boolean;
+}
+
+export interface SettingsItem {
+	/** Also a valid `tab` in the URL: opens the page and scrolls to the item. */
+	id: string;
+	label: string;
+	/** Other words people search for. */
+	keywords?: string;
+	content: ReactNode;
+	hidden?: boolean;
+}
+
+export interface SettingsPageConfig {
+	id: string;
+	label: string;
+	items: SettingsItem[];
 }
 
 interface Props {
@@ -43,6 +65,7 @@ interface Props {
 	composeType?: "docker-compose" | "stack";
 	description?: string | null;
 	sections: Section[];
+	settings: SettingsPageConfig[];
 	menu?: ReactNode;
 }
 
@@ -60,23 +83,26 @@ export const ServicePanel = ({
 	composeType,
 	description,
 	sections,
+	settings,
 	menu,
 }: Props) => {
 	const { tab } = route.useSearch();
 	const navigate = route.useNavigate();
-	const visible = sections.filter((s) => !s.hidden);
-	const settings = visible.filter((s) => s.settings);
+	const pages = settings
+		.map((page) => ({ ...page, items: page.items.filter((i) => !i.hidden) }))
+		.filter((page) => page.items.length > 0);
 	const tabs = [
-		...visible.filter((s) => !s.settings),
-		...(settings.length
+		...sections.filter((s) => !s.hidden),
+		...(pages.length
 			? [{ id: "settings", label: "Settings", content: null }]
 			: []),
 	];
-	const settingsTarget = settings.find((s) => s.id === tab)?.id;
-	const current = settingsTarget
+	const settingsPage =
+		pages.find((p) => p.id === tab) ??
+		pages.find((p) => p.items.some((i) => i.id === tab));
+	const current = settingsPage
 		? "settings"
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
-
 	const { drafts, register } = useDraftStore();
 
 	const setTab = (id?: string) =>
@@ -117,8 +143,8 @@ export const ServicePanel = ({
 			}),
 		});
 	const close = () => {
-		// motion-reduce disables the exit animation, so animationend would never fire. With
-		// unsaved edits the panel has to stay in place while the leave dialog is open.
+		// motion-reduce disables the exit animation, so animationend would never fire. With unsaved
+		// edits the panel has to stay in place while the leave dialog is open.
 		if (
 			drafts.length > 0 ||
 			window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -289,11 +315,13 @@ export const ServicePanel = ({
 			{/* Stays mounted while it holds unsaved edits, so looking at the logs doesn't lose them. */}
 			{(current === "settings" || drafts.length > 0) && (
 				<DraftProvider value={register}>
-					<SettingsPage
-						sections={settings}
+					<SettingsView
+						pages={pages}
 						drafts={drafts}
 						visible={current === "settings"}
-						target={settingsTarget}
+						pageId={settingsPage?.id}
+						target={tab}
+						onNavigate={setTab}
 					/>
 				</DraftProvider>
 			)}
@@ -335,142 +363,187 @@ const TabContent = ({
 	);
 };
 
-const SettingsSection = ({ section }: { section: Section }) => (
-	<section
-		id={`settings-${section.id}`}
-		data-settings-section={section.id}
-		className="flex flex-col gap-3"
-	>
-		<h3 className="app-label">{section.label}</h3>
-		<div className="flex flex-col gap-3">
-			<DraftSection value={section.id}>{section.content}</DraftSection>
-		</div>
-	</section>
-);
-
-const SettingsPage = ({
-	sections,
+const SettingsView = ({
+	pages,
 	drafts,
 	visible,
+	pageId,
 	target,
+	onNavigate,
 }: {
-	sections: Section[];
+	pages: SettingsPageConfig[];
 	drafts: Draft[];
 	visible: boolean;
+	pageId?: string;
 	target?: string;
+	onNavigate: (id: string) => void;
 }) => {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [query, setQuery] = useState("");
-	const [hidden, setHidden] = useState<Set<string>>(new Set());
-	const firstId = sections[0]?.id;
-	const [active, setActive] = useState(firstId);
+	// Other tabs replace `tab` in the URL, so remember where the user was.
+	const [lastPage, setLastPage] = useState(pageId);
+	useEffect(() => {
+		if (pageId) setLastPage(pageId);
+	}, [pageId]);
+	const active =
+		pages.find((p) => p.id === (pageId ?? lastPage)) ??
+		(pages[0] as (typeof pages)[number]);
+	const hasDraft = (page: SettingsPageConfig) =>
+		page.items.some((i) => drafts.some((d) => d.sectionId === i.id));
 
-	// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
-	const scrollTo = (id: string, behavior: ScrollBehavior = "auto") => {
+	useEffect(() => {
 		const root = scrollRef.current;
-		const el = document.getElementById(`settings-${id}`);
-		if (!root || !el) return;
+		if (!root || !visible) return;
+		const el = document.getElementById(`settings-${target}`);
+		// scrollIntoView would also scroll the panel's overflow-hidden ancestors.
 		root.scrollTo({
 			top:
-				el.getBoundingClientRect().top -
-				root.getBoundingClientRect().top +
-				root.scrollTop -
-				16,
-			behavior,
+				el && target !== active.id
+					? el.getBoundingClientRect().top -
+						root.getBoundingClientRect().top +
+						root.scrollTop -
+						16
+					: 0,
 		});
+	}, [target, visible, active.id]);
+
+	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	const matches = words.length
+		? pages.flatMap((page) =>
+				page.items
+					.filter((item) => {
+						const text =
+							`${page.label} ${item.label} ${item.keywords ?? ""}`.toLowerCase();
+						return words.every((word) => text.includes(word));
+					})
+					.map((item) => ({ page, item })),
+			)
+		: null;
+	const open = (id: string) => {
+		setQuery("");
+		onNavigate(id);
 	};
-
-	useEffect(() => {
-		if (visible && target) scrollTo(target);
-	}, [visible, target]);
-
-	useEffect(() => {
-		const root = scrollRef.current;
-		if (!root) return;
-		const q = query.trim().toLowerCase();
-		const next = new Set<string>();
-		for (const el of root.querySelectorAll<HTMLElement>(
-			"[data-settings-section]",
-		)) {
-			const id = el.dataset.settingsSection ?? "";
-			const match = !q || el.textContent?.toLowerCase().includes(q);
-			el.hidden = !match;
-			if (!match) next.add(id);
-		}
-		setHidden(next);
-	}, [query]);
-
-	useEffect(() => {
-		const root = scrollRef.current;
-		if (!root) return;
-		const onScroll = () => {
-			const top = root.getBoundingClientRect().top + 24;
-			let current = firstId;
-			for (const el of root.querySelectorAll<HTMLElement>(
-				"[data-settings-section]:not([hidden])",
-			)) {
-				if (el.getBoundingClientRect().top <= top)
-					current = el.dataset.settingsSection;
-			}
-			setActive(current);
-		};
-		onScroll();
-		root.addEventListener("scroll", onScroll, { passive: true });
-		return () => root.removeEventListener("scroll", onScroll);
-	}, [firstId]);
+	const linkClass =
+		"flex min-h-8 w-full items-center rounded-md px-2.5 py-1 text-left text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground";
 
 	return (
-		<div className={cn("flex min-h-0 flex-1 flex-col", !visible && "hidden")}>
-			<div className="px-[22px] pt-4 pb-2">
-				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
-					<Search className="size-3.5 shrink-0" />
-					<input
-						type="search"
-						value={query}
-						onChange={(e) => setQuery(e.target.value)}
-						placeholder="Filter settings…"
-						className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-					/>
-				</label>
-			</div>
-			<div
-				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
-			>
-				<div
-					className={cn(
-						"flex min-w-0 flex-1 flex-col gap-10",
-						// Room to scroll the last fields clear of the unsaved changes pop-up.
-						drafts.length > 0 ? "pb-48" : "pb-12",
-					)}
-				>
-					{sections.map((s) => (
-						<SettingsSection key={s.id} section={s} />
-					))}
-					{hidden.size === sections.length && (
-						<p className="py-10 text-center text-sm text-muted-foreground">
-							No settings match "{query}".
-						</p>
+		<div className={cn("@container flex min-h-0 flex-1", !visible && "hidden")}>
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col @2xl:flex-row">
+				<div className="flex flex-none flex-col gap-2 px-[22px] pt-4 @2xl:w-56 @2xl:overflow-y-auto @2xl:pr-3 @2xl:pb-6">
+					<div className="flex gap-2">
+						<Select value={active.id} onValueChange={open}>
+							<SelectTrigger
+								aria-label="Settings page"
+								className="h-9 flex-1 @2xl:hidden"
+							>
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{pages.map((page) => (
+									<SelectItem key={page.id} value={page.id}>
+										{page.label}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-input px-2.5 text-muted-foreground transition-colors focus-within:border-muted-foreground hover:border-muted-foreground/30">
+							<Search className="size-3.5 shrink-0" />
+							<input
+								type="search"
+								aria-label="Find a setting"
+								value={query}
+								onChange={(e) => setQuery(e.target.value)}
+								onKeyDown={(e) => {
+									if (e.key === "Enter" && matches?.[0]) {
+										open(matches[0].item.id);
+									}
+									if (e.key === "Escape" && query) {
+										e.stopPropagation();
+										setQuery("");
+									}
+								}}
+								placeholder="Find a setting"
+								className="h-full w-full min-w-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground"
+							/>
+						</label>
+					</div>
+					{matches ? (
+						<ul
+							aria-label="Matching settings"
+							className="flex flex-col gap-0.5"
+						>
+							{matches.map(({ page, item }) => (
+								<li key={item.id}>
+									<button
+										type="button"
+										onClick={() => open(item.id)}
+										className={cn(linkClass, "flex-col items-start")}
+									>
+										<span className="text-foreground">{item.label}</span>
+										{page.label !== item.label && (
+											<span className="text-xs">{page.label}</span>
+										)}
+									</button>
+								</li>
+							))}
+							{matches.length === 0 && (
+								<li className="px-2.5 py-2 text-[13px] text-muted-foreground">
+									No setting matches "{query}".
+								</li>
+							)}
+						</ul>
+					) : (
+						<nav
+							aria-label="Settings pages"
+							className="hidden flex-col gap-0.5 @2xl:flex"
+						>
+							{pages.map((page) => (
+								<button
+									key={page.id}
+									type="button"
+									aria-current={page.id === active.id ? "page" : undefined}
+									onClick={() => open(page.id)}
+									className={linkClass}
+								>
+									{page.label}
+									{hasDraft(page) && <DraftDot className="ml-1.5" />}
+								</button>
+							))}
+						</nav>
 					)}
 				</div>
-				<nav
-					aria-label="Settings sections"
-					className="sticky top-0 hidden w-32 flex-none flex-col gap-0.5 self-start @3xl:flex"
+				<div
+					ref={scrollRef}
+					className={cn(
+						"min-h-0 min-w-0 flex-1 overflow-y-auto px-[22px] pt-4 @2xl:pl-3",
+						// Room to scroll the last fields clear of the unsaved changes pop-up.
+						drafts.length > 0 ? "pb-48" : "pb-10",
+					)}
 				>
-					{sections
-						.filter((s) => !hidden.has(s.id))
-						.map((s) => (
-							<button
-								key={s.id}
-								type="button"
-								aria-current={s.id === active ? "true" : undefined}
-								onClick={() => scrollTo(s.id, "smooth")}
-								className="py-1 text-left text-[13px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
+					{pages
+						.filter((page) => page.id === active.id || hasDraft(page))
+						.map((page) => (
+							<div
+								key={page.id}
+								className={cn(
+									"flex max-w-4xl flex-col gap-4",
+									page.id !== active.id && "hidden",
+								)}
 							>
-								{s.label}
-							</button>
+								{page.items.map((item) => (
+									<section
+										key={item.id}
+										id={`settings-${item.id}`}
+										aria-label={item.label}
+										data-settings-section={item.id}
+										className="flex flex-col gap-3 empty:hidden"
+									>
+										<DraftSection value={item.id}>{item.content}</DraftSection>
+									</section>
+								))}
+							</div>
 						))}
-				</nav>
+				</div>
 			</div>
 		</div>
 	);

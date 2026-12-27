@@ -24,6 +24,7 @@ export const DatabasePanel = ({ service, type }: Props) => {
 	const database = DATABASES[type];
 	const { data } = database.useOne(service.id);
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 	const serverId = data?.serverId ?? "";
 
 	return (
@@ -85,49 +86,6 @@ export const DatabasePanel = ({ service, type }: Props) => {
 					content: <ShowEnvironment id={service.id} type={type} />,
 				},
 				{
-					id: "advanced",
-					settings: true,
-					label: "Deploy",
-					hidden: !permissions?.service.create,
-					content: (
-						<>
-							<ShowCustomCommand id={service.id} type={type} />
-							{type !== "libsql" && (
-								<ShowClusterSettings id={service.id} type={type} />
-							)}
-							<ShowResources id={service.id} type={type} />
-						</>
-					),
-				},
-				{
-					id: "volumes",
-					settings: true,
-					label: "Volumes",
-					hidden: !permissions?.service.create,
-					content: <ShowVolumes id={service.id} type={type} />,
-				},
-				{
-					id: "networking",
-					settings: true,
-					label: "Networking",
-					hidden: !permissions?.service.create,
-					content: <AssignNetworks id={service.id} type={type} />,
-				},
-				{
-					id: "schedules",
-					label: "Schedules",
-					settings: true,
-					hidden: !permissions?.schedule.read,
-					content: <ShowSchedules id={service.id} scheduleType={type} />,
-				},
-				{
-					id: "danger",
-					settings: true,
-					label: "Danger zone",
-					hidden: !permissions?.service.create,
-					content: <RebuildDatabase id={service.id} type={type} />,
-				},
-				{
 					id: "backups",
 					label: "Backups",
 					hidden: type === "redis" || !permissions?.backup.read,
@@ -138,6 +96,96 @@ export const DatabasePanel = ({ service, type }: Props) => {
 							backupType="database"
 						/>
 					),
+				},
+			]}
+			settings={[
+				{
+					id: "general-settings",
+					label: "Image & command",
+					items: [
+						{
+							id: "command",
+							label: "Image & command",
+							keywords: "docker image version arguments upgrade",
+							hidden: !canEdit,
+							content: <ShowCustomCommand id={service.id} type={type} />,
+						},
+					],
+				},
+				{
+					id: "advanced",
+					label: "Resources & scaling",
+					items: [
+						{
+							id: "resources",
+							label: "Resources",
+							keywords: "memory ram cpu limit reservation shm ulimits",
+							hidden: !canEdit,
+							content: <ShowResources id={service.id} type={type} />,
+						},
+						{
+							id: "swarm",
+							label: "Replicas",
+							keywords:
+								"replicas health check healthcheck restart policy rollback placement labels",
+							hidden: !canEdit || type === "libsql",
+							content: type !== "libsql" && (
+								<ShowClusterSettings id={service.id} type={type} />
+							),
+						},
+					],
+				},
+				{
+					id: "storage",
+					label: "Storage",
+					items: [
+						{
+							id: "volumes",
+							label: "Volumes",
+							keywords: "mount bind file persistent disk",
+							hidden: !canEdit,
+							content: <ShowVolumes id={service.id} type={type} />,
+						},
+					],
+				},
+				{
+					id: "networking",
+					label: "Networking",
+					items: [
+						{
+							id: "networks",
+							label: "Networks",
+							keywords: "docker network overlay dokploy-network",
+							hidden: !canEdit,
+							content: <AssignNetworks id={service.id} type={type} />,
+						},
+					],
+				},
+				{
+					id: "schedules",
+					label: "Scheduled tasks",
+					items: [
+						{
+							id: "schedule-list",
+							label: "Scheduled tasks",
+							keywords: "cron job schedules",
+							hidden: !permissions?.schedule.read,
+							content: <ShowSchedules id={service.id} scheduleType={type} />,
+						},
+					],
+				},
+				{
+					id: "danger",
+					label: "Danger zone",
+					items: [
+						{
+							id: "rebuild",
+							label: "Rebuild database",
+							keywords: "delete reset data",
+							hidden: !canEdit,
+							content: <RebuildDatabase id={service.id} type={type} />,
+						},
+					],
 				},
 			]}
 		/>

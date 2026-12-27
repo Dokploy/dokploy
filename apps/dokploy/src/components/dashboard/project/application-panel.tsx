@@ -35,6 +35,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 		{ refetchInterval: 5000 },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 	const serverId = data?.serverId ?? "";
 
 	return (
@@ -104,102 +105,187 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 					hidden: !permissions?.envVars.read,
 					content: <ShowEnvironment applicationId={applicationId} />,
 				},
+			]}
+			settings={[
 				{
 					id: "general",
-					label: "Source",
-					settings: true,
-					content: <ShowGeneralApplication applicationId={applicationId} />,
-				},
-				{
-					id: "build",
-					label: "Build",
-					settings: true,
-					hidden: !permissions?.service.create,
-					content: (
-						<>
-							<ShowBuildChooseForm applicationId={applicationId} />
-							<ShowBuildServer applicationId={applicationId} />
-						</>
-					),
+					label: "Source & build",
+					items: [
+						{
+							id: "source",
+							label: "Source",
+							keywords:
+								"git repository github gitlab branch docker image upload autodeploy clean cache watch paths submodules",
+							content: <ShowGeneralApplication applicationId={applicationId} />,
+						},
+						{
+							id: "build",
+							label: "Build type",
+							keywords:
+								"dockerfile nixpacks railpack buildpacks static builder publish directory",
+							hidden: !canEdit || data?.sourceType === "docker",
+							content: <ShowBuildChooseForm applicationId={applicationId} />,
+						},
+						{
+							id: "command",
+							label: "Start command",
+							keywords: "entrypoint arguments args run",
+							hidden: !canEdit,
+							content: <AddCommand applicationId={applicationId} />,
+						},
+						{
+							id: "build-server",
+							label: "Build server",
+							keywords: "registry remote",
+							hidden: !canEdit,
+							content: <ShowBuildServer applicationId={applicationId} />,
+						},
+						{
+							id: "patches",
+							label: "Patches",
+							keywords: "override files",
+							hidden: !data || data.sourceType === "docker",
+							content: <ShowPatches id={applicationId} type="application" />,
+						},
+					],
 				},
 				{
 					id: "domains",
+					label: "Domains",
+					items: [
+						{
+							id: "domain-list",
+							label: "Domains",
+							keywords: "host url https ssl certificate letsencrypt path",
+							hidden: !permissions?.domain.read,
+							content: <ShowDomains id={applicationId} type="application" />,
+						},
+						{
+							id: "redirects",
+							label: "Redirects",
+							keywords: "www regex rewrite",
+							hidden: !canEdit,
+							content: <ShowRedirects applicationId={applicationId} />,
+						},
+						{
+							id: "security",
+							label: "Password protection",
+							keywords: "basic auth security username login",
+							hidden: !canEdit,
+							content: <ShowSecurity applicationId={applicationId} />,
+						},
+					],
+				},
+				{
+					id: "networking",
 					label: "Networking",
-					settings: true,
-					hidden: !permissions?.domain.read && !permissions?.service.create,
-					content: (
-						<>
-							{permissions?.domain.read && (
-								<ShowDomains id={applicationId} type="application" />
-							)}
-							{permissions?.service.create && (
-								<>
-									<ShowPorts applicationId={applicationId} />
-									<ShowRedirects applicationId={applicationId} />
-									<ShowSecurity applicationId={applicationId} />
-									<AssignNetworks id={applicationId} type="application" />
-									<ShowTraefikConfig applicationId={applicationId} />
-								</>
-							)}
-						</>
-					),
+					items: [
+						{
+							id: "ports",
+							label: "Ports",
+							keywords: "expose publish tcp udp",
+							hidden: !canEdit,
+							content: <ShowPorts applicationId={applicationId} />,
+						},
+						{
+							id: "networks",
+							label: "Networks",
+							keywords: "docker network overlay dokploy-network",
+							hidden: !canEdit,
+							content: <AssignNetworks id={applicationId} type="application" />,
+						},
+						{
+							id: "traefik",
+							label: "Traefik",
+							keywords: "proxy middleware configuration file",
+							hidden: !canEdit,
+							content: <ShowTraefikConfig applicationId={applicationId} />,
+						},
+					],
 				},
 				{
 					id: "advanced",
-					label: "Deploy",
-					settings: true,
-					hidden: !permissions?.service.create,
-					content: (
-						<>
-							<AddCommand applicationId={applicationId} />
-							<ShowResources id={applicationId} type="application" />
-							<ShowHighAvailability applicationId={applicationId} />
-							<ShowClusterSettings id={applicationId} type="application" />
-						</>
-					),
+					label: "Resources & scaling",
+					items: [
+						{
+							id: "resources",
+							label: "Resources",
+							keywords: "memory ram cpu limit reservation shm ulimits",
+							hidden: !canEdit,
+							content: <ShowResources id={applicationId} type="application" />,
+						},
+						{
+							id: "swarm",
+							label: "Replicas",
+							keywords:
+								"replicas cluster registry health check healthcheck restart policy rollback placement labels update config log driver",
+							hidden: !canEdit,
+							content: (
+								<ShowClusterSettings id={applicationId} type="application" />
+							),
+						},
+						{
+							id: "high-availability",
+							label: "High availability",
+							keywords: "replicas nodes workers rolling",
+							hidden: !canEdit,
+							content: <ShowHighAvailability applicationId={applicationId} />,
+						},
+					],
 				},
 				{
-					id: "volumes",
-					label: "Volumes",
-					settings: true,
-					hidden: !permissions?.service.create,
-					content: <ShowVolumes id={applicationId} type="application" />,
-				},
-				{
-					id: "preview-deployments",
-					label: "Preview deployments",
-					settings: true,
-					hidden: !permissions?.deployment.read,
-					content: <ShowPreviewDeployments applicationId={applicationId} />,
+					id: "storage",
+					label: "Storage",
+					items: [
+						{
+							id: "volumes",
+							label: "Volumes",
+							keywords: "mount bind file persistent disk",
+							hidden: !canEdit,
+							content: <ShowVolumes id={applicationId} type="application" />,
+						},
+						{
+							id: "volume-backups",
+							label: "Volume backups",
+							keywords: "s3 restore",
+							hidden: !permissions?.volumeBackup.read,
+							content: (
+								<ShowVolumeBackups
+									id={applicationId}
+									type="application"
+									serverId={serverId}
+								/>
+							),
+						},
+					],
 				},
 				{
 					id: "schedules",
-					label: "Schedules",
-					settings: true,
-					hidden: !permissions?.schedule.read,
-					content: (
-						<ShowSchedules id={applicationId} scheduleType="application" />
-					),
+					label: "Scheduled tasks",
+					items: [
+						{
+							id: "schedule-list",
+							label: "Scheduled tasks",
+							keywords: "cron job schedules",
+							hidden: !permissions?.schedule.read,
+							content: (
+								<ShowSchedules id={applicationId} scheduleType="application" />
+							),
+						},
+					],
 				},
 				{
-					id: "volume-backups",
-					label: "Volume backups",
-					settings: true,
-					hidden: !permissions?.volumeBackup.read,
-					content: (
-						<ShowVolumeBackups
-							id={applicationId}
-							type="application"
-							serverId={serverId}
-						/>
-					),
-				},
-				{
-					id: "patches",
-					label: "Patches",
-					settings: true,
-					hidden: !data || data.sourceType === "docker",
-					content: <ShowPatches id={applicationId} type="application" />,
+					id: "preview-deployments",
+					label: "Previews",
+					items: [
+						{
+							id: "preview-list",
+							label: "Preview deployments",
+							keywords: "pull request pr wildcard",
+							hidden: !permissions?.deployment.read,
+							content: <ShowPreviewDeployments applicationId={applicationId} />,
+						},
+					],
 				},
 			]}
 		/>
