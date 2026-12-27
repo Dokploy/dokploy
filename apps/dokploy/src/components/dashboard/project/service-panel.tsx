@@ -9,6 +9,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { Button } from "~/components/ui/button";
@@ -78,6 +79,7 @@ export const ServicePanel = ({
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
 	const { drafts, register } = useDraftStore();
+	const [query, setQuery] = useState("");
 
 	const setTab = (id?: string) =>
 		navigate({
@@ -294,6 +296,8 @@ export const ServicePanel = ({
 						drafts={drafts}
 						visible={current === "settings"}
 						target={settingsTarget}
+						query={query}
+						onQueryChange={setQuery}
 					/>
 				</DraftProvider>
 			)}
@@ -308,7 +312,11 @@ export const ServicePanel = ({
 			<UnsavedChanges
 				drafts={drafts}
 				visible={current === "settings"}
-				onOpen={(draft) => setTab(draft.sectionId)}
+				onOpen={(draft) => {
+					// The filter may hide the section, and a hidden field can't take focus.
+					flushSync(() => setQuery(""));
+					return setTab(draft.sectionId);
+				}}
 			/>
 		</aside>
 	);
@@ -353,14 +361,17 @@ const SettingsPage = ({
 	drafts,
 	visible,
 	target,
+	query,
+	onQueryChange,
 }: {
 	sections: Section[];
 	drafts: Draft[];
 	visible: boolean;
 	target?: string;
+	query: string;
+	onQueryChange: (query: string) => void;
 }) => {
 	const scrollRef = useRef<HTMLDivElement>(null);
-	const [query, setQuery] = useState("");
 	const [hidden, setHidden] = useState<Set<string>>(new Set());
 	const firstId = sections[0]?.id;
 	const [active, setActive] = useState(firstId);
@@ -427,7 +438,7 @@ const SettingsPage = ({
 					<input
 						type="search"
 						value={query}
-						onChange={(e) => setQuery(e.target.value)}
+						onChange={(e) => onQueryChange(e.target.value)}
 						placeholder="Filter settings…"
 						className="h-full min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
 					/>
@@ -435,7 +446,11 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+				className={cn(
+					"@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-[22px] pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]",
+					// Focusing an invalid field must not leave it underneath the pop-up.
+					drafts.length > 0 && "scroll-pb-48",
+				)}
 			>
 				<div
 					className={cn(

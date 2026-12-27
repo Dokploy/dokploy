@@ -2,6 +2,7 @@ import { useBlocker } from "@tanstack/react-router";
 import { Undo2 } from "lucide-react";
 import {
 	createContext,
+	type MutableRefObject,
 	useCallback,
 	useContext,
 	useEffect,
@@ -36,6 +37,16 @@ const SectionContext = createContext<string | null>(null);
 
 export const DraftProvider = RegisterContext.Provider;
 export const DraftSection = SectionContext.Provider;
+
+type LeaveGuard = (leave: () => void) => void;
+
+/** For leaving the service without a navigation, which the router can't block. Empty when nothing is unsaved. */
+const LeaveGuardContext = createContext<MutableRefObject<
+	LeaveGuard | undefined
+> | null>(null);
+
+export const LeaveGuardProvider = LeaveGuardContext.Provider;
+export const useLeaveGuard = () => useRef<LeaveGuard | undefined>(undefined);
 
 export const useDraftStore = () => {
 	const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -99,13 +110,18 @@ export const useSettingsForm = <T extends FieldValues, O>({
 		label,
 		isDirty,
 		validate: () => form.trigger(undefined, { shouldFocus: true }),
-		save: () =>
-			form.handleSubmit(async (values) => {
+		save: async () => {
+			let isValid = false;
+			await form.handleSubmit(async (values) => {
+				isValid = true;
 				const submitted = structuredClone(form.getValues());
 				await onSubmit(values);
 				// Keeps anything typed while the request was running as a new edit.
 				form.reset(submitted, { keepValues: true });
-			})(),
+			})();
+			// handleSubmit resolves without submitting when the form turned invalid after the first check.
+			if (!isValid) throw new Error("Not saved, check its value.");
+		},
 		discard: () => form.reset(),
 	});
 };
@@ -152,6 +168,16 @@ export const UnsavedChanges = ({
 		disabled: !hasDrafts,
 		withResolver: true,
 	});
+
+	const leaveGuard = useContext(LeaveGuardContext);
+	const [pendingLeave, setPendingLeave] = useState<() => void>();
+	useEffect(() => {
+		if (!leaveGuard || !hasDrafts) return;
+		leaveGuard.current = (leave) => setPendingLeave(() => leave);
+		return () => {
+			leaveGuard.current = undefined;
+		};
+	}, [leaveGuard, hasDrafts]);
 
 	const saveAll = async () => {
 		if (isSaving) return;
@@ -270,9 +296,11 @@ export const UnsavedChanges = ({
 				</section>
 			)}
 			<AlertDialog
-				open={blocker.status === "blocked"}
+				open={blocker.status === "blocked" || !!pendingLeave}
 				onOpenChange={(open) => {
-					if (!open) blocker.reset?.();
+					if (open) return;
+					blocker.reset?.();
+					setPendingLeave(undefined);
 				}}
 			>
 				<AlertDialogContent>
@@ -286,7 +314,10 @@ export const UnsavedChanges = ({
 						<AlertDialogCancel>Keep editing</AlertDialogCancel>
 						<AlertDialogAction
 							variant="destructive"
-							onClick={() => blocker.proceed?.()}
+							onClick={() => {
+								blocker.proceed?.();
+								pendingLeave?.();
+							}}
 						>
 							Discard and leave
 						</AlertDialogAction>
