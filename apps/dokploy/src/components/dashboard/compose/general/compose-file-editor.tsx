@@ -47,14 +47,16 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 	});
 
 	const composeFile = form.watch("composeFile");
+	const { isDirty } = form.formState;
 
+	// Skip reset while editing so background refetches don't wipe edits
 	useEffect(() => {
-		if (data) {
+		if (data && !isDirty) {
 			form.reset({
 				composeFile: data.composeFile || "",
 			});
 		}
-	}, [form, data]);
+	}, [form, data, isDirty]);
 
 	useEffect(() => {
 		if (data?.composeFile !== undefined) {
@@ -82,7 +84,11 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 			.then(async () => {
 				toast.success("Compose config Updated");
 				setHasUnsavedChanges(false);
-				refetch();
+				await refetch();
+				// Keep what was typed while the save was running
+				if (form.getValues("composeFile") === data.composeFile) {
+					form.reset(data);
+				}
 				await utils.compose.getConvertedCompose.invalidate({
 					composeId,
 				});
