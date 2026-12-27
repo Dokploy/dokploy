@@ -21,6 +21,7 @@ import {
 	createVariable,
 	type EnvPart,
 	type EnvVariable,
+	isIntact,
 	isVariable,
 	mergeEnv,
 	parseEnv,
@@ -78,7 +79,8 @@ export const EnvVariableList = ({
 
 	const update = (next: EnvPart[]) => {
 		const text = stringifyEnv(next);
-		setState({ text, parts: next });
+		// Deleting or renaming can still pair up quotes; show what the server will read then.
+		setState({ text, parts: isIntact(next) ? next : parseEnv(text) });
 		if (text !== value) onChange(text);
 	};
 
@@ -130,6 +132,7 @@ export const EnvVariableList = ({
 							onChange={(next) =>
 								update(parts.map((part) => (part === variable ? next : part)))
 							}
+							onValueChange={(next) => update(setValue(parts, variable, next))}
 							onPaste={(event) => pasteInto(variable, event)}
 							onDelete={() => {
 								update(parts.filter((part) => part !== variable));
@@ -185,6 +188,7 @@ const VariableRow = ({
 	readOnly,
 	autoFocus,
 	onChange,
+	onValueChange,
 	onPaste,
 	onDelete,
 }: {
@@ -194,6 +198,7 @@ const VariableRow = ({
 	readOnly: boolean;
 	autoFocus: boolean;
 	onChange: (variable: EnvVariable) => void;
+	onValueChange: (value: string) => void;
 	onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
 	onDelete: () => void;
 }) => {
@@ -203,14 +208,15 @@ const VariableRow = ({
 	const valueRef = useRef<HTMLTextAreaElement | null>(null);
 	const focusValue = useRef(false);
 	const [toggled, setToggled] = useState({ revealAll, visible: revealAll });
-	// "Show values" for the whole list wins over what was shown per row before.
-	const isRevealed =
-		toggled.revealAll === revealAll ? toggled.visible : revealAll;
-	const isVisible = isRevealed || !value || isReference(value);
+	// Showing or hiding the whole list replaces what was set per row.
+	if (toggled.revealAll !== revealAll) {
+		setToggled({ revealAll, visible: revealAll });
+	}
+	const isVisible = toggled.visible || !value || isReference(value);
 	const setVisible = (visible: boolean) => setToggled({ revealAll, visible });
 
 	const message = variable.unsupported
-		? "This mix of quotes can't be stored in a .env file, so the previous value is kept."
+		? "This mix of quotes can't be stored in this .env file, so the previous value is kept."
 		: !key && value
 			? "Add a name, otherwise this variable isn't saved."
 			: isOverridden
@@ -269,9 +275,7 @@ const VariableRow = ({
 						value={value}
 						// Otherwise the field would be masked while someone types in it.
 						onFocus={() => setVisible(true)}
-						onChange={(event) =>
-							onChange(setValue(variable, event.target.value))
-						}
+						onChange={(event) => onValueChange(event.target.value)}
 						onKeyDown={(event) => {
 							if (event.key !== "Enter" || event.shiftKey) return;
 							event.preventDefault();

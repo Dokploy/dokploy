@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	createVariable,
 	type EnvPart,
+	type EnvVariable,
 	isVariable,
 	mergeEnv,
 	parseEnv,
@@ -31,12 +32,13 @@ const toObject = (parts: EnvPart[]) =>
 		parts.filter(isVariable).map((variable) => [variable.key, variable.value]),
 	);
 
-const edit = (env: string, key: string, value: string) =>
-	stringifyEnv(
-		parseEnv(env).map((part) =>
-			isVariable(part) && part.key === key ? setValue(part, value) : part,
-		),
-	);
+const edit = (env: string, key: string, value: string) => {
+	const parts = parseEnv(env);
+	const variable = parts
+		.filter(isVariable)
+		.find((part) => part.key === key) as EnvVariable;
+	return stringifyEnv(setValue(parts, variable, value));
+};
 
 describe("env file", () => {
 	it.each([
@@ -83,11 +85,62 @@ describe("env file", () => {
 		}
 	});
 
+	it.each([
+		["a later line ends with the same quote", "A=old\nB=tail'\n", "A", "'head"],
+		["a trailing backslash", 'A="old"\nB=tail"\n', "A", "back\\"],
+		["an earlier line has an unclosed quote", 'A="open\nB=old\n', "B", '5"'],
+	])("doesn't merge variables when %s", (_, env, key, value) => {
+		expect(parse(edit(env, key, value))).toEqual({
+			...parse(env),
+			[key]: value,
+		});
+	});
+
+	it("doesn't merge variables on paste", () => {
+		const { parts } = mergeEnv(parseEnv("B=tail'\n"), "A='head");
+		const moved = mergeEnv(parseEnv("A=1\nB=tail'\n"), "A='head").parts;
+		expect(parse(stringifyEnv(parts))).toEqual({ A: "'head", B: "tail'" });
+		expect(parse(stringifyEnv(moved))).toEqual({ A: "'head", B: "tail'" });
+	});
+
+	it("never changes another variable, whatever is typed", () => {
+		const pieces = ["'", '"', "`", "\\", "#", " ", "\n", "=", "a", "$"];
+		let seed = 7;
+		const random = (max: number) => {
+			seed = (seed * 16807) % 2147483647;
+			return seed % max;
+		};
+		const text = () =>
+			Array.from({ length: random(6) }, () => pieces[random(10)]).join("");
+		for (let i = 0; i < 5000; i++) {
+			const env = ["A", "B", "C"]
+				.map((key) => `${key}=${text().replaceAll("\n", "")}`)
+				.join("\n");
+			const before = parse(env);
+			const key = Object.keys(before)[random(Object.keys(before).length)];
+			if (!key) continue;
+			const value = text();
+			const parts = parseEnv(env);
+			const variable = parts
+				.filter(isVariable)
+				.reverse()
+				.find((part) => part.key === key) as EnvVariable;
+			const next = setValue(parts, variable, value);
+			const isKept = next
+				.filter(isVariable)
+				.some((part) => part.id === variable.id && part.unsupported);
+			expect(parse(stringifyEnv(next))).toEqual(
+				isKept ? before : { ...before, [key]: value },
+			);
+		}
+	});
+
 	it("keeps the previous value when the new one can't be written", () => {
-		const [variable] = parseEnv("A=1").filter(isVariable);
-		const next = setValue(variable!, "#'\"`");
-		expect(next.unsupported).toBe(true);
-		expect(stringifyEnv([next])).toBe("A=1");
+		const parts = parseEnv("A=1\nB=2");
+		const [variable] = parts.filter(isVariable);
+		const next = setValue(parts, variable as EnvVariable, "#'\"`");
+		expect(next.filter(isVariable)[0]?.unsupported).toBe(true);
+		expect(stringifyEnv(next)).toBe("A=1\nB=2");
 	});
 
 	it("leaves out variables without a name", () => {

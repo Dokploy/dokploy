@@ -81,53 +81,74 @@ export const stringifyEnv = (parts: EnvPart[]) =>
 		return `${text}${lineBreak}${part.lead}${part.key}${part.separator}${part.rawValue}${part.trail}`;
 	}, "");
 
-const encodeValue = (value: string, previousRaw: string) => {
-	const previousQuote = QUOTES.find((q) => previousRaw.trim().startsWith(q));
-	return [previousQuote ?? "", "", ...QUOTES]
-		.map((quote) => `${quote}${value}${quote}`)
-		.find((raw) => {
-			const [parsed, ...rest] = parseEnv(`KEY=${raw}`);
-			return (
-				parsed !== undefined &&
-				isVariable(parsed) &&
-				rest.length === 0 &&
-				parsed.trail === "" &&
-				parsed.value === value
-			);
-		});
+/**
+ * Whether the text reads back as exactly these variables. A quote on one line can pair up with a
+ * quote on another and swallow everything in between, so a value can't be checked on its own.
+ */
+export const isIntact = (parts: EnvPart[]) => {
+	const named = parts.map((part) =>
+		isVariable(part) && !part.key ? { ...part, key: "_" } : part,
+	);
+	const expected = named.filter(isVariable);
+	const actual = parseEnv(stringifyEnv(named)).filter(isVariable);
+	return (
+		actual.length === expected.length &&
+		actual.every(
+			({ key, value }, index) =>
+				key === expected[index]?.key &&
+				value === decodeValue(expected[index].rawValue),
+		)
+	);
 };
 
-export const setValue = (variable: EnvVariable, value: string): EnvVariable => {
-	if (value === variable.value) return variable;
-	const rawValue = encodeValue(value, variable.rawValue);
-	return rawValue === undefined
-		? { ...variable, value, unsupported: true }
-		: { ...variable, value, rawValue, unsupported: false };
+/** Tries `preferredRaw` first, then the current quotes, no quotes and the other quotes. */
+const writeValue = (
+	parts: EnvPart[],
+	variable: EnvVariable,
+	value: string,
+	preferredRaw?: string,
+) => {
+	const replace = (next: EnvVariable) =>
+		parts.map((part) => (part === variable ? next : part));
+	const currentQuote =
+		QUOTES.find((quote) => variable.rawValue.trim().startsWith(quote)) ?? "";
+	const candidates = [currentQuote, "", ...QUOTES].map(
+		(quote) => `${quote}${value}${quote}`,
+	);
+	if (preferredRaw !== undefined) candidates.unshift(preferredRaw);
+	for (const rawValue of candidates) {
+		if (decodeValue(rawValue) !== value) continue;
+		const next = replace({ ...variable, value, rawValue, unsupported: false });
+		if (isIntact(next)) return next;
+	}
+	return replace({ ...variable, value, unsupported: true });
 };
+
+export const setValue = (
+	parts: EnvPart[],
+	variable: EnvVariable,
+	value: string,
+) => (value === variable.value ? parts : writeValue(parts, variable, value));
 
 /** Existing variables get the pasted value in place, new ones go at the end. */
 export const mergeEnv = (parts: EnvPart[], pasted: string) => {
-	const merged = [...parts];
+	let merged = parts;
 	let added = 0;
 	let updated = 0;
-	for (const variable of parseEnv(pasted).filter(isVariable)) {
+	for (const { key, value, rawValue } of parseEnv(pasted).filter(isVariable)) {
 		// The last one with a name is the one dotenv uses.
-		const index = merged
-			.map((part) => (isVariable(part) ? part.key : undefined))
-			.lastIndexOf(variable.key);
-		const existing = merged[index];
-		if (existing !== undefined && isVariable(existing)) {
-			merged[index] = {
-				...existing,
-				value: variable.value,
-				rawValue: variable.rawValue,
-				unsupported: false,
-			};
+		let target = merged
+			.filter(isVariable)
+			.reverse()
+			.find((part) => part.key === key);
+		if (target) {
 			updated++;
 		} else {
-			merged.push(createVariable(variable.key, variable.rawValue));
+			target = createVariable(key);
+			merged = [...merged, target];
 			added++;
 		}
+		merged = writeValue(merged, target, value, rawValue);
 	}
 	return { parts: merged, added, updated };
 };
