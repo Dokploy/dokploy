@@ -516,6 +516,8 @@ const SettingsView = ({
 					ref={scrollRef}
 					className={cn(
 						"min-h-0 min-w-0 flex-1 overflow-y-auto px-[22px] pt-4 @2xl:pl-3",
+						// Focusing an invalid field must not leave it underneath the pop-up.
+						drafts.length > 0 && "scroll-pb-48",
 						// Room to scroll the last fields clear of the unsaved changes pop-up.
 						drafts.length > 0 ? "pb-48" : "pb-10",
 					)}
