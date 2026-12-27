@@ -85,9 +85,11 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 				toast.success("Compose config Updated");
 				setHasUnsavedChanges(false);
 				await refetch();
+				const current = form.getValues("composeFile");
+				form.reset(data);
 				// Keep what was typed while the save was running
-				if (form.getValues("composeFile") === data.composeFile) {
-					form.reset(data);
+				if (current !== data.composeFile) {
+					form.setValue("composeFile", current, { shouldDirty: true });
 				}
 				await utils.compose.getConvertedCompose.invalidate({
 					composeId,
