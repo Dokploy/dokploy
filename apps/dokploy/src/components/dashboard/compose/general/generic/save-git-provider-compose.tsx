@@ -2,10 +2,9 @@ import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation"
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
 import { HelpCircle, KeyRoundIcon, LockIcon, Plus, X } from "lucide-react";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { GitIcon } from "~/components/icons/data-tools-icons";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -61,7 +60,7 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 	const { data: sshKeys } = api.sshKey.allForApps.useQuery();
 	const navigate = useNavigate();
 
-	const { mutateAsync, isPending } = api.compose.update.useMutation();
+	const { mutateAsync } = api.compose.update.useMutation();
 
 	const form = useForm({
 		defaultValues: {
@@ -75,19 +74,6 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 		resolver: zodResolver(GitProviderSchema),
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				sshKey: data.customGitSSHKeyId || undefined,
-				branch: data.customGitBranch || "",
-				repositoryURL: data.customGitUrl || "",
-				composePath: data.composePath,
-				watchPaths: data.watchPaths || [],
-				enableSubmodules: data.enableSubmodules ?? false,
-			});
-		}
-	}, [form.reset, data, form]);
-
 	const onSubmit = async (values: GitProvider) => {
 		await mutateAsync({
 			customGitBranch: values.branch,
@@ -98,20 +84,29 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 			composePath: values.composePath,
 			watchPaths: values.watchPaths || [],
 			enableSubmodules: values.enableSubmodules,
-		})
-			.then(async () => {
-				toast.success("Git Provider Saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the Git provider");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			sshKey: data.customGitSSHKeyId || undefined,
+			branch: data.customGitBranch || "",
+			repositoryURL: data.customGitUrl || "",
+			composePath: data.composePath,
+			watchPaths: data.watchPaths || [],
+			enableSubmodules: data.enableSubmodules ?? false,
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "git",
+	});
 
 	return (
 		<Form {...form}>
 			<form
-				onSubmit={form.handleSubmit(onSubmit)}
+				onSubmit={(e) => e.preventDefault()}
 				className="flex flex-col gap-4"
 			>
 				<div className="grid md:grid-cols-2 gap-4 ">
@@ -325,12 +320,6 @@ export const SaveGitProviderCompose = ({ composeId }: Props) => {
 							</FormItem>
 						)}
 					/>
-				</div>
-
-				<div className="flex flex-row justify-end">
-					<Button type="submit" className="w-fit" isLoading={isPending}>
-						Save{" "}
-					</Button>
 				</div>
 			</form>
 		</Form>

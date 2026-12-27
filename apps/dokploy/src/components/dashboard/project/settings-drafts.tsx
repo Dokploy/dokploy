@@ -77,23 +77,30 @@ export const useSettingsForm = <T extends FieldValues, O>({
 	form,
 	saved,
 	onSubmit,
+	adopt = false,
+	enabled = true,
 }: {
 	label: string;
 	form: UseFormReturn<T, unknown, O>;
 	/** What the server has now; undefined while loading. */
 	saved: DefaultValues<T> | undefined;
 	onSubmit: (values: O) => Promise<void>;
+	/** Saving would switch the service to this source, so a valid form counts as a change even when untouched. */
+	adopt?: boolean;
+	enabled?: boolean;
 }) => {
-	const isDirty = !isSameValue(form.watch(), form.formState.defaultValues);
+	const isEdited = !isSameValue(form.watch(), form.formState.defaultValues);
+	const isDirty =
+		enabled && (isEdited || (adopt && !!saved && form.formState.isValid));
 
 	// The page polls the service, so new data only replaces the form while it has no edits.
 	const savedKey = saved && JSON.stringify(saved);
 	const latestSaved = useRef(saved);
 	latestSaved.current = saved;
 	useEffect(() => {
-		if (savedKey === undefined || isDirty) return;
+		if (savedKey === undefined || isEdited) return;
 		form.reset(latestSaved.current);
-	}, [savedKey, isDirty, form]);
+	}, [savedKey, isEdited, form]);
 
 	useSettingsDraft({
 		label,

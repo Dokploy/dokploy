@@ -1,10 +1,9 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, HelpCircle, Plus, X } from "lucide-react";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
 import { TagPatternsInput } from "~/components/shared/tag-patterns-input";
 import { Badge } from "~/components/ui/badge";
@@ -78,8 +77,7 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 	const { data: githubProviders } = api.github.githubProviders.useQuery();
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
-	const { mutateAsync, isPending: isSavingGithubProvider } =
-		api.application.saveGithubProvider.useMutation();
+	const { mutateAsync } = api.application.saveGithubProvider.useMutation();
 
 	const form = useForm({
 		defaultValues: {
@@ -131,24 +129,6 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 		},
 	);
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				branch: data.branch || "",
-				repository: {
-					repo: data.repository || "",
-					owner: data.owner || "",
-				},
-				buildPath: data.buildPath || "/",
-				githubId: data.githubId || "",
-				watchPaths: data.watchPaths || [],
-				triggerType: data.triggerType || "push",
-				triggerTags: data.triggerTags || [],
-				enableSubmodules: data.enableSubmodules ?? false,
-			});
-		}
-	}, [form.reset, data?.applicationId, form]);
-
 	const onSubmit = async (data: GithubProvider) => {
 		await mutateAsync({
 			branch: data.branch,
@@ -161,21 +141,35 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 			triggerType: data.triggerType,
 			triggerTags: data.triggerTags,
 			enableSubmodules: data.enableSubmodules,
-		})
-			.then(async () => {
-				toast.success("Service Provider Saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the github provider");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			branch: data.branch || "",
+			repository: {
+				repo: data.repository || "",
+				owner: data.owner || "",
+			},
+			buildPath: data.buildPath || "/",
+			githubId: data.githubId || "",
+			watchPaths: data.watchPaths || [],
+			triggerType: data.triggerType || "push",
+			triggerTags: data.triggerTags || [],
+			enableSubmodules: data.enableSubmodules ?? false,
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "github",
+	});
 
 	return (
 		<div>
 			<Form {...form}>
 				<form
-					onSubmit={form.handleSubmit(onSubmit)}
+					onSubmit={(e) => e.preventDefault()}
 					className="grid w-full gap-4 py-3"
 				>
 					<div className="grid md:grid-cols-2 gap-4">
@@ -604,15 +598,6 @@ export const SaveGithubProvider = ({ applicationId }: Props) => {
 								</FormItem>
 							)}
 						/>
-					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGithubProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
 					</div>
 				</form>
 			</Form>
