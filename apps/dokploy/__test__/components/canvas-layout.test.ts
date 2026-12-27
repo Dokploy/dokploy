@@ -59,6 +59,19 @@ describe("arrangeByConnections", () => {
 		);
 		expect(positions.db?.y).toBeGreaterThan(300);
 	});
+
+	it("keeps the rows as short as asked", () => {
+		const callers = ["a", "b", "c", "d", "e", "f"];
+		const links = callers.map((id) => link(id, "db"));
+		const positions = arrangeByConnections(
+			[...callers, "db"],
+			links,
+			() => 100,
+			2,
+		);
+		expect(new Set(callers.map((id) => positions[id]?.x)).size).toBe(2);
+		expect(new Set(callers.map((id) => positions[id]?.y)).size).toBe(3);
+	});
 });
 
 describe("gridPositions", () => {

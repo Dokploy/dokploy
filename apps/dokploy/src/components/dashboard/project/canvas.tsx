@@ -25,6 +25,7 @@ import { CanvasConnections } from "./canvas-connections";
 import {
 	arrangeByConnections,
 	gridPositions,
+	MAX_PHONE_ROW,
 	NODE_HEIGHT,
 	NODE_WIDTH,
 	type Point,
@@ -56,7 +57,11 @@ const COLUMNS = 4;
 const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
 const CONNECTIONS_KEY = "project-canvas-connections";
 
-const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
+const MIN_ZOOM = 0.4;
+/** Fitting a wide layout on a small screen may go further than zooming by hand. */
+const MIN_FIT_ZOOM = 0.2;
+const clampZoom = (zoom: number, current: number) =>
+	Math.min(2, Math.max(Math.min(MIN_ZOOM, current), zoom));
 
 type CanvasNodeHandlers = {
 	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
@@ -208,7 +213,7 @@ export const Canvas = ({
 				const px = e.clientX - rect.left;
 				const py = e.clientY - rect.top;
 				setView((v) => {
-					const zoom = clampZoom(v.zoom * Math.exp(-e.deltaY * 0.01));
+					const zoom = clampZoom(v.zoom * Math.exp(-e.deltaY * 0.01), v.zoom);
 					const ratio = zoom / v.zoom;
 					return {
 						zoom,
@@ -243,7 +248,10 @@ export const Canvas = ({
 			e.preventDefault();
 			pinch = next;
 			setView((v) => {
-				const zoom = clampZoom(v.zoom * (next.distance / prev.distance));
+				const zoom = clampZoom(
+					v.zoom * (next.distance / prev.distance),
+					v.zoom,
+				);
 				const ratio = zoom / v.zoom;
 				return {
 					zoom,
@@ -364,7 +372,7 @@ export const Canvas = ({
 		const cx = (rect?.width ?? 0) / 2;
 		const cy = (rect?.height ?? 0) / 2;
 		setView((v) => {
-			const zoom = clampZoom(v.zoom * factor);
+			const zoom = clampZoom(v.zoom * factor, v.zoom);
 			const ratio = zoom / v.zoom;
 			return { zoom, x: cx - (cx - v.x) * ratio, y: cy - (cy - v.y) * ratio };
 		});
@@ -382,7 +390,8 @@ export const Canvas = ({
 		const minY = Math.min(...points.map((p) => p.y));
 		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
 		const height = Math.max(...points.map((p) => p.y + p.height)) - minY;
-		const zoom = clampZoom(
+		const zoom = Math.max(
+			MIN_FIT_ZOOM,
 			Math.min(
 				1,
 				(rect.width - marginX * 2) / width,
@@ -423,6 +432,7 @@ export const Canvas = ({
 				services.map((service) => service.id),
 				connections,
 				heightOf,
+				columns === 1 ? MAX_PHONE_ROW : undefined,
 			),
 		);
 	};

@@ -13,6 +13,8 @@ export const STACK_OFFSET = 6;
 const COLUMN_GAP = 60;
 const ROW_GAP = 90;
 const MAX_ROW = 6;
+/** What a phone can show without making the cards too small to read. */
+export const MAX_PHONE_ROW = 2;
 
 const GRID_STEP = { x: 260, y: 170 };
 const GRID_GAP = 34;
@@ -64,6 +66,7 @@ export const arrangeByConnections = (
 	ids: string[],
 	links: Link[],
 	heightOf: (id: string) => number,
+	maxRow = MAX_ROW,
 ): Record<string, Point> => {
 	const connected = ids.filter((id) =>
 		links.some((link) => link.from === id || link.to === id),
@@ -98,7 +101,7 @@ export const arrangeByConnections = (
 	}
 
 	const loose = ids.filter((id) => !connected.includes(id));
-	const rows = [...layers, loose].flatMap((layer) => chunk(layer, MAX_ROW));
+	const rows = [...layers, loose].flatMap((layer) => chunk(layer, maxRow));
 	const widest = Math.max(1, ...rows.map((row) => row.length));
 	const step = NODE_WIDTH + COLUMN_GAP;
 
