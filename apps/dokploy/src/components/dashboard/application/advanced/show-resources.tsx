@@ -303,6 +303,11 @@ export const ShowResources = ({ id, type }: Props) => {
 							/>
 						</div>
 
+						<p className="text-sm text-muted-foreground">
+							Memory is in MB, not bytes (1024 MB = 1 GB). CPU is in cores (0.5
+							= half a core). Limits you already set stay the same.
+						</p>
+
 						<button
 							type="button"
 							onClick={() => setAdvanced(!advanced)}
