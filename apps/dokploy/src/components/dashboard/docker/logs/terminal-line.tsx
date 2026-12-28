@@ -65,7 +65,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			/>
 			{!noTimestamp && (
 				<span
-					className="w-[104px] shrink-0 select-none tabular-nums text-muted-foreground/70"
+					className="min-w-[104px] shrink-0 select-none whitespace-nowrap tabular-nums text-muted-foreground/70"
 					title={rawTimestamp ?? undefined}
 				>
 					{formattedTime}
