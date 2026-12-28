@@ -32,6 +32,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
@@ -88,6 +89,14 @@ export function ProfileSection() {
 					description="Tokens for the Dokploy API and CLI. Treat them like passwords."
 				>
 					<ApiKeysPanel />
+				</Block>
+			)}
+			{!isCloud && data.isInstanceOwner && (
+				<Block
+					title="MCP"
+					description="Let AI clients like Claude or Cursor manage your services. Each user signs in and chooses what to connect."
+				>
+					<McpPanel />
 				</Block>
 			)}
 			<ConnectedApps />
@@ -498,6 +507,59 @@ function ApiKeysPanel() {
 				</Link>
 				<AddApiKey />
 			</div>
+		</div>
+	);
+}
+
+function McpPanel() {
+	const { data, refetch } = api.mcp.settings.useQuery();
+	const { mutateAsync, isPending } = api.mcp.updateSettings.useMutation();
+
+	if (!data) return null;
+
+	const onToggle = async (enabled: boolean) => {
+		try {
+			await mutateAsync({ enabled });
+			await refetch();
+			toast.success(enabled ? "MCP enabled" : "MCP disabled");
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Error saving the MCP setting",
+			);
+		}
+	};
+
+	return (
+		<div className={cn(panel, "divide-y divide-border")}>
+			<Row
+				title="Enable MCP"
+				description="Applies to every user of this instance. Turning it off blocks every connected app."
+			>
+				<Switch
+					aria-label="Enable MCP"
+					checked={data.enabled}
+					onCheckedChange={onToggle}
+					disabled={isPending || (!data.url && !data.enabled)}
+				/>
+			</Row>
+			{!data.url && (
+				<p className="m-0 px-4 py-3 text-xs text-muted-foreground">
+					Requires a domain with HTTPS.{" "}
+					<Link
+						to="/settings/$section"
+						params={{ section: "server" }}
+						className="text-foreground underline underline-offset-4"
+					>
+						Set it in Web Server
+					</Link>
+				</p>
+			)}
+			{data.enabled && data.url && (
+				<div className="flex flex-col gap-2 p-4">
+					<Label htmlFor="mcp-url">URL for your AI client</Label>
+					<Input id="mcp-url" value={data.url} readOnly enableCopyButton />
+				</div>
+			)}
 		</div>
 	);
 }

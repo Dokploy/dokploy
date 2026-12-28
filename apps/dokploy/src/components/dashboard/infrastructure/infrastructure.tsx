@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -8,13 +8,19 @@ import {
 	PlusIcon,
 	ServerIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { LOCAL_SERVER, SECTION_LABELS } from "./sections";
+import {
+	type InfraSection,
+	LOCAL_SERVER,
+	SECTION_LABELS,
+	SECTION_PATHS,
+} from "./sections";
 import { ServerHeader } from "./server-header";
 import { ServerList } from "./server-list";
 import { useActiveSection, useInfrastructure } from "./use-infrastructure";
@@ -24,7 +30,7 @@ export const InfrastructureLayout = ({
 }: {
 	serverParam: string;
 }) => {
-	const { isPending, servers, server, serverId } =
+	const { isPending, servers, server, serverId, sections } =
 		useInfrastructure(serverParam);
 	const active = useActiveSection();
 	const contentRef = useSoloCard();
@@ -54,6 +60,11 @@ export const InfrastructureLayout = ({
 			<ServerList servers={servers} selectedId={serverId} section={active} />
 			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
 				<ServerHeader serverId={serverId} name={server?.name} />
+				<SectionTabs
+					sections={sections}
+					active={active}
+					serverParam={serverParam}
+				/>
 				<div
 					key={`${serverParam}-${active}`}
 					ref={contentRef}
@@ -63,6 +74,50 @@ export const InfrastructureLayout = ({
 				</div>
 			</div>
 		</div>
+	);
+};
+
+const SectionTabs = ({
+	sections,
+	active,
+	serverParam,
+}: {
+	sections: InfraSection[];
+	active?: InfraSection;
+	serverParam: string;
+}) => {
+	const navRef = useRef<HTMLElement>(null);
+
+	useEffect(() => {
+		const nav = navRef.current;
+		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+		if (!nav || !current) return;
+		nav.scrollLeft =
+			current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
+	}, [active]);
+
+	return (
+		<nav
+			ref={navRef}
+			aria-label="Server sections"
+			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
+		>
+			{sections.map((section) => (
+				<Link
+					key={section}
+					to={SECTION_PATHS[section]}
+					params={{ serverId: serverParam }}
+					aria-current={section === active ? "page" : undefined}
+					className={cn(
+						"flex h-11 flex-none items-center px-3 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground",
+						section === active &&
+							"text-foreground shadow-[inset_0_-1px_0_var(--foreground)]",
+					)}
+				>
+					{SECTION_LABELS[section]}
+				</Link>
+			))}
+		</nav>
 	);
 };
 

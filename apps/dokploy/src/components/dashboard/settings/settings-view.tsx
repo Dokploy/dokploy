@@ -60,23 +60,30 @@ export function SettingsView({
 			<div className="flex flex-1 flex-col">
 				<div
 					key={current.key}
-					className="box-border mx-auto flex w-full min-w-0 max-w-[1200px] flex-col gap-7 px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
+					className="box-border mx-auto flex w-full min-w-0 max-w-[1200px] flex-col px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
 				>
-					<div className="flex flex-col gap-2.5">
-						<span className="app-label">{current.group}</span>
-						<h1 className="m-0 font-medium text-[28px] leading-[1.05] tracking-[-0.04em] sm:text-[36px]">
-							{current.label}
-						</h1>
-						<p className="m-0 max-w-[620px] text-[15px] text-muted-foreground leading-[1.55]">
-							{current.description}
-						</p>
-					</div>
-					<div ref={contentRef} className="app-flat">
-						{children ?? (
-							<Suspense fallback={null}>
-								<current.component />
-							</Suspense>
-						)}
+					<div className="rounded-xl border border-border bg-muted p-1.5 sm:p-2.5">
+						<div className="rounded-lg bg-background">
+							<div className="flex flex-col gap-1.5 border-border border-b p-4 sm:p-6">
+								<h1 className="m-0 flex items-center gap-2 font-medium text-xl tracking-tight">
+									<current.icon
+										className="size-6 flex-none text-muted-foreground"
+										aria-hidden
+									/>
+									{current.label}
+								</h1>
+								<p className="m-0 text-sm text-muted-foreground">
+									{current.description}
+								</p>
+							</div>
+							<div ref={contentRef} className="app-flat p-4 sm:p-6">
+								{children ?? (
+									<Suspense fallback={null}>
+										<current.component />
+									</Suspense>
+								)}
+							</div>
+						</div>
 					</div>
 				</div>
 			</div>
