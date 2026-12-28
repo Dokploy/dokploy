@@ -4,10 +4,16 @@ import {
 } from "@dokploy/server/utils/hostname-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { GlobeIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DnsHelperModal } from "~/components/dashboard/application/domains/dns-helper-modal";
+import {
+	DnsStatus,
+	toValidationState,
+	type ValidationState,
+} from "~/components/dashboard/application/domains/show-domains";
 import { showCertificateConflictsHint } from "~/components/dashboard/settings/servers/actions/fix-certificate-conflicts";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
@@ -94,6 +100,25 @@ export const WebDomain = () => {
 	const domain = form.watch("domain") || "";
 	const host = data?.host || "";
 	const hasChanged = domain !== host;
+
+	const { mutateAsync: validateDomain } =
+		api.domain.validateDomain.useMutation();
+	const [validation, setValidation] = useState<ValidationState>();
+	useEffect(() => setValidation(undefined), [host]);
+
+	// Without a serverId the check compares against this Dokploy server's IPs.
+	const checkDns = async () => {
+		setValidation({ isLoading: true });
+		try {
+			setValidation(toValidationState(await validateDomain({ domain: host })));
+		} catch (error) {
+			setValidation({
+				isLoading: false,
+				isValid: false,
+				error: (error as Error).message || "Failed to validate domain",
+			});
+		}
+	};
 	useEffect(() => {
 		if (data) {
 			form.reset({
@@ -138,6 +163,15 @@ export const WebDomain = () => {
 								Add a domain to your server application.
 							</CardDescription>
 						</div>
+						{host && (
+							<div className="flex items-center gap-1">
+								<DnsStatus validation={validation} onValidate={checkDns} />
+								<DnsHelperModal
+									domain={{ host, https: data?.https ?? false }}
+									serverIp={data?.serverIp ?? undefined}
+								/>
+							</div>
+						)}
 					</CardHeader>
 					<CardContent className="px-3 sm:px-6 space-y-2 py-6 border-t">
 						{/* Warning for GitHub webhook URL changes */}
