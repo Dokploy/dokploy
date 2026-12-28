@@ -18,7 +18,6 @@ import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
 } from "~/components/dashboard/settings/section-meta";
-import { Logo } from "~/components/shared/logo";
 import {
 	Collapsible,
 	CollapsibleContent,
@@ -39,7 +38,7 @@ import {
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
+import { InvitationsBell } from "./invitations-bell";
 import { OrgSwitcher } from "./org-switcher";
 import { UserMenu } from "./user-menu";
 
@@ -266,7 +265,6 @@ const SettingsGroups = ({ collapsed }: { collapsed: boolean }) => {
 };
 
 const SidebarContent = ({ collapsed }: { collapsed: boolean }) => {
-	const { config: whitelabeling } = useWhitelabeling();
 	const navRef = useRef<HTMLElement>(null);
 	const pathname = useLocation({ select: (l) => l.pathname });
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -285,26 +283,19 @@ const SidebarContent = ({ collapsed }: { collapsed: boolean }) => {
 
 	return (
 		<>
-			<div className="flex h-[57px] flex-none items-center border-b border-sidebar-border px-2">
-				{!collapsed && (
-					<Link
-						to="/projects"
-						aria-label="Home"
-						className="mr-1 flex size-8 flex-none items-center justify-center"
-					>
-						<Logo
-							className="size-6"
-							logoUrl={whitelabeling?.logoUrl || undefined}
-							logoLightUrl={whitelabeling?.logoLightUrl || undefined}
-						/>
-					</Link>
-				)}
+			<div className="flex h-13 flex-none items-center gap-1 px-2">
 				<OrgSwitcher collapsed={collapsed} />
+				{!collapsed && <InvitationsBell />}
 			</div>
+			{collapsed && (
+				<div className="flex flex-none justify-center pt-2">
+					<InvitationsBell />
+				</div>
+			)}
 			<nav
 				ref={navRef}
 				aria-label="Primary"
-				className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 py-4"
+				className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pt-2 pb-4"
 			>
 				<Group label="Workspace" collapsed={collapsed}>
 					<WorkspaceItems collapsed={collapsed} />
@@ -347,8 +338,8 @@ export const AppSidebar = ({
 	onMobileOpenChange: (open: boolean) => void;
 }) => (
 	<>
-		<aside className="sticky top-0 z-40 h-dvh w-(--sidebar-width) flex-none border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out max-md:hidden motion-reduce:transition-none">
-			<div className="flex h-full flex-col overflow-hidden">
+		<aside className="sticky top-0 z-40 h-dvh w-(--sidebar-width) flex-none p-2 text-sidebar-foreground transition-[width] duration-200 ease-out max-md:hidden motion-reduce:transition-none">
+			<div className="flex h-full flex-col overflow-hidden rounded-xl border border-sidebar-border bg-sidebar">
 				<SidebarContent collapsed={collapsed} />
 			</div>
 			<button
@@ -358,7 +349,7 @@ export const AppSidebar = ({
 				title="Toggle sidebar (⌘B)"
 				onClick={onToggle}
 				className={cn(
-					"absolute inset-y-0 -right-[7px] w-[13px] after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-muted-foreground/50",
+					"absolute inset-y-5 right-[2px] w-[13px] after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-muted-foreground/50",
 					collapsed ? "cursor-e-resize" : "cursor-w-resize",
 				)}
 			/>

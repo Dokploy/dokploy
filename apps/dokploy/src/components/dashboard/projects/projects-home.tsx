@@ -14,7 +14,7 @@ import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
 const PAGE_SIZE = 15;
-const GRID = "grid gap-3 lg:grid-cols-2 xl:grid-cols-3";
+const GRID = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 const VIEW_KEY = "projects-view";
 const SORT_KEY = "projectsSort";
 
@@ -23,7 +23,6 @@ type Project = RouterOutputs["project"]["all"][number];
 export interface ProjectRow {
 	project: Project;
 	serviceCount: number;
-	lastDeployedAt?: string;
 }
 
 const countServices = (project: Project) =>
@@ -56,10 +55,6 @@ export const ProjectsHome = () => {
 	const { data: projects, isPending } = api.project.all.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{ enabled: !!permissions?.deployment.read },
-	);
 	const [view, setView] = useState<"grid" | "list">(() =>
 		typeof window !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
 			? "list"
@@ -73,24 +68,14 @@ export const ProjectsHome = () => {
 	const [tagIds, setTagIds] = useState<string[]>([]);
 	const [page, setPage] = useState(0);
 
-	const rows = useMemo(() => {
-		const lastDeployedAt = new Map<string, string>();
-		for (const deployment of deployments ?? []) {
-			const projectId = (deployment.application ?? deployment.compose)
-				?.environment.project.projectId;
-			// Deployments arrive newest first, so the first one seen is the latest.
-			if (projectId && !lastDeployedAt.has(projectId)) {
-				lastDeployedAt.set(projectId, deployment.createdAt);
-			}
-		}
-		return (projects ?? []).map((project) => {
-			return {
+	const rows = useMemo(
+		() =>
+			(projects ?? []).map((project) => ({
 				project,
 				serviceCount: countServices(project),
-				lastDeployedAt: lastDeployedAt.get(project.projectId),
-			};
-		});
-	}, [projects, deployments]);
+			})),
+		[projects],
+	);
 
 	const term = q.trim().toLowerCase();
 	const shown = rows.filter(({ project }) => {
@@ -168,7 +153,7 @@ export const ProjectsHome = () => {
 							{Array.from({ length: 3 }, (_, i) => (
 								<div
 									key={i}
-									className="flex h-[150px] flex-col gap-2.5 rounded-lg border border-border p-5"
+									className="flex h-[136px] flex-col gap-2.5 rounded-lg border border-border p-6"
 								>
 									<Skeleton className="h-4 w-32" />
 									<Skeleton className="h-3 w-44" />

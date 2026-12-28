@@ -29,7 +29,7 @@ export const Header = ({ onToggleSidebar, onOpenMobileSidebar }: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 
 	return (
-		<header className="[--text-sm:0.875rem] [--text-xs:0.75rem] sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
+		<header className="[--text-sm:0.875rem] [--text-xs:0.75rem] sticky top-0 z-30 bg-background/85 backdrop-blur-md">
 			<div className="flex h-14 items-center gap-3 px-4">
 				<button
 					type="button"

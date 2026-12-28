@@ -294,7 +294,7 @@ export const Canvas = ({
 	};
 
 	return (
-		<div className="relative min-w-0 flex-1 overflow-hidden bg-muted/40">
+		<div className="relative min-w-0 flex-1 overflow-hidden">
 			{loading ? (
 				<div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_12%,transparent)_1px,transparent_1px)] bg-size-[22px_22px]">
 					<Loader2 className="size-4 animate-spin text-muted-foreground/70" />

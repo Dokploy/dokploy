@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { formatDistanceToNow } from "date-fns";
+import { DateTooltip } from "~/components/shared/date-tooltip";
 import { TagBadge } from "~/components/shared/tag-badge";
 import { ProjectActions } from "./project-actions";
 import type { ProjectRow } from "./projects-home";
@@ -20,14 +20,14 @@ export const ProjectsTable = ({ rows }: Props) => (
 					<th className={TH}>Project</th>
 					<th className={TH}>Services</th>
 					<th className={TH}>Environments</th>
-					<th className={`${TH} text-right`}>Last deploy</th>
+					<th className={`${TH} text-right`}>Created</th>
 					<th className={TH}>
 						<span className="sr-only">Actions</span>
 					</th>
 				</tr>
 			</thead>
 			<tbody>
-				{rows.map(({ project, serviceCount, lastDeployedAt }) => (
+				{rows.map(({ project, serviceCount }) => (
 					<tr
 						key={project.projectId}
 						className="group relative transition-colors hover:bg-card"
@@ -68,11 +68,10 @@ export const ProjectsTable = ({ rows }: Props) => (
 						<td
 							className={`${TD} text-right text-[14px] text-muted-foreground`}
 						>
-							{lastDeployedAt
-								? formatDistanceToNow(new Date(lastDeployedAt), {
-										addSuffix: true,
-									})
-								: "—"}
+							<DateTooltip
+								date={project.createdAt}
+								className="relative z-10 text-[14px]"
+							/>
 						</td>
 						<td className={`${TD} w-12 text-right`}>
 							<ProjectActions

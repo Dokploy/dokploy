@@ -2,6 +2,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
+import { SectionFrame } from "~/components/shared/section-card";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
@@ -85,7 +86,7 @@ export const ProjectPage = () => {
 		});
 
 	return (
-		<div className="flex h-[calc(100dvh-57px)] flex-col">
+		<div className="flex h-[calc(100dvh-56px)] flex-col">
 			<HeaderSlot>
 				<Link
 					to="/projects"
@@ -119,7 +120,13 @@ export const ProjectPage = () => {
 					</>
 				)}
 			</HeaderSlot>
-			{selected && <ServiceDetails service={selected} />}
+			{selected && (
+				<div className="flex min-h-0 flex-1 flex-col p-2 sm:p-4">
+					<SectionFrame fill>
+						<ServiceDetails service={selected} />
+					</SectionFrame>
+				</div>
+			)}
 			{!selected && (
 				<div className="flex h-11 flex-none border-b border-border px-2">
 					<div

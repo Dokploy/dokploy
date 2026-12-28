@@ -247,10 +247,10 @@ html {
 	--ring: #525252;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
-	--sidebar: #000000;
+	--sidebar: #0a0a0a;
 	--sidebar-foreground: #fafafa;
-	--sidebar-border: #1a1a1a;
-	--sidebar-accent: #141414;
+	--sidebar-border: #1f1f1f;
+	--sidebar-accent: #1c1c1c;
 	--sidebar-accent-foreground: #fafafa;
 	--destructive-foreground: #fafafa;
 	--chart-1: hsl(220 70% 50%);
@@ -284,10 +284,10 @@ html.light {
 	--input: #e0e0e0;
 	--ring: #a3a3a3;
 	--overlay: rgba(0, 0, 0, 0.35);
-	--sidebar: #ffffff;
+	--sidebar: #fafafa;
 	--sidebar-foreground: #0a0a0a;
-	--sidebar-border: #ebebeb;
-	--sidebar-accent: #f2f2f2;
+	--sidebar-border: #e5e5e5;
+	--sidebar-accent: #ebebeb;
 	--sidebar-accent-foreground: #0a0a0a;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);

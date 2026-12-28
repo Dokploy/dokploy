@@ -97,7 +97,7 @@ export const ServicePanel = ({
 			aria-label="Service details"
 			className="app-service flex min-h-0 flex-1 flex-col bg-background"
 		>
-			<div className="px-5 flex flex-col gap-3 pt-5">
+			<div className="px-3 sm:px-5 flex flex-col gap-3 pt-5">
 				<div className="flex flex-wrap items-center gap-3">
 					<Button
 						variant="ghost"
@@ -205,7 +205,7 @@ const TabContent = ({
 		<div
 			ref={ref}
 			className={cn(
-				"px-5 flex min-h-0 flex-1 flex-col gap-4 pt-4 pb-6",
+				"px-3 sm:px-5 flex min-h-0 flex-1 flex-col gap-4 pt-4 pb-6",
 				fill ? "overflow-hidden" : "overflow-y-auto *:shrink-0",
 			)}
 		>
@@ -294,7 +294,7 @@ const SettingsPage = ({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="px-5 pt-4 pb-2">
+			<div className="px-3 sm:px-5 pt-4 pb-2">
 				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
 					<Search className="size-3.5 shrink-0" />
 					<input
@@ -308,7 +308,7 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-5 pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-3 sm:px-5 pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
 				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
 					{sections.map((s) => (

@@ -1,13 +1,6 @@
 import copy from "copy-to-clipboard";
 import { Check, Copy, Loader2, Search, X } from "lucide-react";
-import {
-	type ReactNode,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnalyzeLogs } from "~/components/dashboard/docker/logs/analyze-logs";
 import { Button } from "~/components/ui/button";
@@ -255,9 +248,6 @@ export const StackedPanel = ({
 		setClosing(true);
 		setTimeout(onClose, 200);
 	};
-	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
-		null,
-	);
 	const ref = useRef<HTMLElement>(null);
 
 	useEffect(() => {
@@ -265,26 +255,6 @@ export const StackedPanel = ({
 		ref.current?.focus({ preventScroll: true });
 		// Focus would fall to body on unmount, where the panel underneath never receives Escape.
 		return () => opener?.focus({ preventScroll: true });
-	}, []);
-
-	useLayoutEffect(() => {
-		const panel = document.querySelector<HTMLElement>(".app-service");
-		if (!panel) return;
-		const measure = () => {
-			const rect = panel.getBoundingClientRect();
-			setFrame({
-				top: rect.top + 14,
-				left: Math.max(rect.left + 20, rect.right - 1080),
-			});
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(panel);
-		window.addEventListener("resize", measure);
-		return () => {
-			observer.disconnect();
-			window.removeEventListener("resize", measure);
-		};
 	}, []);
 
 	return createPortal(
@@ -310,13 +280,11 @@ export const StackedPanel = ({
 					e.stopPropagation();
 					close();
 				}}
-				style={frame ?? undefined}
 				className={cn(
-					"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+					"fixed inset-y-0 right-0 z-40 flex w-[min(1080px,calc(100vw-32px))] flex-col outline-none border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
 					closing
 						? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 						: "animate-in slide-in-from-right-full duration-300 ease-out",
-					!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
 				)}
 			>
 				<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">

@@ -103,7 +103,7 @@ function AppLayout() {
 	return (
 		<div
 			style={
-				{ "--sidebar-width": collapsed ? "3.25rem" : "17rem" } as CSSProperties
+				{ "--sidebar-width": collapsed ? "4.25rem" : "18rem" } as CSSProperties
 			}
 			className="flex min-h-screen bg-background text-foreground"
 		>

@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AddOrganization } from "~/components/dashboard/organization/handle-organization";
+import { Logo } from "~/components/shared/logo";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -20,6 +21,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
@@ -31,6 +33,7 @@ import { Input } from "~/components/ui/input";
 import { authClient } from "~/lib/auth-client";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 
 const DefaultOrgStar = ({
 	isDefault,
@@ -98,6 +101,8 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 	const { data: organizations, refetch: refetchOrganizations } =
 		api.organization.all.useQuery();
 	const { data: activeOrganization } = api.organization.active.useQuery();
+	const { data: haveValidLicense } =
+		api.licenseKey.haveValidLicenseKey.useQuery();
 	const setDefaultOrganization = api.organization.setDefault.useMutation();
 	const deleteOrganization = api.organization.delete.useMutation();
 	const [orgMenuOpen, setOrgMenuOpen] = useState(false);
@@ -129,19 +134,20 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 				<DropdownMenuTrigger
 					aria-label="Switch organization"
 					className={cn(
-						"flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 text-sm font-semibold transition-colors hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent",
+						"flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 text-[14px] font-medium transition-colors hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent",
 						collapsed && "justify-center",
 					)}
 				>
-					<OrgAvatar
-						name={activeOrganization?.name}
-						logo={activeOrganization?.logo}
-						className="size-6 rounded-[5px] bg-foreground text-xs text-background"
-					/>
+					<OrgLogo logo={activeOrganization?.logo} />
 					{!collapsed && (
 						<>
-							<span className="flex-1 truncate text-left">
-								{activeOrganization?.name}
+							<span className="flex min-w-0 flex-1 items-center gap-1.5">
+								<span className="truncate">{activeOrganization?.name}</span>
+								{haveValidLicense && (
+									<Badge variant="blue" className="flex-none text-[11px]">
+										Enterprise
+									</Badge>
+								)}
 							</span>
 							<ChevronsUpDown className="size-3.5 flex-none text-muted-foreground" />
 						</>
@@ -197,11 +203,7 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 										window.location.reload();
 									}}
 								>
-									<OrgAvatar
-										name={org.name}
-										logo={org.logo}
-										className="size-5 rounded-[5px] bg-input text-[12px]"
-									/>
+									<OrgLogo logo={org.logo} />
 									<span className="flex-1 truncate font-medium">
 										{org.name}
 									</span>
@@ -317,26 +319,17 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 	);
 };
 
-const OrgAvatar = ({
-	name,
-	logo,
-	className,
-}: {
-	name?: string;
-	logo?: string | null;
-	className?: string;
-}) => (
-	<span
-		className={cn(
-			"flex flex-none items-center justify-center overflow-hidden font-bold",
-			className,
-			logo && "bg-transparent",
-		)}
-	>
-		{logo ? (
-			<img src={logo} alt="" className="size-full object-cover" />
-		) : (
-			name?.charAt(0).toUpperCase()
-		)}
-	</span>
-);
+const OrgLogo = ({ logo }: { logo?: string | null }) => {
+	const { config: whitelabeling } = useWhitelabeling();
+	return (
+		<span className="flex size-6 flex-none items-center justify-center rounded-sm border">
+			<Logo
+				className="size-5"
+				logoUrl={logo || whitelabeling?.logoUrl || undefined}
+				logoLightUrl={
+					logo ? undefined : whitelabeling?.logoLightUrl || undefined
+				}
+			/>
+		</span>
+	);
+};
