@@ -96,7 +96,7 @@ export function GPUSupport({ serverId }: GPUSupportProps) {
 						onClick={handleEnableGPU}
 					>
 						<Button
-							size="xs"
+							size="sm"
 							isLoading={isLoading}
 							disabled={isLoading || serverId === undefined || isChecking}
 						>

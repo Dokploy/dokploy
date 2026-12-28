@@ -181,7 +181,7 @@ export const SandboxConsole = ({ sandboxId, enabled, workdir }: Props) => {
 				/>
 				<Button
 					type="submit"
-					size="xs"
+					size="sm"
 					variant="outline"
 					disabled={!enabled || !connected || running || !command.trim()}
 				>

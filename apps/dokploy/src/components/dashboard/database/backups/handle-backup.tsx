@@ -365,7 +365,7 @@ export const HandleBackup = ({
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<PlusIcon className="size-3.5" />
 						Add backup
 					</Button>

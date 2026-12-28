@@ -448,7 +448,7 @@ export function WhitelabelingSettings() {
 									<Button
 										type="button"
 										variant="outline"
-										size="xs"
+										size="sm"
 										onClick={() =>
 											form.setValue("customCss", DEFAULT_CSS_TEMPLATE)
 										}
@@ -572,10 +572,10 @@ function Block({
 	return (
 		<section className="grid gap-4 border-border border-b py-6 first:pt-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-10">
 			<div className="flex flex-col gap-1">
-				<h3 className="m-0 font-medium text-[15px] tracking-[-0.01em]">
+				<h3 className="m-0 font-medium text-[16px] tracking-[-0.01em]">
 					{title}
 				</h3>
-				<p className="m-0 text-[13px] text-muted-foreground leading-[1.5]">
+				<p className="m-0 text-[14px] text-muted-foreground leading-[1.5]">
 					{description}
 				</p>
 			</div>

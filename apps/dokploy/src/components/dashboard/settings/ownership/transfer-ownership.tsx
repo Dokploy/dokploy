@@ -151,7 +151,7 @@ export const TransferOwnership = () => {
 						</p>
 						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 							<Button
-								size="xs"
+								size="sm"
 								variant="outline"
 								onClick={() => {
 									copy(transferLink);
@@ -178,7 +178,7 @@ export const TransferOwnership = () => {
 										});
 								}}
 							>
-								<Button size="xs" variant="destructive" isLoading={isCanceling}>
+								<Button size="sm" variant="destructive" isLoading={isCanceling}>
 									Cancel transfer
 								</Button>
 							</DialogAction>
@@ -281,7 +281,7 @@ export const TransferOwnership = () => {
 								}}
 							/>
 							<div className="flex justify-end">
-								<Button type="submit" size="xs" disabled={!form.watch("email")}>
+								<Button type="submit" size="sm" disabled={!form.watch("email")}>
 									<ArrowRightLeft />
 									Transfer ownership
 								</Button>

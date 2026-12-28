@@ -26,7 +26,7 @@ import {
 import { trackDeploymentResult } from "@dokploy/server/utils/tracking/posthog";
 import { TRPCError } from "@trpc/server";
 import { format } from "date-fns";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, max, or, sql } from "drizzle-orm";
 import { quote } from "shell-quote";
 import type { z } from "zod";
 import {
@@ -950,6 +950,35 @@ export const findAllDeploymentsCentralized = async (
 		orderBy: desc(deployments.createdAt),
 		with: centralizedDeploymentsWith,
 	});
+};
+
+export const findLastDeploymentsByEnvironment = async (
+	orgId: string,
+	environmentId: string,
+	accessedServices: string[] | null,
+) => {
+	const serviceId = sql<string>`coalesce(${deployments.applicationId}, ${deployments.composeId})`;
+	return db
+		.select({ serviceId, createdAt: max(deployments.createdAt) })
+		.from(deployments)
+		.leftJoin(
+			applications,
+			eq(deployments.applicationId, applications.applicationId),
+		)
+		.leftJoin(compose, eq(deployments.composeId, compose.composeId))
+		.innerJoin(
+			environments,
+			sql`${environments.environmentId} = coalesce(${applications.environmentId}, ${compose.environmentId})`,
+		)
+		.innerJoin(projects, eq(environments.projectId, projects.projectId))
+		.where(
+			and(
+				eq(environments.environmentId, environmentId),
+				eq(projects.organizationId, orgId),
+				accessedServices ? inArray(serviceId, accessedServices) : undefined,
+			),
+		)
+		.groupBy(serviceId);
 };
 
 export const updateDeployment = async (
