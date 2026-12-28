@@ -32,7 +32,7 @@ export const ShowNodeApplications = ({ serverId }: Props) => {
 		return (
 			<Dialog>
 				<DialogTrigger asChild>
-					<Button variant="outline" size="xs">
+					<Button variant="outline" size="sm">
 						<Loader2 className="size-3.5 animate-spin" />
 					</Button>
 				</DialogTrigger>
@@ -81,7 +81,7 @@ export const ShowNodeApplications = ({ serverId }: Props) => {
 	return (
 		<Dialog>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="xs">
+				<Button variant="outline" size="sm">
 					<Layers className="size-3.5" />
 					Services
 				</Button>

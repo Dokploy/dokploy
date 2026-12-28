@@ -1,5 +1,5 @@
 import { ShowQueueTable } from "~/components/dashboard/deployments/show-queue-table";
-import { DeploymentsTable } from "~/components/dashboard/projects/recent-deployments";
+import { DeploymentsTable } from "~/components/dashboard/services/deployments-table";
 import { ListLoader } from "~/components/shared/list-states";
 import { api } from "~/utils/api";
 import { ListFilters } from "./list-filters";

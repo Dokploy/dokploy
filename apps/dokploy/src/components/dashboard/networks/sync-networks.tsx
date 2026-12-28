@@ -125,7 +125,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="xs">
+				<Button variant="outline" size="sm">
 					<RefreshCw className="size-3.5" />
 					Sync
 				</Button>
@@ -219,7 +219,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 											</div>
 											<Button
 												variant="outline"
-												size="xs"
+												size="sm"
 												isLoading={resyncMutation.isPending}
 												onClick={() =>
 													onResync(changed.networkId, changed.name)
@@ -254,7 +254,7 @@ export const SyncNetworks = ({ serverId }: Props) => {
 											<div className="flex items-center gap-2">
 												<Button
 													variant="outline"
-													size="xs"
+													size="sm"
 													isLoading={recreateMutation.isPending}
 													onClick={() =>
 														onRecreate(stale.networkId, stale.name)

@@ -23,7 +23,7 @@ export function EmptyStateContent({
 			<div className="flex max-w-sm flex-col items-center gap-1">
 				<span className="text-sm font-medium text-foreground">{title}</span>
 				{description && (
-					<span className="text-[13px] leading-relaxed text-muted-foreground">
+					<span className="text-[14px] leading-relaxed text-muted-foreground">
 						{description}
 					</span>
 				)}
@@ -121,7 +121,7 @@ export function ListTable({
 }) {
 	return (
 		<div className="relative overflow-x-auto rounded-lg border">
-			<table className="w-full text-left text-[13px]">
+			<table className="w-full text-left text-[14px]">
 				<thead>
 					<tr>
 						{columns.map((column, i) => (

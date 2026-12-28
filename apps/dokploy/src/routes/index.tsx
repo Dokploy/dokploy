@@ -514,7 +514,7 @@ function Home() {
 							<button
 								type="button"
 								onClick={() => setIsBackupCodeModalOpen(true)}
-								className="self-start text-[13px] text-muted-foreground hover:text-foreground"
+								className="self-start text-[14px] text-muted-foreground hover:text-foreground"
 							>
 								Use a backup code instead
 							</button>
@@ -532,7 +532,7 @@ function Home() {
 								setIsTwoFactor(false);
 								setTwoFactorCode("");
 							}}
-							className="self-center text-[13px] text-muted-foreground hover:text-foreground"
+							className="self-center text-[14px] text-muted-foreground hover:text-foreground"
 						>
 							Use a different account
 						</button>
