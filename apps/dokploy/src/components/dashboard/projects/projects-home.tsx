@@ -14,7 +14,8 @@ import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
 const PAGE_SIZE = 15;
-const GRID = "grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
+const GRID =
+	"grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 const VIEW_KEY = "projects-view";
 const SORT_KEY = "projectsSort";
 

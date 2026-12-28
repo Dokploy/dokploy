@@ -52,14 +52,14 @@ export const ProjectCard = ({ project, serviceCount }: ProjectRow) => {
 				</div>
 			)}
 
-			<div className="mt-auto flex items-center justify-between gap-3 pt-3 text-[13px] text-muted-foreground">
+			<div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-3 text-[13px] text-muted-foreground">
 				<DateTooltip
 					date={project.createdAt}
 					className="relative z-10 truncate text-[13px]"
 				>
 					Created
 				</DateTooltip>
-				<span className="flex-none">{summary}</span>
+				<span>{summary}</span>
 			</div>
 		</article>
 	);
