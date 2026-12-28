@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useEffect } from "react";
-import { HeaderTitle } from "~/components/layouts/header";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { api } from "~/utils/api";
 import { SETTINGS_SECTIONS } from "./sections";
@@ -61,7 +60,6 @@ export function SettingsView({
 
 	return (
 		<div className="flex flex-1 flex-col">
-			<HeaderTitle>{label}</HeaderTitle>
 			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
 				<div
 					key={current.key}

@@ -3,7 +3,6 @@ import {
 	Outlet,
 	useLocation,
 	useNavigate,
-	useRouterState,
 	useSearch,
 } from "@tanstack/react-router";
 import {
@@ -17,11 +16,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { HeaderTitle } from "~/components/layouts/header";
-import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
+import { useRenderedPathname, useSlideIn } from "~/lib/motion";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
@@ -93,7 +93,6 @@ export const InfrastructurePage = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
-			<HeaderTitle>Infrastructure</HeaderTitle>
 			<div className="flex min-h-8 flex-wrap items-center justify-between gap-4">
 				<h1 className="text-xl font-semibold tracking-[-0.01em]">
 					Infrastructure
@@ -110,7 +109,7 @@ export const InfrastructurePage = () => {
 			</div>
 			<section
 				aria-label="Servers"
-				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+				className="app-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
 			>
 				{!isCloud && <ServerCard />}
 				{servers.map((server) => (
@@ -133,9 +132,11 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 	useEffect(() => {
 		if (isMissing) navigate({ to: "/infrastructure", replace: true });
 	}, [isMissing, navigate]);
-	// useLocation is already ahead of what is on screen while the next section loads.
-	const shown = useRouterState({
-		select: (state) => sectionOf(state.matches.at(-1)?.pathname ?? ""),
+	const shown = sectionOf(useRenderedPathname());
+	const slideRef = useRef<HTMLDivElement>(null);
+	useSlideIn(slideRef, {
+		id: shown,
+		index: shown ? sections.indexOf(shown) : 0,
 	});
 
 	return (
@@ -179,6 +180,7 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 					)}
 				</div>
 				<div
+					ref={slideRef}
 					key={`${serverParam}-${shown}`}
 					className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-6"
 				>
@@ -221,6 +223,7 @@ const SectionTabs = ({
 
 	return (
 		<nav ref={navRef} aria-label="Server sections" className={TAB_BAR}>
+			<SlidingPill className={TAB_PILL} />
 			{sections.map((section) => (
 				<Link
 					key={section}

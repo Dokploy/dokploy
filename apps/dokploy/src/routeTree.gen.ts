@@ -29,6 +29,9 @@ import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
 import { Route as AppInfrastructureIndexRouteImport } from './routes/_app/infrastructure/index'
 import { Route as AppInfrastructureServerIdRouteRouteImport } from './routes/_app/infrastructure/$serverId/route'
+import { Route as AppProfileIndexRouteImport } from './routes/_app/profile/index'
+import { Route as AppProfileSessionsRouteImport } from './routes/_app/profile/sessions'
+import { Route as AppProfileSettingRouteImport } from './routes/_app/profile/setting'
 import { Route as AppProjectProjectIdRouteImport } from './routes/_app/project/$projectId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
@@ -146,6 +149,21 @@ const AppInfrastructureServerIdRouteRoute =
     path: '/$serverId',
     getParentRoute: () => AppInfrastructureRouteRoute,
   } as any)
+const AppProfileIndexRoute = AppProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppProfileSessionsRoute = AppProfileSessionsRouteImport.update({
+  id: '/profile/sessions',
+  path: '/profile/sessions',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppProfileSettingRoute = AppProfileSettingRouteImport.update({
+  id: '/profile/setting',
+  path: '/profile/setting',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppProjectProjectIdRoute = AppProjectProjectIdRouteImport.update({
   id: '/project/$projectId',
   path: '/project/$projectId',
@@ -252,9 +270,12 @@ export interface FileRoutesByFullPath {
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
   '/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/profile/sessions': typeof AppProfileSessionsRoute
+  '/profile/setting': typeof AppProfileSettingRoute
   '/project/$projectId': typeof AppProjectProjectIdRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/profile/': typeof AppProfileIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
   '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -286,9 +307,12 @@ export interface FileRoutesByTo {
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
+  '/profile/sessions': typeof AppProfileSessionsRoute
+  '/profile/setting': typeof AppProfileSettingRoute
   '/project/$projectId': typeof AppProjectProjectIdRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/infrastructure': typeof AppInfrastructureIndexRoute
+  '/profile': typeof AppProfileIndexRoute
   '/settings': typeof AppSettingsIndexRoute
   '/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -324,9 +348,12 @@ export interface FileRoutesById {
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
   '/_app/infrastructure/$serverId': typeof AppInfrastructureServerIdRouteRouteWithChildren
+  '/_app/profile/sessions': typeof AppProfileSessionsRoute
+  '/_app/profile/setting': typeof AppProfileSettingRoute
   '/_app/project/$projectId': typeof AppProjectProjectIdRoute
   '/_app/settings/$section': typeof AppSettingsSectionRoute
   '/_app/infrastructure/': typeof AppInfrastructureIndexRoute
+  '/_app/profile/': typeof AppProfileIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/infrastructure/$serverId/docker': typeof AppInfrastructureServerIdDockerRoute
   '/_app/infrastructure/$serverId/monitoring': typeof AppInfrastructureServerIdMonitoringRoute
@@ -362,9 +389,12 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/dashboard/home'
     | '/infrastructure/$serverId'
+    | '/profile/sessions'
+    | '/profile/setting'
     | '/project/$projectId'
     | '/settings/$section'
     | '/infrastructure/'
+    | '/profile/'
     | '/settings/'
     | '/infrastructure/$serverId/docker'
     | '/infrastructure/$serverId/monitoring'
@@ -396,9 +426,12 @@ export interface FileRouteTypes {
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
+    | '/profile/sessions'
+    | '/profile/setting'
     | '/project/$projectId'
     | '/settings/$section'
     | '/infrastructure'
+    | '/profile'
     | '/settings'
     | '/infrastructure/$serverId/docker'
     | '/infrastructure/$serverId/monitoring'
@@ -433,9 +466,12 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/dashboard/home'
     | '/_app/infrastructure/$serverId'
+    | '/_app/profile/sessions'
+    | '/_app/profile/setting'
     | '/_app/project/$projectId'
     | '/_app/settings/$section'
     | '/_app/infrastructure/'
+    | '/_app/profile/'
     | '/_app/settings/'
     | '/_app/infrastructure/$serverId/docker'
     | '/_app/infrastructure/$serverId/monitoring'
@@ -610,6 +646,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppInfrastructureServerIdRouteRouteImport
       parentRoute: typeof AppInfrastructureRouteRoute
     }
+    '/_app/profile/': {
+      id: '/_app/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof AppProfileIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/profile/sessions': {
+      id: '/_app/profile/sessions'
+      path: '/profile/sessions'
+      fullPath: '/profile/sessions'
+      preLoaderRoute: typeof AppProfileSessionsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/profile/setting': {
+      id: '/_app/profile/setting'
+      path: '/profile/setting'
+      fullPath: '/profile/setting'
+      preLoaderRoute: typeof AppProfileSettingRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/project/$projectId': {
       id: '/_app/project/$projectId'
       path: '/project/$projectId'
@@ -777,8 +834,11 @@ interface AppRouteRouteChildren {
   AppHomeRoute: typeof AppHomeRoute
   AppProjectsRoute: typeof AppProjectsRoute
   AppServicesRoute: typeof AppServicesRoute
+  AppProfileSessionsRoute: typeof AppProfileSessionsRoute
+  AppProfileSettingRoute: typeof AppProfileSettingRoute
   AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
+  AppProfileIndexRoute: typeof AppProfileIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
   AppSettingsUsersTabRoute: typeof AppSettingsUsersTabRoute
   AppSettingsDnsDnsProviderIdZoneIdRoute: typeof AppSettingsDnsDnsProviderIdZoneIdRoute
@@ -790,8 +850,11 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppHomeRoute: AppHomeRoute,
   AppProjectsRoute: AppProjectsRoute,
   AppServicesRoute: AppServicesRoute,
+  AppProfileSessionsRoute: AppProfileSessionsRoute,
+  AppProfileSettingRoute: AppProfileSettingRoute,
   AppProjectProjectIdRoute: AppProjectProjectIdRoute,
   AppSettingsSectionRoute: AppSettingsSectionRoute,
+  AppProfileIndexRoute: AppProfileIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
   AppSettingsUsersTabRoute: AppSettingsUsersTabRoute,
   AppSettingsDnsDnsProviderIdZoneIdRoute:

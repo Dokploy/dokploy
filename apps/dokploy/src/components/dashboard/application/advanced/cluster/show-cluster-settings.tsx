@@ -221,7 +221,7 @@ export const ShowClusterSettings = ({ id, type }: Props) => {
 					</form>
 				</Form>
 				<Collapsible className="group/spec flex flex-col gap-2">
-					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground">
+					<CollapsibleTrigger className="flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
 						<ChevronRight className="size-3.5 transition-transform group-data-[state=open]/spec:rotate-90" />
 						Advanced service spec
 					</CollapsibleTrigger>

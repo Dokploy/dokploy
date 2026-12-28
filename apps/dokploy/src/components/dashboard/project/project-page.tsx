@@ -9,7 +9,7 @@ import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectMenu } from "./project-menu";
 import { ProjectSwitcher } from "./project-switcher";
-import { ServiceDetails } from "./service-details";
+import { ServiceDetails, ServicePage } from "./service-details";
 import { ServicesGrid } from "./services-grid";
 import { useLiveServices } from "./use-live-services";
 
@@ -60,9 +60,14 @@ export const ProjectPage = () => {
 			}),
 		});
 
+	const menu = (
+		<ProjectMenu projectId={projectId} environmentId={environmentId} />
+	);
+
 	return (
-		<div className="absolute inset-0 flex flex-col">
+		<div className="flex min-h-0 flex-1 flex-col">
 			<HeaderSlot>
+				<BreadcrumbSeparator />
 				<ProjectSwitcher
 					projectId={projectId}
 					projectName={environment?.project.name}
@@ -78,7 +83,7 @@ export const ProjectPage = () => {
 				)}
 				<fieldset
 					aria-label="Services view"
-					className="ml-auto flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
+					className="flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
 				>
 					{VIEWS.map(({ id, label, icon: Icon }) => (
 						<button
@@ -89,6 +94,8 @@ export const ProjectPage = () => {
 							aria-pressed={id === view}
 							onClick={() => {
 								setView(id);
+								// Grid shows a service as a full page, which would hide the grid just asked for.
+								if (id === "grid" && selected) openService();
 								localStorage.setItem(VIEW_KEY, id);
 							}}
 							className={cn(
@@ -111,25 +118,27 @@ export const ProjectPage = () => {
 							environmentName={environment?.name}
 							projectName={environment?.project.name}
 							loading={!environment}
-							menu={
-								<ProjectMenu
-									projectId={projectId}
-									environmentId={environmentId}
-								/>
-							}
+							menu={menu}
 							onOpen={openService}
 						/>
 					) : (
-						<ServicesGrid
-							key={environmentId}
-							services={services}
-							environmentId={environmentId}
-							projectName={environment?.project.name}
-							loading={!environment}
-							onOpen={openService}
-						/>
+						<>
+							{/* Stays mounted behind an open service so going back keeps its filters. */}
+							<div className={cn("flex min-w-0 flex-1", selected && "hidden")}>
+								<ServicesGrid
+									key={environmentId}
+									services={services}
+									environmentId={environmentId}
+									projectName={environment?.project.name}
+									loading={!environment}
+									menu={menu}
+									onOpen={openService}
+								/>
+							</div>
+							{selected && <ServicePage service={selected} />}
+						</>
 					)}
-					<ServiceDetails service={selected} />
+					{view === "canvas" && <ServiceDetails service={selected} />}
 				</div>
 			)}
 		</div>

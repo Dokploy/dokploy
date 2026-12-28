@@ -155,7 +155,7 @@ export const OnboardingLayout = ({
 					</div>
 					{children}
 					{footer && (
-						<div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[14px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
+						<div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
 							{footer}
 						</div>
 					)}

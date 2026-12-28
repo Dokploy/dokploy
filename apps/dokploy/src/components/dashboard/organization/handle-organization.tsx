@@ -228,7 +228,7 @@ export function AddOrganization({
 							type="button"
 							className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
 						>
-							<div className="flex size-6 items-center justify-center rounded-md border bg-background">
+							<div className="flex size-6 items-center justify-center rounded-md border bg-(--field)">
 								<Plus className="size-4" />
 							</div>
 							<div className="font-medium text-muted-foreground">

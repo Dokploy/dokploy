@@ -245,7 +245,7 @@ type StackedPanelProps = {
 let openStackedPanels = 0;
 
 const findServicePanel = () =>
-	document.querySelector<HTMLElement>('aside[aria-label="Service details"]');
+	document.querySelector<HTMLElement>('[aria-label="Service details"]');
 
 const measureFrame = () => {
 	const panel = findServicePanel();
@@ -348,7 +348,7 @@ export const StackedPanel = ({
 					<X className="size-4" />
 				</Button>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+			<div className="app-stagger flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
 				{children}
 			</div>
 		</aside>,
@@ -389,7 +389,7 @@ export const ShowDeployment = ({
 				<LogBody
 					logs={state.logs}
 					errorMessage={errorMessage}
-					className="h-[640px] bg-background"
+					className="h-[640px] bg-(--field)"
 				/>
 			</DialogContent>
 		</Dialog>

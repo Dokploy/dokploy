@@ -227,7 +227,7 @@ export const SearchCommand = () => {
 							onSelect={() => go(() => navigate({ to: "/services" }))}
 						>
 							<Boxes className="size-4 shrink-0 text-muted-foreground" />
-							Services
+							Overview
 						</CommandItem>
 					)}
 					{permissions?.deployment.read && (
@@ -260,8 +260,7 @@ export const SearchCommand = () => {
 						onSelect={() =>
 							go(() =>
 								navigate({
-									to: "/settings/$section",
-									params: { section: "profile" },
+									to: "/profile/setting",
 								}),
 							)
 						}

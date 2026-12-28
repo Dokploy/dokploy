@@ -22,7 +22,7 @@ export const ToggleAutoCheckUpdates = ({ disabled }: { disabled: boolean }) => {
 				disabled={disabled}
 			/>
 			<Label
-				className="whitespace-nowrap text-[14px] font-normal text-muted-foreground"
+				className="whitespace-nowrap text-[13px] font-normal text-muted-foreground"
 				htmlFor="autoCheckUpdatesToggle"
 			>
 				Auto-check for updates

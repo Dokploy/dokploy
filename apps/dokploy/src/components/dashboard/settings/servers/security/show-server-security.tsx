@@ -20,8 +20,7 @@ interface Props {
 }
 
 const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
-const SUB_TRIGGER =
-	"h-7 flex-none px-2.5 text-[13px] font-normal group-data-[variant=default]/tabs-list:data-active:border-transparent group-data-[variant=default]/tabs-list:data-active:bg-foreground/10 group-data-[variant=default]/tabs-list:data-active:shadow-none";
+const SUB_TRIGGER = "h-7 flex-none px-2.5 text-[13px] font-normal";
 
 export const ServerSecurityTabs = ({ serverId }: { serverId: string }) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -29,7 +28,10 @@ export const ServerSecurityTabs = ({ serverId }: { serverId: string }) => {
 
 	return (
 		<Tabs defaultValue="fail2ban" className="w-full">
-			<TabsList className={SUB_LIST}>
+			<TabsList
+				className={SUB_LIST}
+				pillClassName="rounded-[9px] bg-foreground/10"
+			>
 				<TabsTrigger className={SUB_TRIGGER} value="fail2ban">
 					Fail2ban
 				</TabsTrigger>

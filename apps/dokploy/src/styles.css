@@ -10,8 +10,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-	--text-xs: 0.8125rem;
-	--text-sm: 0.9375rem;
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
@@ -227,31 +225,33 @@
 }
 
 html {
-	--background: #000000;
-	--foreground: #fafafa;
-	--card: #0a0a0a;
-	--card-foreground: #fafafa;
-	--popover: #0a0a0a;
-	--popover-foreground: #fafafa;
-	--primary: #fafafa;
-	--primary-foreground: #000000;
-	--secondary: #141414;
-	--secondary-foreground: #fafafa;
-	--muted: #111111;
-	--muted-foreground: #a1a1a1;
-	--accent: #141414;
-	--accent-foreground: #fafafa;
+	--background: #181818;
+	--foreground: #ededed;
+	--card: #1f1f1f;
+	--card-foreground: #ededed;
+	--popover: #222222;
+	--popover-foreground: #ededed;
+	--primary: #ededed;
+	--primary-foreground: #181818;
+	--secondary: #2a2a2a;
+	--secondary-foreground: #ededed;
+	--muted: #262626;
+	--muted-foreground: #a6a6a6;
+	--accent: #2a2a2a;
+	--accent-foreground: #ededed;
 	--destructive: #fb2c36;
-	--border: #1f1f1f;
-	--input: #262626;
-	--ring: #525252;
+	--border: #303030;
+	--input: #3a3a3a;
+	/* See-through, so a field is a touch lighter than whatever it sits on. */
+	--field: rgb(255 255 255 / 0.04);
+	--ring: #666666;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
-	--sidebar: #0a0a0a;
-	--sidebar-foreground: #fafafa;
-	--sidebar-border: #1f1f1f;
-	--sidebar-accent: #1c1c1c;
-	--sidebar-accent-foreground: #fafafa;
+	--sidebar: #121212;
+	--sidebar-foreground: #ededed;
+	--sidebar-border: #2a2a2a;
+	--sidebar-accent: #242424;
+	--sidebar-accent-foreground: #ededed;
 	--destructive-foreground: #fafafa;
 	--chart-1: hsl(220 70% 50%);
 	--chart-2: hsl(340 75% 55%);
@@ -265,30 +265,31 @@ html {
 }
 
 html.light {
-	--background: #ffffff;
-	--foreground: #0a0a0a;
-	--card: #fafafa;
-	--card-foreground: #0a0a0a;
-	--popover: #ffffff;
-	--popover-foreground: #0a0a0a;
-	--primary: #0a0a0a;
-	--primary-foreground: #ffffff;
-	--secondary: #f4f4f4;
-	--secondary-foreground: #0a0a0a;
-	--muted: #f5f5f5;
-	--muted-foreground: #666666;
-	--accent: #f0f0f0;
-	--accent-foreground: #0a0a0a;
-	--destructive: #e7000b;
-	--border: #e5e5e5;
-	--input: #e0e0e0;
-	--ring: #a3a3a3;
+	--background: #f1f1f0;
+	--foreground: #262626;
+	--card: #f6f6f5;
+	--card-foreground: #262626;
+	--popover: #f8f8f7;
+	--popover-foreground: #262626;
+	--primary: #2b2b2b;
+	--primary-foreground: #f8f8f7;
+	--secondary: #e5e5e4;
+	--secondary-foreground: #262626;
+	--muted: #e6e6e5;
+	--muted-foreground: #5c5c5c;
+	--accent: #e1e1e0;
+	--accent-foreground: #262626;
+	--destructive: #c9101a;
+	--border: #d8d8d6;
+	--input: #cdcdcb;
+	--field: rgb(255 255 255 / 0.6);
+	--ring: #8f8f8f;
 	--overlay: rgba(0, 0, 0, 0.35);
-	--sidebar: #fafafa;
-	--sidebar-foreground: #0a0a0a;
-	--sidebar-border: #e5e5e5;
-	--sidebar-accent: #ebebeb;
-	--sidebar-accent-foreground: #0a0a0a;
+	--sidebar: #e8e8e7;
+	--sidebar-foreground: #262626;
+	--sidebar-border: #d8d8d6;
+	--sidebar-accent: #dadad8;
+	--sidebar-accent-foreground: #262626;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);
 	--chart-3: hsl(197 37% 24%);
@@ -380,13 +381,12 @@ html.light {
 
 @utility app-label {
 	font-family: var(--font-sans);
-	font-size: 12px;
+	font-size: 11px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted-foreground);
 }
 
-/* Centers page content at a max width while its scrollbar stays at the viewport edge. */
 @utility app-error {
 	display: block;
 	position: relative;
@@ -395,7 +395,7 @@ html.light {
 	border-radius: 8px;
 	background: var(--card);
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
-	font-size: 14px;
+	font-size: 13px;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 
@@ -511,6 +511,34 @@ html.light {
 	}
 }
 
+/* Cards of a grid come up one after another when they first appear. */
+@utility app-stagger {
+	@media (prefers-reduced-motion: no-preference) {
+		> * {
+			animation: app-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+		}
+
+		> :nth-child(2) {
+			animation-delay: 45ms;
+		}
+
+		> :nth-child(3) {
+			animation-delay: 90ms;
+		}
+
+		> :nth-child(n + 4) {
+			animation-delay: 135ms;
+		}
+	}
+}
+
+@keyframes app-rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+}
+
 /* A card is a muted frame (app-stack) with a title strip and a raised sheet (app-sheet) lying on top of it. */
 @utility app-stack {
 	border: 1px solid var(--border);
@@ -567,7 +595,7 @@ html.light {
 }
 
 /* Reused dashboard components bring their own Card; inside page shells the outermost one becomes a stacked card. */
-:is(.app-flat, aside[aria-label="Service details"])
+:is(.app-flat, [aria-label="Service details"])
 [data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
 	margin-inline: 0;
@@ -672,9 +700,9 @@ html
 		.app-field
 	) {
 	border-color: var(--input);
-	background-color: var(--background);
+	background-color: var(--field);
 	border-radius: 8px;
-	font-size: 14.5px;
+	font-size: 13.5px;
 	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 	transition:
 		border-color 0.15s,
@@ -724,13 +752,13 @@ html
 }
 
 html [data-slot="label"] {
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 500;
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 
 html p[id$="-form-item-message"] {
-	font-size: 13.5px;
+	font-size: 12.5px;
 	font-weight: 400;
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
@@ -758,7 +786,7 @@ html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
 
 /* Column headers read as quiet labels so the data carries the weight. */
 html [data-slot="table-head"] {
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }
@@ -767,7 +795,7 @@ html [data-slot="table-head"] [data-slot="button"] {
 	height: 1.75rem;
 	padding-inline: 0.5rem;
 	margin-left: -0.5rem;
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }

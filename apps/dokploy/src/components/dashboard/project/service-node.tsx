@@ -10,6 +10,7 @@ import {
 	ServerIcon,
 	Variable,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
@@ -20,6 +21,7 @@ import {
 	ContextMenuSeparator,
 	ContextMenuTrigger,
 } from "~/components/ui/context-menu";
+import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { NODE_HEIGHT, NODE_WIDTH, SHELF_HEIGHT } from "./canvas-layout";
@@ -64,7 +66,10 @@ export const ServiceNode = ({
 	return (
 		<ContextMenu>
 			<ContextMenuTrigger asChild>
-				<div
+				<motion.div
+					initial={{ opacity: 0, scale: 0.94 }}
+					animate={{ opacity: 1, scale: 1 }}
+					transition={{ duration: 0.4, ease: EASE_OUT }}
 					style={{
 						width: NODE_WIDTH,
 						height: NODE_HEIGHT + (volume ? SHELF_HEIGHT : 0),
@@ -118,33 +123,40 @@ export const ServiceNode = ({
 						{hasInput && <Handle side="left" />}
 						{uses.length > 0 && <Handle side="right" />}
 					</button>
-					{volume && (
-						<button
-							type="button"
-							title={service.volumes
-								.map((v) => `${v.name} → ${v.mountPath}`)
-								.join("\n")}
-							onClick={() => onOpen("volumes")}
-							style={{ height: SHELF_HEIGHT + SHELF_OVERLAP }}
-							className="app-node absolute inset-x-0 bottom-0 -z-10 flex items-end rounded-b-xl text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
-						>
-							<span
-								style={{ height: SHELF_HEIGHT }}
-								className="flex w-full items-center gap-3 px-4"
+					<AnimatePresence initial={false}>
+						{volume && (
+							<motion.button
+								key="volumes"
+								type="button"
+								title={service.volumes
+									.map((v) => `${v.name} → ${v.mountPath}`)
+									.join("\n")}
+								onClick={() => onOpen("volumes")}
+								initial={{ y: -SHELF_HEIGHT, opacity: 0 }}
+								animate={{ y: 0, opacity: 1 }}
+								exit={{ y: -SHELF_HEIGHT, opacity: 0 }}
+								transition={{ duration: 0.35, ease: EASE_OUT }}
+								style={{ height: SHELF_HEIGHT + SHELF_OVERLAP }}
+								className="app-node absolute inset-x-0 bottom-0 -z-10 flex items-end rounded-b-xl text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
 							>
-								<span className="flex w-6 flex-none justify-center">
-									<VolumeIcon className="size-3.5" />
-								</span>
-								<span className="truncate">{volume.name}</span>
-								{service.volumes.length > 1 && (
-									<span className="ml-auto flex-none text-[11px]">
-										+{service.volumes.length - 1}
+								<span
+									style={{ height: SHELF_HEIGHT }}
+									className="flex w-full items-center gap-3 px-4"
+								>
+									<span className="flex w-6 flex-none justify-center">
+										<VolumeIcon className="size-3.5" />
 									</span>
-								)}
-							</span>
-						</button>
-					)}
-				</div>
+									<span className="truncate">{volume.name}</span>
+									{service.volumes.length > 1 && (
+										<span className="ml-auto flex-none text-[11px]">
+											+{service.volumes.length - 1}
+										</span>
+									)}
+								</span>
+							</motion.button>
+						)}
+					</AnimatePresence>
+				</motion.div>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">
 				<ContextMenuLabel className="app-label">

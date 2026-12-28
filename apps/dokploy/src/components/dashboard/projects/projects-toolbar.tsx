@@ -10,19 +10,9 @@ import {
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
-const FILTERS = [
-	{ id: "all", label: "All" },
-	{ id: "deploying", label: "Deploying" },
-	{ id: "failing", label: "Failing" },
-] as const;
-
-export type Filter = (typeof FILTERS)[number]["id"];
-
 interface Props {
 	query: string;
 	onQueryChange: (query: string) => void;
-	filter: Filter;
-	onFilterChange: (filter: Filter) => void;
 	tagIds: string[];
 	onTagIdsChange: (tagIds: string[]) => void;
 	sort: string;
@@ -31,17 +21,9 @@ interface Props {
 	onViewChange: (view: "grid" | "list") => void;
 }
 
-const CHIP =
-	"h-9 border px-3 font-sans text-[11px] tracking-[0.08em] uppercase transition-colors rounded-md";
-const CHIP_OFF =
-	"border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground";
-const CHIP_ON = "border-border bg-foreground/10 text-foreground";
-
 export const ProjectsToolbar = ({
 	query,
 	onQueryChange,
-	filter,
-	onFilterChange,
 	tagIds,
 	onTagIdsChange,
 	sort,
@@ -66,19 +48,6 @@ export const ProjectsToolbar = ({
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
-			<div className="flex flex-wrap gap-1.5">
-				{FILTERS.map((f) => (
-					<button
-						key={f.id}
-						type="button"
-						aria-pressed={filter === f.id}
-						onClick={() => onFilterChange(f.id)}
-						className={cn(CHIP, filter === f.id ? CHIP_ON : CHIP_OFF)}
-					>
-						{f.label}
-					</button>
-				))}
-			</div>
 			{tags && (tags.length > 0 || permissions?.tag.create) && (
 				<TagFilter
 					tags={tags.map((tag) => ({

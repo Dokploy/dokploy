@@ -2,7 +2,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { format, formatDistanceToNowStrict } from "date-fns";
 import { Mail, MoreHorizontal, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { TagManager } from "~/components/dashboard/settings/tags/tag-manager";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
@@ -19,7 +19,8 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
-import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -27,6 +28,7 @@ import {
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { authClient } from "~/lib/auth-client";
+import { useSlideIn } from "~/lib/motion";
 import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
@@ -77,11 +79,18 @@ export function UsersSection({ section = "members" }: { section?: Tab }) {
 	];
 	const visible = tabs.filter((t) => t.visible);
 	const active = visible.find((t) => t.id === tab)?.id ?? section;
+	const contentRef = useRef<HTMLDivElement>(null);
+	useSlideIn(contentRef, {
+		id: visible.length ? active : undefined,
+		index: visible.findIndex((t) => t.id === active),
+		handoverKey: "organization-content",
+	});
 
 	return (
 		<div className="flex flex-col gap-4">
 			{visible.length > 1 && (
 				<nav aria-label="Organization sections" className={TAB_BAR}>
+					<SlidingPill className={TAB_PILL} handoverKey="organization-tabs" />
 					{visible.map((t) => (
 						<Link
 							key={t.id}
@@ -108,7 +117,7 @@ export function UsersSection({ section = "members" }: { section?: Tab }) {
 					))}
 				</nav>
 			)}
-			<div key={active}>
+			<div key={active} ref={contentRef}>
 				{active === "members" && <MembersTable />}
 				{active === "invitations" && <InvitationsTable />}
 				{active === "access" && <ShowProjectAssignments />}

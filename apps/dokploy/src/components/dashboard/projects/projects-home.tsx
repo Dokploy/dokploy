@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
-import { HeaderTitle } from "~/components/layouts/header";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -15,7 +14,7 @@ import {
 	type ProjectRow,
 } from "./project-services";
 import { ProjectsTable } from "./projects-table";
-import { type Filter, ProjectsToolbar } from "./projects-toolbar";
+import { ProjectsToolbar } from "./projects-toolbar";
 
 const PAGE_SIZE = 16;
 const VIEW_KEY = "projects-view";
@@ -36,7 +35,6 @@ export const ProjectsHome = () => {
 	const { data: projects, isPending } = api.project.all.useQuery();
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const [filter, setFilter] = useState<Filter>("all");
 	const [view, setView] = useState<"grid" | "list">(() =>
 		localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
 	);
@@ -56,22 +54,13 @@ export const ProjectsHome = () => {
 	);
 
 	const term = q.trim().toLowerCase();
-	const shown = rows.filter(({ project, services }) => {
+	const shown = rows.filter(({ project }) => {
 		if (
 			term &&
 			!`${project.name} ${project.description ?? ""}`
 				.toLowerCase()
 				.includes(term)
 		) {
-			return false;
-		}
-		if (
-			filter === "deploying" &&
-			!services.some((s) => s.status === "running")
-		) {
-			return false;
-		}
-		if (filter === "failing" && !services.some((s) => s.status === "error")) {
 			return false;
 		}
 		return (
@@ -95,7 +84,6 @@ export const ProjectsHome = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3.5 px-4 pt-6 pb-10 sm:px-6">
-			<HeaderTitle>Projects</HeaderTitle>
 			<div className="flex flex-wrap items-center gap-4 pb-1">
 				<h1 className="flex-[1_1_280px] text-xl font-semibold tracking-[-0.01em]">
 					Projects
@@ -116,11 +104,6 @@ export const ProjectsHome = () => {
 					onQueryChange={(value) => {
 						setPage(0);
 						navigate({ search: { q: value || undefined }, replace: true });
-					}}
-					filter={filter}
-					onFilterChange={(value) => {
-						setPage(0);
-						setFilter(value);
 					}}
 					tagIds={tagIds}
 					onTagIdsChange={(value) => {
@@ -176,7 +159,7 @@ export const ProjectsHome = () => {
 				) : (
 					<div className="flex flex-col gap-5">
 						{view === "grid" ? (
-							<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
+							<div className="app-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
 								{pageRows.map((row) => (
 									<ProjectCard key={row.project.projectId} {...row} />
 								))}

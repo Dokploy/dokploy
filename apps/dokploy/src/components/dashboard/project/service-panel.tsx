@@ -1,15 +1,19 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
-import { Link2, Search, X } from "lucide-react";
+import { ArrowLeft, Link2, Search, X } from "lucide-react";
+import { useIsPresent } from "motion/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
+import { useSlideIn } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
+import { useServiceLayout } from "./service-layout";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
 import { useCloseService } from "./use-close-service";
@@ -44,8 +48,13 @@ export const ServicePanel = ({
 	sections,
 	menu,
 }: Props) => {
-	const { tab } = route.useSearch();
+	const search = route.useSearch();
+	const isPresent = useIsPresent();
+	const [tab, setShownTab] = useState(search.tab);
+	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
+	if (isPresent && tab !== search.tab) setShownTab(search.tab);
 	const close = useCloseService();
+	const isPage = useServiceLayout() === "page";
 	const navigate = route.useNavigate();
 	const visible = sections.filter((s) => !s.hidden);
 	const settings = visible.filter((s) => s.settings);
@@ -59,6 +68,12 @@ export const ServicePanel = ({
 	const current = settingsTarget
 		? "settings"
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
+
+	const contentRef = useRef<HTMLDivElement>(null);
+	useSlideIn(contentRef, {
+		id: current,
+		index: tabs.findIndex((s) => s.id === current),
+	});
 
 	const setTab = (id?: string) =>
 		navigate({
@@ -80,9 +95,20 @@ export const ServicePanel = ({
 			selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
 	}, [current]);
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
+		<div className="flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-200 motion-reduce:animate-none">
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
 				<div className="flex flex-wrap items-center gap-3">
+					{isPage && (
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							className="size-8 text-muted-foreground"
+							aria-label="Back to all services"
+							onClick={close}
+						>
+							<ArrowLeft className="size-4" />
+						</Button>
+					)}
 					<ServiceBadge service={service} className="size-9" />
 					<div className="flex min-w-0 flex-1 basis-40 flex-col">
 						<span className="flex items-center gap-2">
@@ -118,7 +144,7 @@ export const ServicePanel = ({
 							variant="ghost"
 							size="icon-sm"
 							className="size-8 text-muted-foreground"
-							aria-label="Copy link to this panel"
+							aria-label="Copy link to this service"
 							onClick={() => {
 								copy(window.location.href);
 								toast.success("Link copied");
@@ -126,21 +152,24 @@ export const ServicePanel = ({
 						>
 							<Link2 className="size-3.5" />
 						</Button>
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="size-8 text-muted-foreground"
-							aria-label="Close panel"
-							onClick={close}
-						>
-							<X className="size-4" />
-						</Button>
+						{!isPage && (
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="size-8 text-muted-foreground"
+								aria-label="Close panel"
+								onClick={close}
+							>
+								<X className="size-4" />
+							</Button>
+						)}
 					</div>
 				</div>
 				{description && (
 					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
 				<div ref={tabsRef} role="tablist" className={TAB_BAR}>
+					<SlidingPill className={TAB_PILL} />
 					{tabs.map((s) => (
 						<button
 							key={s.id}
@@ -155,7 +184,7 @@ export const ServicePanel = ({
 					))}
 				</div>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col">
+			<div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
 				{current === "settings" ? (
 					<SettingsPage
 						key="settings"
