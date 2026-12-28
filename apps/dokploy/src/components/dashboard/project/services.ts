@@ -22,14 +22,20 @@ export interface CanvasService {
 	domains?: CanvasDomain[];
 }
 
+const canvasDomainPath = (path?: string | null) =>
+	path && path !== "/" ? path : "";
+
 export const canvasDomainHref = (domain: {
 	host: string;
 	https: boolean;
 	path?: string | null;
-}) => {
-	const path = domain.path && domain.path !== "/" ? domain.path : "";
-	return `${domain.https ? "https" : "http"}://${domain.host}${path}`;
-};
+}) =>
+	`${domain.https ? "https" : "http"}://${domain.host}${canvasDomainPath(domain.path)}`;
+
+export const canvasDomainLabel = (domain: {
+	host: string;
+	path?: string | null;
+}) => `${domain.host}${canvasDomainPath(domain.path)}`;
 
 export const previewCanvasDomains = (domains: CanvasDomain[]) =>
 	domains.slice(0, CANVAS_DOMAIN_PREVIEW_LIMIT);

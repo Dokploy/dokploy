@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
 	type CanvasDomain,
 	canvasDomainHref,
+	canvasDomainLabel,
 	previewCanvasDomains,
 } from "../../src/components/dashboard/project/services";
 
@@ -25,6 +26,19 @@ describe("canvasDomainHref", () => {
 	test("keeps a non-root path", () => {
 		expect(canvasDomainHref(domain({ path: "/docs" }))).toBe(
 			"https://example.com/docs",
+		);
+	});
+});
+
+describe("canvasDomainLabel", () => {
+	test("shows the host and omits the root path", () => {
+		expect(canvasDomainLabel(domain())).toBe("example.com");
+	});
+
+	test("includes a non-root path so routes stay distinct", () => {
+		expect(canvasDomainLabel(domain({ path: "/api" }))).toBe("example.com/api");
+		expect(canvasDomainLabel(domain({ path: "/admin" }))).toBe(
+			"example.com/admin",
 		);
 	});
 });

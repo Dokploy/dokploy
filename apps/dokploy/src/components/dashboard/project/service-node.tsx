@@ -15,6 +15,7 @@ import { ServiceStatus } from "./service-status";
 import {
 	type CanvasService,
 	canvasDomainHref,
+	canvasDomainLabel,
 	previewCanvasDomains,
 } from "./services";
 
@@ -76,23 +77,27 @@ export const ServiceNode = ({
 					</button>
 					{domains.length > 0 && (
 						<div className="flex flex-col gap-1 border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
-							{visibleDomains.map((domain) => (
-								<a
-									key={domain.domainId}
-									href={canvasDomainHref(domain)}
-									target="_blank"
-									rel="noopener noreferrer"
-									title={domain.host}
-									onClick={(e) => e.stopPropagation()}
-									className={cn(
-										"flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline",
-										!domain.enabled && "opacity-50",
-									)}
-								>
-									<GlobeIcon className="size-3 flex-none" />
-									<span className="truncate">{domain.host}</span>
-								</a>
-							))}
+							{visibleDomains.map((domain) => {
+								const label = canvasDomainLabel(domain);
+								return (
+									<a
+										key={domain.domainId}
+										href={canvasDomainHref(domain)}
+										target="_blank"
+										rel="noopener noreferrer"
+										draggable={false}
+										title={label}
+										onClick={(e) => e.stopPropagation()}
+										className={cn(
+											"flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline",
+											!domain.enabled && "opacity-50",
+										)}
+									>
+										<GlobeIcon className="size-3 flex-none" />
+										<span className="truncate">{label}</span>
+									</a>
+								);
+							})}
 							{domains.length > visibleDomains.length && (
 								<button
 									type="button"
