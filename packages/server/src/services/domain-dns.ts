@@ -157,6 +157,8 @@ export type DnsPlan = { warnings: string[] } & (
 			action: "update";
 			recordId: string;
 			content: string;
+			// The record starts pointing at this server, not just a proxy or TTL change.
+			retargeted: boolean;
 			ttl?: number;
 			proxied?: boolean;
 			record: DomainDnsRecord;
@@ -255,6 +257,7 @@ export const planDomainDns = ({
 			action: "update",
 			recordId: own.id,
 			content: next.join("\n"),
+			retargeted: !values.includes(desiredIp),
 			ttl: own.ttl,
 			proxied: current.managed && proxied !== undefined ? proxied : own.proxied,
 			record,
@@ -285,6 +288,7 @@ export const planDomainDns = ({
 				action: "update",
 				recordId: single.id,
 				content: desiredIp,
+				retargeted: true,
 				ttl: single.ttl,
 				proxied: proxied ?? single.proxied,
 				record: {
@@ -745,7 +749,7 @@ const syncTarget = async (
 							plan.record.managed ? "synced" : "adopted",
 							{ ...plan.record, recordId: updated.id },
 							true,
-							replace,
+							plan.retargeted,
 						);
 					}
 					case "create": {

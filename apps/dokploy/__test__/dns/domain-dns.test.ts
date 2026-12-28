@@ -61,6 +61,7 @@ describe("planDomainDns", () => {
 			action: "update",
 			recordId: "rec-1",
 			content: IP,
+			retargeted: true,
 		});
 	});
 
@@ -74,6 +75,7 @@ describe("planDomainDns", () => {
 			action: "update",
 			content: IP,
 			proxied: true,
+			retargeted: false,
 		});
 	});
 
