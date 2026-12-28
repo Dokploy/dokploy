@@ -373,7 +373,7 @@ export const ImpersonationBar = () => {
 };
 
 const Initials = ({ name }: { name: string }) => (
-	<span className="flex size-7 flex-none items-center justify-center rounded-full bg-input text-[11px] font-semibold uppercase">
+	<span className="flex size-7 flex-none items-center justify-center rounded-full bg-input text-[12px] font-semibold uppercase">
 		{name
 			.split(/[\s@.]+/)
 			.filter(Boolean)

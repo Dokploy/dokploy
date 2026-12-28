@@ -50,7 +50,7 @@ export const ExtendSandboxTimeout = ({
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="xs">
+				<Button variant="outline" size="sm">
 					<Clock className="size-3.5" />
 					Timeout
 				</Button>

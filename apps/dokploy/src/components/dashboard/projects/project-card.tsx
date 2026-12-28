@@ -20,18 +20,18 @@ export const ProjectCard = ({
 		.join(" · ");
 
 	return (
-		<article className="relative flex min-h-[116px] flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-muted-foreground/40">
+		<article className="relative flex min-h-[150px] flex-col rounded-lg border border-border p-5 transition-colors hover:bg-border">
 			<div className="flex items-start gap-2">
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<Link
 						to="/project/$projectId"
 						params={{ projectId: project.projectId }}
-						className="truncate text-[15px] font-semibold tracking-[-0.01em] after:absolute after:inset-0"
+						className="truncate text-[16px] font-semibold tracking-[-0.01em] after:absolute after:inset-0"
 					>
 						{project.name}
 					</Link>
 					{project.description && (
-						<p className="truncate text-[13px] text-muted-foreground">
+						<p className="truncate text-[14px] text-muted-foreground">
 							{project.description}
 						</p>
 					)}
@@ -51,7 +51,7 @@ export const ProjectCard = ({
 				</div>
 			)}
 
-			<div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[13px] text-muted-foreground">
+			<div className="mt-auto flex items-center justify-between gap-3 pt-4 text-[14px] text-muted-foreground">
 				<span className="flex-none">{summary}</span>
 				{lastDeployedAt && (
 					<span className="truncate">

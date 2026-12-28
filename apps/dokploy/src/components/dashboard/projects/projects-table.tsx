@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
+import { TagBadge } from "~/components/shared/tag-badge";
 import { ProjectActions } from "./project-actions";
 import type { ProjectRow } from "./projects-home";
 
@@ -44,17 +45,28 @@ export const ProjectsTable = ({ rows }: Props) => (
 									{project.description}
 								</div>
 							)}
+							{project.projectTags.length > 0 && (
+								<div className="mt-1.5 flex flex-wrap gap-1.5">
+									{project.projectTags.map((pt) => (
+										<TagBadge
+											key={pt.tag.tagId}
+											name={pt.tag.name}
+											color={pt.tag.color}
+										/>
+									))}
+								</div>
+							)}
 						</td>
 						<td
-							className={`${TD} text-[13px] text-muted-foreground tabular-nums`}
+							className={`${TD} text-[14px] text-muted-foreground tabular-nums`}
 						>
 							{serviceCount}
 						</td>
-						<td className={`${TD} text-[13px] text-muted-foreground`}>
+						<td className={`${TD} text-[14px] text-muted-foreground`}>
 							{project.environments.map((env) => env.name).join(", ")}
 						</td>
 						<td
-							className={`${TD} text-right text-[13px] text-muted-foreground`}
+							className={`${TD} text-right text-[14px] text-muted-foreground`}
 						>
 							{lastDeployedAt
 								? formatDistanceToNow(new Date(lastDeployedAt), {

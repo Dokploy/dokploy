@@ -60,7 +60,7 @@ const itemProps = (active: boolean, collapsed: boolean) => ({
 	"data-active": active || undefined,
 	"aria-current": active ? ("page" as const) : undefined,
 	className: cn(
-		"flex h-8 flex-none items-center gap-2.5 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+		"flex h-8 flex-none items-center gap-2.5 rounded-md px-2 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
 		active && "bg-sidebar-accent text-sidebar-accent-foreground",
 		collapsed && "justify-center px-0",
 	),
@@ -337,16 +337,31 @@ const SidebarContent = ({ collapsed }: { collapsed: boolean }) => {
 
 export const AppSidebar = ({
 	collapsed,
+	onToggle,
 	mobileOpen,
 	onMobileOpenChange,
 }: {
 	collapsed: boolean;
+	onToggle: () => void;
 	mobileOpen: boolean;
 	onMobileOpenChange: (open: boolean) => void;
 }) => (
 	<>
-		<aside className="sticky top-0 flex h-dvh w-(--sidebar-width) flex-none flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out max-md:hidden motion-reduce:transition-none">
-			<SidebarContent collapsed={collapsed} />
+		<aside className="sticky top-0 z-40 h-dvh w-(--sidebar-width) flex-none border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out max-md:hidden motion-reduce:transition-none">
+			<div className="flex h-full flex-col overflow-hidden">
+				<SidebarContent collapsed={collapsed} />
+			</div>
+			<button
+				type="button"
+				tabIndex={-1}
+				aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+				title="Toggle sidebar (⌘B)"
+				onClick={onToggle}
+				className={cn(
+					"absolute inset-y-0 -right-[7px] w-[13px] after:absolute after:inset-y-0 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:transition-colors hover:after:bg-muted-foreground/50",
+					collapsed ? "cursor-e-resize" : "cursor-w-resize",
+				)}
+			/>
 		</aside>
 		<Sheet open={mobileOpen} onOpenChange={onMobileOpenChange}>
 			<SheetContent

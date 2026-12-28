@@ -1,5 +1,12 @@
-import { LayoutGrid, List, Search } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, List, Search } from "lucide-react";
 import { TagFilter } from "~/components/shared/tag-filter";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "~/components/ui/select";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
@@ -8,6 +15,8 @@ interface Props {
 	onQueryChange: (query: string) => void;
 	tagIds: string[];
 	onTagIdsChange: (tagIds: string[]) => void;
+	sort: string;
+	onSortChange: (sort: string) => void;
 	view: "grid" | "list";
 	onViewChange: (view: "grid" | "list") => void;
 }
@@ -20,10 +29,13 @@ export const ProjectsToolbar = ({
 	onQueryChange,
 	tagIds,
 	onTagIdsChange,
+	sort,
+	onSortChange,
 	view,
 	onViewChange,
 }: Props) => {
 	const { data: tags } = api.tag.all.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
 
 	return (
 		<div className="flex flex-wrap items-center gap-2.5">
@@ -39,7 +51,7 @@ export const ProjectsToolbar = ({
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
 			</label>
-			{tags && tags.length > 0 && (
+			{tags && (tags.length > 0 || permissions?.tag.create) && (
 				<TagFilter
 					tags={tags.map((tag) => ({
 						id: tag.tagId,
@@ -50,6 +62,22 @@ export const ProjectsToolbar = ({
 					onTagsChange={onTagIdsChange}
 				/>
 			)}
+			<Select value={sort} onValueChange={onSortChange}>
+				<SelectTrigger size="sm" aria-label="Sort projects" className="w-44">
+					<ArrowUpDown className="size-3.5 text-muted-foreground" />
+					<span className="flex-1 text-left">
+						<SelectValue />
+					</span>
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value="name-asc">Name (A-Z)</SelectItem>
+					<SelectItem value="name-desc">Name (Z-A)</SelectItem>
+					<SelectItem value="createdAt-desc">Newest first</SelectItem>
+					<SelectItem value="createdAt-asc">Oldest first</SelectItem>
+					<SelectItem value="services-desc">Most services</SelectItem>
+					<SelectItem value="services-asc">Least services</SelectItem>
+				</SelectContent>
+			</Select>
 			<div className="ml-auto flex h-9 gap-0.5 rounded-lg border border-input p-0.5">
 				<ViewButton
 					label="Grid view"

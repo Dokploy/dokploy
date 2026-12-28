@@ -3,8 +3,14 @@ import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CreateServiceMenu } from "./create-service-menu";
 import { EmptyCanvas } from "./empty-canvas";
 import { ServiceNode } from "./service-node";
+import {
+	SELECTED_NODE_CLASS,
+	SelectionBar,
+	ServiceCheckbox,
+	toggleId,
+} from "./service-selection";
 import type { CanvasService } from "./services";
-import { useNodeActions } from "./use-node-actions";
+import { type NodeAction, useNodeActions } from "./use-node-actions";
 
 interface Props {
 	services: CanvasService[];
@@ -31,7 +37,8 @@ type CanvasNodeHandlers = {
 	startDrag: (e: React.PointerEvent, id: string, origin: Point) => void;
 	clickCapture: (e: React.MouseEvent) => void;
 	open: (service: CanvasService, tab?: string) => void;
-	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+	action: (service: CanvasService, action: NodeAction) => void;
+	toggle: (id: string) => void;
 };
 
 const CanvasNode = memo(
@@ -40,18 +47,22 @@ const CanvasNode = memo(
 		x,
 		y,
 		canDeploy,
+		canSelect,
+		selected,
 		handlers,
 	}: {
 		service: CanvasService;
 		x: number;
 		y: number;
 		canDeploy: boolean;
+		canSelect: boolean;
+		selected: boolean;
 		handlers: { current: CanvasNodeHandlers };
 	}) => (
 		// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
 		<div
 			data-node-id={service.id}
-			className="pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
+			className="group/card pointer-events-auto absolute cursor-default [body[style*=pointer-events]_&]:pointer-events-none"
 			style={{ left: x, top: y }}
 			onPointerDown={(e) => {
 				e.stopPropagation();
@@ -62,9 +73,17 @@ const CanvasNode = memo(
 			<ServiceNode
 				service={service}
 				canDeploy={canDeploy}
+				className={selected ? SELECTED_NODE_CLASS : undefined}
 				onOpen={(tab) => handlers.current.open(service, tab)}
 				onAction={(action) => handlers.current.action(service, action)}
 			/>
+			{canSelect && (
+				<ServiceCheckbox
+					name={service.name}
+					selected={selected}
+					onToggle={() => handlers.current.toggle(service.id)}
+				/>
+			)}
 		</div>
 	),
 );
@@ -77,12 +96,13 @@ export const Canvas = ({
 	loading,
 	onOpen,
 }: Props) => {
-	const { canDeploy, act, dialog } = useNodeActions(environmentId);
+	const { canDeploy, canSelect, act, dialog } = useNodeActions(environmentId);
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ id?: string; moved: boolean } | null>(null);
 	const pinching = useRef(false);
+	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 	const [columns, setColumns] = useState(COLUMNS);
 	const [view, setView] = useState(INITIAL_VIEW);
 	const [positions, setPositions] = useState<Record<string, Point>>({});
@@ -270,6 +290,7 @@ export const Canvas = ({
 		},
 		open: (service, tab) => onOpen(service.id, tab),
 		action: act,
+		toggle: (id) => setSelectedIds((ids) => toggleId(ids, id)),
 	};
 
 	return (
@@ -310,6 +331,8 @@ export const Canvas = ({
 										x={position.x}
 										y={position.y}
 										canDeploy={canDeploy}
+										canSelect={canSelect}
+										selected={selectedIds.includes(service.id)}
 										handlers={handlers}
 									/>
 								);
@@ -319,6 +342,15 @@ export const Canvas = ({
 					<span className="app-label pointer-events-none absolute right-6 bottom-5 max-sm:hidden">
 						Drag to move · ⌘ scroll to zoom · right-click for actions
 					</span>
+					{canSelect && (
+						<SelectionBar
+							services={services}
+							selectedIds={selectedIds}
+							environmentId={environmentId}
+							onChange={setSelectedIds}
+							className="absolute top-5 left-1 gap-1.5 rounded-lg bg-background pl-2 sm:left-4 sm:gap-4"
+						/>
+					)}
 					<div className="absolute top-5 right-6">
 						<CreateServiceMenu
 							environmentId={environmentId}
@@ -334,7 +366,7 @@ export const Canvas = ({
 						>
 							<MinusIcon className="size-3.5" />
 						</button>
-						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[11px] text-muted-foreground">
+						<span className="flex w-12 items-center justify-center border-x border-input font-sans text-[12px] text-muted-foreground">
 							{Math.round(view.zoom * 100)}%
 						</span>
 						<button

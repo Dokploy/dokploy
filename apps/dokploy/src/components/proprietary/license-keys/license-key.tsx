@@ -59,7 +59,7 @@ export function LicenseKeySettings() {
 				action={
 					<>
 						<Button
-							size="xs"
+							size="sm"
 							onClick={() => setEnterpriseFeatures(true)}
 							isLoading={isSaving}
 							disabled={isPending || isDeactivating}
@@ -67,7 +67,7 @@ export function LicenseKeySettings() {
 							<Power />
 							Turn on
 						</Button>
-						<Button asChild variant="ghost" size="xs">
+						<Button asChild variant="ghost" size="sm">
 							<a
 								href="https://dokploy.com/contact"
 								target="_blank"

@@ -12,7 +12,10 @@ import {
 } from "~/components/ui/alert-dialog";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
+import { DeleteServiceDialog } from "./delete-service";
 import type { CanvasService } from "./services";
+
+export type NodeAction = "deploy" | "start" | "stop" | "delete";
 
 export const useNodeActions = (environmentId: string) => {
 	const utils = api.useUtils();
@@ -22,6 +25,8 @@ export const useNodeActions = (environmentId: string) => {
 		service: CanvasService;
 		action: "deploy" | "stop";
 	} | null>(null);
+
+	const [deleting, setDeleting] = useState<CanvasService | null>(null);
 
 	const runAction = async (
 		service: CanvasService,
@@ -36,42 +41,59 @@ export const useNodeActions = (environmentId: string) => {
 		]);
 	};
 
-	const act = (service: CanvasService, action: "deploy" | "start" | "stop") =>
-		action === "start"
-			? runAction(service, action)
-			: setConfirm({ service, action });
+	const act = (service: CanvasService, action: NodeAction) => {
+		if (action === "start") return runAction(service, action);
+		if (action === "delete") return setDeleting(service);
+		setConfirm({ service, action });
+	};
 
 	const dialog = (
-		<AlertDialog
-			open={!!confirm}
-			onOpenChange={(open) => !open && setConfirm(null)}
-		>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>
-						{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
-						{confirm?.service.name}?
-					</AlertDialogTitle>
-					<AlertDialogDescription>
-						{confirm?.action === "stop"
-							? "The service will stop serving traffic until it is started again."
-							: "This starts a new deployment of the service."}
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-				<AlertDialogFooter>
-					<AlertDialogCancel>Cancel</AlertDialogCancel>
-					<AlertDialogAction
-						variant={confirm?.action === "stop" ? "destructive" : "default"}
-						onClick={() =>
-							confirm && runAction(confirm.service, confirm.action)
-						}
-					>
-						{confirm?.action === "stop" ? "Stop" : "Deploy"}
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
+		<>
+			{deleting && (
+				<DeleteServiceDialog
+					service={deleting}
+					open
+					onOpenChange={(open) => !open && setDeleting(null)}
+				/>
+			)}
+			<AlertDialog
+				open={!!confirm}
+				onOpenChange={(open) => !open && setConfirm(null)}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
+							{confirm?.service.name}?
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirm?.action === "stop"
+								? "The service will stop serving traffic until it is started again."
+								: "This starts a new deployment of the service."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancel</AlertDialogCancel>
+						<AlertDialogAction
+							variant={confirm?.action === "stop" ? "destructive" : "default"}
+							onClick={() =>
+								confirm && runAction(confirm.service, confirm.action)
+							}
+						>
+							{confirm?.action === "stop" ? "Stop" : "Deploy"}
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
 	);
 
-	return { canDeploy: !!permissions?.deployment.create, act, dialog };
+	const canDeploy = !!permissions?.deployment.create;
+	const canSelect =
+		canDeploy ||
+		!!permissions?.service.create ||
+		!!permissions?.service.delete ||
+		!!permissions?.project.create;
+
+	return { canDeploy, canSelect, act, dialog };
 };

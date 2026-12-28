@@ -126,7 +126,7 @@ const LogBody = ({
 
 const STATUS_STYLES: Record<string, string> = {
 	done: "bg-green-600/10 dark:bg-green-500/10 text-green-600 dark:text-green-500",
-	running: "bg-sky-500/10 text-sky-500",
+	running: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500",
 	error: "bg-destructive/10 text-destructive",
 	cancelled: "bg-accent text-muted-foreground",
 };
@@ -145,7 +145,7 @@ export const DeploymentStatusPill = ({
 }) => (
 	<span
 		className={cn(
-			"inline-flex h-6 w-[84px] shrink-0 items-center justify-center rounded-md text-[11px] font-medium uppercase tracking-wide",
+			"inline-flex h-6 w-[84px] shrink-0 items-center justify-center rounded-md text-[12px] font-medium uppercase tracking-wide",
 			STATUS_STYLES[status ?? ""] ?? STATUS_STYLES.cancelled,
 		)}
 	>
@@ -242,8 +242,6 @@ type StackedPanelProps = {
 	children: ReactNode;
 };
 
-let openStackedPanels = 0;
-
 export const StackedPanel = ({
 	title,
 	subtitle,
@@ -255,7 +253,6 @@ export const StackedPanel = ({
 	const [closing, setClosing] = useState(false);
 	const close = () => {
 		setClosing(true);
-		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
 		setTimeout(onClose, 200);
 	};
 	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
@@ -284,69 +281,77 @@ export const StackedPanel = ({
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
-		openStackedPanels++;
-		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
-			openStackedPanels--;
-			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};
 	}, []);
 
 	return createPortal(
-		<aside
-			ref={ref}
-			tabIndex={-1}
-			aria-label={title}
-			onKeyDown={(e) => {
-				if (e.key !== "Escape") return;
-				if (!e.currentTarget.contains(e.target as Node)) return;
-				// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
-				e.stopPropagation();
-				close();
-			}}
-			style={frame ?? undefined}
-			className={cn(
-				"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
-				closing
-					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
-					: "animate-in slide-in-from-right-full duration-300 ease-out",
-				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
-			)}
-		>
-			<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
-				<span className="min-w-0 truncate text-lg font-medium" title={title}>
-					{title}
-				</span>
-				{subtitle && (
-					<span className="shrink-0 text-sm text-muted-foreground">
-						{subtitle}
-					</span>
+		<>
+			<div
+				aria-hidden
+				onClick={close}
+				className={cn(
+					"fixed inset-0 z-40 bg-black/20 dark:bg-black/60 motion-reduce:animate-none",
+					closing
+						? "animate-out fade-out-0 duration-200 fill-mode-forwards"
+						: "animate-in fade-in-0 duration-300",
 				)}
-				{status}
-				{meta && (
-					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
-						{meta}
-					</span>
+			/>
+			<aside
+				ref={ref}
+				tabIndex={-1}
+				aria-label={title}
+				onKeyDown={(e) => {
+					if (e.key !== "Escape") return;
+					if (!e.currentTarget.contains(e.target as Node)) return;
+					// The drawer is portaled from inside the service panel, so React would bubble Escape up and close the panel too.
+					e.stopPropagation();
+					close();
+				}}
+				style={frame ?? undefined}
+				className={cn(
+					"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+					closing
+						? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
+						: "animate-in slide-in-from-right-full duration-300 ease-out",
+					!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
 				)}
-				<Button
-					variant="ghost"
-					size="icon"
-					className={cn(
-						"size-8 shrink-0 text-muted-foreground",
-						!meta && "ml-auto",
+			>
+				<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
+					<span className="min-w-0 truncate text-lg font-medium" title={title}>
+						{title}
+					</span>
+					{subtitle && (
+						<span className="shrink-0 text-sm text-muted-foreground">
+							{subtitle}
+						</span>
 					)}
-					aria-label="Close"
-					onClick={close}
-				>
-					<X className="size-4" />
-				</Button>
-			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-				{children}
-			</div>
-		</aside>,
+					{status}
+					{meta && (
+						<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+							{meta}
+						</span>
+					)}
+					<Button
+						variant="ghost"
+						size="icon"
+						className={cn(
+							"size-8 shrink-0 text-muted-foreground",
+							!meta && "ml-auto",
+						)}
+						aria-label="Close"
+						onClick={close}
+					>
+						<X className="size-4" />
+					</Button>
+				</div>
+				<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+					{children}
+				</div>
+			</aside>
+		</>,
 		document.body,
 	);
 };

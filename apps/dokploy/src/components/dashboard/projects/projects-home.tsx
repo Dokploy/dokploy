@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
-import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
+import { HeaderTitle } from "~/components/layouts/header";
 import { EmptyState } from "~/components/shared/list-states";
+import { SectionCard } from "~/components/shared/section-card";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api, type RouterOutputs } from "~/utils/api";
@@ -13,9 +14,9 @@ import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
 const PAGE_SIZE = 15;
-const GRID =
-	"grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-3";
+const GRID = "grid gap-3 lg:grid-cols-2 xl:grid-cols-3";
 const VIEW_KEY = "projects-view";
+const SORT_KEY = "projectsSort";
 
 type Project = RouterOutputs["project"]["all"][number];
 
@@ -40,6 +41,15 @@ const countServices = (project: Project) =>
 		0,
 	);
 
+const compareRows = (a: ProjectRow, b: ProjectRow, field?: string) => {
+	if (field === "name") return a.project.name.localeCompare(b.project.name);
+	if (field === "services") return a.serviceCount - b.serviceCount;
+	return (
+		new Date(a.project.createdAt).getTime() -
+		new Date(b.project.createdAt).getTime()
+	);
+};
+
 export const ProjectsHome = () => {
 	const { q = "" } = useSearch({ from: "/_app/projects" });
 	const navigate = useNavigate({ from: "/projects" });
@@ -54,6 +64,11 @@ export const ProjectsHome = () => {
 		typeof window !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
 			? "list"
 			: "grid",
+	);
+	const [sort, setSort] = useState(
+		() =>
+			(typeof window !== "undefined" && localStorage.getItem(SORT_KEY)) ||
+			"createdAt-desc",
 	);
 	const [tagIds, setTagIds] = useState<string[]>([]);
 	const [page, setPage] = useState(0);
@@ -93,113 +108,131 @@ export const ProjectsHome = () => {
 		);
 	});
 
+	const [sortField, sortDirection] = sort.split("-");
+	shown.sort((a, b) =>
+		sortDirection === "asc"
+			? compareRows(a, b, sortField)
+			: compareRows(b, a, sortField),
+	);
+
 	const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
 	const currentPage = Math.min(page, pageCount - 1);
 	const pageStart = currentPage * PAGE_SIZE;
 	const pageRows = shown.slice(pageStart, pageStart + PAGE_SIZE);
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 pt-8 pb-20 sm:px-8">
-			<Breadcrumbs items={[{ label: "Projects" }]} />
-			<section className="flex flex-col gap-5">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h1 className="text-xl font-semibold tracking-[-0.02em]">Projects</h1>
-					{permissions?.project.create && (
+		<div className="flex w-full flex-1 flex-col p-4">
+			<HeaderTitle>Projects</HeaderTitle>
+			<SectionCard
+				icon={FolderKanban}
+				title="Projects"
+				description="Create and manage your projects"
+				actions={
+					permissions?.project.create && (
 						<div className="flex flex-wrap gap-2">
 							{(auth?.role === "owner" || auth?.role === "admin") && (
 								<ImportProject />
 							)}
 							<HandleProject />
 						</div>
+					)
+				}
+			>
+				<div className="flex flex-1 flex-col gap-5 p-4 sm:p-6">
+					<ProjectsToolbar
+						query={q}
+						onQueryChange={(value) => {
+							setPage(0);
+							navigate({ search: { q: value || undefined }, replace: true });
+						}}
+						tagIds={tagIds}
+						onTagIdsChange={(value) => {
+							setPage(0);
+							setTagIds(value);
+						}}
+						sort={sort}
+						onSortChange={(next) => {
+							setPage(0);
+							setSort(next);
+							localStorage.setItem(SORT_KEY, next);
+						}}
+						view={view}
+						onViewChange={(next) => {
+							setView(next);
+							localStorage.setItem(VIEW_KEY, next);
+						}}
+					/>
+
+					{isPending ? (
+						<div aria-busy="true" className={GRID}>
+							{Array.from({ length: 3 }, (_, i) => (
+								<div
+									key={i}
+									className="flex h-[150px] flex-col gap-2.5 rounded-lg border border-border p-5"
+								>
+									<Skeleton className="h-4 w-32" />
+									<Skeleton className="h-3 w-44" />
+									<Skeleton className="mt-auto h-3 w-20" />
+								</div>
+							))}
+						</div>
+					) : rows.length === 0 ? (
+						<EmptyState
+							icon={FolderKanban}
+							className="flex-1 justify-center"
+							title="No projects"
+							description={
+								permissions?.project.create
+									? "Create a project to group your apps, databases and environments."
+									: "Ask an admin to give you access to a project."
+							}
+						/>
+					) : shown.length === 0 ? (
+						<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+							No projects match these filters.
+						</p>
+					) : (
+						<div className="flex flex-col gap-5">
+							{view === "grid" ? (
+								<div className={GRID}>
+									{pageRows.map((row) => (
+										<ProjectCard key={row.project.projectId} {...row} />
+									))}
+								</div>
+							) : (
+								<ProjectsTable rows={pageRows} />
+							)}
+							{pageCount > 1 && (
+								<div className="flex items-center gap-3">
+									<span className="text-sm text-muted-foreground tabular-nums">
+										{pageStart + 1}–{pageStart + pageRows.length} of{" "}
+										{shown.length}
+									</span>
+									<span className="flex-1" />
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={currentPage === 0}
+										onClick={() => setPage(currentPage - 1)}
+									>
+										<ChevronLeft className="size-4" />
+										Previous
+									</Button>
+									<Button
+										variant="outline"
+										size="sm"
+										disabled={currentPage >= pageCount - 1}
+										onClick={() => setPage(currentPage + 1)}
+									>
+										Next
+										<ChevronRight className="size-4" />
+									</Button>
+								</div>
+							)}
+						</div>
 					)}
 				</div>
-
-				<ProjectsToolbar
-					query={q}
-					onQueryChange={(value) => {
-						setPage(0);
-						navigate({ search: { q: value || undefined }, replace: true });
-					}}
-					tagIds={tagIds}
-					onTagIdsChange={(value) => {
-						setPage(0);
-						setTagIds(value);
-					}}
-					view={view}
-					onViewChange={(next) => {
-						setView(next);
-						localStorage.setItem(VIEW_KEY, next);
-					}}
-				/>
-
-				{isPending ? (
-					<div aria-busy="true" className={GRID}>
-						{Array.from({ length: 3 }, (_, i) => (
-							<div
-								key={i}
-								className="flex h-[116px] flex-col gap-2.5 rounded-lg border border-border bg-card p-4"
-							>
-								<Skeleton className="h-4 w-32" />
-								<Skeleton className="h-3 w-44" />
-								<Skeleton className="mt-auto h-3 w-20" />
-							</div>
-						))}
-					</div>
-				) : rows.length === 0 ? (
-					<EmptyState
-						icon={FolderKanban}
-						title="No projects"
-						description={
-							permissions?.project.create
-								? "Create a project to group your apps, databases and environments."
-								: "Ask an admin to give you access to a project."
-						}
-					/>
-				) : shown.length === 0 ? (
-					<p className="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
-						No projects match these filters.
-					</p>
-				) : (
-					<div className="flex flex-col gap-5">
-						{view === "grid" ? (
-							<div className={GRID}>
-								{pageRows.map((row) => (
-									<ProjectCard key={row.project.projectId} {...row} />
-								))}
-							</div>
-						) : (
-							<ProjectsTable rows={pageRows} />
-						)}
-						{pageCount > 1 && (
-							<div className="flex items-center gap-3">
-								<span className="text-sm text-muted-foreground tabular-nums">
-									{pageStart + 1}–{pageStart + pageRows.length} of{" "}
-									{shown.length}
-								</span>
-								<span className="flex-1" />
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={currentPage === 0}
-									onClick={() => setPage(currentPage - 1)}
-								>
-									<ChevronLeft className="size-4" />
-									Previous
-								</Button>
-								<Button
-									variant="outline"
-									size="sm"
-									disabled={currentPage >= pageCount - 1}
-									onClick={() => setPage(currentPage + 1)}
-								>
-									Next
-									<ChevronRight className="size-4" />
-								</Button>
-							</div>
-						)}
-					</div>
-				)}
-			</section>
+			</SectionCard>
 		</div>
 	);
 };

@@ -340,7 +340,7 @@ export const HandleTelemetryProvider = ({ telemetryProviderId }: Props) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add provider
 					</Button>

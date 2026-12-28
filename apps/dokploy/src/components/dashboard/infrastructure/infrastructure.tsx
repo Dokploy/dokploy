@@ -10,17 +10,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { Breadcrumbs } from "~/components/layouts/breadcrumbs";
+import { HeaderTitle } from "~/components/layouts/header";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import {
-	type InfraSection,
-	LOCAL_SERVER,
-	SECTION_LABELS,
-	SECTION_PATHS,
-} from "./sections";
+import { type InfraSection, SECTION_LABELS, SECTION_PATHS } from "./sections";
 import { ServerHeader } from "./server-header";
 import { ServerList } from "./server-list";
 import { useActiveSection, useInfrastructure } from "./use-infrastructure";
@@ -44,19 +39,8 @@ export const InfrastructureLayout = ({
 	}
 
 	return (
-		<div className="flex flex-1 flex-wrap max-[1160px]:content-start">
-			<Breadcrumbs
-				items={[
-					{ label: "Infrastructure" },
-					{
-						label:
-							serverParam === LOCAL_SERVER
-								? "Dokploy Server"
-								: (server?.name ?? ""),
-					},
-					...(active ? [{ label: SECTION_LABELS[active] }] : []),
-				]}
-			/>
+		<div className="flex flex-1 flex-wrap max-[1180px]:content-start">
+			<HeaderTitle>Infrastructure</HeaderTitle>
 			<ServerList servers={servers} selectedId={serverId} section={active} />
 			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
 				<ServerHeader serverId={serverId} name={server?.name} />
@@ -154,7 +138,7 @@ export const NoServers = () => {
 				</div>
 				<div className="flex flex-col gap-1.5">
 					<span className="text-base font-semibold">No servers yet</span>
-					<span className="text-[13px] leading-relaxed text-muted-foreground">
+					<span className="text-[14px] leading-relaxed text-muted-foreground">
 						Connect a remote server to manage it from here.
 					</span>
 				</div>

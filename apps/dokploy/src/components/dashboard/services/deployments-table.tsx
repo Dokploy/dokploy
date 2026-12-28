@@ -101,18 +101,18 @@ export const DeploymentsTable = ({
 								{deployment.title}
 							</td>
 							<td className={TD}>
-								<span className="inline-flex items-center gap-1.5 text-[13px]">
+								<span className="inline-flex items-center gap-1.5 text-[14px]">
 									<StatusDot status={deployment.status} />
 									{DEPLOYMENT_LABEL[deployment.status ?? "running"]}
 								</span>
 							</td>
 							<td
-								className={`${TD} text-[13px] text-muted-foreground tabular-nums`}
+								className={`${TD} text-[14px] text-muted-foreground tabular-nums`}
 							>
 								{formatDuration(deployment.startedAt, deployment.finishedAt)}
 							</td>
 							<td
-								className={`${TD} text-right text-[13px] text-muted-foreground tabular-nums`}
+								className={`${TD} text-right text-[14px] text-muted-foreground tabular-nums`}
 							>
 								{formatDistanceToNow(new Date(deployment.createdAt), {
 									addSuffix: true,

@@ -89,7 +89,7 @@ export const ManagePasskeys = () => {
 	return (
 		<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="xs">
+				<Button variant="outline" size="sm">
 					<Settings />
 					Manage passkeys
 				</Button>

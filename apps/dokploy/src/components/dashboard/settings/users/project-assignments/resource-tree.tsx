@@ -346,10 +346,7 @@ export const ResourceTree = ({
 															onService(service, !!checked)
 														}
 													/>
-													<ServiceBadge
-														service={{ type: service.type }}
-														className="size-6"
-													/>
+													<ServiceBadge service={{ type: service.type }} />
 													<div className="flex min-w-0 flex-1 items-center gap-3">
 														<Link
 															to="/project/$projectId"
@@ -385,7 +382,7 @@ export const ResourceTree = ({
 const Assignee = ({ name }: { name: string | null }) =>
 	name ? (
 		<span className="flex max-w-40 shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600/20 dark:bg-blue-400/20 text-[10px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
+			<span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-blue-600/20 dark:bg-blue-400/20 text-[11px] font-semibold text-blue-600 dark:text-blue-400 uppercase">
 				{name.charAt(0)}
 			</span>
 			<span className="truncate">{name}</span>

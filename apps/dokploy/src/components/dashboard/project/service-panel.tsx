@@ -46,12 +46,18 @@ export const ServicePanel = ({
 	const navigate = route.useNavigate();
 	const visible = sections.filter((s) => !s.hidden);
 	const settings = visible.filter((s) => s.settings);
-	const tabs = [
-		...visible.filter((s) => !s.settings),
-		...(settings.length
-			? [{ id: "settings", label: "Settings", content: null }]
-			: []),
-	];
+	const views = visible.filter((s) => !s.settings);
+	const hasSource = settings.some((s) => s.id === "general");
+	const settingsTab: Section = {
+		id: "settings",
+		label: hasSource ? "General" : "Settings",
+		content: null,
+	};
+	const tabs = hasSource
+		? [settingsTab, ...views]
+		: settings.length
+			? [...views, settingsTab]
+			: views;
 	const settingsTarget = settings.find((s) => s.id === tab)?.id;
 	const current = settingsTarget
 		? "settings"
@@ -89,9 +95,9 @@ export const ServicePanel = ({
 	return (
 		<section
 			aria-label="Service details"
-			className="app-service app-stackable flex min-h-0 flex-1 flex-col bg-background"
+			className="app-service flex min-h-0 flex-1 flex-col bg-background"
 		>
-			<div className="app-page-x flex flex-col gap-3 pt-5">
+			<div className="px-5 flex flex-col gap-3 pt-5">
 				<div className="flex flex-wrap items-center gap-3">
 					<Button
 						variant="ghost"
@@ -102,7 +108,7 @@ export const ServicePanel = ({
 					>
 						<ArrowLeft className="size-4" />
 					</Button>
-					<ServiceBadge service={service} className="size-9" />
+					<ServiceBadge service={service} />
 					<div className="flex min-w-0 flex-1 basis-40 flex-col">
 						<span className="flex items-center gap-2">
 							<span className="truncate text-base font-semibold tracking-[-0.01em]">
@@ -148,7 +154,7 @@ export const ServicePanel = ({
 					</div>
 				</div>
 				{description && (
-					<p className="text-[13px] text-muted-foreground">{description}</p>
+					<p className="text-[14px] text-muted-foreground">{description}</p>
 				)}
 				<div
 					ref={tabsRef}
@@ -162,7 +168,7 @@ export const ServicePanel = ({
 							role="tab"
 							aria-selected={s.id === current}
 							onClick={() => setTab(s.id)}
-							className="h-10 flex-none px-2.5 text-[13px] text-muted-foreground hover:text-foreground aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]"
+							className="h-10 flex-none px-2.5 text-[14px] text-muted-foreground hover:text-foreground aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]"
 						>
 							{s.label}
 						</button>
@@ -199,7 +205,7 @@ const TabContent = ({
 		<div
 			ref={ref}
 			className={cn(
-				"app-page-x flex min-h-0 flex-1 flex-col gap-4 pt-4 pb-6",
+				"px-5 flex min-h-0 flex-1 flex-col gap-4 pt-4 pb-6",
 				fill ? "overflow-hidden" : "overflow-y-auto *:shrink-0",
 			)}
 		>
@@ -288,7 +294,7 @@ const SettingsPage = ({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="app-page-x pt-4 pb-2">
+			<div className="px-5 pt-4 pb-2">
 				<label className="flex h-9 items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground transition-colors focus-within:border-muted-foreground/30 focus-within:text-foreground hover:border-muted-foreground/30">
 					<Search className="size-3.5 shrink-0" />
 					<input
@@ -302,7 +308,7 @@ const SettingsPage = ({
 			</div>
 			<div
 				ref={scrollRef}
-				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto app-page-x pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
+				className="@container flex min-h-0 flex-1 items-start gap-8 overflow-y-auto px-5 pt-4 [mask-image:linear-gradient(to_bottom,transparent,black_24px)]"
 			>
 				<div className="flex min-w-0 flex-1 flex-col gap-10 pb-12">
 					{sections.map((s) => (
@@ -326,7 +332,7 @@ const SettingsPage = ({
 								type="button"
 								aria-current={s.id === active ? "true" : undefined}
 								onClick={() => scrollTo(s.id, "smooth")}
-								className="py-1 text-left text-[13px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
+								className="py-1 text-left text-[14px] leading-tight text-muted-foreground transition-colors hover:text-foreground aria-current:text-foreground"
 							>
 								{s.label}
 							</button>

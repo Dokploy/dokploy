@@ -27,11 +27,11 @@ export function ThemeSwitcher({ className }: { className?: string }) {
 					title={label}
 					onClick={() => setTheme(value)}
 					className={cn(
-						"flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
+						"flex h-5 w-6 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground",
 						theme === value && "bg-accent text-foreground",
 					)}
 				>
-					<Icon className="size-3.5" />
+					<Icon className="size-3" />
 				</button>
 			))}
 		</div>

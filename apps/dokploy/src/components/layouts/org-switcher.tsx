@@ -154,7 +154,7 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 							{canCreateOrganization && (
 								<Button
 									variant="ghost"
-									size="xs"
+									size="sm"
 									onClick={() => openOrgDialog({ mode: "create" })}
 								>
 									<Plus />
@@ -200,7 +200,7 @@ export const OrgSwitcher = ({ collapsed }: { collapsed: boolean }) => {
 									<OrgAvatar
 										name={org.name}
 										logo={org.logo}
-										className="size-5 rounded-[5px] bg-input text-[11px]"
+										className="size-5 rounded-[5px] bg-input text-[12px]"
 									/>
 									<span className="flex-1 truncate font-medium">
 										{org.name}

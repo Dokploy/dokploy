@@ -42,10 +42,10 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 	];
 
 	return (
-		<div className="max-w-full flex-[1_1_260px] border-r border-border max-[1160px]:border-r-0 max-[1160px]:border-b">
+		<div className="max-w-full flex-[1_1_260px] border-r border-border max-[1180px]:border-r-0 max-[1180px]:border-b">
 			<nav
 				aria-label="Servers"
-				className="flex flex-col gap-2.5 px-4 pt-7 pb-10 min-[1161px]:sticky min-[1161px]:top-[57px] min-[1161px]:max-h-[calc(100vh-57px)] min-[1161px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
+				className="flex flex-col gap-2.5 px-4 pt-7 pb-10 min-[1181px]:sticky min-[1181px]:top-[57px] min-[1181px]:max-h-[calc(100vh-57px)] min-[1181px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
 			>
 				<div className="flex items-center gap-2 px-1 pb-1.5">
 					<span className="app-label">Servers · {items.length}</span>
@@ -84,12 +84,12 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 									{item.name}
 								</span>
 								<span className="flex-1" />
-								<span className="font-sans text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
+								<span className="font-sans text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
 									{item.role}
 								</span>
 							</span>
 							{item.ipAddress && (
-								<span className="font-sans text-[11px] text-muted-foreground">
+								<span className="font-sans text-[12px] text-muted-foreground">
 									{item.ipAddress}
 								</span>
 							)}
