@@ -2,7 +2,6 @@ import { useBlocker } from "@tanstack/react-router";
 import { Undo2 } from "lucide-react";
 import {
 	createContext,
-	type MutableRefObject,
 	useCallback,
 	useContext,
 	useEffect,
@@ -37,16 +36,6 @@ const SectionContext = createContext<string | null>(null);
 
 export const DraftProvider = RegisterContext.Provider;
 export const DraftSection = SectionContext.Provider;
-
-type LeaveGuard = (leave: () => void) => void;
-
-/** For leaving the service without a navigation, which the router can't block. Empty when nothing is unsaved. */
-const LeaveGuardContext = createContext<MutableRefObject<
-	LeaveGuard | undefined
-> | null>(null);
-
-export const LeaveGuardProvider = LeaveGuardContext.Provider;
-export const useLeaveGuard = () => useRef<LeaveGuard | undefined>(undefined);
 
 export const useDraftStore = () => {
 	const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -176,16 +165,6 @@ export const UnsavedChanges = ({
 		withResolver: true,
 	});
 
-	const leaveGuard = useContext(LeaveGuardContext);
-	const [pendingLeave, setPendingLeave] = useState<() => void>();
-	useEffect(() => {
-		if (!leaveGuard || !hasDrafts) return;
-		leaveGuard.current = (leave) => setPendingLeave(() => leave);
-		return () => {
-			leaveGuard.current = undefined;
-		};
-	}, [leaveGuard, hasDrafts]);
-
 	const saveAll = async () => {
 		if (isSaving) return;
 		setIsSaving(true);
@@ -303,11 +282,9 @@ export const UnsavedChanges = ({
 				</section>
 			)}
 			<AlertDialog
-				open={blocker.status === "blocked" || !!pendingLeave}
+				open={blocker.status === "blocked"}
 				onOpenChange={(open) => {
-					if (open) return;
-					blocker.reset?.();
-					setPendingLeave(undefined);
+					if (!open) blocker.reset?.();
 				}}
 			>
 				<AlertDialogContent>
@@ -321,10 +298,7 @@ export const UnsavedChanges = ({
 						<AlertDialogCancel>Keep editing</AlertDialogCancel>
 						<AlertDialogAction
 							variant="destructive"
-							onClick={() => {
-								blocker.proceed?.();
-								pendingLeave?.();
-							}}
+							onClick={() => blocker.proceed?.()}
 						>
 							Discard and leave
 						</AlertDialogAction>

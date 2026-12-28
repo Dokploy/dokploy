@@ -241,7 +241,7 @@ export const ForwardAuthServers = () => {
 									<>
 										<Button
 											variant="ghost"
-											size="xs"
+											size="sm"
 											onClick={() =>
 												setDeployTarget({
 													serverId: srv.serverId,

@@ -83,7 +83,7 @@ export const ProjectScope = ({ value, onChange }: Props) => {
 					</span>
 					<Button
 						variant="ghost"
-						size="xs"
+						size="sm"
 						type="button"
 						onClick={() =>
 							onChange((value ?? []).filter((id) => !unavailable.includes(id)))

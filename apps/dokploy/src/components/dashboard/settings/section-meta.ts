@@ -54,8 +54,7 @@ export const SETTINGS_SECTION_META: {
 		label: "Profile",
 		group: "Account",
 		icon: User,
-		description:
-			"Your name, avatar, email, password, passkeys and two-factor authentication.",
+		description: "Your account and how you sign in.",
 	},
 	{
 		key: "sessions",

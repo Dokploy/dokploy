@@ -18,7 +18,7 @@ import {
 import { audit } from "../utils/audit";
 
 export const mcpRouter = createTRPCRouter({
-	settings: instanceOwnerProcedure.query(async () => {
+	settings: protectedProcedure.query(async () => {
 		const origin = await getCanonicalOrigin();
 		return {
 			enabled: await isMcpEnabled(),

@@ -25,8 +25,6 @@ import { ShowDestinations as ShowSshKeys } from "./ssh-keys/show-ssh-keys";
 import { TagManager } from "./tags/tag-manager";
 import { ShowVaultProviders } from "./vault/show-vault-providers";
 
-export { SETTINGS_GROUPS } from "./section-meta";
-
 const SECTION_COMPONENTS: Record<string, ComponentType> = {
 	profile: ProfileSection,
 	sessions: SessionsSection,
