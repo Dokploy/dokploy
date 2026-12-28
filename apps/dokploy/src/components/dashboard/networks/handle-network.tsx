@@ -177,7 +177,7 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 	};
 
 	const trigger = children ?? (
-		<Button size="xs">
+		<Button size="sm">
 			<Plus className="size-3.5" />
 			Add network
 		</Button>
@@ -359,7 +359,7 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 									<Button
 										type="button"
 										variant="ghost"
-										size="xs"
+										size="sm"
 										onClick={() =>
 											ipamConfigFieldArray.append({
 												subnet: "",

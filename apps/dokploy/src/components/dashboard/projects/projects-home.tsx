@@ -3,16 +3,32 @@ import { ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ImportProject } from "~/components/dashboard/project/export-import/import-project";
 import { HandleProject } from "~/components/dashboard/projects/handle-project";
+import { HeaderTitle } from "~/components/layouts/header";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { api } from "~/utils/api";
 import { ProjectCard } from "./project-card";
-import { getHealth, getProjectServices } from "./project-services";
+import {
+	getHealth,
+	getProjectServices,
+	type ProjectRow,
+} from "./project-services";
 import { ProjectsTable } from "./projects-table";
 import { type Filter, ProjectsToolbar } from "./projects-toolbar";
 
 const PAGE_SIZE = 16;
+const VIEW_KEY = "projects-view";
+const SORT_KEY = "projectsSort";
+
+const compareRows = (a: ProjectRow, b: ProjectRow, field?: string) => {
+	if (field === "name") return a.project.name.localeCompare(b.project.name);
+	if (field === "services") return a.services.length - b.services.length;
+	return (
+		new Date(a.project.createdAt).getTime() -
+		new Date(b.project.createdAt).getTime()
+	);
+};
 
 export const ProjectsHome = () => {
 	const { q = "" } = useSearch({ from: "/_app/projects" });
@@ -21,7 +37,12 @@ export const ProjectsHome = () => {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [filter, setFilter] = useState<Filter>("all");
-	const [view, setView] = useState<"grid" | "list">("grid");
+	const [view, setView] = useState<"grid" | "list">(() =>
+		localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid",
+	);
+	const [sort, setSort] = useState(
+		() => localStorage.getItem(SORT_KEY) || "createdAt-desc",
+	);
 	const [tagIds, setTagIds] = useState<string[]>([]);
 	const [page, setPage] = useState(0);
 
@@ -59,6 +80,13 @@ export const ProjectsHome = () => {
 		);
 	});
 
+	const [sortField, sortDirection] = sort.split("-");
+	shown.sort((a, b) =>
+		sortDirection === "asc"
+			? compareRows(a, b, sortField)
+			: compareRows(b, a, sortField),
+	);
+
 	const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
 	const currentPage = Math.min(page, pageCount - 1);
 	const pageStart = currentPage * PAGE_SIZE;
@@ -67,6 +95,7 @@ export const ProjectsHome = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3.5 px-4 pt-6 pb-10 sm:px-6">
+			<HeaderTitle>Projects</HeaderTitle>
 			<div className="flex flex-wrap items-center gap-4 pb-1">
 				<h1 className="flex-[1_1_280px] text-xl font-semibold tracking-[-0.01em]">
 					Projects
@@ -98,8 +127,17 @@ export const ProjectsHome = () => {
 						setPage(0);
 						setTagIds(value);
 					}}
+					sort={sort}
+					onSortChange={(next) => {
+						setPage(0);
+						setSort(next);
+						localStorage.setItem(SORT_KEY, next);
+					}}
 					view={view}
-					onViewChange={setView}
+					onViewChange={(next) => {
+						setView(next);
+						localStorage.setItem(VIEW_KEY, next);
+					}}
 				/>
 
 				{isPending ? (

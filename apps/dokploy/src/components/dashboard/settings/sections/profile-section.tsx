@@ -82,6 +82,9 @@ export function ProfileSection() {
 					<ApiKeys />
 				</StackedCard>
 			)}
+			{permissions?.api.read && (
+				<McpBlock canToggle={isCloud === false && data.isInstanceOwner} />
+			)}
 			<ConnectedApps />
 			{data.isInstanceOwner && (
 				<StackedCard
@@ -156,7 +159,7 @@ function AvatarRow() {
 						</button>
 					</PopoverTrigger>
 					<PopoverContent align="start" className="w-[352px] p-4">
-						<p className="mb-3 text-[13px] text-muted-foreground">
+						<p className="mb-3 text-[14px] text-muted-foreground">
 							Pick an avatar, upload an image or choose a color.
 						</p>
 						<AvatarPicker
@@ -275,7 +278,7 @@ function DetailsForm() {
 					/>
 				</SettingRow>
 				<CardFooterRow>
-					<Button type="submit" size="xs" isLoading={isPending}>
+					<Button type="submit" size="sm" isLoading={isPending}>
 						Save
 					</Button>
 				</CardFooterRow>
@@ -356,7 +359,7 @@ function PasswordForm() {
 					/>
 				</SettingRow>
 				<CardFooterRow hint="Other sessions stay signed in.">
-					<Button type="submit" size="xs" isLoading={isPending}>
+					<Button type="submit" size="sm" isLoading={isPending}>
 						Update password
 					</Button>
 				</CardFooterRow>
@@ -375,7 +378,6 @@ function SecurityRows({ isCloud }: { isCloud: boolean }) {
 		<>
 			<SettingRow
 				title="Two-factor authentication"
-				description="Require a code from an authenticator app when you sign in."
 				status={
 					<StatusPill tone={twoFactor ? "success" : "muted"}>
 						{twoFactor ? "Enabled" : "Disabled"}
@@ -393,7 +395,7 @@ function SecurityRows({ isCloud }: { isCloud: boolean }) {
 			{isCloud && (
 				<SettingRow
 					title="Allow impersonation"
-					description="Let Dokploy Cloud support temporarily access your account to troubleshoot issues."
+					description="Let Dokploy support temporarily access your account."
 				>
 					<Switch
 						checked={!!data?.user.allowImpersonation}
@@ -503,6 +505,73 @@ function ApiKeys() {
 				{null}
 			</CardFooterRow>
 		</>
+	);
+}
+
+function McpBlock({ canToggle }: { canToggle: boolean }) {
+	const { data, refetch } = api.mcp.settings.useQuery();
+	const { mutateAsync, isPending } = api.mcp.updateSettings.useMutation();
+
+	const url = data?.enabled ? data.url : null;
+
+	if (!data || (!canToggle && !url)) return null;
+
+	const onToggle = async (enabled: boolean) => {
+		try {
+			await mutateAsync({ enabled });
+			await refetch();
+			toast.success(enabled ? "MCP enabled" : "MCP disabled");
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Error saving the MCP setting",
+			);
+		}
+	};
+
+	return (
+		<StackedCard
+			title="MCP"
+			description="Let AI clients like Claude or Cursor manage your services."
+			className="p-0"
+		>
+			{canToggle && (
+				<SettingRow
+					title="Enable MCP"
+					description="Applies to every user of this instance."
+				>
+					<Switch
+						aria-label="Enable MCP"
+						checked={data.enabled}
+						onCheckedChange={onToggle}
+						disabled={isPending || (!data.url && !data.enabled)}
+					/>
+				</SettingRow>
+			)}
+			{canToggle && !data.url && (
+				<p className="px-4 py-3 text-xs text-muted-foreground">
+					Requires a domain with HTTPS.{" "}
+					<Link
+						to="/settings/$section"
+						params={{ section: "server" }}
+						className="text-foreground underline underline-offset-4"
+					>
+						Set it in Web Server
+					</Link>
+				</p>
+			)}
+			{url && (
+				<SettingRow title="URL for your AI client">
+					<div className={CONTROL}>
+						<Input
+							aria-label="URL for your AI client"
+							value={url}
+							readOnly
+							enableCopyButton
+						/>
+					</div>
+				</SettingRow>
+			)}
+		</StackedCard>
 	);
 }
 

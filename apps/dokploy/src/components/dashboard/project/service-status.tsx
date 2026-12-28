@@ -1,3 +1,8 @@
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 
 const inProgress = (label: string) => ({
@@ -41,5 +46,28 @@ export const ServiceStatus = ({
 			/>
 			{label}
 		</span>
+	);
+};
+
+export const ServiceStatusDot = ({
+	status,
+	className,
+}: {
+	status?: string | null;
+	className?: string;
+}) => {
+	const { label, color, dot } = getServiceState(status);
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<span className={cn("rounded-full bg-background", className)}>
+					<span
+						className={cn("block size-3 rounded-full bg-(--state)", color, dot)}
+					/>
+					<span className="sr-only">{label}</span>
+				</span>
+			</TooltipTrigger>
+			<TooltipContent>{label}</TooltipContent>
+		</Tooltip>
 	);
 };

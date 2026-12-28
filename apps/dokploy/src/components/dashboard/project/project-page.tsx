@@ -1,19 +1,36 @@
 import { getRouteApi } from "@tanstack/react-router";
+import { LayoutGrid, Workflow } from "lucide-react";
+import { useState } from "react";
+import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
 import { ProjectMenu } from "./project-menu";
 import { ProjectSwitcher } from "./project-switcher";
 import { ServiceDetails } from "./service-details";
+import { ServicesGrid } from "./services-grid";
 import { useLiveServices } from "./use-live-services";
 
 const route = getRouteApi("/_app/project/$projectId");
+
+const VIEWS = [
+	{ id: "canvas", label: "Canvas", icon: Workflow },
+	{ id: "grid", label: "Grid", icon: LayoutGrid },
+] as const;
+
+type View = (typeof VIEWS)[number]["id"];
+
+const VIEW_KEY = "project-services-view";
 
 export const ProjectPage = () => {
 	const { projectId } = route.useParams();
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
+	const [view, setView] = useState<View>(() =>
+		localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "canvas",
+	);
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
@@ -32,22 +49,25 @@ export const ProjectPage = () => {
 	const { environment, services } = useLiveServices(environmentId);
 	const selected = services.find((s) => s.id === search.service);
 
+	const openService = (service?: string, tab?: string) =>
+		navigate({
+			search: (prev) => ({
+				...prev,
+				service,
+				tab,
+				deployment: undefined,
+				backup: undefined,
+			}),
+		});
+
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
+		<div className="absolute inset-0 flex flex-col">
 			<HeaderSlot>
-				<span aria-hidden className="text-lg text-muted-foreground/30">
-					/
-				</span>
 				<ProjectSwitcher
 					projectId={projectId}
 					projectName={environment?.project.name}
 				/>
-				<span
-					aria-hidden
-					className="text-lg text-muted-foreground/30 max-sm:hidden"
-				>
-					/
-				</span>
+				<BreadcrumbSeparator />
 				{environments && (
 					<EnvironmentSwitcher
 						projectId={projectId}
@@ -56,34 +76,59 @@ export const ProjectPage = () => {
 						onSelect={(id) => navigate({ search: { environmentId: id } })}
 					/>
 				)}
+				<fieldset
+					aria-label="Services view"
+					className="ml-auto flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
+				>
+					{VIEWS.map(({ id, label, icon: Icon }) => (
+						<button
+							key={id}
+							type="button"
+							aria-label={label}
+							title={label}
+							aria-pressed={id === view}
+							onClick={() => {
+								setView(id);
+								localStorage.setItem(VIEW_KEY, id);
+							}}
+							className={cn(
+								"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
+								id === view && "bg-accent text-foreground",
+							)}
+						>
+							<Icon className="size-4" />
+						</button>
+					))}
+				</fieldset>
 			</HeaderSlot>
 			{environmentId && (
 				<div className="relative flex min-h-0 flex-1 overflow-hidden">
-					<Canvas
-						services={services}
-						selectedId={selected?.id}
-						environmentId={environmentId}
-						environmentName={environment?.name}
-						projectName={environment?.project.name}
-						loading={!environment}
-						menu={
-							<ProjectMenu
-								projectId={projectId}
-								environmentId={environmentId}
-							/>
-						}
-						onOpen={(service, tab) =>
-							navigate({
-								search: (prev) => ({
-									...prev,
-									service,
-									tab,
-									deployment: undefined,
-									backup: undefined,
-								}),
-							})
-						}
-					/>
+					{view === "canvas" ? (
+						<Canvas
+							services={services}
+							selectedId={selected?.id}
+							environmentId={environmentId}
+							environmentName={environment?.name}
+							projectName={environment?.project.name}
+							loading={!environment}
+							menu={
+								<ProjectMenu
+									projectId={projectId}
+									environmentId={environmentId}
+								/>
+							}
+							onOpen={openService}
+						/>
+					) : (
+						<ServicesGrid
+							key={environmentId}
+							services={services}
+							environmentId={environmentId}
+							projectName={environment?.project.name}
+							loading={!environment}
+							onOpen={openService}
+						/>
+					)}
 					<ServiceDetails service={selected} />
 				</div>
 			)}

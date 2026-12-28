@@ -156,7 +156,7 @@ export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add SSH key
 					</Button>
@@ -227,7 +227,7 @@ export const HandleSSHKeys = ({ sshKeyId, trigger, onCreated }: Props) => {
 														key={type}
 														type="button"
 														variant="outline"
-														size="xs"
+														size="sm"
 														disabled={generateMutation.isPending}
 														onClick={() => onGenerateSSHKey({ type })}
 													>

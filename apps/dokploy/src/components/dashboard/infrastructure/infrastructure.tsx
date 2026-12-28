@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
+import { HeaderTitle } from "~/components/layouts/header";
 import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
@@ -92,6 +93,7 @@ export const InfrastructurePage = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
+			<HeaderTitle>Infrastructure</HeaderTitle>
 			<div className="flex min-h-8 flex-wrap items-center justify-between gap-4">
 				<h1 className="text-xl font-semibold tracking-[-0.01em]">
 					Infrastructure
@@ -123,10 +125,14 @@ export const InfrastructurePage = () => {
 export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 	const { isPending, server, serverId, sections } =
 		useInfrastructure(serverParam);
+	const isMissing = !isPending && !!serverId && !server;
 	const active = useActiveSection();
 	const contentRef = useSoloCard();
 	const navigate = useNavigate();
 	const [closing, setClosing] = useState(false);
+	useEffect(() => {
+		if (isMissing) navigate({ to: "/infrastructure", replace: true });
+	}, [isMissing, navigate]);
 	// useLocation is already ahead of what is on screen while the next section loads.
 	const shown = useRouterState({
 		select: (state) => sectionOf(state.matches.at(-1)?.pathname ?? ""),

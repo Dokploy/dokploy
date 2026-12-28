@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { SettingsView } from "~/components/dashboard/settings/settings-view";
 
 export const Route = createFileRoute("/_app/settings/$section")({
@@ -21,15 +21,6 @@ export const Route = createFileRoute("/_app/settings/$section")({
 		backup: typeof search.backup === "string" ? search.backup : undefined,
 		event: typeof search.event === "string" ? search.event : undefined,
 	}),
-	// Account pages moved to /profile; old links and the account-linking callback still land here.
-	beforeLoad: ({ params }) => {
-		if (params.section === "profile") {
-			throw redirect({ to: "/profile/setting", replace: true });
-		}
-		if (params.section === "sessions") {
-			throw redirect({ to: "/profile/sessions", replace: true });
-		}
-	},
 	component: Page,
 });
 

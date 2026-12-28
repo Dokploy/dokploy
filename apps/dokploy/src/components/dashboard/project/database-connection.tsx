@@ -155,7 +155,7 @@ function ConnectionView({
 						))}
 						{canEdit && (
 							<Button
-								size="xs"
+								size="sm"
 								variant={isDirty ? "default" : "outline"}
 								disabled={!isDirty}
 								isLoading={isSaving}

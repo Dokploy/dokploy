@@ -1,4 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { HeaderTitle } from "~/components/layouts/header";
 import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { api } from "~/utils/api";
 import { BackupsList } from "./backups-list";
@@ -58,7 +59,8 @@ export const ServicesPage = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-4 pt-6 pb-20 sm:px-6">
-			<h1 className="text-xl font-semibold tracking-[-0.01em]">Overview</h1>
+			<HeaderTitle>Services</HeaderTitle>
+			<h1 className="text-xl font-semibold tracking-[-0.01em]">Services</h1>
 			{permissions && !active && (
 				<p className="text-sm text-muted-foreground">
 					Your role can't see services.

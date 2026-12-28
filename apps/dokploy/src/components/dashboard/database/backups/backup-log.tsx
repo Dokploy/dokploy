@@ -1,7 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { formatDuration } from "~/components/dashboard/projects/recent-deployments";
 import { api } from "~/utils/api";
 import { DeploymentDrawer } from "../../application/deployments/show-deployment";
-import { formatDuration } from "../../projects/recent-deployments";
 
 interface Props {
 	type: "backup" | "volumeBackup";

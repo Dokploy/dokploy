@@ -24,8 +24,6 @@ import { WhitelabelingSection } from "./sections/whitelabeling-section";
 import { ShowDestinations as ShowSshKeys } from "./ssh-keys/show-ssh-keys";
 import { ShowVaultProviders } from "./vault/show-vault-providers";
 
-export { SETTINGS_GROUPS } from "./section-meta";
-
 const SECTION_COMPONENTS: Record<string, ComponentType> = {
 	profile: ProfileSection,
 	sessions: SessionsSection,

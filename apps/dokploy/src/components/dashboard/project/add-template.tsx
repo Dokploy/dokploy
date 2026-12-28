@@ -471,7 +471,7 @@ const SourceSettings = ({
 							<Button
 								type="button"
 								variant="ghost"
-								size="xs"
+								size="sm"
 								onClick={() => {
 									setDraft("");
 									onChange(undefined);
@@ -481,7 +481,7 @@ const SourceSettings = ({
 								Reset
 							</Button>
 						)}
-						<Button type="submit" size="xs">
+						<Button type="submit" size="sm">
 							Apply
 						</Button>
 					</div>

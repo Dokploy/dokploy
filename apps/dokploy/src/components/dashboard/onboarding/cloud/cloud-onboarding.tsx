@@ -88,7 +88,7 @@ export const CloudOnboarding = ({ initialStep, onClose }: Props) => {
 						params: { projectId: project.projectId },
 						search: { environmentId: project.environmentId },
 					}
-				: { to: "/home" },
+				: { to: "/projects" },
 		);
 
 	const skip = () => {

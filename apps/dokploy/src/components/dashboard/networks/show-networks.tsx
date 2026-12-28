@@ -157,7 +157,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 					{!!networks?.length && (
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							isLoading={isVerifying}
 							onClick={onVerify}
@@ -220,7 +220,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 										{verified && missing && (
 											<Button
 												variant="outline"
-												size="xs"
+												size="sm"
 												isLoading={recreateMutation.isPending}
 												onClick={() => recreate(network)}
 											>

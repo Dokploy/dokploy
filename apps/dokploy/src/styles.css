@@ -10,6 +10,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+	--text-xs: 0.8125rem;
+	--text-sm: 0.9375rem;
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
@@ -378,12 +380,13 @@ html.light {
 
 @utility app-label {
 	font-family: var(--font-sans);
-	font-size: 11px;
+	font-size: 12px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted-foreground);
 }
 
+/* Centers page content at a max width while its scrollbar stays at the viewport edge. */
 @utility app-error {
 	display: block;
 	position: relative;
@@ -392,7 +395,7 @@ html.light {
 	border-radius: 8px;
 	background: var(--card);
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 
@@ -671,7 +674,7 @@ html
 	border-color: var(--input);
 	background-color: var(--background);
 	border-radius: 8px;
-	font-size: 13.5px;
+	font-size: 14.5px;
 	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 	transition:
 		border-color 0.15s,
@@ -721,13 +724,13 @@ html
 }
 
 html [data-slot="label"] {
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 500;
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 
 html p[id$="-form-item-message"] {
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 400;
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
@@ -755,7 +758,7 @@ html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
 
 /* Column headers read as quiet labels so the data carries the weight. */
 html [data-slot="table-head"] {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }
@@ -764,7 +767,7 @@ html [data-slot="table-head"] [data-slot="button"] {
 	height: 1.75rem;
 	padding-inline: 0.5rem;
 	margin-left: -0.5rem;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }

@@ -72,8 +72,6 @@ export const Route = createFileRoute("/dashboard/$")({
 				params: { serverId: serverId ?? LOCAL_SERVER },
 			});
 		}
-		throw redirect({
-			to: parts[0] === "projects" ? "/projects" : "/home",
-		});
+		throw redirect({ to: "/projects" });
 	},
 });

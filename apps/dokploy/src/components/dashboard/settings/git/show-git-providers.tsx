@@ -101,7 +101,7 @@ const AddGitProvider = () => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs">
+				<Button size="sm">
 					<Plus className="size-3.5" />
 					Add provider
 				</Button>

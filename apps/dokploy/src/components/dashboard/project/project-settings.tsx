@@ -146,7 +146,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 					</SettingRow>
 					{permissions?.project.create && (
 						<CardFooterRow>
-							<Button type="submit" size="xs" isLoading={update.isPending}>
+							<Button type="submit" size="sm" isLoading={update.isPending}>
 								Save
 							</Button>
 						</CardFooterRow>
@@ -159,7 +159,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 				action={
 					permissions?.environment.create && (
 						<Button
-							size="xs"
+							size="sm"
 							variant="outline"
 							onClick={() => setEditing({ open: true })}
 						>

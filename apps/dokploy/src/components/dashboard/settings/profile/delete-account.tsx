@@ -93,7 +93,7 @@ export const DeleteAccount = () => {
 					}}
 				>
 					<AlertDialogTrigger asChild>
-						<Button variant="destructive" size="xs">
+						<Button variant="destructive" size="sm">
 							<Trash2 />
 							Delete account
 						</Button>

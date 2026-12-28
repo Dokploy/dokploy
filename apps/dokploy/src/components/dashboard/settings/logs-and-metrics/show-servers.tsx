@@ -207,7 +207,7 @@ export const ShowServers = () => {
 											>
 												<Button
 													variant="ghost"
-													size="xs"
+													size="sm"
 													className="text-muted-foreground"
 													disabled={isBusy}
 												>
@@ -219,7 +219,7 @@ export const ShowServers = () => {
 										{hasProviders && (
 											<Button
 												variant="outline"
-												size="xs"
+												size="sm"
 												isLoading={isBusy}
 												disabled={!hasEnabledSelected}
 												onClick={() => handleDeploy(target.serverId, ids)}

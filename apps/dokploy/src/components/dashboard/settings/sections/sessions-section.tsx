@@ -161,7 +161,7 @@ export function SessionsSection() {
 					>
 						<Button
 							variant="outline"
-							size="xs"
+							size="sm"
 							className="ml-auto"
 							isLoading={revoke.isPending}
 						>
@@ -195,7 +195,7 @@ export function SessionsSection() {
 							<span className="flex-1" />
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage === 0}
 								onClick={() => setPage(safePage - 1)}
 							>
@@ -204,7 +204,7 @@ export function SessionsSection() {
 							</Button>
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage >= pageCount - 1}
 								onClick={() => setPage(safePage + 1)}
 							>
@@ -291,7 +291,7 @@ function SessionRow({
 					>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>

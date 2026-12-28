@@ -51,7 +51,7 @@ function OwnershipTransfer() {
 		>
 			{isLoading ? null : !transfer ? (
 				<Button asChild className="w-full">
-					<Link to="/home">
+					<Link to="/projects">
 						Go to Dashboard
 						<ArrowRight />
 					</Link>
@@ -92,7 +92,7 @@ function OwnershipTransfer() {
 									.then(async () => {
 										toast.success("Ownership transfer declined");
 										await utils.ownershipTransfer.invalidate();
-										navigate({ to: "/home" });
+										navigate({ to: "/projects" });
 									})
 									.catch((err) => {
 										toast.error(
@@ -119,7 +119,7 @@ function OwnershipTransfer() {
 									.then(async () => {
 										toast.success("You are now the owner of this instance");
 										await utils.invalidate();
-										navigate({ to: "/home" });
+										navigate({ to: "/projects" });
 									})
 									.catch((err) => {
 										toast.error(

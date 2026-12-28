@@ -12,7 +12,7 @@ export const ScreenHeading = ({ title, children }: Props) => (
 			{title}
 		</h1>
 		{children && (
-			<p className="text-[13px] leading-relaxed text-muted-foreground">
+			<p className="text-[14px] leading-relaxed text-muted-foreground">
 				{children}
 			</p>
 		)}

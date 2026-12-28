@@ -200,7 +200,7 @@ export const AddInvitation = () => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs">
+				<Button size="sm">
 					<Plus className="size-3.5" />
 					Invite member
 				</Button>

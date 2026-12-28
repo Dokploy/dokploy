@@ -32,7 +32,7 @@ export const SETTINGS_GROUPS = [
 	"Organization",
 	"Integrations",
 	"Security",
-	"Instance",
+	"Platform",
 	"Billing",
 	"Enterprise",
 ] as const;
@@ -54,8 +54,7 @@ export const SETTINGS_SECTION_META: {
 		label: "Profile",
 		group: "Account",
 		icon: User,
-		description:
-			"Your name, avatar, email, password, passkeys and two-factor authentication.",
+		description: "Your account and how you sign in.",
 	},
 	{
 		key: "sessions",
@@ -182,7 +181,7 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "server",
 		label: "Web Server",
-		group: "Instance",
+		group: "Platform",
 		icon: Activity,
 		description:
 			"The Dokploy host itself: domain, Traefik, updates and cleanup.",
@@ -192,7 +191,7 @@ export const SETTINGS_SECTION_META: {
 	{
 		key: "deployments",
 		label: "Builds",
-		group: "Instance",
+		group: "Platform",
 		icon: Boxes,
 		description:
 			"How deployments run: how many builds each server can run at the same time.",

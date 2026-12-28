@@ -51,7 +51,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					reveal={reveal}
 					edit={
 						<ProjectEnvironment projectId={projectId}>
-							<Button size="xs" variant="outline">
+							<Button size="sm" variant="outline">
 								<Pencil />
 								Edit as .env
 							</Button>
@@ -68,7 +68,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					reveal={reveal}
 					edit={
 						<EnvironmentVariables environmentId={environmentId}>
-							<Button size="xs" variant="outline">
+							<Button size="sm" variant="outline">
 								<Pencil />
 								Edit as .env
 							</Button>
