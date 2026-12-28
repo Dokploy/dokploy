@@ -44,7 +44,7 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 					role="alert"
 					className="flex flex-col gap-1 rounded-lg border border-border bg-destructive/[0.06] px-3.5 py-3"
 				>
-					<span className="flex items-center gap-2 text-[13px] font-medium">
+					<span className="flex items-center gap-2 text-[14px] font-medium">
 						<XCircle className="size-4 shrink-0 text-destructive" />
 						Setup failed
 					</span>
@@ -81,7 +81,7 @@ export const CloudServerScreen = ({ onReady }: Props) => {
 								<li
 									key={step.status}
 									className={cn(
-										"flex items-center gap-2.5 text-[13px]",
+										"flex items-center gap-2.5 text-[14px]",
 										!done && !active && "text-muted-foreground/70",
 									)}
 								>

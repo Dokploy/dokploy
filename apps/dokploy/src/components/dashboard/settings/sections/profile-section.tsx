@@ -32,6 +32,7 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
+import { Label } from "~/components/ui/label";
 import {
 	Popover,
 	PopoverContent,
@@ -52,43 +53,31 @@ export function ProfileSection() {
 	return (
 		<div className="flex flex-col">
 			<IdentityHero />
-			<Block
-				title="Personal details"
-				description="How you appear to the rest of your organization."
-			>
+			<Block title="Personal details">
 				<DetailsForm />
 			</Block>
 			{hasPassword && (
-				<Block
-					title="Password"
-					description="Use at least 8 characters with upper and lower case letters, a number and a symbol."
-				>
+				<Block title="Password">
 					<PasswordForm />
 				</Block>
 			)}
-			<Block
-				title="Security"
-				description="Extra layers that protect your sign-in."
-			>
+			<Block title="Security">
 				<SecurityPanel isCloud={!!isCloud} />
 			</Block>
 			{isCloud && (
-				<Block
-					title="Connected accounts"
-					description="Sign in with Google or GitHub."
-				>
+				<Block title="Connected accounts">
 					<div className={panel}>
 						<LinkingAccount />
 					</div>
 				</Block>
 			)}
 			{permissions?.api.read && (
-				<Block
-					title="API keys"
-					description="Tokens for the Dokploy API and CLI. Treat them like passwords."
-				>
+				<Block title="API keys">
 					<ApiKeysPanel />
 				</Block>
+			)}
+			{permissions?.api.read && (
+				<McpBlock canToggle={isCloud === false && data.isInstanceOwner} />
 			)}
 			<ConnectedApps />
 			{data.isInstanceOwner && (
@@ -102,10 +91,7 @@ export function ProfileSection() {
 				</Block>
 			)}
 			{isCloud && data.role === "owner" && (
-				<Block
-					title="Danger zone"
-					description="Irreversible actions on your account."
-				>
+				<Block title="Danger zone">
 					<div className={cn(panel, "border-destructive/30")}>
 						<DeleteAccount />
 					</div>
@@ -137,7 +123,7 @@ function IdentityHero() {
 	};
 
 	return (
-		<div className="mb-2 rounded-lg border border-border">
+		<div className="rounded-lg border border-border">
 			<div className="flex items-center gap-4 px-4 py-4">
 				<Popover>
 					<PopoverTrigger asChild>
@@ -158,7 +144,7 @@ function IdentityHero() {
 						</button>
 					</PopoverTrigger>
 					<PopoverContent align="start" className="w-[352px] p-4">
-						<p className="mb-3 text-[13px] text-muted-foreground">
+						<p className="mb-3 text-[14px] text-muted-foreground">
 							Pick an avatar, upload an image or choose a color.
 						</p>
 						<AvatarPicker
@@ -278,8 +264,8 @@ function DetailsForm() {
 						)}
 					/>
 				</div>
-				<PanelFooter hint="Changing your email may require verifying it.">
-					<Button type="submit" size="xs" isLoading={isPending}>
+				<PanelFooter>
+					<Button type="submit" size="sm" isLoading={isPending}>
 						Save
 					</Button>
 				</PanelFooter>
@@ -354,8 +340,8 @@ function PasswordForm() {
 						)}
 					/>
 				</div>
-				<PanelFooter hint="Other sessions stay signed in.">
-					<Button type="submit" size="xs" isLoading={isPending}>
+				<PanelFooter hint="8+ characters with upper and lower case, a number and a symbol.">
+					<Button type="submit" size="sm" isLoading={isPending}>
 						Update password
 					</Button>
 				</PanelFooter>
@@ -374,7 +360,6 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 		<div className={cn(panel, "divide-y divide-border")}>
 			<Row
 				title="Two-factor authentication"
-				description="Require a code from an authenticator app when you sign in."
 				status={
 					<StatusPill tone={twoFactor ? "success" : "muted"}>
 						{twoFactor ? "Enabled" : "Disabled"}
@@ -383,16 +368,13 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 			>
 				{twoFactor ? <Configure2FA /> : <Enable2FA />}
 			</Row>
-			<Row
-				title="Passkeys"
-				description="Sign in with Touch ID, Windows Hello or a security key."
-			>
+			<Row title="Passkeys">
 				<ManagePasskeys />
 			</Row>
 			{isCloud && (
 				<Row
 					title="Allow impersonation"
-					description="Let Dokploy Cloud support temporarily access your account to troubleshoot issues."
+					description="Let Dokploy support temporarily access your account."
 				>
 					<Switch
 						checked={!!data?.user.allowImpersonation}
@@ -502,6 +484,68 @@ function ApiKeysPanel() {
 	);
 }
 
+function McpBlock({ canToggle }: { canToggle: boolean }) {
+	const { data, refetch } = api.mcp.settings.useQuery();
+	const { mutateAsync, isPending } = api.mcp.updateSettings.useMutation();
+
+	const url = data?.enabled ? data.url : null;
+
+	if (!data || (!canToggle && !url)) return null;
+
+	const onToggle = async (enabled: boolean) => {
+		try {
+			await mutateAsync({ enabled });
+			await refetch();
+			toast.success(enabled ? "MCP enabled" : "MCP disabled");
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Error saving the MCP setting",
+			);
+		}
+	};
+
+	return (
+		<Block
+			title="MCP"
+			description="Let AI clients like Claude or Cursor manage your services."
+		>
+			<div className={cn(panel, "divide-y divide-border")}>
+				{canToggle && (
+					<Row
+						title="Enable MCP"
+						description="Applies to every user of this instance."
+					>
+						<Switch
+							aria-label="Enable MCP"
+							checked={data.enabled}
+							onCheckedChange={onToggle}
+							disabled={isPending || (!data.url && !data.enabled)}
+						/>
+					</Row>
+				)}
+				{canToggle && !data.url && (
+					<p className="m-0 px-4 py-3 text-xs text-muted-foreground">
+						Requires a domain with HTTPS.{" "}
+						<Link
+							to="/settings/$section"
+							params={{ section: "server" }}
+							className="text-foreground underline underline-offset-4"
+						>
+							Set it in Web Server
+						</Link>
+					</p>
+				)}
+				{url && (
+					<div className="flex flex-col gap-2 p-4">
+						<Label htmlFor="mcp-url">URL for your AI client</Label>
+						<Input id="mcp-url" value={url} readOnly enableCopyButton />
+					</div>
+				)}
+			</div>
+		</Block>
+	);
+}
+
 function ConnectedApps() {
 	const { data: connections, refetch } = api.mcp.connections.useQuery();
 	const { mutateAsync, isPending } = api.mcp.revokeConnection.useMutation();
@@ -567,16 +611,18 @@ function Block({
 	children,
 }: {
 	title: string;
-	description: string;
+	description?: string;
 	children: ReactNode;
 }) {
 	return (
-		<section className="grid gap-3 border-border border-b py-6 last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8">
-			<div className="flex flex-col gap-1">
+		<section className="flex flex-col gap-3 pt-8">
+			<div className="flex flex-col gap-0.5">
 				<h3 className="m-0 font-medium text-sm">{title}</h3>
-				<p className="m-0 text-xs text-muted-foreground leading-normal">
-					{description}
-				</p>
+				{description && (
+					<p className="m-0 text-xs text-muted-foreground leading-normal">
+						{description}
+					</p>
+				)}
 			</div>
 			<div className="min-w-0">{children}</div>
 		</section>
@@ -587,12 +633,14 @@ function PanelFooter({
 	hint,
 	children,
 }: {
-	hint: string;
+	hint?: string;
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
-			<span className="text-xs text-muted-foreground/70">{hint}</span>
+		<div className="flex items-center justify-end gap-4 border-border border-t px-4 py-2.5">
+			{hint && (
+				<span className="mr-auto text-xs text-muted-foreground">{hint}</span>
+			)}
 			{children}
 		</div>
 	);
@@ -605,7 +653,7 @@ function Row({
 	children,
 }: {
 	title: string;
-	description: string;
+	description?: string;
 	status?: ReactNode;
 	children: ReactNode;
 }) {
@@ -616,7 +664,9 @@ function Row({
 					<span className="font-medium text-sm">{title}</span>
 					{status}
 				</div>
-				<span className="text-xs text-muted-foreground">{description}</span>
+				{description && (
+					<span className="text-xs text-muted-foreground">{description}</span>
+				)}
 			</div>
 			<div className="shrink-0">{children}</div>
 		</div>

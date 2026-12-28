@@ -364,7 +364,7 @@ const TemplateCard = memo(
 						<span className="truncate text-sm font-medium">
 							{template.name}
 						</span>
-						<span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+						<span className="shrink-0 font-mono text-[12px] text-muted-foreground">
 							{template.version}
 						</span>
 					</span>
@@ -490,7 +490,7 @@ const SourceSettings = ({
 							<Button
 								type="button"
 								variant="ghost"
-								size="xs"
+								size="sm"
 								onClick={() => {
 									setDraft("");
 									onChange(undefined);
@@ -500,7 +500,7 @@ const SourceSettings = ({
 								Reset
 							</Button>
 						)}
-						<Button type="submit" size="xs">
+						<Button type="submit" size="sm">
 							Apply
 						</Button>
 					</div>

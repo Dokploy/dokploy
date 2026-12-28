@@ -119,7 +119,7 @@ export const ShowTelemetryProviders = () => {
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex items-center justify-between gap-3">
-				<h3 className="m-0 font-medium text-[15px]">Providers</h3>
+				<h3 className="m-0 font-medium text-[16px]">Providers</h3>
 				{canCreate && !!data?.length && <HandleTelemetryProvider />}
 			</div>
 			{isPending ? (

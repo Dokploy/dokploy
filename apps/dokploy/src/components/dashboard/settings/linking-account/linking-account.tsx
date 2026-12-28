@@ -126,7 +126,7 @@ export function LinkingAccount() {
 						{canUnlink && (
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								className="text-muted-foreground hover:text-destructive"
 								onClick={() => handleUnlink(acc.providerId, acc.accountId)}
 								isLoading={unlinkingProviderId === acc.providerId}
@@ -149,7 +149,7 @@ export function LinkingAccount() {
 						<Button
 							variant="outline"
 							type="button"
-							size="xs"
+							size="sm"
 							onClick={() => handleLinkSocial("google")}
 							disabled={!!linkingProvider}
 							isLoading={linkingProvider === "google"}
@@ -183,7 +183,7 @@ export function LinkingAccount() {
 						<Button
 							variant="outline"
 							type="button"
-							size="xs"
+							size="sm"
 							onClick={() => handleLinkSocial("github")}
 							disabled={!!linkingProvider}
 							isLoading={linkingProvider === "github"}
