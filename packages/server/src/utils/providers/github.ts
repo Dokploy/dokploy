@@ -242,7 +242,7 @@ export const cloneGithubRepository = async ({
 		const git = `git ${authConfig} -C ${quote([outputPath])}`;
 		command += `pr_oid=$(GIT_CEILING_DIRECTORIES=${quote([dirname(outputPath)])} ${git} ls-remote -- ${quote([cloneUrl])} ${quote([prRef])} HEAD);`;
 		command += "pr_oid=${pr_oid%%[[:space:]]*};";
-		command += `if [ "\${#pr_oid}" -eq 64 ]; then ${git} init -q --object-format=sha256; else ${git} init -q; fi;`;
+		command += `if [ "\${#pr_oid}" -eq 64 ]; then ${git} init -q --object-format=sha256; else GIT_DEFAULT_HASH=sha1 ${git} init -q; fi;`;
 		command += `${git} remote add origin ${quote([cloneUrl])};`;
 		command += `${git} fetch --depth 1 --progress origin ${quote([prRef])};`;
 		command += `${git} checkout -q FETCH_HEAD;`;

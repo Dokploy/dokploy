@@ -111,7 +111,12 @@ const createBarePrRepo = (
 	return { bareDir, prCommitSha };
 };
 
-const runPreviewClone = (command: string, bareDir: string, cwd?: string) =>
+const runPreviewClone = (
+	command: string,
+	bareDir: string,
+	cwd?: string,
+	extraEnv: Record<string, string> = {},
+) =>
 	execFileSync("/bin/sh", ["-c", command], {
 		cwd,
 		encoding: "utf8",
@@ -119,6 +124,7 @@ const runPreviewClone = (command: string, bareDir: string, cwd?: string) =>
 			GIT_CONFIG_COUNT: "1",
 			GIT_CONFIG_KEY_0: `url.${bareDir}.insteadOf`,
 			GIT_CONFIG_VALUE_0: "https://github.com/acme/web.git",
+			...extraEnv,
 		}),
 		stdio: ["ignore", "pipe", "pipe"],
 	});
@@ -198,6 +204,42 @@ describe("cloneGithubRepository preview deployments (#6472)", () => {
 		expect(prCommitSha).toHaveLength(40);
 		expect(readFileSync(join(outputPath, "preview.txt"), "utf8")).toBe(
 			"hello from sha1 pr\n",
+		);
+	});
+
+	it("clones a SHA-1 pull request preview even when GIT_DEFAULT_HASH=sha256 (Git 3.0 default)", async () => {
+		const rootDir = makeTempDir("dokploy-sha1-git3-pr-");
+		const { bareDir, prCommitSha } = createBarePrRepo(
+			rootDir,
+			"sha1",
+			"8",
+			"hello from sha1 under git3 default\n",
+		);
+		const outputPath = join(rootDir, "preview-code");
+
+		const command = await cloneGithubRepository({
+			appName: "preview-app",
+			owner: "acme",
+			repository: "web",
+			branch: "feature",
+			githubId: "gh-1",
+			enableSubmodules: false,
+			serverId: null,
+			outputPathOverride: outputPath,
+			pullRequestNumber: "8",
+		});
+
+		runPreviewClone(command, bareDir, undefined, {
+			GIT_DEFAULT_HASH: "sha256",
+		});
+
+		expect(git(["-C", outputPath, "rev-parse", "--show-object-format"])).toBe(
+			"sha1",
+		);
+		expect(git(["-C", outputPath, "rev-parse", "HEAD"])).toBe(prCommitSha);
+		expect(prCommitSha).toHaveLength(40);
+		expect(readFileSync(join(outputPath, "preview.txt"), "utf8")).toBe(
+			"hello from sha1 under git3 default\n",
 		);
 	});
 
