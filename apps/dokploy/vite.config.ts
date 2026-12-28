@@ -40,6 +40,10 @@ export default defineConfig(({ command }) => ({
 		tailwindcss(),
 	],
 	define: nextPublicEnv(),
+	// Dev deployments clone apps into .docker, and a cloned tsconfig.json makes Vite reload the page.
+	server: {
+		watch: { ignored: [path.join(import.meta.dirname, ".docker/**")] },
+	},
 	// The production SSR bundle is self-contained, so the image only ships the API server's dependencies.
 	ssr:
 		command === "build"
