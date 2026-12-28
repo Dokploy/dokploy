@@ -103,19 +103,28 @@ export const WebDomain = () => {
 
 	const { mutateAsync: validateDomain } =
 		api.domain.validateDomain.useMutation();
-	const [validation, setValidation] = useState<ValidationState>();
-	useEffect(() => setValidation(undefined), [host]);
+	// Keyed by host so a check that finishes after the domain changed isn't shown for the new one.
+	const [checked, setChecked] = useState<{
+		host: string;
+		state: ValidationState;
+	}>();
+	const validation = checked?.host === host ? checked.state : undefined;
 
 	// Without a serverId the check compares against this Dokploy server's IPs.
 	const checkDns = async () => {
-		setValidation({ isLoading: true });
+		const target = host;
+		setChecked({ host: target, state: { isLoading: true } });
 		try {
-			setValidation(toValidationState(await validateDomain({ domain: host })));
+			const result = await validateDomain({ domain: target });
+			setChecked({ host: target, state: toValidationState(result) });
 		} catch (error) {
-			setValidation({
-				isLoading: false,
-				isValid: false,
-				error: (error as Error).message || "Failed to validate domain",
+			setChecked({
+				host: target,
+				state: {
+					isLoading: false,
+					isValid: false,
+					error: (error as Error).message || "Failed to validate domain",
+				},
 			});
 		}
 	};
