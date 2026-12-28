@@ -1,4 +1,12 @@
-import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
+import {
+	Ban,
+	Eye,
+	GlobeIcon,
+	Play,
+	Rocket,
+	ServerIcon,
+	Variable,
+} from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	ContextMenu,
@@ -10,6 +18,7 @@ import {
 } from "~/components/ui/context-menu";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { NODE_HEIGHT, NODE_WIDTH } from "./canvas-layout";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
@@ -18,6 +27,9 @@ interface Props {
 	service: CanvasService;
 	selected: boolean;
 	canDeploy: boolean;
+	/** Names of the services this one connects to. */
+	uses: string[];
+	hasInput: boolean;
 	onOpen: (tab?: string) => void;
 	onAction: (action: "deploy" | "start" | "stop") => void;
 }
@@ -26,6 +38,8 @@ export const ServiceNode = ({
 	service,
 	selected,
 	canDeploy,
+	uses,
+	hasInput,
 	onOpen,
 	onAction,
 }: Props) => {
@@ -41,31 +55,43 @@ export const ServiceNode = ({
 					type="button"
 					aria-pressed={selected}
 					onClick={() => onOpen()}
+					style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
+						"flex flex-col rounded-xl border border-input bg-card text-left shadow-sm outline-none transition-[border-color,box-shadow] hover:border-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring",
 						selected &&
 							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
 					)}
 				>
-					<span className="flex items-center gap-2.5">
+					<span className="flex w-full flex-none items-center gap-2.5 rounded-t-[inherit] border-b border-border bg-muted/60 px-3.5 py-2.5">
 						<ServiceBadge service={service} />
-						<span className="flex min-w-0 flex-col gap-0.5">
+						<span className="flex min-w-0 flex-col">
 							<span className="truncate text-sm font-semibold">
 								{service.name}
 							</span>
 							<span className="text-xs text-muted-foreground">{kind}</span>
 						</span>
 					</span>
-					<ServiceStatus
-						status={service.status}
-						className="text-xs text-foreground/85"
-					/>
-					{service.domain && (
-						<span className="flex items-center gap-1.5 truncate border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
+					<span className="flex w-full flex-1 items-center px-3.5">
+						<ServiceStatus
+							status={service.status}
+							className="text-xs text-foreground/85"
+						/>
+						{uses.length > 0 && (
+							<span className="sr-only">, uses {uses.join(", ")}</span>
+						)}
+					</span>
+					<span className="flex h-8 w-full flex-none items-center gap-1.5 rounded-b-[inherit] border-t border-border bg-muted/60 px-3.5 text-[11px] text-muted-foreground">
+						{service.domain ? (
 							<GlobeIcon className="size-3 flex-none" />
-							<span className="truncate">{service.domain}</span>
+						) : (
+							<ServerIcon className="size-3 flex-none" />
+						)}
+						<span className="truncate">
+							{service.domain ?? service.serverName ?? "Dokploy Server"}
 						</span>
-					)}
+					</span>
+					{hasInput && <Handle side="left" />}
+					{uses.length > 0 && <Handle side="right" />}
 				</button>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">
@@ -117,3 +143,13 @@ export const ServiceNode = ({
 		</ContextMenu>
 	);
 };
+
+const Handle = ({ side }: { side: "left" | "right" }) => (
+	<span
+		aria-hidden
+		className={cn(
+			"absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-card bg-muted-foreground",
+			side === "left" ? "-left-[5px]" : "-right-[5px]",
+		)}
+	/>
+);

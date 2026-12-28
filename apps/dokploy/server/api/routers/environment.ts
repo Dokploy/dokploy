@@ -4,6 +4,7 @@ import {
 	duplicateEnvironment,
 	filterEnvironmentServices,
 	findEnvironmentById,
+	findEnvironmentConnections,
 	findEnvironmentsByProjectId,
 	IS_CLOUD,
 	updateEnvironmentById,
@@ -125,6 +126,32 @@ export const environmentRouter = createTRPCRouter({
 			}
 
 			return environment;
+		}),
+
+	connections: protectedProcedure
+		.input(apiFindOneEnvironment)
+		.query(async ({ input, ctx }) => {
+			const environment = await findEnvironmentById(input.environmentId);
+			const forbidden = new TRPCError({
+				code: "FORBIDDEN",
+				message: "You are not allowed to access this environment",
+			});
+			if (
+				environment.project.organizationId !== ctx.session.activeOrganizationId
+			) {
+				throw forbidden;
+			}
+			if (ctx.user.role === "owner" || ctx.user.role === "admin") {
+				return findEnvironmentConnections(input.environmentId);
+			}
+			const { accessedEnvironments, accessedServices } =
+				await findMemberByUserId(ctx.user.id, ctx.session.activeOrganizationId);
+			if (!accessedEnvironments.includes(environment.environmentId)) {
+				throw forbidden;
+			}
+			return findEnvironmentConnections(input.environmentId, (serviceId) =>
+				accessedServices.includes(serviceId),
+			);
 		}),
 
 	byProjectId: protectedProcedure
