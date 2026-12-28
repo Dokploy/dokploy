@@ -6,7 +6,7 @@ import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/stand
 import { Link } from "@tanstack/react-router";
 import { format, formatDistanceToNow } from "date-fns";
 import { Pencil, Trash2 } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -21,6 +21,11 @@ import { Enable2FA } from "~/components/dashboard/settings/profile/enable-2fa";
 import { ManagePasskeys } from "~/components/dashboard/settings/profile/manage-passkeys";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { StatusPill } from "~/components/shared/list-states";
+import {
+	CardFooterRow,
+	SettingRow,
+	StackedCard,
+} from "~/components/shared/stacked-card";
 import { UserAvatar } from "~/components/shared/user-avatar";
 import { Button } from "~/components/ui/button";
 import {
@@ -28,7 +33,6 @@ import {
 	FormControl,
 	FormField,
 	FormItem,
-	FormLabel,
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
@@ -50,72 +54,54 @@ export function ProfileSection() {
 	if (!data) return null;
 
 	return (
-		<div className="flex flex-col">
-			<IdentityHero />
-			<Block
-				title="Personal details"
-				description="How you appear to the rest of your organization."
-			>
+		<div className="flex flex-col gap-4">
+			<StackedCard title="Your account" className="p-0">
+				<AvatarRow />
 				<DetailsForm />
-			</Block>
+			</StackedCard>
 			{hasPassword && (
-				<Block
-					title="Password"
-					description="Use at least 8 characters with upper and lower case letters, a number and a symbol."
-				>
+				<StackedCard title="Password" className="p-0">
 					<PasswordForm />
-				</Block>
+				</StackedCard>
 			)}
-			<Block
-				title="Security"
-				description="Extra layers that protect your sign-in."
-			>
-				<SecurityPanel isCloud={!!isCloud} />
-			</Block>
+			<StackedCard title="Security" className="p-0">
+				<SecurityRows isCloud={!!isCloud} />
+			</StackedCard>
 			{isCloud && (
-				<Block
-					title="Connected accounts"
-					description="Sign in with Google or GitHub."
-				>
-					<div className={panel}>
-						<LinkingAccount />
-					</div>
-				</Block>
+				<StackedCard title="Connected accounts" className="p-0">
+					<LinkingAccount />
+				</StackedCard>
 			)}
 			{permissions?.api.read && (
-				<Block
+				<StackedCard
 					title="API keys"
 					description="Tokens for the Dokploy API and CLI. Treat them like passwords."
+					action={<AddApiKey />}
+					className="p-0"
 				>
-					<ApiKeysPanel />
-				</Block>
+					<ApiKeys />
+				</StackedCard>
 			)}
 			<ConnectedApps />
 			{data.isInstanceOwner && (
-				<Block
+				<StackedCard
 					title="Ownership"
 					description="Hand this instance and the organizations you own to another user."
+					className="p-0"
 				>
-					<div className={panel}>
-						<TransferOwnership />
-					</div>
-				</Block>
+					<TransferOwnership />
+				</StackedCard>
 			)}
 			{isCloud && data.role === "owner" && (
-				<Block
-					title="Danger zone"
-					description="Irreversible actions on your account."
-				>
-					<div className={cn(panel, "border-destructive/30")}>
-						<DeleteAccount />
-					</div>
-				</Block>
+				<StackedCard title="Danger zone" className="p-0">
+					<DeleteAccount />
+				</StackedCard>
 			)}
 		</div>
 	);
 }
 
-function IdentityHero() {
+function AvatarRow() {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.update.useMutation();
@@ -137,8 +123,20 @@ function IdentityHero() {
 	};
 
 	return (
-		<div className="mb-2 rounded-lg border border-border">
-			<div className="flex items-center gap-4 px-4 py-4">
+		<SettingRow
+			title="Avatar"
+			description={
+				data.createdAt
+					? `Member since ${format(new Date(data.createdAt), "MMM yyyy")}`
+					: undefined
+			}
+			status={
+				<StatusPill tone="muted">
+					<span className="capitalize">{data.role}</span>
+				</StatusPill>
+			}
+		>
+			<div className={CONTROL}>
 				<Popover>
 					<PopoverTrigger asChild>
 						<button
@@ -169,29 +167,12 @@ function IdentityHero() {
 						/>
 					</PopoverContent>
 				</Popover>
-
-				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span className="truncate font-medium text-sm">
-						{name || "Unnamed"}
-					</span>
-					<span className="truncate text-xs text-muted-foreground">
-						{user.email}
-						{data.createdAt &&
-							` · member since ${format(new Date(data.createdAt), "MMM yyyy")}`}
-					</span>
-				</div>
-				<div className="flex shrink-0 items-center gap-2 max-sm:hidden">
-					<StatusPill tone={user.twoFactorEnabled ? "success" : "muted"}>
-						2FA {user.twoFactorEnabled ? "on" : "off"}
-					</StatusPill>
-					<span className="inline-flex h-6 items-center rounded-md border border-border px-2 text-xs capitalize text-foreground/85">
-						{data.role}
-					</span>
-				</div>
 			</div>
-		</div>
+		</SettingRow>
 	);
 }
+
+const CONTROL = "w-full sm:w-[380px] sm:flex-none";
 
 function DetailsForm() {
 	const utils = api.useUtils();
@@ -236,53 +217,68 @@ function DetailsForm() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-4 sm:grid-cols-2">
-					<FormField
-						control={form.control}
-						name="firstName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>First name</FormLabel>
-								<FormControl>
-									<Input placeholder="John" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<FormField
-						control={form.control}
-						name="lastName"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Last name</FormLabel>
-								<FormControl>
-									<Input placeholder="Doe" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
+			<form onSubmit={onSubmit}>
+				<SettingRow
+					title="Name"
+					description="How you appear to the rest of your organization."
+				>
+					<div className={cn(CONTROL, "grid grid-cols-2 gap-2")}>
+						<FormField
+							control={form.control}
+							name="firstName"
+							render={({ field }) => (
+								<FormItem>
+									<FormControl>
+										<Input
+											aria-label="First name"
+											placeholder="First name"
+											{...field}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="lastName"
+							render={({ field }) => (
+								<FormItem>
+									<FormControl>
+										<Input
+											aria-label="Last name"
+											placeholder="Last name"
+											{...field}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+					</div>
+				</SettingRow>
+				<SettingRow
+					title="Email"
+					description="Changing your email may require verifying it."
+				>
 					<FormField
 						control={form.control}
 						name="email"
 						render={({ field }) => (
-							<FormItem className="sm:col-span-2">
-								<FormLabel>Email</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
-									<Input type="email" {...field} />
+									<Input aria-label="Email" type="email" {...field} />
 								</FormControl>
 								<FormMessage />
 							</FormItem>
 						)}
 					/>
-				</div>
-				<PanelFooter hint="Changing your email may require verifying it.">
+				</SettingRow>
+				<CardFooterRow>
 					<Button type="submit" size="xs" isLoading={isPending}>
 						Save
 					</Button>
-				</PanelFooter>
+				</CardFooterRow>
 			</form>
 		</Form>
 	);
@@ -317,16 +313,16 @@ function PasswordForm() {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={onSubmit} className={panel}>
-				<div className="grid gap-4 p-4 sm:grid-cols-2">
+			<form onSubmit={onSubmit}>
+				<SettingRow title="Current password">
 					<FormField
 						control={form.control}
 						name="currentPassword"
 						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Current password</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
 									<Input
+										aria-label="Current password"
 										type="password"
 										autoComplete="current-password"
 										{...field}
@@ -336,14 +332,19 @@ function PasswordForm() {
 							</FormItem>
 						)}
 					/>
+				</SettingRow>
+				<SettingRow
+					title="New password"
+					description="At least 8 characters with upper and lower case letters, a number and a symbol."
+				>
 					<FormField
 						control={form.control}
 						name="password"
 						render={({ field }) => (
-							<FormItem>
-								<FormLabel>New password</FormLabel>
+							<FormItem className={CONTROL}>
 								<FormControl>
 									<Input
+										aria-label="New password"
 										type="password"
 										autoComplete="new-password"
 										{...field}
@@ -353,26 +354,26 @@ function PasswordForm() {
 							</FormItem>
 						)}
 					/>
-				</div>
-				<PanelFooter hint="Other sessions stay signed in.">
+				</SettingRow>
+				<CardFooterRow hint="Other sessions stay signed in.">
 					<Button type="submit" size="xs" isLoading={isPending}>
 						Update password
 					</Button>
-				</PanelFooter>
+				</CardFooterRow>
 			</form>
 		</Form>
 	);
 }
 
-function SecurityPanel({ isCloud }: { isCloud: boolean }) {
+function SecurityRows({ isCloud }: { isCloud: boolean }) {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.update.useMutation();
 	const twoFactor = !!data?.user.twoFactorEnabled;
 
 	return (
-		<div className={cn(panel, "divide-y divide-border")}>
-			<Row
+		<>
+			<SettingRow
 				title="Two-factor authentication"
 				description="Require a code from an authenticator app when you sign in."
 				status={
@@ -382,15 +383,15 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 				}
 			>
 				{twoFactor ? <Configure2FA /> : <Enable2FA />}
-			</Row>
-			<Row
+			</SettingRow>
+			<SettingRow
 				title="Passkeys"
 				description="Sign in with Touch ID, Windows Hello or a security key."
 			>
 				<ManagePasskeys />
-			</Row>
+			</SettingRow>
 			{isCloud && (
-				<Row
+				<SettingRow
 					title="Allow impersonation"
 					description="Let Dokploy Cloud support temporarily access your account to troubleshoot issues."
 				>
@@ -409,20 +410,20 @@ function SecurityPanel({ isCloud }: { isCloud: boolean }) {
 							}
 						}}
 					/>
-				</Row>
+				</SettingRow>
 			)}
-		</div>
+		</>
 	);
 }
 
-function ApiKeysPanel() {
+function ApiKeys() {
 	const utils = api.useUtils();
 	const { data } = api.user.get.useQuery();
 	const { mutateAsync, isPending } = api.user.deleteApiKey.useMutation();
 	const keys = data?.user.apiKeys ?? [];
 
 	return (
-		<div className={panel}>
+		<>
 			{keys.length === 0 ? (
 				<p className="m-0 px-4 py-6 text-center text-sm text-muted-foreground">
 					No API keys yet.
@@ -488,17 +489,20 @@ function ApiKeysPanel() {
 					))}
 				</ul>
 			)}
-			<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
-				<Link
-					to="/swagger"
-					target="_blank"
-					className="text-xs text-muted-foreground/70 transition-colors hover:text-foreground"
-				>
-					API reference ↗
-				</Link>
-				<AddApiKey />
-			</div>
-		</div>
+			<CardFooterRow
+				hint={
+					<Link
+						to="/swagger"
+						target="_blank"
+						className="transition-colors hover:text-foreground"
+					>
+						API reference ↗
+					</Link>
+				}
+			>
+				{null}
+			</CardFooterRow>
+		</>
 	);
 }
 
@@ -509,11 +513,12 @@ function ConnectedApps() {
 	if (!connections?.length) return null;
 
 	return (
-		<Block
+		<StackedCard
 			title="Connected apps"
 			description="AI clients that can act on Dokploy as you."
+			className="p-0"
 		>
-			<ul className={cn(panel, "divide-y divide-border")}>
+			<ul className="divide-y divide-border">
 				{connections.map((connection) => {
 					const name = connection.clientName || "Unnamed app";
 					return (
@@ -555,70 +560,6 @@ function ConnectedApps() {
 					);
 				})}
 			</ul>
-		</Block>
-	);
-}
-
-const panel = "overflow-hidden rounded-lg border border-border";
-
-function Block({
-	title,
-	description,
-	children,
-}: {
-	title: string;
-	description: string;
-	children: ReactNode;
-}) {
-	return (
-		<section className="grid gap-3 border-border border-b py-6 last:border-b-0 md:grid-cols-[200px_minmax(0,1fr)] md:gap-8">
-			<div className="flex flex-col gap-1">
-				<h3 className="m-0 font-medium text-sm">{title}</h3>
-				<p className="m-0 text-xs text-muted-foreground leading-normal">
-					{description}
-				</p>
-			</div>
-			<div className="min-w-0">{children}</div>
-		</section>
-	);
-}
-
-function PanelFooter({
-	hint,
-	children,
-}: {
-	hint: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex items-center justify-between gap-4 border-border border-t px-4 py-2.5">
-			<span className="text-xs text-muted-foreground/70">{hint}</span>
-			{children}
-		</div>
-	);
-}
-
-function Row({
-	title,
-	description,
-	status,
-	children,
-}: {
-	title: string;
-	description: string;
-	status?: ReactNode;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-			<div className="flex min-w-0 flex-col gap-0.5">
-				<div className="flex items-center gap-2">
-					<span className="font-medium text-sm">{title}</span>
-					{status}
-				</div>
-				<span className="text-xs text-muted-foreground">{description}</span>
-			</div>
-			<div className="shrink-0">{children}</div>
-		</div>
+		</StackedCard>
 	);
 }

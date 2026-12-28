@@ -156,7 +156,7 @@ export const WebDomain = () => {
 						<Form {...form}>
 							<form
 								onSubmit={form.handleSubmit(onSubmit)}
-								className="overflow-hidden rounded-xl border border-input bg-card"
+								className="app-sheet overflow-hidden"
 							>
 								<div className="grid grid-cols-2 gap-x-4 gap-y-5 p-5">
 									<FormField
@@ -250,7 +250,7 @@ export const WebDomain = () => {
 										)}
 									</div>
 								</div>
-								<div className="flex items-center justify-between gap-4 border-border border-t bg-background px-5 py-3">
+								<div className="flex items-center justify-between gap-4 border-border border-t px-5 py-3">
 									<span className="text-[12px] text-muted-foreground/70">
 										Point the domain's DNS to this server before saving.
 									</span>

@@ -2,8 +2,8 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { NoServerBanner } from "~/components/dashboard/billing/no-server-banner";
 import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
+import { AppShell } from "~/components/layouts/app-shell";
 import { DemoBanner } from "~/components/layouts/demo-banner";
-import { Header } from "~/components/layouts/header";
 import { useHubSpotChat } from "~/components/shared/analytics";
 import { installDemoToastGuard } from "~/lib/demo-notice";
 import { api } from "~/utils/api";
@@ -64,14 +64,16 @@ function AppLayout() {
 	useHubSpotChat(isCloud === true && hasChatSupport === true);
 
 	return (
-		<div className="flex min-h-screen flex-col bg-background text-foreground">
-			<Header />
-			{demo && <DemoBanner />}
-			{isCloud === true && <NoServerBanner />}
-			<main className="flex min-w-0 flex-1 flex-col">
-				<Outlet />
-			</main>
+		<AppShell
+			banner={
+				<>
+					{demo && <DemoBanner />}
+					{isCloud === true && <NoServerBanner />}
+				</>
+			}
+		>
+			<Outlet />
 			{haveRootAccess === true && <ImpersonationBar />}
-		</div>
+		</AppShell>
 	);
 }

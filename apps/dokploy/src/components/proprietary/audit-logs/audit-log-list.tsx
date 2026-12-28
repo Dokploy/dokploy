@@ -358,7 +358,7 @@ export function AuditLogList({
 			{isLoading ? (
 				<ListLoader rows={6} />
 			) : isError ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-destructive">
+				<p className="app-sheet px-4 py-10 text-center text-[13px] text-destructive">
 					The audit logs could not be loaded. Reload the page to try again.
 				</p>
 			) : total === 0 && !hasFilters ? (
@@ -368,14 +368,14 @@ export function AuditLogList({
 					description="Actions by members of this organization will show up here."
 				/>
 			) : logs.length === 0 ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
+				<p className="app-sheet px-4 py-10 text-center text-[13px] text-muted-foreground">
 					No entries match these filters.
 				</p>
 			) : (
 				groupByDay(logs).map(([day, dayLogs]) => (
 					<section key={day} className="flex flex-col gap-2 pt-2">
 						<h3 className="app-label">{day}</h3>
-						<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+						<div className="divide-y divide-border overflow-hidden app-sheet">
 							{dayLogs.map((log) => (
 								<AuditLogRow
 									key={log.id}

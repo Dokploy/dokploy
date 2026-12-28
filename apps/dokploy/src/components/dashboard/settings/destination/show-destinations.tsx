@@ -39,7 +39,7 @@ export const ShowDestinations = () => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ToggleS3EnvAuth />
 			<ListToolbar count={data.length} noun="destination">
 				{addButton}

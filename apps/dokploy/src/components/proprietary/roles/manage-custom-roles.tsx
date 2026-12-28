@@ -1007,7 +1007,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 	};
 
 	return (
-		<div className="flex flex-col justify-between gap-3 rounded-lg border border-border px-4 py-3 sm:flex-row sm:items-center">
+		<div className="flex flex-col justify-between gap-3 app-sheet px-4 py-3 sm:flex-row sm:items-center">
 			<div className="min-w-0 space-y-0.5">
 				<p className="text-sm font-medium">Default role</p>
 				<p className="text-xs text-muted-foreground">
@@ -1259,7 +1259,7 @@ function PermissionEditor({
 	return (
 		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
-			<div className="rounded-lg border border-border">
+			<div className="app-sheet">
 				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
 					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
 						<tr>

@@ -43,6 +43,8 @@ export function getRouter() {
 		routeTree,
 		context: { queryClient, trpc },
 		scrollRestoration: true,
+		// The app shell scrolls inside its panel, not the window.
+		scrollToTopSelectors: ["[data-scroll-restoration-id=app-main]"],
 		defaultPreload: "intent",
 		Wrap: ({ children }) => (
 			<api.Provider client={trpcClient} queryClient={queryClient}>

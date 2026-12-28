@@ -558,7 +558,7 @@ export function WhitelabelingSettings() {
 	);
 }
 
-const panel = "overflow-hidden rounded-xl border border-input bg-card";
+const panel = "app-sheet overflow-hidden";
 
 function Block({
 	title,

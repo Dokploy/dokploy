@@ -314,7 +314,7 @@ export const StackedPanel = ({
 				closing
 					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-300 ease-out",
-				!frame && "top-[57px] w-[min(1080px,calc(100vw-96px))]",
+				!frame && "top-14 w-[min(1080px,calc(100vw-96px))]",
 			)}
 		>
 			<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">

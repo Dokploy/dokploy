@@ -4,7 +4,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
 export const EMPTY_STATE_CLASS =
-	"flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-12 text-center";
+	"app-empty flex flex-col items-center gap-4 rounded-xl border border-dashed border-border px-6 py-12 text-center";
 
 export function EmptyStateContent({
 	icon: Icon,
@@ -69,7 +69,7 @@ export function ListToolbar({
 	children?: ReactNode;
 }) {
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-3">
+		<div className="app-toolbar flex flex-wrap items-center justify-between gap-3">
 			<p className="text-sm text-muted-foreground">
 				{count} {count === 1 ? noun : plural}
 			</p>
@@ -86,7 +86,7 @@ const META_WIDTHS = ["22%", "28%", "18%", "24%", "20%"];
 export function ListLoader({ rows = 4 }: { rows?: number }) {
 	return (
 		<div
-			className="overflow-hidden rounded-lg border border-border"
+			className="app-sheet overflow-hidden"
 			aria-busy="true"
 			aria-label="Loading"
 		>
@@ -120,7 +120,7 @@ export function ListTable({
 	children: ReactNode;
 }) {
 	return (
-		<div className="relative overflow-x-auto rounded-lg border">
+		<div className="app-sheet overflow-x-auto">
 			<table className="w-full text-left text-[13px]">
 				<thead>
 					<tr>
@@ -141,11 +141,7 @@ export function ListTable({
 }
 
 export function RowList({ children }: { children: ReactNode }) {
-	return (
-		<div className="overflow-hidden rounded-lg border border-border">
-			{children}
-		</div>
-	);
+	return <div className="app-sheet overflow-hidden">{children}</div>;
 }
 
 export function Row({

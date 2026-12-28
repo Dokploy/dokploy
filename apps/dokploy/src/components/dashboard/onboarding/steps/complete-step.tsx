@@ -24,7 +24,7 @@ export const CompleteStep = ({ projectId, environmentId, onFinish }: Props) => {
 						params: { projectId },
 						search: { environmentId },
 					}
-				: { to: "/projects" },
+				: { to: "/home" },
 		);
 	};
 

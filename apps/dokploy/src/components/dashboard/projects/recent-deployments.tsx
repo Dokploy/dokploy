@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight } from "lucide-react";
-import { Button } from "~/components/ui/button";
+import { ArrowRight, Rocket } from "lucide-react";
+import { StackedCard } from "~/components/shared/stacked-card";
+import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { StatusDot } from "./status-dot";
 
@@ -38,11 +39,18 @@ type Deployment = RouterOutputs["deployment"]["allCentralized"][number];
 export const DeploymentsTable = ({
 	deployments,
 	empty = "No deployments yet.",
+	flush = false,
 }: {
 	deployments: Deployment[];
 	empty?: string;
+	flush?: boolean;
 }) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div
+		className={cn(
+			"relative overflow-x-auto",
+			flush ? "[&_tbody_tr:last-child_td]:border-b-0" : "app-sheet",
+		)}
+	>
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -137,26 +145,25 @@ export const RecentDeployments = () => {
 	if (!permissions?.deployment.read) return null;
 
 	return (
-		<section
-			aria-labelledby="recent-deployments"
-			className="flex flex-col gap-3.5"
-		>
-			<div className="flex items-center gap-3">
-				<h2
-					id="recent-deployments"
-					className="text-lg font-medium tracking-[-0.02em]"
+		<StackedCard
+			title="Recent deployments"
+			icon={Rocket}
+			className="p-0"
+			action={
+				<Link
+					to="/services"
+					search={{ view: "deployments" }}
+					className="flex flex-none items-center gap-1 transition-colors hover:text-foreground"
 				>
-					Recent deployments
-				</h2>
-				<span className="flex-1" />
-				<Button size="sm" asChild>
-					<Link to="/services" search={{ view: "deployments" }}>
-						View all
-						<ArrowRight className="size-3.5" />
-					</Link>
-				</Button>
-			</div>
-			<DeploymentsTable deployments={deployments?.slice(0, LIMIT) ?? []} />
-		</section>
+					View all
+					<ArrowRight className="size-3" />
+				</Link>
+			}
+		>
+			<DeploymentsTable
+				flush
+				deployments={deployments?.slice(0, LIMIT) ?? []}
+			/>
+		</StackedCard>
 	);
 };

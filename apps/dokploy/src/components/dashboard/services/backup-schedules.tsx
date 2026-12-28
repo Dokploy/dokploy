@@ -6,7 +6,7 @@ import {
 	ListTable,
 	StatusPill,
 } from "~/components/shared/list-states";
-import { Button } from "~/components/ui/button";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { cn } from "~/lib/utils";
 import { commonCronExpressions } from "../application/schedules/schedule-fields";
 import {
@@ -32,8 +32,22 @@ export const BackupSchedules = ({
 	);
 
 	return (
-		<section className="flex flex-col gap-3.5">
-			<h2 className="text-lg font-medium tracking-[-0.02em]">Scheduled</h2>
+		<StackedCard
+			title="Scheduled"
+			className="p-0"
+			action={
+				!showAll &&
+				sorted.length > LIMIT && (
+					<button
+						type="button"
+						className="transition-colors hover:text-foreground"
+						onClick={() => setShowAll(true)}
+					>
+						Show all ({sorted.length})
+					</button>
+				)
+			}
+		>
 			<ListTable
 				columns={["Service", "Schedule", "Destination", "Keep", "Last run"]}
 			>
@@ -93,16 +107,6 @@ export const BackupSchedules = ({
 					);
 				})}
 			</ListTable>
-			{!showAll && sorted.length > LIMIT && (
-				<Button
-					variant="outline"
-					size="sm"
-					className="self-center"
-					onClick={() => setShowAll(true)}
-				>
-					Show all ({sorted.length})
-				</Button>
-			)}
-		</section>
+		</StackedCard>
 	);
 };

@@ -77,7 +77,7 @@ export const ProjectPage = () => {
 	);
 
 	return (
-		<div className="flex h-[calc(100dvh-57px)] flex-col">
+		<div className="flex min-h-0 flex-1 flex-col">
 			<HeaderSlot>
 				<span aria-hidden className="text-lg text-muted-foreground/30">
 					/

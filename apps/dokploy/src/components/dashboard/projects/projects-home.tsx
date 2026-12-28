@@ -6,14 +6,11 @@ import { HandleProject } from "~/components/dashboard/projects/handle-project";
 import { EmptyState } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ProjectCard } from "./project-card";
 import { getHealth, getProjectServices } from "./project-services";
-import { ProjectsStats } from "./projects-stats";
 import { ProjectsTable } from "./projects-table";
 import { type Filter, ProjectsToolbar } from "./projects-toolbar";
-import { RecentDeployments } from "./recent-deployments";
 
 const PAGE_SIZE = 16;
 
@@ -69,33 +66,22 @@ export const ProjectsHome = () => {
 	const pad = (n: number) => String(n).padStart(2, "0");
 
 	return (
-		<div className="relative mx-auto flex w-full max-w-[1400px] flex-col px-4 pt-10 pb-20 sm:px-8">
-			<div
-				aria-hidden
-				className="pointer-events-none absolute inset-y-0 right-4 left-4 border-x sm:right-8 sm:left-8 border-dashed border-border"
-			/>
-			<section className="relative isolate flex flex-col gap-8 px-3.5 pt-10">
-				<SectionRule />
-
-				<div className="flex flex-wrap items-end gap-5 sm:px-3.5">
-					<div className="flex flex-[1_1_280px] flex-col gap-1.5">
-						<span className="app-label">Workspace</span>
-						<h1 className="text-[28px] leading-[1.05] font-medium tracking-[-0.03em]">
-							Your projects
-						</h1>
+		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-3.5 px-4 pt-6 pb-10 sm:px-6">
+			<div className="flex flex-wrap items-center gap-4 pb-1">
+				<h1 className="flex-[1_1_280px] text-xl font-semibold tracking-[-0.01em]">
+					Projects
+				</h1>
+				{permissions?.project.create && (
+					<div className="flex flex-wrap gap-2">
+						{(auth?.role === "owner" || auth?.role === "admin") && (
+							<ImportProject />
+						)}
+						<HandleProject />
 					</div>
-					{permissions?.project.create && (
-						<div className="flex flex-wrap gap-2">
-							{(auth?.role === "owner" || auth?.role === "admin") && (
-								<ImportProject />
-							)}
-							<HandleProject />
-						</div>
-					)}
-				</div>
+				)}
+			</div>
 
-				<ProjectsStats rows={rows} />
-
+			<section aria-label="Projects" className="flex flex-col gap-5">
 				<ProjectsToolbar
 					query={q}
 					onQueryChange={(value) => {
@@ -124,7 +110,7 @@ export const ProjectsHome = () => {
 						{Array.from({ length: 3 }, (_, i) => (
 							<div
 								key={i}
-								className="flex h-[180px] flex-col gap-4 rounded-lg border border-border p-5"
+								className="flex h-[180px] flex-col app-sheet gap-4 p-5"
 							>
 								<div className="flex items-center gap-3">
 									<Skeleton className="size-10" />
@@ -152,7 +138,7 @@ export const ProjectsHome = () => {
 				) : (
 					<div className="flex flex-col gap-5">
 						{view === "grid" ? (
-							<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+							<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4">
 								{pageRows.map((row) => (
 									<ProjectCard key={row.project.projectId} {...row} />
 								))}
@@ -190,34 +176,6 @@ export const ProjectsHome = () => {
 					</div>
 				)}
 			</section>
-
-			{permissions?.deployment.read && (
-				<section className="relative isolate mt-10 flex flex-col px-3.5 pt-10">
-					<SectionRule />
-					<RecentDeployments />
-				</section>
-			)}
 		</div>
 	);
 };
-
-const SectionRule = () => (
-	<>
-		<div
-			aria-hidden
-			className="pointer-events-none absolute top-0 -right-4 -left-4 border-t sm:-right-8 sm:-left-8 border-dashed border-input"
-		/>
-		<Crosshair className="-left-1.5" />
-		<Crosshair className="-right-1.5" />
-	</>
-);
-
-const Crosshair = ({ className }: { className: string }) => (
-	<span
-		aria-hidden
-		className={cn(
-			"pointer-events-none absolute -top-1.5 size-[11px] before:absolute before:inset-y-0 before:left-[5px] before:w-px before:bg-muted-foreground after:absolute after:inset-x-0 after:top-[5px] after:h-px after:bg-muted-foreground",
-			className,
-		)}
-	/>
-);

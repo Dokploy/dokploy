@@ -1,4 +1,12 @@
+import {
+	Boxes,
+	type LucideIcon,
+	Rocket,
+	Server,
+	TriangleAlert,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { StackedCard } from "~/components/shared/stacked-card";
 import { api } from "~/utils/api";
 import type { ProjectRow } from "./project-services";
 import { StatusDot } from "./status-dot";
@@ -22,20 +30,23 @@ export const ProjectsStats = ({ rows }: Props) => {
 		servers?.filter((s) => s.serverStatus === "active").length ?? 0;
 
 	return (
-		<div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-px border border-border bg-border rounded-lg overflow-hidden">
-			<Stat
+		<div className="grid grid-cols-2 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+			<StatCard
 				label="Services"
+				icon={Boxes}
 				value={services.length}
 				hint={`Across ${rows.length} ${rows.length === 1 ? "project" : "projects"}`}
 			/>
-			<Stat
+			<StatCard
 				label="Deploying"
+				icon={Rocket}
 				status={deploying.length ? "running" : undefined}
 				value={deploying.length}
 				hint={deploying.map((s) => s.name).join(", ") || "Nothing in progress"}
 			/>
-			<Stat
+			<StatCard
 				label="Failed"
+				icon={TriangleAlert}
 				status={failed.length ? "error" : undefined}
 				value={failed.length}
 				hint={
@@ -44,8 +55,9 @@ export const ProjectsStats = ({ rows }: Props) => {
 				}
 			/>
 			{servers && (
-				<Stat
-					label="Servers"
+				<StatCard
+					label="Remote servers"
+					icon={Server}
 					status={activeServers === servers.length ? undefined : "error"}
 					value={
 						<>
@@ -70,20 +82,22 @@ export const ProjectsStats = ({ rows }: Props) => {
 
 interface StatProps {
 	label: string;
+	icon: LucideIcon;
 	value: ReactNode;
 	hint: string;
 	status?: string;
 }
 
-export const Stat = ({ label, value, hint, status }: StatProps) => (
-	<div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
-		<span className="app-label">{label}</span>
-		<div className="flex min-w-0 items-baseline gap-2">
-			<span className="flex items-center gap-1.5 text-lg leading-none font-medium tabular-nums">
-				{status && <StatusDot status={status} />}
-				{value}
+export const StatCard = ({ label, value, hint, status, icon }: StatProps) => (
+	<StackedCard title={label} icon={icon}>
+		<span className="flex items-center gap-2 text-xl leading-7 font-semibold tracking-wide tabular-nums">
+			{value}
+		</span>
+		<span className="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+			{status && <StatusDot status={status} />}
+			<span className="truncate" title={hint}>
+				{hint}
 			</span>
-			<span className="truncate text-xs text-muted-foreground/70">{hint}</span>
-		</div>
-	</div>
+		</span>
+	</StackedCard>
 );

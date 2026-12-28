@@ -85,7 +85,7 @@ export function LicenseKeySettings() {
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="divide-y divide-border rounded-lg border border-border">
+			<div className="divide-y divide-border app-sheet">
 				<div className="flex items-center justify-between gap-4 px-4 py-3">
 					<div className="min-w-0">
 						<p className="m-0 text-sm font-medium">Enterprise features</p>

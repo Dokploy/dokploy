@@ -16,21 +16,24 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
+import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
+import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
 	type InfraSection,
+	LOCAL_SERVER,
 	mergeServers,
 	SECTION_LABELS,
 	SECTION_PATHS,
 	toServerId,
 	visibleSections,
 } from "./sections";
+import { ServerCard } from "./server-card";
 import { ServerHeader } from "./server-header";
-import { ServerList } from "./server-list";
 
 const useActiveSection = () =>
 	useLocation({
@@ -64,43 +67,119 @@ export const useInfrastructure = (serverParam: string) => {
 	};
 };
 
-export const InfrastructureLayout = ({
-	serverParam,
-}: {
-	serverParam: string;
-}) => {
-	const { isPending, servers, server, serverId, sections } =
-		useInfrastructure(serverParam);
-	const active = useActiveSection();
-	const contentRef = useSoloCard();
+export const InfrastructurePage = () => {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { servers } = useInfrastructure(LOCAL_SERVER);
+	const { isAddOpen, setIsAddOpen } = useAddServer();
 
-	if (isPending) {
+	if (
+		permissions &&
+		!permissions.docker.read &&
+		!permissions.traefikFiles.read &&
+		!permissions.server.read &&
+		!permissions.sandbox.read
+	) {
 		return (
-			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
-				Loading <Loader2 className="size-4 animate-spin" />
+			<div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
+				You don't have access to infrastructure in this organization.
 			</div>
 		);
 	}
+	if (isCloud && servers.length === 0) return <NoServers />;
 
 	return (
-		<div className="flex flex-1 flex-wrap max-[900px]:content-start">
-			<ServerList servers={servers} selectedId={serverId} section={active} />
-			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
-				<ServerHeader serverId={serverId} name={server?.name} />
-				<SectionTabs
-					sections={sections}
-					active={active}
-					serverParam={serverParam}
-				/>
+		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 pt-6 pb-10 sm:px-6">
+			<div className="flex min-h-8 flex-wrap items-center justify-between gap-4">
+				<h1 className="text-xl font-semibold tracking-[-0.01em]">
+					Infrastructure
+				</h1>
+				{permissions?.server.create && (
+					<>
+						<Button onClick={() => setIsAddOpen(true)}>
+							<PlusIcon className="size-4" />
+							Add Server
+						</Button>
+						<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
+					</>
+				)}
+			</div>
+			<section
+				aria-label="Servers"
+				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+			>
+				{!isCloud && <ServerCard />}
+				{servers.map((server) => (
+					<ServerCard key={server.serverId} server={server} />
+				))}
+			</section>
+			<Outlet />
+		</div>
+	);
+};
+
+export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
+	const { isPending, server, serverId, sections } =
+		useInfrastructure(serverParam);
+	const active = useActiveSection();
+	const contentRef = useSoloCard();
+	const navigate = useNavigate();
+
+	return (
+		<Dialog
+			open
+			onOpenChange={(open) => {
+				if (!open) navigate({ to: "/infrastructure", resetScroll: false });
+			}}
+		>
+			<DialogContent
+				aria-describedby={undefined}
+				className="h-[90dvh] gap-0 overflow-hidden bg-background p-0 sm:max-w-[min(1200px,calc(100%-3rem))]"
+				// Focusing the popup itself keeps the first action button from looking selected.
+				onOpenAutoFocus={(e) => {
+					e.preventDefault();
+					(e.currentTarget as HTMLElement).focus();
+				}}
+				onEscapeKeyDown={(e) => {
+					// Escape in a filter or the Traefik file editor should not throw away what was typed.
+					if (
+						(e.target as HTMLElement).closest(
+							"input, textarea, [contenteditable=true]",
+						)
+					) {
+						e.preventDefault();
+					}
+				}}
+			>
+				<div className="flex flex-none flex-col gap-4 px-4 pt-5 pb-4 sm:px-6">
+					<ServerHeader serverId={serverId} name={server?.name} />
+					{sections.length > 0 && (
+						<SectionTabs
+							sections={sections}
+							active={active}
+							serverParam={serverParam}
+						/>
+					)}
+				</div>
 				<div
 					key={`${serverParam}-${active}`}
-					ref={contentRef}
-					className="app-flat flex min-w-0 flex-col gap-4"
+					className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-6"
 				>
-					<Outlet />
+					{isPending ? (
+						<div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
+							Loading <Loader2 className="size-4 animate-spin" />
+						</div>
+					) : (
+						<div
+							ref={contentRef}
+							className="app-flat flex min-w-0 flex-col gap-4"
+						>
+							<Outlet />
+						</div>
+					)}
 				</div>
-			</div>
-		</div>
+			</DialogContent>
+		</Dialog>
 	);
 };
 
@@ -127,19 +206,18 @@ const SectionTabs = ({
 		<nav
 			ref={navRef}
 			aria-label="Server sections"
-			className="no-scrollbar relative flex gap-0.5 overflow-x-auto border-b border-border"
+			className={cn(TAB_BAR, "relative")}
 		>
 			{sections.map((section) => (
 				<Link
 					key={section}
 					to={SECTION_PATHS[section]}
 					params={{ serverId: serverParam }}
+					// Replaced so Back closes the popup instead of walking through its tabs.
+					replace
+					resetScroll={false}
 					aria-current={section === active ? "page" : undefined}
-					className={cn(
-						"flex h-11 flex-none items-center px-3 font-sans text-xs uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:text-foreground",
-						section === active &&
-							"text-foreground shadow-[inset_0_-1px_0_var(--foreground)]",
-					)}
+					className={tabItem(section === active)}
 				>
 					{SECTION_LABELS[section]}
 				</Link>
@@ -154,23 +232,22 @@ export const NoSectionAccess = () => (
 	</p>
 );
 
-export const NoInfrastructureAccess = () => (
-	<div className="flex flex-1 items-center justify-center p-8 text-sm text-muted-foreground">
-		You don't have access to infrastructure in this organization.
-	</div>
-);
-
-export const NoServers = () => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
+const useAddServer = () => {
 	const navigate = useNavigate();
-	const { addServer } = useSearch({ from: "/_app/infrastructure/" });
-	const [isAddOpen, setIsAddOpen] = useState(!!addServer);
-	const handleAddOpenChange = (open: boolean) => {
-		setIsAddOpen(open);
+	const { addServer } = useSearch({ strict: false });
+	const [isAddOpen, setOpen] = useState(!!addServer);
+	const setIsAddOpen = (open: boolean) => {
+		setOpen(open);
 		if (!open && addServer) {
 			navigate({ to: "/infrastructure", search: {}, replace: true });
 		}
 	};
+	return { isAddOpen, setIsAddOpen };
+};
+
+export const NoServers = () => {
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { isAddOpen, setIsAddOpen } = useAddServer();
 	return (
 		<div className="flex flex-1 items-center justify-center p-8">
 			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
@@ -207,10 +284,7 @@ export const NoServers = () => {
 							<PlusIcon className="size-4" />
 							Add Server
 						</Button>
-						<HandleServers
-							open={isAddOpen}
-							onOpenChange={handleAddOpenChange}
-						/>
+						<HandleServers open={isAddOpen} onOpenChange={setIsAddOpen} />
 					</>
 				)}
 			</div>

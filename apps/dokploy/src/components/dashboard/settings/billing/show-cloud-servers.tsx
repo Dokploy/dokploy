@@ -152,7 +152,7 @@ function PlanOptions({
 	onChange: (id: string) => void;
 }) {
 	return (
-		<div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+		<div className="divide-y divide-border overflow-hidden app-sheet">
 			{plans.map((p) => (
 				<button
 					key={p.id}

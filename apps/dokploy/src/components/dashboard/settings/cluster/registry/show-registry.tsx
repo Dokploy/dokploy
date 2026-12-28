@@ -34,7 +34,7 @@ export const ShowRegistry = () => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ListToolbar count={data.length} noun="registry" plural="registries">
 				{addButton}
 			</ListToolbar>

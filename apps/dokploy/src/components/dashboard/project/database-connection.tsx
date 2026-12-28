@@ -195,7 +195,7 @@ function FieldList({
 	show: (field: Field) => string;
 }) {
 	return (
-		<div className="overflow-hidden rounded-lg border border-border">
+		<div className="overflow-hidden app-sheet">
 			{fields.map((field) => (
 				<div
 					key={field.label}

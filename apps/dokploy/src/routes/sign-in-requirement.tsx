@@ -27,7 +27,7 @@ export const Route = createFileRoute("/sign-in-requirement")({
 	component: SignInRequirement,
 });
 
-const DASHBOARD_PATH = "/projects";
+const DASHBOARD_PATH = "/home";
 
 function SignInRequirement() {
 	const {

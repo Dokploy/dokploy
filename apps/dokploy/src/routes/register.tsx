@@ -214,6 +214,15 @@ function Register() {
 					Check your inbox (or spam folder) to confirm your account.
 				</div>
 			)}
+			{isCloud && (
+				<>
+					<div className="grid gap-3">
+						<SignInWithGithub display="full" />
+						<SignInWithGoogle display="full" />
+					</div>
+					<AuthDivider />
+				</>
+			)}
 			<Form {...form}>
 				<form
 					method="post"
@@ -252,15 +261,6 @@ function Register() {
 					</Button>
 				</form>
 			</Form>
-			{isCloud && (
-				<>
-					<AuthDivider />
-					<div className="grid grid-cols-2 gap-2">
-						<SignInWithGithub display="short" />
-						<SignInWithGoogle display="short" />
-					</div>
-				</>
-			)}
 		</OnboardingLayout>
 	);
 }

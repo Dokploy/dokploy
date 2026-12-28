@@ -230,7 +230,7 @@ export const ShowBilling = () => {
 						</div>
 					)}
 				{(admin?.user.stripeSubscriptionId || isEnterpriseCloud) && (
-					<div className="flex max-w-2xl flex-col gap-2 rounded-lg border border-border p-4">
+					<div className="flex max-w-2xl flex-col gap-2 app-sheet p-4">
 						<div className="flex items-baseline justify-between gap-3">
 							<span className="text-sm font-medium">Servers</span>
 							<span className="text-sm tabular-nums">
@@ -340,7 +340,7 @@ export const ShowBilling = () => {
 					useNewPricing &&
 					data?.currentPlan === "legacy" &&
 					data?.subscriptions?.length > 0 && (
-						<div className="rounded-xl border border-border bg-primary/5 p-4 space-y-4 max-w-2xl">
+						<div className="app-sheet bg-primary/5 p-4 space-y-4 max-w-2xl">
 							<h3 className="text-lg font-medium">Upgrade your plan</h3>
 							<p className="text-sm text-muted-foreground">
 								You’re on the legacy plan. Switch to Hobby or Startup (same
@@ -524,7 +524,7 @@ export const ShowBilling = () => {
 					useNewPricing &&
 					(data?.currentPlan === "hobby" || data?.currentPlan === "startup") &&
 					data?.subscriptions?.length > 0 && (
-						<div className="flex max-w-2xl flex-col gap-4 rounded-lg border border-border p-4">
+						<div className="flex max-w-2xl flex-col gap-4 app-sheet p-4">
 							<div className="flex flex-col gap-0.5">
 								<span className="text-sm font-medium">Change plan</span>
 								<span className="text-xs text-muted-foreground">
@@ -772,7 +772,7 @@ export const ShowBilling = () => {
 						</Tabs>
 						<div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
 							{/* Hobby */}
-							<section className="flex flex-col rounded-lg border border-border p-5">
+							<section className="flex flex-col app-sheet p-5">
 								{isAnnual && (
 									<Badge className="mb-3 w-fit" variant="secondary">
 										20% off
@@ -1010,7 +1010,7 @@ export const ShowBilling = () => {
 							</section>
 
 							{/* Enterprise */}
-							<section className="flex flex-col rounded-lg border border-border p-5">
+							<section className="flex flex-col app-sheet p-5">
 								<h3 className="text-base font-semibold text-foreground">
 									Enterprise
 								</h3>

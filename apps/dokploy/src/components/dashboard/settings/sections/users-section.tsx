@@ -4,6 +4,7 @@ import { format, formatDistanceToNowStrict } from "date-fns";
 import { Mail, MoreHorizontal, Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { TagManager } from "~/components/dashboard/settings/tags/tag-manager";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
 import { AddUserPermissions } from "~/components/dashboard/settings/users/add-permissions";
 import { ChangeRole } from "~/components/dashboard/settings/users/change-role";
@@ -18,6 +19,7 @@ import {
 	RowList,
 	StatusPill,
 } from "~/components/shared/list-states";
+import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -29,12 +31,18 @@ import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
-type Tab = "members" | "invitations" | "access" | "roles" | "security";
+type Tab = "members" | "invitations" | "access" | "roles" | "security" | "tags";
 
-export function UsersSection() {
+// Tags has its own permission and URL, but shares the tab bar with the Organization page.
+export const TagsSection = () => <UsersSection section="tags" />;
+
+export function UsersSection({ section = "members" }: { section?: Tab }) {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: members } = api.user.all.useQuery();
+	const canReadMembers = !!permissions?.member.read;
+	const { data: members } = api.user.all.useQuery(undefined, {
+		enabled: canReadMembers,
+	});
 	const { data: invitations } = api.organization.allInvitations.useQuery(
 		undefined,
 		{ enabled: !!permissions?.member.create },
@@ -50,7 +58,12 @@ export function UsersSection() {
 	).length;
 
 	const tabs: { id: Tab; label: string; count?: number; visible: boolean }[] = [
-		{ id: "members", label: "Members", count: members?.length, visible: true },
+		{
+			id: "members",
+			label: "Members",
+			count: members?.length,
+			visible: canReadMembers,
+		},
 		{
 			id: "invitations",
 			label: "Invitations",
@@ -60,46 +73,48 @@ export function UsersSection() {
 		{ id: "access", label: "Project access", visible: isOwnerOrAdmin },
 		{ id: "roles", label: "Roles", visible: isOwnerOrAdmin },
 		{ id: "security", label: "Security", visible: isOwner },
+		{ id: "tags", label: "Tags", visible: !!permissions?.tag.read },
 	];
 	const visible = tabs.filter((t) => t.visible);
-	const active = visible.find((t) => t.id === tab)?.id ?? "members";
+	const active = visible.find((t) => t.id === tab)?.id ?? section;
 
 	return (
 		<div className="flex flex-col gap-4">
-			<nav
-				aria-label="Members sections"
-				className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border p-0.5"
-			>
-				{visible.map((t) => (
-					<Link
-						key={t.id}
-						to={
-							t.id === "members" ? "/settings/$section" : "/settings/users/$tab"
-						}
-						params={{ section: "users", tab: t.id }}
-						aria-current={t.id === active ? "page" : undefined}
-						className={cn(
-							"flex h-7 flex-none items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors",
-							t.id === active
-								? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
-								: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-						)}
-					>
-						{t.label}
-						{t.count !== undefined && (
-							<span className="tabular-nums text-muted-foreground/70">
-								{t.count}
-							</span>
-						)}
-					</Link>
-				))}
-			</nav>
+			{visible.length > 1 && (
+				<nav aria-label="Organization sections" className={TAB_BAR}>
+					{visible.map((t) => (
+						<Link
+							key={t.id}
+							to={
+								t.id === "members" || t.id === "tags"
+									? "/settings/$section"
+									: "/settings/users/$tab"
+							}
+							params={{
+								section: t.id === "tags" ? "tags" : "users",
+								tab: t.id,
+							}}
+							activeOptions={{ exact: true }}
+							aria-current={t.id === active ? "page" : undefined}
+							className={tabItem(t.id === active)}
+						>
+							{t.label}
+							{t.count !== undefined && (
+								<span className="tabular-nums text-muted-foreground/70">
+									{t.count}
+								</span>
+							)}
+						</Link>
+					))}
+				</nav>
+			)}
 			<div key={active}>
 				{active === "members" && <MembersTable />}
 				{active === "invitations" && <InvitationsTable />}
 				{active === "access" && <ShowProjectAssignments />}
 				{active === "roles" && <ManageCustomRoles />}
 				{active === "security" && <SecuritySettings />}
+				{active === "tags" && <TagManager />}
 			</div>
 		</div>
 	);

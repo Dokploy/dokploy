@@ -12,7 +12,7 @@ const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
 const TD = "border-b border-accent px-[18px] py-3.5";
 
 export const ProjectsTable = ({ rows }: Props) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="app-sheet overflow-x-auto">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
@@ -30,7 +30,7 @@ export const ProjectsTable = ({ rows }: Props) => (
 				{rows.map(({ project, services, health }) => (
 					<tr
 						key={project.projectId}
-						className="relative transition-colors hover:bg-muted"
+						className="relative transition-colors hover:bg-muted [&:last-child>td]:border-b-0"
 					>
 						<td className={TD}>
 							<Link

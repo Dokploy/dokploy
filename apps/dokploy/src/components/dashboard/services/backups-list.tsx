@@ -127,7 +127,7 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 				<BackupSchedules schedules={matchingSchedules} />
 			)}
 			<section className="flex flex-col gap-3.5">
-				<h2 className="text-lg font-medium tracking-[-0.02em]">History</h2>
+				<h2 className="text-sm font-medium">History</h2>
 				{backups.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						No runs yet. They show up here once a backup runs.

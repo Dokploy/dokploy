@@ -196,7 +196,7 @@ export const ShowDomains = ({ id, type }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data.map((item) => (
 							<DomainRow
 								key={item.domainId}

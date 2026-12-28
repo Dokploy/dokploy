@@ -231,7 +231,7 @@ export const ShowRequests = () => {
 					{toggle}
 				</div>
 			</div>
-			<div className="rounded-lg border border-border p-4">
+			<div className="app-sheet p-4">
 				<p className="mb-2 text-sm font-medium">Requests per hour</p>
 				<RequestDistributionChart dateRange={dateRange} />
 			</div>

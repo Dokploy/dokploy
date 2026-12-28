@@ -65,7 +65,7 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 						params: { projectId },
 						search: { environmentId },
 					}
-				: { to: "/projects" },
+				: { to: "/home" },
 		);
 	};
 

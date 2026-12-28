@@ -1,9 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import type React from "react";
+import { cn } from "~/lib/utils";
 import { useWhitelabelingPublic } from "~/utils/hooks/use-whitelabeling";
-import { GithubIcon } from "../icons/data-tools-icons";
+import {
+	GithubIcon,
+	MariadbIcon,
+	MongodbIcon,
+	MysqlIcon,
+	PostgresqlIcon,
+	RedisIcon,
+} from "../icons/data-tools-icons";
 import { Logo } from "../shared/logo";
-import { AuthBackdrop } from "./auth-backdrop";
+import { FlickeringDots } from "./flickering-dots";
 
 interface Props {
 	title: React.ReactNode;
@@ -38,56 +46,119 @@ const SOCIAL_LINKS = [
 	},
 ];
 
+const DATABASES = [
+	{ name: "PostgreSQL", icon: PostgresqlIcon },
+	{ name: "MySQL", icon: MysqlIcon },
+	{ name: "MariaDB", icon: MariadbIcon },
+	{ name: "MongoDB", icon: MongodbIcon },
+	{ name: "Redis", icon: RedisIcon },
+];
+
+const Brand = ({ className }: { className?: string }) => {
+	const { config: whitelabeling } = useWhitelabelingPublic();
+
+	return (
+		<Link
+			to="/"
+			className={cn(
+				"flex w-max max-w-full items-center gap-2.5 text-foreground",
+				className,
+			)}
+		>
+			<Logo
+				className="size-8 flex-none"
+				logoUrl={
+					whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
+				}
+				logoLightUrl={
+					whitelabeling?.loginLogoLightUrl ||
+					whitelabeling?.logoLightUrl ||
+					undefined
+				}
+			/>
+			<span className="truncate text-lg font-semibold tracking-[-0.02em]">
+				{whitelabeling?.appName || "Dokploy"}
+			</span>
+		</Link>
+	);
+};
+
+const BrandPanel = () => {
+	const { config: whitelabeling } = useWhitelabelingPublic();
+
+	return (
+		<aside className="sticky top-0 hidden h-svh p-8 pr-0 md:block">
+			<div className="app-sheet flex size-full flex-col justify-between gap-8 overflow-hidden p-8">
+				<div
+					aria-hidden
+					className="auth-grid pointer-events-none absolute inset-0"
+				/>
+				<Brand className="relative" />
+				<div className="relative flex flex-col gap-5">
+					<p className="text-4xl leading-[1.15] font-bold tracking-[-0.02em] text-balance dark:[text-shadow:0_0_25px_color-mix(in_srgb,var(--foreground)_40%,transparent)]">
+						Deploy on servers you own.
+					</p>
+					<p className="text-lg text-balance text-muted-foreground">
+						{whitelabeling?.appDescription ||
+							"Apps, databases and Docker Compose, managed from one place."}
+					</p>
+				</div>
+				<div className="relative flex flex-col gap-4">
+					<p className="text-sm text-muted-foreground">
+						Databases ready to deploy
+					</p>
+					<ul className="flex flex-wrap items-center gap-5">
+						{DATABASES.map(({ name, icon: Icon }) => (
+							<li key={name} title={name}>
+								<Icon
+									className={cn(
+										"size-6",
+										name === "MySQL" && "dark:brightness-250",
+									)}
+								/>
+								<span className="sr-only">{name}</span>
+							</li>
+						))}
+					</ul>
+				</div>
+			</div>
+		</aside>
+	);
+};
+
 export const OnboardingLayout = ({
 	title,
 	description,
 	footer,
 	children,
-}: Props) => {
-	const { config: whitelabeling } = useWhitelabelingPublic();
-
-	return (
-		<div className="relative flex min-h-svh w-full flex-col overflow-hidden bg-background text-foreground">
-			<AuthBackdrop />
-			<main className="relative flex flex-1 flex-col items-center justify-center gap-8 px-4 py-10 sm:pb-[10vh]">
-				<Link
-					to="/"
-					className="flex flex-col items-center gap-3 text-foreground"
-				>
-					<Logo
-						className="size-10"
-						logoUrl={
-							whitelabeling?.loginLogoUrl || whitelabeling?.logoUrl || undefined
-						}
-						logoLightUrl={
-							whitelabeling?.loginLogoLightUrl ||
-							whitelabeling?.logoLightUrl ||
-							undefined
-						}
-					/>
-					<span className="text-xl font-semibold tracking-[-0.02em]">
-						{whitelabeling?.appName || "Dokploy"}
-					</span>
-				</Link>
-				<div className="auth-card normal-nums w-full max-w-[400px] rounded-xl border border-border bg-card/85 p-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-8">
-					<div className="flex flex-col gap-6">
-						<div className="flex flex-col gap-1">
-							<h1 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
-								{title}
-							</h1>
-							{description && (
-								<p className="text-[13px] text-muted-foreground">
-									{description}
-								</p>
-							)}
-						</div>
-						{children}
-						{footer && (
-							<div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
-								{footer}
-							</div>
+}: Props) => (
+	<div className="grid min-h-svh w-full grid-cols-1 bg-sidebar text-foreground md:grid-cols-2 lg:grid-cols-3">
+		<BrandPanel />
+		<div className="relative flex min-w-0 flex-col lg:col-span-2">
+			<div
+				aria-hidden
+				className="pointer-events-none absolute inset-0 hidden dark:block bg-[radial-gradient(50%_80%_at_50%_-10%,color-mix(in_srgb,var(--foreground)_8%,transparent),transparent)]"
+			/>
+			<FlickeringDots className="auth-dots absolute inset-0 size-full" />
+			<main className="relative flex flex-1 flex-col items-center justify-center px-6 py-10">
+				<div className="auth-card normal-nums flex w-full max-w-sm flex-col gap-6">
+					<Brand className="mx-auto md:hidden" />
+					<div className="flex flex-col gap-1.5 text-center">
+						<h1 className="text-xl font-semibold tracking-[-0.01em]">
+							{title}
+						</h1>
+						{description && (
+							<p className="text-sm text-balance text-muted-foreground">
+								{description}
+							</p>
 						)}
 					</div>
+					{children}
+					{footer && (
+						<div className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground [&_a]:text-foreground [&_a]:hover:underline [&_button]:text-foreground [&_button]:hover:underline">
+							{footer}
+						</div>
+					)}
 				</div>
 			</main>
 			<footer className="relative flex items-center justify-center gap-1 pb-5 text-muted-foreground/70">
@@ -105,8 +176,8 @@ export const OnboardingLayout = ({
 				))}
 			</footer>
 		</div>
-	);
-};
+	</div>
+);
 
 export const AuthError = ({ children }: { children: React.ReactNode }) => (
 	<div className="app-error">{children}</div>
@@ -115,7 +186,7 @@ export const AuthError = ({ children }: { children: React.ReactNode }) => (
 export const AuthDivider = () => (
 	<div className="flex items-center gap-3 text-xs text-muted-foreground/70">
 		<div className="h-px flex-1 bg-border" />
-		or
+		OR
 		<div className="h-px flex-1 bg-border" />
 	</div>
 );

@@ -45,7 +45,7 @@ export const ShowRedirects = ({ applicationId }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data?.redirects.map((redirect) => (
 							<div
 								key={redirect.redirectId}

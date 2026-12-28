@@ -167,7 +167,7 @@ export const ShowGitProviders = () => {
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3">
 			<ListToolbar count={data.length} noun="provider">
 				{canCreate && <AddGitProvider />}
 			</ListToolbar>

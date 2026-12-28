@@ -1,6 +1,7 @@
 import { ShowDokployActions } from "~/components/dashboard/settings/servers/actions/show-dokploy-actions";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
+import { DialogTitle } from "~/components/ui/dialog";
 import { api } from "~/utils/api";
 import { RemoteServerActions } from "./remote-server-actions";
 
@@ -37,12 +38,11 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 				.join(" · ");
 
 	return (
-		<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+		<div className="flex flex-wrap items-center gap-x-4 gap-y-3 pr-8">
 			<div className="flex flex-[1_1_320px] flex-col gap-1.5">
-				<span className="app-label">Infrastructure / {name}</span>
-				<h1 className="text-[34px] font-medium leading-[1.05] tracking-[-0.04em]">
+				<DialogTitle className="text-xl leading-7 font-semibold tracking-[-0.01em]">
 					{name}
-				</h1>
+				</DialogTitle>
 				{spec && (
 					<span className="font-sans text-xs text-muted-foreground">
 						{spec}

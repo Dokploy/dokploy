@@ -45,7 +45,7 @@ export const ShowSecurity = ({ applicationId }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data?.security.map((security) => (
 							<div
 								key={security.securityId}

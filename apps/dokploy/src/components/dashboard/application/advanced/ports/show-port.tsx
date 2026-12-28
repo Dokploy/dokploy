@@ -43,7 +43,7 @@ export const ShowPorts = ({ applicationId }: Props) => {
 						action={addButton}
 					/>
 				) : (
-					<div className="overflow-hidden rounded-lg border border-border">
+					<div className="overflow-hidden app-sheet">
 						{data?.ports.map((port) => (
 							<div
 								key={port.portId}

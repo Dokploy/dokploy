@@ -180,7 +180,7 @@ export const ShowNetworks = ({ serverId }: Props) => {
 					description="Create a Docker network, or sync the ones that already exist on this server."
 				/>
 			) : !sorted.length ? (
-				<p className="rounded-lg border border-border px-4 py-6 text-center text-sm text-muted-foreground">
+				<p className="app-sheet px-4 py-6 text-center text-sm text-muted-foreground">
 					No networks match your filters.
 				</p>
 			) : (

@@ -133,7 +133,7 @@ export const RequestsTable = ({ dateRange }: Props) => {
 			) : rows.length === 0 ? (
 				<EmptyState icon={Inbox} title="No requests in this range" />
 			) : (
-				<div className="overflow-x-auto rounded-lg border border-border">
+				<div className="overflow-x-auto app-sheet">
 					<table className="w-full text-left text-[13px]">
 						<thead>
 							<tr>
