@@ -37,7 +37,7 @@ import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
 import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
-import type { CanvasService } from "./services";
+import { type CanvasService, describeResult } from "./services";
 
 interface Props {
 	services: CanvasService[];
@@ -521,7 +521,11 @@ export const Canvas = ({
 		action: "deploy" | "start" | "stop",
 	) => {
 		await runServiceAction(action, service)
-			?.then(() => toast.success(`${service.name}: ${action} requested`))
+			?.then(() =>
+				toast.success(
+					`${service.name}: ${describeResult(action, service.type)}`,
+				),
+			)
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
 			utils.environment.one.invalidate({ environmentId }),

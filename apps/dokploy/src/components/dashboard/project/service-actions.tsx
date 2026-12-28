@@ -26,7 +26,7 @@ import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { DatabaseDeploy, isDatabaseType } from "./database-deploy";
 import { DeleteServiceDialog } from "./delete-service";
 import { RelocateServiceDialog } from "./relocate-service";
-import type { CanvasService } from "./services";
+import { type CanvasService, describeResult } from "./services";
 
 interface Props {
 	service: CanvasService;
@@ -61,7 +61,11 @@ export const ServiceActions = ({
 		action: () => Promise<unknown> | undefined,
 	) => {
 		await action()
-			?.then(() => toast.success(`${label} requested`))
+			?.then(() =>
+				toast.success(
+					`${service.name}: ${describeResult(label.toLowerCase(), service.type)}`,
+				),
+			)
 			.catch((error: Error) => toast.error(error.message));
 		await Promise.all([
 			utils.environment.one.invalidate(),

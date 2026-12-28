@@ -23,6 +23,19 @@ export interface ServiceVolume {
 	mountPath: string;
 }
 
+/** Deploys and redeploys of applications and compose only join a queue; everything else is finished once the request returns. */
+export const describeResult = (action: string, type: ServiceType) => {
+	const finished: Record<string, string> = {
+		start: "started",
+		stop: "stopped",
+		reload: "reloaded",
+	};
+	if (action === "deploy" && type !== "application" && type !== "compose") {
+		return "deployed";
+	}
+	return finished[action] ?? `${action} requested`;
+};
+
 interface Mount {
 	type: ServiceVolume["type"];
 	volumeName: string | null;
