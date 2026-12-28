@@ -10,6 +10,7 @@ import {
 	TerminalShellSwitch,
 	TerminalWindow,
 } from "~/components/shared/terminal-window";
+import { watchBashStartup } from "~/lib/container-shell";
 import { fixMacOsAltKeys } from "~/lib/terminal-keyboard";
 import { terminalOptions } from "~/lib/terminal-theme";
 
@@ -24,14 +25,19 @@ interface Props {
 // is selected/auto-selected — never worth opening a connection for.
 const PLACEHOLDER_CONTAINER_ID = "select-a-container";
 
-export const DockerTerminal: React.FC<Props> = ({
+export const DockerTerminal: React.FC<Props> = (props) => (
+	<ContainerTerminal key={props.containerId} {...props} />
+);
+
+const ContainerTerminal: React.FC<Props> = ({
 	id,
 	containerId,
 	serverId,
 	serviceId,
 }) => {
 	const termRef = useRef(null);
-	const [activeWay, setActiveWay] = React.useState<"bash" | "sh">("bash");
+	const [selection, setSelection] = React.useState<"bash" | "sh" | null>(null);
+	const activeWay = selection ?? "bash";
 	useEffect(() => {
 		if (!containerId || containerId === PLACEHOLDER_CONTAINER_ID) {
 			return;
@@ -69,6 +75,11 @@ export const DockerTerminal: React.FC<Props> = ({
 			const wsUrl = `${protocol}//${window.location.host}/docker-container-terminal?containerId=${containerId}&activeWay=${activeWay}&cols=${term.cols}&rows=${term.rows}${serverId ? `&serverId=${serverId}` : ""}${serviceId ? `&serviceId=${serviceId}` : ""}`;
 
 			ws = new WebSocket(wsUrl);
+			if (selection === null) {
+				watchBashStartup(ws, () => {
+					if (!cancelled) setSelection("sh");
+				});
+			}
 			const addonAttach = new AttachAddon(ws);
 			term.loadAddon(addonAttach);
 
@@ -92,7 +103,7 @@ export const DockerTerminal: React.FC<Props> = ({
 			ws?.close();
 			term?.dispose();
 		};
-	}, [containerId, activeWay, id]);
+	}, [containerId, activeWay, id, selection, serverId, serviceId]);
 
 	const hasContainer =
 		!!containerId && containerId !== PLACEHOLDER_CONTAINER_ID;
@@ -108,9 +119,11 @@ export const DockerTerminal: React.FC<Props> = ({
 				</>
 			}
 			actions={
-				<TerminalShellSwitch
+				<TerminalShellSwitch<"bash" | "sh">
 					value={activeWay}
-					onChange={setActiveWay}
+					onChange={(shell) => {
+						if (shell !== activeWay) setSelection(shell);
+					}}
 					options={[
 						{ value: "bash", label: "bash" },
 						{ value: "sh", label: "sh" },
