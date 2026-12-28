@@ -43,7 +43,9 @@ interface Props {
 
 const COLUMNS = 4;
 const PADDING = { x: 72, y: 80 };
-const INITIAL_VIEW = { x: PADDING.x, y: PADDING.y, zoom: 1 };
+type View = Point & { zoom: number };
+
+const INITIAL_VIEW: View = { x: PADDING.x, y: PADDING.y, zoom: 1 };
 const LOCK_KEY = "project-canvas-locked";
 const NO_CONNECTIONS: Connection[] = [];
 const NO_NAMES: string[] = [];
@@ -140,6 +142,10 @@ export const Canvas = ({
 		Math.max(1, Math.floor(window.innerWidth / (NODE_WIDTH + PADDING.x))),
 	);
 	const [view, setView] = useState(INITIAL_VIEW);
+	const viewRef = useRef(view);
+	viewRef.current = view;
+	/** Set while the canvas is moved aside for the service panel, to go back once it closes. */
+	const autoPan = useRef<{ from: View; to: View } | null>(null);
 	const [saved, setSaved] = useState<Record<string, Point>>({});
 	const [hoveredId, setHoveredId] = useState<string>();
 	const [locked, setLocked] = useState(
@@ -181,6 +187,7 @@ export const Canvas = ({
 
 	useEffect(() => {
 		setSaved(readPositions(storageKey));
+		autoPan.current = null;
 		return () => cardAnimation.current?.stop();
 	}, [storageKey]);
 	useEffect(() => () => clearTimeout(glideTimer.current ?? undefined), []);
@@ -304,39 +311,52 @@ export const Canvas = ({
 	}, [ready]);
 
 	useEffect(() => {
+		if (!selectedId) {
+			// Someone who moved the canvas meanwhile wants it where they left it.
+			if (autoPan.current?.to === viewRef.current) {
+				glide();
+				setView(autoPan.current.from);
+			}
+			autoPan.current = null;
+			return;
+		}
 		const viewport = viewportRef.current;
 		const drawer = document.querySelector<HTMLElement>(
 			'aside[aria-label="Service details"]',
 		);
-		if (!viewport || !drawer || !selectedId) return;
-		let timer: ReturnType<typeof setTimeout> | undefined;
+		if (!viewport || !drawer) return;
 		const reveal = () => {
-			const node = viewport.querySelector(`[data-node-id="${selectedId}"]`);
+			const node = viewport.querySelector<HTMLElement>(
+				`[data-node-id="${selectedId}"]`,
+			);
 			if (!node || window.innerWidth < 768) return;
-			const rect = viewport.getBoundingClientRect();
-			const box = node.getBoundingClientRect();
-			const visibleRight = rect.right - drawer.offsetWidth;
+			// Worked out from the view, as the card may still be gliding on screen.
+			const current = viewRef.current;
+			const left = current.x + node.offsetLeft * current.zoom;
+			const top = current.y + node.offsetTop * current.zoom;
+			const width = node.offsetWidth * current.zoom;
+			const bottom = top + node.offsetHeight * current.zoom;
+			const visibleWidth = viewport.clientWidth - drawer.offsetWidth;
 			const margin = 32;
-			if (
-				box.left >= rect.left + margin &&
-				box.right <= visibleRight - margin
-			) {
-				return;
-			}
-			const target = rect.left + (visibleRight - rect.left - box.width) / 2;
-			const dx = Math.max(target, rect.left + margin) - box.left;
+			if (left >= margin && left + width <= visibleWidth - margin) return;
+			const dx = Math.max((visibleWidth - width) / 2, margin) - left;
 			const dy =
-				box.top < rect.top + margin
-					? rect.top + margin - box.top
-					: box.bottom > rect.bottom - margin
-						? rect.bottom - margin - box.bottom
+				top < margin
+					? margin - top
+					: bottom > viewport.clientHeight - margin
+						? viewport.clientHeight - margin - bottom
 						: 0;
-			setPanning(true);
-			setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-			timer = setTimeout(() => setPanning(false), 300);
+			const to = { ...current, x: current.x + dx, y: current.y + dy };
+			autoPan.current = {
+				from: autoPan.current?.to === current ? autoPan.current.from : current,
+				to,
+			};
+			glide();
+			setView(to);
 		};
 		// On a direct link the cards are being fitted to the screen in this same pass, so measure after it.
 		const frame = requestAnimationFrame(reveal);
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		let initial = true;
 		const resizes = new ResizeObserver(() => {
 			if (initial) {
@@ -351,7 +371,6 @@ export const Canvas = ({
 			cancelAnimationFrame(frame);
 			resizes.disconnect();
 			clearTimeout(timer);
-			setPanning(false);
 		};
 	}, [selectedId, ready]);
 
