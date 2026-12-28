@@ -1,9 +1,7 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import type { RouterOutputs } from "~/utils/api";
 
-export const CANVAS_DOMAIN_PREVIEW_LIMIT = 5;
-
-export interface CanvasDomain {
+interface CanvasDomain {
 	domainId: string;
 	host: string;
 	https: boolean;
@@ -21,24 +19,6 @@ export interface CanvasService {
 	icon?: string | null;
 	domains?: CanvasDomain[];
 }
-
-const canvasDomainPath = (path?: string | null) =>
-	path && path !== "/" ? path : "";
-
-export const canvasDomainHref = (domain: {
-	host: string;
-	https: boolean;
-	path?: string | null;
-}) =>
-	`${domain.https ? "https" : "http"}://${domain.host}${canvasDomainPath(domain.path)}`;
-
-export const canvasDomainLabel = (domain: {
-	host: string;
-	path?: string | null;
-}) => `${domain.host}${canvasDomainPath(domain.path)}`;
-
-export const previewCanvasDomains = (domains: CanvasDomain[]) =>
-	domains.slice(0, CANVAS_DOMAIN_PREVIEW_LIMIT);
 
 export const getEnvironmentServices = (
 	environment: RouterOutputs["environment"]["one"] | undefined,

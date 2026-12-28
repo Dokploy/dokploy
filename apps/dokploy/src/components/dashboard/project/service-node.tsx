@@ -12,12 +12,7 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
-import {
-	type CanvasService,
-	canvasDomainHref,
-	canvasDomainLabel,
-	previewCanvasDomains,
-} from "./services";
+import type { CanvasService } from "./services";
 
 interface Props {
 	service: CanvasService;
@@ -39,7 +34,6 @@ export const ServiceNode = ({
 		(o) => o.value === service.type,
 	)?.label;
 	const domains = service.domains ?? [];
-	const visibleDomains = previewCanvasDomains(domains);
 
 	return (
 		<ContextMenu>
@@ -77,12 +71,14 @@ export const ServiceNode = ({
 					</button>
 					{domains.length > 0 && (
 						<div className="flex flex-col gap-1 border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
-							{visibleDomains.map((domain) => {
-								const label = canvasDomainLabel(domain);
+							{domains.slice(0, 5).map((domain) => {
+								const path =
+									domain.path && domain.path !== "/" ? domain.path : "";
+								const label = `${domain.host}${path}`;
 								return (
 									<a
 										key={domain.domainId}
-										href={canvasDomainHref(domain)}
+										href={`${domain.https ? "https" : "http"}://${domain.host}${path}`}
 										target="_blank"
 										rel="noopener noreferrer"
 										draggable={false}
@@ -98,7 +94,7 @@ export const ServiceNode = ({
 									</a>
 								);
 							})}
-							{domains.length > visibleDomains.length && (
+							{domains.length > 5 && (
 								<button
 									type="button"
 									onClick={(e) => {
