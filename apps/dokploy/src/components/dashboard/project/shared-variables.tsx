@@ -1,10 +1,12 @@
 import { useBlocker } from "@tanstack/react-router";
+import { Variable } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { EnvSaveBar } from "~/components/dashboard/application/environment/show";
 import { BillingLink } from "~/components/shared/alert-block";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
+import { SectionCard } from "~/components/shared/section-card";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -149,70 +151,70 @@ export const SharedVariables = ({
 					e.preventDefault();
 					onSubmit();
 				}}
-				className="mx-auto flex w-full max-w-[1100px] flex-col gap-10 px-4 py-10 sm:px-6"
+				className="mx-auto flex w-full max-w-[1200px] flex-col px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10"
 			>
-				<div className="flex flex-col gap-2">
-					<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
-						Shared variables
-					</h1>
-					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-						Set a value once and use it in several services. A service only gets
-						the ones it refers to in its own Environment tab.
-					</p>
-				</div>
-				{permissions?.projectEnvVars.read && project && (
-					<Secrets
-						name="project"
-						title="Project variables"
-						description={
-							<>
-								For every environment of {project.name}. Refer to one with{" "}
-								<Syntax>{"${{project.NAME}}"}</Syntax>
-							</>
-						}
-						placeholder={["NODE_ENV=production", "PORT=3000"].join("\n")}
-						completionSource={projectCompletion}
-						projectId={projectId}
-						readOnly={!canWriteProject}
-					/>
-				)}
-				{permissions?.environmentEnvVars.read && environment && (
-					<Secrets
-						name="environment"
-						title="Environment variables"
-						description={
-							<>
-								Only for {environment.name}. Refer to one with{" "}
-								<Syntax>{"${{environment.NAME}}"}</Syntax>
-							</>
-						}
-						placeholder={["API_URL=https://example.com", "LOG_LEVEL=info"].join(
-							"\n",
+				<SectionCard
+					icon={Variable}
+					title="Shared variables"
+					description="Set a value once and use it in several services. A service only gets the ones it refers to in its own Environment tab."
+				>
+					<div className="flex flex-col gap-8 p-4 sm:p-6">
+						{permissions?.projectEnvVars.read && project && (
+							<Secrets
+								name="project"
+								title="Project variables"
+								description={
+									<>
+										For every environment of {project.name}. Refer to one with{" "}
+										<Syntax>{"${{project.NAME}}"}</Syntax>
+									</>
+								}
+								placeholder={["NODE_ENV=production", "PORT=3000"].join("\n")}
+								completionSource={projectCompletion}
+								projectId={projectId}
+								readOnly={!canWriteProject}
+							/>
 						)}
-						completionSource={environmentCompletion}
-						projectId={projectId}
-						environmentId={environmentId}
-						readOnly={!canWriteEnvironment}
-					/>
-				)}
-				{error && (
-					<div role="alert" className="app-error">
-						{error.message}
-						<BillingLink message={error.message} />
+						{permissions?.environmentEnvVars.read && environment && (
+							<Secrets
+								name="environment"
+								title="Environment variables"
+								description={
+									<>
+										Only for {environment.name}. Refer to one with{" "}
+										<Syntax>{"${{environment.NAME}}"}</Syntax>
+									</>
+								}
+								placeholder={[
+									"API_URL=https://example.com",
+									"LOG_LEVEL=info",
+								].join("\n")}
+								completionSource={environmentCompletion}
+								projectId={projectId}
+								environmentId={environmentId}
+								readOnly={!canWriteEnvironment}
+							/>
+						)}
+						{error && (
+							<div role="alert" className="app-error">
+								{error.message}
+								<BillingLink message={error.message} />
+							</div>
+						)}
+						{(canWriteProject || canWriteEnvironment) && (
+							<EnvSaveBar
+								hasChanges={hasChanges}
+								isPending={isPending}
+								onCancel={() =>
+									form.reset({
+										project: savedProject,
+										environment: savedEnvironment,
+									})
+								}
+							/>
+						)}
 					</div>
-				)}
-				{(canWriteProject || canWriteEnvironment) && (
-					<EnvSaveBar
-						hasChanges={hasChanges}
-						isPending={isPending}
-						onCancel={() =>
-							form.reset({
-								project: savedProject,
-								environment: savedEnvironment,
-							})
-						}
-					/>
-				)}
+				</SectionCard>
 			</form>
 			<AlertDialog
 				open={blocker.status === "blocked"}

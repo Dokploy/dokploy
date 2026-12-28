@@ -75,7 +75,7 @@ export const HandleAiProviders = () => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline" size="xs">
+				<Button variant="outline" size="sm">
 					Presets
 				</Button>
 			</DialogTrigger>
@@ -143,7 +143,7 @@ export const HandleAiProviders = () => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="self-start text-muted-foreground"
 							onClick={() => append({ name: "", apiUrl: "" })}
 						>

@@ -34,7 +34,7 @@ export const ValidateServer = ({ serverId }: Props) => {
 				</p>
 				<Button
 					variant="outline"
-					size="xs"
+					size="sm"
 					isLoading={isRefreshing}
 					onClick={async () => {
 						setIsRefreshing(true);

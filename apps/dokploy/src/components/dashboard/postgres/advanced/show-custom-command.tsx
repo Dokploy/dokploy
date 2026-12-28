@@ -205,7 +205,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 										<Button
 											type="button"
 											variant="ghost"
-											size="xs"
+											size="sm"
 											className="text-muted-foreground"
 											onClick={() => append({ value: "" })}
 										>
