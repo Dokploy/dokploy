@@ -1,10 +1,8 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { CodeEditor } from "~/components/shared/code-editor";
-import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
@@ -20,7 +18,12 @@ interface Props {
 }
 
 const AddComposeFile = z.object({
-	composeFile: z.string(),
+	composeFile: z.string().superRefine((value, ctx) => {
+		const { valid, error } = validateAndFormatYAML(value);
+		if (!valid) {
+			ctx.addIssue({ code: "custom", message: error || "Invalid YAML" });
+		}
+	}),
 });
 
 type AddComposeFile = z.infer<typeof AddComposeFile>;
@@ -36,8 +39,7 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 		{ enabled: !!composeId },
 	);
 
-	const { mutateAsync, isPending } = api.compose.update.useMutation();
-	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+	const { mutateAsync } = api.compose.update.useMutation();
 
 	const form = useForm<AddComposeFile>({
 		defaultValues: {
@@ -46,66 +48,27 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 		resolver: zodResolver(AddComposeFile),
 	});
 
-	const composeFile = form.watch("composeFile");
-
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				composeFile: data.composeFile || "",
-			});
-		}
-	}, [form, data]);
-
-	useEffect(() => {
-		if (data?.composeFile !== undefined) {
-			setHasUnsavedChanges(composeFile !== data.composeFile);
-		}
-	}, [composeFile, data?.composeFile]);
-
 	const onSubmit = async (data: AddComposeFile) => {
-		const { valid, error } = validateAndFormatYAML(data.composeFile);
-		if (!valid) {
-			form.setError("composeFile", {
-				type: "manual",
-				message: error || "Invalid YAML",
-			});
-			return;
-		}
-
-		form.clearErrors("composeFile");
 		await mutateAsync({
 			composeId,
 			composeFile: data.composeFile,
 			composePath: "./docker-compose.yml",
 			sourceType: "raw",
-		})
-			.then(async () => {
-				toast.success("Compose config Updated");
-				setHasUnsavedChanges(false);
-				refetch();
-				await utils.compose.getConvertedCompose.invalidate({
-					composeId,
-				});
-			})
-			.catch(() => {
-				toast.error("Error updating the Compose config");
-			});
+		});
+		await Promise.all([
+			refetch(),
+			utils.compose.getConvertedCompose.invalidate({ composeId }),
+		]);
 	};
 
-	// Add keyboard shortcut for Ctrl+S/Cmd+S
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if ((e.ctrlKey || e.metaKey) && e.code === "KeyS" && !isPending) {
-				e.preventDefault();
-				form.handleSubmit(onSubmit)();
-			}
-		};
-
-		document.addEventListener("keydown", handleKeyDown);
-		return () => {
-			document.removeEventListener("keydown", handleKeyDown);
-		};
-	}, [form, onSubmit, isPending]);
+	useSettingsForm({
+		label: "Compose file",
+		form,
+		saved: data && { composeFile: data.composeFile || "" },
+		onSubmit,
+		adopt: data?.sourceType !== "raw" && !!data?.composeFile,
+		enabled: canUpdate,
+	});
 
 	return (
 		<>
@@ -115,18 +78,13 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 						<h3 className="text-lg font-medium">Compose File</h3>
 						<p className="text-sm text-muted-foreground">
 							Configure your Docker Compose file for this service.
-							{hasUnsavedChanges && (
-								<span className="text-yellow-500 ml-2">
-									(You have unsaved changes)
-								</span>
-							)}
 						</p>
 					</div>
 				</div>
 				<Form {...form}>
 					<form
 						id="hook-form-save-compose-file"
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="w-full relative space-y-4"
 					>
 						<FormField
@@ -137,7 +95,7 @@ export const ComposeFileEditor = ({ composeId }: Props) => {
 									<FormControl className="">
 										<div className="flex flex-col gap-4 w-full outline-hidden focus:outline-hidden overflow-auto">
 											<CodeEditor
-												// disabled
+												disabled={!canUpdate}
 												language="yaml"
 												value={field.value}
 												className="font-mono"
@@ -164,19 +122,6 @@ services:
 						/>
 					</form>
 				</Form>
-				<div className="flex justify-between flex-col lg:flex-row gap-2">
-					<div className="w-full flex flex-col lg:flex-row gap-4 items-end" />
-					{canUpdate && (
-						<Button
-							type="submit"
-							form="hook-form-save-compose-file"
-							isLoading={isPending}
-							className="lg:w-fit w-full"
-						>
-							Save
-						</Button>
-					)}
-				</div>
 			</div>
 		</>
 	);

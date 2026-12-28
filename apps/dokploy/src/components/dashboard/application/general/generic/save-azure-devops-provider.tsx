@@ -1,10 +1,9 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown } from "lucide-react";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
@@ -104,23 +103,6 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 			{ enabled: !!azureDevopsId && !!project && !!repository },
 		);
 
-	useEffect(() => {
-		const data = service.data;
-		if (data) {
-			form.reset({
-				azureDevopsId: data.azureDevopsId || "",
-				project: data.azureDevopsProject || "",
-				repository: data.azureDevopsRepository || "",
-				branch: data.azureDevopsBranch || "",
-				path:
-					"composePath" in data
-						? data.composePath || "./docker-compose.yml"
-						: data.azureDevopsBuildPath || "/",
-				enableSubmodules: data.enableSubmodules ?? false,
-			});
-		}
-	}, [form, service.data]);
-
 	const onSubmit = async (values: Schema) => {
 		const promise =
 			type === "application"
@@ -144,20 +126,33 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 						enableSubmodules: values.enableSubmodules,
 						composeStatus: "idle",
 					});
-		await promise
-			.then(async () => {
-				toast.success("Service Provider Saved");
-				await service.refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the Azure DevOps provider");
-			});
+		await promise;
+		await service.refetch();
 	};
+
+	const data = service.data;
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			azureDevopsId: data.azureDevopsId || "",
+			project: data.azureDevopsProject || "",
+			repository: data.azureDevopsRepository || "",
+			branch: data.azureDevopsBranch || "",
+			path:
+				"composePath" in data
+					? data.composePath || "./docker-compose.yml"
+					: data.azureDevopsBuildPath || "/",
+			enableSubmodules: data.enableSubmodules ?? false,
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "azure-devops",
+	});
 
 	return (
 		<Form {...form}>
 			<form
-				onSubmit={form.handleSubmit(onSubmit)}
+				onSubmit={(e) => e.preventDefault()}
 				className="grid w-full gap-4 py-3"
 			>
 				{error && <AlertBlock type="error">{error.message}</AlertBlock>}
@@ -371,15 +366,6 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 							</FormItem>
 						)}
 					/>
-				</div>
-				<div className="flex w-full justify-end">
-					<Button
-						isLoading={saveApplication.isPending || saveCompose.isPending}
-						type="submit"
-						className="w-fit"
-					>
-						Save
-					</Button>
 				</div>
 			</form>
 		</Form>

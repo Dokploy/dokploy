@@ -1,10 +1,10 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, Plus, X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { GitlabIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
@@ -77,8 +77,7 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 	const { data: gitlabProviders } = api.gitlab.gitlabProviders.useQuery();
 	const { data, refetch } = api.compose.one.useQuery({ composeId });
 
-	const { mutateAsync, isPending: isSavingGitlabProvider } =
-		api.compose.update.useMutation();
+	const { mutateAsync } = api.compose.update.useMutation();
 
 	const form = useForm({
 		defaultValues: {
@@ -139,24 +138,6 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 		},
 	);
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				branch: data.gitlabBranch || "",
-				repository: {
-					repo: data.gitlabRepository || "",
-					owner: data.gitlabOwner || "",
-					id: data.gitlabProjectId,
-					gitlabPathNamespace: data.gitlabPathNamespace || "",
-				},
-				composePath: data.composePath,
-				gitlabId: data.gitlabId || "",
-				watchPaths: data.watchPaths || [],
-				enableSubmodules: data.enableSubmodules ?? false,
-			});
-		}
-	}, [form.reset, data?.composeId, form]);
-
 	const onSubmit = async (data: GitlabProvider) => {
 		await mutateAsync({
 			gitlabBranch: data.branch,
@@ -170,21 +151,35 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 			sourceType: "gitlab",
 			watchPaths: data.watchPaths,
 			enableSubmodules: data.enableSubmodules,
-		})
-			.then(async () => {
-				toast.success("Service Provider Saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the Gitlab provider");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			branch: data.gitlabBranch || "",
+			repository: {
+				repo: data.gitlabRepository || "",
+				owner: data.gitlabOwner || "",
+				id: data.gitlabProjectId,
+				gitlabPathNamespace: data.gitlabPathNamespace || "",
+			},
+			composePath: data.composePath,
+			gitlabId: data.gitlabId || "",
+			watchPaths: data.watchPaths || [],
+			enableSubmodules: data.enableSubmodules ?? false,
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "gitlab",
+	});
 
 	return (
 		<div>
 			<Form {...form}>
 				<form
-					onSubmit={form.handleSubmit(onSubmit)}
+					onSubmit={(e) => e.preventDefault()}
 					className="grid w-full gap-4 py-3"
 				>
 					{error && <AlertBlock type="error">{error?.message}</AlertBlock>}
@@ -533,15 +528,6 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 								</FormItem>
 							)}
 						/>
-					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGitlabProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
 					</div>
 				</form>
 			</Form>

@@ -1,9 +1,8 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -44,7 +43,7 @@ export const AddCommand = ({ applicationId }: Props) => {
 
 	const utils = api.useUtils();
 
-	const { mutateAsync, isPending } = api.application.update.useMutation();
+	const { mutateAsync } = api.application.update.useMutation();
 
 	const form = useForm<AddCommand>({
 		defaultValues: {
@@ -59,31 +58,26 @@ export const AddCommand = ({ applicationId }: Props) => {
 		name: "args",
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				command: data?.command || "",
-				args: data?.args?.map((arg) => ({ value: arg })) || [],
-			});
-		}
-	}, [data, form]);
-
 	const onSubmit = async (data: AddCommand) => {
 		await mutateAsync({
 			applicationId,
 			command: data?.command,
 			args: data?.args?.map((arg) => arg.value).filter(Boolean),
-		})
-			.then(async () => {
-				toast.success("Command Updated");
-				await utils.application.one.invalidate({
-					applicationId,
-				});
-			})
-			.catch(() => {
-				toast.error("Error updating the command");
-			});
+		});
+		await utils.application.one.invalidate({
+			applicationId,
+		});
 	};
+
+	useSettingsForm({
+		label: "Start command",
+		form,
+		saved: data && {
+			command: data?.command || "",
+			args: data?.args?.map((arg) => ({ value: arg })) || [],
+		},
+		onSubmit,
+	});
 
 	return (
 		<Card>
@@ -93,7 +87,7 @@ export const AddCommand = ({ applicationId }: Props) => {
 			<CardContent className="flex flex-col gap-4">
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="grid w-full gap-4"
 					>
 						<div className="flex flex-col gap-4">
@@ -160,11 +154,6 @@ export const AddCommand = ({ applicationId }: Props) => {
 									/>
 								))}
 							</div>
-						</div>
-						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" size="sm">
-								Save
-							</Button>
 						</div>
 					</form>
 				</Form>
