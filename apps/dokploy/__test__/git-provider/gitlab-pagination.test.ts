@@ -140,7 +140,7 @@ describe("GitLab pagination and simple projects payload", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(5);
 	});
 
-	it("falls back to sequential pagination when x-total-pages is absent", async () => {
+	it("falls back to sequential pagination when x-total-pages is absent or above 200", async () => {
 		const withNextHeader = vi.fn(async (url: string) => {
 			const page = Number.parseInt(
 				new URL(url).searchParams.get("page") ?? "1",
@@ -167,6 +167,73 @@ describe("GitLab pagination and simple projects payload", () => {
 		});
 		expect(branches.map((b) => b.name)).toEqual(["branch-1", "branch-2"]);
 		expect(withNextHeader).toHaveBeenCalledTimes(2);
+
+		const withTotalOnly = vi.fn(async (url: string) => {
+			const page = Number.parseInt(
+				new URL(url).searchParams.get("page") ?? "1",
+				10,
+			);
+			return Response.json(
+				Array.from({ length: 100 }, (_, idx) => ({
+					id: `t${page}-${idx}`,
+					name: `branch-${page}-${idx}`,
+					commit: { id: "sha" },
+				})),
+				{ headers: { "x-total": "200" } },
+			);
+		});
+		vi.stubGlobal("fetch", withTotalOnly);
+
+		const totalOnlyBranches = await getGitlabBranches({
+			gitlabId: GITLAB_ID,
+			id: 42,
+			owner: "team",
+			repo: "app",
+		});
+		expect(totalOnlyBranches).toHaveLength(200);
+		expect(withTotalOnly).toHaveBeenCalledTimes(2);
+
+		let inFlight = 0;
+		let maxInFlight = 0;
+		const aboveLimit = vi.fn(async (url: string) => {
+			const page = Number.parseInt(
+				new URL(url).searchParams.get("page") ?? "1",
+				10,
+			);
+			inFlight++;
+			maxInFlight = Math.max(maxInFlight, inFlight);
+			await Promise.resolve();
+			inFlight--;
+			return Response.json(
+				[
+					{
+						id: `l-${page}`,
+						name: `branch-${page}`,
+						commit: { id: "sha" },
+					},
+				],
+				{
+					headers: {
+						"x-total-pages": "201",
+						"x-next-page": page < 2 ? "2" : "",
+					},
+				},
+			);
+		});
+		vi.stubGlobal("fetch", aboveLimit);
+
+		const aboveLimitBranches = await getGitlabBranches({
+			gitlabId: GITLAB_ID,
+			id: 42,
+			owner: "team",
+			repo: "app",
+		});
+		expect(aboveLimitBranches.map((b) => b.name)).toEqual([
+			"branch-1",
+			"branch-2",
+		]);
+		expect(maxInFlight).toBe(1);
+		expect(aboveLimit).toHaveBeenCalledTimes(2);
 
 		const withoutHeaders = vi.fn(async (url: string) => {
 			const page = Number.parseInt(
