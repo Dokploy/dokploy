@@ -76,13 +76,8 @@ export function ProfileSection() {
 					<ApiKeysPanel />
 				</Block>
 			)}
-			{!isCloud && data.isInstanceOwner && (
-				<Block
-					title="MCP"
-					description="Let AI clients like Claude or Cursor manage your services."
-				>
-					<McpPanel />
-				</Block>
+			{permissions?.api.read && (
+				<McpBlock canToggle={isCloud === false && data.isInstanceOwner} />
 			)}
 			<ConnectedApps />
 			{data.isInstanceOwner && (
@@ -489,11 +484,13 @@ function ApiKeysPanel() {
 	);
 }
 
-function McpPanel() {
+function McpBlock({ canToggle }: { canToggle: boolean }) {
 	const { data, refetch } = api.mcp.settings.useQuery();
 	const { mutateAsync, isPending } = api.mcp.updateSettings.useMutation();
 
-	if (!data) return null;
+	const url = data?.enabled ? data.url : null;
+
+	if (!data || (!canToggle && !url)) return null;
 
 	const onToggle = async (enabled: boolean) => {
 		try {
@@ -508,37 +505,44 @@ function McpPanel() {
 	};
 
 	return (
-		<div className={cn(panel, "divide-y divide-border")}>
-			<Row
-				title="Enable MCP"
-				description="Applies to every user of this instance."
-			>
-				<Switch
-					aria-label="Enable MCP"
-					checked={data.enabled}
-					onCheckedChange={onToggle}
-					disabled={isPending || (!data.url && !data.enabled)}
-				/>
-			</Row>
-			{!data.url && (
-				<p className="m-0 px-4 py-3 text-xs text-muted-foreground">
-					Requires a domain with HTTPS.{" "}
-					<Link
-						to="/settings/$section"
-						params={{ section: "server" }}
-						className="text-foreground underline underline-offset-4"
+		<Block
+			title="MCP"
+			description="Let AI clients like Claude or Cursor manage your services."
+		>
+			<div className={cn(panel, "divide-y divide-border")}>
+				{canToggle && (
+					<Row
+						title="Enable MCP"
+						description="Applies to every user of this instance."
 					>
-						Set it in Web Server
-					</Link>
-				</p>
-			)}
-			{data.enabled && data.url && (
-				<div className="flex flex-col gap-2 p-4">
-					<Label htmlFor="mcp-url">URL for your AI client</Label>
-					<Input id="mcp-url" value={data.url} readOnly enableCopyButton />
-				</div>
-			)}
-		</div>
+						<Switch
+							aria-label="Enable MCP"
+							checked={data.enabled}
+							onCheckedChange={onToggle}
+							disabled={isPending || (!data.url && !data.enabled)}
+						/>
+					</Row>
+				)}
+				{canToggle && !data.url && (
+					<p className="m-0 px-4 py-3 text-xs text-muted-foreground">
+						Requires a domain with HTTPS.{" "}
+						<Link
+							to="/settings/$section"
+							params={{ section: "server" }}
+							className="text-foreground underline underline-offset-4"
+						>
+							Set it in Web Server
+						</Link>
+					</p>
+				)}
+				{url && (
+					<div className="flex flex-col gap-2 p-4">
+						<Label htmlFor="mcp-url">URL for your AI client</Label>
+						<Input id="mcp-url" value={url} readOnly enableCopyButton />
+					</div>
+				)}
+			</div>
+		</Block>
 	);
 }
 
