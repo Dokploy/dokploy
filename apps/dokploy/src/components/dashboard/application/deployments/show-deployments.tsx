@@ -1,6 +1,5 @@
 import copy from "copy-to-clipboard";
 import { ChevronDown, MoreHorizontal, Rocket } from "lucide-react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -15,7 +14,6 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { ShowRollbackSettings } from "../rollbacks/show-rollback-settings";
@@ -139,11 +137,6 @@ export const ShowDeployments = ({
 			? latest
 			: undefined;
 	const past = active ? history : (deployments ?? []);
-	// The list refetches every second; only measure and slide the rows when they really change.
-	const slide = {
-		layout: "position",
-		layoutDependency: `${historyOpen}:${active?.deploymentId}:${deployments?.map((d) => d.deploymentId).join()}`,
-	} as const;
 
 	const durationOf = (deployment: Deployment) =>
 		deployment.startedAt && deployment.finishedAt
@@ -189,18 +182,12 @@ export const ShowDeployments = ({
 			canCancel && !!deployment.pid && deployment.status === "running";
 
 		return (
-			<motion.div
+			<div
 				key={deployment.deploymentId}
-				{...slide}
-				initial={{ opacity: 0, y: -12 }}
-				animate={{
-					opacity: removingDeploymentIds.has(deployment.deploymentId) ? 0.5 : 1,
-					y: 0,
-				}}
-				exit={{ opacity: 0 }}
 				className={cn(
 					"relative flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-muted",
 					highlighted && "border-muted-foreground/30 bg-card",
+					removingDeploymentIds.has(deployment.deploymentId) && "opacity-50",
 				)}
 			>
 				<DeploymentStatusPill status={deployment.status} />
@@ -304,7 +291,7 @@ export const ShowDeployments = ({
 						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
-			</motion.div>
+			</div>
 		);
 	};
 
@@ -420,54 +407,37 @@ export const ShowDeployments = ({
 					description="Deploy the service and its history shows up here."
 				/>
 			) : (
-				<MotionConfig
-					reducedMotion="user"
-					transition={{ duration: 0.35, ease: EASE_OUT }}
-				>
-					{/* One flat list, so the running deployment slides into the history when a new one starts. */}
-					<div className="relative flex flex-col gap-2">
-						<AnimatePresence initial={false} mode="popLayout">
-							{active
-								? renderRow(active, true)
-								: isService && (
-										<motion.div
-											key="inactive"
-											{...slide}
-											exit={{ opacity: 0 }}
-											className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground"
-										>
-											There is no active deployment for this service.
-										</motion.div>
-									)}
-							{past.length > 0 && (
-								<motion.div
-									key="history"
-									{...slide}
-									className="mt-2 flex items-center justify-between"
-								>
-									<button
-										type="button"
-										onClick={() => setHistoryOpen(!historyOpen)}
-										className="app-label flex items-center gap-1.5 hover:text-foreground"
-									>
-										<ChevronDown
-											className={cn(
-												"size-3.5 transition-transform",
-												!historyOpen && "-rotate-90",
-											)}
-										/>
-										History
-									</button>
-									{optionsMenu}
-								</motion.div>
+				<div className="flex flex-col gap-2">
+					{active
+						? renderRow(active, true)
+						: isService && (
+								<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+									There is no active deployment for this service.
+								</div>
 							)}
-							{historyOpen && past.map((deployment) => renderRow(deployment))}
-						</AnimatePresence>
-						{past.length === 0 && optionsMenu && (
-							<div className="mt-2 flex justify-end">{optionsMenu}</div>
-						)}
-					</div>
-				</MotionConfig>
+					{past.length > 0 && (
+						<div className="mt-2 flex items-center justify-between">
+							<button
+								type="button"
+								onClick={() => setHistoryOpen(!historyOpen)}
+								className="app-label flex items-center gap-1.5 hover:text-foreground"
+							>
+								<ChevronDown
+									className={cn(
+										"size-3.5 transition-transform",
+										!historyOpen && "-rotate-90",
+									)}
+								/>
+								History
+							</button>
+							{optionsMenu}
+						</div>
+					)}
+					{historyOpen && past.map((deployment) => renderRow(deployment))}
+					{past.length === 0 && optionsMenu && (
+						<div className="mt-2 flex justify-end">{optionsMenu}</div>
+					)}
+				</div>
 			)}
 
 			{activeLog && (

@@ -23,7 +23,7 @@ import { useTheme } from "next-themes";
 import { cn } from "~/lib/utils";
 
 const appSurface = {
-	background: "var(--field)",
+	background: "var(--background)",
 	foreground: "var(--foreground)",
 	caret: "var(--foreground)",
 	gutterBackground: "var(--card)",

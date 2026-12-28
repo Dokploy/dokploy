@@ -77,7 +77,6 @@
 		"lodash": "4.18.1",
 		"mailchecker": "6.0.21",
 		"micromatch": "4.0.8",
-		"motion": "^15.0.3",
 		"nanoid": "3.3.18",
 		"node-pty": "1.1.0",
 		"node-schedule": "2.1.1",

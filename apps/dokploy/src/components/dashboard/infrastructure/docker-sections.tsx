@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { api } from "~/utils/api";
 
 const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
-const SUB_TRIGGER = "h-7 flex-none px-2.5 text-[13px] font-normal";
+const SUB_TRIGGER =
+	"h-7 flex-none px-2.5 text-[13px] font-normal group-data-[variant=default]/tabs-list:data-active:border-transparent group-data-[variant=default]/tabs-list:data-active:bg-foreground/10 group-data-[variant=default]/tabs-list:data-active:shadow-none";
 
 interface Props {
 	serverId?: string;
@@ -22,10 +23,7 @@ export const DockerSection = ({ serverId }: Props) => {
 
 	return (
 		<Tabs defaultValue="containers">
-			<TabsList
-				className={SUB_LIST}
-				pillClassName="rounded-[9px] bg-foreground/10"
-			>
+			<TabsList className={SUB_LIST}>
 				<TabsTrigger className={SUB_TRIGGER} value="containers">
 					Containers
 				</TabsTrigger>

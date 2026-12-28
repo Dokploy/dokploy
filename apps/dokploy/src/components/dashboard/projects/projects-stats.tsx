@@ -30,7 +30,7 @@ export const ProjectsStats = ({ rows }: Props) => {
 		servers?.filter((s) => s.serverStatus === "active").length ?? 0;
 
 	return (
-		<div className="app-stagger grid grid-cols-2 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+		<div className="grid grid-cols-2 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
 			<StatCard
 				label="Services"
 				icon={Boxes}

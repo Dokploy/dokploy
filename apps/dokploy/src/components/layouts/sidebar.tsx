@@ -15,15 +15,17 @@ import {
 	Server,
 	ShieldCheck,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
 } from "~/components/dashboard/settings/section-meta";
 import { AccountMenu } from "~/components/layouts/account-menu";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { EASE_OUT } from "~/lib/motion";
+import {
+	Collapsible,
+	CollapsibleContent,
+	CollapsibleTrigger,
+} from "~/components/ui/collapsible";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
@@ -86,7 +88,7 @@ const itemClass = (active: boolean, collapsed: boolean) =>
 	cn(
 		"flex flex-none items-center rounded-lg font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 		active
-			? "text-sidebar-accent-foreground"
+			? "bg-sidebar-accent text-sidebar-accent-foreground"
 			: "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
 		collapsed && "justify-center px-0!",
 	);
@@ -150,8 +152,6 @@ const SettingsGroups = ({
 		if (activeGroup) setOpenGroup(activeGroup);
 	}, [activeGroup]);
 
-	const reducedMotion = useReducedMotion();
-
 	return SIDEBAR_GROUPS.map((group) => {
 		const items = sections.filter((section) => section.group === group);
 		if (items.length === 0) return null;
@@ -159,18 +159,19 @@ const SettingsGroups = ({
 		const open = openGroup === group && !collapsed;
 		const active = activeGroup === group;
 		return (
-			<div key={group} className="flex flex-none flex-col">
-				<button
-					type="button"
+			<Collapsible
+				key={group}
+				open={open}
+				onOpenChange={(next) => {
+					// The options have no room next to the icons, so open the sidebar with them.
+					if (collapsed) onExpand?.();
+					setOpenGroup(next ? group : undefined);
+				}}
+				className="flex flex-none flex-col"
+			>
+				<CollapsibleTrigger
 					aria-label={group}
-					aria-expanded={open}
 					title={collapsed ? group : undefined}
-					data-pill={active && !open}
-					onClick={() => {
-						// The options have no room next to the icons, so open the sidebar with them.
-						if (collapsed) onExpand?.();
-						setOpenGroup(open ? undefined : group);
-					}}
 					className={cn(
 						itemClass(active && !open, collapsed),
 						"h-10 gap-2 px-2 text-left text-sm",
@@ -190,43 +191,30 @@ const SettingsGroups = ({
 							/>
 						</>
 					)}
-				</button>
-				<AnimatePresence initial={false}>
-					{open && (
-						<motion.div
-							initial={{ height: 0, opacity: 0 }}
-							animate={{ height: "auto", opacity: 1 }}
-							exit={{ height: 0, opacity: 0 }}
-							transition={{
-								duration: reducedMotion ? 0 : 0.26,
-								ease: EASE_OUT,
-							}}
-							className="overflow-hidden"
-						>
-							<div className="mb-1 ml-4 flex flex-col border-l border-sidebar-border pl-2">
-								{items.map((section) => {
-									const current = section.key === activeKey;
-									return (
-										<Link
-											key={section.key}
-											to="/settings/$section"
-											params={{ section: section.key }}
-											onClick={onNavigate}
-											aria-current={current ? "page" : undefined}
-											className={cn(
-												itemClass(current, false),
-												"h-8 rounded-md px-2 text-[13px]",
-											)}
-										>
-											<span className="flex-1 truncate">{section.label}</span>
-										</Link>
-									);
-								})}
-							</div>
-						</motion.div>
-					)}
-				</AnimatePresence>
-			</div>
+				</CollapsibleTrigger>
+				<CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:animate-none!">
+					<div className="mb-1 ml-4 flex flex-col border-l border-sidebar-border pl-2">
+						{items.map((section) => {
+							const current = section.key === activeKey;
+							return (
+								<Link
+									key={section.key}
+									to="/settings/$section"
+									params={{ section: section.key }}
+									onClick={onNavigate}
+									aria-current={current ? "page" : undefined}
+									className={cn(
+										itemClass(current, false),
+										"h-8 rounded-md px-2 text-[13px]",
+									)}
+								>
+									<span className="flex-1 truncate">{section.label}</span>
+								</Link>
+							);
+						})}
+					</div>
+				</CollapsibleContent>
+			</Collapsible>
 		);
 	});
 };
@@ -270,9 +258,8 @@ export const SidebarContent = ({
 		<div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-sidebar-foreground">
 			<nav
 				aria-label="Primary"
-				className="relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto"
+				className="flex min-h-0 flex-1 flex-col overflow-y-auto"
 			>
-				<SlidingPill className="rounded-lg bg-sidebar-accent" />
 				{items.map((item) => {
 					const active = item.match.test(pathname);
 					return (
