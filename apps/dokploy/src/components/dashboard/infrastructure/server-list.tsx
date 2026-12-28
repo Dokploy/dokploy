@@ -42,12 +42,12 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 	];
 
 	return (
-		<div className="max-w-full flex-[1_1_260px] border-r border-border max-[900px]:border-r-0 max-[900px]:border-b">
+		<div className="flex-none border-border max-[1180px]:border-b min-[1181px]:w-56 min-[1181px]:border-r">
 			<nav
 				aria-label="Servers"
-				className="flex flex-col gap-2.5 px-4 pt-7 pb-10 min-[901px]:sticky min-[901px]:top-[57px] min-[901px]:max-h-[calc(100vh-57px)] min-[901px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
+				className="flex flex-col gap-0.5 px-2 py-3 min-[1181px]:sticky min-[1181px]:top-14 min-[1181px]:max-h-[calc(100vh-56px)] min-[1181px]:overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#262626_transparent]"
 			>
-				<div className="flex items-center gap-2 px-1 pb-1.5">
+				<div className="flex items-center gap-2 pb-1.5 pl-2">
 					<span className="app-label">Servers · {items.length}</span>
 					<span className="flex-1" />
 					{permissions?.server.create && (
@@ -55,7 +55,7 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 							<button
 								type="button"
 								aria-label="Add server"
-								className="flex size-[30px] items-center justify-center border border-input transition-colors hover:border-muted-foreground/40 hover:bg-accent rounded-md"
+								className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							>
 								<PlusIcon className="size-3.5" />
 							</button>
@@ -73,26 +73,17 @@ export const ServerList = ({ servers, selectedId, section }: Props) => {
 							}
 							params={{ serverId: item.serverId ?? LOCAL_SERVER }}
 							aria-current={selected ? "page" : undefined}
+							title={item.ipAddress || undefined}
 							className={cn(
-								"flex w-full flex-col gap-2.5 border border-border bg-card p-3.5 transition-colors hover:bg-muted rounded-lg",
-								selected && "border-foreground bg-accent hover:bg-accent",
+								"flex h-8 w-full items-center gap-2 rounded-md px-2 text-[14px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+								selected && "bg-accent font-medium text-foreground",
 							)}
 						>
-							<span className="flex w-full items-center gap-2">
-								<ConnectionDot serverId={item.serverId} />
-								<span className="truncate text-sm font-semibold">
-									{item.name}
-								</span>
-								<span className="flex-1" />
-								<span className="font-sans text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
-									{item.role}
-								</span>
+							<ConnectionDot serverId={item.serverId} />
+							<span className="min-w-0 flex-1 truncate">{item.name}</span>
+							<span className="text-[11px] font-normal text-muted-foreground">
+								{item.role}
 							</span>
-							{item.ipAddress && (
-								<span className="font-sans text-[11px] text-muted-foreground">
-									{item.ipAddress}
-								</span>
-							)}
 						</Link>
 					);
 				})}

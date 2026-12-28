@@ -177,7 +177,7 @@ export const HealthCheckForm = ({ id, type }: HealthCheckFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={() => form.setValue("Test", [...testCommands, ""])}
 						>

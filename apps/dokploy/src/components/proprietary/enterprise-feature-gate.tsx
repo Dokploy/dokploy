@@ -40,7 +40,7 @@ export function EnterpriseFeatureLocked({
 				/>
 			</div>
 			<div className="flex max-w-md flex-col items-center gap-1.5">
-				<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+				<span className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
 					Enterprise
 				</span>
 				<span
@@ -51,7 +51,7 @@ export function EnterpriseFeatureLocked({
 				>
 					{title}
 				</span>
-				<span className="text-[13px] leading-relaxed text-muted-foreground">
+				<span className="text-[14px] leading-relaxed text-muted-foreground">
 					{description}
 				</span>
 			</div>
