@@ -1,6 +1,7 @@
 import { Menu, PanelLeft } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ServerTime } from "~/components/layouts/server-time";
 import { UpdateServerButton } from "~/components/layouts/update-server";
 import { api } from "~/utils/api";
 
@@ -56,6 +57,7 @@ export const Header = ({ onToggleSidebar, onOpenMobileSidebar }: Props) => {
 					id={HEADER_SLOT_ID}
 					className="flex min-w-0 flex-1 items-center gap-2"
 				/>
+				{isCloud === false && <ServerTime />}
 				{!isCloud && permissions?.organization.update && <UpdateServerButton />}
 			</div>
 		</header>

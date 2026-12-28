@@ -1,4 +1,10 @@
-import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
+import {
+	Link,
+	Navigate,
+	Outlet,
+	useNavigate,
+	useSearch,
+} from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -38,11 +44,13 @@ export const InfrastructureLayout = ({
 		);
 	}
 
+	if (serverId && !server) return <Navigate to="/infrastructure" replace />;
+
 	return (
-		<div className="flex flex-1 flex-wrap max-[1180px]:content-start">
+		<div className="flex flex-1 flex-col border-t border-border group-has-data-banner/app:mt-4 min-[1181px]:flex-row">
 			<HeaderTitle>Infrastructure</HeaderTitle>
 			<ServerList servers={servers} selectedId={serverId} section={active} />
-			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
+			<div className="flex min-w-0 flex-1 flex-col max-[1180px]:flex-none gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
 				<ServerHeader serverId={serverId} name={server?.name} />
 				<SectionTabs
 					sections={sections}

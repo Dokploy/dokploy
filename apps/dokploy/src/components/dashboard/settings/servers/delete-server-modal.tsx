@@ -55,6 +55,11 @@ export const DeleteServerModal = ({
 					`Couldn't reach this host to remove the Vector logs and metrics agent; if it was deployed it may still be running: ${result.vectorAgentRemovalWarning}`,
 				);
 			}
+			// The infrastructure routes redirect from these cached lists.
+			await Promise.all([
+				utils.server.withSSHKey.invalidate(),
+				utils.server.buildServers.invalidate(),
+			]);
 			setOpen(false);
 			onDeleted?.();
 			utils.server.invalidate();

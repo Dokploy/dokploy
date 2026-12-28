@@ -113,7 +113,7 @@ function AppLayout() {
 				mobileOpen={mobileOpen}
 				onMobileOpenChange={setMobileOpen}
 			/>
-			<div className="flex min-w-0 flex-1 flex-col">
+			<div className="group/app flex min-w-0 flex-1 flex-col">
 				<Header
 					onToggleSidebar={() => setCollapsed((prev) => !prev)}
 					onOpenMobileSidebar={() => setMobileOpen(true)}
