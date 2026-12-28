@@ -189,6 +189,7 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 							/>
 						) : (
 							<ListTable
+								className="max-lg:[&_:is(th,td):nth-child(3)]:hidden max-lg:[&_:is(th,td):nth-child(4)]:hidden"
 								columns={COLUMNS.map((column) => (
 									<SortHeader
 										key={column.column}

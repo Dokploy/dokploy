@@ -29,10 +29,10 @@ import type { RouterOutputs } from "~/utils/api";
 
 export const SETTINGS_GROUPS = [
 	"Account",
-	"Organization",
 	"Integrations",
 	"Security",
 	"Instance",
+	"Organization",
 	"Billing",
 	"Enterprise",
 ] as const;

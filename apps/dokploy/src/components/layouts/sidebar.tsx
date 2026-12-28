@@ -14,6 +14,8 @@ import {
 	Plug,
 	Server,
 	ShieldCheck,
+	Users,
+	X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -84,7 +86,7 @@ const useNavItems = (): NavItem[] => {
 
 const itemClass = (active: boolean, collapsed: boolean) =>
 	cn(
-		"flex flex-none items-center rounded-lg font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+		"flex flex-none items-center rounded-lg font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 		active
 			? "text-sidebar-accent-foreground"
 			: "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -106,18 +108,15 @@ const useSettingsSections = () => {
 	);
 };
 
-type SidebarGroup = Exclude<
-	(typeof SETTINGS_GROUPS)[number],
-	"Account" | "Organization"
->;
+type SidebarGroup = Exclude<(typeof SETTINGS_GROUPS)[number], "Account">;
 
-// Account and Organization pages live in the profile menu instead.
+// Account pages live in the profile menu instead.
 const SIDEBAR_GROUPS = SETTINGS_GROUPS.filter(
-	(group): group is SidebarGroup =>
-		group !== "Account" && group !== "Organization",
+	(group): group is SidebarGroup => group !== "Account",
 );
 
 const GROUP_ICONS: Record<SidebarGroup, LucideIcon> = {
+	Organization: Users,
 	Integrations: Plug,
 	Security: ShieldCheck,
 	Instance: HardDrive,
@@ -203,7 +202,7 @@ const SettingsGroups = ({
 							}}
 							className="overflow-hidden"
 						>
-							<div className="mb-1 ml-4 flex flex-col border-l border-sidebar-border pl-2">
+							<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
 								{items.map((section) => {
 									const current = section.key === activeKey;
 									return (
@@ -231,25 +230,27 @@ const SettingsGroups = ({
 	});
 };
 
+const FOOTER_BUTTON =
+	"flex flex-none items-center justify-center rounded-lg border border-input text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground";
+
 interface Props {
 	collapsed?: boolean;
 	onToggle?: () => void;
 	onNavigate?: () => void;
+	onClose?: () => void;
 }
 
 export const SidebarContent = ({
 	collapsed = false,
 	onToggle,
 	onNavigate,
+	onClose,
 }: Props) => {
 	const items = useNavItems();
 	const sections = useSettingsSections();
 	const settingsSections = sections.filter((section) =>
 		SIDEBAR_GROUPS.some((group) => group === section.group),
 	);
-	const organizationSection = sections.find(
-		(section) => section.group === "Organization",
-	)?.key;
 	const { config: whitelabeling } = useWhitelabeling();
 	const pathname = useLocation({ select: (location) => location.pathname });
 
@@ -270,7 +271,7 @@ export const SidebarContent = ({
 		<div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-sidebar-foreground">
 			<nav
 				aria-label="Primary"
-				className="relative isolate flex min-h-0 flex-1 flex-col overflow-y-auto"
+				className="relative isolate flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
 			>
 				<SlidingPill className="rounded-lg bg-sidebar-accent" />
 				{items.map((item) => {
@@ -340,11 +341,7 @@ export const SidebarContent = ({
 
 			<div className="-mx-4 flex-none border-t border-sidebar-border px-4 pt-3">
 				<div className={cn("flex items-center gap-2", collapsed && "flex-col")}>
-					<AccountMenu
-						collapsed={collapsed}
-						organizationSection={organizationSection}
-						onNavigate={onNavigate}
-					/>
+					<AccountMenu collapsed={collapsed} onNavigate={onNavigate} />
 					{onToggle && (
 						<button
 							type="button"
@@ -352,12 +349,19 @@ export const SidebarContent = ({
 							title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
 							aria-expanded={!collapsed}
 							onClick={onToggle}
-							className={cn(
-								"flex flex-none items-center justify-center rounded-lg border border-input text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-								collapsed ? "size-8" : "size-10",
-							)}
+							className={cn(FOOTER_BUTTON, collapsed ? "size-8" : "size-10")}
 						>
 							<PanelLeft className="size-4" />
+						</button>
+					)}
+					{onClose && (
+						<button
+							type="button"
+							aria-label="Close menu"
+							onClick={onClose}
+							className={cn(FOOTER_BUTTON, "size-10")}
+						>
+							<X className="size-4" />
 						</button>
 					)}
 				</div>

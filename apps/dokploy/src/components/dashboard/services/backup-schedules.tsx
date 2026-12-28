@@ -50,6 +50,7 @@ export const BackupSchedules = ({
 		>
 			<ListTable
 				columns={["Service", "Schedule", "Destination", "Keep", "Last run"]}
+				className="max-xl:[&_:is(th,td):nth-child(3)]:hidden max-xl:[&_:is(th,td):nth-child(4)]:hidden max-md:[&_:is(th,td):nth-child(5)]:hidden"
 			>
 				{(showAll ? sorted : sorted.slice(0, LIMIT)).map((schedule) => {
 					const { lastRun } = schedule;
@@ -64,8 +65,8 @@ export const BackupSchedules = ({
 							<td className={LIST_TD}>
 								<BackupService backup={schedule} />
 							</td>
-							<td className={cn(LIST_TD, "whitespace-nowrap")}>
-								<div className="flex items-center gap-2">
+							<td className={cn(LIST_TD, "xl:whitespace-nowrap")}>
+								<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
 									{preset && <span>{preset.label}</span>}
 									<span className="font-mono text-xs text-muted-foreground">
 										{schedule.schedule}

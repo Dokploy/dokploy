@@ -1,7 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
-	Building2,
 	EllipsisVertical,
 	LogOut,
 	Palette,
@@ -25,17 +24,15 @@ import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ThemeSwitcher } from "./theme-switcher";
 
+// A little longer than the sidebar takes to change width.
+const SIDEBAR_SETTLE_MS = 400;
+
 interface Props {
 	collapsed?: boolean;
-	organizationSection?: string;
 	onNavigate?: () => void;
 }
 
-export const AccountMenu = ({
-	collapsed = false,
-	organizationSection,
-	onNavigate,
-}: Props) => {
+export const AccountMenu = ({ collapsed = false, onNavigate }: Props) => {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const { data: user } = api.user.get.useQuery();
@@ -45,11 +42,25 @@ export const AccountMenu = ({
 		undefined,
 	);
 
+	const toggledAt = useRef(Number.NEGATIVE_INFINITY);
+	const previousCollapsed = useRef(collapsed);
+
 	useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+	useEffect(() => {
+		if (previousCollapsed.current === collapsed) return;
+		previousCollapsed.current = collapsed;
+		toggledAt.current = performance.now();
+		clearTimeout(hoverTimer.current);
+	}, [collapsed]);
 
 	// The close delay lets the pointer cross the gap between the button and the menu.
 	const hover = (next: boolean) => (e: PointerEvent) => {
 		if (e.pointerType !== "mouse") return;
+		// Expanding the sidebar moves this button under a pointer that was on the toggle.
+		if (next && performance.now() - toggledAt.current < SIDEBAR_SETTLE_MS) {
+			return;
+		}
 		clearTimeout(hoverTimer.current);
 		hoverTimer.current = setTimeout(() => setOpen(next), next ? 80 : 200);
 	};
@@ -118,18 +129,6 @@ export const AccountMenu = ({
 						Sessions
 					</Link>
 				</DropdownMenuItem>
-				{organizationSection && (
-					<DropdownMenuItem asChild className="h-8">
-						<Link
-							onClick={onNavigate}
-							to="/settings/$section"
-							params={{ section: organizationSection }}
-						>
-							<Building2 className="text-muted-foreground" />
-							Organization
-						</Link>
-					</DropdownMenuItem>
-				)}
 				<DropdownMenuSeparator />
 				<div className="flex h-8 items-center justify-between px-1.5 text-sm">
 					<span className="flex items-center gap-1.5">

@@ -1,5 +1,5 @@
 import { ArrowUpDown, Boxes, Loader2, PlusIcon, Search } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "~/components/shared/list-states";
 import { SectionFrame } from "~/components/shared/section-card";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
@@ -42,7 +42,6 @@ interface Props {
 	environmentId: string;
 	projectName?: string;
 	loading?: boolean;
-	menu?: ReactNode;
 	onOpen: (serviceId: string, tab?: string) => void;
 }
 
@@ -51,7 +50,6 @@ export const ServicesGrid = ({
 	environmentId,
 	projectName,
 	loading,
-	menu,
 	onOpen,
 }: Props) => {
 	const { canDeploy, canSelect, act, dialog } = useNodeActions(environmentId);
@@ -205,10 +203,13 @@ export const ServicesGrid = ({
 								className="pl-2"
 							/>
 						)}
-						<div className="ml-auto">{menu}</div>
 						{permissions?.service.create && (
 							<>
-								<Button size="sm" onClick={() => setCreating(true)}>
+								<Button
+									size="sm"
+									className="ml-auto"
+									onClick={() => setCreating(true)}
+								>
 									<PlusIcon />
 									Create
 								</Button>

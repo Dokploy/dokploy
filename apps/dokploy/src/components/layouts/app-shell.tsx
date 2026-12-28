@@ -80,10 +80,14 @@ export const AppShell = ({ banner, children }: Props) => {
 				<SheetContent
 					side="left"
 					aria-describedby={undefined}
-					className="gap-0 bg-sidebar pt-10"
+					showCloseButton={false}
+					className="gap-0 bg-sidebar"
 				>
 					<SheetTitle className="sr-only">Menu</SheetTitle>
-					<SidebarContent onNavigate={() => setMenuOpen(false)} />
+					<SidebarContent
+						onNavigate={() => setMenuOpen(false)}
+						onClose={() => setMenuOpen(false)}
+					/>
 				</SheetContent>
 			</Sheet>
 		</div>

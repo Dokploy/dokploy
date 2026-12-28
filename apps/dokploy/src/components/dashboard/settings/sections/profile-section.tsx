@@ -175,7 +175,7 @@ function AvatarRow() {
 	);
 }
 
-const CONTROL = "w-full sm:w-[380px] sm:flex-none";
+const CONTROL = "w-full lg:w-[380px] lg:flex-none";
 
 function DetailsForm() {
 	const utils = api.useUtils();

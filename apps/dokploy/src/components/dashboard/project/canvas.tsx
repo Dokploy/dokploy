@@ -1,13 +1,6 @@
 import { Loader2, PlusIcon } from "lucide-react";
 import { animate } from "motion/react";
-import {
-	memo,
-	type ReactNode,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -47,7 +40,6 @@ interface Props {
 	projectName?: string;
 	loading?: boolean;
 	/** Shown under the controls, also when there are no services yet. */
-	menu?: ReactNode;
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
@@ -135,7 +127,6 @@ export const Canvas = ({
 	environmentName,
 	projectName,
 	loading,
-	menu,
 	onOpen,
 }: Props) => {
 	const utils = api.useUtils();
@@ -342,7 +333,7 @@ export const Canvas = ({
 			const node = viewport.querySelector<HTMLElement>(
 				`[data-node-id="${selectedId}"]`,
 			);
-			if (!node || window.innerWidth < 768) return;
+			if (!node || window.innerWidth < 1024) return;
 			// Worked out from the view, as the card may still be gliding on screen.
 			const current = viewRef.current;
 			const left = current.x + node.offsetLeft * current.zoom;
@@ -667,7 +658,6 @@ export const Canvas = ({
 						onToggleLock={toggleLock}
 					/>
 				)}
-				{menu}
 			</div>
 			{canCreate && (
 				<CreateServiceDialog

@@ -24,7 +24,7 @@ export const ServiceCheckbox = ({
 		checked={selected}
 		onCheckedChange={onToggle}
 		className={cn(
-			"absolute -bottom-1.5 -left-1.5 size-5 border-muted-foreground/60 bg-background transition-opacity data-checked:border-muted-foreground/60 data-checked:bg-accent data-checked:text-foreground dark:bg-background dark:data-checked:bg-accent",
+			"absolute right-4 bottom-4 size-5 lg:right-auto lg:-bottom-1.5 lg:-left-1.5 border-muted-foreground/60 bg-background transition-opacity data-checked:border-muted-foreground/60 data-checked:bg-accent data-checked:text-foreground dark:bg-background dark:data-checked:bg-accent",
 			!selected &&
 				"opacity-0 focus-visible:opacity-100 group-hover/card:opacity-100 pointer-coarse:opacity-100",
 		)}

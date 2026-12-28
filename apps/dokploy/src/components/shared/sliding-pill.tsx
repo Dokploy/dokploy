@@ -73,6 +73,10 @@ export const SlidingPill = ({ className, handoverKey }: Props) => {
 				next.height === box.height;
 			if (unchanged) return;
 			box = next;
+			if (container.scrollWidth > container.clientWidth) {
+				container.scrollLeft =
+					next.x - (container.clientWidth - next.width) / 2;
+			}
 			const from = startsFrom;
 			startsFrom = undefined;
 			// Outside a tab change the item itself moved (a group opening, a resize), so stick to it.

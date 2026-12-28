@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { TagBadge } from "~/components/shared/tag-badge";
-import { ProjectActions } from "./project-actions";
+import { ProjectActions, useProjectContextMenu } from "./project-actions";
 import type { ProjectRow } from "./project-services";
 import { STATUS_LABEL, StatusDot } from "./status-dot";
 
@@ -9,9 +9,13 @@ const MAX_CHIPS = 6;
 
 export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 	const envCount = project.environments.length;
+	const { onContextMenu, contextMenu } = useProjectContextMenu();
 
 	return (
-		<article className="app-stack flex min-w-0 flex-col">
+		<article
+			onContextMenu={onContextMenu}
+			className="app-stack flex min-w-0 flex-col"
+		>
 			<div className="flex h-9 flex-none items-center gap-2 pr-1.5 pl-4 text-xs tracking-wide text-muted-foreground">
 				<StatusDot status={health} />
 				<span className="truncate">
@@ -22,7 +26,11 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 					{envCount} {envCount === 1 ? "environment" : "environments"}
 				</span>
 				<span className="flex-1" />
-				<ProjectActions project={project} hasServices={services.length > 0} />
+				<ProjectActions
+					project={project}
+					hasServices={services.length > 0}
+					contextMenu={contextMenu}
+				/>
 			</div>
 			<div className="app-sheet flex flex-1 flex-col gap-4 p-4 transition-colors hover:border-muted-foreground/40">
 				<div className="flex items-start gap-3">
@@ -54,10 +62,10 @@ export const ProjectCard = ({ project, services, health }: ProjectRow) => {
 					{services.slice(0, MAX_CHIPS).map((service) => (
 						<span
 							key={service.id}
-							className="inline-flex h-[26px] items-center gap-1.5 px-2 text-xs text-foreground/85 ring-1 ring-border ring-inset rounded-md"
+							className="inline-flex h-[26px] max-w-full items-center gap-1.5 px-2 text-xs text-foreground/85 ring-1 ring-border ring-inset rounded-md"
 						>
 							<StatusDot status={service.status} />
-							{service.name}
+							<span className="truncate">{service.name}</span>
 						</span>
 					))}
 					{services.length > MAX_CHIPS && (

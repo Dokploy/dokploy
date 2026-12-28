@@ -4,7 +4,6 @@ import { format, formatDistanceToNowStrict } from "date-fns";
 import { Mail, MoreHorizontal, Search } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
-import { TagManager } from "~/components/dashboard/settings/tags/tag-manager";
 import { AddInvitation } from "~/components/dashboard/settings/users/add-invitation";
 import { AddUserPermissions } from "~/components/dashboard/settings/users/add-permissions";
 import { ChangeRole } from "~/components/dashboard/settings/users/change-role";
@@ -33,12 +32,9 @@ import { withSensitiveVerification } from "~/lib/sensitive-action";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
-type Tab = "members" | "invitations" | "access" | "roles" | "security" | "tags";
+type Tab = "members" | "invitations" | "access" | "roles" | "security";
 
-// Tags has its own permission and URL, but shares the tab bar with the Organization page.
-export const TagsSection = () => <UsersSection section="tags" />;
-
-export function UsersSection({ section = "members" }: { section?: Tab }) {
+export function UsersSection() {
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canReadMembers = !!permissions?.member.read;
@@ -75,34 +71,30 @@ export function UsersSection({ section = "members" }: { section?: Tab }) {
 		{ id: "access", label: "Project access", visible: isOwnerOrAdmin },
 		{ id: "roles", label: "Roles", visible: isOwnerOrAdmin },
 		{ id: "security", label: "Security", visible: isOwner },
-		{ id: "tags", label: "Tags", visible: !!permissions?.tag.read },
 	];
 	const visible = tabs.filter((t) => t.visible);
-	const active = visible.find((t) => t.id === tab)?.id ?? section;
+	const active = visible.find((t) => t.id === tab)?.id ?? "members";
 	const contentRef = useRef<HTMLDivElement>(null);
 	useSlideIn(contentRef, {
 		id: visible.length ? active : undefined,
 		index: visible.findIndex((t) => t.id === active),
-		handoverKey: "organization-content",
+		handoverKey: "members-content",
 	});
 
 	return (
 		<div className="flex flex-col gap-4">
 			{visible.length > 1 && (
-				<nav aria-label="Organization sections" className={TAB_BAR}>
-					<SlidingPill className={TAB_PILL} handoverKey="organization-tabs" />
+				<nav aria-label="Members sections" className={TAB_BAR}>
+					<SlidingPill className={TAB_PILL} handoverKey="members-tabs" />
 					{visible.map((t) => (
 						<Link
 							key={t.id}
 							to={
-								t.id === "members" || t.id === "tags"
+								t.id === "members"
 									? "/settings/$section"
 									: "/settings/users/$tab"
 							}
-							params={{
-								section: t.id === "tags" ? "tags" : "users",
-								tab: t.id,
-							}}
+							params={{ section: "users", tab: t.id }}
 							activeOptions={{ exact: true }}
 							aria-current={t.id === active ? "page" : undefined}
 							className={tabItem(t.id === active)}
@@ -123,7 +115,6 @@ export function UsersSection({ section = "members" }: { section?: Tab }) {
 				{active === "access" && <ShowProjectAssignments />}
 				{active === "roles" && <ManageCustomRoles />}
 				{active === "security" && <SecuritySettings />}
-				{active === "tags" && <TagManager />}
 			</div>
 		</div>
 	);
@@ -332,7 +323,7 @@ function SearchField({
 	placeholder: string;
 }) {
 	return (
-		<label className="app-field flex h-8 w-[260px] items-center gap-2 border px-2.5 text-sm">
+		<label className="app-field flex h-8 min-w-0 flex-1 items-center sm:max-w-[260px] gap-2 border px-2.5 text-sm">
 			<Search className="size-3.5 flex-none text-muted-foreground" />
 			<span className="sr-only">{placeholder}</span>
 			<input

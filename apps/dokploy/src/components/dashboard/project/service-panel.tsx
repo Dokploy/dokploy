@@ -85,15 +85,7 @@ export const ServicePanel = ({
 			}),
 			replace: true,
 		});
-	const tabsRef = useRef<HTMLDivElement>(null);
 
-	useEffect(() => {
-		const list = tabsRef.current;
-		const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-		if (!list || !selected) return;
-		list.scrollLeft =
-			selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
-	}, [current]);
 	return (
 		<div className="flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-200 motion-reduce:animate-none">
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
@@ -168,7 +160,7 @@ export const ServicePanel = ({
 				{description && (
 					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
-				<div ref={tabsRef} role="tablist" className={TAB_BAR}>
+				<div role="tablist" className={TAB_BAR}>
 					<SlidingPill className={TAB_PILL} />
 					{tabs.map((s) => (
 						<button

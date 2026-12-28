@@ -14,7 +14,6 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { CONTROL_BOX, CONTROL_BUTTON } from "./canvas-controls";
 import { ProjectSettings } from "./project-settings";
 import { SharedVariables } from "./shared-variables";
 
@@ -36,24 +35,14 @@ export const ProjectMenu = ({ projectId, environmentId }: Props) => {
 	return (
 		<>
 			<DropdownMenu>
-				<div className={CONTROL_BOX}>
-					<DropdownMenuTrigger
-						aria-label="Variables and settings"
-						title="Variables and settings"
-						className={cn(
-							CONTROL_BUTTON,
-							"data-[state=open]:bg-accent data-[state=open]:text-foreground",
-						)}
-					>
-						<Layers className="size-3.5" />
-					</DropdownMenuTrigger>
-				</div>
-				<DropdownMenuContent
-					side="right"
-					align="end"
-					sideOffset={12}
-					className="w-44"
+				<DropdownMenuTrigger
+					aria-label="Variables and settings"
+					title="Variables and settings"
+					className="flex size-[34px] flex-none items-center justify-center rounded-lg border border-border text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground"
 				>
+					<Layers className="size-4" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="start" className="w-44">
 					{(permissions?.projectEnvVars.read ||
 						permissions?.environmentEnvVars.read) && (
 						<DropdownMenuItem

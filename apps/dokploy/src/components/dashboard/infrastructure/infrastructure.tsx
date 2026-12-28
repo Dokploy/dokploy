@@ -211,18 +211,8 @@ const SectionTabs = ({
 	active?: InfraSection;
 	serverParam: string;
 }) => {
-	const navRef = useRef<HTMLElement>(null);
-
-	useEffect(() => {
-		const nav = navRef.current;
-		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (!nav || !current) return;
-		nav.scrollLeft =
-			current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
-	}, [active]);
-
 	return (
-		<nav ref={navRef} aria-label="Server sections" className={TAB_BAR}>
+		<nav aria-label="Server sections" className={TAB_BAR}>
 			<SlidingPill className={TAB_PILL} />
 			{sections.map((section) => (
 				<Link

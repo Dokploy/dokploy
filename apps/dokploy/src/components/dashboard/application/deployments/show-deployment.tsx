@@ -320,7 +320,7 @@ export const StackedPanel = ({
 				!frame && "top-14 w-[min(1080px,calc(100vw-96px))]",
 			)}
 		>
-			<div className="flex items-center gap-3 border-b border-border px-6 pt-5 pb-4">
+			<div className="flex items-center gap-3 border-b border-border px-4 pt-5 pb-4 sm:px-6">
 				<span className="min-w-0 truncate text-lg font-medium" title={title}>
 					{title}
 				</span>
@@ -331,7 +331,7 @@ export const StackedPanel = ({
 				)}
 				{status}
 				{meta && (
-					<span className="ml-auto shrink-0 text-xs text-muted-foreground">
+					<span className="ml-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">
 						{meta}
 					</span>
 				)}
@@ -340,7 +340,7 @@ export const StackedPanel = ({
 					size="icon"
 					className={cn(
 						"size-8 shrink-0 text-muted-foreground",
-						!meta && "ml-auto",
+						meta ? "max-sm:ml-auto" : "ml-auto",
 					)}
 					aria-label="Close"
 					onClick={close}

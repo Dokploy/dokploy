@@ -9,10 +9,10 @@ import {
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 
-export const CONTROL_BOX =
+const CONTROL_BOX =
 	"flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-sm";
 
-export const CONTROL_BUTTON =
+const CONTROL_BUTTON =
 	"flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40";
 
 interface Props {

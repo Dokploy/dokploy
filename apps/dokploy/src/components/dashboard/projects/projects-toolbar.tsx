@@ -110,7 +110,7 @@ const ViewButton = ({ label, active, onClick, children }: ViewButtonProps) => (
 		aria-pressed={active}
 		onClick={onClick}
 		className={cn(
-			"inline-flex h-[34px] w-10 items-center justify-center transition-colors",
+			"inline-flex h-[34px] w-10 items-center justify-center outline-none transition-colors first:rounded-l-[7px] last:rounded-r-[7px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
 			active
 				? "bg-foreground/10 text-foreground"
 				: "text-muted-foreground hover:text-foreground",

@@ -107,20 +107,23 @@ export function ListLoader({ rows = 4 }: { rows?: number }) {
 	);
 }
 
-export const LIST_TH = "app-label border-b px-[18px] py-3 font-normal";
-export const LIST_TD = "border-b border-accent px-[18px] py-3 align-middle";
+export const LIST_TH = "app-label border-b px-3 py-3 lg:px-[18px] font-normal";
+export const LIST_TD =
+	"border-b border-accent px-3 py-3 lg:px-[18px] align-middle";
 export const LIST_ROW =
 	"transition-colors hover:bg-muted [&:last-child>td]:border-b-0";
 
 export function ListTable({
 	columns,
+	className,
 	children,
 }: {
 	columns: ReactNode[];
+	className?: string;
 	children: ReactNode;
 }) {
 	return (
-		<div className="app-sheet overflow-x-auto">
+		<div className={cn("app-sheet overflow-x-auto", className)}>
 			<table className="w-full text-left text-[13px]">
 				<thead>
 					<tr>

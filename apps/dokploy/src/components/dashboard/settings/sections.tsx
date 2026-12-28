@@ -18,10 +18,11 @@ import { LogsAndMetricsSection } from "./sections/logs-and-metrics-section";
 import { ProfileSection } from "./sections/profile-section";
 import { SessionsSection } from "./sections/sessions-section";
 import { SsoSection } from "./sections/sso-section";
-import { TagsSection, UsersSection } from "./sections/users-section";
+import { UsersSection } from "./sections/users-section";
 import { WebServerSection } from "./sections/web-server-section";
 import { WhitelabelingSection } from "./sections/whitelabeling-section";
 import { ShowDestinations as ShowSshKeys } from "./ssh-keys/show-ssh-keys";
+import { TagManager } from "./tags/tag-manager";
 import { ShowVaultProviders } from "./vault/show-vault-providers";
 
 const SECTION_COMPONENTS: Record<string, ComponentType> = {
@@ -31,7 +32,7 @@ const SECTION_COMPONENTS: Record<string, ComponentType> = {
 	sso: SsoSection,
 	"audit-logs": ShowAuditLogs,
 	"resource-limits": ResourceLimitsSection,
-	tags: TagsSection,
+	tags: TagManager,
 	whitelabeling: WhitelabelingSection,
 	"git-providers": ShowGitProviders,
 	registry: ShowRegistry,

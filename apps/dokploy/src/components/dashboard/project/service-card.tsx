@@ -62,7 +62,7 @@ export const ServiceCard = ({
 						className,
 					)}
 				>
-					<span className="flex max-w-full items-center gap-2.5">
+					<span className="flex max-w-full items-center gap-2.5 max-lg:pr-5">
 						<ServiceIcon
 							service={service}
 							className="size-5.5 flex-none stroke-[1.5] text-muted-foreground"
@@ -94,7 +94,7 @@ export const ServiceCard = ({
 					<TooltipProvider delayDuration={0}>
 						<ServiceStatusDot
 							status={service.status}
-							className="absolute -top-1 -right-1"
+							className="absolute top-4 right-4 lg:-top-1 lg:-right-1"
 						/>
 						<Tooltip>
 							<TooltipTrigger asChild>

@@ -48,16 +48,6 @@ export function SettingsView({
 
 	if (!current) return null;
 
-	// Members and Tags are tabs of one page, so they share its heading.
-	const { label, description } =
-		current.group === "Organization"
-			? {
-					label: "Organization",
-					description:
-						"Members, roles, project access and tags for this organization.",
-				}
-			: current;
-
 	return (
 		<div className="flex flex-1 flex-col">
 			<div className="flex flex-1 flex-wrap max-[760px]:content-start">
@@ -67,10 +57,10 @@ export function SettingsView({
 				>
 					<div className="flex flex-col gap-1">
 						<h1 className="m-0 text-xl font-semibold tracking-[-0.01em]">
-							{label}
+							{current.label}
 						</h1>
 						<p className="m-0 max-w-[620px] text-sm text-muted-foreground">
-							{description}
+							{current.description}
 						</p>
 					</div>
 					<div ref={contentRef} className="app-flat">

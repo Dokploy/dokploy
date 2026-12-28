@@ -60,8 +60,38 @@ export const ProjectPage = () => {
 			}),
 		});
 
-	const menu = (
-		<ProjectMenu projectId={projectId} environmentId={environmentId} />
+	const controls = (
+		<>
+			<fieldset
+				aria-label="Services view"
+				className="flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
+			>
+				{VIEWS.map(({ id, label, icon: Icon }) => (
+					<button
+						key={id}
+						type="button"
+						aria-label={label}
+						title={label}
+						aria-pressed={id === view}
+						onClick={() => {
+							setView(id);
+							// Grid shows a service as a full page, which would hide the grid just asked for.
+							if (id === "grid" && selected) openService();
+							localStorage.setItem(VIEW_KEY, id);
+						}}
+						className={cn(
+							"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
+							id === view && "bg-accent text-foreground",
+						)}
+					>
+						<Icon className="size-4" />
+					</button>
+				))}
+			</fieldset>
+			{environmentId && (
+				<ProjectMenu projectId={projectId} environmentId={environmentId} />
+			)}
+		</>
 	);
 
 	return (
@@ -81,33 +111,14 @@ export const ProjectPage = () => {
 						onSelect={(id) => navigate({ search: { environmentId: id } })}
 					/>
 				)}
-				<fieldset
-					aria-label="Services view"
-					className="flex flex-none gap-0.5 rounded-lg border border-border p-0.5"
-				>
-					{VIEWS.map(({ id, label, icon: Icon }) => (
-						<button
-							key={id}
-							type="button"
-							aria-label={label}
-							title={label}
-							aria-pressed={id === view}
-							onClick={() => {
-								setView(id);
-								// Grid shows a service as a full page, which would hide the grid just asked for.
-								if (id === "grid" && selected) openService();
-								localStorage.setItem(VIEW_KEY, id);
-							}}
-							className={cn(
-								"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
-								id === view && "bg-accent text-foreground",
-							)}
-						>
-							<Icon className="size-4" />
-						</button>
-					))}
-				</fieldset>
+				<div className="flex flex-none items-center gap-2 max-sm:hidden">
+					{controls}
+				</div>
 			</HeaderSlot>
+			{/* On a phone they would push the project and environment names out of the header. */}
+			<div className="flex flex-none items-center gap-2 border-b border-border px-4 py-2 sm:hidden">
+				{controls}
+			</div>
 			{environmentId && (
 				<div className="relative flex min-h-0 flex-1 overflow-hidden">
 					{view === "canvas" ? (
@@ -118,7 +129,6 @@ export const ProjectPage = () => {
 							environmentName={environment?.name}
 							projectName={environment?.project.name}
 							loading={!environment}
-							menu={menu}
 							onOpen={openService}
 						/>
 					) : (
@@ -131,7 +141,6 @@ export const ProjectPage = () => {
 									environmentId={environmentId}
 									projectName={environment?.project.name}
 									loading={!environment}
-									menu={menu}
 									onOpen={openService}
 								/>
 							</div>

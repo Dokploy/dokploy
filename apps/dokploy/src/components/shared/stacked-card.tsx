@@ -53,7 +53,7 @@ export const SettingRow = ({
 }) => {
 	const Title = htmlFor ? "label" : "span";
 	return (
-		<div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+		<div className="flex flex-col gap-3 px-4 py-3.5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
 			<div className="flex min-w-0 flex-col gap-0.5">
 				<div className="flex items-center gap-2">
 					<Title htmlFor={htmlFor} className="text-sm font-medium">

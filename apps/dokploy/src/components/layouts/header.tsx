@@ -49,9 +49,6 @@ export const HeaderSlot = ({ children }: { children: ReactNode }) => {
 	return slot ? createPortal(children, slot) : null;
 };
 
-const QUIET =
-	"[@media(hover:hover)]:opacity-0 group-hover/org:opacity-100 group-focus/org:opacity-100 focus-visible:opacity-100";
-
 const DefaultOrgStar = ({
 	isDefault,
 	onSet,
@@ -73,7 +70,7 @@ const DefaultOrgStar = ({
 		onKeyDown={(e) => e.stopPropagation()}
 		className={cn(
 			"flex size-6 flex-none items-center justify-center rounded-md transition-colors hover:bg-foreground/10",
-			isDefault ? "text-amber-500" : cn("text-muted-foreground", QUIET),
+			isDefault ? "text-amber-500" : "text-muted-foreground",
 		)}
 	>
 		<Star
@@ -105,7 +102,6 @@ const OrgRowAction = ({
 		onKeyDown={(e) => e.stopPropagation()}
 		className={cn(
 			"flex size-6 flex-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground",
-			QUIET,
 			className,
 		)}
 	>
@@ -202,7 +198,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 								return (
 									<DropdownMenuItem
 										key={org.id}
-										className="group/org h-10 gap-2.5"
+										className="h-10 gap-2.5"
 										onSelect={async () => {
 											await authClient.organization.setActive({
 												organizationId: org.id,
