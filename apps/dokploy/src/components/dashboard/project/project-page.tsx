@@ -86,7 +86,7 @@ export const ProjectPage = () => {
 		});
 
 	return (
-		<div className="flex h-[calc(100dvh-56px)] flex-col">
+		<div className="absolute inset-0 flex flex-col">
 			<HeaderSlot>
 				<Link
 					to="/projects"

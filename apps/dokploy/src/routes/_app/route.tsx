@@ -105,7 +105,7 @@ function AppLayout() {
 			style={
 				{ "--sidebar-width": collapsed ? "4.25rem" : "18rem" } as CSSProperties
 			}
-			className="flex min-h-screen bg-background text-foreground"
+			className="flex min-h-dvh bg-background text-foreground"
 		>
 			<AppSidebar
 				collapsed={collapsed}
@@ -120,7 +120,7 @@ function AppLayout() {
 				/>
 				{demo && <DemoBanner />}
 				{isCloud === true && <NoServerBanner />}
-				<main className="flex min-w-0 flex-1 flex-col">
+				<main className="relative flex min-w-0 flex-1 flex-col">
 					<Outlet />
 				</main>
 			</div>

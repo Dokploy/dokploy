@@ -129,47 +129,50 @@ export const NoServers = () => {
 		}
 	};
 	return (
-		<div className="flex flex-1 items-center justify-center p-8">
-			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-				<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
-					<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
-					<ServerIcon className="size-6 text-muted-foreground" />
-					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<span className="text-base font-semibold">No servers yet</span>
-					<span className="text-[14px] leading-relaxed text-muted-foreground">
-						Connect a remote server to manage it from here.
-					</span>
-				</div>
-				<div className="flex flex-wrap justify-center gap-1.5">
-					{[
-						{ icon: BoxIcon, label: "Containers" },
-						{ icon: LayersIcon, label: "Swarm" },
-						{ icon: NetworkIcon, label: "Networks" },
-						{ icon: GlobeIcon, label: "Traefik" },
-					].map(({ icon: Icon, label }) => (
-						<span
-							key={label}
-							className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
-						>
-							<Icon className="size-3.5" />
-							{label}
+		<div className="flex flex-1 flex-col p-2 sm:p-4">
+			<HeaderTitle>Infrastructure</HeaderTitle>
+			<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed p-8">
+				<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+					<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
+						<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
+						<ServerIcon className="size-6 text-muted-foreground" />
+						<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
+					</div>
+					<div className="flex flex-col gap-1.5">
+						<span className="text-base font-semibold">No servers yet</span>
+						<span className="text-[14px] leading-relaxed text-muted-foreground">
+							Connect a remote server to manage it from here.
 						</span>
-					))}
+					</div>
+					<div className="flex flex-wrap justify-center gap-1.5">
+						{[
+							{ icon: BoxIcon, label: "Containers" },
+							{ icon: LayersIcon, label: "Swarm" },
+							{ icon: NetworkIcon, label: "Networks" },
+							{ icon: GlobeIcon, label: "Traefik" },
+						].map(({ icon: Icon, label }) => (
+							<span
+								key={label}
+								className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
+							>
+								<Icon className="size-3.5" />
+								{label}
+							</span>
+						))}
+					</div>
+					{permissions?.server.create && (
+						<>
+							<Button onClick={() => setIsAddOpen(true)}>
+								<PlusIcon className="size-4" />
+								Add Server
+							</Button>
+							<HandleServers
+								open={isAddOpen}
+								onOpenChange={handleAddOpenChange}
+							/>
+						</>
+					)}
 				</div>
-				{permissions?.server.create && (
-					<>
-						<Button onClick={() => setIsAddOpen(true)}>
-							<PlusIcon className="size-4" />
-							Add Server
-						</Button>
-						<HandleServers
-							open={isAddOpen}
-							onOpenChange={handleAddOpenChange}
-						/>
-					</>
-				)}
 			</div>
 		</div>
 	);
