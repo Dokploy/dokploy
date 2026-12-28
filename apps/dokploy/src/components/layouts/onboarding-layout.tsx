@@ -95,7 +95,7 @@ const BrandPanel = () => {
 				/>
 				<Brand className="relative" />
 				<div className="relative flex flex-col gap-5">
-					<p className="text-4xl leading-[1.15] font-bold tracking-[-0.02em] text-balance dark:[text-shadow:0_0_25px_color-mix(in_srgb,var(--foreground)_40%,transparent)]">
+					<p className="text-4xl leading-[1.15] font-bold tracking-[-0.02em] text-balance">
 						Deploy on servers you own.
 					</p>
 					<p className="text-lg text-balance text-muted-foreground">
