@@ -1,5 +1,5 @@
 import { ArrowUpDown, Boxes, Loader2, Search } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "~/components/shared/list-states";
 import { SectionFrame } from "~/components/shared/section-card";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
@@ -62,19 +62,14 @@ export const ServicesGrid = ({
 			"lastDeploy-desc",
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
-		{ enabled: !!permissions?.deployment.read },
+	const [sortField, sortDirection] = sort.split("-");
+	const { data: lastDeployments } = api.deployment.lastByEnvironment.useQuery(
+		{ environmentId },
+		{
+			enabled: sortField === "lastDeploy" && !!permissions?.deployment.read,
+			refetchInterval: 5000,
+		},
 	);
-	const lastDeployedAt = useMemo(() => {
-		const latest = new Map<string, number>();
-		for (const { application, compose, createdAt } of deployments ?? []) {
-			const id = application?.applicationId ?? compose?.composeId;
-			// Deployments arrive newest first, so the first one seen is the latest.
-			if (id && !latest.has(id)) latest.set(id, new Date(createdAt).getTime());
-		}
-		return latest;
-	}, [deployments]);
 
 	if (loading) {
 		return (
@@ -102,12 +97,15 @@ export const ServicesGrid = ({
 				s.domain?.toLowerCase().includes(q)),
 	);
 
-	const [sortField, sortDirection] = sort.split("-");
+	const lastDeployedAt = new Map(
+		lastDeployments?.map((d) => [d.serviceId, d.createdAt ?? ""]),
+	);
 	visible.sort((a, b) => {
 		if (sortField === "lastDeploy") {
 			return (
-				(lastDeployedAt.get(b.id) ?? 0) - (lastDeployedAt.get(a.id) ?? 0) ||
-				compareServices(b, a)
+				(lastDeployedAt.get(b.id) ?? "").localeCompare(
+					lastDeployedAt.get(a.id) ?? "",
+				) || compareServices(b, a)
 			);
 		}
 		return sortDirection === "asc"

@@ -106,14 +106,28 @@ export const BulkActions = ({ services, environmentId, onDone }: Props) => {
 		setOpen(true);
 	};
 
-	const runEach = async (each: Exclude<BulkAction, "duplicate">) => {
+	const runAction = (service: CanvasService) => {
+		if (action !== "duplicate") {
+			return runServiceAction(action, service, {
+				deleteVolumes,
+				targetEnvironmentId: targetId,
+			});
+		}
+		// With duplicateInSameProject, sourceEnvironmentId is where the copy is created.
+		return duplicate.mutateAsync({
+			sourceEnvironmentId: targetId,
+			name: "Bulk duplicate",
+			includeServices: true,
+			selectedServices: [{ id: service.id, type: service.type }],
+			duplicateInSameProject: true,
+		});
+	};
+
+	const runAll = async () => {
 		const failedIds: string[] = [];
 		for (const [index, service] of services.entries()) {
 			try {
-				await runServiceAction(each, service, {
-					deleteVolumes,
-					targetEnvironmentId: targetId,
-				});
+				await runAction(service);
 			} catch (error) {
 				const { message } = error as Error;
 				if (message === VERIFICATION_CANCELLED_MESSAGE) {
@@ -128,27 +142,9 @@ export const BulkActions = ({ services, environmentId, onDone }: Props) => {
 		return failedIds;
 	};
 
-	const runDuplicate = async () => {
-		try {
-			// With duplicateInSameProject, sourceEnvironmentId is where the copies are created.
-			await duplicate.mutateAsync({
-				sourceEnvironmentId: targetId,
-				name: "Bulk duplicate",
-				includeServices: true,
-				selectedServices: services.map(({ id, type }) => ({ id, type })),
-				duplicateInSameProject: true,
-			});
-			return [];
-		} catch (error) {
-			toast.error((error as Error).message);
-			return services.map((s) => s.id);
-		}
-	};
-
 	const onConfirm = async () => {
 		setPending(true);
-		const failedIds =
-			action === "duplicate" ? await runDuplicate() : await runEach(action);
+		const failedIds = await runAll();
 		const succeeded = services.length - failedIds.length;
 		if (succeeded > 0) toast.success(`${countServices(succeeded)} ${done}`);
 		await Promise.all([
