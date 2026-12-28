@@ -17,6 +17,8 @@ export interface CanvasService {
 	volumes: ServiceVolume[];
 	/** Only set while a build runs. */
 	buildStartedAt?: string | null;
+	/** Changes with every deployment, also one that already finished. */
+	latestDeploymentAt?: string | null;
 }
 
 interface ServiceVolume {
@@ -37,6 +39,14 @@ export const describeResult = (action: string, type: ServiceType) => {
 	}
 	return finished[action] ?? `${action} requested`;
 };
+
+/** A quick deploy can finish between two polls, so its status alone would look like nothing happened yet. */
+export const isStillQueued = (
+	atClick: Pick<CanvasService, "status" | "latestDeploymentAt">,
+	now?: Pick<CanvasService, "status" | "latestDeploymentAt">,
+) =>
+	now?.status === atClick.status &&
+	now?.latestDeploymentAt === atClick.latestDeploymentAt;
 
 interface Mount {
 	type: ServiceVolume["type"];
@@ -144,6 +154,7 @@ export const getEnvironmentServices = (
 			source: getSource(s),
 			volumes: getVolumes(s.mounts),
 			buildStartedAt: getBuildStart(s.deployments[0]),
+			latestDeploymentAt: s.deployments[0]?.startedAt,
 		})),
 		...byAge(environment.compose, "composeId").map((s) => ({
 			id: s.composeId,
@@ -159,6 +170,7 @@ export const getEnvironmentServices = (
 			source: getSource(s),
 			volumes: getVolumes(s.mounts),
 			buildStartedAt: getBuildStart(s.deployments[0]),
+			latestDeploymentAt: s.deployments[0]?.startedAt,
 		})),
 		...databases.map((s) => ({
 			id: s.id,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	describeResult,
 	getEnvironmentServices,
+	isStillQueued,
 } from "@/components/dashboard/project/services";
 import { getHealth } from "@/components/dashboard/projects/project-services";
 
@@ -123,6 +124,39 @@ describe("getEnvironmentServices", () => {
 			type: "redis",
 			status: "idle",
 		});
+	});
+});
+
+describe("isStillQueued", () => {
+	const at = (status: string, startedAt: string) =>
+		services(
+			application({
+				applicationStatus: status,
+				deployments: [{ status, startedAt }],
+			}),
+		)[0]!;
+	const before = at("done", "2026-01-02T10:00:00Z");
+
+	it("waits while the server still reports the previous deployment", () => {
+		expect(isStillQueued(before, at("done", "2026-01-02T10:00:00Z"))).toBe(
+			true,
+		);
+	});
+
+	it("ends once the new deployment runs", () => {
+		expect(isStillQueued(before, at("running", "2026-01-02T11:00:00Z"))).toBe(
+			false,
+		);
+	});
+
+	it("ends when the new deployment finished before anyone saw it run", () => {
+		expect(isStillQueued(before, at("done", "2026-01-02T11:00:00Z"))).toBe(
+			false,
+		);
+	});
+
+	it("ends when the service is gone", () => {
+		expect(isStillQueued(before, undefined)).toBe(false);
 	});
 });
 

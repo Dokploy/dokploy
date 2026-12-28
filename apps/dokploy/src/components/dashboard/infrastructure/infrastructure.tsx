@@ -15,6 +15,7 @@ import {
 	ServerIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { StackedPanelHost } from "~/components/dashboard/application/deployments/show-deployment";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { SlidingPill } from "~/components/shared/sliding-pill";
 import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
@@ -129,6 +130,7 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 	const contentRef = useSoloCard();
 	const navigate = useNavigate();
 	const [closing, setClosing] = useState(false);
+	const [content, setContent] = useState<HTMLDivElement | null>(null);
 	useEffect(() => {
 		if (isMissing) navigate({ to: "/infrastructure", replace: true });
 	}, [isMissing, navigate]);
@@ -147,6 +149,7 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 			}}
 		>
 			<DialogContent
+				ref={setContent}
 				aria-describedby={undefined}
 				className="h-[90dvh] gap-0 overflow-hidden bg-background p-0 sm:max-w-[min(1200px,calc(100%-3rem))]"
 				// Focusing the popup itself keeps the first action button from looking selected.
@@ -159,10 +162,10 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 					if (closing) navigate({ to: "/infrastructure", resetScroll: false });
 				}}
 				onEscapeKeyDown={(e) => {
-					// Escape in a filter or the Traefik file editor should not throw away what was typed.
+					// Escape in a filter or the Traefik file editor should not throw away what was typed, and a stacked panel closes itself.
 					if (
 						(e.target as HTMLElement).closest(
-							"input, textarea, [contenteditable=true]",
+							"input, textarea, [contenteditable=true], [data-stacked-panel]",
 						)
 					) {
 						e.preventDefault();
@@ -193,7 +196,9 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 							ref={contentRef}
 							className="app-flat flex min-w-0 flex-col gap-4"
 						>
-							<Outlet />
+							<StackedPanelHost.Provider value={content}>
+								<Outlet />
+							</StackedPanelHost.Provider>
 						</div>
 					)}
 				</div>

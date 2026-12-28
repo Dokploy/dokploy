@@ -5,7 +5,11 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "~/utils/api";
-import { type CanvasService, getEnvironmentServices } from "./services";
+import {
+	type CanvasService,
+	getEnvironmentServices,
+	isStillQueued,
+} from "./services";
 
 const PENDING_STATUS: Record<string, string> = {
 	deploy: "running",
@@ -37,7 +41,7 @@ type Held = {
 	status: string;
 	since: number;
 	/** What the service looked like when its deploy was queued; the server reports that until a worker picks it up. */
-	queued?: Pick<CanvasService, "status" | "buildStartedAt">;
+	queued?: Pick<CanvasService, "status" | "latestDeploymentAt">;
 };
 
 /** The services of an environment, showing an action from the moment it is clicked instead of on the next poll. */
@@ -106,10 +110,9 @@ export const useLiveServices = (environmentId: string) => {
 			const waiting = Object.entries(current).filter(
 				([id, { since, queued }]) => {
 					if (!queued) return dataUpdatedAt < since;
-					const service = fetched.find((s) => s.id === id);
-					return (
-						service?.status === queued.status &&
-						service?.buildStartedAt === queued.buildStartedAt
+					return isStillQueued(
+						queued,
+						fetched.find((s) => s.id === id),
 					);
 				},
 			);

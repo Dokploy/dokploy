@@ -1,7 +1,9 @@
 import copy from "copy-to-clipboard";
 import { Check, Copy, Loader2, Search, X } from "lucide-react";
 import {
+	createContext,
 	type ReactNode,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	useMemo,
@@ -244,6 +246,9 @@ type StackedPanelProps = {
 
 let openStackedPanels = 0;
 
+/** A dialog that shows stacked panels has to hold them itself: outside of it they sit behind it and can't get focus. */
+export const StackedPanelHost = createContext<HTMLElement | null>(null);
+
 const findServicePanel = () =>
 	document.querySelector<HTMLElement>('[aria-label="Service details"]');
 
@@ -272,6 +277,7 @@ export const StackedPanel = ({
 		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
 		setTimeout(onClose, 250);
 	};
+	const host = useContext(StackedPanelHost);
 	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
 
@@ -304,6 +310,7 @@ export const StackedPanel = ({
 			ref={ref}
 			tabIndex={-1}
 			aria-label={title}
+			data-stacked-panel
 			onKeyDown={(e) => {
 				if (e.key !== "Escape") return;
 				if (!e.currentTarget.contains(e.target as Node)) return;
@@ -317,7 +324,8 @@ export const StackedPanel = ({
 				closing
 					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
-				!frame && "top-14 w-[min(1080px,calc(100vw-96px))]",
+				!frame &&
+					(host ? "inset-0" : "top-14 w-[min(1080px,calc(100vw-96px))]"),
 			)}
 		>
 			<div className="flex items-center gap-3 border-b border-border px-4 pt-5 pb-4 sm:px-6">
@@ -352,7 +360,7 @@ export const StackedPanel = ({
 				{children}
 			</div>
 		</aside>,
-		document.body,
+		host ?? document.body,
 	);
 };
 
