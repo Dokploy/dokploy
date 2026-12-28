@@ -461,25 +461,34 @@ html.light {
 
 /* A card on the project canvas, tinted by --state. */
 @utility app-node {
-	border: 1px solid color-mix(in srgb, var(--state) 35%, var(--border));
-	background: color-mix(in srgb, var(--state) 6%, var(--card));
+	border: 1px solid color-mix(in srgb, var(--state) 30%, var(--border));
+	background: color-mix(in srgb, var(--state) 8%, var(--card));
 	transition:
 		border-color 500ms,
 		background-color 500ms,
-		box-shadow 250ms,
 		color 150ms;
 
 	&:hover {
-		border-color: color-mix(in srgb, var(--state) 65%, var(--border));
+		border-color: color-mix(in srgb, var(--state) 50%, var(--border));
 	}
 
 	&[aria-pressed="true"] {
-		border-color: var(--state);
-		box-shadow: 0 0 0 4px color-mix(in srgb, var(--state) 15%, transparent);
+		border-color: color-mix(in srgb, var(--state) 65%, var(--border));
+		background: color-mix(in srgb, var(--state) 18%, var(--card));
 	}
 
-	/* A light that runs around the border while it deploys. */
-	&[data-deploying]::after {
+	/* The volume shelf under a card is a quieter shade of it. */
+	&:not([aria-pressed]) {
+		background: color-mix(in srgb, var(--state) 5%, var(--background));
+	}
+
+	&[aria-pressed="true"] ~ & {
+		border-color: color-mix(in srgb, var(--state) 40%, var(--border));
+		background: color-mix(in srgb, var(--state) 10%, var(--background));
+	}
+
+	/* A light that runs around the border while an action is in progress. */
+	&[data-busy]::after {
 		content: "";
 		position: absolute;
 		inset: -1px;
@@ -752,40 +761,6 @@ html p[id$="-form-item-message"] {
 	font-size: 12.5px;
 	font-weight: 400;
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
-}
-
-/* The service panel becomes a tile and slides aside while a drawer (deployment logs) is stacked on top of it. */
-html .app-stackable {
-	--stackable-shadow: -24px 0 60px rgb(0 0 0 / 0.1);
-	box-shadow: var(--stackable-shadow);
-	transition: 350ms cubic-bezier(0.22, 1, 0.36, 1);
-	transition-property: transform, filter, border-radius, box-shadow;
-}
-
-html.dark .app-stackable {
-	--stackable-shadow: -24px 0 60px rgb(0 0 0 / 0.3);
-}
-
-/* The solid shadows draw its top border and fill the strip it leaves at the right edge of the screen. */
-html body[data-drawer-stacked] .app-stackable {
-	transform: translate(-12px, 12px);
-	border-top-left-radius: var(--radius-xl);
-	box-shadow:
-		12px 0 0 var(--background),
-		0 -1px 0 var(--border),
-		12px -1px 0 var(--border),
-		var(--stackable-shadow);
-	filter: brightness(0.9);
-}
-
-html:not(.dark) body[data-drawer-stacked] .app-stackable {
-	filter: brightness(0.97);
-}
-
-@media (prefers-reduced-motion: reduce) {
-	html .app-stackable {
-		transition: none;
-	}
 }
 
 /* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */

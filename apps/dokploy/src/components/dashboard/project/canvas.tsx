@@ -1,6 +1,13 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, PlusIcon } from "lucide-react";
 import { animate } from "motion/react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import {
 	AlertDialog,
@@ -12,6 +19,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
+import { Button } from "~/components/ui/button";
 import { EASE_OUT, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
@@ -25,7 +33,7 @@ import {
 	placeServices,
 	SHELF_HEIGHT,
 } from "./canvas-layout";
-import { CreateServiceMenu } from "./create-service-menu";
+import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
 import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
@@ -38,6 +46,8 @@ interface Props {
 	environmentName?: string;
 	projectName?: string;
 	loading?: boolean;
+	/** Shown under the controls, also when there are no services yet. */
+	menu?: ReactNode;
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
@@ -125,12 +135,15 @@ export const Canvas = ({
 	environmentName,
 	projectName,
 	loading,
+	menu,
 	onOpen,
 }: Props) => {
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { runServiceAction } = useServiceActions();
 	const canDeploy = !!permissions?.deployment.create;
+	const canCreate = !!permissions?.service.create;
+	const [creating, setCreating] = useState(false);
 
 	const storageKey = `project-canvas:${environmentId}`;
 	const viewportRef = useRef<HTMLDivElement>(null);
@@ -548,6 +561,12 @@ export const Canvas = ({
 				: setConfirm({ service, action }),
 	};
 
+	const openCreate = (e: React.MouseEvent) => {
+		if (!canCreate) return;
+		e.preventDefault();
+		setCreating(true);
+	};
+
 	return (
 		<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
 			{loading || (findingConnections && services.length > 0) ? (
@@ -559,6 +578,7 @@ export const Canvas = ({
 					environmentId={environmentId}
 					environmentName={environmentName}
 					projectName={projectName}
+					onContextMenu={openCreate}
 				/>
 			) : (
 				<>
@@ -577,6 +597,7 @@ export const Canvas = ({
 								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
+						onContextMenu={(e) => e.target === e.currentTarget && openCreate(e)}
 						onKeyDown={onCanvasKeyDown}
 					>
 						<div
@@ -616,12 +637,19 @@ export const Canvas = ({
 							Drag to move · ⌘ scroll to zoom · right-click for actions
 						</span>
 					)}
-					<div className="absolute top-5 right-6">
-						<CreateServiceMenu
-							environmentId={environmentId}
-							projectName={projectName}
-						/>
-					</div>
+					{canCreate && (
+						<Button
+							className="absolute top-5 right-6 h-9 gap-2 px-4 font-semibold"
+							onClick={() => setCreating(true)}
+						>
+							<PlusIcon className="size-4" />
+							Create
+						</Button>
+					)}
+				</>
+			)}
+			<div className="absolute bottom-5 left-6 flex flex-col gap-2">
+				{ready && (
 					<CanvasControls
 						zoom={view.zoom}
 						locked={locked}
@@ -634,7 +662,17 @@ export const Canvas = ({
 						onTidy={tidyUp}
 						onToggleLock={toggleLock}
 					/>
-				</>
+				)}
+				{menu}
+			</div>
+			{canCreate && (
+				<CreateServiceDialog
+					key={environmentId}
+					environmentId={environmentId}
+					projectName={projectName}
+					open={creating}
+					onOpenChange={setCreating}
+				/>
 			)}
 			<AlertDialog
 				open={!!confirm}

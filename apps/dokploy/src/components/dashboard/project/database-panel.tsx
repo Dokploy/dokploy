@@ -24,10 +24,7 @@ export const DatabasePanel = ({ service }: { service: CanvasService }) => {
 
 	return (
 		<ServicePanel
-			service={{
-				...service,
-				status: data?.applicationStatus ?? service.status,
-			}}
+			service={service}
 			appName={data?.appName}
 			serverId={data?.serverId}
 			description={data?.description}

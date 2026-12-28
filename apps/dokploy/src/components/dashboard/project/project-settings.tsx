@@ -110,10 +110,7 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 px-4 pt-6 pb-16 sm:px-6">
-			<h1 className="text-xl font-semibold tracking-[-0.01em]">
-				Project settings
-			</h1>
+		<>
 			<StackedCard title="General" className="p-0">
 				<form
 					onSubmit={async (e) => {
@@ -123,6 +120,8 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							.then(() => {
 								toast.success("Project updated");
 								utils.project.one.invalidate({ projectId });
+								utils.project.all.invalidate();
+								utils.environment.one.invalidate();
 							})
 							.catch((error) => toast.error(error.message));
 					}}
@@ -298,6 +297,6 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 					</SettingRow>
 				</StackedCard>
 			)}
-		</div>
+		</>
 	);
 };

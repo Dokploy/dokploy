@@ -60,7 +60,6 @@ export const ServiceNode = ({
 	)?.label;
 
 	const state = getServiceState(service.status);
-	const deploying = service.status === "running";
 	const volume = service.volumes[0];
 	const VolumeIcon = VOLUME_ICONS[volume?.type ?? "volume"];
 
@@ -80,7 +79,7 @@ export const ServiceNode = ({
 					<button
 						type="button"
 						aria-pressed={selected}
-						data-deploying={deploying || undefined}
+						data-busy={state.busy}
 						onClick={() => onOpen()}
 						style={{ height: NODE_HEIGHT }}
 						className="app-node relative flex w-full flex-col justify-between rounded-xl px-4 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -98,14 +97,14 @@ export const ServiceNode = ({
 						</span>
 						<span className="flex w-full items-center gap-3 text-xs">
 							<span className="flex w-6 flex-none justify-center text-(--state)">
-								{deploying ? (
+								{state.busy ? (
 									<Loader className="size-3.5 animate-spin motion-reduce:animate-none" />
 								) : (
-									<span className="size-[7px] rounded-full bg-current ring-4 ring-(--state)/15" />
+									<span className="size-2 rounded-full bg-current" />
 								)}
 							</span>
 							<span className="flex-none font-medium text-(--state) transition-colors duration-500">
-								{deploying && service.buildStartedAt ? (
+								{service.status === "running" && service.buildStartedAt ? (
 									<BuildTime startedAt={service.buildStartedAt} />
 								) : (
 									state.label

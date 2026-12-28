@@ -13,6 +13,7 @@ export interface CanvasService {
 	/** Where the code comes from, once a repository or image is set. */
 	source?: string;
 	volumes: ServiceVolume[];
+	/** Only set while a build runs. */
 	buildStartedAt?: string | null;
 }
 
@@ -60,44 +61,61 @@ const getSource = (service: {
 	return picked[service.sourceType] ? service.sourceType : undefined;
 };
 
+// A service is marked as running just before its new deployment exists, so the latest one can still be the previous build.
+const getBuildStart = (deployment?: {
+	status: string | null;
+	startedAt: string | null;
+}) => (deployment?.status === "running" ? deployment.startedAt : undefined);
+
+// The database returns a row in a different place after each update, which would move its card on the canvas.
+const byAge = <K extends string, T extends Record<K | "createdAt", string>>(
+	services: T[],
+	idKey: K,
+) =>
+	[...services].sort(
+		(a, b) =>
+			a.createdAt.localeCompare(b.createdAt) ||
+			a[idKey].localeCompare(b[idKey]),
+	);
+
 export const getEnvironmentServices = (
 	environment: RouterOutputs["environment"]["one"] | undefined,
 ): CanvasService[] => {
 	if (!environment) return [];
 	const databases = [
-		...environment.postgres.map((s) => ({
+		...byAge(environment.postgres, "postgresId").map((s) => ({
 			...s,
 			id: s.postgresId,
 			type: "postgres" as const,
 		})),
-		...environment.mysql.map((s) => ({
+		...byAge(environment.mysql, "mysqlId").map((s) => ({
 			...s,
 			id: s.mysqlId,
 			type: "mysql" as const,
 		})),
-		...environment.mariadb.map((s) => ({
+		...byAge(environment.mariadb, "mariadbId").map((s) => ({
 			...s,
 			id: s.mariadbId,
 			type: "mariadb" as const,
 		})),
-		...environment.mongo.map((s) => ({
+		...byAge(environment.mongo, "mongoId").map((s) => ({
 			...s,
 			id: s.mongoId,
 			type: "mongo" as const,
 		})),
-		...environment.redis.map((s) => ({
+		...byAge(environment.redis, "redisId").map((s) => ({
 			...s,
 			id: s.redisId,
 			type: "redis" as const,
 		})),
-		...environment.libsql.map((s) => ({
+		...byAge(environment.libsql, "libsqlId").map((s) => ({
 			...s,
 			id: s.libsqlId,
 			type: "libsql" as const,
 		})),
 	];
 	return [
-		...environment.applications.map((s) => ({
+		...byAge(environment.applications, "applicationId").map((s) => ({
 			id: s.applicationId,
 			type: "application" as const,
 			name: s.name,
@@ -108,9 +126,9 @@ export const getEnvironmentServices = (
 			domain: s.domains[0]?.host,
 			source: getSource(s),
 			volumes: getVolumes(s.mounts),
-			buildStartedAt: s.deployments[0]?.startedAt,
+			buildStartedAt: getBuildStart(s.deployments[0]),
 		})),
-		...environment.compose.map((s) => ({
+		...byAge(environment.compose, "composeId").map((s) => ({
 			id: s.composeId,
 			type: "compose" as const,
 			name: s.name,
@@ -121,7 +139,7 @@ export const getEnvironmentServices = (
 			domain: s.domains[0]?.host,
 			source: getSource(s),
 			volumes: getVolumes(s.mounts),
-			buildStartedAt: s.deployments[0]?.startedAt,
+			buildStartedAt: getBuildStart(s.deployments[0]),
 		})),
 		...databases.map((s) => ({
 			id: s.id,

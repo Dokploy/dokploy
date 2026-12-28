@@ -1,11 +1,20 @@
 import { cn } from "~/lib/utils";
 
-const STATUS: Record<string, { label: string; color: string; dot?: string }> = {
-	running: {
-		label: "Deploying",
-		color: "app-state-deploying",
-		dot: "app-pulse",
-	},
+const inProgress = (label: string) => ({
+	label,
+	color: "app-state-deploying",
+	dot: "app-pulse",
+	busy: true,
+});
+
+const STATUS: Record<
+	string,
+	{ label: string; color: string; dot?: string; busy?: boolean }
+> = {
+	running: inProgress("Deploying"),
+	starting: inProgress("Starting"),
+	stopping: inProgress("Stopping"),
+	restarting: inProgress("Restarting"),
 	done: { label: "Running", color: "app-state-running" },
 	error: { label: "Failed", color: "app-state-failed" },
 	cancelled: { label: "Cancelled", color: "app-state-idle" },

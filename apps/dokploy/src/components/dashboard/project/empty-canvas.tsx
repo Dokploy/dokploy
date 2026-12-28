@@ -19,14 +19,28 @@ interface Props {
 	environmentId: string;
 	environmentName?: string;
 	projectName?: string;
+	onContextMenu: (e: React.MouseEvent) => void;
 }
 
-export const EmptyCanvas = ({ environmentId, projectName }: Props) => {
+export const EmptyCanvas = ({
+	environmentId,
+	projectName,
+	onContextMenu,
+}: Props) => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const canCreate = !!permissions?.service.create;
 
 	return (
-		<div className="absolute inset-0 flex items-center justify-center overflow-y-auto p-6">
+		<div
+			className="absolute inset-0 flex items-center justify-center overflow-y-auto p-6"
+			onContextMenu={(e) => {
+				const target = e.target as Element;
+				// React also bubbles events up from the dialogs opened by the cards, which are outside this element.
+				if (e.currentTarget.contains(target) && !target.closest("button")) {
+					onContextMenu(e);
+				}
+			}}
+		>
 			<div
 				aria-hidden
 				className="pointer-events-none absolute inset-0 bg-[radial-gradient(color-mix(in_srgb,var(--foreground)_24%,transparent)_1px,transparent_1px)] bg-size-[22px_22px] mask-[radial-gradient(ellipse_70%_60%_at_50%_50%,black_25%,transparent_100%)]"

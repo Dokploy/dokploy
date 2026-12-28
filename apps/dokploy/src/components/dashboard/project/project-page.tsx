@@ -1,43 +1,19 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
-import { SlidingPill } from "~/components/shared/sliding-pill";
-import { useSlideIn } from "~/lib/motion";
-import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
 import { EnvironmentSwitcher } from "./environment-switcher";
-import { ProjectSettings } from "./project-settings";
+import { ProjectMenu } from "./project-menu";
 import { ProjectSwitcher } from "./project-switcher";
 import { ServiceDetails } from "./service-details";
-import { getEnvironmentServices } from "./services";
-import { SharedVariables } from "./shared-variables";
+import { useLiveServices } from "./use-live-services";
 
 const route = getRouteApi("/_app/project/$projectId");
-
-const VIEWS = [
-	{ id: "canvas", label: "Canvas" },
-	{ id: "variables", label: "Variables" },
-	{ id: "settings", label: "Settings" },
-] as const;
 
 export const ProjectPage = () => {
 	const { projectId } = route.useParams();
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
-	const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("canvas");
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const views = VIEWS.filter(
-		(v) =>
-			v.id !== "variables" ||
-			permissions?.projectEnvVars.read ||
-			permissions?.environmentEnvVars.read,
-	);
-	const contentRef = useRef<HTMLDivElement>(null);
-	useSlideIn(contentRef, {
-		id: view,
-		index: VIEWS.findIndex((v) => v.id === view),
-	});
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
@@ -53,40 +29,8 @@ export const ProjectPage = () => {
 		(environments?.find((e) => e.isDefault) ?? environments?.[0])
 			?.environmentId ??
 		"";
-	const { data: environment } = api.environment.one.useQuery(
-		{ environmentId },
-		{ enabled: !!environmentId, refetchInterval: 5000 },
-	);
-	const services = useMemo(
-		() => getEnvironmentServices(environment),
-		[environment],
-	);
+	const { environment, services } = useLiveServices(environmentId);
 	const selected = services.find((s) => s.id === search.service);
-
-	const tabs = (
-		<div
-			role="tablist"
-			aria-label="Project views"
-			className="relative isolate flex"
-		>
-			<SlidingPill className="border-b border-foreground" />
-			{views.map((v) => (
-				<button
-					key={v.id}
-					type="button"
-					role="tab"
-					aria-selected={v.id === view}
-					onClick={() => setView(v.id)}
-					className={cn(
-						"flex-none px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
-						"aria-selected:text-foreground",
-					)}
-				>
-					{v.label}
-				</button>
-			))}
-		</div>
-	);
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
@@ -112,16 +56,9 @@ export const ProjectPage = () => {
 						onSelect={(id) => navigate({ search: { environmentId: id } })}
 					/>
 				)}
-				<div className="ml-4 flex self-stretch max-lg:hidden">{tabs}</div>
 			</HeaderSlot>
-			<div className="flex h-10 flex-none border-b border-border px-2 lg:hidden">
-				{tabs}
-			</div>
-			{view === "canvas" && environmentId && (
-				<div
-					ref={contentRef}
-					className="relative flex min-h-0 flex-1 overflow-hidden"
-				>
+			{environmentId && (
+				<div className="relative flex min-h-0 flex-1 overflow-hidden">
 					<Canvas
 						services={services}
 						selectedId={selected?.id}
@@ -129,6 +66,12 @@ export const ProjectPage = () => {
 						environmentName={environment?.name}
 						projectName={environment?.project.name}
 						loading={!environment}
+						menu={
+							<ProjectMenu
+								projectId={projectId}
+								environmentId={environmentId}
+							/>
+						}
 						onOpen={(service, tab) =>
 							navigate({
 								search: (prev) => ({
@@ -142,19 +85,6 @@ export const ProjectPage = () => {
 						}
 					/>
 					<ServiceDetails service={selected} />
-				</div>
-			)}
-			{view === "variables" && environmentId && (
-				<div ref={contentRef} className="min-h-0 flex-1 overflow-auto">
-					<SharedVariables
-						projectId={projectId}
-						environmentId={environmentId}
-					/>
-				</div>
-			)}
-			{view === "settings" && (
-				<div ref={contentRef} className="min-h-0 flex-1 overflow-auto">
-					<ProjectSettings projectId={projectId} />
 				</div>
 			)}
 		</div>

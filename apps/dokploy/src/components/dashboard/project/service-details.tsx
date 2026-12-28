@@ -160,7 +160,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					: undefined
 			}
 			className={cn(
-				"absolute inset-y-0 right-0 z-20 w-[clamp(max(40%,min(480px,70%)),var(--panel-w,60%),70%)] max-md:w-full",
+				"absolute top-3 right-0 bottom-0 z-20 w-[clamp(max(40%,min(480px,70%)),var(--panel-w,60%),70%)] max-md:w-full",
 				!isPresent && "pointer-events-none",
 			)}
 		>
@@ -172,7 +172,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 					if (!e.currentTarget.contains(e.target as Node)) return;
 					close();
 				}}
-				className="app-stackable flex h-full flex-col border-l border-border bg-background"
+				className="flex h-full flex-col rounded-tl-xl border-t border-l border-border bg-background"
 			>
 				<div
 					aria-hidden
@@ -182,7 +182,7 @@ const ServiceDrawer = ({ service }: { service: CanvasService }) => {
 						setRatio(null);
 						localStorage.removeItem(RATIO_KEY);
 					}}
-					className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-foreground/10 max-md:hidden"
+					className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize max-md:hidden"
 				/>
 				<Suspense fallback={<PanelSkeleton />}>
 					<PanelContent key={service.id} service={service} />

@@ -58,7 +58,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 				with: {
 					mounts: { columns: mountColumns },
 					deployments: {
-						columns: { startedAt: true },
+						columns: { startedAt: true, status: true },
 						orderBy: (deployment, { desc }) => [desc(deployment.createdAt)],
 						limit: 1,
 					},
@@ -189,7 +189,7 @@ export const findEnvironmentById = async (environmentId: string) => {
 				with: {
 					mounts: { columns: mountColumns },
 					deployments: {
-						columns: { startedAt: true },
+						columns: { startedAt: true, status: true },
 						orderBy: (deployment, { desc }) => [desc(deployment.createdAt)],
 						limit: 1,
 					},

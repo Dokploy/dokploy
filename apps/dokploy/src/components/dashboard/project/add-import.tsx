@@ -1,7 +1,6 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import {
 	Code2,
-	FileDown,
 	FolderOpen,
 	Globe2,
 	HardDrive,
@@ -9,11 +8,10 @@ import {
 	Import,
 	X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
 import { Button } from "~/components/ui/button";
@@ -25,7 +23,6 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "~/components/ui/dialog";
-import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
@@ -85,24 +82,19 @@ type TemplateInfo = {
 
 interface Props {
 	trigger?: React.ReactNode;
-	onClose?: () => void;
+	defaultOpen?: boolean;
 	environmentId: string;
 	projectName?: string;
 }
 
 export const AddImport = ({
 	trigger,
-	onClose,
+	defaultOpen = false,
 	environmentId,
 	projectName,
 }: Props) => {
 	const utils = api.useUtils();
-	const [visible, setVisible] = useState(false);
-	const wasOpen = useRef(false);
-	useEffect(() => {
-		if (wasOpen.current && !visible) onClose?.();
-		wasOpen.current = visible;
-	}, [visible, onClose]);
+	const [visible, setVisible] = useState(defaultOpen);
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const [mountOpen, setMountOpen] = useState(false);
 	const [selectedMount, setSelectedMount] = useState<{
@@ -191,18 +183,7 @@ export const AddImport = ({
 	return (
 		<>
 			<Dialog open={visible} onOpenChange={handleOpenChange}>
-				{trigger ? (
-					<DialogTrigger asChild>{trigger}</DialogTrigger>
-				) : (
-					<DialogTrigger className="w-full">
-						<DropdownMenuItem
-							className="w-full cursor-pointer"
-							onSelect={(e) => e.preventDefault()}
-						>
-							<CreateMenuItemContent icon={FileDown} label="Import" />
-						</DropdownMenuItem>
-					</DialogTrigger>
-				)}
+				{trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>Import Compose</DialogTitle>

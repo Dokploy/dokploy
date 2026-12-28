@@ -251,10 +251,10 @@ const measureFrame = () => {
 	const panel = findServicePanel();
 	const drawer = panel?.parentElement;
 	if (!panel || !drawer) return null;
-	// The panel may be sliding in or pushed aside behind this one, so its own rect can't be trusted.
+	// The panel may still be sliding in, so its own rect can't be trusted.
 	return {
-		top: drawer.getBoundingClientRect().top + 28,
-		left: window.innerWidth - panel.offsetWidth + 8,
+		top: drawer.getBoundingClientRect().top + 16,
+		left: window.innerWidth - panel.offsetWidth + 16,
 	};
 };
 
@@ -313,7 +313,7 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.3)] motion-reduce:animate-none",
+				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background motion-reduce:animate-none",
 				closing
 					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
 					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",

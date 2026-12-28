@@ -26,18 +26,18 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 	const { data: environment } = api.environment.one.useQuery({ environmentId });
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 pt-6 pb-16 sm:px-6">
+		<>
 			<div className="flex flex-wrap items-end gap-4">
-				<div className="flex flex-[1_1_320px] flex-col gap-1">
-					<h1 className="text-xl font-semibold tracking-[-0.01em]">
-						Shared variables
-					</h1>
-					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-						Project variables are shared by every environment of {project?.name}
-						. Environment variables belong to the environment picked at the top.
-					</p>
-				</div>
-				<Button variant="outline" size="sm" onClick={() => setReveal(!reveal)}>
+				<p className="max-w-2xl flex-[1_1_320px] text-sm leading-relaxed text-muted-foreground">
+					Project variables are shared by every environment of {project?.name}.
+					Environment variables belong to the environment picked at the top.
+				</p>
+				<Button
+					variant="outline"
+					size="sm"
+					className="ml-auto"
+					onClick={() => setReveal(!reveal)}
+				>
 					{reveal ? <EyeOff /> : <Eye />}
 					{reveal ? "Hide values" : "Reveal values"}
 				</Button>
@@ -76,7 +76,7 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 					}
 				/>
 			)}
-		</div>
+		</>
 	);
 };
 
