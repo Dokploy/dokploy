@@ -2,6 +2,8 @@ export type LogType = "error" | "warning" | "success" | "info" | "debug";
 export type LogVariant = "red" | "yellow" | "green" | "blue" | "orange";
 
 export interface LogLine {
+	// Set by the live view, where old lines drop off the top and the index shifts.
+	id?: number;
 	rawTimestamp: string | null;
 	timestamp: Date | null;
 	message: string;

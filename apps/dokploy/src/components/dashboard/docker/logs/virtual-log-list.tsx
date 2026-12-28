@@ -1,5 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { cn } from "~/lib/utils";
 import { TerminalLine } from "./terminal-line";
 import type { LogLine } from "./utils";
@@ -32,6 +38,10 @@ export const VirtualLogList = ({
 		enabled: virtualize,
 		getScrollElement: () => scrollRef.current,
 		estimateSize: () => 20,
+		getItemKey: useCallback(
+			(index: number) => logs[index]?.id ?? index,
+			[logs],
+		),
 		overscan: 20,
 		paddingStart: VERTICAL_PADDING,
 		paddingEnd: VERTICAL_PADDING,
@@ -90,7 +100,7 @@ export const VirtualLogList = ({
 			) : logs.length > 0 ? (
 				logs.map((log, index) => (
 					<TerminalLine
-						key={`${log.rawTimestamp ?? ""}-${index}`}
+						key={log.id ?? index}
 						log={log}
 						noTimestamp={noTimestamp}
 						searchTerm={searchTerm}
