@@ -445,7 +445,7 @@ export const SaveGitlabProviderCompose = ({ composeId }: Props) => {
 										<TooltipProvider>
 											<Tooltip>
 												<TooltipTrigger type="button">
-													<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
+													<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[11px] font-bold">
 														?
 													</div>
 												</TooltipTrigger>

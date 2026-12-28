@@ -149,7 +149,7 @@ export const ShowServers = () => {
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex flex-col gap-0.5">
-				<h3 className="m-0 font-medium text-[15px]">Servers</h3>
+				<h3 className="m-0 font-medium text-[16px]">Servers</h3>
 				<p className="m-0 text-xs text-muted-foreground">
 					Pick the providers each server ships to and deploy its agent. Services
 					deployed earlier need a redeploy to ship their logs.
@@ -209,7 +209,7 @@ export const ShowServers = () => {
 											>
 												<Button
 													variant="ghost"
-													size="xs"
+													size="sm"
 													className="text-muted-foreground"
 													disabled={isBusy}
 												>
@@ -221,7 +221,7 @@ export const ShowServers = () => {
 										{hasProviders && (
 											<Button
 												variant="outline"
-												size="xs"
+												size="sm"
 												isLoading={isBusy}
 												disabled={!hasEnabledSelected}
 												onClick={() => handleDeploy(target.serverId, ids)}

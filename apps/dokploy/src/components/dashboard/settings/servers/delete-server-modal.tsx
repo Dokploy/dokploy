@@ -21,7 +21,6 @@ interface Props {
 	children?: React.ReactNode;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	onDeleted?: () => void;
 }
 
 export const DeleteServerModal = ({
@@ -30,7 +29,6 @@ export const DeleteServerModal = ({
 	children,
 	open: controlledOpen,
 	onOpenChange,
-	onDeleted,
 }: Props) => {
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
 	const open = controlledOpen ?? uncontrolledOpen;
@@ -55,8 +53,12 @@ export const DeleteServerModal = ({
 					`Couldn't reach this host to remove the Vector logs and metrics agent; if it was deployed it may still be running: ${result.vectorAgentRemovalWarning}`,
 				);
 			}
+			// The infrastructure page redirects once these lists drop the server.
+			await Promise.all([
+				utils.server.withSSHKey.invalidate(),
+				utils.server.buildServers.invalidate(),
+			]);
 			setOpen(false);
-			onDeleted?.();
 			utils.server.invalidate();
 		} catch (error: any) {
 			toast.error(error.message);

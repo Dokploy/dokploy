@@ -451,7 +451,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 																			? (event) => event.stopPropagation()
 																			: undefined
 																	}
-																	className="px-4 py-2 text-[13px]"
+																	className="px-4 py-2 text-[14px]"
 																>
 																	{flexRender(
 																		cell.column.columnDef.cell,
@@ -476,7 +476,7 @@ export const ShowDnsRecords = ({ dnsProviderId, zoneId }: Props) => {
 									</Table>
 								</div>
 
-								<div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
+								<div className="flex flex-wrap items-center justify-between gap-3 text-[14px] text-muted-foreground">
 									<span>
 										{filteredRecords.length}{" "}
 										{filteredRecords.length === 1 ? "record" : "records"}

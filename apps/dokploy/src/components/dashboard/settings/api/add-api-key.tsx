@@ -166,7 +166,7 @@ export const AddApiKey = () => {
 		<>
 			<Dialog open={open} onOpenChange={setOpen}>
 				<DialogTrigger asChild>
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add API key
 					</Button>
@@ -510,7 +510,7 @@ export const AddApiKey = () => {
 						</DialogDescription>
 					</DialogHeader>
 					<div className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3">
-						<code className="min-w-0 flex-1 select-all break-all font-mono text-[13px] leading-relaxed">
+						<code className="min-w-0 flex-1 select-all break-all font-mono text-[14px] leading-relaxed">
 							{newApiKey}
 						</code>
 						<Button

@@ -58,7 +58,7 @@ export const SessionActions = ({
 			>
 				<Button
 					variant="outline"
-					size="xs"
+					size="sm"
 					disabled={!canEdit || disconnect.isPending}
 				>
 					Disconnect
@@ -72,7 +72,7 @@ export const SessionActions = ({
 			>
 				<Button
 					variant="destructive"
-					size="xs"
+					size="sm"
 					disabled={!canEdit || !canBan || disconnect.isPending}
 				>
 					Disconnect & ban

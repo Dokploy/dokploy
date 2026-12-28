@@ -356,7 +356,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 					<div className="flex gap-2">
 						<Button
 							variant="outline"
-							size="xs"
+							size="sm"
 							onClick={() => table.previousPage()}
 							disabled={!table.getCanPreviousPage()}
 						>
@@ -365,7 +365,7 @@ export const ShowDockerEvents = ({ serverId }: Props) => {
 						</Button>
 						<Button
 							variant="outline"
-							size="xs"
+							size="sm"
 							onClick={() => table.nextPage()}
 							disabled={!table.getCanNextPage()}
 						>

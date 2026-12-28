@@ -118,7 +118,7 @@ function AuditLogRow({
 			type="button"
 			onClick={onSelect}
 			aria-current={isSelected || undefined}
-			className="flex w-full scroll-my-16 items-start gap-3 px-4 py-3 text-left text-[13px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-[current=true]:bg-muted"
+			className="flex w-full scroll-my-16 items-start gap-3 px-4 py-3 text-left text-[14px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none aria-[current=true]:bg-muted"
 		>
 			<span
 				className={`mt-1.5 size-1.5 shrink-0 rounded-full ${ACTION_CONFIG[log.action as AuditAction]?.dot ?? "bg-muted-foreground/70"}`}
@@ -350,7 +350,7 @@ export function AuditLogList({
 			</div>
 
 			{event && isMissing && !listed && (
-				<p className="text-[13px] text-destructive">
+				<p className="text-[14px] text-destructive">
 					The linked event was not found in this organization.
 				</p>
 			)}
@@ -358,7 +358,7 @@ export function AuditLogList({
 			{isLoading ? (
 				<ListLoader rows={6} />
 			) : isError ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-destructive">
+				<p className="rounded-lg border border-border px-4 py-10 text-center text-[14px] text-destructive">
 					The audit logs could not be loaded. Reload the page to try again.
 				</p>
 			) : total === 0 && !hasFilters ? (
@@ -368,7 +368,7 @@ export function AuditLogList({
 					description="Actions by members of this organization will show up here."
 				/>
 			) : logs.length === 0 ? (
-				<p className="rounded-lg border border-border px-4 py-10 text-center text-[13px] text-muted-foreground">
+				<p className="rounded-lg border border-border px-4 py-10 text-center text-[14px] text-muted-foreground">
 					No entries match these filters.
 				</p>
 			) : (
@@ -415,7 +415,7 @@ export function AuditLogList({
 						</Select>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							onClick={() => onPageChange(pageIndex - 1)}
 							disabled={pageIndex === 0}
 						>
@@ -427,7 +427,7 @@ export function AuditLogList({
 						</span>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							onClick={() => onPageChange(pageIndex + 1)}
 							disabled={pageIndex + 1 >= pageCount}
 						>

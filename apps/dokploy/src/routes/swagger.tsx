@@ -61,13 +61,13 @@ function Swagger() {
 			<header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background px-5">
 				<Link
 					to="/"
-					className="flex items-center gap-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
+					className="flex items-center gap-1.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
 				>
 					<ArrowLeft className="size-3.5" />
 					Dokploy
 				</Link>
 				<span className="text-muted-foreground/40">/</span>
-				<span className="text-[13px] font-medium">API reference</span>
+				<span className="text-[14px] font-medium">API reference</span>
 			</header>
 			<div className="swagger-page mx-auto max-w-6xl px-2 pb-10">
 				<ClientOnly>

@@ -76,7 +76,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 							>
 								<Button
 									variant="outline"
-									size="xs"
+									size="sm"
 									className="text-destructive"
 									isLoading={isKilling}
 								>
