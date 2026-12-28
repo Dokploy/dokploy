@@ -148,6 +148,10 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 					projectId={data?.environment?.projectId}
 					environmentId={data?.environment?.environmentId}
 					editorClassName="h-[45vh] min-h-64"
+					shared={{
+						project: data?.environment?.project?.env,
+						environment: data?.environment?.env,
+					}}
 					readOnly={!canWrite}
 				/>
 				{data?.buildType === "dockerfile" && (

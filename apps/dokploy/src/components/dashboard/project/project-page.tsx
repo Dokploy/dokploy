@@ -36,6 +36,7 @@ export const ProjectPage = () => {
 			? "grid"
 			: "canvas",
 	);
+	const [hasUnsavedVariables, setHasUnsavedVariables] = useState(false);
 	const selectView = (next: View) => {
 		setView(next);
 		if (next === "canvas" || next === "grid") {
@@ -73,6 +74,8 @@ export const ProjectPage = () => {
 		[environment],
 	);
 	const selected = services.find((s) => s.id === search.service);
+
+	const showVariables = !selected && view === "variables";
 
 	const openService = (service: string, tab?: string) =>
 		navigate({
@@ -147,6 +150,15 @@ export const ProjectPage = () => {
 								)}
 							>
 								{v.label}
+								{v.id === "variables" && hasUnsavedVariables && (
+									<>
+										<span
+											aria-hidden
+											className="ml-1.5 inline-block size-1.5 rounded-full bg-yellow-600 align-middle dark:bg-yellow-500"
+										/>
+										<span className="sr-only">, unsaved changes</span>
+									</>
+								)}
 							</button>
 						))}
 					</div>
@@ -175,11 +187,20 @@ export const ProjectPage = () => {
 					onOpen={openService}
 				/>
 			)}
-			{!selected && view === "variables" && environmentId && (
-				<div className="min-h-0 flex-1 overflow-auto">
+			{/* Stays mounted while it holds unsaved edits, so looking at a service doesn't lose them. */}
+			{(showVariables || hasUnsavedVariables) && environmentId && (
+				<div
+					className={cn(
+						"min-h-0 flex-1 overflow-auto",
+						!showVariables && "hidden",
+					)}
+				>
 					<SharedVariables
+						key={environmentId}
 						projectId={projectId}
 						environmentId={environmentId}
+						visible={showVariables}
+						onUnsavedChange={setHasUnsavedVariables}
 					/>
 				</div>
 			)}
