@@ -1,6 +1,6 @@
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useSettingsDraft } from "~/components/dashboard/project/settings-drafts";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -54,7 +54,6 @@ export const AssignNetworks = ({ id, type }: Props) => {
 		networkIds,
 		detachDokployNetwork,
 		updateAsync,
-		isUpdating,
 		refetch,
 	} = useServiceNetworks(id, type);
 
@@ -94,20 +93,21 @@ export const AssignNetworks = ({ id, type }: Props) => {
 		);
 	};
 
-	const onSave = async () => {
-		try {
+	useSettingsDraft({
+		label: "Networks",
+		isDirty: service !== undefined && isDirty,
+		save: async () => {
 			await updateAsync({
 				networkIds: selected,
 				detachDokployNetwork: detached,
 			});
-			toast.success("Networks updated. Redeploy the service to apply them.");
 			await refetch();
-		} catch (error) {
-			toast.error("Error updating networks", {
-				description: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
-	};
+		},
+		discard: () => {
+			setSelected(networkIds);
+			setDetached(detachDokployNetwork);
+		},
+	});
 
 	return (
 		<Card className="bg-background">
@@ -130,7 +130,11 @@ export const AssignNetworks = ({ id, type }: Props) => {
 							Only reachable through the networks below.
 						</span>
 					</div>
-					<Switch checked={detached} onCheckedChange={setDetached} />
+					<Switch
+						aria-label="Detach from dokploy-network"
+						checked={detached}
+						onCheckedChange={setDetached}
+					/>
 				</div>
 
 				{detached && hasDomains && (
@@ -238,12 +242,6 @@ export const AssignNetworks = ({ id, type }: Props) => {
 						))}
 					</div>
 				)}
-
-				<div className="flex justify-end">
-					<Button disabled={!isDirty} isLoading={isUpdating} onClick={onSave}>
-						Save
-					</Button>
-				</div>
 			</CardContent>
 		</Card>
 	);
@@ -291,43 +289,36 @@ const useServiceNetworks = (id: string, type: ServiceType) => {
 	const map = {
 		application: {
 			query: application,
-			mutation: applicationUpdate,
 			save: (payload: SavePayload) =>
 				applicationUpdate.mutateAsync({ applicationId: id, ...payload }),
 		},
 		postgres: {
 			query: postgres,
-			mutation: postgresUpdate,
 			save: (payload: SavePayload) =>
 				postgresUpdate.mutateAsync({ postgresId: id, ...payload }),
 		},
 		mysql: {
 			query: mysql,
-			mutation: mysqlUpdate,
 			save: (payload: SavePayload) =>
 				mysqlUpdate.mutateAsync({ mysqlId: id, ...payload }),
 		},
 		mariadb: {
 			query: mariadb,
-			mutation: mariadbUpdate,
 			save: (payload: SavePayload) =>
 				mariadbUpdate.mutateAsync({ mariadbId: id, ...payload }),
 		},
 		mongo: {
 			query: mongo,
-			mutation: mongoUpdate,
 			save: (payload: SavePayload) =>
 				mongoUpdate.mutateAsync({ mongoId: id, ...payload }),
 		},
 		redis: {
 			query: redis,
-			mutation: redisUpdate,
 			save: (payload: SavePayload) =>
 				redisUpdate.mutateAsync({ redisId: id, ...payload }),
 		},
 		libsql: {
 			query: libsql,
-			mutation: libsqlUpdate,
 			save: (payload: SavePayload) =>
 				libsqlUpdate.mutateAsync({ libsqlId: id, ...payload }),
 		},
@@ -341,7 +332,6 @@ const useServiceNetworks = (id: string, type: ServiceType) => {
 		networkIds: service?.networkIds ?? [],
 		detachDokployNetwork: service?.detachDokployNetwork ?? false,
 		updateAsync: map.save,
-		isUpdating: map.mutation.isPending,
 		refetch: map.query.refetch,
 	};
 };

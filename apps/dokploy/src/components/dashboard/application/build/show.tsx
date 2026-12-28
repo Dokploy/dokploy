@@ -2,8 +2,8 @@ import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/stand
 import { CornerDownLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -212,8 +212,7 @@ const resetData = (data: ApplicationData): AddTemplate => {
 };
 
 export const ShowBuildChooseForm = ({ applicationId }: Props) => {
-	const { mutateAsync, isPending } =
-		api.application.saveBuildType.useMutation();
+	const { mutateAsync } = api.application.saveBuildType.useMutation();
 	const { data, refetch } = api.application.one.useQuery(
 		{ applicationId },
 		{ enabled: !!applicationId },
@@ -231,31 +230,15 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 	const publishDirectory = form.watch("publishDirectory");
 	const [isManualRailpackVersion, setIsManualRailpackVersion] = useState(false);
 
+	const savedRailpackVersion = data?.railpackVersion;
 	useEffect(() => {
-		if (data) {
-			const typedData: ApplicationData = {
-				...data,
-				buildType: isValidBuildType(data.buildType)
-					? (data.buildType as BuildType)
-					: BuildType.nixpacks, // fallback
-			};
-
-			form.reset(resetData(typedData));
-
-			// Check if railpack version is manual (not in the predefined list)
-			if (
-				data.railpackVersion &&
-				!RAILPACK_VERSIONS.includes(data.railpackVersion as any)
-			) {
-				setIsManualRailpackVersion(true);
-			}
+		if (
+			savedRailpackVersion &&
+			!RAILPACK_VERSIONS.includes(savedRailpackVersion as any)
+		) {
+			setIsManualRailpackVersion(true);
 		}
-	}, [data, form]);
-
-	// Hide builder section when Docker provider is selected
-	if (data?.sourceType === "docker") {
-		return null;
-	}
+	}, [savedRailpackVersion]);
 
 	const onSubmit = async (data: AddTemplate) => {
 		await mutateAsync({
@@ -282,15 +265,28 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 				data.buildType === BuildType.railpack
 					? data.railpackVersion || "0.15.4"
 					: null,
-		})
-			.then(async () => {
-				toast.success("Build type saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the build type");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Build type",
+		form,
+		saved:
+			data &&
+			resetData({
+				...data,
+				buildType: isValidBuildType(data.buildType)
+					? data.buildType
+					: BuildType.nixpacks,
+			}),
+		onSubmit,
+	});
+
+	// Hide builder section when Docker provider is selected
+	if (data?.sourceType === "docker") {
+		return null;
+	}
 
 	return (
 		<Card className="group relative w-full bg-transparent">
@@ -300,7 +296,7 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 			<CardContent>
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="grid w-full gap-4"
 					>
 						<FormField
@@ -587,11 +583,6 @@ export const ShowBuildChooseForm = ({ applicationId }: Props) => {
 								/>
 							</>
 						)}
-						<div className="flex w-full justify-end">
-							<Button isLoading={isPending} type="submit">
-								Save
-							</Button>
-						</div>
 					</form>
 				</Form>
 			</CardContent>

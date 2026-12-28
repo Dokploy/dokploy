@@ -19,6 +19,7 @@ import { ShowBackups } from "~/components/dashboard/database/backups/show-backup
 import { AssignComposeNetworks } from "~/components/dashboard/networks/assign-compose-networks";
 import { TransferService } from "~/components/dashboard/shared/transfer-service";
 import { ComposeResourceLimits } from "~/components/proprietary/resource-limits/compose-resource-limits";
+import { useResourceProfile } from "~/components/proprietary/resource-limits/resource-profile-notice";
 import { api } from "~/utils/api";
 import { ServiceMonitoring } from "./service-monitoring";
 import { ServicePanel } from "./service-panel";
@@ -32,6 +33,8 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 		{ refetchInterval: 5000 },
 	);
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
+	const { data: limits } = useResourceProfile(composeId, "compose");
 	const serverId = data?.serverId ?? "";
 	const appName = data?.appName ?? "";
 	const composeType = data?.composeType ?? "docker-compose";
@@ -123,89 +126,136 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 					hidden: !permissions?.envVars.read,
 					content: <ShowEnvironment id={composeId} type="compose" />,
 				},
+			]}
+			settings={[
 				{
 					id: "general",
-					label: "Source",
-					settings: true,
-					content: <ShowGeneralCompose composeId={composeId} />,
+					label: "Compose file",
+					items: [
+						{
+							id: "source",
+							label: "Compose file",
+							keywords:
+								"yaml git repository github branch raw source autodeploy watch paths",
+							content: <ShowGeneralCompose composeId={composeId} />,
+						},
+						{
+							id: "command",
+							label: "Deploy command",
+							keywords: "pull images docker compose up",
+							hidden: !canEdit,
+							content: <AddCommandCompose composeId={composeId} />,
+						},
+						{
+							id: "patches",
+							label: "Patches",
+							keywords: "override files",
+							hidden: !data || data.sourceType === "raw",
+							content: <ShowPatches id={composeId} type="compose" />,
+						},
+						{
+							id: "import",
+							label: "Import",
+							keywords: "template base64",
+							hidden: !canEdit,
+							content: <ShowImport composeId={composeId} />,
+						},
+					],
 				},
 				{
 					id: "domains",
-					label: "Networking",
-					settings: true,
-					hidden: !permissions?.domain.read && !permissions?.service.create,
-					content: (
-						<>
-							{permissions?.domain.read && (
-								<ShowDomains id={composeId} type="compose" />
-							)}
-							{permissions?.service.create && (
-								<AssignComposeNetworks composeId={composeId} />
-							)}
-						</>
-					),
+					label: "Domains & networks",
+					items: [
+						{
+							id: "domain-list",
+							label: "Domains",
+							keywords: "host url https ssl certificate letsencrypt",
+							hidden: !permissions?.domain.read,
+							content: <ShowDomains id={composeId} type="compose" />,
+						},
+						{
+							id: "networks",
+							label: "Networks",
+							keywords: "docker network overlay dokploy-network",
+							hidden: !canEdit,
+							content: <AssignComposeNetworks composeId={composeId} />,
+						},
+						{
+							id: "isolation",
+							label: "Isolated deployment",
+							keywords: "network",
+							hidden: !canEdit || !data?.isolatedDeployment,
+							content: <IsolatedDeploymentTab composeId={composeId} />,
+						},
+					],
 				},
 				{
-					id: "advanced",
-					label: "Deploy",
-					settings: true,
-					hidden: !permissions?.service.create,
-					content: (
-						<>
-							<AddCommandCompose composeId={composeId} />
-							<IsolatedDeploymentTab composeId={composeId} />
-							<ComposeResourceLimits composeId={composeId} />
-							<ShowImport composeId={composeId} />
-						</>
-					),
-				},
-				{
-					id: "volumes",
-					label: "Volumes",
-					settings: true,
-					hidden: !permissions?.service.create,
-					content: <ShowVolumes id={composeId} type="compose" />,
-				},
-				{
-					id: "backups",
-					settings: true,
-					label: "Backups",
-					hidden: !permissions?.backup.read,
-					content: <ShowBackups id={composeId} backupType="compose" />,
+					id: "storage",
+					label: "Storage & backups",
+					items: [
+						{
+							id: "volumes",
+							label: "Volumes",
+							keywords: "mount bind file persistent disk",
+							hidden: !canEdit,
+							content: <ShowVolumes id={composeId} type="compose" />,
+						},
+						{
+							id: "backups",
+							label: "Database backups",
+							keywords: "s3 restore",
+							hidden: !permissions?.backup.read,
+							content: <ShowBackups id={composeId} backupType="compose" />,
+						},
+						{
+							id: "volume-backups",
+							label: "Volume backups",
+							keywords: "s3 restore",
+							hidden: !permissions?.volumeBackup.read,
+							content: (
+								<ShowVolumeBackups
+									id={composeId}
+									type="compose"
+									serverId={serverId}
+								/>
+							),
+						},
+						{
+							id: "danger",
+							label: "Fresh volumes",
+							keywords: "danger delete reset data",
+							hidden: data?.composeType !== "docker-compose",
+							content: <FreshVolumes composeId={composeId} />,
+						},
+					],
 				},
 				{
 					id: "schedules",
-					settings: true,
-					label: "Schedules",
-					hidden: !permissions?.schedule.read,
-					content: <ShowSchedules id={composeId} scheduleType="compose" />,
+					label: "Scheduled tasks",
+					items: [
+						{
+							id: "schedule-list",
+							label: "Scheduled tasks",
+							keywords: "cron job schedules",
+							hidden: !permissions?.schedule.read,
+							content: <ShowSchedules id={composeId} scheduleType="compose" />,
+						},
+					],
 				},
 				{
-					id: "volume-backups",
-					settings: true,
-					label: "Volume backups",
-					hidden: !permissions?.volumeBackup.read,
-					content: (
-						<ShowVolumeBackups
-							id={composeId}
-							type="compose"
-							serverId={serverId}
-						/>
-					),
-				},
-				{
-					id: "patches",
-					settings: true,
-					label: "Patches",
-					hidden: !data || data.sourceType === "raw",
-					content: <ShowPatches id={composeId} type="compose" />,
-				},
-				{
-					id: "danger",
-					settings: true,
-					label: "Danger zone",
-					hidden: data?.composeType !== "docker-compose",
-					content: <FreshVolumes composeId={composeId} />,
+					id: "limits",
+					label: "Resource limits",
+					items: [
+						{
+							id: "resources",
+							label: "Resource limits",
+							keywords: "memory ram cpu",
+							hidden:
+								!canEdit ||
+								(!limits?.profileName && !limits?.resourceLimitsOverride),
+							content: <ComposeResourceLimits composeId={composeId} />,
+						},
+					],
 				},
 			]}
 		/>

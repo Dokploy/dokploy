@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { useSettingsDraft } from "~/components/dashboard/project/settings-drafts";
 import { AlertBlock } from "~/components/shared/alert-block";
-import { Button } from "~/components/ui/button";
 import {
 	Card,
 	CardContent,
@@ -25,8 +24,7 @@ interface Props {
 export const ComposeResourceLimits = ({ composeId }: Props) => {
 	const utils = api.useUtils();
 	const { data } = useResourceProfile(composeId, "compose");
-	const { mutateAsync, isPending } =
-		api.resourceLimitProfile.setOverride.useMutation();
+	const { mutateAsync } = api.resourceLimitProfile.setOverride.useMutation();
 	const [enabled, setEnabled] = useState(false);
 	const [memoryLimit, setMemoryLimit] = useState("");
 	const [cpuLimit, setCpuLimit] = useState("");
@@ -41,27 +39,38 @@ export const ComposeResourceLimits = ({ composeId }: Props) => {
 		setCpuLimit(savedCpu ?? "");
 	}, [savedEnabled, savedMemory, savedCpu]);
 
+	useSettingsDraft({
+		label: "Resource limits",
+		isDirty:
+			savedEnabled !== undefined &&
+			!!data?.canOverride &&
+			(enabled !== savedEnabled ||
+				(enabled &&
+					(memoryLimit !== (savedMemory ?? "") ||
+						cpuLimit !== (savedCpu ?? "")))),
+		save: async () => {
+			await mutateAsync({
+				id: composeId,
+				type: "compose",
+				enabled,
+				memoryLimit: memoryLimit || null,
+				cpuLimit: cpuLimit || null,
+			});
+			await utils.resourceLimitProfile.forService.invalidate({
+				id: composeId,
+				type: "compose",
+			});
+		},
+		discard: () => {
+			setEnabled(savedEnabled ?? false);
+			setMemoryLimit(savedMemory ?? "");
+			setCpuLimit(savedCpu ?? "");
+		},
+	});
+
 	if (!data || (!data.profileName && !data.resourceLimitsOverride)) {
 		return null;
 	}
-
-	const onSave = async () => {
-		await mutateAsync({
-			id: composeId,
-			type: "compose",
-			enabled,
-			memoryLimit: memoryLimit || null,
-			cpuLimit: cpuLimit || null,
-		})
-			.then(async () => {
-				toast.success("Resource limits updated");
-				await utils.resourceLimitProfile.forService.invalidate({
-					id: composeId,
-					type: "compose",
-				});
-			})
-			.catch((error) => toast.error(error.message));
-	};
 
 	return (
 		<Card className="bg-background">
@@ -129,11 +138,6 @@ export const ComposeResourceLimits = ({ composeId }: Props) => {
 								</div>
 							</div>
 						)}
-						<div className="flex justify-end">
-							<Button isLoading={isPending} onClick={onSave}>
-								Save
-							</Button>
-						</div>
 					</>
 				)}
 			</CardContent>

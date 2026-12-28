@@ -1,10 +1,8 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Link } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "~/components/ui/button";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
 	Form,
@@ -64,7 +62,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 	const { data: buildServers } = api.server.buildServers.useQuery();
 	const { data: registries } = api.registry.all.useQuery();
 
-	const { mutateAsync, isPending } = api.application.update.useMutation();
+	const { mutateAsync } = api.application.update.useMutation();
 
 	const form = useForm<Schema>({
 		defaultValues: {
@@ -73,15 +71,6 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 		},
 		resolver: zodResolver(schema),
 	});
-
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				buildServerId: data?.buildServerId || "",
-				buildRegistryId: data?.buildRegistryId || "",
-			});
-		}
-	}, [form, form.reset, data]);
 
 	const onSubmit = async (formData: Schema) => {
 		await mutateAsync({
@@ -94,15 +83,19 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 				formData?.buildRegistryId === "none" || !formData?.buildRegistryId
 					? null
 					: formData?.buildRegistryId,
-		})
-			.then(async () => {
-				toast.success("Build server updated");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error updating build server settings");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Build server",
+		form,
+		saved: data && {
+			buildServerId: data?.buildServerId || "none",
+			buildRegistryId: data?.buildRegistryId || "none",
+		},
+		onSubmit,
+	});
 
 	return (
 		<Card>
@@ -126,7 +119,7 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 
 				<Form {...form}>
 					<form
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="flex flex-col gap-4"
 					>
 						<div className="grid gap-4 sm:grid-cols-2">
@@ -218,12 +211,6 @@ export const ShowBuildServer = ({ applicationId }: Props) => {
 									</FormItem>
 								)}
 							/>
-						</div>
-
-						<div className="flex justify-end">
-							<Button isLoading={isPending} type="submit" size="sm">
-								Save
-							</Button>
 						</div>
 					</form>
 				</Form>

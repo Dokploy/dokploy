@@ -17,6 +17,7 @@ export const ShowGeneralCompose = ({ composeId }: Props) => {
 
 	return (
 		<>
+			<ShowProviderFormCompose composeId={composeId} />
 			{permissions?.service.create && data && data.sourceType !== "raw" && (
 				<div className="overflow-hidden rounded-lg border">
 					<SwitchRow
@@ -34,7 +35,6 @@ export const ShowGeneralCompose = ({ composeId }: Props) => {
 					/>
 				</div>
 			)}
-			<ShowProviderFormCompose composeId={composeId} />
 		</>
 	);
 };

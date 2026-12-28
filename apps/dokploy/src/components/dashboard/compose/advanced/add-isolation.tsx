@@ -1,9 +1,10 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Eye, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { BillingLink } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { Badge } from "~/components/ui/badge";
@@ -61,27 +62,20 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 		resolver: zodResolver(isolatedSchema),
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				isolatedDeployment: data?.isolatedDeployment || false,
-			});
-		}
-	}, [form, form.reset, form.formState.isSubmitSuccessful, data]);
-
 	const onSubmit = async (formData: IsolatedSchema) => {
 		await updateCompose({
 			composeId,
 			isolatedDeployment: formData?.isolatedDeployment || false,
-		})
-			.then(async (_data) => {
-				await refetch();
-				toast.success("Compose updated");
-			})
-			.catch(() => {
-				toast.error("Error updating the compose");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Isolated deployment",
+		form,
+		saved: data && { isolatedDeployment: data.isolatedDeployment || false },
+		onSubmit,
+	});
 
 	const generatePreview = async () => {
 		setIsOpenPreview(true);
@@ -118,7 +112,7 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 					</p>
 					<Form {...form}>
 						<form
-							onSubmit={form.handleSubmit(onSubmit)}
+							onSubmit={(e) => e.preventDefault()}
 							id="isolated-deployment-form"
 							className="grid w-full gap-4"
 						>
@@ -161,14 +155,6 @@ export const IsolatedDeploymentTab = ({ composeId }: Props) => {
 								>
 									<Eye />
 									Preview
-								</Button>
-								<Button
-									form="isolated-deployment-form"
-									type="submit"
-									size="sm"
-									isLoading={form.formState.isSubmitting}
-								>
-									Save
 								</Button>
 								<Dialog open={isOpenPreview} onOpenChange={setIsOpenPreview}>
 									<DialogContent className="sm:max-w-6xl max-h-[80vh]">

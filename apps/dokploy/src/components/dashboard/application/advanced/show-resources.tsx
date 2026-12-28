@@ -1,9 +1,9 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { ChevronRight, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import {
 	ResourceProfileNotice,
 	useResourceProfile,
@@ -116,7 +116,7 @@ export const ShowResources = ({ id, type }: Props) => {
 		redis: () => api.redis.update.useMutation(),
 	};
 
-	const { mutateAsync, isPending } = mutationMap[type]
+	const { mutateAsync } = mutationMap[type]
 		? mutationMap[type]()
 		: api.mongo.update.useMutation();
 
@@ -152,19 +152,6 @@ export const ShowResources = ({ id, type }: Props) => {
 		name: "ulimitsSwarm",
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				cpuLimit: data?.cpuLimit || undefined,
-				cpuReservation: data?.cpuReservation || undefined,
-				memoryLimit: data?.memoryLimit || undefined,
-				memoryReservation: data?.memoryReservation || undefined,
-				shmSize: "shmSize" in data ? data.shmSize || undefined : undefined,
-				ulimitsSwarm: (data as any)?.ulimitsSwarm || [],
-			});
-		}
-	}, [data, form, form.reset]);
-
 	const onSubmit = async (formData: AddResources) => {
 		await mutateAsync({
 			applicationId: id || "",
@@ -183,15 +170,23 @@ export const ShowResources = ({ id, type }: Props) => {
 				formData.ulimitsSwarm && formData.ulimitsSwarm.length > 0
 					? formData.ulimitsSwarm
 					: null,
-		})
-			.then(async () => {
-				toast.success("Resources Updated");
-				await refetch();
-			})
-			.catch((error) => {
-				toast.error(error?.message || "Error updating the resources");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Resources",
+		form,
+		saved: data && {
+			cpuLimit: data?.cpuLimit || undefined,
+			cpuReservation: data?.cpuReservation || undefined,
+			memoryLimit: data?.memoryLimit || undefined,
+			memoryReservation: data?.memoryReservation || undefined,
+			shmSize: "shmSize" in data ? data.shmSize || undefined : undefined,
+			ulimitsSwarm: (data as any)?.ulimitsSwarm || [],
+		},
+		onSubmit,
+	});
 
 	return (
 		<Card className="bg-background">
@@ -203,7 +198,7 @@ export const ShowResources = ({ id, type }: Props) => {
 				<Form {...form}>
 					<form
 						id="hook-form-resources"
-						onSubmit={form.handleSubmit(onSubmit)}
+						onSubmit={(e) => e.preventDefault()}
 						className="grid w-full gap-5"
 					>
 						<div className="grid grid-cols-[64px_minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-3 gap-y-2">
@@ -218,6 +213,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="Memory limit"
 												value={field.value}
 												onChange={field.onChange}
 												unit="MB"
@@ -241,6 +237,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="Memory reservation"
 												value={field.value}
 												onChange={field.onChange}
 												unit="MB"
@@ -265,6 +262,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="CPU limit"
 												value={field.value}
 												onChange={field.onChange}
 												unit="CPU"
@@ -285,6 +283,7 @@ export const ShowResources = ({ id, type }: Props) => {
 									<FormItem>
 										<FormControl>
 											<UnitInput
+												label="CPU reservation"
 												value={field.value}
 												onChange={field.onChange}
 												unit="CPU"
@@ -328,6 +327,7 @@ export const ShowResources = ({ id, type }: Props) => {
 											<FormItem>
 												<FormControl>
 													<UnitInput
+														label="Shared memory"
 														value={field.value}
 														onChange={field.onChange}
 														unit="MB"
@@ -470,12 +470,6 @@ export const ShowResources = ({ id, type }: Props) => {
 								</div>
 							</div>
 						)}
-
-						<div className="flex w-full justify-end">
-							<Button isLoading={isPending} type="submit" size="sm">
-								Save
-							</Button>
-						</div>
 					</form>
 				</Form>
 			</CardContent>
