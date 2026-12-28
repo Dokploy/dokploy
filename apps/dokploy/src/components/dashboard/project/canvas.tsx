@@ -2,20 +2,9 @@ import { Loader2, PlusIcon } from "lucide-react";
 import { animate } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import { EASE_OUT, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
-import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { CanvasConnections } from "./canvas-connections";
 import { CanvasControls } from "./canvas-controls";
 import {
@@ -30,7 +19,8 @@ import { CreateServiceDialog } from "./create-service-dialog";
 import { EmptyCanvas } from "./empty-canvas";
 import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
-import { type CanvasService, describeResult } from "./services";
+import type { CanvasService } from "./services";
+import { type NodeAction, useNodeActions } from "./use-node-actions";
 
 interface Props {
 	services: CanvasService[];
@@ -39,7 +29,6 @@ interface Props {
 	environmentName?: string;
 	projectName?: string;
 	loading?: boolean;
-	/** Shown under the controls, also when there are no services yet. */
 	onOpen: (serviceId: string | undefined, tab?: string) => void;
 }
 
@@ -70,7 +59,7 @@ type CanvasNodeHandlers = {
 	keyDown: (e: React.KeyboardEvent, id: string, origin: Point) => void;
 	hover: (id: string | undefined) => void;
 	open: (service: CanvasService, tab?: string) => void;
-	action: (service: CanvasService, action: "deploy" | "start" | "stop") => void;
+	action: (service: CanvasService, action: NodeAction) => void;
 };
 
 const CanvasNode = memo(
@@ -131,8 +120,7 @@ export const Canvas = ({
 }: Props) => {
 	const utils = api.useUtils();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { runServiceAction } = useServiceActions();
-	const canDeploy = !!permissions?.deployment.create;
+	const { canDeploy, act, dialog } = useNodeActions(environmentId);
 	const canCreate = !!permissions?.service.create;
 	const [creating, setCreating] = useState(false);
 
@@ -184,10 +172,6 @@ export const Canvas = ({
 	const [panning, setPanning] = useState(false);
 	const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const cardAnimation = useRef<{ stop: () => void } | null>(null);
-	const [confirm, setConfirm] = useState<{
-		service: CanvasService;
-		action: "deploy" | "stop";
-	} | null>(null);
 
 	useEffect(() => {
 		setSaved(readPositions(storageKey));
@@ -507,23 +491,6 @@ export const Canvas = ({
 		}
 	};
 
-	const runAction = async (
-		service: CanvasService,
-		action: "deploy" | "start" | "stop",
-	) => {
-		await runServiceAction(action, service)
-			?.then(() =>
-				toast.success(
-					`${service.name}: ${describeResult(action, service.type)}`,
-				),
-			)
-			.catch((error: Error) => toast.error(error.message));
-		await Promise.all([
-			utils.environment.one.invalidate({ environmentId }),
-			utils[service.type].one.invalidate(),
-		]);
-	};
-
 	const handlers = useRef<CanvasNodeHandlers>(null!);
 	handlers.current = {
 		startDrag,
@@ -550,10 +517,7 @@ export const Canvas = ({
 		},
 		open: (service, tab) =>
 			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
-		action: (service, action) =>
-			action === "start"
-				? runAction(service, action)
-				: setConfirm({ service, action }),
+		action: act,
 	};
 
 	const openCreate = (e: React.MouseEvent) => {
@@ -668,35 +632,7 @@ export const Canvas = ({
 					onOpenChange={setCreating}
 				/>
 			)}
-			<AlertDialog
-				open={!!confirm}
-				onOpenChange={(open) => !open && setConfirm(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}{" "}
-							{confirm?.service.name}?
-						</AlertDialogTitle>
-						<AlertDialogDescription>
-							{confirm?.action === "stop"
-								? "The service will stop serving traffic until it is started again."
-								: "This starts a new deployment of the service."}
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Cancel</AlertDialogCancel>
-						<AlertDialogAction
-							variant={confirm?.action === "stop" ? "destructive" : "default"}
-							onClick={() =>
-								confirm && runAction(confirm.service, confirm.action)
-							}
-						>
-							{confirm?.action === "stop" ? "Stop" : "Deploy"}
-						</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+			{dialog}
 		</div>
 	);
 };

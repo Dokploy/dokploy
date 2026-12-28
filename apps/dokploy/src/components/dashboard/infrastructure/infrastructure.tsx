@@ -46,7 +46,7 @@ const useActiveSection = () =>
 		select: (location) => sectionOf(location.pathname),
 	});
 
-export const useInfrastructure = (serverParam: string) => {
+const useInfrastructure = (serverParam: string) => {
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: user } = api.user.get.useQuery();
@@ -251,7 +251,7 @@ const useAddServer = () => {
 	return { isAddOpen, setIsAddOpen };
 };
 
-export const NoServers = () => {
+const NoServers = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { isAddOpen, setIsAddOpen } = useAddServer();
 	return (

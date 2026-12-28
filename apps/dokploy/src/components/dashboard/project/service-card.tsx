@@ -1,23 +1,7 @@
 import { format, formatDistanceToNow } from "date-fns";
-import {
-	Ban,
-	Eye,
-	GlobeIcon,
-	Play,
-	Rocket,
-	ServerIcon,
-	Trash2,
-	Variable,
-} from "lucide-react";
+import { GlobeIcon, ServerIcon } from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import {
-	ContextMenu,
-	ContextMenuContent,
-	ContextMenuItem,
-	ContextMenuLabel,
-	ContextMenuSeparator,
-	ContextMenuTrigger,
-} from "~/components/ui/context-menu";
+import { ContextMenu, ContextMenuTrigger } from "~/components/ui/context-menu";
 import {
 	Tooltip,
 	TooltipContent,
@@ -25,8 +9,8 @@ import {
 	TooltipTrigger,
 } from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
 import { ServiceIcon } from "./service-badge";
+import { ServiceContextMenu } from "./service-context-menu";
 import { ServiceStatusDot } from "./service-status";
 import type { CanvasService } from "./services";
 import type { NodeAction } from "./use-node-actions";
@@ -46,7 +30,6 @@ export const ServiceCard = ({
 	onOpen,
 	onAction,
 }: Props) => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
 	const kind = SERVICE_TYPE_OPTIONS.find(
 		(o) => o.value === service.type,
 	)?.label;
@@ -112,59 +95,12 @@ export const ServiceCard = ({
 					</TooltipProvider>
 				</button>
 			</ContextMenuTrigger>
-			<ContextMenuContent className="w-56">
-				<ContextMenuLabel className="app-label">
-					{service.name}
-				</ContextMenuLabel>
-				<ContextMenuSeparator />
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("deploy")}>
-						<Rocket className="text-muted-foreground" />
-						Deploy
-					</ContextMenuItem>
-				)}
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("start")}>
-						<Play className="text-muted-foreground" />
-						Start
-					</ContextMenuItem>
-				)}
-				{permissions?.logs.read && (
-					<ContextMenuItem onSelect={() => onOpen("logs")}>
-						<Eye className="text-muted-foreground" />
-						View logs
-					</ContextMenuItem>
-				)}
-				{permissions?.envVars.read && (
-					<ContextMenuItem onSelect={() => onOpen("environment")}>
-						<Variable className="text-muted-foreground" />
-						Variables
-					</ContextMenuItem>
-				)}
-				<ContextMenuItem onSelect={() => onOpen("general")}>
-					<Eye className="text-muted-foreground" />
-					Open
-				</ContextMenuItem>
-				{(canDeploy || permissions?.service.delete) && <ContextMenuSeparator />}
-				{canDeploy && (
-					<ContextMenuItem
-						variant="destructive"
-						onSelect={() => onAction("stop")}
-					>
-						<Ban />
-						Stop
-					</ContextMenuItem>
-				)}
-				{permissions?.service.delete && (
-					<ContextMenuItem
-						variant="destructive"
-						onSelect={() => onAction("delete")}
-					>
-						<Trash2 />
-						Delete
-					</ContextMenuItem>
-				)}
-			</ContextMenuContent>
+			<ServiceContextMenu
+				name={service.name}
+				canDeploy={canDeploy}
+				onOpen={onOpen}
+				onAction={onAction}
+			/>
 		</ContextMenu>
 	);
 };

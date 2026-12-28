@@ -19,7 +19,7 @@ export interface CanvasService {
 	buildStartedAt?: string | null;
 }
 
-export interface ServiceVolume {
+interface ServiceVolume {
 	type: "volume" | "bind" | "file";
 	name: string;
 	mountPath: string;

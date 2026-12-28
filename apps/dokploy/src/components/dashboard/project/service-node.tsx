@@ -1,33 +1,22 @@
 import {
-	Ban,
-	Eye,
 	FileIcon,
 	FolderIcon,
 	HardDrive,
 	Loader,
-	Play,
-	Rocket,
 	ServerIcon,
-	Variable,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import {
-	ContextMenu,
-	ContextMenuContent,
-	ContextMenuItem,
-	ContextMenuLabel,
-	ContextMenuSeparator,
-	ContextMenuTrigger,
-} from "~/components/ui/context-menu";
+import { ContextMenu, ContextMenuTrigger } from "~/components/ui/context-menu";
 import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
 import { NODE_HEIGHT, NODE_WIDTH, SHELF_HEIGHT } from "./canvas-layout";
 import { ServiceIcon } from "./service-badge";
+import { ServiceContextMenu } from "./service-context-menu";
 import { getServiceState } from "./service-status";
 import type { CanvasService } from "./services";
+import type { NodeAction } from "./use-node-actions";
 
 // Hidden behind the card, so its rounded corners never show a gap.
 const SHELF_OVERLAP = 16;
@@ -42,7 +31,7 @@ interface Props {
 	uses: string[];
 	hasInput: boolean;
 	onOpen: (tab?: string) => void;
-	onAction: (action: "deploy" | "start" | "stop") => void;
+	onAction: (action: NodeAction) => void;
 }
 
 export const ServiceNode = ({
@@ -54,7 +43,6 @@ export const ServiceNode = ({
 	onOpen,
 	onAction,
 }: Props) => {
-	const { data: permissions } = api.user.getPermissions.useQuery();
 	const kind = SERVICE_TYPE_OPTIONS.find(
 		(o) => o.value === service.type,
 	)?.label;
@@ -158,52 +146,12 @@ export const ServiceNode = ({
 					</AnimatePresence>
 				</motion.div>
 			</ContextMenuTrigger>
-			<ContextMenuContent className="w-56">
-				<ContextMenuLabel className="app-label">
-					{service.name}
-				</ContextMenuLabel>
-				<ContextMenuSeparator />
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("deploy")}>
-						<Rocket className="text-muted-foreground" />
-						Deploy
-					</ContextMenuItem>
-				)}
-				{canDeploy && (
-					<ContextMenuItem onSelect={() => onAction("start")}>
-						<Play className="text-muted-foreground" />
-						Start
-					</ContextMenuItem>
-				)}
-				{permissions?.logs.read && (
-					<ContextMenuItem onSelect={() => onOpen("logs")}>
-						<Eye className="text-muted-foreground" />
-						View logs
-					</ContextMenuItem>
-				)}
-				{permissions?.envVars.read && (
-					<ContextMenuItem onSelect={() => onOpen("environment")}>
-						<Variable className="text-muted-foreground" />
-						Variables
-					</ContextMenuItem>
-				)}
-				<ContextMenuItem onSelect={() => onOpen("general")}>
-					<Eye className="text-muted-foreground" />
-					Open expanded
-				</ContextMenuItem>
-				{canDeploy && (
-					<>
-						<ContextMenuSeparator />
-						<ContextMenuItem
-							variant="destructive"
-							onSelect={() => onAction("stop")}
-						>
-							<Ban />
-							Stop
-						</ContextMenuItem>
-					</>
-				)}
-			</ContextMenuContent>
+			<ServiceContextMenu
+				name={service.name}
+				canDeploy={canDeploy}
+				onOpen={onOpen}
+				onAction={onAction}
+			/>
 		</ContextMenu>
 	);
 };

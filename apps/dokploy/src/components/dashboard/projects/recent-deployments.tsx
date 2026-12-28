@@ -140,7 +140,7 @@ export const DeploymentsTable = ({
 export const RecentDeployments = () => {
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const { data: deployments } = api.deployment.allCentralized.useQuery(
-		undefined,
+		{ limit: LIMIT },
 		{ enabled: !!permissions?.deployment.read, refetchInterval: 10000 },
 	);
 
@@ -162,10 +162,7 @@ export const RecentDeployments = () => {
 				</Link>
 			}
 		>
-			<DeploymentsTable
-				flush
-				deployments={deployments?.slice(0, LIMIT) ?? []}
-			/>
+			<DeploymentsTable flush deployments={deployments ?? []} />
 		</StackedCard>
 	);
 };

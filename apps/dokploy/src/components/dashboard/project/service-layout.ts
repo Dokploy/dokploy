@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export type ServiceLayout = "drawer" | "page";
+type ServiceLayout = "drawer" | "page";
 
 export const ServiceLayoutContext = createContext<ServiceLayout>("drawer");
 
