@@ -47,13 +47,17 @@ vi.mock("@dokploy/server/services/server", () => ({
 
 import {
 	execAsyncRemote,
-	sshKeepalive,
 	writeFileRemote,
 } from "@dokploy/server/utils/process/execAsync";
+import {
+	retireSshConnections,
+	sshKeepalive,
+} from "@dokploy/server/utils/process/sshPool";
 import { getRemoteDocker } from "@dokploy/server/utils/servers/remote-docker";
 
 describe("remote exec over SSH", () => {
 	beforeEach(() => {
+		retireSshConnections("server-1");
 		clients.length = 0;
 	});
 
@@ -93,7 +97,9 @@ describe("remote exec over SSH", () => {
 
 	it("enables SSH keepalive for the remote Docker API", async () => {
 		const remoteDocker = await getRemoteDocker("server-1");
+		remoteDocker.ping().catch(() => {});
+		await vi.waitFor(() => expect(clients[0]?.connectConfig).toBeDefined());
 
-		expect((remoteDocker.modem as any).sshOptions).toMatchObject(sshKeepalive);
+		expect(clients[0]!.connectConfig).toMatchObject(sshKeepalive);
 	});
 });

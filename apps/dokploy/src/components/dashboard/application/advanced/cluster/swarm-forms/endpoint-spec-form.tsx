@@ -7,7 +7,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -90,7 +89,6 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 	const onSubmit = async (formData: z.infer<typeof endpointSpecFormSchema>) => {
 		setIsLoading(true);
 		try {
-			// Check if all values are empty, if so, send null to clear the database
 			const hasAnyValue =
 				formData.Mode !== undefined &&
 				formData.Mode !== null &&
@@ -107,10 +105,10 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 				endpointSpecSwarm: hasAnyValue ? formData : null,
 			});
 
-			toast.success("Endpoint spec updated successfully");
+			toast.success("Endpoint spec updated");
 			refetch();
 		} catch {
-			toast.error("Error updating endpoint spec");
+			toast.error("Couldn't update endpoint spec");
 		} finally {
 			setIsLoading(false);
 		}
@@ -118,23 +116,22 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 				<FormField
 					control={form.control}
 					name="Mode"
 					render={({ field }) => (
-						<FormItem>
+						<FormItem className="sm:max-w-[calc(50%-0.5rem)]">
 							<FormLabel>Mode</FormLabel>
-							<FormDescription>Endpoint mode (vip or dnsrr)</FormDescription>
 							<Select onValueChange={field.onChange} value={field.value}>
 								<FormControl>
 									<SelectTrigger>
-										<SelectValue placeholder="Select endpoint mode" />
+										<SelectValue placeholder="Docker default" />
 									</SelectTrigger>
 								</FormControl>
 								<SelectContent>
-									<SelectItem value="vip">VIP (Virtual IP)</SelectItem>
-									<SelectItem value="dnsrr">DNS Round Robin</SelectItem>
+									<SelectItem value="vip">Virtual IP</SelectItem>
+									<SelectItem value="dnsrr">DNS round-robin</SelectItem>
 								</SelectContent>
 							</Select>
 							<FormMessage />
@@ -145,7 +142,7 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 				<div className="flex justify-end gap-2">
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						onClick={() => {
 							form.reset({
 								Mode: undefined,
@@ -155,7 +152,7 @@ export const EndpointSpecForm = ({ id, type }: EndpointSpecFormProps) => {
 						Clear
 					</Button>
 					<Button type="submit" isLoading={isLoading}>
-						Save Endpoint Spec
+						Save
 					</Button>
 				</div>
 			</form>

@@ -121,6 +121,42 @@ describe.skipIf(!dockerAvailable)("keepLatestNBackups with real rclone", () => {
 		]);
 	}, 120_000);
 
+	it("rotates each backup's short id files, after a rename too, and keeps a deleted schedule's files", async () => {
+		const folder = path.join(state.dir, "pg-app");
+		rmSync(folder, { recursive: true, force: true });
+		mkdirSync(folder, { recursive: true });
+		const put = (name: string, day: number) => {
+			const file = path.join(folder, name);
+			writeFileSync(file, "x");
+			const time = new Date(Date.UTC(2026, 10, day));
+			utimesSync(file, time, time);
+		};
+		put("2025-01-01T00:00:00.000Z.sql.gz", 1);
+		put("backup-a-aaaaaa-2026-11-02T00-00-00-000Z.sql.gz", 2);
+		put("2026-11-03T00-00-00-000Z-aaaaaa.sql.gz", 3);
+		put("2026-11-04T00-00-00-000Z-bbbbbb.sql.gz", 4);
+		put("daily-2026-11-05T00-00-00-000Z-cccccc.sql.gz", 5);
+		put("2026-11-06T00-00-00-000Z-aaaaaa.sql.gz", 6);
+		put("2026-11-07T00-00-00-000Z-bbbbbb.sql.gz", 7);
+		put("weekly-2026-11-08T00-00-00-000Z-cccccc.sql.gz", 8);
+		put("backup-d-dddddd-2026-11-09T00-00-00-000Z.sql.gz", 9);
+		put("2026-11-10T00-00-00-000Z-dddddd.sql.gz", 10);
+		put("2026-11-11T00-00-00-000Z-aaaaaa.sql.gz", 11);
+
+		await keepLatestNBackups(backup("backup-a-aaaaaa", null, 2));
+		await keepLatestNBackups(backup("backup-b-bbbbbb", null, 1));
+		await keepLatestNBackups(backup("backup-c-cccccc", "weekly", 1));
+
+		expect(readdirSync(folder).sort()).toEqual([
+			"2026-11-06T00-00-00-000Z-aaaaaa.sql.gz",
+			"2026-11-07T00-00-00-000Z-bbbbbb.sql.gz",
+			"2026-11-10T00-00-00-000Z-dddddd.sql.gz",
+			"2026-11-11T00-00-00-000Z-aaaaaa.sql.gz",
+			"backup-d-dddddd-2026-11-09T00-00-00-000Z.sql.gz",
+			"weekly-2026-11-08T00-00-00-000Z-cccccc.sql.gz",
+		]);
+	}, 120_000);
+
 	it("rotates plain and encrypted backups together in a mixed folder", async () => {
 		const folder = path.join(state.dir, "pg-app");
 		rmSync(folder, { recursive: true, force: true });

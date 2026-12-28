@@ -17,10 +17,23 @@ import { properties } from "@codemirror/legacy-modes/mode/properties";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { search, searchKeymap } from "@codemirror/search";
 import { EditorView, keymap } from "@codemirror/view";
-import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
+import { githubDarkInit, githubLightInit } from "@uiw/codemirror-theme-github";
 import CodeMirror, { type ReactCodeMirrorProps } from "@uiw/react-codemirror";
 import { useTheme } from "next-themes";
 import { cn } from "~/lib/utils";
+
+const appSurface = {
+	background: "var(--background)",
+	foreground: "var(--foreground)",
+	caret: "var(--foreground)",
+	gutterBackground: "var(--card)",
+	gutterForeground: "var(--muted-foreground)",
+	gutterBorder: "var(--border)",
+	lineHighlight: "color-mix(in oklab, var(--accent) 70%, transparent)",
+};
+
+const darkTheme = githubDarkInit({ settings: appSurface });
+const lightTheme = githubLightInit({ settings: appSurface });
 
 // Docker Compose completion options
 const dockerComposeServices = [
@@ -175,10 +188,12 @@ export const CodeEditor = ({
 	wrapperClassName,
 	language = "yaml",
 	lineNumbers = true,
+	lineWrapping,
 	completionSource,
 	...props
 }: Props) => {
-	const { resolvedTheme } = useTheme();
+	const { resolvedTheme: theme, forcedTheme } = useTheme();
+	const resolvedTheme = forcedTheme ?? theme;
 	return (
 		<div className={cn("overflow-auto", wrapperClassName)}>
 			<CodeMirror
@@ -189,7 +204,7 @@ export const CodeEditor = ({
 					highlightActiveLine: !props.disabled,
 					allowMultipleSelections: true,
 				}}
-				theme={resolvedTheme === "dark" ? githubDark : githubLight}
+				theme={resolvedTheme === "dark" ? darkTheme : lightTheme}
 				extensions={[
 					search(),
 					keymap.of(searchKeymap),
@@ -208,7 +223,7 @@ export const CodeEditor = ({
 											// token to use. Declare `#` as the line comment for env editors.
 											languageData: { commentTokens: { line: "#" } },
 										}),
-					props.lineWrapping ? EditorView.lineWrapping : [],
+					lineWrapping ? EditorView.lineWrapping : [],
 					completionSource
 						? autocompletion({
 								override: [completionSource],
@@ -220,7 +235,7 @@ export const CodeEditor = ({
 							: [],
 				]}
 				{...props}
-				editable={!props.disabled}
+				editable={!props.disabled && props.editable !== false}
 				className={cn(
 					"w-full h-full text-sm leading-relaxed relative",
 					`cm-theme-${resolvedTheme}`,

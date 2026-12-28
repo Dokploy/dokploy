@@ -1,11 +1,12 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CheckIcon, ChevronsUpDown, HelpCircle, X } from "lucide-react";
+import { CheckIcon, ChevronsUpDown, HelpCircle, Plus, X } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { GithubIcon } from "~/components/icons/data-tools-icons";
+import { TagPatternsInput } from "~/components/shared/tag-patterns-input";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -63,6 +64,7 @@ const GithubProviderSchema = z.object({
 	githubId: z.string().min(1, "Github Provider is required"),
 	watchPaths: z.array(z.string()).optional(),
 	triggerType: z.enum(["push", "tag"]).default("push"),
+	triggerTags: z.array(z.string()).default([]),
 	enableSubmodules: z.boolean().default(false),
 });
 
@@ -90,6 +92,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 			branch: "",
 			watchPaths: [],
 			triggerType: "push",
+			triggerTags: [],
 			enableSubmodules: false,
 		},
 		resolver: zodResolver(GithubProviderSchema),
@@ -140,6 +143,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 				githubId: data.githubId || "",
 				watchPaths: data.watchPaths || [],
 				triggerType: data.triggerType || "push",
+				triggerTags: data.triggerTags || [],
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
@@ -157,6 +161,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 			watchPaths: data.watchPaths,
 			enableSubmodules: data.enableSubmodules,
 			triggerType: data.triggerType,
+			triggerTags: data.triggerTags,
 		})
 			.then(async () => {
 				toast.success("Service Provider Saved");
@@ -275,8 +280,9 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 													<span className="py-6 text-center text-sm">
 														Loading Repositories....
 													</span>
-												) : null}
-												<CommandEmpty>No repositories found.</CommandEmpty>
+												) : (
+													<CommandEmpty>No repositories found.</CommandEmpty>
+												)}
 												<CommandList className="max-h-96">
 													<CommandGroup>
 														{repositories?.map((repo) => (
@@ -357,19 +363,19 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 													placeholder="Search branch..."
 													className="h-9"
 												/>
-												{status === "pending" && fetchStatus === "fetching" && (
-													<span className="py-6 text-center text-sm text-muted-foreground">
-														Loading Branches....
-													</span>
-												)}
-												{!repository?.owner && (
+												{!repository?.owner ? (
 													<span className="py-6 text-center text-sm text-muted-foreground">
 														Select a repository
 													</span>
+												) : status === "pending" &&
+													fetchStatus === "fetching" ? (
+													<span className="py-6 text-center text-sm text-muted-foreground">
+														Loading Branches....
+													</span>
+												) : (
+													<CommandEmpty>No branch found.</CommandEmpty>
 												)}
 												<CommandList className="max-h-96">
-													<CommandEmpty>No branch found.</CommandEmpty>
-
 													<CommandGroup>
 														{branches?.map((branch) => (
 															<CommandItem
@@ -458,6 +464,37 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 								</FormItem>
 							)}
 						/>
+						{triggerType === "tag" && (
+							<FormField
+								control={form.control}
+								name="triggerTags"
+								render={({ field }) => (
+									<FormItem className="md:col-span-2">
+										<div className="flex items-center gap-2">
+											<FormLabel>Tag Patterns (optional)</FormLabel>
+											<TooltipProvider>
+												<Tooltip>
+													<TooltipTrigger asChild>
+														<HelpCircle className="size-4 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" />
+													</TooltipTrigger>
+													<TooltipContent>
+														<p>
+															Only tags matching one of these deploy this
+															service. Leave empty to deploy on every tag.
+														</p>
+													</TooltipContent>
+												</Tooltip>
+											</TooltipProvider>
+										</div>
+										<TagPatternsInput
+											value={field.value ?? []}
+											onChange={field.onChange}
+										/>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
 						{triggerType === "push" && (
 							<FormField
 								control={form.control}
@@ -469,7 +506,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 											<TooltipProvider>
 												<Tooltip>
 													<TooltipTrigger type="button">
-														<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
+														<div className="size-4 rounded-full bg-muted flex items-center justify-center text-[11px] font-bold">
 															?
 														</div>
 													</TooltipTrigger>
@@ -537,6 +574,7 @@ export const SaveGithubProviderCompose = ({ composeId }: Props) => {
 														}
 													}}
 												>
+													<Plus />
 													Add
 												</Button>
 											</div>

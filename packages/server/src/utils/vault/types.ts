@@ -16,3 +16,21 @@ export const vaultFetch = async (url: string, init: RequestInit = {}) => {
 		signal: AbortSignal.timeout(VAULT_REQUEST_TIMEOUT_MS),
 	});
 };
+
+export const withVaultTimeout = async <T>(promise: Promise<T>): Promise<T> => {
+	let timer: NodeJS.Timeout | undefined;
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() =>
+				reject(
+					new Error(`Request timed out after ${VAULT_REQUEST_TIMEOUT_MS}ms`),
+				),
+			VAULT_REQUEST_TIMEOUT_MS,
+		);
+	});
+	try {
+		return await Promise.race([promise, timeout]);
+	} finally {
+		clearTimeout(timer);
+	}
+};

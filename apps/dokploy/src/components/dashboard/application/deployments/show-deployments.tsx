@@ -1,37 +1,27 @@
 import copy from "copy-to-clipboard";
-import {
-	ChevronDown,
-	ChevronUp,
-	Clock,
-	Copy,
-	Loader2,
-	RefreshCcw,
-	Settings,
-	SquareStackIcon,
-	Trash2,
-} from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import { ChevronDown, MoreHorizontal, Rocket } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { DateTooltip } from "~/components/shared/date-tooltip";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { StatusTooltip } from "~/components/shared/status-tooltip";
-import { Badge } from "~/components/ui/badge";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "~/components/ui/dropdown-menu";
+import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { ShowRollbackSettings } from "../rollbacks/show-rollback-settings";
 import { CancelQueues } from "./cancel-queues";
 import { ClearDeployments } from "./clear-deployments";
 import { KillBuild } from "./kill-build";
 import { RefreshToken } from "./refresh-token";
-import { ShowDeployment } from "./show-deployment";
+import { DeploymentDrawer, DeploymentStatusPill } from "./show-deployment";
 
 interface Props {
 	id: string;
@@ -45,7 +35,10 @@ interface Props {
 		| "volumeBackup";
 	refreshToken?: string;
 	serverId?: string;
+	initialOpenId?: string;
 }
+
+type Deployment = RouterOutputs["deployment"]["allByType"][number];
 
 const formatDuration = (seconds: number) => {
 	if (seconds < 60) return `${seconds}s`;
@@ -59,10 +52,10 @@ export const ShowDeployments = ({
 	type,
 	refreshToken,
 	serverId,
+	initialOpenId,
 }: Props) => {
-	const [activeLog, setActiveLog] = useState<
-		RouterOutputs["deployment"]["all"][number] | null
-	>(null);
+	const [activeLogId, setActiveLogId] = useState(initialOpenId);
+	const [historyOpen, setHistoryOpen] = useState(true);
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
 	>(new Set());
@@ -74,11 +67,17 @@ export const ShowDeployments = ({
 			},
 			{
 				enabled: !!id,
-				refetchInterval: 1000,
+				refetchInterval: (query) => (query.state.error ? false : 1000),
 			},
 		);
 
+	const activeLog = deployments?.find((d) => d.deploymentId === activeLogId);
+
 	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canDeploy = !!permissions?.deployment.create;
+	const canCancel = !!permissions?.deployment.cancel;
+	const canEditService = !!permissions?.service.create;
 
 	const { mutateAsync: rollback, isPending: isRollingBack } =
 		api.rollback.rollback.useMutation();
@@ -97,30 +96,13 @@ export const ShowDeployments = ({
 		isPending: isCancellingCompose,
 	} = api.compose.cancelDeployment.useMutation();
 
-	const [url, setUrl] = React.useState("");
-	const [expandedDescriptions, setExpandedDescriptions] = useState<Set<string>>(
-		new Set(),
-	);
+	const [url, setUrl] = useState("");
 
 	const webhookUrl = useMemo(
 		() =>
 			`${url}/api/deploy${type === "compose" ? "/compose" : ""}/${refreshToken}`,
 		[url, refreshToken, type],
 	);
-
-	const MAX_DESCRIPTION_LENGTH = 200;
-
-	const truncateDescription = (description: string): string => {
-		if (description.length <= MAX_DESCRIPTION_LENGTH) {
-			return description;
-		}
-		const truncated = description.slice(0, MAX_DESCRIPTION_LENGTH);
-		const lastSpace = truncated.lastIndexOf(" ");
-		if (lastSpace > MAX_DESCRIPTION_LENGTH - 20 && lastSpace > 0) {
-			return `${truncated.slice(0, lastSpace)}...`;
-		}
-		return `${truncated}...`;
-	};
 
 	// Check for stuck deployment (more than 9 minutes) - only for the most recent deployment
 	const stuckDeployment = useMemo(() => {
@@ -133,8 +115,7 @@ export const ShowDeployments = ({
 		const mostRecentDeployment = deployments[0];
 
 		if (
-			!mostRecentDeployment ||
-			mostRecentDeployment.status !== "running" ||
+			mostRecentDeployment?.status !== "running" ||
 			!mostRecentDeployment.startedAt
 		) {
 			return null;
@@ -149,365 +130,328 @@ export const ShowDeployments = ({
 		setUrl(document.location.origin);
 	}, []);
 
-	return (
-		<Card className="bg-background border-0">
-			<CardHeader className="flex flex-row items-center justify-between flex-wrap gap-2">
-				<div className="flex flex-col gap-2">
-					<CardTitle className="text-xl">Deployments</CardTitle>
-					<CardDescription>
-						See the last 10 deployments for this {type}
-					</CardDescription>
-				</div>
-				<div className="flex flex-row items-center flex-wrap gap-2">
-					{(type === "application" || type === "compose") && (
-						<ClearDeployments id={id} type={type} />
-					)}
-					{(type === "application" || type === "compose") && (
-						<KillBuild id={id} type={type} />
-					)}
-					{(type === "application" || type === "compose") && (
-						<CancelQueues id={id} type={type} />
-					)}
-					{type === "application" && (
-						<ShowRollbackSettings applicationId={id}>
-							<Button variant="outline">
-								Configure Rollbacks <Settings className="size-4" />
-							</Button>
-						</ShowRollbackSettings>
-					)}
-				</div>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-4">
-				{stuckDeployment && (type === "application" || type === "compose") && (
-					<AlertBlock
-						type="warning"
-						className="flex-col items-start w-full p-4"
+	const isService = type === "application" || type === "compose";
+	const [latest, ...history] = deployments ?? [];
+	const active =
+		latest && (latest.status === "done" || latest.status === "running")
+			? latest
+			: undefined;
+	const past = active ? history : (deployments ?? []);
+
+	const durationOf = (deployment: Deployment) =>
+		deployment.startedAt && deployment.finishedAt
+			? formatDuration(
+					Math.floor(
+						(new Date(deployment.finishedAt).getTime() -
+							new Date(deployment.startedAt).getTime()) /
+							1000,
+					),
+				)
+			: null;
+
+	const remove = async (deployment: Deployment) => {
+		setRemovingDeploymentIds((ids) =>
+			new Set(ids).add(deployment.deploymentId),
+		);
+		try {
+			await removeDeployment({ deploymentId: deployment.deploymentId });
+			toast.success("Deployment deleted");
+		} catch {
+			toast.error("Error deleting deployment");
+		} finally {
+			setRemovingDeploymentIds((ids) => {
+				const next = new Set(ids);
+				next.delete(deployment.deploymentId);
+				return next;
+			});
+		}
+	};
+
+	const renderRow = (deployment: Deployment, highlighted = false) => {
+		const title = deployment.title?.trim() || "Deployment";
+		const duration = durationOf(deployment);
+		const canDelete =
+			canCancel &&
+			(deployment.status === "done" || deployment.status === "error");
+		const canRollback =
+			canDeploy &&
+			!!deployment.rollback &&
+			deployment.status === "done" &&
+			type === "application";
+		const canKill =
+			canCancel && !!deployment.pid && deployment.status === "running";
+
+		return (
+			<div
+				key={deployment.deploymentId}
+				className={cn(
+					"relative flex items-center gap-4 rounded-lg border px-4 py-3 transition-colors hover:bg-muted",
+					highlighted && "border-muted-foreground/30 bg-card",
+					removingDeploymentIds.has(deployment.deploymentId) && "opacity-50",
+				)}
+			>
+				<DeploymentStatusPill status={deployment.status} />
+				<div className="flex min-w-0 flex-1 flex-col">
+					<button
+						type="button"
+						onClick={() => setActiveLogId(deployment.deploymentId)}
+						className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:rounded-lg"
 					>
-						<div className="flex flex-col gap-3">
-							<div>
-								<div className="font-medium text-sm mb-1">
-									Build appears to be stuck
-								</div>
-								<p className="text-sm">
-									Hey! Looks like the build has been running for more than 10
-									minutes. Would you like to cancel this deployment?
-								</p>
-							</div>
-							<Button
-								variant="destructive"
-								size="sm"
-								className="w-fit"
-								isLoading={
-									type === "application" ? isCancellingApp : isCancellingCompose
-								}
+						{title}
+					</button>
+					<span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+						<DateTooltip
+							date={deployment.createdAt}
+							className="whitespace-nowrap"
+						/>
+						{duration && (
+							<span className="shrink-0 whitespace-nowrap">· {duration}</span>
+						)}
+						{deployment.description?.trim() &&
+							deployment.description.trim() !== title && (
+								<span className="min-w-0 truncate">
+									·{" "}
+									{deployment.description
+										.trim()
+										.replace(/\b([0-9a-f]{7})[0-9a-f]{33}\b/gi, "$1")}
+								</span>
+							)}
+					</span>
+				</div>
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button
+							variant="ghost"
+							size="icon"
+							className="relative size-8 shrink-0 text-muted-foreground"
+							aria-label="Deployment actions"
+						>
+							<MoreHorizontal className="size-4" />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end" className="w-48">
+						<DropdownMenuItem
+							onSelect={() => setActiveLogId(deployment.deploymentId)}
+						>
+							View logs
+						</DropdownMenuItem>
+						{canRollback && (
+							<DialogAction
+								title="Rollback to this deployment?"
+								description="The image is pulled from the registry and the application restarts with it."
 								onClick={async () => {
-									try {
-										if (type === "application") {
-											await cancelApplicationDeployment({
-												applicationId: id,
-											});
-										} else if (type === "compose") {
-											await cancelComposeDeployment({
-												composeId: id,
-											});
-										}
-										toast.success("Deployment cancellation requested");
-									} catch (error) {
-										toast.error(
-											error instanceof Error
-												? error.message
-												: "Failed to cancel deployment",
-										);
-									}
+									await rollback({
+										rollbackId: deployment.rollback.rollbackId,
+									})
+										.then(() => toast.success("Rollback started"))
+										.catch(() => toast.error("Error starting rollback"));
 								}}
 							>
-								Cancel Deployment
-							</Button>
-						</div>
-					</AlertBlock>
-				)}
-				{refreshToken && (
-					<div className="flex flex-col gap-2 text-sm">
-						<span>
-							If you want to re-deploy this application use this URL in the
-							config of your git provider or docker
-						</span>
-						<div className="flex flex-row items-center gap-2 flex-wrap">
-							<span>Webhook URL: </span>
-							<div className="flex flex-row items-center gap-2">
-								<Badge
-									tabIndex={0}
-									aria-label="Copy webhook URL to clipboard"
-									className="p-2 rounded-md ml-1 mr-1 hover:border-primary hover:text-primary-foreground hover:bg-primary hover:cursor-pointer whitespace-normal break-all"
-									variant="outline"
-									onKeyDown={(event) => {
-										if (event.key === "Enter" || event.key === " ") {
-											event.preventDefault();
-											copy(webhookUrl);
-											toast.success("Copied to clipboard.");
-										}
-									}}
-									onClick={() => {
-										copy(webhookUrl);
-										toast.success("Copied to clipboard.");
-									}}
+								<DropdownMenuItem
+									disabled={isRollingBack}
+									onSelect={(e) => e.preventDefault()}
 								>
-									{webhookUrl}
-									<Copy className="h-4 w-4 ml-2" />
-								</Badge>
-								{(type === "application" || type === "compose") && (
-									<RefreshToken id={id} type={type} />
-								)}
-							</div>
-						</div>
-					</div>
-				)}
-
-				{isLoadingDeployments ? (
-					<div className="flex w-full flex-row items-center justify-center gap-3 pt-10 min-h-[25vh]">
-						<Loader2 className="size-6 text-muted-foreground animate-spin" />
-						<span className="text-base text-muted-foreground">
-							Loading deployments...
-						</span>
-					</div>
-				) : deployments?.length === 0 ? (
-					<div className="flex w-full flex-col items-center justify-center gap-3 pt-10 min-h-[25vh]">
-						<SquareStackIcon className="size-8 text-muted-foreground" />
-						<span className="text-base text-muted-foreground">
-							No deployments found
-						</span>
-					</div>
-				) : (
-					<div className="flex flex-col gap-4">
-						{deployments?.map((deployment, index) => {
-							const titleText = deployment?.title?.trim() || "";
-							const needsTruncation = titleText.length > MAX_DESCRIPTION_LENGTH;
-							const isExpanded = expandedDescriptions.has(
-								deployment.deploymentId,
-							);
-							const canDelete =
-								deployment.status === "done" || deployment.status === "error";
-
-							return (
-								<div
-									key={deployment.deploymentId}
-									className="flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between"
+									Rollback
+								</DropdownMenuItem>
+							</DialogAction>
+						)}
+						{canKill && (
+							<DialogAction
+								title="Kill process?"
+								description="Stops the running build process."
+								type="destructive"
+								onClick={async () => {
+									await killProcess({ deploymentId: deployment.deploymentId })
+										.then(() => toast.success("Process killed"))
+										.catch(() => toast.error("Error killing process"));
+								}}
+							>
+								<DropdownMenuItem
+									disabled={isKillingProcess}
+									onSelect={(e) => e.preventDefault()}
 								>
-									<div className="flex flex-1 flex-col min-w-0">
-										<span className="flex items-center gap-4 font-medium capitalize text-foreground">
-											{index + 1}. {deployment.status}
-											<StatusTooltip
-												status={deployment?.status}
-												className="size-2.5"
-											/>
-										</span>
+									Kill process
+								</DropdownMenuItem>
+							</DialogAction>
+						)}
+						{canDelete && (
+							<DialogAction
+								title="Delete deployment?"
+								description="Removes this deployment and its logs."
+								type="destructive"
+								onClick={() => remove(deployment)}
+							>
+								<DropdownMenuItem
+									variant="destructive"
+									onSelect={(e) => e.preventDefault()}
+								>
+									Delete
+								</DropdownMenuItem>
+							</DialogAction>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</div>
+		);
+	};
 
-										<div className="flex flex-col gap-1">
-											<span className="wrap-break-word text-sm text-muted-foreground whitespace-pre-wrap">
-												{isExpanded || !needsTruncation
-													? titleText
-													: truncateDescription(titleText)}
-											</span>
-											{needsTruncation && (
-												<button
-													type="button"
-													onClick={() => {
-														const next = new Set(expandedDescriptions);
-														if (next.has(deployment.deploymentId)) {
-															next.delete(deployment.deploymentId);
-														} else {
-															next.add(deployment.deploymentId);
-														}
-														setExpandedDescriptions(next);
-													}}
-													className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors w-fit mt-1 cursor-pointer"
-													aria-label={
-														isExpanded
-															? "Collapse commit message"
-															: "Expand commit message"
-													}
-												>
-													{isExpanded ? (
-														<>
-															<ChevronUp className="size-3" />
-															Show less
-														</>
-													) : (
-														<>
-															<ChevronDown className="size-3" />
-															Show more
-														</>
-													)}
-												</button>
-											)}
-											{/* Hash (from description) - shown in compact form */}
-											{deployment.description?.trim() && (
-												<span className="wrap-anywhere text-xs text-muted-foreground font-mono">
-													{deployment.description}
-												</span>
-											)}
-										</div>
-									</div>
-									<div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:max-w-[300px] sm:items-end sm:justify-start">
-										<div className="text-sm capitalize text-muted-foreground flex flex-wrap items-center gap-2">
-											<DateTooltip date={deployment.createdAt} />
-											{deployment.startedAt && deployment.finishedAt && (
-												<Badge
-													variant="outline"
-													className="text-[10px] gap-1 flex items-center"
-												>
-													<Clock className="size-3" />
-													{formatDuration(
-														Math.floor(
-															(new Date(deployment.finishedAt).getTime() -
-																new Date(deployment.startedAt).getTime()) /
-																1000,
-														),
-													)}
-												</Badge>
-											)}
-										</div>
+	const optionsMenu = isService &&
+		(canDeploy || canCancel || canEditService) && (
+			<DropdownMenu>
+				<DropdownMenuTrigger asChild>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="size-7 text-muted-foreground"
+						aria-label="Deployment options"
+					>
+						<MoreHorizontal className="size-4" />
+					</Button>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end" className="w-60">
+					{refreshToken && (
+						<DropdownMenuItem
+							onSelect={() => {
+								copy(webhookUrl);
+								toast.success("Webhook URL copied");
+							}}
+						>
+							Copy webhook URL
+						</DropdownMenuItem>
+					)}
+					{refreshToken && canEditService && (
+						<RefreshToken id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Regenerate webhook
+							</DropdownMenuItem>
+						</RefreshToken>
+					)}
+					{type === "application" && canEditService && (
+						<ShowRollbackSettings applicationId={id}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Rollback settings
+							</DropdownMenuItem>
+						</ShowRollbackSettings>
+					)}
+					{(canDeploy || canCancel) && <DropdownMenuSeparator />}
+					{canCancel && (
+						<KillBuild id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Kill build
+							</DropdownMenuItem>
+						</KillBuild>
+					)}
+					{/* compose.cleanQueues checks deployment.create, application.cleanQueues checks deployment.cancel */}
+					{(type === "compose" ? canDeploy : canCancel) && (
+						<CancelQueues id={id} type={type}>
+							<DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+								Cancel queued deployments
+							</DropdownMenuItem>
+						</CancelQueues>
+					)}
+					{canDeploy && (
+						<ClearDeployments id={id} type={type}>
+							<DropdownMenuItem
+								variant="destructive"
+								onSelect={(e) => e.preventDefault()}
+							>
+								Clear deployments
+							</DropdownMenuItem>
+						</ClearDeployments>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		);
 
-										<div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
-											{deployment.pid && deployment.status === "running" && (
-												<DialogAction
-													title="Kill Process"
-													description="Are you sure you want to kill the process?"
-													type="default"
-													onClick={async () => {
-														await killProcess({
-															deploymentId: deployment.deploymentId,
-														})
-															.then(() => {
-																toast.success("Process killed successfully");
-															})
-															.catch(() => {
-																toast.error("Error killing process");
-															});
-													}}
-												>
-													<Button
-														variant="destructive"
-														size="sm"
-														isLoading={isKillingProcess}
-														className="w-full sm:w-auto"
-													>
-														Kill Process
-													</Button>
-												</DialogAction>
-											)}
-											<Button
-												onClick={() => {
-													setActiveLog(deployment);
-												}}
-												className="w-full sm:w-auto"
-											>
-												View
-											</Button>
-
-											{canDelete && (
-												<DialogAction
-													title="Delete Deployment"
-													description="Are you sure you want to delete this deployment? This action cannot be undone."
-													type="default"
-													onClick={async () => {
-														setRemovingDeploymentIds((deploymentIds) => {
-															const nextDeploymentIds = new Set(deploymentIds);
-															nextDeploymentIds.add(deployment.deploymentId);
-															return nextDeploymentIds;
-														});
-														try {
-															await removeDeployment({
-																deploymentId: deployment.deploymentId,
-															});
-															toast.success("Deployment deleted successfully");
-														} catch (error) {
-															toast.error("Error deleting deployment");
-														} finally {
-															setRemovingDeploymentIds((deploymentIds) => {
-																const nextDeploymentIds = new Set(
-																	deploymentIds,
-																);
-																nextDeploymentIds.delete(
-																	deployment.deploymentId,
-																);
-																return nextDeploymentIds;
-															});
-														}
-													}}
-												>
-													<Button
-														variant="destructive"
-														size="sm"
-														isLoading={removingDeploymentIds.has(
-															deployment.deploymentId,
-														)}
-													>
-														Delete
-														<Trash2 className="size-4" />
-													</Button>
-												</DialogAction>
-											)}
-
-											{deployment?.rollback &&
-												deployment.status === "done" &&
-												type === "application" && (
-													<DialogAction
-														title="Rollback to this deployment"
-														description={
-															<div className="flex flex-col gap-3">
-																<p>
-																	Are you sure you want to rollback to this
-																	deployment?
-																</p>
-																<AlertBlock type="info" className="text-sm">
-																	Please wait a few seconds while the image is
-																	pulled from the registry. Your application
-																	should be running shortly.
-																</AlertBlock>
-															</div>
-														}
-														type="default"
-														onClick={async () => {
-															await rollback({
-																rollbackId: deployment.rollback.rollbackId,
-															})
-																.then(() => {
-																	toast.success(
-																		"Rollback initiated successfully",
-																	);
-																})
-																.catch(() => {
-																	toast.error("Error initiating rollback");
-																});
-														}}
-													>
-														<Button
-															variant="secondary"
-															size="sm"
-															isLoading={isRollingBack}
-															className="w-full sm:w-auto"
-														>
-															<RefreshCcw className="size-4 text-primary group-hover:text-red-500" />
-															Rollback
-														</Button>
-													</DialogAction>
-												)}
-										</div>
-									</div>
-								</div>
-							);
-						})}
+	return (
+		<div className="flex flex-col gap-4">
+			{stuckDeployment && isService && canCancel && (
+				<AlertBlock type="warning">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<span>The build has been running for more than 10 minutes.</span>
+						<Button
+							variant="destructive"
+							size="sm"
+							isLoading={
+								type === "application" ? isCancellingApp : isCancellingCompose
+							}
+							onClick={async () => {
+								try {
+									if (type === "application") {
+										await cancelApplicationDeployment({ applicationId: id });
+									} else {
+										await cancelComposeDeployment({ composeId: id });
+									}
+									toast.success("Deployment cancellation requested");
+								} catch (error) {
+									toast.error(
+										error instanceof Error
+											? error.message
+											: "Failed to cancel deployment",
+									);
+								}
+							}}
+						>
+							Cancel deployment
+						</Button>
 					</div>
-				)}
-				<ShowDeployment
-					serverId={activeLog?.buildServerId || serverId}
-					open={Boolean(activeLog && activeLog.logPath !== null)}
-					onClose={() => setActiveLog(null)}
-					logPath={activeLog?.logPath || ""}
-					errorMessage={activeLog?.errorMessage || ""}
+				</AlertBlock>
+			)}
+
+			{isLoadingDeployments ? (
+				<ListLoader rows={3} />
+			) : deployments?.length === 0 ? (
+				<EmptyState
+					icon={Rocket}
+					title="No deployments yet"
+					description="Deploy the service and its history shows up here."
 				/>
-			</CardContent>
-		</Card>
+			) : (
+				<>
+					{active
+						? renderRow(active, true)
+						: (type === "application" || type === "compose") && (
+								<div className="rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+									There is no active deployment for this service.
+								</div>
+							)}
+
+					{past.length > 0 && (
+						<div className="flex flex-col gap-2">
+							<div className="flex items-center justify-between">
+								<button
+									type="button"
+									onClick={() => setHistoryOpen(!historyOpen)}
+									className="app-label flex items-center gap-1.5 hover:text-foreground"
+								>
+									<ChevronDown
+										className={cn(
+											"size-3.5 transition-transform",
+											!historyOpen && "-rotate-90",
+										)}
+									/>
+									History
+								</button>
+								{optionsMenu}
+							</div>
+							{historyOpen && past.map((deployment) => renderRow(deployment))}
+						</div>
+					)}
+					{past.length === 0 && optionsMenu && (
+						<div className="flex justify-end">{optionsMenu}</div>
+					)}
+				</>
+			)}
+
+			{activeLog && (
+				<DeploymentDrawer
+					key={activeLog.deploymentId}
+					deployment={activeLog}
+					serverId={activeLog.buildServerId || serverId}
+					duration={durationOf(activeLog)}
+					onClose={() => setActiveLogId(undefined)}
+				/>
+			)}
+		</div>
 	);
 };

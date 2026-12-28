@@ -5,6 +5,7 @@ import {
 	buildAppName,
 	libsql,
 } from "@dokploy/server/db/schema";
+import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
 import { buildLibsql } from "@dokploy/server/utils/databases/libsql";
 import {
@@ -153,6 +154,10 @@ export const deployLibsql = async (
 		}
 
 		await buildLibsql(libsql);
+		for (const line of (await resolveServiceResources(libsql, "libsql"))
+			.adjustments) {
+			onData?.(line);
+		}
 		await waitForSwarmServiceConvergence(libsql.appName, libsql.serverId);
 		await updateLibsqlById(libsqlId, {
 			applicationStatus: "done",

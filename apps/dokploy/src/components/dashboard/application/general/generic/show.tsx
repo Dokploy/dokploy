@@ -1,22 +1,21 @@
-import { Link } from "@tanstack/react-router";
-import { GitBranch, Loader2, UploadCloud } from "lucide-react";
-import { useState } from "react";
+import { Loader2, UploadCloud } from "lucide-react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SaveDockerProvider } from "~/components/dashboard/application/general/generic/save-docker-provider";
 import { SaveGitProvider } from "~/components/dashboard/application/general/generic/save-git-provider";
 import { SaveGiteaProvider } from "~/components/dashboard/application/general/generic/save-gitea-provider";
 import { SaveGithubProvider } from "~/components/dashboard/application/general/generic/save-github-provider";
+import { DockerIcon, GitIcon } from "~/components/icons/data-tools-icons";
 import {
-	AzureDevopsIcon,
-	BitbucketIcon,
-	DockerIcon,
-	GiteaIcon,
-	GithubIcon,
-	GitIcon,
-	GitlabIcon,
-} from "~/components/icons/data-tools-icons";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+	isRepoProvider,
+	REPO_PROVIDERS,
+	type RepoProvider,
+	RepoProviderSelect,
+	repoSummary,
+	SourceKindTabs,
+	SourceSummary,
+	useConnectedRepoProviders,
+} from "~/components/shared/source-picker";
 import { api } from "~/utils/api";
 import { SaveAzureDevopsProvider } from "./save-azure-devops-provider";
 import { SaveBitbucketProvider } from "./save-bitbucket-provider";
@@ -24,320 +23,154 @@ import { SaveDragNDrop } from "./save-drag-n-drop";
 import { SaveGitlabProvider } from "./save-gitlab-provider";
 import { UnauthorizedGitProvider } from "./unauthorized-git-provider";
 
-type TabState =
-	| "github"
-	| "docker"
-	| "git"
-	| "drop"
-	| "gitlab"
-	| "bitbucket"
-	| "gitea"
-	| "azure-devops";
+type Kind = "repository" | "docker" | "drop";
+
+const KINDS = [
+	{
+		value: "repository",
+		label: "Repository",
+		icon: <GitIcon className="size-4" />,
+	},
+	{
+		value: "docker",
+		label: "Docker image",
+		icon: <DockerIcon className="size-4" />,
+	},
+	{ value: "drop", label: "Upload", icon: <UploadCloud className="size-4" /> },
+] satisfies { value: Kind; label: string; icon: React.ReactNode }[];
 
 interface Props {
 	applicationId: string;
 }
 
 export const ShowProviderForm = ({ applicationId }: Props) => {
-	const { data: githubProviders, isPending: isLoadingGithub } =
-		api.github.githubProviders.useQuery();
-	const { data: gitlabProviders, isPending: isLoadingGitlab } =
-		api.gitlab.gitlabProviders.useQuery();
-	const { data: bitbucketProviders, isPending: isLoadingBitbucket } =
-		api.bitbucket.bitbucketProviders.useQuery();
-	const { data: giteaProviders, isPending: isLoadingGitea } =
-		api.gitea.giteaProviders.useQuery();
-	const { data: azureDevopsProviders, isPending: isLoadingAzureDevops } =
-		api.azureDevops.azureDevopsProviders.useQuery();
-
+	const { connected, isLoading } = useConnectedRepoProviders();
 	const { data: application, refetch } = api.application.one.useQuery({
 		applicationId,
 	});
 	const { mutateAsync: disconnectGitProvider } =
 		api.application.disconnectGitProvider.useMutation();
+	const { data: permissions } = api.user.getPermissions.useQuery();
+	const canEdit = !!permissions?.service.create;
 
-	const [tab, setSab] = useState<TabState>(application?.sourceType || "github");
+	const sourceType = application?.sourceType;
+	const summary = !application
+		? null
+		: sourceType === "docker"
+			? application.dockerImage
+			: sourceType === "drop"
+				? application.dropBuildPath || "Uploaded archive"
+				: repoSummary(application);
 
-	const isLoading =
-		isLoadingGithub ||
-		isLoadingGitlab ||
-		isLoadingBitbucket ||
-		isLoadingGitea ||
-		isLoadingAzureDevops;
+	const [editing, setEditing] = useState(false);
+	const [kind, setKind] = useState<Kind>("repository");
+	const [provider, setProvider] = useState<RepoProvider>("github");
 
-	const handleDisconnect = async () => {
-		try {
-			await disconnectGitProvider({ applicationId });
-			toast.success("Repository disconnected successfully");
-			await refetch();
-		} catch (error) {
-			toast.error(
-				`Failed to disconnect repository: ${
-					error instanceof Error ? error.message : "Unknown error"
-				}`,
-			);
-		}
-	};
+	useEffect(() => {
+		if (!sourceType) return;
+		setEditing(false);
+		setKind(
+			sourceType === "docker" || sourceType === "drop"
+				? sourceType
+				: "repository",
+		);
+		if (isRepoProvider(sourceType)) setProvider(sourceType);
+	}, [sourceType, summary]);
 
-	if (isLoading) {
+	const activeProvider = connected.includes(provider)
+		? provider
+		: (connected[0] ?? "git");
+
+	if (isLoading || !application) {
 		return (
-			<Card className="group relative w-full bg-transparent">
-				<CardHeader>
-					<CardTitle className="flex items-start justify-between">
-						<div className="flex flex-col gap-2">
-							<span className="flex flex-col space-y-0.5">Provider</span>
-							<p className="flex items-center text-sm font-normal text-muted-foreground">
-								Select the source of your code
-							</p>
-						</div>
-						<div className="hidden space-y-1 text-sm font-normal md:block">
-							<GitBranch className="size-6 text-muted-foreground" />
-						</div>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<div className="flex min-h-[25vh] items-center justify-center">
-						<div className="flex items-center gap-2 text-muted-foreground">
-							<Loader2 className="size-4 animate-spin" />
-							<span>Loading providers...</span>
-						</div>
-					</div>
-				</CardContent>
-			</Card>
+			<div className="flex min-h-24 items-center justify-center gap-2 text-sm text-muted-foreground">
+				<Loader2 className="size-4 animate-spin" />
+				Loading source...
+			</div>
 		);
 	}
 
-	// Check if user doesn't have access to the current git provider
-	if (
-		application &&
-		!application.hasGitProviderAccess &&
-		application.sourceType !== "docker" &&
-		application.sourceType !== "drop"
-	) {
+	if (!application.hasGitProviderAccess && isRepoProvider(sourceType)) {
 		return (
-			<Card className="group relative w-full bg-transparent">
-				<CardHeader>
-					<CardTitle className="flex items-start justify-between">
-						<div className="flex flex-col gap-2">
-							<span className="flex flex-col space-y-0.5">Provider</span>
-							<p className="flex items-center text-sm font-normal text-muted-foreground">
-								Repository connection through unauthorized provider
-							</p>
-						</div>
-						<div className="hidden space-y-1 text-sm font-normal md:block">
-							<GitBranch className="size-6 text-muted-foreground" />
-						</div>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<UnauthorizedGitProvider
-						service={application}
-						onDisconnect={handleDisconnect}
-					/>
-				</CardContent>
-			</Card>
+			<UnauthorizedGitProvider
+				service={application}
+				onDisconnect={async () => {
+					await disconnectGitProvider({ applicationId })
+						.then(async () => {
+							toast.success("Repository disconnected");
+							await refetch();
+						})
+						.catch(() => toast.error("Error disconnecting repository"));
+				}}
+			/>
+		);
+	}
+
+	if (summary && (!editing || !canEdit)) {
+		const meta = isRepoProvider(sourceType)
+			? REPO_PROVIDERS[sourceType]
+			: KINDS.find((k) => k.value === sourceType);
+		return (
+			<SourceSummary
+				icon={meta?.icon}
+				label={meta?.label ?? ""}
+				detail={summary}
+				onChange={canEdit ? () => setEditing(true) : undefined}
+			/>
+		);
+	}
+
+	if (!canEdit) {
+		return (
+			<p className="text-sm text-muted-foreground">No source configured.</p>
 		);
 	}
 
 	return (
-		<Card className="group relative w-full bg-transparent">
-			<CardHeader>
-				<CardTitle className="flex items-start justify-between">
-					<div className="flex flex-col gap-2">
-						<span className="flex flex-col space-y-0.5">Provider</span>
-						<p className="flex items-center text-sm font-normal text-muted-foreground">
-							Select the source of your code
-						</p>
-					</div>
-					<div className="hidden space-y-1 text-sm font-normal md:block">
-						<GitBranch className="size-6 text-muted-foreground" />
-					</div>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<Tabs
-					value={tab}
-					className="w-full"
-					onValueChange={(e) => {
-						setSab(e as TabState);
-					}}
-				>
-					<div className="flex flex-row items-center justify-between w-full overflow-auto">
-						<TabsList
-							variant="line"
-							className="flex gap-4 justify-start bg-transparent max-md:flex-wrap max-md:group-data-horizontal/tabs:h-auto"
-						>
-							<TabsTrigger
-								value="github"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GithubIcon className="size-4 text-current fill-current" />
-								Github
-							</TabsTrigger>
-							<TabsTrigger
-								value="gitlab"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GitlabIcon className="size-4 text-current fill-current" />
-								Gitlab
-							</TabsTrigger>
-							<TabsTrigger
-								value="bitbucket"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<BitbucketIcon className="size-4 text-current fill-current" />
-								Bitbucket
-							</TabsTrigger>
-							<TabsTrigger
-								value="gitea"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GiteaIcon className="size-4 text-current fill-current" />
-								Gitea
-							</TabsTrigger>
-							<TabsTrigger
-								value="azure-devops"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<AzureDevopsIcon className="size-4" />
-								Azure DevOps
-							</TabsTrigger>
-							<TabsTrigger
-								value="docker"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<DockerIcon className="size-5 text-current" />
-								Docker
-							</TabsTrigger>
-							<TabsTrigger
-								value="git"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<GitIcon />
-								Git
-							</TabsTrigger>
-							<TabsTrigger
-								value="drop"
-								className="rounded-none border-b-2 gap-2 border-b-transparent data-[state=active]:border-b-2 data-[state=active]:border-b-border"
-							>
-								<UploadCloud className="size-5 text-current" />
-								Drop
-							</TabsTrigger>
-						</TabsList>
-					</div>
-
-					<TabsContent value="github" className="w-full p-2">
-						{githubProviders && githubProviders?.length > 0 ? (
-							<SaveGithubProvider applicationId={applicationId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GithubIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using GitHub, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										to="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="gitlab" className="w-full p-2">
-						{gitlabProviders && gitlabProviders?.length > 0 ? (
-							<SaveGitlabProvider applicationId={applicationId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GitlabIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using GitLab, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										to="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="bitbucket" className="w-full p-2">
-						{bitbucketProviders && bitbucketProviders?.length > 0 ? (
-							<SaveBitbucketProvider applicationId={applicationId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<BitbucketIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using Bitbucket, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										to="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="gitea" className="w-full p-2">
-						{giteaProviders && giteaProviders?.length > 0 ? (
-							<SaveGiteaProvider applicationId={applicationId} />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<GiteaIcon className="size-8 text-muted-foreground" />
-								<span className="text-base text-muted-foreground">
-									To deploy using Gitea, you need to configure your account
-									first. Please, go to{" "}
-									<Link
-										to="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="azure-devops" className="w-full p-2">
-						{azureDevopsProviders && azureDevopsProviders.length > 0 ? (
-							<SaveAzureDevopsProvider id={applicationId} type="application" />
-						) : (
-							<div className="flex flex-col items-center gap-3 min-h-[25vh] justify-center">
-								<AzureDevopsIcon className="size-8" />
-								<span className="text-base text-muted-foreground">
-									To deploy using Azure DevOps, you need to configure your
-									account first. Please, go to{" "}
-									<Link
-										to="/dashboard/settings/git-providers"
-										className="text-foreground"
-									>
-										Settings
-									</Link>{" "}
-									to do so.
-								</span>
-							</div>
-						)}
-					</TabsContent>
-					<TabsContent value="docker" className="w-full p-2">
-						<SaveDockerProvider applicationId={applicationId} />
-					</TabsContent>
-
-					<TabsContent value="git" className="w-full p-2">
+		<div className="flex flex-col gap-4 rounded-lg border p-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<SourceKindTabs value={kind} options={KINDS} onChange={setKind} />
+				{summary && (
+					<button
+						type="button"
+						onClick={() => setEditing(false)}
+						className="text-sm text-muted-foreground hover:text-foreground"
+					>
+						Cancel
+					</button>
+				)}
+			</div>
+			{kind === "repository" && (
+				<>
+					<RepoProviderSelect
+						value={activeProvider}
+						connected={connected}
+						onChange={setProvider}
+					/>
+					{activeProvider === "github" && (
+						<SaveGithubProvider applicationId={applicationId} />
+					)}
+					{activeProvider === "gitlab" && (
+						<SaveGitlabProvider applicationId={applicationId} />
+					)}
+					{activeProvider === "bitbucket" && (
+						<SaveBitbucketProvider applicationId={applicationId} />
+					)}
+					{activeProvider === "gitea" && (
+						<SaveGiteaProvider applicationId={applicationId} />
+					)}
+					{activeProvider === "azure-devops" && (
+						<SaveAzureDevopsProvider id={applicationId} type="application" />
+					)}
+					{activeProvider === "git" && (
 						<SaveGitProvider applicationId={applicationId} />
-					</TabsContent>
-					<TabsContent value="drop" className="w-full p-2">
-						<SaveDragNDrop applicationId={applicationId} />
-					</TabsContent>
-				</Tabs>
-			</CardContent>
-		</Card>
+					)}
+				</>
+			)}
+			{kind === "docker" && (
+				<SaveDockerProvider applicationId={applicationId} />
+			)}
+			{kind === "drop" && <SaveDragNDrop applicationId={applicationId} />}
+		</div>
 	);
 };

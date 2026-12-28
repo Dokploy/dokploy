@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import * as bcrypt from "bcrypt";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { IS_CLOUD } from "../constants";
+import type { ApiKeyAccess } from "../lib/api-key-access";
 import { auth } from "../lib/auth";
 
 export type User = typeof user.$inferSelect;
@@ -571,6 +572,7 @@ export const createApiKey = async (
 		metadata: {
 			organizationId: string;
 		};
+		access?: ApiKeyAccess;
 		rateLimitEnabled?: boolean;
 		rateLimitTimeWindow?: number;
 		rateLimitMax?: number;
@@ -598,7 +600,10 @@ export const createApiKey = async (
 	if (input.metadata) {
 		await db
 			.update(apikey)
-			.set({ metadata: JSON.stringify(input.metadata) })
+			.set({
+				metadata: JSON.stringify(input.metadata),
+				access: input.access,
+			})
 			.where(eq(apikey.id, result.id));
 	}
 

@@ -1,4 +1,4 @@
-import { Fingerprint, KeyRound, ShieldCheck } from "lucide-react";
+import { Fingerprint, KeyRound, LogIn, ShieldCheck } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
@@ -289,6 +289,7 @@ export const SensitiveActionDialog = () => {
 								onClick={() => onSSO(methods.ssoProviderId as string)}
 								disabled={isRedirecting}
 							>
+								<LogIn />
 								Continue with SSO
 							</Button>
 						)}
@@ -300,6 +301,7 @@ export const SensitiveActionDialog = () => {
 								onClick={() => onSocial(provider)}
 								disabled={isRedirecting}
 							>
+								<LogIn />
 								Continue with {provider === "github" ? "GitHub" : "Google"}
 							</Button>
 						))}
@@ -314,7 +316,7 @@ export const SensitiveActionDialog = () => {
 
 				<DialogFooter>
 					<Button
-						variant="ghost"
+						variant="secondary"
 						onClick={() => resolveSensitiveVerification(false)}
 						disabled={isRedirecting}
 					>

@@ -13,6 +13,7 @@ import {
 	tags,
 } from "@/server/db/schema";
 import { createTRPCRouter, protectedProcedure, withPermission } from "../trpc";
+import { audit } from "../utils/audit";
 
 export const tagRouter = createTRPCRouter({
 	create: withPermission("tag", "create")
@@ -28,6 +29,12 @@ export const tagRouter = createTRPCRouter({
 					})
 					.returning();
 
+				await audit(ctx, {
+					action: "create",
+					resourceType: "tag",
+					resourceId: newTag[0]?.tagId,
+					resourceName: input.name,
+				});
 				return newTag[0];
 			} catch (error) {
 				if (
@@ -121,6 +128,12 @@ export const tagRouter = createTRPCRouter({
 					.where(eq(tags.tagId, input.tagId))
 					.returning();
 
+				await audit(ctx, {
+					action: "update",
+					resourceType: "tag",
+					resourceId: input.tagId,
+					resourceName: updatedTag[0]?.name,
+				});
 				return updatedTag[0];
 			} catch (error) {
 				if (error instanceof TRPCError) {
@@ -165,6 +178,12 @@ export const tagRouter = createTRPCRouter({
 				// Delete the tag - cascade delete will handle projectTags associations
 				await db.delete(tags).where(eq(tags.tagId, input.tagId));
 
+				await audit(ctx, {
+					action: "delete",
+					resourceType: "tag",
+					resourceId: input.tagId,
+					resourceName: existingTag.name,
+				});
 				return { success: true };
 			} catch (error) {
 				if (error instanceof TRPCError) {
@@ -244,6 +263,13 @@ export const tagRouter = createTRPCRouter({
 					})
 					.returning();
 
+				await audit(ctx, {
+					action: "update",
+					resourceType: "project",
+					resourceId: project.projectId,
+					resourceName: project.name,
+					metadata: { type: "assignTag", tag: tag.name },
+				});
 				return newAssociation[0];
 			} catch (error) {
 				if (error instanceof TRPCError) {
@@ -333,6 +359,13 @@ export const tagRouter = createTRPCRouter({
 						),
 					);
 
+				await audit(ctx, {
+					action: "update",
+					resourceType: "project",
+					resourceId: project.projectId,
+					resourceName: project.name,
+					metadata: { type: "removeTag", tag: tag.name },
+				});
 				return { success: true };
 			} catch (error) {
 				if (error instanceof TRPCError) {
@@ -424,6 +457,13 @@ export const tagRouter = createTRPCRouter({
 					);
 				}
 
+				await audit(ctx, {
+					action: "update",
+					resourceType: "project",
+					resourceId: project.projectId,
+					resourceName: project.name,
+					metadata: { type: "setTags", tagIds: input.tagIds },
+				});
 				return { success: true };
 			} catch (error) {
 				if (error instanceof TRPCError) {

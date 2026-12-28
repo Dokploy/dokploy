@@ -1,15 +1,16 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { CircuitBoard, HelpCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Layers, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
+import { BillingLink } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -19,6 +20,7 @@ import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -28,19 +30,10 @@ import { Input } from "~/components/ui/input";
 import {
 	Select,
 	SelectContent,
-	SelectGroup,
 	SelectItem,
-	SelectLabel,
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
-import { Textarea } from "~/components/ui/textarea";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { slugify } from "~/lib/slug";
 import { api } from "~/utils/api";
 import { APP_NAME_MESSAGE, APP_NAME_REGEX } from "~/utils/schema";
@@ -58,20 +51,32 @@ const AddComposeSchema = z.object({
 		.regex(APP_NAME_REGEX, {
 			message: APP_NAME_MESSAGE,
 		}),
-	description: z.string().optional(),
 	serverId: z.string().optional(),
 });
 
 type AddCompose = z.infer<typeof AddComposeSchema>;
 
 interface Props {
+	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddCompose = ({ environmentId, projectName }: Props) => {
+export const AddCompose = ({
+	trigger,
+	onClose,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
+	const navigate = useNavigate();
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const slug = slugify(projectName);
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: webServerSettings } =
@@ -90,12 +95,12 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 	const form = useForm<AddCompose>({
 		defaultValues: {
 			name: "",
-			description: "",
 			composeType: "docker-compose",
 			appName: `${slug}-`,
 		},
 		resolver: zodResolver(AddComposeSchema),
 	});
+	const appNameEdited = form.formState.dirtyFields.appName;
 
 	useEffect(() => {
 		form.reset();
@@ -104,13 +109,12 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 	const onSubmit = async (data: AddCompose) => {
 		await mutateAsync({
 			name: data.name,
-			description: data.description,
 			environmentId,
 			composeType: data.composeType,
 			appName: data.appName,
 			serverId: data.serverId === "dokploy" ? undefined : data.serverId,
 		})
-			.then(async () => {
+			.then(async (compose) => {
 				toast.success("Compose Created");
 				setVisible(false);
 				// Invalidate the project query to refresh the environment data
@@ -119,6 +123,14 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 				});
 				// Invalidate the project query to refresh the project data for the advance-breadcrumb
 				await utils.project.all.invalidate();
+				navigate({
+					to: ".",
+					search: (prev) => ({
+						...prev,
+						service: compose.composeId,
+						tab: "general",
+					}),
+				});
 			})
 			.catch(() => {
 				toast.error("Error creating the compose");
@@ -127,141 +139,71 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 
 	return (
 		<Dialog open={visible} onOpenChange={setVisible}>
-			<DialogTrigger className="w-full">
-				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
-					onSelect={(e) => e.preventDefault()}
-				>
-					<CircuitBoard className="size-4 text-muted-foreground" />
-					<span>Compose</span>
-				</DropdownMenuItem>
-			</DialogTrigger>
-			<DialogContent className="sm:max-w-xl">
+			{trigger ? (
+				<DialogTrigger asChild>{trigger}</DialogTrigger>
+			) : (
+				<DialogTrigger className="w-full">
+					<DropdownMenuItem
+						className="w-full cursor-pointer"
+						onSelect={(e) => e.preventDefault()}
+					>
+						<CreateMenuItemContent icon={Layers} label="Compose" />
+					</DropdownMenuItem>
+				</DialogTrigger>
+			)}
+			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
-					<DialogTitle>Create Compose</DialogTitle>
-					<DialogDescription>
-						Assign a name and description to your compose
-					</DialogDescription>
+					<DialogTitle>New compose</DialogTitle>
 				</DialogHeader>
-				{isError && <AlertBlock type="error">{error?.message}</AlertBlock>}
-
 				<Form {...form}>
 					<form
 						id="hook-form"
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="flex flex-col gap-4">
-							<FormField
-								control={form.control}
-								name="name"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="Frontend"
-												{...field}
-												onChange={(e) => {
-													const val = e.target.value || "";
-													const serviceName = slugify(val.trim());
-													form.setValue("appName", `${slug}-${serviceName}`);
-													field.onChange(val);
-												}}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
-						{shouldShowServerDropdown && (
-							<FormField
-								control={form.control}
-								name="serverId"
-								render={({ field }) => (
-									<FormItem>
-										<TooltipProvider delayDuration={0}>
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<FormLabel className="break-all w-fit flex flex-row gap-1 items-center">
-														Select a Server{" "}
-														{showLocalOption ? "(Optional)" : ""}
-														<HelpCircle className="size-4 text-muted-foreground" />
-													</FormLabel>
-												</TooltipTrigger>
-												<TooltipContent
-													className="z-999 w-[300px]"
-													align="start"
-													side="top"
-												>
-													<span>
-														If no server is selected, the application will be
-														deployed on the server where the user is logged in.
-													</span>
-												</TooltipContent>
-											</Tooltip>
-										</TooltipProvider>
-
-										<Select
-											onValueChange={field.onChange}
-											defaultValue={
-												field.value || (showLocalOption ? "dokploy" : undefined)
-											}
-										>
-											<SelectTrigger>
-												<SelectValue
-													placeholder={
-														showLocalOption ? "Dokploy" : "Select a Server"
-													}
-												/>
-											</SelectTrigger>
-											<SelectContent>
-												<SelectGroup>
-													{showLocalOption && (
-														<SelectItem value="dokploy">
-															<span className="flex items-center gap-2 justify-between w-full">
-																<span>Dokploy</span>
-																<span className="text-muted-foreground text-xs self-center">
-																	Default
-																</span>
-															</span>
-														</SelectItem>
-													)}
-													{servers?.map((server) => (
-														<SelectItem
-															key={server.serverId}
-															value={server.serverId}
-														>
-															<span className="flex items-center gap-2 justify-between w-full">
-																<span>{server.name}</span>
-																<span className="text-muted-foreground text-xs self-center">
-																	{server.ipAddress}
-																</span>
-															</span>
-														</SelectItem>
-													))}
-													<SelectLabel>
-														Servers (
-														{servers?.length + (showLocalOption ? 1 : 0)})
-													</SelectLabel>
-												</SelectGroup>
-											</SelectContent>
-										</Select>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						)}
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Name</FormLabel>
+									<FormControl>
+										<Input
+											autoFocus
+											placeholder="Monitoring stack"
+											{...field}
+											onChange={(e) => {
+												const val = e.target.value || "";
+												if (!appNameEdited) {
+													form.setValue(
+														"appName",
+														`${slug}-${slugify(val.trim())}`,
+													);
+												}
+												field.onChange(val);
+											}}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 						<FormField
 							control={form.control}
 							name="appName"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>App Name</FormLabel>
+									<FormLabel>Service name</FormLabel>
 									<FormControl>
-										<Input placeholder="my-app" {...field} />
+										<Input
+											placeholder="my-app"
+											className="font-mono"
+											{...field}
+										/>
 									</FormControl>
+									<FormDescription>
+										Docker project or stack name. A random suffix is added.
+									</FormDescription>
 									<FormMessage />
 								</FormItem>
 							)}
@@ -271,49 +213,80 @@ export const AddCompose = ({ environmentId, projectName }: Props) => {
 							name="composeType"
 							render={({ field }) => (
 								<FormItem>
-									<FormLabel>Compose Type</FormLabel>
-									<Select
-										onValueChange={field.onChange}
-										defaultValue={field.value}
-									>
-										<FormControl>
+									<FormLabel>Type</FormLabel>
+									<div className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1">
+										{(
+											[
+												["docker-compose", "Docker Compose"],
+												["stack", "Stack (Swarm)"],
+											] as const
+										).map(([value, label]) => (
+											<button
+												key={value}
+												type="button"
+												onClick={() => field.onChange(value)}
+												className={
+													field.value === value
+														? "h-8 rounded-md bg-foreground/10 text-sm font-medium text-foreground ring-1 ring-muted-foreground/30"
+														: "h-8 rounded-md text-sm text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
+												}
+											>
+												{label}
+											</button>
+										))}
+									</div>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						{shouldShowServerDropdown && (
+							<FormField
+								control={form.control}
+								name="serverId"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Server</FormLabel>
+										<Select
+											onValueChange={field.onChange}
+											defaultValue={
+												field.value || (showLocalOption ? "dokploy" : undefined)
+											}
+										>
 											<SelectTrigger>
-												<SelectValue placeholder="Select a compose type" />
+												<SelectValue placeholder="Select a server" />
 											</SelectTrigger>
-										</FormControl>
-										<SelectContent>
-											<SelectItem value="docker-compose">
-												Docker Compose
-											</SelectItem>
-											<SelectItem value="stack">Stack</SelectItem>
-										</SelectContent>
-									</Select>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Textarea
-											placeholder="Description of your service..."
-											className="resize-none"
-											{...field}
-										/>
-									</FormControl>
-
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+											<SelectContent>
+												{showLocalOption && (
+													<SelectItem value="dokploy">Dokploy</SelectItem>
+												)}
+												{servers?.map((server) => (
+													<SelectItem
+														key={server.serverId}
+														value={server.serverId}
+													>
+														{server.name}
+														<span className="ml-2 text-xs text-muted-foreground">
+															{server.ipAddress}
+														</span>
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						)}
+						{isError && (
+							<p className="app-error">
+								{error?.message}
+								<BillingLink message={error?.message} />
+							</p>
+						)}
 					</form>
-
 					<DialogFooter>
 						<Button isLoading={isPending} form="hook-form" type="submit">
+							<Plus />
 							Create
 						</Button>
 					</DialogFooter>

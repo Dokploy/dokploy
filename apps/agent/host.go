@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -97,6 +98,17 @@ func (c *HostCollector) Collect() HostStats {
 	mem := c.readMeminfo()
 	s.MemTotal = mem["MemTotal"]
 	s.MemUsed = sub(mem["MemTotal"], mem["MemAvailable"])
+	var current, cache, limit uint64
+	cgroup := filepath.Join(c.cfg.SysPath, "fs/cgroup")
+	if _, err := fmt.Sscan(readFile(filepath.Join(cgroup, "memory.current")), &current); err == nil {
+		for line := range strings.Lines(readFile(filepath.Join(cgroup, "memory.stat"))) {
+			fmt.Sscanf(line, "file %d", &cache)
+		}
+		s.MemUsed = sub(current, cache)
+		if _, err := fmt.Sscan(readFile(filepath.Join(cgroup, "memory.max")), &limit); err == nil {
+			s.MemTotal = min(s.MemTotal, limit)
+		}
+	}
 	s.SwapTotal = mem["SwapTotal"]
 	s.SwapUsed = sub(mem["SwapTotal"], mem["SwapFree"])
 
@@ -113,9 +125,16 @@ func (c *HostCollector) Collect() HostStats {
 		}
 	}
 
-	if fields := readFields(c.proc("uptime")); len(fields) >= 1 {
-		up, _ := strconv.ParseFloat(fields[0], 64)
-		s.Uptime = uint64(up)
+	var btime, initStart int64
+	for line := range strings.Lines(readFile(c.proc("stat"))) {
+		fmt.Sscanf(line, "btime %d", &btime)
+	}
+	stat := readFile(c.proc("1/stat"))
+	if fields := strings.Fields(stat[strings.LastIndex(stat, ")")+1:]); len(fields) > 19 {
+		fmt.Sscan(fields[19], &initStart)
+	}
+	if btime > 0 {
+		s.Uptime = uint64(max(time.Now().Unix()-btime-initStart/100, 0))
 	}
 
 	return s

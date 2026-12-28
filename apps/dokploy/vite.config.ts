@@ -41,7 +41,31 @@ export default defineConfig(({ command }) => ({
 	],
 	define: nextPublicEnv(),
 	// The production SSR bundle is self-contained, so the image only ships the API server's dependencies.
-	ssr: command === "build" ? { noExternal: true } : undefined,
+	ssr:
+		command === "build"
+			? { noExternal: true }
+			: // Start inlines every package that integrates with it, and better-auth's ~190 modules were transformed on every server start.
+				{ external: ["better-auth"] },
+	// Start scopes dep discovery to its own entries, so these were served as ~80 loose modules per page load in dev.
+	optimizeDeps: {
+		include: [
+			"better-auth/client",
+			"better-auth/react",
+			"better-auth/client/plugins",
+			// Start excludes @tanstack/react-router from prebundling, which left ~100 router and seroval modules loading one by one.
+			"@tanstack/react-router",
+			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core",
+			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core/isServer",
+			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core/ssr/client",
+			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core/scroll-restoration-script",
+			"@tanstack/react-start > @tanstack/react-router > @tanstack/router-core > seroval",
+			// The terminal is lazy-loaded, so without these Vite discovers xterm on first open, re-optimizes and the page fails with "Outdated Optimize Dep".
+			"@xterm/xterm",
+			"@xterm/addon-attach",
+			"@xterm/addon-clipboard",
+			"xterm-addon-fit",
+		],
+	},
 	resolve: {
 		// One QueryClient context for the router integration and the tRPC hooks.
 		dedupe: ["@tanstack/react-query", "@tanstack/query-core"],

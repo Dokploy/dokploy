@@ -1,7 +1,7 @@
 import { db } from "@dokploy/server/db";
 import { notifications } from "@dokploy/server/db/schema";
 import { format } from "date-fns";
-import { and, eq } from "drizzle-orm";
+import { and, arrayContains, eq, isNull, or } from "drizzle-orm";
 import {
 	escapeHtml,
 	formatTelegramErrorMessage,
@@ -27,6 +27,7 @@ export const sendVolumeBackupNotifications = async ({
 	type,
 	errorMessage,
 	organizationId,
+	projectId,
 	backupSize,
 }: {
 	projectName: string;
@@ -43,6 +44,7 @@ export const sendVolumeBackupNotifications = async ({
 		| "libsql";
 	type: "error" | "success";
 	organizationId: string;
+	projectId: string;
 	errorMessage?: string;
 	backupSize?: string;
 }) => {
@@ -52,6 +54,10 @@ export const sendVolumeBackupNotifications = async ({
 		where: and(
 			eq(notifications.volumeBackup, true),
 			eq(notifications.organizationId, organizationId),
+			or(
+				isNull(notifications.projectIds),
+				arrayContains(notifications.projectIds, [projectId]),
+			),
 		),
 		with: {
 			email: true,

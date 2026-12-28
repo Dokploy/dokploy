@@ -1,5 +1,6 @@
 import { defineStepper } from "@stepperize/react";
 import { useNavigate } from "@tanstack/react-router";
+import { ArrowRight, SkipForward } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -60,10 +61,11 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 		navigate(
 			projectId && environmentId
 				? {
-						to: "/dashboard/project/$projectId/environment/$environmentId",
-						params: { projectId, environmentId },
+						to: "/project/$projectId",
+						params: { projectId },
+						search: { environmentId },
 					}
-				: { to: "/dashboard/projects" },
+				: { to: "/projects" },
 		);
 	};
 
@@ -130,17 +132,18 @@ export const OnboardingWizard = ({ onClose }: Props) => {
 					<DialogHeader>
 						<DialogTitle>Skip onboarding?</DialogTitle>
 						<DialogDescription>
-							If this is your first time using Dokploy, we recommend going
-							through these steps – it only takes a couple of minutes and gives
-							you a feel for how projects, servers, and deployments fit
-							together.
+							It only takes a couple of minutes.
 						</DialogDescription>
 					</DialogHeader>
 					<DialogFooter>
 						<Button variant="outline" onClick={() => setSkipAllOpen(false)}>
-							Continue setup
+							Keep going
+							<ArrowRight />
 						</Button>
-						<Button onClick={handleSkipAll}>Skip anyway</Button>
+						<Button onClick={handleSkipAll}>
+							Skip
+							<SkipForward />
+						</Button>
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>

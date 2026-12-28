@@ -1,15 +1,14 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
+import { Undo2 } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useEnvCompletionSource } from "~/components/shared/env-autocomplete";
 import { Button } from "~/components/ui/button";
-import { Card } from "~/components/ui/card";
 import {
 	Form,
 	FormControl,
-	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -97,7 +96,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 			applicationId,
 		})
 			.then(async () => {
-				toast.success("Environments Added");
+				toast.success("Variables saved");
 				// Otherwise the reset effect re-applies the pre-save cached value
 				utils.application.one.setData({ applicationId }, (prev) =>
 					prev ? { ...prev, ...formData } : prev,
@@ -106,7 +105,7 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 				await refetch();
 			})
 			.catch(() => {
-				toast.error("Error adding environment");
+				toast.error("Error saving variables");
 			});
 	};
 
@@ -135,121 +134,109 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 	}, [form, onSubmit, isPending]);
 
 	return (
-		<Card className="bg-background px-6 pb-6">
-			<Form {...form}>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					className="flex w-full flex-col gap-4"
-				>
-					<Secrets
-						name="env"
-						title="Environment Settings"
-						description={
-							<span>
-								You can add environment variables to your resource.
-								{hasChanges && (
-									<span className="text-yellow-500 ml-2">
-										(You have unsaved changes)
-									</span>
-								)}
-							</span>
-						}
-						placeholder={["NODE_ENV=production", "PORT=3000"].join("\n")}
-						completionSource={completionSource}
-						projectId={data?.environment?.projectId}
-						environmentId={data?.environment?.environmentId}
-					/>
-					{data?.buildType === "dockerfile" && (
+		<Form {...form}>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="flex w-full flex-col gap-6"
+			>
+				<Secrets
+					name="env"
+					title="Variables"
+					description="Available to the container at runtime."
+					placeholder={["NODE_ENV=production", "PORT=3000"].join("\n")}
+					completionSource={completionSource}
+					projectId={data?.environment?.projectId}
+					environmentId={data?.environment?.environmentId}
+					editorClassName="h-[45vh] min-h-64"
+					readOnly={!canWrite}
+				/>
+				{data?.buildType === "dockerfile" && (
+					<>
 						<Secrets
 							name="buildArgs"
-							title="Build-time Arguments"
-							description={
-								<span>
-									Arguments are available only at build-time. See
-									documentation&nbsp;
-									<a
-										className="text-primary"
-										href="https://docs.docker.com/build/building/variables/"
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										here
-									</a>
-									.
-								</span>
-							}
+							title="Build arguments"
+							description="Passed as --build-arg, only during the build."
 							placeholder="NPM_TOKEN=xyz"
 							completionSource={completionSource}
+							editorClassName="h-40"
+							readOnly={!canWrite}
 						/>
-					)}
-					{data?.buildType === "dockerfile" && (
 						<Secrets
 							name="buildSecrets"
-							title="Build-time Secrets"
-							description={
-								<span>
-									Secrets are specially designed for sensitive information and
-									are only available at build-time. See documentation&nbsp;
-									<a
-										className="text-primary"
-										href="https://docs.docker.com/build/building/secrets/"
-										target="_blank"
-										rel="noopener noreferrer"
-									>
-										here
-									</a>
-									.
-								</span>
-							}
+							title="Build secrets"
+							description="Mounted as Docker build secrets, never stored in the image."
 							placeholder="NPM_TOKEN=xyz"
 							completionSource={completionSource}
+							editorClassName="h-40"
+							readOnly={!canWrite}
 						/>
-					)}
-					{data?.buildType === "dockerfile" && (
-						<FormField
-							control={form.control}
-							name="createEnvFile"
-							render={({ field }) => (
-								<FormItem className="flex flex-row items-center justify-between p-3 border rounded-lg shadow-xs">
-									<div className="space-y-0.5">
-										<FormLabel>Create Environment File</FormLabel>
-										<FormDescription>
-											When enabled, an .env file will be created in the same
-											directory as your Dockerfile during the build process.
-											Disable this if you don't want to generate an environment
-											file.
-										</FormDescription>
-									</div>
-									<FormControl>
-										<Switch
-											checked={field.value}
-											onCheckedChange={field.onChange}
-											disabled={!canWrite}
-										/>
-									</FormControl>
-								</FormItem>
-							)}
-						/>
-					)}
-					{canWrite && (
-						<div className="flex flex-row justify-end gap-2">
-							{hasChanges && (
-								<Button type="button" variant="outline" onClick={handleCancel}>
-									Cancel
-								</Button>
-							)}
-							<Button
-								isLoading={isPending}
-								className="w-fit"
-								type="submit"
-								disabled={!hasChanges}
-							>
-								Save
-							</Button>
+						<div className="rounded-lg border border-border">
+							<FormField
+								control={form.control}
+								name="createEnvFile"
+								render={({ field }) => (
+									<FormItem className="flex flex-row items-center justify-between gap-4 space-y-0 px-4 py-3">
+										<div className="min-w-0">
+											<FormLabel>Create .env file</FormLabel>
+											<p className="text-xs text-muted-foreground">
+												Writes the variables next to the Dockerfile during the
+												build.
+											</p>
+										</div>
+										<FormControl>
+											<Switch
+												checked={field.value}
+												onCheckedChange={field.onChange}
+												disabled={!canWrite}
+											/>
+										</FormControl>
+									</FormItem>
+								)}
+							/>
 						</div>
-					)}
-				</form>
-			</Form>
-		</Card>
+					</>
+				)}
+				{canWrite && (
+					<EnvSaveBar
+						hasChanges={hasChanges}
+						isPending={isPending}
+						onCancel={handleCancel}
+					/>
+				)}
+			</form>
+		</Form>
 	);
 };
+
+export const EnvSaveBar = ({
+	hasChanges,
+	isPending,
+	onCancel,
+}: {
+	hasChanges: boolean;
+	isPending: boolean;
+	onCancel: () => void;
+}) => (
+	<div className="sticky -bottom-6 z-10 -mx-1 -mb-6 flex items-center justify-end gap-2 border-t border-border bg-background px-1 pt-3 pb-6">
+		{hasChanges && (
+			<>
+				<span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
+					<span className="size-1.5 rounded-full bg-yellow-600 dark:bg-yellow-500" />
+					Unsaved changes
+				</span>
+				<Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+					<Undo2 />
+					Discard
+				</Button>
+			</>
+		)}
+		<Button
+			isLoading={isPending}
+			size="sm"
+			type="submit"
+			disabled={!hasChanges}
+		>
+			Save
+		</Button>
+	</div>
+);

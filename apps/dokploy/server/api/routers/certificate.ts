@@ -103,6 +103,12 @@ export const certificateRouter = createTRPCRouter({
 				certificateData: input.certificateData,
 				privateKey: input.privateKey,
 			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "certificate",
+				resourceId: certificate.certificateId,
+				resourceName: updated.name,
+			});
 			return {
 				...updated,
 				certificateConflicts: await findShadowedHostsSafely(

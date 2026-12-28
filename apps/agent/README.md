@@ -20,7 +20,7 @@ Host metrics come from `/proc` and `/sys`. Container metrics come from the Docke
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `DOKPLOY_URL` | yes | | Panel endpoint that receives the metrics |
+| `DOKPLOY_URL` | yes | | Panel endpoint that receives the metrics, or `unix:///path/to.sock` to send them over a Unix socket |
 | `TOKEN` | yes | | Sent as `Authorization: Bearer <TOKEN>` |
 | `INTERVAL` | no | `60` | Seconds between reports |
 | `HEADERS` | no | | Extra request headers, `Name: value, Name2: value2` |

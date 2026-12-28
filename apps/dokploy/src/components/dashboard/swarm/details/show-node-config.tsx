@@ -25,7 +25,7 @@ export const ShowNodeConfig = ({ nodeId, serverId }: Props) => {
 		<Dialog>
 			<DialogTrigger asChild>
 				<Button variant="outline" size="sm">
-					<Settings className="h-4 w-4 mr-2" />
+					<Settings className="size-3.5" />
 					Config
 				</Button>
 			</DialogTrigger>

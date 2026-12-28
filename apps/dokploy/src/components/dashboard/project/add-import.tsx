@@ -1,10 +1,19 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { Code2, FileInput, Globe2, HardDrive, HelpCircle } from "lucide-react";
-import { useState } from "react";
+import {
+	Code2,
+	FileDown,
+	FolderOpen,
+	Globe2,
+	HardDrive,
+	HelpCircle,
+	Import,
+	X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
+import { CreateMenuItemContent } from "~/components/dashboard/project/create-menu-item";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { warnSkippedDomains } from "~/components/shared/skipped-domains-toast";
 import { Button } from "~/components/ui/button";
@@ -75,13 +84,25 @@ type TemplateInfo = {
 };
 
 interface Props {
+	trigger?: React.ReactNode;
+	onClose?: () => void;
 	environmentId: string;
 	projectName?: string;
 }
 
-export const AddImport = ({ environmentId, projectName }: Props) => {
+export const AddImport = ({
+	trigger,
+	onClose,
+	environmentId,
+	projectName,
+}: Props) => {
 	const utils = api.useUtils();
 	const [visible, setVisible] = useState(false);
+	const wasOpen = useRef(false);
+	useEffect(() => {
+		if (wasOpen.current && !visible) onClose?.();
+		wasOpen.current = visible;
+	}, [visible, onClose]);
 	const [previewOpen, setPreviewOpen] = useState(false);
 	const [mountOpen, setMountOpen] = useState(false);
 	const [selectedMount, setSelectedMount] = useState<{
@@ -170,15 +191,18 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 	return (
 		<>
 			<Dialog open={visible} onOpenChange={handleOpenChange}>
-				<DialogTrigger className="w-full">
-					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
-						onSelect={(e) => e.preventDefault()}
-					>
-						<FileInput className="size-4 text-muted-foreground" />
-						<span>Import</span>
-					</DropdownMenuItem>
-				</DialogTrigger>
+				{trigger ? (
+					<DialogTrigger asChild>{trigger}</DialogTrigger>
+				) : (
+					<DialogTrigger className="w-full">
+						<DropdownMenuItem
+							className="w-full cursor-pointer"
+							onSelect={(e) => e.preventDefault()}
+						>
+							<CreateMenuItemContent icon={FileDown} label="Import" />
+						</DropdownMenuItem>
+					</DialogTrigger>
+				)}
 				<DialogContent className="sm:max-w-xl">
 					<DialogHeader>
 						<DialogTitle>Import Compose</DialogTitle>
@@ -334,6 +358,7 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 									variant="outline"
 									isLoading={isCreating || isProcessing}
 								>
+									<FolderOpen />
 									Load
 								</Button>
 							</div>
@@ -347,17 +372,11 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 				open={previewOpen}
 				onOpenChange={(open) => !open && handleCancelPreview()}
 			>
-				<DialogContent className="max-w-[60vw]">
+				<DialogContent className="sm:max-w-2xl">
 					<DialogHeader>
-						<DialogTitle className="text-2xl font-bold">
-							Template Information
-						</DialogTitle>
-						<DialogDescription className="space-y-2">
-							<p>Review the template information before importing</p>
-							<AlertBlock type="warning">
-								Warning: This will remove all existing environment variables,
-								mounts, and domains from this service.
-							</AlertBlock>
+						<DialogTitle>Review import</DialogTitle>
+						<DialogDescription>
+							Review what will be created before importing.
 						</DialogDescription>
 					</DialogHeader>
 
@@ -459,10 +478,11 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 					</div>
 
 					<div className="flex justify-end gap-2 pt-4">
-						<Button variant="outline" onClick={handleCancelPreview}>
+						<Button variant="secondary" onClick={handleCancelPreview}>
 							Cancel
 						</Button>
 						<Button isLoading={isImporting} onClick={handleImport}>
+							<Import />
 							Import
 						</Button>
 					</div>
@@ -487,7 +507,10 @@ export const AddImport = ({ environmentId, projectName }: Props) => {
 						/>
 					</ScrollArea>
 					<div className="flex justify-end gap-2 pt-4">
-						<Button onClick={() => setMountOpen(false)}>Close</Button>
+						<Button onClick={() => setMountOpen(false)}>
+							<X />
+							Close
+						</Button>
 					</div>
 				</DialogContent>
 			</Dialog>

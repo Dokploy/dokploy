@@ -13,6 +13,8 @@ import {
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	ArrowUpDown,
+	ChevronLeft,
+	ChevronRight,
 	Eye,
 	FolderOpen,
 	HardDrive,
@@ -26,15 +28,8 @@ import { FilesExplorerModal } from "~/components/dashboard/docker/files/files-ex
 import { AlertBlock } from "~/components/shared/alert-block";
 import { CodeEditor } from "~/components/shared/code-editor";
 import { DialogAction } from "~/components/shared/dialog-action";
-import { Badge } from "~/components/ui/badge";
+import { EmptyState, ListLoader } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -112,8 +107,13 @@ const ShowVolumeConfig = ({
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon-sm" aria-label="View volume config">
-					<Eye className="size-4" />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					className="text-muted-foreground"
+					aria-label="View volume config"
+				>
+					<Eye className="size-3.5" />
 				</Button>
 			</DialogTrigger>
 			<DialogContent className="w-full md:w-[70vw] min-w-[70vw]">
@@ -190,8 +190,8 @@ export const ShowVolumes = ({ serverId }: Props) => {
 				header: ({ column }) => <SortableHeader column={column} title="Name" />,
 				cell: ({ row }) => (
 					<div
-						className="max-w-[280px] truncate font-medium"
-						title={row.original.Name}
+						className="max-w-[420px] truncate"
+						title={row.original.Mountpoint}
 					>
 						{row.original.Name}
 					</div>
@@ -203,16 +203,10 @@ export const ShowVolumes = ({ serverId }: Props) => {
 					<SortableHeader column={column} title="Driver" />
 				),
 				cell: ({ row }) => (
-					<Badge variant="outline">{row.original.Driver}</Badge>
-				),
-			},
-			{
-				accessorKey: "Scope",
-				header: ({ column }) => (
-					<SortableHeader column={column} title="Scope" />
-				),
-				cell: ({ row }) => (
-					<span className="text-muted-foreground">{row.original.Scope}</span>
+					<span className="text-xs text-muted-foreground">
+						{row.original.Driver}
+						{row.original.Scope !== "local" && ` · ${row.original.Scope}`}
+					</span>
 				),
 			},
 			{
@@ -225,31 +219,17 @@ export const ShowVolumes = ({ serverId }: Props) => {
 					isLoadingSizes ? (
 						<Loader2 className="size-3.5 animate-spin text-muted-foreground" />
 					) : (
-						<span className="text-muted-foreground">
-							{sizeByName.get(row.original.Name) ?? "-"}
+						<span className="text-xs tabular-nums text-muted-foreground">
+							{sizeByName.get(row.original.Name) ?? "—"}
 						</span>
 					),
 			},
 			{
-				accessorKey: "Mountpoint",
-				header: ({ column }) => (
-					<SortableHeader column={column} title="Mountpoint" />
-				),
-				cell: ({ row }) => (
-					<div
-						className="max-w-[320px] truncate font-mono text-xs text-muted-foreground"
-						title={row.original.Mountpoint}
-					>
-						{row.original.Mountpoint}
-					</div>
-				),
-			},
-			{
 				id: "actions",
 				enableSorting: false,
-				header: () => <div className="text-right">Actions</div>,
+				header: () => null,
 				cell: ({ row }) => (
-					<div className="flex items-center justify-end gap-3">
+					<div className="flex items-center justify-end gap-0.5">
 						<FilesExplorerModal
 							volumeName={row.original.Name}
 							serverId={serverId}
@@ -258,9 +238,10 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							<Button
 								variant="ghost"
 								size="icon-sm"
+								className="text-muted-foreground"
 								aria-label="Browse volume files"
 							>
-								<FolderOpen className="size-4" />
+								<FolderOpen className="size-3.5" />
 							</Button>
 						</FilesExplorerModal>
 						<ShowVolumeConfig
@@ -268,6 +249,7 @@ export const ShowVolumes = ({ serverId }: Props) => {
 							serverId={serverId}
 						/>
 						<DialogAction
+							type="destructive"
 							title="Delete volume"
 							description={`The volume "${row.original.Name}" will be removed from Docker. This action cannot be undone.`}
 							onClick={async () => {
@@ -286,8 +268,13 @@ export const ShowVolumes = ({ serverId }: Props) => {
 								}
 							}}
 						>
-							<Button variant="ghost" size="icon-sm" aria-label="Delete volume">
-								<Trash2 className="size-4 text-destructive" />
+							<Button
+								variant="ghost"
+								size="icon-sm"
+								className="text-muted-foreground hover:text-destructive"
+								aria-label="Delete volume"
+							>
+								<Trash2 className="size-3.5" />
 							</Button>
 						</DialogAction>
 					</div>
@@ -312,123 +299,100 @@ export const ShowVolumes = ({ serverId }: Props) => {
 	});
 
 	return (
-		<div className="w-full">
-			<Card className="h-full bg-sidebar p-1.5 sm:p-2.5 rounded-xl">
-				<div className="rounded-xl bg-background shadow-md ">
-					<CardHeader className="">
-						<CardTitle className="text-xl flex flex-row gap-2">
-							<HardDrive className="size-6 text-muted-foreground self-center" />
-							Volumes
-						</CardTitle>
-						<CardDescription>
-							Manage the Docker volumes of the selected server.
-						</CardDescription>
-					</CardHeader>
-
-					<CardContent className="space-y-4 py-8 border-t px-3 sm:px-6">
-						{isLoading ? (
-							<div className="flex flex-row gap-2 items-center justify-center text-sm text-muted-foreground min-h-[45vh]">
-								<span>Loading...</span>
-								<Loader2 className="animate-spin size-4" />
-							</div>
-						) : !volumes?.length ? (
-							<div className="flex min-h-[45vh] w-full flex-col items-center justify-center gap-4 rounded-lg border border-dashed p-8">
-								<div className="rounded-full bg-muted p-4">
-									<HardDrive className="size-10 text-muted-foreground" />
-								</div>
-								<div className="space-y-1 text-center">
-									<p className="text-sm font-medium">No volumes found</p>
-									<p className="max-w-sm text-sm text-muted-foreground">
-										Docker volumes created on this server will appear here.
-									</p>
-								</div>
-							</div>
-						) : (
-							<>
-								<div className="flex flex-wrap items-center gap-2">
-									<Input
-										placeholder="Search by name..."
-										value={globalFilter}
-										onChange={(e) => setGlobalFilter(e.target.value)}
-										className="max-w-xs"
-									/>
-								</div>
-								<div className="rounded-md border overflow-x-auto">
-									<Table>
-										<TableHeader>
-											{table.getHeaderGroups().map((headerGroup) => (
-												<TableRow key={headerGroup.id}>
-													{headerGroup.headers.map((header) => (
-														<TableHead key={header.id}>
-															{header.isPlaceholder
-																? null
-																: flexRender(
-																		header.column.columnDef.header,
-																		header.getContext(),
-																	)}
-														</TableHead>
-													))}
-												</TableRow>
+		<div className="flex w-full flex-col gap-3">
+			{isLoading ? (
+				<ListLoader />
+			) : !volumes?.length ? (
+				<EmptyState
+					icon={HardDrive}
+					title="No volumes"
+					description="Volumes created on this server show up here."
+				/>
+			) : (
+				<>
+					<div className="flex flex-wrap items-center gap-2">
+						<Input
+							placeholder="Search by name..."
+							value={globalFilter}
+							onChange={(e) => setGlobalFilter(e.target.value)}
+							className="max-w-xs"
+						/>
+					</div>
+					<div className="rounded-md border overflow-x-auto">
+						<Table>
+							<TableHeader>
+								{table.getHeaderGroups().map((headerGroup) => (
+									<TableRow key={headerGroup.id}>
+										{headerGroup.headers.map((header) => (
+											<TableHead key={header.id}>
+												{header.isPlaceholder
+													? null
+													: flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+											</TableHead>
+										))}
+									</TableRow>
+								))}
+							</TableHeader>
+							<TableBody>
+								{table.getRowModel().rows?.length ? (
+									table.getRowModel().rows.map((row) => (
+										<TableRow key={row.id}>
+											{row.getVisibleCells().map((cell) => (
+												<TableCell key={cell.id}>
+													{flexRender(
+														cell.column.columnDef.cell,
+														cell.getContext(),
+													)}
+												</TableCell>
 											))}
-										</TableHeader>
-										<TableBody>
-											{table.getRowModel().rows?.length ? (
-												table.getRowModel().rows.map((row) => (
-													<TableRow key={row.id}>
-														{row.getVisibleCells().map((cell) => (
-															<TableCell key={cell.id}>
-																{flexRender(
-																	cell.column.columnDef.cell,
-																	cell.getContext(),
-																)}
-															</TableCell>
-														))}
-													</TableRow>
-												))
-											) : (
-												<TableRow>
-													<TableCell
-														colSpan={columns.length}
-														className="h-24 text-center text-muted-foreground"
-													>
-														No volumes match your filters.
-													</TableCell>
-												</TableRow>
-											)}
-										</TableBody>
-									</Table>
-								</div>
-								{table.getPageCount() > 1 && (
-									<div className="flex items-center justify-end gap-4">
-										<span className="text-sm text-muted-foreground">
-											Page {table.getState().pagination.pageIndex + 1} of{" "}
-											{table.getPageCount()}
-										</span>
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => table.previousPage()}
-												disabled={!table.getCanPreviousPage()}
-											>
-												Previous
-											</Button>
-											<Button
-												variant="outline"
-												size="sm"
-												onClick={() => table.nextPage()}
-												disabled={!table.getCanNextPage()}
-											>
-												Next
-											</Button>
-										</div>
-									</div>
+										</TableRow>
+									))
+								) : (
+									<TableRow>
+										<TableCell
+											colSpan={columns.length}
+											className="h-24 text-center text-muted-foreground"
+										>
+											No volumes match your filters.
+										</TableCell>
+									</TableRow>
 								)}
-							</>
-						)}
-					</CardContent>
-				</div>
-			</Card>
+							</TableBody>
+						</Table>
+					</div>
+					{table.getPageCount() > 1 && (
+						<div className="flex items-center justify-end gap-4">
+							<span className="text-sm text-muted-foreground">
+								Page {table.getState().pagination.pageIndex + 1} of{" "}
+								{table.getPageCount()}
+							</span>
+							<div className="flex gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.previousPage()}
+									disabled={!table.getCanPreviousPage()}
+								>
+									<ChevronLeft />
+									Previous
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.nextPage()}
+									disabled={!table.getCanNextPage()}
+								>
+									Next
+									<ChevronRight />
+								</Button>
+							</div>
+						</div>
+					)}
+				</>
+			)}
 		</div>
 	);
 };

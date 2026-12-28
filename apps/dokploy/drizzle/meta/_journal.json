@@ -1520,6 +1520,90 @@
       "when": 1797240366065,
       "tag": "0216_azure_devops",
       "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797363596101,
+      "tag": "0217_s3_env_auth_organization",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797516137327,
+      "tag": "0218_git_provider_repository_exclusions",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797609406461,
+      "tag": "0219_resource_limit_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1798058403916,
+      "tag": "0220_mcp_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1798074532732,
+      "tag": "0221_api_key_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1798079150768,
+      "tag": "0222_damp_famine",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1798094807038,
+      "tag": "0223_preview_deployments_branches",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1798100207937,
+      "tag": "0224_notification_project_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1798101772032,
+      "tag": "0225_audit_log_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1798172879534,
+      "tag": "0226_database_schedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1798193960418,
+      "tag": "0227_tag_trigger_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1798194426675,
+      "tag": "0228_vault_onepassword",
+      "breakpoints": true
     }
   ]
 }

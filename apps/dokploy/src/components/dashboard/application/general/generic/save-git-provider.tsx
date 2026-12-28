@@ -1,7 +1,7 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { useNavigate } from "@tanstack/react-router";
-import { HelpCircle, KeyRoundIcon, LockIcon, X } from "lucide-react";
+import { HelpCircle, KeyRoundIcon, LockIcon, Plus, X } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -180,7 +180,12 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 					) : (
 						<Button
 							variant="secondary"
-							onClick={() => navigate({ to: "/dashboard/settings/ssh-keys" })}
+							onClick={() =>
+								navigate({
+									to: "/settings/$section",
+									params: { section: "ssh-keys" },
+								})
+							}
 							type="button"
 							className="col-span-2 lg:col-span-1 lg:mt-7"
 						>
@@ -288,6 +293,7 @@ export const SaveGitProvider = ({ applicationId }: Props) => {
 												}
 											}}
 										>
+											<Plus />
 											Add
 										</Button>
 									</div>

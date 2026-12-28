@@ -37,15 +37,25 @@ export const rebuildDatabase = async (
 	}
 
 	await removeService(database.appName, database.serverId);
-	await new Promise((resolve) => setTimeout(resolve, 6000));
 
 	for (const mount of database.mounts) {
 		if (mount.type === "volume") {
 			const command = `docker volume rm ${quote([mount?.volumeName ?? ""])} --force`;
-			if (database.serverId) {
-				await execAsyncRemote(database.serverId, command);
-			} else {
-				await execAsync(command);
+			// The task container can take a while to exit after the service is removed.
+			for (let attempt = 1; ; attempt++) {
+				await new Promise((resolve) => setTimeout(resolve, 3000));
+				try {
+					if (database.serverId) {
+						await execAsyncRemote(database.serverId, command);
+					} else {
+						await execAsync(command);
+					}
+					break;
+				} catch (error) {
+					if (attempt >= 20 || !String(error).includes("volume is in use")) {
+						throw error;
+					}
+				}
 			}
 		}
 	}

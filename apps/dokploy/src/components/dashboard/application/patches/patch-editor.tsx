@@ -4,7 +4,6 @@ import {
 	File,
 	Folder,
 	Loader2,
-	Save,
 	Trash2,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -300,7 +299,6 @@ export const PatchEditor = ({ id, type, repoPath, onClose }: Props) => {
 									{isSavingPatch && (
 										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
 									)}
-									<Save className="mr-2 h-4 w-4" />
 									Save Patch
 								</Button>
 							</>

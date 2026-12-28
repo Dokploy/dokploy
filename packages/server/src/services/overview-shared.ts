@@ -94,6 +94,7 @@ export const getServiceOverviewIcon = (service: {
 export type OverviewBackupKind = "backup" | "volumeBackup";
 
 export interface OverviewBackup {
+	id: string;
 	deploymentId: string;
 	kind: OverviewBackupKind;
 	status: string | null;
@@ -103,12 +104,37 @@ export interface OverviewBackup {
 	databaseType: string | null;
 	serviceType: string | null;
 	backupType: "database" | "compose" | null;
+	target: string;
+	startedAt: string | null;
+	finishedAt: string | null;
 	serviceName: string;
 	serviceOwnerId: string | null;
 	serviceOwnerType: OverviewServiceType | "web-server";
 	serverId: string | null;
 	projectId: string | null;
 	environmentId: string | null;
+}
+
+export interface OverviewBackupSchedule
+	extends Pick<
+		OverviewBackup,
+		| "id"
+		| "kind"
+		| "target"
+		| "destinationId"
+		| "destinationName"
+		| "databaseType"
+		| "serviceName"
+		| "serviceOwnerId"
+		| "serviceOwnerType"
+		| "serverId"
+		| "projectId"
+		| "environmentId"
+	> {
+	enabled: boolean;
+	schedule: string;
+	keepLatestCount: number | null;
+	lastRun: { status: string | null; createdAt: string } | null;
 }
 
 export type OverviewDomainOwnerType = "application" | "compose";

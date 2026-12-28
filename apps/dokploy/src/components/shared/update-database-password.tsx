@@ -1,14 +1,12 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { PenBox } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -94,65 +92,75 @@ export const UpdateDatabasePassword = ({
 			}}
 		>
 			<DialogTrigger asChild>
-				<Button variant="ghost" size="icon">
-					<PenBox className="size-3.5 text-muted-foreground" />
+				<Button
+					variant="ghost"
+					size="icon-xs"
+					className="text-muted-foreground"
+					aria-label={`Change ${label.toLowerCase()}`}
+				>
+					<Pencil className="size-3.5" />
 				</Button>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle>Update {label}</DialogTitle>
-					<DialogDescription>
-						Enter the new {label.toLowerCase()} for the database
-					</DialogDescription>
+					<DialogTitle>Change {label.toLowerCase()}</DialogTitle>
 				</DialogHeader>
-				{error && <AlertBlock type="error">{error}</AlertBlock>}
-				<AlertBlock type="warning" className="my-4">
-					This will change the {label.toLowerCase()} both in the running
-					database container and in Dokploy. The container must be running for
-					this operation to succeed.
-				</AlertBlock>
+				<p className="text-xs text-yellow-600 dark:text-yellow-500">
+					Updates the running container and Dokploy. The service must be
+					running.
+				</p>
+				{error && <div className="app-error">{error}</div>}
 				<Form {...form}>
 					<form
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<FormField
-							control={form.control}
-							name="password"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>New {label}</FormLabel>
-									<FormControl>
-										<Input
-											type="password"
-											placeholder={`Enter new ${label.toLowerCase()}`}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="confirmPassword"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Confirm {label}</FormLabel>
-									<FormControl>
-										<Input
-											type="password"
-											placeholder={`Confirm new ${label.toLowerCase()}`}
-											{...field}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
+						<div className="grid gap-4 sm:grid-cols-2">
+							<FormField
+								control={form.control}
+								name="password"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>New {label.toLowerCase()}</FormLabel>
+										<FormControl>
+											<Input
+												type="password"
+												placeholder={`Enter new ${label.toLowerCase()}`}
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<FormField
+								control={form.control}
+								name="confirmPassword"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Confirm</FormLabel>
+										<FormControl>
+											<Input
+												type="password"
+												placeholder={`Confirm new ${label.toLowerCase()}`}
+												{...field}
+											/>
+										</FormControl>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
 						<DialogFooter>
+							<Button
+								type="button"
+								variant="secondary"
+								onClick={() => setIsOpen(false)}
+							>
+								Cancel
+							</Button>
 							<Button isLoading={isPending} type="submit">
-								Update
+								Save
 							</Button>
 						</DialogFooter>
 					</form>

@@ -30,6 +30,14 @@ const DESCRIPTIONS: Record<Requirement, string> = {
 		"Members must sign in with a passkey or with this organization's SSO to use this organization. Password and social sign-ins are blocked until they sign in again with a passkey. Existing API keys keep working.",
 };
 
+const SUMMARIES: Record<Requirement, string> = {
+	none: "Any sign-in method enabled on this server.",
+	two_factor:
+		"Password users must set up 2FA. SSO-only users and API keys are not affected.",
+	passkey:
+		"Members must sign in with a passkey or this organization's SSO. API keys keep working.",
+};
+
 export const SignInRequirementSettings = () => {
 	const utils = api.useUtils();
 	const { data: organization } = api.organization.active.useQuery();
@@ -80,17 +88,21 @@ export const SignInRequirementSettings = () => {
 	const affectedKeys = affected.reduce((sum, m) => sum + m.apiKeysCount, 0);
 
 	return (
-		<div className="flex items-start justify-between gap-6">
-			<div className="flex flex-col gap-1">
+		<div className="flex items-center justify-between gap-6 px-4 py-3">
+			<div className="flex min-w-0 flex-col gap-0.5">
 				<Label htmlFor="sign-in-requirement">Sign-in requirement</Label>
-				<p className="text-sm text-muted-foreground">{DESCRIPTIONS[current]}</p>
+				<p className="text-xs text-muted-foreground">{SUMMARIES[current]}</p>
 			</div>
 			<Select
 				value={current}
 				onValueChange={onChange}
 				disabled={isPending || !organization}
 			>
-				<SelectTrigger id="sign-in-requirement" className="w-56 shrink-0">
+				<SelectTrigger
+					id="sign-in-requirement"
+					size="sm"
+					className="w-52 shrink-0"
+				>
 					<SelectValue />
 				</SelectTrigger>
 				<SelectContent>

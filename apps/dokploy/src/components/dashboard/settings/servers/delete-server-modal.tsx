@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertBlock } from "~/components/shared/alert-block";
@@ -18,15 +18,21 @@ import { ServerServicesList, useServerServices } from "./server-services-list";
 interface Props {
 	serverId: string;
 	serverName: string;
-	children: React.ReactNode;
+	children?: React.ReactNode;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 }
 
 export const DeleteServerModal = ({
 	serverId,
 	serverName,
 	children,
+	open: controlledOpen,
+	onOpenChange,
 }: Props) => {
-	const [open, setOpen] = useState(false);
+	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+	const open = controlledOpen ?? uncontrolledOpen;
+	const setOpen = onOpenChange ?? setUncontrolledOpen;
 	const utils = api.useUtils();
 
 	const { services, isLoading, deletingId, deleteService } = useServerServices(
@@ -47,8 +53,13 @@ export const DeleteServerModal = ({
 					`Couldn't reach this host to remove the Vector logs and metrics agent; if it was deployed it may still be running: ${result.vectorAgentRemovalWarning}`,
 				);
 			}
+			// The infrastructure page redirects once these lists drop the server.
+			await Promise.all([
+				utils.server.withSSHKey.invalidate(),
+				utils.server.buildServers.invalidate(),
+			]);
 			setOpen(false);
-			utils.server.all.invalidate();
+			utils.server.invalidate();
 		} catch (error: any) {
 			toast.error(error.message);
 		}
@@ -56,7 +67,7 @@ export const DeleteServerModal = ({
 
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
-			<DialogTrigger asChild>{children}</DialogTrigger>
+			{children && <DialogTrigger asChild>{children}</DialogTrigger>}
 			<DialogContent
 				className="max-w-lg"
 				onCloseAutoFocus={(e) => e.preventDefault()}
@@ -93,7 +104,7 @@ export const DeleteServerModal = ({
 				)}
 
 				<DialogFooter>
-					<Button variant="outline" onClick={() => setOpen(false)}>
+					<Button variant="secondary" onClick={() => setOpen(false)}>
 						Cancel
 					</Button>
 					<Button
@@ -101,6 +112,7 @@ export const DeleteServerModal = ({
 						disabled={!canDelete || isDeletingServer}
 						onClick={handleDeleteServer}
 					>
+						<Trash2 />
 						Delete Server
 					</Button>
 				</DialogFooter>
