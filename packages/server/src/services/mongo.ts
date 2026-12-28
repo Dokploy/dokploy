@@ -8,6 +8,7 @@ import {
 } from "@dokploy/server/db/schema";
 import { resolveServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import { generatePassword } from "@dokploy/server/templates";
+import { startBackupSchedules } from "@dokploy/server/utils/backups/utils";
 import { buildMongo } from "@dokploy/server/utils/databases/mongo";
 import {
 	pullImage,
@@ -174,6 +175,7 @@ export const deployMongo = async (
 		}
 
 		await buildMongo(mongo);
+		await startBackupSchedules(mongoId, "mongo", onData);
 		for (const line of (await resolveServiceResources(mongo, "mongo"))
 			.adjustments) {
 			onData?.(line);

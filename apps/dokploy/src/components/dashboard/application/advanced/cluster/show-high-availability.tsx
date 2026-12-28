@@ -116,7 +116,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 				{data &&
 					(data.enabled ? (
 						<Button
-							size="xs"
+							size="sm"
 							variant="outline"
 							isLoading={isPending}
 							onClick={() => save(false, false)}
@@ -126,7 +126,7 @@ export const ShowHighAvailability = ({ applicationId }: Props) => {
 						</Button>
 					) : (
 						<Button
-							size="xs"
+							size="sm"
 							isLoading={isPending}
 							disabled={!data.canEnable}
 							onClick={() => save(true, workersOnly)}

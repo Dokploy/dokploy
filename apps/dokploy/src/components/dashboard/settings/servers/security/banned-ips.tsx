@@ -178,7 +178,7 @@ export const BannedIps = ({
 									>
 										<Button
 											variant="outline"
-											size="xs"
+											size="sm"
 											disabled={!canEdit || unbanIp.isPending}
 										>
 											Unban

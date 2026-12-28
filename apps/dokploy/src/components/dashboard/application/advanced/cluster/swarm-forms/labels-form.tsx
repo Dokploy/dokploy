@@ -144,7 +144,7 @@ export const LabelsForm = ({ id, type }: LabelsFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>

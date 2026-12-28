@@ -3,6 +3,7 @@ import { ShowResources } from "~/components/dashboard/application/advanced/show-
 import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
 import { ShowEnvironment } from "~/components/dashboard/application/environment/show-environment";
 import { ShowDockerLogs } from "~/components/dashboard/application/logs/show";
+import { ShowSchedules } from "~/components/dashboard/application/schedules/show-schedules";
 import { ShowBackups } from "~/components/dashboard/database/backups/show-backups";
 import { AssignNetworks } from "~/components/dashboard/networks/assign-networks";
 import { ShowCustomCommand } from "~/components/dashboard/postgres/advanced/show-custom-command";
@@ -111,6 +112,13 @@ export const DatabasePanel = ({ service, type }: Props) => {
 					label: "Networking",
 					hidden: !permissions?.service.create,
 					content: <AssignNetworks id={service.id} type={type} />,
+				},
+				{
+					id: "schedules",
+					label: "Schedules",
+					settings: true,
+					hidden: !permissions?.schedule.read,
+					content: <ShowSchedules id={service.id} scheduleType={type} />,
 				},
 				{
 					id: "danger",

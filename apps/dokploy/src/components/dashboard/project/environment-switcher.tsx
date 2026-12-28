@@ -73,7 +73,7 @@ export const EnvironmentSwitcher = ({
 										}}
 										className="h-9 gap-2.5"
 									>
-										<span className="flex size-5 flex-none items-center justify-center rounded-[5px] bg-input text-[10px] font-semibold uppercase">
+										<span className="flex size-5 flex-none items-center justify-center rounded-[5px] bg-input text-[11px] font-semibold uppercase">
 											{environment.name.slice(0, 2)}
 										</span>
 										<span className="flex-1 truncate">{environment.name}</span>

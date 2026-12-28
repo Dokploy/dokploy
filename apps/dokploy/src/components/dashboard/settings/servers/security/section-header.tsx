@@ -65,7 +65,7 @@ export const SearchInput = ({
 		<Search className="pointer-events-none absolute left-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
 		<Input
 			placeholder={placeholder}
-			className="h-8 pl-8 text-[13px]"
+			className="h-8 pl-8 text-[14px]"
 			value={value}
 			onChange={(e) => onChange(e.target.value)}
 		/>
@@ -82,7 +82,7 @@ export const EmptyRow = ({
 	<tr>
 		<td
 			colSpan={colSpan}
-			className="px-[18px] py-8 text-center text-[13px] text-muted-foreground"
+			className="px-[18px] py-8 text-center text-[14px] text-muted-foreground"
 		>
 			{children}
 		</td>
@@ -152,7 +152,7 @@ export const ErrorState = ({
 						? "Couldn't connect to the server"
 						: "Something went wrong"}
 				</span>
-				<span className="text-[13px] leading-relaxed text-muted-foreground">
+				<span className="text-[14px] leading-relaxed text-muted-foreground">
 					{isConnectionError
 						? "Dokploy could not reach this server over SSH. Check that it is online and reachable, then try again."
 						: "The server returned an error while reading this information."}

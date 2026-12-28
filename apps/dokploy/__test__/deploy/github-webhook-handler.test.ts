@@ -118,6 +118,7 @@ import {
 	createSecurityBlockedComment,
 } from "@dokploy/server";
 import handler from "@/server/routes/deploy/github";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 
 const getConditionValue = (
 	where: { conditions?: Array<{ field: string; value: unknown }> } | undefined,
@@ -277,6 +278,130 @@ describe("GitHub app webhook auto-deploy", () => {
 		);
 		expect(res.status).toHaveBeenCalledWith(200);
 		expect(res.json).toHaveBeenCalledWith({ message: "Deployed 1 apps" });
+	});
+
+	it.each([
+		["go", ["go-app"]],
+		["all", ["go-app", "node-one-app", "node-two-app"]],
+		["node-one", ["node-one-app"]],
+		["GO", []],
+		["go-v1", []],
+		["other", []],
+	])("routes tag %s to matching monorepo services", async (tag, expected) => {
+		mocks.applicationsFindMany.mockResolvedValue([
+			{ applicationId: "go-app", triggerTags: ["all", "go"] },
+			{ applicationId: "node-one-app", triggerTags: ["all", "node-one"] },
+			{ applicationId: "node-two-app", triggerTags: ["all", "node-two"] },
+		]);
+		const res = createResponse();
+		await callHandler(createTagRequest(tag), res);
+		expect(
+			mocks.queueAdd.mock.calls.map((call) => call[1].applicationId),
+		).toEqual(expected);
+		expect(res.json).toHaveBeenCalledWith({
+			message: expected.length
+				? `Deployed ${expected.length} apps based on tag ${tag}`
+				: "No apps configured to deploy on this tag",
+		});
+	});
+
+	it.each([
+		["go-1", ["go-app"]],
+		["go-2", ["go-app"]],
+		["all-2026.09.17", ["go-app", "node-app", "compose-app"]],
+		["node-v1.2.3", ["node-app"]],
+		["GO-1", []],
+		["other-go-1", []],
+	])(
+		"routes versioned tag %s using wildcard patterns",
+		async (tag, expected) => {
+			mocks.applicationsFindMany.mockResolvedValue([
+				{ applicationId: "go-app", triggerTags: ["all-*", "go-*"] },
+				{ applicationId: "node-app", triggerTags: ["all-*", "node-*"] },
+			]);
+			mocks.composeFindMany.mockResolvedValue([
+				{ composeId: "compose-app", triggerTags: ["all-*", "compose-*"] },
+			]);
+			await callHandler(createTagRequest(tag), createResponse());
+			expect(
+				mocks.queueAdd.mock.calls.map(
+					(call) => call[1].applicationId || call[1].composeId,
+				),
+			).toEqual(expected);
+		},
+	);
+
+	it("preserves unfiltered services and filters compose services", async () => {
+		mocks.applicationsFindMany.mockResolvedValue([
+			{ applicationId: "legacy", triggerTags: null },
+			{ applicationId: "empty", triggerTags: [] },
+		]);
+		mocks.composeFindMany.mockResolvedValue([
+			{ composeId: "match", triggerTags: ["all", "go"] },
+			{ composeId: "skip", triggerTags: ["node"] },
+			{ composeId: "legacy-compose", triggerTags: null },
+			{ composeId: "empty-compose", triggerTags: [] },
+		]);
+		const res = createResponse();
+		await callHandler(createTagRequest("go"), res);
+		expect(
+			mocks.queueAdd.mock.calls.map(
+				(call) => call[1].applicationId || call[1].composeId,
+			),
+		).toEqual(["legacy", "empty", "match", "legacy-compose", "empty-compose"]);
+		expect(res.json).toHaveBeenCalledWith({
+			message: "Deployed 5 apps based on tag go",
+		});
+	});
+
+	it("keeps tag name when head_commit is absent", async () => {
+		const request = createTagRequest("go-3");
+		const req = {
+			...request,
+			body: { ...request.body, head_commit: null, after: "tag-object-sha" },
+		};
+		mocks.applicationsFindMany.mockResolvedValue([
+			{ applicationId: "go-app", triggerTags: ["go-*"] },
+		]);
+		mocks.composeFindMany.mockResolvedValue([
+			{ composeId: "go-compose", triggerTags: ["go-*"] },
+		]);
+		await callHandler(req, createResponse());
+		expect(mocks.queueAdd).toHaveBeenCalledTimes(2);
+		for (const [, job] of mocks.queueAdd.mock.calls) {
+			expect(job.titleLog).toBe("Tag created: go-3");
+			expect(job.descriptionLog).toBe("Tag: go-3");
+		}
+	});
+
+	it("keeps the commit hash in the audit log for tag deploys", async () => {
+		const request = createTagRequest("go-3");
+		const req = {
+			...request,
+			body: { ...request.body, head_commit: { id: "abc123", message: "x" } },
+		};
+		mocks.applicationsFindMany.mockResolvedValue([{ applicationId: "go-app" }]);
+		mocks.composeFindMany.mockResolvedValue([{ composeId: "go-compose" }]);
+		await callHandler(req, createResponse());
+		const jobs = vi
+			.mocked(auditWebhookDeploy)
+			.mock.calls.map(([, , job]) => job);
+		expect(jobs).toHaveLength(2);
+		for (const job of jobs) expect(job.descriptionLog).toBe("Hash: abc123");
+	});
+
+	it("does not deploy deleted tags", async () => {
+		const request = createTagRequest("all");
+		const req = {
+			...request,
+			body: { ...request.body, deleted: true },
+		};
+		const res = createResponse();
+		await callHandler(req, res);
+		expect(mocks.queueAdd).not.toHaveBeenCalled();
+		expect(mocks.applicationsFindMany).not.toHaveBeenCalled();
+		expect(mocks.composeFindMany).not.toHaveBeenCalled();
+		expect(res.status).toHaveBeenCalledWith(200);
 	});
 
 	it("matches tag events using repository owner login fallback", async () => {

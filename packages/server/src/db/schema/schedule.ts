@@ -8,15 +8,31 @@ import { organization } from "./account";
 import { applications } from "./application";
 import { compose } from "./compose";
 import { deployments } from "./deployment";
+import { libsql } from "./libsql";
+import { mariadb } from "./mariadb";
+import { mongo } from "./mongo";
+import { mysql } from "./mysql";
+import { postgres } from "./postgres";
+import { redis } from "./redis";
 import { server } from "./server";
 import { generateAppName } from "./utils";
 export const shellTypes = pgEnum("shellType", ["bash", "sh"]);
+
+export const databaseScheduleTypes = [
+	"postgres",
+	"mysql",
+	"mariadb",
+	"mongo",
+	"redis",
+	"libsql",
+] as const;
 
 export const scheduleType = pgEnum("scheduleType", [
 	"application",
 	"compose",
 	"server",
 	"dokploy-server",
+	...databaseScheduleTypes,
 ]);
 
 export const schedules = pgTable("schedule", {
@@ -41,6 +57,24 @@ export const schedules = pgTable("schedule", {
 		},
 	),
 	composeId: text("composeId").references(() => compose.composeId, {
+		onDelete: "cascade",
+	}),
+	postgresId: text("postgresId").references(() => postgres.postgresId, {
+		onDelete: "cascade",
+	}),
+	mysqlId: text("mysqlId").references(() => mysql.mysqlId, {
+		onDelete: "cascade",
+	}),
+	mariadbId: text("mariadbId").references(() => mariadb.mariadbId, {
+		onDelete: "cascade",
+	}),
+	mongoId: text("mongoId").references(() => mongo.mongoId, {
+		onDelete: "cascade",
+	}),
+	redisId: text("redisId").references(() => redis.redisId, {
+		onDelete: "cascade",
+	}),
+	libsqlId: text("libsqlId").references(() => libsql.libsqlId, {
 		onDelete: "cascade",
 	}),
 	serverId: text("serverId").references(() => server.serverId, {
@@ -68,6 +102,30 @@ export const schedulesRelations = relations(schedules, ({ one, many }) => ({
 		fields: [schedules.composeId],
 		references: [compose.composeId],
 	}),
+	postgres: one(postgres, {
+		fields: [schedules.postgresId],
+		references: [postgres.postgresId],
+	}),
+	mysql: one(mysql, {
+		fields: [schedules.mysqlId],
+		references: [mysql.mysqlId],
+	}),
+	mariadb: one(mariadb, {
+		fields: [schedules.mariadbId],
+		references: [mariadb.mariadbId],
+	}),
+	mongo: one(mongo, {
+		fields: [schedules.mongoId],
+		references: [mongo.mongoId],
+	}),
+	redis: one(redis, {
+		fields: [schedules.redisId],
+		references: [redis.redisId],
+	}),
+	libsql: one(libsql, {
+		fields: [schedules.libsqlId],
+		references: [libsql.libsqlId],
+	}),
 	server: one(server, {
 		fields: [schedules.serverId],
 		references: [server.serverId],
@@ -80,7 +138,7 @@ export const schedulesRelations = relations(schedules, ({ one, many }) => ({
 }));
 
 export const createScheduleSchema = createInsertSchema(schedules, {
-	scheduleType: z.enum(["application", "compose", "server", "dokploy-server"]),
+	scheduleType: z.enum(scheduleType.enumValues),
 	cronExpression: cronExpressionSchema,
 	timezone: timezoneSchema.nullish(),
 }).omit({ appName: true, organizationId: true });

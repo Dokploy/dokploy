@@ -1,7 +1,8 @@
-import { Eye, EyeOff, Pencil } from "lucide-react";
+import { Eye, EyeOff, Pencil, Variable } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EnvironmentVariables } from "~/components/dashboard/project/environment-variables";
 import { ProjectEnvironment } from "~/components/dashboard/projects/project-environment";
+import { SectionCard } from "~/components/shared/section-card";
 import { Button } from "~/components/ui/button";
 import {
 	Table,
@@ -25,57 +26,59 @@ export const SharedVariables = ({ projectId, environmentId }: Props) => {
 	const { data: environment } = api.environment.one.useQuery({ environmentId });
 
 	return (
-		<div className="mx-auto flex w-full max-w-[1100px] flex-col gap-8 px-4 py-10 sm:px-6">
-			<div className="flex flex-wrap items-end gap-4">
-				<div className="flex flex-[1_1_320px] flex-col gap-2">
-					<span className="app-label">{project?.name}</span>
-					<h1 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em]">
-						Shared variables
-					</h1>
-					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-						Project variables are shared by every environment of {project?.name}
-						. Environment variables belong to the environment picked at the top.
-					</p>
+		<div className="mx-auto flex w-full max-w-[1200px] flex-col px-4 pt-8 pb-[72px] sm:px-10 sm:pt-10">
+			<SectionCard
+				icon={Variable}
+				title="Shared variables"
+				description="Project variables are shared by every environment. Environment variables belong to the one picked at the top."
+				actions={
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => setReveal(!reveal)}
+					>
+						{reveal ? <EyeOff /> : <Eye />}
+						{reveal ? "Hide values" : "Reveal values"}
+					</Button>
+				}
+			>
+				<div className="flex flex-col gap-8 p-4 sm:p-6">
+					{permissions?.projectEnvVars.read && (
+						<VariablesSection
+							kicker="Project · all environments"
+							title="Project variables"
+							syntax="${{project.NAME}}"
+							env={project?.env}
+							reveal={reveal}
+							edit={
+								<ProjectEnvironment projectId={projectId}>
+									<Button size="sm">
+										<Pencil />
+										Edit as .env
+									</Button>
+								</ProjectEnvironment>
+							}
+						/>
+					)}
+					{permissions?.environmentEnvVars.read && (
+						<VariablesSection
+							kicker="Environment"
+							title={environment?.name ?? ""}
+							syntax="${{environment.NAME}}"
+							env={environment?.env}
+							reveal={reveal}
+							edit={
+								<EnvironmentVariables environmentId={environmentId}>
+									<Button size="sm">
+										<Pencil />
+										Edit as .env
+									</Button>
+								</EnvironmentVariables>
+							}
+						/>
+					)}
 				</div>
-				<Button variant="outline" size="sm" onClick={() => setReveal(!reveal)}>
-					{reveal ? <EyeOff /> : <Eye />}
-					{reveal ? "Hide values" : "Reveal values"}
-				</Button>
-			</div>
-			{permissions?.projectEnvVars.read && (
-				<VariablesSection
-					kicker="Project · all environments"
-					title="Project variables"
-					syntax="${{project.NAME}}"
-					env={project?.env}
-					reveal={reveal}
-					edit={
-						<ProjectEnvironment projectId={projectId}>
-							<Button size="sm">
-								<Pencil />
-								Edit as .env
-							</Button>
-						</ProjectEnvironment>
-					}
-				/>
-			)}
-			{permissions?.environmentEnvVars.read && (
-				<VariablesSection
-					kicker="Environment"
-					title={environment?.name ?? ""}
-					syntax="${{environment.NAME}}"
-					env={environment?.env}
-					reveal={reveal}
-					edit={
-						<EnvironmentVariables environmentId={environmentId}>
-							<Button size="sm">
-								<Pencil />
-								Edit as .env
-							</Button>
-						</EnvironmentVariables>
-					}
-				/>
-			)}
+			</SectionCard>
 		</div>
 	);
 };
@@ -108,7 +111,7 @@ const VariablesSection = ({
 				<div className="flex flex-1 flex-col gap-1">
 					<span className="app-label">{kicker}</span>
 					<h2 className="text-lg font-semibold">{title}</h2>
-					<span className="text-[13px] text-muted-foreground">
+					<span className="text-[14px] text-muted-foreground">
 						Reference with <span className="font-sans">{syntax}</span>
 					</span>
 				</div>
@@ -137,10 +140,10 @@ const VariablesSection = ({
 							const index = line.indexOf("=");
 							return (
 								<TableRow key={line}>
-									<TableCell className="font-sans text-[13px]">
+									<TableCell className="font-sans text-[14px]">
 										{line.slice(0, index)}
 									</TableCell>
-									<TableCell className="max-w-0 truncate font-sans text-[13px] text-foreground/85">
+									<TableCell className="max-w-0 truncate font-sans text-[14px] text-foreground/85">
 										{reveal ? line.slice(index + 1) : "••••••••••••"}
 									</TableCell>
 								</TableRow>

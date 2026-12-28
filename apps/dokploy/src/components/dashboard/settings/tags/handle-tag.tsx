@@ -129,7 +129,7 @@ export const HandleTag = ({ tagId, onCreated }: HandleTagProps) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add tag
 					</Button>

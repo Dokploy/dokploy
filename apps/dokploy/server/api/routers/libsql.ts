@@ -50,6 +50,7 @@ import {
 	apiUpdateLibsql,
 	libsql as libsqlTable,
 } from "@/server/db/schema";
+import { cancelDatabaseSchedules } from "@/server/utils/backup";
 export const libsqlRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateLibsql)
@@ -337,6 +338,7 @@ export const libsqlRouter = createTRPCRouter({
 			});
 			const cleanupOperations = [
 				async () => await removeService(libsql?.appName, libsql.serverId),
+				async () => await cancelDatabaseSchedules([input.libsqlId]),
 				async () => await removeLibsqlById(input.libsqlId),
 			];
 

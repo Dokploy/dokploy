@@ -61,7 +61,7 @@ import {
 	postgres as postgresTable,
 	projects,
 } from "@/server/db/schema";
-import { cancelJobs } from "@/server/utils/backup";
+import { cancelDatabaseSchedules, cancelJobs } from "@/server/utils/backup";
 
 export const postgresRouter = createTRPCRouter({
 	create: protectedProcedure
@@ -335,6 +335,7 @@ export const postgresRouter = createTRPCRouter({
 			const cleanupOperations = [
 				async () => await removeService(postgres?.appName, postgres.serverId),
 				async () => await cancelJobs(backups),
+				async () => await cancelDatabaseSchedules([input.postgresId]),
 				async () => await removePostgresById(input.postgresId),
 			];
 

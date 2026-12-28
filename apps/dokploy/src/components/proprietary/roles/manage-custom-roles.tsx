@@ -174,7 +174,7 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 	vaultProvider: {
 		label: "Secrets Providers",
 		description:
-			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase) and where their secrets can be referenced",
+			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase, 1Password) and where their secrets can be referenced",
 	},
 	dnsProvider: {
 		label: "DNS Providers",
@@ -822,7 +822,7 @@ export function HandleCustomRole({
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add role
 					</Button>
@@ -1030,7 +1030,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					</SelectContent>
 				</Select>
 				<Button
-					size="xs"
+					size="sm"
 					isLoading={isUpdating}
 					disabled={value === currentRole}
 					onClick={onSave}
@@ -1260,7 +1260,7 @@ function PermissionEditor({
 		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
 			<div className="rounded-lg border border-border">
-				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+				<table className="w-full border-separate border-spacing-0 text-left text-[14px]">
 					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
 						<tr>
 							<th className={`${ROLE_TH} w-full`}>Resource</th>

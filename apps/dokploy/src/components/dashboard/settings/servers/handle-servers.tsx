@@ -248,7 +248,7 @@ export const HandleServers = ({
 												<Button
 													type="button"
 													variant="ghost"
-													size="xs"
+													size="sm"
 													className="text-muted-foreground"
 												>
 													<PlusIcon className="size-3.5" />

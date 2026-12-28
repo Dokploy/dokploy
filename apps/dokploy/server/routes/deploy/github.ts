@@ -22,6 +22,7 @@ import { queuePreviewDeployment } from "@/server/services/preview-deployment";
 import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
 import { partitionPreviewApps } from "@/utils/preview-deployment";
+import { matchesTriggerTags } from "@/utils/tag-triggers";
 import { readBody, sendJson } from "../../http";
 import {
 	extractCommitMessage,
@@ -133,12 +134,19 @@ export default async function handler(
 		req.headers["x-github-event"] === "push" &&
 		githubBody?.ref?.startsWith("refs/tags/")
 	) {
+		if (githubBody.deleted) {
+			sendJson(res, 200, {
+				message: "Tag deletion does not trigger deployment",
+			});
+			return;
+		}
 		try {
 			const tagName = githubBody?.ref.replace("refs/tags/", "");
 			const repository = githubBody?.repository?.name;
 			const owner = getGithubRepositoryOwner(githubBody);
 			const deploymentTitle = `Tag created: ${tagName}`;
-			const deploymentHash = extractHash(req.headers, githubBody);
+			const deploymentDescription = `Tag: ${tagName}`;
+			const auditDescription = `Hash: ${extractHash(req.headers, githubBody)}`;
 
 			// Find applications configured to deploy on tag
 			const apps = await db.query.applications.findMany({
@@ -152,18 +160,24 @@ export default async function handler(
 				),
 			});
 
-			for (const app of apps) {
+			const matchingApps = apps.filter((app) =>
+				matchesTriggerTags(tagName, app.triggerTags),
+			);
+			for (const app of matchingApps) {
 				const jobData: DeploymentJob = {
 					applicationId: app.applicationId as string,
 					titleLog: deploymentTitle,
-					descriptionLog: `Hash: ${deploymentHash}`,
+					descriptionLog: deploymentDescription,
 					type: "deploy",
 					applicationType: "application",
 					server: !!app.serverId,
 					serverId: app.serverId ?? undefined,
 				};
 
-				await auditWebhookDeploy(req, body, jobData);
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && app.serverId) {
 					deploy(jobData).catch((error) => {
@@ -193,18 +207,24 @@ export default async function handler(
 				),
 			});
 
-			for (const composeApp of composeApps) {
+			const matchingComposeApps = composeApps.filter((app) =>
+				matchesTriggerTags(tagName, app.triggerTags),
+			);
+			for (const composeApp of matchingComposeApps) {
 				const jobData: DeploymentJob = {
 					composeId: composeApp.composeId as string,
 					titleLog: deploymentTitle,
 					type: "deploy",
 					applicationType: "compose",
-					descriptionLog: `Hash: ${deploymentHash}`,
+					descriptionLog: deploymentDescription,
 					server: !!composeApp.serverId,
 					serverId: composeApp.serverId ?? undefined,
 				};
 
-				await auditWebhookDeploy(req, body, jobData);
+				await auditWebhookDeploy(req, body, {
+					...jobData,
+					descriptionLog: auditDescription,
+				});
 
 				if (IS_CLOUD && composeApp.serverId) {
 					deploy(jobData).catch((error) => {
@@ -223,10 +243,12 @@ export default async function handler(
 				);
 			}
 
-			const totalApps = apps.length + composeApps.length;
+			const totalApps = matchingApps.length + matchingComposeApps.length;
 
 			if (totalApps === 0) {
-				sendJson(res, 200, { message: "No apps configured to deploy on tag" });
+				sendJson(res, 200, {
+					message: "No apps configured to deploy on this tag",
+				});
 				return;
 			}
 

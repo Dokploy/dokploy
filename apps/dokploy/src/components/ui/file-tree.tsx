@@ -164,7 +164,7 @@ const TreeItem = React.forwardRef<HTMLDivElement, TreeItemProps>(
 														aria-hidden="true"
 													/>
 												)}
-												<span className="truncate text-[13px]">
+												<span className="truncate text-[14px]">
 													{item.name}
 												</span>
 											</AccordionTrigger>
@@ -246,7 +246,7 @@ const Leaf = React.forwardRef<
 					aria-hidden="true"
 				/>
 			)}
-			<p className="text-left text-[13px] whitespace-normal">{item.name}</p>
+			<p className="text-left text-[14px] whitespace-normal">{item.name}</p>
 		</button>
 	);
 });

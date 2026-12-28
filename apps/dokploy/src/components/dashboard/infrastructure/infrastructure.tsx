@@ -1,10 +1,4 @@
-import {
-	Link,
-	Outlet,
-	useLocation,
-	useNavigate,
-	useSearch,
-} from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -16,53 +10,15 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
+import { HeaderTitle } from "~/components/layouts/header";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import {
-	INFRA_SECTIONS,
-	type InfraSection,
-	mergeServers,
-	SECTION_LABELS,
-	SECTION_PATHS,
-	toServerId,
-	visibleSections,
-} from "./sections";
+import { type InfraSection, SECTION_LABELS, SECTION_PATHS } from "./sections";
 import { ServerHeader } from "./server-header";
 import { ServerList } from "./server-list";
-
-const useActiveSection = () =>
-	useLocation({
-		select: (location) => {
-			const last = location.pathname.split("/").filter(Boolean).at(-1);
-			return INFRA_SECTIONS.find((section) => section === last);
-		},
-	});
-
-export const useInfrastructure = (serverParam: string) => {
-	const { data: isCloud } = api.settings.isCloud.useQuery();
-	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { data: user } = api.user.get.useQuery();
-	const deploy = api.server.withSSHKey.useQuery();
-	const build = api.server.buildServers.useQuery();
-
-	const servers = mergeServers(deploy.data, build.data);
-	const serverId = toServerId(serverParam);
-	const server = servers.find((s) => s.serverId === serverId);
-	return {
-		isPending: deploy.isPending || build.isPending,
-		servers,
-		server,
-		serverId,
-		sections: visibleSections({
-			permissions,
-			role: user?.role,
-			isCloud,
-			server,
-		}),
-	};
-};
+import { useActiveSection, useInfrastructure } from "./use-infrastructure";
 
 export const InfrastructureLayout = ({
 	serverParam,
@@ -73,8 +29,15 @@ export const InfrastructureLayout = ({
 		useInfrastructure(serverParam);
 	const active = useActiveSection();
 	const contentRef = useSoloCard();
+	const navigate = useNavigate();
+	const isMissing = !isPending && !!serverId && !server;
 
-	if (isPending) {
+	// <Navigate> fires on every render, which restarts the pending navigation forever.
+	useEffect(() => {
+		if (isMissing) navigate({ to: "/infrastructure", replace: true });
+	}, [isMissing, navigate]);
+
+	if (isPending || isMissing) {
 		return (
 			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
 				Loading <Loader2 className="size-4 animate-spin" />
@@ -83,9 +46,10 @@ export const InfrastructureLayout = ({
 	}
 
 	return (
-		<div className="flex flex-1 flex-wrap max-[900px]:content-start">
+		<div className="flex flex-1 flex-col border-t border-border group-has-data-banner/app:mt-4 min-[1181px]:flex-row">
+			<HeaderTitle>Infrastructure</HeaderTitle>
 			<ServerList servers={servers} selectedId={serverId} section={active} />
-			<div className="flex min-w-0 flex-[999_1_640px] flex-col gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
+			<div className="flex min-w-0 flex-1 flex-col max-[1180px]:flex-none gap-[22px] px-8 pt-7 pb-[72px] max-sm:px-4">
 				<ServerHeader serverId={serverId} name={server?.name} />
 				<SectionTabs
 					sections={sections}
@@ -172,47 +136,50 @@ export const NoServers = () => {
 		}
 	};
 	return (
-		<div className="flex flex-1 items-center justify-center p-8">
-			<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-				<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
-					<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
-					<ServerIcon className="size-6 text-muted-foreground" />
-					<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
-				</div>
-				<div className="flex flex-col gap-1.5">
-					<span className="text-base font-semibold">No servers yet</span>
-					<span className="text-[13px] leading-relaxed text-muted-foreground">
-						Connect a remote server to manage it from here.
-					</span>
-				</div>
-				<div className="flex flex-wrap justify-center gap-1.5">
-					{[
-						{ icon: BoxIcon, label: "Containers" },
-						{ icon: LayersIcon, label: "Swarm" },
-						{ icon: NetworkIcon, label: "Networks" },
-						{ icon: GlobeIcon, label: "Traefik" },
-					].map(({ icon: Icon, label }) => (
-						<span
-							key={label}
-							className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
-						>
-							<Icon className="size-3.5" />
-							{label}
+		<div className="flex flex-1 flex-col p-2 sm:p-4">
+			<HeaderTitle>Infrastructure</HeaderTitle>
+			<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed p-8">
+				<div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+					<div className="relative isolate flex size-14 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
+						<div className="absolute inset-x-2 -bottom-1.5 -z-10 h-full rounded-xl border border-border bg-card/60" />
+						<ServerIcon className="size-6 text-muted-foreground" />
+						<span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-background bg-muted-foreground/70" />
+					</div>
+					<div className="flex flex-col gap-1.5">
+						<span className="text-base font-semibold">No servers yet</span>
+						<span className="text-[14px] leading-relaxed text-muted-foreground">
+							Connect a remote server to manage it from here.
 						</span>
-					))}
+					</div>
+					<div className="flex flex-wrap justify-center gap-1.5">
+						{[
+							{ icon: BoxIcon, label: "Containers" },
+							{ icon: LayersIcon, label: "Swarm" },
+							{ icon: NetworkIcon, label: "Networks" },
+							{ icon: GlobeIcon, label: "Traefik" },
+						].map(({ icon: Icon, label }) => (
+							<span
+								key={label}
+								className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-muted-foreground"
+							>
+								<Icon className="size-3.5" />
+								{label}
+							</span>
+						))}
+					</div>
+					{permissions?.server.create && (
+						<>
+							<Button onClick={() => setIsAddOpen(true)}>
+								<PlusIcon className="size-4" />
+								Add Server
+							</Button>
+							<HandleServers
+								open={isAddOpen}
+								onOpenChange={handleAddOpenChange}
+							/>
+						</>
+					)}
 				</div>
-				{permissions?.server.create && (
-					<>
-						<Button onClick={() => setIsAddOpen(true)}>
-							<PlusIcon className="size-4" />
-							Add Server
-						</Button>
-						<HandleServers
-							open={isAddOpen}
-							onOpenChange={handleAddOpenChange}
-						/>
-					</>
-				)}
 			</div>
 		</div>
 	);

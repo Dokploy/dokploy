@@ -140,7 +140,7 @@ function McpConsent() {
 						</SelectContent>
 					</Select>
 				</div>
-				<p className="text-[13px] text-muted-foreground">
+				<p className="text-[14px] text-muted-foreground">
 					The app chose its own name, so check where you will be sent:{" "}
 					<span className="break-all font-mono text-foreground">
 						{redirectHost}
