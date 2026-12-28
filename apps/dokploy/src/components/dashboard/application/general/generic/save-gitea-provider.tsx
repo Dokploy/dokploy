@@ -1,10 +1,9 @@
 import { VALID_BRANCH_REGEX } from "@dokploy/server/utils/git-branch-validation";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, HelpCircle, Plus, X } from "lucide-react";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { GiteaIcon } from "~/components/icons/data-tools-icons";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
@@ -91,8 +90,7 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 	const { data: giteaProviders } = api.gitea.giteaProviders.useQuery();
 	const { data, refetch } = api.application.one.useQuery({ applicationId });
 
-	const { mutateAsync, isPending: isSavingGiteaProvider } =
-		api.application.saveGiteaProvider.useMutation();
+	const { mutateAsync } = api.application.saveGiteaProvider.useMutation();
 
 	const form = useForm({
 		defaultValues: {
@@ -147,22 +145,6 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 		},
 	);
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				branch: data.giteaBranch || "",
-				repository: {
-					repo: data.giteaRepository || "",
-					owner: data.giteaOwner || "",
-				},
-				buildPath: data.giteaBuildPath || "/",
-				giteaId: data.giteaId || "",
-				watchPaths: data.watchPaths || [],
-				enableSubmodules: data.enableSubmodules || false,
-			});
-		}
-	}, [form.reset, data?.applicationId, form]);
-
 	const onSubmit = async (data: GiteaProvider) => {
 		await mutateAsync({
 			giteaBranch: data.branch,
@@ -173,21 +155,33 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 			applicationId,
 			watchPaths: data.watchPaths,
 			enableSubmodules: data.enableSubmodules || false,
-		})
-			.then(async () => {
-				toast.success("Service Provider Saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the Gitea provider");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			branch: data.giteaBranch || "",
+			repository: {
+				repo: data.giteaRepository || "",
+				owner: data.giteaOwner || "",
+			},
+			buildPath: data.giteaBuildPath || "/",
+			giteaId: data.giteaId || "",
+			watchPaths: data.watchPaths || [],
+			enableSubmodules: data.enableSubmodules || false,
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "gitea",
+	});
 
 	return (
 		<div>
 			<Form {...form}>
 				<form
-					onSubmit={form.handleSubmit(onSubmit)}
+					onSubmit={(e) => e.preventDefault()}
 					className="grid w-full gap-4 py-3"
 				>
 					{error && <AlertBlock type="error">{error?.message}</AlertBlock>}
@@ -541,15 +535,6 @@ export const SaveGiteaProvider = ({ applicationId }: Props) => {
 								</FormItem>
 							)}
 						/>
-					</div>
-					<div className="flex w-full justify-end">
-						<Button
-							isLoading={isSavingGiteaProvider}
-							type="submit"
-							className="w-fit"
-						>
-							Save
-						</Button>
 					</div>
 				</form>
 			</Form>

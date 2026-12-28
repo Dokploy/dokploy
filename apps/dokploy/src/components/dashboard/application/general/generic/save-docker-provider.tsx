@@ -1,9 +1,7 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
-import { Button } from "~/components/ui/button";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import {
 	Form,
 	FormControl,
@@ -45,17 +43,6 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 		resolver: zodResolver(DockerProviderSchema),
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				dockerImage: data.dockerImage || "",
-				password: data.password || "",
-				username: data.username || "",
-				registryURL: data.registryUrl || "",
-			});
-		}
-	}, [form.reset, data?.applicationId, form]);
-
 	const onSubmit = async (values: DockerProvider) => {
 		await mutateAsync({
 			dockerImage: values.dockerImage,
@@ -63,20 +50,27 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 			applicationId,
 			username: values.username || null,
 			registryUrl: values.registryURL || null,
-		})
-			.then(async () => {
-				toast.success("Docker Provider Saved");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error saving the Docker provider");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Source",
+		form,
+		saved: data && {
+			dockerImage: data.dockerImage || "",
+			password: data.password || "",
+			username: data.username || "",
+			registryURL: data.registryUrl || "",
+		},
+		onSubmit,
+		adopt: data?.sourceType !== "docker",
+	});
 
 	return (
 		<Form {...form}>
 			<form
-				onSubmit={form.handleSubmit(onSubmit)}
+				onSubmit={(e) => e.preventDefault()}
 				className="flex flex-col gap-4"
 			>
 				<div className="grid md:grid-cols-2 gap-4 ">
@@ -160,16 +154,6 @@ export const SaveDockerProvider = ({ applicationId }: Props) => {
 							)}
 						/>
 					</div>
-				</div>
-
-				<div className="flex flex-row justify-end">
-					<Button
-						type="submit"
-						className="w-fit"
-						isLoading={form.formState.isSubmitting}
-					>
-						Save{" "}
-					</Button>
 				</div>
 			</form>
 		</Form>

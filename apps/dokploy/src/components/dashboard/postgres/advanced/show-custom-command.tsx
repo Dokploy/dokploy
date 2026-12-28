@@ -1,10 +1,9 @@
 import { getPostgresDataPath } from "@dokploy/server/utils/databases/mount-path";
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
@@ -85,16 +84,6 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 		name: "args",
 	});
 
-	useEffect(() => {
-		if (data) {
-			form.reset({
-				dockerImage: data.dockerImage,
-				command: data.command || "",
-				args: (data as any).args?.map((arg: string) => ({ value: arg })) || [],
-			});
-		}
-	}, [data, form]);
-
 	const dockerImage = form.watch("dockerImage");
 
 	const mountPathWarning = (() => {
@@ -127,15 +116,20 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 			dockerImage: formData?.dockerImage,
 			command: formData?.command,
 			args: formData?.args?.map((arg) => arg.value).filter(Boolean),
-		})
-			.then(async () => {
-				toast.success("Custom Command Updated");
-				await refetch();
-			})
-			.catch(() => {
-				toast.error("Error updating the custom command");
-			});
+		});
+		await refetch();
 	};
+
+	useSettingsForm({
+		label: "Image & command",
+		form,
+		saved: data && {
+			dockerImage: data.dockerImage,
+			command: data.command || "",
+			args: (data as any).args?.map((arg: string) => ({ value: arg })) || [],
+		},
+		onSubmit,
+	});
 	return (
 		<>
 			<div className="flex w-full flex-col gap-5 ">
@@ -146,7 +140,7 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 					<CardContent className="flex flex-col gap-4">
 						<Form {...form}>
 							<form
-								onSubmit={form.handleSubmit(onSubmit)}
+								onSubmit={(e) => e.preventDefault()}
 								className="grid w-full gap-4 "
 							>
 								<div className="grid w-full gap-4">
@@ -248,16 +242,6 @@ export const ShowCustomCommand = ({ id, type }: Props) => {
 											)}
 										/>
 									))}
-								</div>
-
-								<div className="flex w-full justify-end">
-									<Button
-										size="sm"
-										isLoading={form.formState.isSubmitting}
-										type="submit"
-									>
-										Save
-									</Button>
 								</div>
 							</form>
 						</Form>

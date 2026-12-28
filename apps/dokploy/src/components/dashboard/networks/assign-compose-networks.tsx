@@ -1,9 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, ChevronsUpDown, Loader2, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import { useSettingsForm } from "~/components/dashboard/project/settings-drafts";
 import { AlertBlock } from "~/components/shared/alert-block";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -74,7 +74,7 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 		{ serverId: compose?.serverId ?? undefined },
 		{ enabled: compose !== undefined },
 	);
-	const { mutateAsync, isPending } = api.compose.update.useMutation();
+	const { mutateAsync } = api.compose.update.useMutation();
 	const utils = api.useUtils();
 
 	const form = useForm<FormValues>({
@@ -86,55 +86,50 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 		name: "services",
 	});
 
-	useEffect(() => {
-		if (!services) return;
-		const serviceNetworks = compose?.serviceNetworks ?? [];
-		form.reset({
-			services: services.map((serviceName) => {
-				const config = serviceNetworks.find(
-					(s) => s.serviceName === serviceName,
-				);
-				return {
-					serviceName,
-					networkIds: config?.networkIds ?? [],
-					detachDokployNetwork: config?.detachDokployNetwork ?? false,
-					attachDokployNetwork: config?.attachDokployNetwork ?? false,
-				};
-			}),
-		});
-	}, [services, compose?.serviceNetworks, form]);
-
 	const allowsBridge = compose?.composeType === "docker-compose";
 	const availableNetworks = (networks ?? []).filter(
 		(n) => allowsBridge || n.driver === "overlay",
 	);
 
 	const onSubmit = async (values: FormValues) => {
-		try {
-			const serviceNetworks = values.services
-				.map((service) =>
-					compose?.isolatedDeployment && service.detachDokployNetwork
-						? { ...service, attachDokployNetwork: false }
-						: service,
-				)
-				.filter(
-					(s) =>
-						s.networkIds.length > 0 ||
-						s.detachDokployNetwork ||
-						s.attachDokployNetwork,
-				);
-			await mutateAsync({
-				composeId,
-				serviceNetworks,
-			});
-			toast.success("Networks updated. Redeploy the compose to apply them.");
-			await utils.compose.one.invalidate({ composeId });
-		} catch (error) {
-			toast.error("Error updating networks", {
-				description: error instanceof Error ? error.message : "Unknown error",
-			});
-		}
+		const serviceNetworks = values.services
+			.map((service) =>
+				compose?.isolatedDeployment && service.detachDokployNetwork
+					? { ...service, attachDokployNetwork: false }
+					: service,
+			)
+			.filter(
+				(s) =>
+					s.networkIds.length > 0 ||
+					s.detachDokployNetwork ||
+					s.attachDokployNetwork,
+			);
+		await mutateAsync({
+			composeId,
+			serviceNetworks,
+		});
+		await utils.compose.one.invalidate({ composeId });
 	};
+
+	useSettingsForm({
+		label: "Networks",
+		form,
+		saved: services &&
+			compose && {
+				services: services.map((serviceName) => {
+					const config = compose.serviceNetworks?.find(
+						(s) => s.serviceName === serviceName,
+					);
+					return {
+						serviceName,
+						networkIds: config?.networkIds ?? [],
+						detachDokployNetwork: config?.detachDokployNetwork ?? false,
+						attachDokployNetwork: config?.attachDokployNetwork ?? false,
+					};
+				}),
+			},
+		onSubmit,
+	});
 
 	return (
 		<Card className="bg-background">
@@ -188,7 +183,7 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 				) : (
 					<Form {...form}>
 						<form
-							onSubmit={form.handleSubmit(onSubmit)}
+							onSubmit={(e) => e.preventDefault()}
 							className="flex flex-col gap-4"
 						>
 							{fields.map((fieldItem, index) => (
@@ -201,15 +196,6 @@ export const AssignComposeNetworks = ({ composeId }: Props) => {
 									isolatedDeployment={!!compose?.isolatedDeployment}
 								/>
 							))}
-							<div className="flex justify-end">
-								<Button
-									type="submit"
-									disabled={!form.formState.isDirty}
-									isLoading={isPending}
-								>
-									Save
-								</Button>
-							</div>
 						</form>
 					</Form>
 				)}
