@@ -127,6 +127,9 @@ export const applications = pgTable("application", {
 	previewRequireCollaboratorPermissions: boolean(
 		"previewRequireCollaboratorPermissions",
 	).default(true),
+	previewIsolatedVolumes: boolean("previewIsolatedVolumes")
+		.notNull()
+		.default(true),
 	rollbackActive: boolean("rollbackActive").default(false),
 	buildArgs: encryptedText("buildArgs"),
 	buildSecrets: encryptedText("buildSecrets"),
@@ -138,9 +141,6 @@ export const applications = pgTable("application", {
 		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
-	title: text("title"),
-	enabled: boolean("enabled"),
-	subtitle: text("subtitle"),
 	command: text("command"),
 	args: text("args").array(),
 	icon: text("icon"),
@@ -153,6 +153,7 @@ export const applications = pgTable("application", {
 	branch: text("branch"),
 	buildPath: text("buildPath").default("/"),
 	triggerType: triggerType("triggerType").default("push"),
+	triggerTags: text("triggerTags").array(),
 	autoDeploy: boolean("autoDeploy").$defaultFn(() => true),
 	// Gitlab
 	gitlabProjectId: integer("gitlabProjectId"),
@@ -359,9 +360,6 @@ const createSchema = createInsertSchema(applications, {
 	cpuReservation: z.string().optional(),
 	cpuLimit: z.string().optional(),
 	shmSize: optionalShmSizeSchema,
-	title: z.string().optional(),
-	enabled: z.boolean().optional(),
-	subtitle: z.string().optional(),
 	dockerImage: z.string().optional(),
 	username: z.string().optional(),
 	isPreviewDeploymentsActive: z.boolean().optional(),
@@ -397,6 +395,7 @@ const createSchema = createInsertSchema(applications, {
 		])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
+	triggerTags: z.array(z.string().trim().min(1)).optional(),
 	applicationStatus: z.enum(["idle", "running", "done", "error"]),
 	buildType: z.enum([
 		"dockerfile",
@@ -519,7 +518,13 @@ export const apiSaveGithubProvider = createSchema
 		triggerType: z.enum(["push", "tag"]).default("push"),
 	})
 	.required()
-	.merge(createSchema.pick({ enableSubmodules: true, watchPaths: true }));
+	.merge(
+		createSchema.pick({
+			enableSubmodules: true,
+			watchPaths: true,
+			triggerTags: true,
+		}),
+	);
 
 export const apiSaveGitlabProvider = createSchema
 	.pick({

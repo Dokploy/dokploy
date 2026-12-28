@@ -23,6 +23,7 @@ import {
 	getContainerLogs,
 	getWebServerSettings,
 	IS_CLOUD,
+	IS_DEMO,
 	loadServices,
 	randomizeComposeFile,
 	randomizeIsolatedDeploymentComposeFile,
@@ -45,6 +46,7 @@ import {
 	checkEnvironmentAccess,
 	checkPermission,
 	checkServiceAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
@@ -106,7 +108,7 @@ export const composeRouter = createTRPCRouter({
 				const environment = await findEnvironmentById(input.environmentId);
 				const project = await findProjectById(environment.projectId);
 
-				await checkServiceAccess(ctx, project.projectId, "create");
+				await checkServiceCreationAccess(ctx, environment);
 
 				const webServerSettings = await getWebServerSettings();
 				if (
@@ -143,7 +145,7 @@ export const composeRouter = createTRPCRouter({
 
 				await audit(ctx, {
 					action: "create",
-					resourceType: "service",
+					resourceType: "compose",
 					resourceId: newService.composeId,
 					resourceName: newService.appName,
 				});
@@ -299,7 +301,7 @@ export const composeRouter = createTRPCRouter({
 
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "service",
+				resourceType: "compose",
 				resourceId: composeResult.composeId,
 				resourceName: composeResult.appName,
 			});
@@ -338,6 +340,12 @@ export const composeRouter = createTRPCRouter({
 			});
 			const compose = await findComposeById(input.composeId);
 			await killDockerBuild("compose", compose.appName, compose.serverId);
+			await audit(ctx, {
+				action: "cancel",
+				resourceType: "compose",
+				resourceId: compose.composeId,
+				resourceName: compose.appName,
+			});
 		}),
 
 	loadServices: protectedProcedure
@@ -346,7 +354,10 @@ export const composeRouter = createTRPCRouter({
 			await checkServicePermissionAndAccess(ctx, input.composeId, {
 				service: ["read"],
 			});
-			return await loadServices(input.composeId, input.type);
+			return await loadServices(
+				input.composeId,
+				IS_DEMO ? "cache" : input.type,
+			);
 		}),
 	loadMountsByService: protectedProcedure
 		.input(
@@ -618,7 +629,7 @@ export const composeRouter = createTRPCRouter({
 		.mutation(async ({ ctx, input }) => {
 			const environment = await findEnvironmentById(input.environmentId);
 
-			await checkServiceAccess(ctx, environment.projectId, "create");
+			await checkServiceCreationAccess(ctx, environment);
 
 			const webServerSettings = await getWebServerSettings();
 			if (
@@ -733,7 +744,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 
 				if (githubTemplates.length > 0) {
 					return githubTemplates;
@@ -754,7 +767,9 @@ export const composeRouter = createTRPCRouter({
 				await checkPermission(ctx, { service: ["create"] });
 			}
 			try {
-				const githubTemplates = await fetchTemplatesList(input.baseUrl);
+				const githubTemplates = await fetchTemplatesList(
+					IS_DEMO ? undefined : input.baseUrl,
+				);
 				const allTags = githubTemplates.flatMap((template) => template.tags);
 				return _.uniq(allTags);
 			} catch (error) {
@@ -776,6 +791,7 @@ export const composeRouter = createTRPCRouter({
 				composePath: undefined,
 				githubId: null,
 				triggerType: "push",
+				triggerTags: null,
 
 				gitlabRepository: null,
 				gitlabOwner: null,

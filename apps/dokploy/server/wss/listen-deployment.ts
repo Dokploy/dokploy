@@ -6,11 +6,13 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import { encodeBase64 } from "@dokploy/server/utils/docker/utils";
 import { openSshChannel } from "@dokploy/server/utils/process/sshPool";
 import { readValidDirectory } from "@dokploy/server/wss/utils";
 import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
+import { hideServerDetailsInSocket } from "@/server/api/utils/demo-privacy";
 import { assertDeploymentAccess } from "../api/utils/deployment-access";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
 import { auditWssConnection } from "./utils";
@@ -37,6 +39,7 @@ export const setupDeploymentLogsWebSocketServer = (
 	});
 
 	wssTerm.on("connection", async (ws, req) => {
+		if (IS_DEMO) await hideServerDetailsInSocket(ws);
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const logPath = url.searchParams.get("logPath");
 		const serverId = url.searchParams.get("serverId");

@@ -174,7 +174,7 @@ const RESOURCE_META: Record<string, { label: string; description: string }> = {
 	vaultProvider: {
 		label: "Secrets Providers",
 		description:
-			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase) and where their secrets can be referenced",
+			"Manage external secret managers (HashiCorp Vault, AWS, Azure, Infisical, Doppler, Scaleway, Phase, 1Password) and where their secrets can be referenced",
 	},
 	dnsProvider: {
 		label: "DNS Providers",
@@ -698,10 +698,10 @@ interface HandleCustomRoleProps {
 	initialPermissions?: Record<string, string[]>;
 	initialAllowedDomains?: string[];
 	initialRequireHttps?: boolean;
-	onSuccess: () => void;
+	onSuccess: (roleName: string) => void;
 }
 
-function HandleCustomRole({
+export function HandleCustomRole({
 	roleName,
 	initialPermissions,
 	initialAllowedDomains,
@@ -790,7 +790,7 @@ function HandleCustomRole({
 			if (!isEdit) {
 				setOpen(false);
 			}
-			onSuccess();
+			onSuccess(data.roleName);
 		} catch (error) {
 			let message = `Error ${isEdit ? "updating" : "creating"} role`;
 			if (error instanceof Error) {
@@ -822,7 +822,7 @@ function HandleCustomRole({
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add role
 					</Button>
@@ -836,7 +836,11 @@ function HandleCustomRole({
 					<Form {...form}>
 						<form
 							id="handle-role-form"
-							onSubmit={form.handleSubmit(handleSubmit)}
+							onSubmit={(event) => {
+								// React bubbles submit through portals, into the form this dialog is opened from.
+								event.stopPropagation();
+								form.handleSubmit(handleSubmit)(event);
+							}}
 							className="space-y-4"
 						>
 							<FormField
@@ -1026,7 +1030,7 @@ const DefaultRoleSection = ({ customRoles }: { customRoles: string[] }) => {
 					</SelectContent>
 				</Select>
 				<Button
-					size="xs"
+					size="sm"
 					isLoading={isUpdating}
 					disabled={value === currentRole}
 					onClick={onSave}
@@ -1082,12 +1086,12 @@ const CustomRolesContent = () => {
 					icon={ShieldCheck}
 					title="No custom roles yet"
 					description="Create a role to define fine-grained access for your team."
-					action={<HandleCustomRole onSuccess={refetch} />}
+					action={<HandleCustomRole onSuccess={() => refetch()} />}
 				/>
 			) : (
 				<>
 					<ListToolbar count={customRoles?.length ?? 0} noun="custom role">
-						<HandleCustomRole onSuccess={refetch} />
+						<HandleCustomRole onSuccess={() => refetch()} />
 					</ListToolbar>
 					<RowList>
 						{customRoles?.map((role) => {
@@ -1133,7 +1137,7 @@ const CustomRolesContent = () => {
 												initialPermissions={role.permissions}
 												initialAllowedDomains={role.allowedDomains}
 												initialRequireHttps={role.requireHttps}
-												onSuccess={refetch}
+												onSuccess={() => refetch()}
 											/>
 											<DialogAction
 												title="Delete role"
@@ -1256,7 +1260,7 @@ function PermissionEditor({
 		<div className="space-y-2">
 			<p className="text-sm font-medium">Permissions</p>
 			<div className="rounded-lg border border-border">
-				<table className="w-full border-separate border-spacing-0 text-left text-[13px]">
+				<table className="w-full border-separate border-spacing-0 text-left text-[14px]">
 					<thead className="sticky top-0 z-10 bg-background [&_th:first-child]:rounded-tl-lg [&_th:last-child]:rounded-tr-lg">
 						<tr>
 							<th className={`${ROLE_TH} w-full`}>Resource</th>

@@ -94,7 +94,10 @@ export const buildRedis = async (rawRedis: RedisNested) => {
 						}
 					: {
 							Command: ["/bin/sh"],
-							Args: ["-c", `redis-server --requirepass ${databasePassword}`],
+							Args: [
+								"-c",
+								`exec redis-server --requirepass ${databasePassword}`,
+							],
 						}),
 				...(Ulimits && { Ulimits }),
 				Labels: {

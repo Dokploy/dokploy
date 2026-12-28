@@ -36,6 +36,10 @@ vi.mock("@/server/queues/queueSetup", () => ({
 	myQueue: { add: mocks.queueAdd },
 }));
 
+vi.mock("@/server/services/webhook-audit", () => ({
+	auditWebhookDeploy: vi.fn(),
+}));
+
 vi.mock("@/server/utils/deploy", () => ({
 	deploy: vi.fn(),
 }));

@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { ShowImport } from "~/components/dashboard/application/advanced/import/show-import";
 import { ShowVolumes } from "~/components/dashboard/application/advanced/volumes/show-volumes";
 import { ShowDeployments } from "~/components/dashboard/application/deployments/show-deployments";
@@ -25,6 +26,7 @@ import type { CanvasService } from "./services";
 
 export const ComposePanel = ({ service }: { service: CanvasService }) => {
 	const composeId = service.id;
+	const { deployment } = useSearch({ from: "/_app/project/$projectId" });
 	const { data } = api.compose.one.useQuery(
 		{ composeId },
 		{ refetchInterval: 5000 },
@@ -64,6 +66,7 @@ export const ComposePanel = ({ service }: { service: CanvasService }) => {
 							type="compose"
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
+							initialOpenId={deployment}
 						/>
 					),
 				},

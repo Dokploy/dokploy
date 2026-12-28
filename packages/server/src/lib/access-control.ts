@@ -222,3 +222,22 @@ export const memberRole = ac.newRole({
 	ai: [],
 	resourceLimits: [],
 });
+
+export const API_KEY_READ_ONLY_ROLE = "apiKey:readOnly";
+
+/**
+ * Read-only API keys — see services and their activity, never secrets
+ */
+export const apiKeyReadOnlyRole = ac.newRole({
+	service: ["read"],
+	environment: ["read"],
+	volume: ["read"],
+	deployment: ["read"],
+	backup: ["read"],
+	volumeBackup: ["read"],
+	schedule: ["read"],
+	domain: ["read"],
+	logs: ["read"],
+	monitoring: ["read"],
+	tag: ["read"],
+});

@@ -13,14 +13,20 @@ import {
 	projects,
 	redis,
 } from "@dokploy/server/db/schema";
+import {
+	getApiKeyMember,
+	grantToCurrentApiKey,
+} from "@dokploy/server/services/api-key-access";
 import { setServicesAssignedTo } from "@dokploy/server/services/assignment";
 import { SERVICE_TYPES } from "@dokploy/server/services/project-export-import/queries";
 import { hasValidLicense } from "@dokploy/server/services/proprietary/license-key";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import {
+	API_KEY_READ_ONLY_ROLE,
 	ac,
 	adminRole,
+	apiKeyReadOnlyRole,
 	enterpriseOnlyResources,
 	memberRole,
 	ownerRole,
@@ -49,6 +55,7 @@ const staticRoles: Record<string, ReturnType<typeof ac.newRole>> = {
 	owner: ownerRole,
 	admin: adminRole,
 	member: memberRole,
+	[API_KEY_READ_ONLY_ROLE]: apiKeyReadOnlyRole,
 };
 
 const resolveRole = async (
@@ -92,10 +99,15 @@ export const checkPermission = async (
 	ctx: PermissionCtx,
 	permissions: Permissions,
 ) => {
-	const { id: userId } = ctx.user;
-	const { activeOrganizationId: organizationId } = ctx.session;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
+	for (const memberRecord of await findPrincipals(ctx)) {
+		await authorizeMember(memberRecord, permissions);
+	}
+};
 
+const authorizeMember = async (
+	memberRecord: MemberRecord,
+	permissions: Permissions,
+) => {
 	const isPrivilegedStaticRole =
 		memberRecord.role === "owner" || memberRecord.role === "admin";
 	if (isPrivilegedStaticRole) {
@@ -105,7 +117,10 @@ export const checkPermission = async (
 		if (allEnterprise) return;
 	}
 
-	const role = await resolveRole(memberRecord.role, organizationId);
+	const role = await resolveRole(
+		memberRecord.role,
+		memberRecord.organizationId,
+	);
 
 	if (!role) {
 		throw new TRPCError({
@@ -154,7 +169,7 @@ export const hasPermission = async (
 };
 
 const getLegacyOverrides = (
-	memberRecord: Awaited<ReturnType<typeof findMemberByUserId>>,
+	memberRecord: MemberRecord,
 ): Partial<Record<string, Record<string, boolean>>> => {
 	return {
 		project: {
@@ -194,10 +209,32 @@ const getLegacyOverrides = (
 export const resolvePermissions = async (
 	ctx: PermissionCtx,
 ): Promise<ResolvedPermissions> => {
-	const userId = ctx.user.id;
-	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
-	const role = await resolveRole(memberRecord.role, organizationId);
+	const [owner, apiKeyMember] = await Promise.all(
+		(await findPrincipals(ctx)).map(resolveMemberPermissions),
+	);
+	if (!apiKeyMember) return owner as ResolvedPermissions;
+
+	return Object.fromEntries(
+		Object.entries(apiKeyMember).map(([resource, actions]) => [
+			resource,
+			Object.fromEntries(
+				Object.entries(actions).map(([action, allowed]) => [
+					action,
+					allowed &&
+						(owner?.[resource as Resource] as Record<string, boolean>)[action],
+				]),
+			),
+		]),
+	) as ResolvedPermissions;
+};
+
+const resolveMemberPermissions = async (
+	memberRecord: MemberRecord,
+): Promise<ResolvedPermissions> => {
+	const role = await resolveRole(
+		memberRecord.role,
+		memberRecord.organizationId,
+	);
 
 	const legacyOverrides =
 		memberRecord.role === "member" ? getLegacyOverrides(memberRecord) : {};
@@ -418,15 +455,40 @@ export const checkServiceAccess = async (
 	}
 };
 
+/** Creating a service needs access to its environment, not just to the project. */
+export const checkServiceCreationAccess = async (
+	ctx: PermissionCtx,
+	environment: { projectId: string; environmentId: string },
+) => {
+	await checkServiceAccess(ctx, environment.projectId, "create");
+	await assertEnvironmentAccess(ctx, environment.environmentId);
+};
+
+export const assertEnvironmentAccess = async (
+	ctx: PermissionCtx,
+	environmentId: string,
+) => {
+	const memberRecord = await findMemberByUserId(
+		ctx.user.id,
+		ctx.session.activeOrganizationId,
+	);
+	if (
+		memberRecord.role !== "owner" &&
+		memberRecord.role !== "admin" &&
+		!memberRecord.accessedEnvironments.includes(environmentId)
+	) {
+		throw new TRPCError({
+			code: "UNAUTHORIZED",
+			message: "You don't have access to this environment",
+		});
+	}
+};
+
 export const checkEnvironmentAccess = async (
 	ctx: PermissionCtx,
 	environmentId: string,
 	action: "read" | "create" | "delete" = "read",
 ) => {
-	const userId = ctx.user.id;
-	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
-
 	assertOrganizationOwns(
 		ctx,
 		"environment",
@@ -434,17 +496,8 @@ export const checkEnvironmentAccess = async (
 	);
 	await checkPermission(ctx, { environment: [action] });
 
-	if (
-		action !== "create" &&
-		memberRecord.role !== "owner" &&
-		memberRecord.role !== "admin"
-	) {
-		if (!memberRecord.accessedEnvironments.includes(environmentId)) {
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "You don't have access to this environment",
-			});
-		}
+	if (action !== "create") {
+		await assertEnvironmentAccess(ctx, environmentId);
 	}
 };
 
@@ -493,7 +546,7 @@ export const checkEnvironmentDeletionPermission = async (
 export const addNewProject = async (ctx: PermissionCtx, projectId: string) => {
 	const userId = ctx.user.id;
 	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
+	const memberRecord = await findOwnMember(userId, organizationId);
 	await db
 		.update(member)
 		.set({
@@ -505,6 +558,7 @@ export const addNewProject = async (ctx: PermissionCtx, projectId: string) => {
 				eq(member.organizationId, organizationId),
 			),
 		);
+	await grantToCurrentApiKey("accessedProjects", projectId);
 };
 
 export const addNewEnvironment = async (
@@ -513,7 +567,7 @@ export const addNewEnvironment = async (
 ) => {
 	const userId = ctx.user.id;
 	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
+	const memberRecord = await findOwnMember(userId, organizationId);
 	await db
 		.update(member)
 		.set({
@@ -528,12 +582,13 @@ export const addNewEnvironment = async (
 				eq(member.organizationId, organizationId),
 			),
 		);
+	await grantToCurrentApiKey("accessedEnvironments", environmentId);
 };
 
 export const addNewService = async (ctx: PermissionCtx, serviceId: string) => {
 	const userId = ctx.user.id;
 	const organizationId = ctx.session.activeOrganizationId;
-	const memberRecord = await findMemberByUserId(userId, organizationId);
+	const memberRecord = await findOwnMember(userId, organizationId);
 	await db
 		.update(member)
 		.set({
@@ -545,6 +600,7 @@ export const addNewService = async (ctx: PermissionCtx, serviceId: string) => {
 				eq(member.organizationId, organizationId),
 			),
 		);
+	await grantToCurrentApiKey("accessedServices", serviceId);
 	// Callers don't pass the service type; ids are unique, so only one table matches.
 	await Promise.all(
 		SERVICE_TYPES.map((type) =>
@@ -561,13 +617,15 @@ export const getDomainRestriction = async (
 	ctx: PermissionCtx,
 ): Promise<DomainRestriction | null> => {
 	const { activeOrganizationId: organizationId } = ctx.session;
-	const memberRecord = await findMemberByUserId(ctx.user.id, organizationId);
-	if (Object.hasOwn(staticRoles, memberRecord.role)) return null;
+	const customRole = (await findPrincipals(ctx))
+		.map((principal) => principal.role)
+		.find((role) => !Object.hasOwn(staticRoles, role));
+	if (!customRole) return null;
 
 	const rows = await db.query.organizationRole.findMany({
 		where: and(
 			eq(organizationRole.organizationId, organizationId),
-			eq(organizationRole.role, memberRecord.role),
+			eq(organizationRole.role, customRole),
 		),
 		columns: { allowedDomains: true, requireHttps: true },
 	});
@@ -692,10 +750,7 @@ export const stripTraefikLabels = <T extends Record<string, string> | null>(
 		Object.entries(labels).filter(([key]) => !isTraefikLabel(key)),
 	) as T);
 
-export const findMemberByUserId = async (
-	userId: string,
-	organizationId: string,
-) => {
+const findOwnMember = async (userId: string, organizationId: string) => {
 	const result = await db.query.member.findFirst({
 		where: and(
 			eq(member.userId, userId),
@@ -713,4 +768,21 @@ export const findMemberByUserId = async (
 		});
 	}
 	return result;
+};
+
+type MemberRecord = Awaited<ReturnType<typeof findOwnMember>>;
+
+/** The membership to authorize with, narrowed when a restricted API key is used. */
+export const findMemberByUserId = async (
+	userId: string,
+	organizationId: string,
+): Promise<MemberRecord> =>
+	getApiKeyMember(userId, organizationId) ??
+	(await findOwnMember(userId, organizationId));
+
+// A restricted API key needs both its owner and the key itself to be allowed.
+const findPrincipals = async ({ user, session }: PermissionCtx) => {
+	const owner = await findOwnMember(user.id, session.activeOrganizationId);
+	const apiKeyMember = getApiKeyMember(user.id, session.activeOrganizationId);
+	return apiKeyMember ? [owner, apiKeyMember] : [owner];
 };

@@ -5,12 +5,15 @@ import {
 	IS_CLOUD,
 	validateRequest,
 } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import {
 	openSshChannel,
 	retireSshConnections,
 } from "@dokploy/server/utils/process/sshPool";
 import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
+import { DEMO_TERMINAL_MESSAGE } from "@/lib/demo";
+import { audit } from "../api/utils/audit";
 import { getDockerHost } from "../utils/docker";
 import { canAccessTerminalOverWss } from "./authorize";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -95,6 +98,11 @@ export const setupTerminalWebSocketServer = (
 	});
 
 	wssTerm.on("connection", async (ws, req) => {
+		if (IS_DEMO) {
+			ws.send(`${DEMO_TERMINAL_MESSAGE}\r\n`);
+			ws.close(4003, DEMO_TERMINAL_MESSAGE);
+			return;
+		}
 		const url = new URL(req.url || "", `http://${req.headers.host}`);
 		const serverId = url.searchParams.get("serverId");
 		const { cols, rows } = parseTerminalSize(
@@ -122,6 +130,7 @@ export const setupTerminalWebSocketServer = (
 		}
 
 		let target: Parameters<typeof openSshChannel>[0];
+		let serverName = "Dokploy server";
 
 		const isLocalServer = serverId === "local";
 
@@ -193,6 +202,7 @@ export const setupTerminalWebSocketServer = (
 			}
 
 			target = server;
+			serverName = server.name;
 		}
 
 		if (ws.readyState !== ws.OPEN) return;
@@ -228,6 +238,24 @@ export const setupTerminalWebSocketServer = (
 			retireSshConnections(serverId);
 		});
 
+		void audit(
+			{
+				user,
+				req,
+				session: {
+					...session,
+					activeOrganizationId: session.activeOrganizationId ?? "",
+				},
+			},
+			{
+				action: "open",
+				resourceType: "terminal",
+				resourceId: serverId,
+				resourceName: serverName,
+				metadata: { type: "server", username: target.username },
+			},
+		);
+
 		// Clear terminal content once connected
 		ws.send("\x1bc");
 
@@ -252,7 +280,7 @@ export const setupTerminalWebSocketServer = (
 				}
 				channel.write(text);
 			} catch (error) {
-				// @ts-expect-error
+				// @ts-ignore
 				const errorMessage = error?.message as unknown as string;
 				ws.send(errorMessage);
 			}

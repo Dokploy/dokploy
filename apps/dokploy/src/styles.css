@@ -10,6 +10,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+	--text-xs: 0.8125rem;
+	--text-sm: 0.9375rem;
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
 		"Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
@@ -245,10 +247,10 @@ html {
 	--ring: #525252;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
-	--sidebar: #000000;
+	--sidebar: #0a0a0a;
 	--sidebar-foreground: #fafafa;
-	--sidebar-border: #1a1a1a;
-	--sidebar-accent: #141414;
+	--sidebar-border: #1f1f1f;
+	--sidebar-accent: #1c1c1c;
 	--sidebar-accent-foreground: #fafafa;
 	--destructive-foreground: #fafafa;
 	--chart-1: hsl(220 70% 50%);
@@ -282,10 +284,10 @@ html.light {
 	--input: #e0e0e0;
 	--ring: #a3a3a3;
 	--overlay: rgba(0, 0, 0, 0.35);
-	--sidebar: #ffffff;
+	--sidebar: #fafafa;
 	--sidebar-foreground: #0a0a0a;
-	--sidebar-border: #ebebeb;
-	--sidebar-accent: #f2f2f2;
+	--sidebar-border: #e5e5e5;
+	--sidebar-accent: #ebebeb;
 	--sidebar-accent-foreground: #0a0a0a;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);
@@ -373,12 +375,13 @@ html.light {
 
 @utility app-label {
 	font-family: var(--font-sans);
-	font-size: 11px;
+	font-size: 12px;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	color: var(--muted-foreground);
 }
 
+/* Centers page content at a max width while its scrollbar stays at the viewport edge. */
 @utility app-error {
 	display: block;
 	position: relative;
@@ -387,7 +390,7 @@ html.light {
 	border-radius: 8px;
 	background: var(--card);
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.45;
 	overflow-wrap: anywhere;
 
@@ -416,9 +419,7 @@ html.light {
 }
 
 /* Reused dashboard components wrap themselves in Card chrome; inside page shells the outermost card becomes a flat section. */
-html
-	:is(.app-flat, aside[aria-label="Service details"])
-	[data-slot="card"]:not([data-slot="card"] *) {
+html :is(.app-flat, .app-service) [data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
 	margin-inline: 0;
 	padding-inline: 0;
@@ -427,7 +428,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is(
 		[data-slot="card-header"],
@@ -438,7 +439,7 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	> div {
 	padding-inline: 0;
@@ -447,17 +448,17 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-title"]:not([data-slot="card"] [data-slot="card"] *) {
-	font-size: 15px;
+	font-size: 16px;
 	font-weight: 600;
 	letter-spacing: -0.01em;
 	line-height: 1.4;
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	:is([data-slot="card-title"], [data-slot="card-header"]):not(
 		[data-slot="card"] [data-slot="card"] *
@@ -467,15 +468,15 @@ html
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-description"]:not([data-slot="card"] [data-slot="card"] *) {
-	font-size: 13px;
+	font-size: 14px;
 	color: var(--muted-foreground);
 }
 
 html
-	:is(.app-flat, aside[aria-label="Service details"])
+	:is(.app-flat, .app-service)
 	[data-slot="card"]:not([data-slot="card"] *)
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
 	border-top-width: 0;
@@ -545,7 +546,7 @@ html
 	border-color: var(--input);
 	background-color: var(--background);
 	border-radius: 8px;
-	font-size: 13.5px;
+	font-size: 14.5px;
 	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
 	transition:
 		border-color 0.15s,
@@ -595,32 +596,15 @@ html
 }
 
 html [data-slot="label"] {
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 500;
 	color: color-mix(in srgb, var(--foreground) 85%, transparent);
 }
 
 html p[id$="-form-item-message"] {
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 400;
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
-}
-
-/* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
-html .app-stackable {
-	transition:
-		transform 300ms ease-out,
-		filter 300ms ease-out;
-	transform-origin: left center;
-}
-
-html body[data-drawer-stacked] .app-stackable {
-	transform: scale(0.985);
-	filter: brightness(0.55);
-}
-
-html:not(.dark) body[data-drawer-stacked] .app-stackable {
-	filter: brightness(0.94);
 }
 
 /* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */
@@ -632,7 +616,7 @@ html
 
 /* In settings every reused card becomes its own block, so groups read as separate pieces. */
 html
-	aside[aria-label="Service details"]
+	.app-service
 	[data-settings-section]
 	[data-slot="card"]:not([data-slot="card"] *) {
 	gap: 1rem;
@@ -643,7 +627,7 @@ html
 }
 
 html
-	aside[aria-label="Service details"]
+	.app-service
 	[data-settings-section]
 	[data-slot="card"]:not([data-slot="card"] *)
 	> :is(
@@ -670,7 +654,7 @@ html [data-settings-section]:has(> div > [data-slot="card"]:only-child) > h3 {
 
 /* Column headers read as quiet labels so the data carries the weight. */
 html [data-slot="table-head"] {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }
@@ -679,7 +663,7 @@ html [data-slot="table-head"] [data-slot="button"] {
 	height: 1.75rem;
 	padding-inline: 0.5rem;
 	margin-left: -0.5rem;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 400;
 	color: var(--muted-foreground);
 }

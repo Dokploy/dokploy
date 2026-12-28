@@ -15,6 +15,7 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { authClient } from "~/lib/auth-client";
+import { getPostLoginUrl } from "~/lib/mcp-oauth";
 
 const ssoEmailSchema = z.object({
 	email: z
@@ -46,7 +47,7 @@ export function SignInWithSSO({
 		try {
 			const { data, error } = await authClient.signIn.sso({
 				email: values.email,
-				callbackURL: "/projects",
+				callbackURL: getPostLoginUrl(),
 				errorCallbackURL: "/",
 			});
 			if (error) {
@@ -116,7 +117,7 @@ export function SignInWithSSO({
 					<button
 						type="button"
 						onClick={() => setExpanded(false)}
-						className="self-center text-[13px] text-muted-foreground hover:text-foreground"
+						className="self-center text-[14px] text-muted-foreground hover:text-foreground"
 					>
 						Use another method
 					</button>

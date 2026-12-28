@@ -18,6 +18,7 @@ import {
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { api } from "~/utils/api";
+import { BackupLog } from "../../database/backups/backup-log";
 import { ShowDeploymentsModal } from "../deployments/show-deployments-modal";
 import { HandleVolumeBackups } from "./handle-volume-backups";
 import { RestoreVolumeBackups } from "./restore-volume-backups";
@@ -89,6 +90,7 @@ export const ShowVolumeBackups = ({
 				{!!volumeBackups?.length && actions}
 			</CardHeader>
 			<CardContent>
+				<BackupLog type="volumeBackup" serverId={serverId} />
 				{isLoadingVolumeBackups ? (
 					<ListLoader rows={2} />
 				) : !volumeBackups?.length ? (

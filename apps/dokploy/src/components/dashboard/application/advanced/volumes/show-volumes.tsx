@@ -74,7 +74,7 @@ export const ShowVolumes = ({ id, type }: Props) => {
 								key={mount.mountId}
 								title={
 									<>
-										<span className="truncate font-mono text-[13px]">
+										<span className="truncate font-mono text-[14px]">
 											{mount.mountPath}
 										</span>
 										<span className="shrink-0 text-xs font-normal text-muted-foreground">

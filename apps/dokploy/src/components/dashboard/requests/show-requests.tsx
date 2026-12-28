@@ -1,3 +1,7 @@
+import {
+	INVALID_CRON_MESSAGE,
+	isValidCron,
+} from "@dokploy/server/db/validations/cron";
 import { format } from "date-fns";
 import {
 	Activity,
@@ -99,7 +103,7 @@ export const ShowRequests = () => {
 			}}
 		>
 			{isActive ? (
-				<Button variant="ghost" size="xs" className="text-muted-foreground">
+				<Button variant="ghost" size="sm" className="text-muted-foreground">
 					<PowerOff />
 					Turn off
 				</Button>
@@ -170,7 +174,7 @@ export const ShowRequests = () => {
 				</Popover>
 				<Button
 					variant="ghost"
-					size="xs"
+					size="sm"
 					className="text-muted-foreground"
 					onClick={() => setDateRange(getDefaultDateRange())}
 				>
@@ -181,7 +185,7 @@ export const ShowRequests = () => {
 						<PopoverTrigger asChild>
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								className="text-muted-foreground"
 							>
 								<Trash2 />
@@ -193,8 +197,8 @@ export const ShowRequests = () => {
 								className="grid gap-2"
 								onSubmit={async (e) => {
 									e.preventDefault();
-									if (!cronExpression?.trim()) {
-										toast.error("Please enter a valid cron expression");
+									if (!isValidCron(cronExpression ?? "")) {
+										toast.error(INVALID_CRON_MESSAGE);
 										return;
 									}
 									try {
@@ -218,7 +222,7 @@ export const ShowRequests = () => {
 								<p className="text-xs text-muted-foreground">
 									Keeps the last 1000 entries of the access log.
 								</p>
-								<Button type="submit" size="xs" className="justify-self-end">
+								<Button type="submit" size="sm" className="justify-self-end">
 									Save
 								</Button>
 							</form>

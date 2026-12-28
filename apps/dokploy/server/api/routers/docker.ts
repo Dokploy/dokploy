@@ -349,6 +349,17 @@ export const dockerRouter = createTRPCRouter({
 				input.serverId || null,
 			);
 
+			await audit(ctx, {
+				action: "update",
+				resourceType: "docker",
+				resourceId: input.containerId,
+				resourceName: input.containerId,
+				metadata: {
+					type: "uploadFile",
+					file: file.name,
+					destinationPath: input.destinationPath,
+				},
+			});
 			return { success: true, message: "File uploaded successfully" };
 		}),
 

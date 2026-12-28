@@ -182,7 +182,7 @@ export const SourceKindTabs = <T extends string>({
 				type="button"
 				onClick={() => onChange(o.value)}
 				className={cn(
-					"flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors max-sm:px-2.5 max-sm:[&_svg]:hidden",
+					"flex h-8 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors max-sm:px-2 max-sm:text-[13px] max-sm:[&_svg]:hidden",
 					value === o.value
 						? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
 						: "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",

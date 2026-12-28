@@ -30,6 +30,7 @@ import {
 	protectedProcedure,
 	withPermission,
 } from "../trpc";
+import { audit } from "../utils/audit";
 
 export const stripeRouter = createTRPCRouter({
 	getCurrentPlan: protectedProcedure.query(async ({ ctx }) => {
@@ -338,6 +339,12 @@ export const stripeRouter = createTRPCRouter({
 				proration_behavior: "create_prorations",
 			});
 
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "upgradeSubscription", ...input },
+			});
+
 			return { ok: true };
 		}),
 
@@ -357,6 +364,11 @@ export const stripeRouter = createTRPCRouter({
 			const owner = await findUserById(ctx.user.ownerId);
 			await updateUser(owner.id, {
 				sendInvoiceNotifications: input.enabled,
+			});
+			await audit(ctx, {
+				action: "update",
+				resourceType: "billing",
+				metadata: { type: "invoiceNotifications", enabled: input.enabled },
 			});
 			return { ok: true };
 		}),

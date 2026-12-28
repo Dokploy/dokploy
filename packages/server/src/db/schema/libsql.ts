@@ -179,6 +179,7 @@ export const apiCreateLibsql = createSchema
 		serverId: true,
 	})
 	.required()
+	.partial({ description: true })
 	.superRefine((data, ctx) => {
 		if (data.sqldNode === "replica" && !data.sqldPrimaryUrl) {
 			ctx.addIssue({

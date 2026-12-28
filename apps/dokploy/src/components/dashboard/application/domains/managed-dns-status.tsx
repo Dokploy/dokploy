@@ -148,7 +148,7 @@ export const ManagedDnsStatus = ({
 					{canManage && (
 						<div className="flex flex-wrap gap-2">
 							<Button
-								size="xs"
+								size="sm"
 								variant="outline"
 								onClick={() => sync()}
 								isLoading={isPending}
@@ -157,7 +157,7 @@ export const ManagedDnsStatus = ({
 							</Button>
 							{dns?.status === "conflict" && dns.replaceable && (
 								<Button
-									size="xs"
+									size="sm"
 									variant="destructive"
 									onClick={() => sync(true)}
 									isLoading={isPending}
@@ -173,7 +173,7 @@ export const ManagedDnsStatus = ({
 							<div className="flex flex-wrap gap-2">
 								{record?.managed && (
 									<Button
-										size="xs"
+										size="sm"
 										variant="outline"
 										onClick={() => stopManaging(true)}
 										isLoading={isUnlinking}
@@ -182,7 +182,7 @@ export const ManagedDnsStatus = ({
 									</Button>
 								)}
 								<Button
-									size="xs"
+									size="sm"
 									variant="ghost"
 									onClick={() => stopManaging(false)}
 									isLoading={isUnlinking}

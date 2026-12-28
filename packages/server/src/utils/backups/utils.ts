@@ -9,6 +9,7 @@ import { logger } from "@dokploy/server/lib/logger";
 import {
 	type BackupSchedule,
 	findBackupById,
+	findBackupsByDbId,
 } from "@dokploy/server/services/backup";
 import type { Destination } from "@dokploy/server/services/destination";
 import { getWebServerSettings } from "@dokploy/server/services/web-server-settings";
@@ -16,6 +17,7 @@ import { scheduledJobs, scheduleJob } from "node-schedule";
 import { quote } from "shell-quote";
 import { keepLatestNBackups } from ".";
 import { runComposeBackup } from "./compose";
+import { postJob } from "./jobs-service";
 import { runLibsqlBackup } from "./libsql";
 import { runMariadbBackup } from "./mariadb";
 import { runMongoBackup } from "./mongo";
@@ -24,7 +26,10 @@ import { runPostgresBackup } from "./postgres";
 import { redactRcloneCredentials } from "./redact";
 import { runWebServerBackup } from "./web-server";
 
-export const scheduleBackup = ({ backupId, schedule }: BackupSchedule) => {
+export const scheduleBackup = ({
+	backupId,
+	schedule,
+}: Pick<BackupSchedule, "backupId" | "schedule">) => {
 	scheduleJob(backupId, schedule, async () => {
 		const backup = await findBackupById(backupId);
 		const { databaseType, postgres, mysql, mongo, mariadb, libsql, compose } =
@@ -61,6 +66,36 @@ export const removeScheduleBackup = (backupId: string) => {
 	currentJob?.cancel();
 };
 
+export const startBackupSchedules = async (
+	databaseId: string,
+	type: "postgres" | "mysql" | "mariadb" | "mongo",
+	onData?: (data: string) => void,
+) => {
+	try {
+		const backups = await findBackupsByDbId(databaseId, type);
+		const results = await Promise.allSettled(
+			backups
+				.filter(({ enabled }) => enabled)
+				.map(async ({ backupId, schedule }) => {
+					if (IS_CLOUD) {
+						await postJob("/create-backup", {
+							type: "backup",
+							cronSchedule: schedule,
+							backupId,
+						});
+					} else if (!scheduledJobs[backupId]) {
+						scheduleBackup({ backupId, schedule });
+					}
+				}),
+		);
+		const failed = results.find((result) => result.status === "rejected");
+		if (failed) throw failed.reason;
+	} catch (error) {
+		console.error("Could not start the backup schedules", error);
+		onData?.("Could not start the backup schedules");
+	}
+};
+
 export const getBackupTimestamp = () =>
 	new Date().toISOString().replace(/[:.]/g, "-");
 
@@ -68,17 +103,31 @@ export const getBackupFileName = (
 	customName: string | null | undefined,
 	extension: string,
 	fixedPrefix?: string,
+	suffix?: string,
 ) =>
-	`${[fixedPrefix, customName, getBackupTimestamp()].filter(Boolean).join("-")}.${extension}`;
+	`${[fixedPrefix, customName, getBackupTimestamp(), suffix].filter(Boolean).join("-")}.${extension}`;
 
-// files start with the backup's appName; older ones only with the timestamp or custom name
+export const getBackupShortId = (appName: string) =>
+	appName.slice(appName.lastIndexOf("-") + 1);
+
+export const getDatabaseBackupFileName = (
+	backup: Pick<BackupSchedule, "appName" | "customName">,
+	extension: string,
+) =>
+	getBackupFileName(
+		backup.customName,
+		extension,
+		undefined,
+		getBackupShortId(backup.appName),
+	);
+
 export const getBackupFilesInclude = (backup: BackupSchedule) => {
 	if (backup.databaseType === "web-server") return "{*.zip,*.zip.bin}";
-	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*";
+	const date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][T_]*Z";
 	const legacy = backup.customName
 		? `${date},${backup.customName}-${date}`
 		: date;
-	return `{${backup.appName}-*,${legacy}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
+	return `{${backup.appName}-*,*-${getBackupShortId(backup.appName)},${legacy}}.{sql.gz,bson.gz,sql.gz.bin,bson.gz.bin}`;
 };
 
 export const normalizeS3Path = (prefix: string) => {

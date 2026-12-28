@@ -351,7 +351,7 @@ export const WebDomain = () => {
 									</div>
 								</div>
 								<div className="flex items-center justify-between gap-4 border-border border-t bg-background px-5 py-3">
-									<span className="text-[12px] text-muted-foreground/70">
+									<span className="text-[13px] text-muted-foreground/70">
 										{form.watch("dnsEnabled")
 											? "Dokploy creates the DNS record when you save."
 											: "Point the domain's DNS to this server before saving."}

@@ -11,7 +11,7 @@ import {
 } from "~/components/ui/dropdown-menu";
 import { api } from "~/utils/api";
 import { DeleteProject } from "./delete-project";
-import type { ProjectRow } from "./project-services";
+import type { ProjectRow } from "./projects-home";
 
 interface Props {
 	project: ProjectRow["project"];

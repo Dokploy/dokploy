@@ -20,6 +20,7 @@ import { DropdownMenuItem } from "~/components/ui/dropdown-menu";
 import {
 	Form,
 	FormControl,
+	FormDescription,
 	FormField,
 	FormItem,
 	FormLabel,
@@ -50,7 +51,6 @@ const AddComposeSchema = z.object({
 		.regex(APP_NAME_REGEX, {
 			message: APP_NAME_MESSAGE,
 		}),
-	description: z.string().optional(),
 	serverId: z.string().optional(),
 });
 
@@ -95,12 +95,12 @@ export const AddCompose = ({
 	const form = useForm<AddCompose>({
 		defaultValues: {
 			name: "",
-			description: "",
 			composeType: "docker-compose",
 			appName: `${slug}-`,
 		},
 		resolver: zodResolver(AddComposeSchema),
 	});
+	const appNameEdited = form.formState.dirtyFields.appName;
 
 	useEffect(() => {
 		form.reset();
@@ -109,7 +109,6 @@ export const AddCompose = ({
 	const onSubmit = async (data: AddCompose) => {
 		await mutateAsync({
 			name: data.name,
-			description: data.description,
 			environmentId,
 			composeType: data.composeType,
 			appName: data.appName,
@@ -162,50 +161,53 @@ export const AddCompose = ({
 						onSubmit={form.handleSubmit(onSubmit)}
 						className="grid w-full gap-4"
 					>
-						<div className="grid gap-4 sm:grid-cols-2">
-							<FormField
-								control={form.control}
-								name="name"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input
-												autoFocus
-												placeholder="Monitoring stack"
-												{...field}
-												onChange={(e) => {
-													const val = e.target.value || "";
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Name</FormLabel>
+									<FormControl>
+										<Input
+											autoFocus
+											placeholder="Monitoring stack"
+											{...field}
+											onChange={(e) => {
+												const val = e.target.value || "";
+												if (!appNameEdited) {
 													form.setValue(
 														"appName",
 														`${slug}-${slugify(val.trim())}`,
 													);
-													field.onChange(val);
-												}}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="appName"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Service name</FormLabel>
-										<FormControl>
-											<Input
-												placeholder="my-app"
-												className="font-mono"
-												{...field}
-											/>
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
+												}
+												field.onChange(val);
+											}}
+										/>
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
+						<FormField
+							control={form.control}
+							name="appName"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Service name</FormLabel>
+									<FormControl>
+										<Input
+											placeholder="my-app"
+											className="font-mono"
+											{...field}
+										/>
+									</FormControl>
+									<FormDescription>
+										Docker project or stack name. A random suffix is added.
+									</FormDescription>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 						<FormField
 							control={form.control}
 							name="composeType"
@@ -275,23 +277,6 @@ export const AddCompose = ({
 								)}
 							/>
 						)}
-						<FormField
-							control={form.control}
-							name="description"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Description</FormLabel>
-									<FormControl>
-										<Input
-											placeholder="Optional"
-											{...field}
-											value={field.value ?? ""}
-										/>
-									</FormControl>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
 						{isError && (
 							<p className="app-error">
 								{error?.message}

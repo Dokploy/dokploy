@@ -1,9 +1,11 @@
 import type http from "node:http";
 import { findServerById, IS_CLOUD, validateRequest } from "@dokploy/server";
+import { IS_DEMO } from "@dokploy/server/constants";
 import { openSshChannel } from "@dokploy/server/utils/process/sshPool";
 import { spawn } from "node-pty";
 import type { ClientChannel } from "ssh2";
 import { WebSocketServer } from "ws";
+import { hideServerDetailsInSocket } from "@/server/api/utils/demo-privacy";
 import { canAccessDockerOverWss } from "./authorize";
 import { containerBelongsToService } from "./container-ownership";
 import { hasPlanOverWss, isSignInBlockedOverWss } from "./plan";
@@ -54,6 +56,7 @@ export const setupDockerContainerLogsWebSocketServer = (
 			closed = true;
 			stopLogs();
 		});
+		if (IS_DEMO) await hideServerDetailsInSocket(ws);
 		const { user, session } = await validateRequest(req);
 		auditWssConnection(ws, req, { user, session });
 		if (!(await hasPlanOverWss(user, session))) {
