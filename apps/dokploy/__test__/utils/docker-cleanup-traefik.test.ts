@@ -42,7 +42,7 @@ if [ "$1" = container ] && [ "$2" = inspect ]; then
 	for a in "$@"; do found=; ${cases || ":"}; [ -z "$found" ] && echo "No such container: $a" >&2 && status=1; done
 	exit $status
 fi
-[ "$1" = node ] && exit 0
+case "$1" in node|images|ps) exit 0;; esac
 echo "$*" >> "${log}"
 `,
 	);
@@ -71,9 +71,13 @@ describe("docker cleanup keeps a stopped dokploy-traefik", () => {
 	});
 
 	it.each([
-		["cleanupContainers", cleanupContainers, "container prune --force"],
-		["cleanupSystem", cleanupSystem, "system prune --all --force"],
-	])("%s skips pruning while Traefik is stopped", async (_, fn, prune) => {
+		["cleanupContainers", cleanupContainers, ["container prune --force"]],
+		[
+			"cleanupSystem",
+			cleanupSystem,
+			["builder prune --all --force", "system prune --all --force"],
+		],
+	])("%s skips pruning while Traefik is stopped", async (_, fn, prunes) => {
 		const [script] = await commandOf(() => fn());
 		expect(runWithFakeDocker(script!, { "dokploy-traefik": "false" })).toEqual(
 			[],
@@ -84,10 +88,10 @@ describe("docker cleanup keeps a stopped dokploy-traefik", () => {
 		expect(
 			runWithFakeDocker(script!, { "dokploy-traefik-next": "false" }),
 		).toEqual([]);
-		expect(runWithFakeDocker(script!, { "dokploy-traefik": "true" })).toEqual([
-			prune,
-		]);
-		expect(runWithFakeDocker(script!, {})).toEqual([prune]);
+		expect(runWithFakeDocker(script!, { "dokploy-traefik": "true" })).toEqual(
+			prunes,
+		);
+		expect(runWithFakeDocker(script!, {})).toEqual(prunes);
 	});
 
 	it("cleanupAll still prunes images and build cache while Traefik is stopped", async () => {
