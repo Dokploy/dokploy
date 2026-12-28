@@ -1,6 +1,16 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import type { RouterOutputs } from "~/utils/api";
 
+export const CANVAS_DOMAIN_PREVIEW_LIMIT = 5;
+
+export interface CanvasDomain {
+	domainId: string;
+	host: string;
+	https: boolean;
+	path: string | null;
+	enabled: boolean;
+}
+
 export interface CanvasService {
 	id: string;
 	type: ServiceType;
@@ -9,8 +19,20 @@ export interface CanvasService {
 	status?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
-	domain?: string;
+	domains?: CanvasDomain[];
 }
+
+export const canvasDomainHref = (domain: {
+	host: string;
+	https: boolean;
+	path?: string | null;
+}) => {
+	const path = domain.path && domain.path !== "/" ? domain.path : "";
+	return `${domain.https ? "https" : "http"}://${domain.host}${path}`;
+};
+
+export const previewCanvasDomains = (domains: CanvasDomain[]) =>
+	domains.slice(0, CANVAS_DOMAIN_PREVIEW_LIMIT);
 
 export const getEnvironmentServices = (
 	environment: RouterOutputs["environment"]["one"] | undefined,
@@ -57,7 +79,7 @@ export const getEnvironmentServices = (
 			status: s.applicationStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
-			domain: s.domains[0]?.host,
+			domains: s.domains,
 		})),
 		...environment.compose.map((s) => ({
 			id: s.composeId,
@@ -67,7 +89,7 @@ export const getEnvironmentServices = (
 			status: s.composeStatus,
 			serverName: s.server?.name,
 			icon: s.icon,
-			domain: s.domains[0]?.host,
+			domains: s.domains,
 		})),
 		...databases.map((s) => ({
 			id: s.id,
