@@ -1,10 +1,4 @@
-import {
-	Link,
-	Navigate,
-	Outlet,
-	useNavigate,
-	useSearch,
-} from "@tanstack/react-router";
+import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import {
 	BoxIcon,
 	GlobeIcon,
@@ -35,16 +29,21 @@ export const InfrastructureLayout = ({
 		useInfrastructure(serverParam);
 	const active = useActiveSection();
 	const contentRef = useSoloCard();
+	const navigate = useNavigate();
+	const isMissing = !isPending && !!serverId && !server;
 
-	if (isPending) {
+	// <Navigate> fires on every render, which restarts the pending navigation forever.
+	useEffect(() => {
+		if (isMissing) navigate({ to: "/infrastructure", replace: true });
+	}, [isMissing, navigate]);
+
+	if (isPending || isMissing) {
 		return (
 			<div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
 				Loading <Loader2 className="size-4 animate-spin" />
 			</div>
 		);
 	}
-
-	if (serverId && !server) return <Navigate to="/infrastructure" replace />;
 
 	return (
 		<div className="flex flex-1 flex-col border-t border-border group-has-data-banner/app:mt-4 min-[1181px]:flex-row">
