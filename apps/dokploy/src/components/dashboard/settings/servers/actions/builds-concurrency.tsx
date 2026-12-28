@@ -86,7 +86,7 @@ export const BuildsConcurrency = ({ serverId, label }: Props) => {
 					/>
 					<Button
 						type="button"
-						size="xs"
+						size="sm"
 						variant={hasChanges ? "default" : "outline"}
 						disabled={!hasChanges}
 						onClick={handleSave}

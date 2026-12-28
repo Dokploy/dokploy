@@ -1,4 +1,14 @@
-import { Ban, Eye, GlobeIcon, Play, Rocket, Variable } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+import {
+	Ban,
+	Eye,
+	GlobeIcon,
+	Play,
+	Rocket,
+	ServerIcon,
+	Trash2,
+	Variable,
+} from "lucide-react";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import {
 	ContextMenu,
@@ -8,23 +18,30 @@ import {
 	ContextMenuSeparator,
 	ContextMenuTrigger,
 } from "~/components/ui/context-menu";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "~/components/ui/tooltip";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { ServiceBadge } from "./service-badge";
-import { ServiceStatus } from "./service-status";
+import { ServiceStatusDot } from "./service-status";
 import type { CanvasService } from "./services";
+import type { NodeAction } from "./use-node-actions";
 
 interface Props {
 	service: CanvasService;
-	selected: boolean;
+	className?: string;
 	canDeploy: boolean;
 	onOpen: (tab?: string) => void;
-	onAction: (action: "deploy" | "start" | "stop") => void;
+	onAction: (action: NodeAction) => void;
 }
 
 export const ServiceNode = ({
 	service,
-	selected,
+	className,
 	canDeploy,
 	onOpen,
 	onAction,
@@ -41,36 +58,39 @@ export const ServiceNode = ({
 				<div
 					onClick={() => onOpen()}
 					className={cn(
-						"flex w-[220px] flex-col gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
-						selected &&
-							"border-foreground shadow-[0_0_0_4px_color-mix(in_srgb,var(--foreground)_8%,transparent)] hover:border-foreground",
+						"relative flex w-[220px] flex-col items-start gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
+						className,
 					)}
 				>
 					<button
 						type="button"
-						aria-pressed={selected}
 						onClick={(e) => {
 							e.stopPropagation();
 							onOpen();
 						}}
-						className="flex flex-col gap-3 text-left"
+						className="flex max-w-full items-center gap-2.5 text-left"
 					>
-						<span className="flex items-center gap-2.5">
-							<ServiceBadge service={service} />
-							<span className="flex min-w-0 flex-col gap-0.5">
-								<span className="truncate text-sm font-semibold">
-									{service.name}
-								</span>
-								<span className="text-xs text-muted-foreground">{kind}</span>
+						<ServiceBadge service={service} />
+						<span className="flex min-w-0 flex-col gap-0.5">
+							<span className="truncate text-sm font-semibold">
+								{service.name}
+							</span>
+							<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+								<span className="flex-none">{kind}</span>
+								{service.serverName && (
+									<>
+										<span aria-hidden>·</span>
+										<ServerIcon aria-hidden className="size-3 flex-none" />
+										<span title={service.serverName} className="truncate">
+											{service.serverName}
+										</span>
+									</>
+								)}
 							</span>
 						</span>
-						<ServiceStatus
-							status={service.status}
-							className="text-xs text-foreground/85"
-						/>
 					</button>
 					{domains.length > 0 && (
-						<div className="flex flex-col gap-1 border-t border-border pt-2.5 font-sans text-[11px] text-muted-foreground">
+						<div className="flex w-full flex-col gap-1 font-sans text-[12px] text-muted-foreground">
 							{domains.slice(0, 5).map((domain) => {
 								const path =
 									domain.path && domain.path !== "/" ? domain.path : "";
@@ -108,6 +128,25 @@ export const ServiceNode = ({
 							)}
 						</div>
 					)}
+					<TooltipProvider delayDuration={0}>
+						<ServiceStatusDot
+							status={service.status}
+							className="absolute -top-1 -right-1"
+						/>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<span className="mt-auto max-w-full truncate text-xs text-muted-foreground">
+									Created{" "}
+									{formatDistanceToNow(new Date(service.createdAt), {
+										addSuffix: true,
+									})}
+								</span>
+							</TooltipTrigger>
+							<TooltipContent>
+								{format(new Date(service.createdAt), "PPpp")}
+							</TooltipContent>
+						</Tooltip>
+					</TooltipProvider>
 				</div>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">
@@ -141,19 +180,26 @@ export const ServiceNode = ({
 				)}
 				<ContextMenuItem onSelect={() => onOpen("general")}>
 					<Eye className="text-muted-foreground" />
-					Open expanded
+					Open
 				</ContextMenuItem>
+				{(canDeploy || permissions?.service.delete) && <ContextMenuSeparator />}
 				{canDeploy && (
-					<>
-						<ContextMenuSeparator />
-						<ContextMenuItem
-							variant="destructive"
-							onSelect={() => onAction("stop")}
-						>
-							<Ban />
-							Stop
-						</ContextMenuItem>
-					</>
+					<ContextMenuItem
+						variant="destructive"
+						onSelect={() => onAction("stop")}
+					>
+						<Ban />
+						Stop
+					</ContextMenuItem>
+				)}
+				{permissions?.service.delete && (
+					<ContextMenuItem
+						variant="destructive"
+						onSelect={() => onAction("delete")}
+					>
+						<Trash2 />
+						Delete
+					</ContextMenuItem>
 				)}
 			</ContextMenuContent>
 		</ContextMenu>

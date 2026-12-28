@@ -172,7 +172,7 @@ export const AuthBackdrop = () => (
 										<span className="truncate font-sans text-xs text-foreground">
 											{node.name}
 										</span>
-										<span className="truncate text-[11px] text-muted-foreground/70">
+										<span className="truncate text-[12px] text-muted-foreground/70">
 											{node.kind}
 										</span>
 									</span>

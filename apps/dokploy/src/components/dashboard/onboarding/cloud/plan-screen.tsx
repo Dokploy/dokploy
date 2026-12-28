@@ -323,14 +323,14 @@ export const PlanScreen = () => {
 									disabled={!!region && !region.plans.includes(plan.id)}
 									onSelect={() => setSize(plan.id)}
 								>
-									<span className="text-[13px] font-medium text-foreground">
+									<span className="text-[14px] font-medium text-foreground">
 										{plan.name}
 									</span>
-									<span className="text-[13px] tabular-nums text-foreground">
+									<span className="text-[14px] tabular-nums text-foreground">
 										{formatCents(plan.priceCents)}
 										<span className="text-xs text-muted-foreground">/mo</span>
 									</span>
-									<span className="text-[11px] tabular-nums text-muted-foreground">
+									<span className="text-[12px] tabular-nums text-muted-foreground">
 										{plan.cpus} vCPU · {plan.memoryGb} GB RAM
 									</span>
 								</Tile>
@@ -421,7 +421,7 @@ export const PlanScreen = () => {
 										<span className="text-sm font-medium text-foreground">
 											{plan.name}
 										</span>
-										<span className="text-[13px] tabular-nums text-foreground">
+										<span className="text-[14px] tabular-nums text-foreground">
 											${price.toFixed(2)}
 											<span className="text-xs text-muted-foreground">
 												{isAnnual ? "/yr" : "/mo"}

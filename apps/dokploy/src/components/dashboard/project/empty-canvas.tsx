@@ -119,7 +119,7 @@ const ServiceCard = forwardRef<
 		</span>
 		<span className="flex flex-col gap-1">
 			<span className="text-sm font-medium text-foreground">{title}</span>
-			<span className="text-[13px] leading-snug text-muted-foreground">
+			<span className="text-[14px] leading-snug text-muted-foreground">
 				{description}
 			</span>
 		</span>

@@ -122,7 +122,7 @@ export const HandlePorts = ({
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						{children}
 					</Button>

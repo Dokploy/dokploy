@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { DatabaseBackup, SearchX } from "lucide-react";
 import { useState } from "react";
+import { formatDuration } from "~/components/dashboard/services/deployments-table";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -13,7 +14,6 @@ import {
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
-import { formatDuration } from "../projects/recent-deployments";
 import { BackupSchedules } from "./backup-schedules";
 import { BACKUP_STATUS, BackupService } from "./backup-service";
 import { BackupsStats } from "./backups-stats";

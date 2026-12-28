@@ -13,8 +13,10 @@ export interface CanvasService {
 	id: string;
 	type: ServiceType;
 	name: string;
+	createdAt: string;
 	environmentId: string;
 	status?: string | null;
+	serverId?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
 	domains?: CanvasDomain[];
@@ -61,8 +63,10 @@ export const getEnvironmentServices = (
 			id: s.applicationId,
 			type: "application" as const,
 			name: s.name,
+			createdAt: s.createdAt,
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
+			serverId: s.serverId,
 			serverName: s.server?.name,
 			icon: s.icon,
 			domains: s.domains,
@@ -71,8 +75,10 @@ export const getEnvironmentServices = (
 			id: s.composeId,
 			type: "compose" as const,
 			name: s.name,
+			createdAt: s.createdAt,
 			environmentId: environment.environmentId,
 			status: s.composeStatus,
+			serverId: s.serverId,
 			serverName: s.server?.name,
 			icon: s.icon,
 			domains: s.domains,
@@ -81,8 +87,10 @@ export const getEnvironmentServices = (
 			id: s.id,
 			type: s.type,
 			name: s.name,
+			createdAt: s.createdAt,
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
+			serverId: s.serverId,
 			serverName: s.server?.name,
 		})),
 	];

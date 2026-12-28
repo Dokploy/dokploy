@@ -1051,7 +1051,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 			)}
 			<Button
 				variant="ghost"
-				size="xs"
+				size="sm"
 				type="button"
 				className="self-start text-muted-foreground"
 				onClick={() => append("")}
@@ -1524,7 +1524,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					))}
 					<Button
 						variant="ghost"
-						size="xs"
+						size="sm"
 						type="button"
 						className="self-start text-muted-foreground"
 						onClick={() => appendHeader({ key: "", value: "" })}
@@ -1552,7 +1552,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add notification
 					</Button>
@@ -1583,7 +1583,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 													type="button"
 													onClick={() => field.onChange(key)}
 													className={cn(
-														"flex h-9 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
+														"flex h-9 items-center gap-2 rounded-md px-2.5 text-[14px] transition-colors",
 														field.value === key
 															? "bg-foreground/10 font-medium text-foreground ring-1 ring-muted-foreground/30"
 															: "text-muted-foreground hover:bg-foreground/5",

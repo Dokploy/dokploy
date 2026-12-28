@@ -185,7 +185,7 @@ export const SSOSettings = () => {
 				<div className="flex flex-wrap items-center gap-1.5">
 					<Button
 						variant="ghost"
-						size="xs"
+						size="sm"
 						className="text-muted-foreground"
 						onClick={() => setManageOriginsOpen(true)}
 					>
@@ -193,19 +193,19 @@ export const SSOSettings = () => {
 						Trusted origins
 					</Button>
 					<ScimDialog>
-						<Button variant="ghost" size="xs" className="text-muted-foreground">
+						<Button variant="ghost" size="sm" className="text-muted-foreground">
 							<ShieldCheck />
 							SCIM
 						</Button>
 					</ScimDialog>
 					<RegisterSamlDialog>
-						<Button variant="outline" size="xs">
+						<Button variant="outline" size="sm">
 							<Plus className="size-3.5" />
 							SAML
 						</Button>
 					</RegisterSamlDialog>
 					<RegisterOidcDialog>
-						<Button size="xs">
+						<Button size="sm">
 							<Plus className="size-3.5" />
 							OIDC
 						</Button>
@@ -232,7 +232,7 @@ export const SSOSettings = () => {
 								title={
 									<>
 										<span className="truncate">{provider.providerId}</span>
-										<span className="rounded border border-border px-1.5 text-[10px] font-normal uppercase tracking-wide text-muted-foreground">
+										<span className="rounded border border-border px-1.5 text-[11px] font-normal uppercase tracking-wide text-muted-foreground">
 											{isSaml ? "SAML" : "OIDC"}
 										</span>
 									</>
@@ -413,7 +413,7 @@ export const SSOSettings = () => {
 													autoFocus
 												/>
 												<Button
-													size="xs"
+													size="sm"
 													onClick={handleSaveEdit}
 													disabled={!editingValue.trim()}
 													isLoading={isUpdatingOrigin}
@@ -421,7 +421,7 @@ export const SSOSettings = () => {
 													Save
 												</Button>
 												<Button
-													size="xs"
+													size="sm"
 													variant="secondary"
 													onClick={handleCancelEdit}
 												>
