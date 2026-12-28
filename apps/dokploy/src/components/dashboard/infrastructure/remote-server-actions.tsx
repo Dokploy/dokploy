@@ -1,4 +1,3 @@
-import { useNavigate } from "@tanstack/react-router";
 import { MoreHorizontal, Terminal } from "lucide-react";
 import { useState } from "react";
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
@@ -29,7 +28,6 @@ interface Props {
 }
 
 export const RemoteServerActions = ({ server }: Props) => {
-	const navigate = useNavigate();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [dialog, setDialog] = useState<
 		"setup" | "gpu" | "edit" | "delete" | null
@@ -120,7 +118,6 @@ export const RemoteServerActions = ({ server }: Props) => {
 				serverName={server.name}
 				open={dialog === "delete"}
 				onOpenChange={closeDialog}
-				onDeleted={() => navigate({ to: "/infrastructure" })}
 			/>
 		</>
 	);

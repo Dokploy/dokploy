@@ -75,7 +75,7 @@ export const ShowPreviewDeployments = ({ applicationId }: Props) => {
 
 	return (
 		<Card>
-			<CardHeader className="flex flex-row items-center justify-between gap-4">
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
 				<CardTitle>Preview deployments</CardTitle>
 				{canPreview && (
 					<div className="flex items-center gap-2">

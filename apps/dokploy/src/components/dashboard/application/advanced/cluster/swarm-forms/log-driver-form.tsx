@@ -201,7 +201,7 @@ export const LogDriverForm = ({ id, type }: LogDriverFormProps) => {
 						<Button
 							type="button"
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground"
 							onClick={() => append({ key: "", value: "" })}
 						>

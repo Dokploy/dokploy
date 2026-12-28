@@ -254,7 +254,7 @@ export const ShowBilling = () => {
 									<DialogTrigger asChild>
 										<Button
 											variant="ghost"
-											size="xs"
+											size="sm"
 											className="text-muted-foreground"
 										>
 											<Bell className="size-3.5" />
@@ -806,7 +806,7 @@ export const ShowBilling = () => {
 										</p>
 									)}
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[14px] text-muted-foreground">
 									{[
 										"Unlimited Deployments",
 										"Unlimited Databases",
@@ -921,7 +921,7 @@ export const ShowBilling = () => {
 										</p>
 									)}
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[14px] text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
 										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 										All the features of Hobby, plus…
@@ -1022,7 +1022,7 @@ export const ShowBilling = () => {
 										Contact Sales
 									</p>
 								</div>
-								<ul className="mt-4 flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+								<ul className="mt-4 flex flex-col gap-1.5 text-[14px] text-muted-foreground">
 									<li className="flex items-start gap-2 font-medium text-foreground">
 										<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-foreground" />
 										All the features of Startup, plus…

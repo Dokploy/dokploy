@@ -251,7 +251,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add schedule
 					</Button>

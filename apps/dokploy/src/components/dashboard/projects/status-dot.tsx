@@ -2,18 +2,10 @@ import { cn } from "~/lib/utils";
 
 const DOT_COLOR: Record<string, string> = {
 	done: "bg-green-600 dark:bg-green-500",
-	running: "bg-orange-600 dark:bg-orange-400 app-pulse",
+	running: "bg-yellow-500 app-pulse",
 	error: "bg-destructive",
-	cancelled: "bg-yellow-600 dark:bg-yellow-500",
+	cancelled: "bg-muted-foreground",
 	idle: "bg-muted-foreground/70",
-};
-
-export const STATUS_LABEL: Record<string, string> = {
-	done: "Healthy",
-	running: "Deploying",
-	error: "Failed",
-	cancelled: "Cancelled",
-	idle: "Idle",
 };
 
 interface Props {

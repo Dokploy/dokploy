@@ -102,7 +102,7 @@ export const FreshVolumes = ({ composeId }: Props) => {
 					>
 						<DialogTrigger asChild>
 							<Button
-								size="xs"
+								size="sm"
 								variant="outline"
 								isLoading={isPending}
 								className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"

@@ -51,7 +51,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 	return (
 		<div
 			className={cn(
-				"group flex gap-3 px-2 py-px font-mono text-[11.5px] leading-5",
+				"group flex gap-3 px-2 py-px font-mono text-[12.5px] leading-5",
 				type === "error"
 					? "bg-destructive/10 hover:bg-destructive/15"
 					: type === "warning"
@@ -65,7 +65,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			/>
 			{!noTimestamp && (
 				<span
-					className="w-[104px] shrink-0 select-none tabular-nums text-muted-foreground/70"
+					className="min-w-[15ch] shrink-0 whitespace-nowrap select-none tabular-nums text-muted-foreground/70"
 					title={rawTimestamp ?? undefined}
 				>
 					{formattedTime}
@@ -73,7 +73,7 @@ export function TerminalLine({ log, noTimestamp, searchTerm }: LogLineProps) {
 			)}
 			<span
 				className={cn(
-					"w-12 shrink-0 select-none text-[10.5px] max-sm:hidden",
+					"w-[7ch] shrink-0 select-none text-[11.5px] max-sm:hidden",
 					LEVEL_TEXT[type] ?? "text-muted-foreground",
 				)}
 			>

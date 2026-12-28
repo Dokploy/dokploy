@@ -256,7 +256,7 @@ function SignInRequirement() {
 								<div className="flex shrink-0 gap-1">
 									<Button
 										variant="ghost"
-										size="xs"
+										size="sm"
 										className="text-muted-foreground"
 										onClick={() => makeDefault(org.id)}
 										disabled={isBusy}
@@ -265,7 +265,7 @@ function SignInRequirement() {
 									</Button>
 									<Button
 										variant="outline"
-										size="xs"
+										size="sm"
 										onClick={() => switchOrganization(org.id)}
 										disabled={isBusy}
 									>

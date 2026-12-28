@@ -117,7 +117,7 @@ export function SignInWithSSO({
 					<button
 						type="button"
 						onClick={() => setExpanded(false)}
-						className="self-center text-[13px] text-muted-foreground hover:text-foreground"
+						className="self-center text-[14px] text-muted-foreground hover:text-foreground"
 					>
 						Use another method
 					</button>

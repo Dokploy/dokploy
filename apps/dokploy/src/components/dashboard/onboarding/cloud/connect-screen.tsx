@@ -271,7 +271,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								{copied ? "Copied" : "Copy"}
 							</button>
 						</div>
-						<code className="block overflow-x-auto whitespace-nowrap px-3 py-3 font-sans text-[13px]">
+						<code className="block overflow-x-auto whitespace-nowrap px-3 py-3 font-sans text-[14px]">
 							<span className="select-none text-muted-foreground/70">$ </span>
 							{command ? (
 								<span key="command" translate="no">
@@ -289,7 +289,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 					{generateFailed && !command ? (
 						<div
 							role="alert"
-							className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]"
+							className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[14px]"
 						>
 							<span className="text-destructive">
 								{generateError?.message ?? "Couldn't generate the command."}
@@ -309,7 +309,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 
 			{isWaiting && !failure && (
 				<div
-					className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 text-[13px]"
+					className="flex items-center gap-2.5 rounded-lg border border-border px-3.5 py-3 text-[14px]"
 					aria-live="polite"
 				>
 					<span className="relative flex size-2 shrink-0">
@@ -351,7 +351,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 								<li
 									key={label}
 									className={cn(
-										"flex items-center gap-2.5 text-[13px]",
+										"flex items-center gap-2.5 text-[14px]",
 										!done && !active && !bad && "text-muted-foreground/70",
 									)}
 								>
@@ -378,7 +378,7 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 						<pre
 							ref={logRef}
 							aria-label="Setup log"
-							className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-border bg-background px-3.5 py-3 font-sans text-[11px] leading-relaxed text-muted-foreground"
+							className="max-h-56 overflow-auto whitespace-pre-wrap break-words border-t border-border bg-background px-3.5 py-3 font-sans text-[12px] leading-relaxed text-muted-foreground"
 						>
 							{setupLog}
 						</pre>
@@ -388,11 +388,11 @@ export const ConnectScreen = ({ onBack, onConnected }: Props) => {
 							role="alert"
 							className="flex flex-col gap-2 border-t border-border bg-destructive/[0.06] px-3.5 py-3"
 						>
-							<span className="text-[13px] font-medium">{failure.title}</span>
+							<span className="text-[14px] font-medium">{failure.title}</span>
 							<span className="text-xs text-muted-foreground">
 								{failure.body}
 							</span>
-							<ol className="flex flex-col gap-1.5 text-[13px]">
+							<ol className="flex flex-col gap-1.5 text-[14px]">
 								{failure.fix.map((step, index) => (
 									<li key={step} className="flex gap-2.5">
 										<span className="w-4 shrink-0 text-xs text-muted-foreground/70 tabular-nums">

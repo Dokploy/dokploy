@@ -236,7 +236,7 @@ export const Configure2FA = () => {
 		<>
 			<Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
 				<DialogTrigger asChild>
-					<Button variant="outline" size="xs">
+					<Button variant="outline" size="sm">
 						<Settings />
 						Manage 2FA
 					</Button>

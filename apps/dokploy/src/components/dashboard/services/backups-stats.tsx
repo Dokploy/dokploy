@@ -1,6 +1,7 @@
 import { formatDistanceToNow } from "date-fns";
+import type { ReactNode } from "react";
 import type { RouterOutputs } from "~/utils/api";
-import { Stat } from "../projects/projects-stats";
+import { StatusDot } from "../projects/status-dot";
 import type { BackupSchedule } from "./backup-service";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,3 +60,23 @@ export const BackupsStats = ({ schedules, runs }: Props) => {
 		</div>
 	);
 };
+
+interface StatProps {
+	label: string;
+	value: ReactNode;
+	hint: string;
+	status?: string;
+}
+
+const Stat = ({ label, value, hint, status }: StatProps) => (
+	<div className="flex min-w-0 flex-col gap-1 bg-card px-4 py-3">
+		<span className="app-label">{label}</span>
+		<div className="flex min-w-0 items-baseline gap-2">
+			<span className="flex items-center gap-1.5 text-lg leading-none font-medium tabular-nums">
+				{status && <StatusDot status={status} />}
+				{value}
+			</span>
+			<span className="truncate text-xs text-muted-foreground/70">{hint}</span>
+		</div>
+	</div>
+);
