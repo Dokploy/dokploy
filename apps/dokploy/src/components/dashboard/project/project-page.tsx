@@ -1,6 +1,8 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { HeaderSlot } from "~/components/layouts/header";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { useSlideIn } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
@@ -31,6 +33,11 @@ export const ProjectPage = () => {
 			permissions?.projectEnvVars.read ||
 			permissions?.environmentEnvVars.read,
 	);
+	const contentRef = useRef<HTMLDivElement>(null);
+	useSlideIn(contentRef, {
+		id: view,
+		index: VIEWS.findIndex((v) => v.id === view),
+	});
 	const { data: environments } = api.environment.byProjectId.useQuery({
 		projectId,
 	});
@@ -57,7 +64,12 @@ export const ProjectPage = () => {
 	const selected = services.find((s) => s.id === search.service);
 
 	const tabs = (
-		<div role="tablist" aria-label="Project views" className="flex">
+		<div
+			role="tablist"
+			aria-label="Project views"
+			className="relative isolate flex"
+		>
+			<SlidingPill className="border-b border-foreground" />
 			{views.map((v) => (
 				<button
 					key={v.id}
@@ -67,7 +79,7 @@ export const ProjectPage = () => {
 					onClick={() => setView(v.id)}
 					className={cn(
 						"flex-none px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
-						"aria-selected:text-foreground aria-selected:shadow-[inset_0_-1px_0_var(--foreground)]",
+						"aria-selected:text-foreground",
 					)}
 				>
 					{v.label}
@@ -106,7 +118,10 @@ export const ProjectPage = () => {
 				{tabs}
 			</div>
 			{view === "canvas" && environmentId && (
-				<div className="relative flex min-h-0 flex-1 overflow-hidden">
+				<div
+					ref={contentRef}
+					className="relative flex min-h-0 flex-1 overflow-hidden"
+				>
 					<Canvas
 						services={services}
 						selectedId={selected?.id}
@@ -126,11 +141,11 @@ export const ProjectPage = () => {
 							})
 						}
 					/>
-					{selected && <ServiceDetails service={selected} />}
+					<ServiceDetails service={selected} />
 				</div>
 			)}
 			{view === "variables" && environmentId && (
-				<div className="min-h-0 flex-1 overflow-auto">
+				<div ref={contentRef} className="min-h-0 flex-1 overflow-auto">
 					<SharedVariables
 						projectId={projectId}
 						environmentId={environmentId}
@@ -138,7 +153,7 @@ export const ProjectPage = () => {
 				</div>
 			)}
 			{view === "settings" && (
-				<div className="min-h-0 flex-1 overflow-auto">
+				<div ref={contentRef} className="min-h-0 flex-1 overflow-auto">
 					<ProjectSettings projectId={projectId} />
 				</div>
 			)}

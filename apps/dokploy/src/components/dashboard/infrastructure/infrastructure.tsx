@@ -16,11 +16,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
-import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { useSoloCard } from "~/hooks/use-solo-card";
-import { cn } from "~/lib/utils";
+import { useRenderedPathname, useSlideIn } from "~/lib/motion";
 import { api } from "~/utils/api";
 import {
 	INFRA_SECTIONS,
@@ -35,12 +36,14 @@ import {
 import { ServerCard } from "./server-card";
 import { ServerHeader } from "./server-header";
 
+const sectionOf = (pathname: string) => {
+	const last = pathname.split("/").filter(Boolean).at(-1);
+	return INFRA_SECTIONS.find((section) => section === last);
+};
+
 const useActiveSection = () =>
 	useLocation({
-		select: (location) => {
-			const last = location.pathname.split("/").filter(Boolean).at(-1);
-			return INFRA_SECTIONS.find((section) => section === last);
-		},
+		select: (location) => sectionOf(location.pathname),
 	});
 
 export const useInfrastructure = (serverParam: string) => {
@@ -106,7 +109,7 @@ export const InfrastructurePage = () => {
 			</div>
 			<section
 				aria-label="Servers"
-				className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
+				className="app-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-4"
 			>
 				{!isCloud && <ServerCard />}
 				{servers.map((server) => (
@@ -124,12 +127,19 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 	const active = useActiveSection();
 	const contentRef = useSoloCard();
 	const navigate = useNavigate();
+	const [closing, setClosing] = useState(false);
+	const shown = sectionOf(useRenderedPathname());
+	const slideRef = useRef<HTMLDivElement>(null);
+	useSlideIn(slideRef, {
+		id: shown,
+		index: shown ? sections.indexOf(shown) : 0,
+	});
 
 	return (
 		<Dialog
-			open
+			open={!closing}
 			onOpenChange={(open) => {
-				if (!open) navigate({ to: "/infrastructure", resetScroll: false });
+				if (!open) setClosing(true);
 			}}
 		>
 			<DialogContent
@@ -139,6 +149,10 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 				onOpenAutoFocus={(e) => {
 					e.preventDefault();
 					(e.currentTarget as HTMLElement).focus();
+				}}
+				// Runs once the closing animation is over; leaving the route earlier would cut it off.
+				onCloseAutoFocus={() => {
+					if (closing) navigate({ to: "/infrastructure", resetScroll: false });
 				}}
 				onEscapeKeyDown={(e) => {
 					// Escape in a filter or the Traefik file editor should not throw away what was typed.
@@ -162,7 +176,8 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 					)}
 				</div>
 				<div
-					key={`${serverParam}-${active}`}
+					ref={slideRef}
+					key={`${serverParam}-${shown}`}
 					className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 sm:px-6"
 				>
 					{isPending ? (
@@ -203,11 +218,8 @@ const SectionTabs = ({
 	}, [active]);
 
 	return (
-		<nav
-			ref={navRef}
-			aria-label="Server sections"
-			className={cn(TAB_BAR, "relative")}
-		>
+		<nav ref={navRef} aria-label="Server sections" className={TAB_BAR}>
+			<SlidingPill className={TAB_PILL} />
 			{sections.map((section) => (
 				<Link
 					key={section}

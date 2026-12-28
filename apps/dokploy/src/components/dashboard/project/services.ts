@@ -10,7 +10,55 @@ export interface CanvasService {
 	serverName?: string | null;
 	icon?: string | null;
 	domain?: string;
+	/** Where the code comes from, once a repository or image is set. */
+	source?: string;
+	volumes: ServiceVolume[];
+	buildStartedAt?: string | null;
 }
+
+export interface ServiceVolume {
+	type: "volume" | "bind" | "file";
+	name: string;
+	mountPath: string;
+}
+
+interface Mount {
+	type: ServiceVolume["type"];
+	volumeName: string | null;
+	hostPath: string | null;
+	filePath: string | null;
+	mountPath: string;
+}
+
+const MOUNT_ORDER = ["volume", "bind", "file"];
+
+const getVolumes = (mounts: Mount[]): ServiceVolume[] =>
+	mounts
+		.map(({ type, volumeName, hostPath, filePath, mountPath }) => ({
+			type,
+			name: volumeName || hostPath || filePath || mountPath,
+			mountPath,
+		}))
+		.sort((a, b) => MOUNT_ORDER.indexOf(a.type) - MOUNT_ORDER.indexOf(b.type));
+
+// New services default to GitHub, so the source only counts once something is picked.
+const getSource = (service: {
+	sourceType: string;
+	repository: string | null;
+	gitlabRepository: string | null;
+	bitbucketRepository: string | null;
+	giteaRepository: string | null;
+	dockerImage?: string | null;
+}) => {
+	const picked: Record<string, string | null | undefined> = {
+		github: service.repository,
+		gitlab: service.gitlabRepository,
+		bitbucket: service.bitbucketRepository,
+		gitea: service.giteaRepository,
+		docker: service.dockerImage,
+	};
+	return picked[service.sourceType] ? service.sourceType : undefined;
+};
 
 export const getEnvironmentServices = (
 	environment: RouterOutputs["environment"]["one"] | undefined,
@@ -58,6 +106,9 @@ export const getEnvironmentServices = (
 			serverName: s.server?.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
+			source: getSource(s),
+			volumes: getVolumes(s.mounts),
+			buildStartedAt: s.deployments[0]?.startedAt,
 		})),
 		...environment.compose.map((s) => ({
 			id: s.composeId,
@@ -68,6 +119,9 @@ export const getEnvironmentServices = (
 			serverName: s.server?.name,
 			icon: s.icon,
 			domain: s.domains[0]?.host,
+			source: getSource(s),
+			volumes: getVolumes(s.mounts),
+			buildStartedAt: s.deployments[0]?.startedAt,
 		})),
 		...databases.map((s) => ({
 			id: s.id,
@@ -76,6 +130,7 @@ export const getEnvironmentServices = (
 			environmentId: environment.environmentId,
 			status: s.applicationStatus,
 			serverName: s.server?.name,
+			volumes: getVolumes(s.mounts),
 		})),
 	];
 };

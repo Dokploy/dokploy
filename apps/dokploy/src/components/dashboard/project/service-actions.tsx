@@ -66,6 +66,7 @@ export const ServiceActions = ({
 		await Promise.all([
 			utils.environment.one.invalidate(),
 			utils[service.type].one.invalidate(),
+			utils.deployment.allByType.invalidate(),
 		]);
 	};
 

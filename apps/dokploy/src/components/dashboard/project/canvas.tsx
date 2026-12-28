@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react";
+import { animate } from "motion/react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,6 +12,7 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
+import { EASE_OUT, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
 import { useServiceActions } from "~/utils/hooks/use-service-actions";
 import { CanvasConnections } from "./canvas-connections";
@@ -21,9 +23,11 @@ import {
 	NODE_WIDTH,
 	type Point,
 	placeServices,
+	SHELF_HEIGHT,
 } from "./canvas-layout";
 import { CreateServiceMenu } from "./create-service-menu";
 import { EmptyCanvas } from "./empty-canvas";
+import { preloadServicePanel } from "./service-details";
 import { ServiceNode } from "./service-node";
 import type { CanvasService } from "./services";
 
@@ -168,12 +172,25 @@ export const Canvas = ({
 		return { uses, inputs: new Set(connections.map((c) => c.target)) };
 	}, [services, connections]);
 	const [panning, setPanning] = useState(false);
+	const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const cardAnimation = useRef<{ stop: () => void } | null>(null);
 	const [confirm, setConfirm] = useState<{
 		service: CanvasService;
 		action: "deploy" | "stop";
 	} | null>(null);
 
-	useEffect(() => setSaved(readPositions(storageKey)), [storageKey]);
+	useEffect(() => {
+		setSaved(readPositions(storageKey));
+		return () => cardAnimation.current?.stop();
+	}, [storageKey]);
+	useEffect(() => () => clearTimeout(glideTimer.current ?? undefined), []);
+
+	const glide = () => {
+		if (prefersReducedMotion()) return;
+		clearTimeout(glideTimer.current ?? undefined);
+		setPanning(true);
+		glideTimer.current = setTimeout(() => setPanning(false), 300);
+	};
 
 	const fitView = (points = Object.values(positions)) => {
 		const rect = viewportRef.current?.getBoundingClientRect();
@@ -181,7 +198,8 @@ export const Canvas = ({
 		const minX = Math.min(...points.map((p) => p.x));
 		const minY = Math.min(...points.map((p) => p.y));
 		const width = Math.max(...points.map((p) => p.x)) + NODE_WIDTH - minX;
-		const height = Math.max(...points.map((p) => p.y)) + NODE_HEIGHT - minY;
+		const height =
+			Math.max(...points.map((p) => p.y)) + NODE_HEIGHT + SHELF_HEIGHT - minY;
 		const zoom = clampZoom(
 			Math.min(
 				1,
@@ -287,29 +305,51 @@ export const Canvas = ({
 
 	useEffect(() => {
 		const viewport = viewportRef.current;
-		const node = viewport?.querySelector(`[data-node-id="${selectedId}"]`);
-		if (!viewport || !node || window.innerWidth < 768) return;
-		const rect = viewport.getBoundingClientRect();
-		const box = node.getBoundingClientRect();
-		// Mirrors the drawer width in service-panel.tsx: clamp(680px, 66vw, 1120px).
-		const drawer = Math.min(1120, Math.max(680, window.innerWidth * 0.66));
-		const visibleRight = rect.right - drawer;
-		const margin = 32;
-		if (box.left >= rect.left + margin && box.right <= visibleRight - margin) {
-			return;
-		}
-		const target = rect.left + (visibleRight - rect.left - box.width) / 2;
-		const dx = Math.max(target, rect.left + margin) - box.left;
-		const dy =
-			box.top < rect.top + margin
-				? rect.top + margin - box.top
-				: box.bottom > rect.bottom - margin
-					? rect.bottom - margin - box.bottom
-					: 0;
-		setPanning(true);
-		setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
-		const timer = setTimeout(() => setPanning(false), 300);
+		const drawer = document.querySelector<HTMLElement>(
+			'aside[aria-label="Service details"]',
+		);
+		if (!viewport || !drawer || !selectedId) return;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const reveal = () => {
+			const node = viewport.querySelector(`[data-node-id="${selectedId}"]`);
+			if (!node || window.innerWidth < 768) return;
+			const rect = viewport.getBoundingClientRect();
+			const box = node.getBoundingClientRect();
+			const visibleRight = rect.right - drawer.offsetWidth;
+			const margin = 32;
+			if (
+				box.left >= rect.left + margin &&
+				box.right <= visibleRight - margin
+			) {
+				return;
+			}
+			const target = rect.left + (visibleRight - rect.left - box.width) / 2;
+			const dx = Math.max(target, rect.left + margin) - box.left;
+			const dy =
+				box.top < rect.top + margin
+					? rect.top + margin - box.top
+					: box.bottom > rect.bottom - margin
+						? rect.bottom - margin - box.bottom
+						: 0;
+			setPanning(true);
+			setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+			timer = setTimeout(() => setPanning(false), 300);
+		};
+		// On a direct link the cards are being fitted to the screen in this same pass, so measure after it.
+		const frame = requestAnimationFrame(reveal);
+		let initial = true;
+		const resizes = new ResizeObserver(() => {
+			if (initial) {
+				initial = false;
+				return;
+			}
+			clearTimeout(timer);
+			timer = setTimeout(reveal, 150);
+		});
+		resizes.observe(drawer);
 		return () => {
+			cancelAnimationFrame(frame);
+			resizes.disconnect();
 			clearTimeout(timer);
 			setPanning(false);
 		};
@@ -322,6 +362,7 @@ export const Canvas = ({
 
 	const startDrag = (e: React.PointerEvent, id?: string, origin?: Point) => {
 		if (e.button !== 0 || (id && locked)) return;
+		cardAnimation.current?.stop();
 		const start = { x: e.clientX, y: e.clientY };
 		const from = origin ?? { x: view.x, y: view.y };
 		const zoom = view.zoom;
@@ -362,6 +403,7 @@ export const Canvas = ({
 	};
 
 	const zoomBy = (factor: number) => {
+		glide();
 		const rect = viewportRef.current?.getBoundingClientRect();
 		const cx = (rect?.width ?? 0) / 2;
 		const cy = (rect?.height ?? 0) / 2;
@@ -372,22 +414,51 @@ export const Canvas = ({
 		});
 	};
 
+	const moveCards = (next: Record<string, Point>) => {
+		cardAnimation.current?.stop();
+		localStorage.setItem(storageKey, JSON.stringify(next));
+		const target = placeServices(
+			services.map((service) => service.id),
+			connections,
+			next,
+			columns,
+		);
+		glide();
+		fitView(Object.values(target));
+		if (prefersReducedMotion()) {
+			setSaved(next);
+			return;
+		}
+		const from = positions;
+		// In JS rather than CSS, so the lines follow the cards.
+		cardAnimation.current = animate(0, 1, {
+			duration: 0.45,
+			ease: EASE_OUT,
+			onUpdate: (progress) =>
+				setSaved(
+					Object.fromEntries(
+						Object.entries(target).map(([id, to]) => {
+							const start = from[id] ?? to;
+							return [
+								id,
+								{
+									x: start.x + (to.x - start.x) * progress,
+									y: start.y + (to.y - start.y) * progress,
+								},
+							];
+						}),
+					),
+				),
+			onComplete: () => setSaved(next),
+		});
+	};
+
 	const tidyUp = () => {
 		const previous = saved;
-		savePositions({});
-		fitView(
-			Object.values(
-				placeServices(
-					services.map((service) => service.id),
-					connections,
-					{},
-					columns,
-				),
-			),
-		);
+		moveCards({});
 		if (Object.keys(previous).length === 0) return;
 		toast.success("Cards tidied up", {
-			action: { label: "Undo", onClick: () => savePositions(previous) },
+			action: { label: "Undo", onClick: () => moveCards(previous) },
 		});
 	};
 
@@ -404,8 +475,10 @@ export const Canvas = ({
 		if (e.key === "Escape") onOpen(undefined);
 		else if (e.key === "+" || e.key === "=") zoomBy(1.2);
 		else if (e.key === "-") zoomBy(1 / 1.2);
-		else if (e.key === "0") fitView();
-		else if (arrow) {
+		else if (e.key === "0") {
+			glide();
+			fitView();
+		} else if (arrow) {
 			e.preventDefault();
 			setView((v) => ({ ...v, x: v.x - arrow.x * 40, y: v.y - arrow.y * 40 }));
 		}
@@ -443,7 +516,11 @@ export const Canvas = ({
 				[id]: { x: origin.x + arrow.x * step, y: origin.y + arrow.y * step },
 			});
 		},
-		hover: setHoveredId,
+		hover: (id) => {
+			setHoveredId(id);
+			const service = services.find((s) => s.id === id);
+			if (service) preloadServicePanel(service);
+		},
 		open: (service, tab) =>
 			onOpen(service.id === selectedId && !tab ? undefined : service.id, tab),
 		action: (service, action) =>
@@ -477,7 +554,7 @@ export const Canvas = ({
 							backgroundSize: `${22 * view.zoom}px ${22 * view.zoom}px`,
 							backgroundPosition: `${view.x}px ${view.y}px`,
 							transition: panning
-								? "background-position 300ms ease"
+								? "background-position 300ms ease, background-size 300ms ease"
 								: undefined,
 						}}
 						onPointerDown={(e) => e.target === e.currentTarget && startDrag(e)}
@@ -531,7 +608,10 @@ export const Canvas = ({
 						locked={locked}
 						onZoomIn={() => zoomBy(1.2)}
 						onZoomOut={() => zoomBy(1 / 1.2)}
-						onFit={() => fitView()}
+						onFit={() => {
+							glide();
+							fitView();
+						}}
 						onTidy={tidyUp}
 						onToggleLock={toggleLock}
 					/>

@@ -1,24 +1,21 @@
 import { getRouteApi } from "@tanstack/react-router";
 import copy from "copy-to-clipboard";
 import { Link2, Search, X } from "lucide-react";
-import {
-	type CSSProperties,
-	type ReactNode,
-	type PointerEvent as ReactPointerEvent,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { useIsPresent } from "motion/react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
-import { TAB_BAR, tabItem } from "~/components/shared/tab-bar";
+import { SlidingPill } from "~/components/shared/sliding-pill";
+import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
 import { Button } from "~/components/ui/button";
 import { useSoloCard } from "~/hooks/use-solo-card";
+import { useSlideIn } from "~/lib/motion";
 import { cn } from "~/lib/utils";
 import { ServiceActions } from "./service-actions";
 import { ServiceBadge } from "./service-badge";
 import { ServiceStatus } from "./service-status";
 import type { CanvasService } from "./services";
+import { useCloseService } from "./use-close-service";
 
 export interface Section {
 	id: string;
@@ -41,11 +38,6 @@ interface Props {
 
 const route = getRouteApi("/_app/project/$projectId");
 
-const isDrawerStacked = () => "drawerStacked" in document.body.dataset;
-
-const WIDTH_KEY = "service-panel-width";
-const MIN_WIDTH = 480;
-
 export const ServicePanel = ({
 	service,
 	appName,
@@ -55,7 +47,12 @@ export const ServicePanel = ({
 	sections,
 	menu,
 }: Props) => {
-	const { tab } = route.useSearch();
+	const search = route.useSearch();
+	const isPresent = useIsPresent();
+	const [tab, setShownTab] = useState(search.tab);
+	// Closing also clears the tab from the URL; following it would switch tabs while the panel slides out.
+	if (isPresent && tab !== search.tab) setShownTab(search.tab);
+	const close = useCloseService();
 	const navigate = route.useNavigate();
 	const visible = sections.filter((s) => !s.hidden);
 	const settings = visible.filter((s) => s.settings);
@@ -70,6 +67,12 @@ export const ServicePanel = ({
 		? "settings"
 		: (tabs.find((s) => s.id === tab) ?? tabs[0])?.id;
 
+	const contentRef = useRef<HTMLDivElement>(null);
+	useSlideIn(contentRef, {
+		id: current,
+		index: tabs.findIndex((s) => s.id === current),
+	});
+
 	const setTab = (id?: string) =>
 		navigate({
 			search: (prev) => ({
@@ -80,14 +83,6 @@ export const ServicePanel = ({
 			}),
 			replace: true,
 		});
-	const [closing, setClosing] = useState(false);
-	const [width, setWidth] = useState<number | null>(() => {
-		const saved =
-			typeof window === "undefined"
-				? 0
-				: Number(localStorage.getItem(WIDTH_KEY));
-		return saved >= MIN_WIDTH ? saved : null;
-	});
 	const tabsRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
@@ -97,98 +92,8 @@ export const ServicePanel = ({
 		list.scrollLeft =
 			selected.offsetLeft - (list.clientWidth - selected.offsetWidth) / 2;
 	}, [current]);
-	const unmount = () =>
-		navigate({
-			search: (prev) => ({
-				...prev,
-				service: undefined,
-				tab: undefined,
-				deployment: undefined,
-				backup: undefined,
-			}),
-		});
-	const close = () => {
-		// motion-reduce disables the exit animation, so animationend would never fire.
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			unmount();
-			return;
-		}
-		setClosing(true);
-	};
-
-	useEffect(() => {
-		// After creating a service focus is left outside the drawer (on body or the Create button), where the aside's own handler never sees Escape.
-		const onKeyDown = (e: KeyboardEvent) => {
-			if (e.key !== "Escape" || isDrawerStacked()) return;
-			const target = e.target as HTMLElement;
-			if (
-				target.closest(
-					"aside, [role=dialog], [role=alertdialog], [role=menu], [role=listbox], input, textarea, [contenteditable=true]",
-				)
-			) {
-				return;
-			}
-			close();
-		};
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	});
-
-	const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
-		const parent = e.currentTarget.parentElement?.parentElement;
-		if (!parent) return;
-		e.preventDefault();
-		const handle = e.currentTarget;
-		handle.setPointerCapture(e.pointerId);
-		const { right, width: parentWidth } = parent.getBoundingClientRect();
-		let next = width;
-		const onMove = (ev: PointerEvent) => {
-			next = Math.round(
-				Math.min(Math.max(right - ev.clientX, MIN_WIDTH), parentWidth - 120),
-			);
-			setWidth(next);
-		};
-		const onUp = () => {
-			handle.removeEventListener("pointermove", onMove);
-			handle.removeEventListener("pointerup", onUp);
-			if (next) localStorage.setItem(WIDTH_KEY, String(next));
-		};
-		handle.addEventListener("pointermove", onMove);
-		handle.addEventListener("pointerup", onUp);
-	};
-
 	return (
-		<aside
-			aria-label="Service details"
-			style={
-				width ? ({ "--panel-w": `${width}px` } as CSSProperties) : undefined
-			}
-			onKeyDown={(e) => {
-				// Dialogs and menus are portaled, so their Escape still bubbles here through the React tree.
-				if (e.key !== "Escape" || isDrawerStacked()) return;
-				if (!e.currentTarget.contains(e.target as Node)) return;
-				close();
-			}}
-			onAnimationEnd={(e) => {
-				if (closing && e.target === e.currentTarget) unmount();
-			}}
-			className={cn(
-				"app-stackable absolute inset-y-0 right-0 z-20 flex w-[var(--panel-w,max(60%,480px))] max-w-full flex-col border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.45)] max-md:w-full motion-reduce:animate-none",
-				closing
-					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
-					: "animate-in fade-in-0 slide-in-from-right-12 duration-300 ease-out",
-			)}
-		>
-			<div
-				aria-hidden
-				title="Drag to resize, double-click to reset"
-				onPointerDown={startResize}
-				onDoubleClick={() => {
-					setWidth(null);
-					localStorage.removeItem(WIDTH_KEY);
-				}}
-				className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-foreground/10 max-md:hidden"
-			/>
+		<div className="flex min-h-0 flex-1 animate-in flex-col fade-in-0 duration-200 motion-reduce:animate-none">
 			<div className="flex flex-col gap-3 px-[22px] pt-5">
 				<div className="flex flex-wrap items-center gap-3">
 					<ServiceBadge service={service} className="size-9" />
@@ -248,7 +153,8 @@ export const ServicePanel = ({
 				{description && (
 					<p className="text-[13px] text-muted-foreground">{description}</p>
 				)}
-				<div ref={tabsRef} role="tablist" className={cn(TAB_BAR, "relative")}>
+				<div ref={tabsRef} role="tablist" className={TAB_BAR}>
+					<SlidingPill className={TAB_PILL} />
 					{tabs.map((s) => (
 						<button
 							key={s.id}
@@ -263,21 +169,23 @@ export const ServicePanel = ({
 					))}
 				</div>
 			</div>
-			{current === "settings" ? (
-				<SettingsPage
-					key="settings"
-					sections={settings}
-					target={settingsTarget}
-				/>
-			) : (
-				<TabContent
-					key={current}
-					fill={tabs.find((s) => s.id === current)?.fill}
-				>
-					{tabs.find((s) => s.id === current)?.content}
-				</TabContent>
-			)}
-		</aside>
+			<div ref={contentRef} className="flex min-h-0 flex-1 flex-col">
+				{current === "settings" ? (
+					<SettingsPage
+						key="settings"
+						sections={settings}
+						target={settingsTarget}
+					/>
+				) : (
+					<TabContent
+						key={current}
+						fill={tabs.find((s) => s.id === current)?.fill}
+					>
+						{tabs.find((s) => s.id === current)?.content}
+					</TabContent>
+				)}
+			</div>
+		</div>
 	);
 };
 

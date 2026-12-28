@@ -15,12 +15,8 @@ import { ServiceMonitoring } from "./service-monitoring";
 import { ServicePanel } from "./service-panel";
 import type { CanvasService } from "./services";
 
-interface Props {
-	service: CanvasService;
-	type: keyof typeof DATABASES;
-}
-
-export const DatabasePanel = ({ service, type }: Props) => {
+export const DatabasePanel = ({ service }: { service: CanvasService }) => {
+	const type = service.type as keyof typeof DATABASES;
 	const database = DATABASES[type];
 	const { data } = database.useOne(service.id);
 	const { data: permissions } = api.user.getPermissions.useQuery();

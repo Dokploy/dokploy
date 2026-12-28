@@ -90,7 +90,7 @@ export const AccountMenu = ({
 			<DropdownMenuContent
 				side="top"
 				align="start"
-				className="w-56"
+				className="w-[max(14rem,var(--radix-dropdown-menu-trigger-width))]"
 				onInteractOutside={(e) => {
 					// The button handles its own clicks.
 					if (triggerRef.current?.contains(e.target as Node))
@@ -133,7 +133,7 @@ export const AccountMenu = ({
 				<DropdownMenuSeparator />
 				<div className="flex h-8 items-center justify-between px-1.5 text-sm">
 					<span className="flex items-center gap-1.5">
-						<Palette className="size-4 text-muted-foreground" />
+						<Palette className="size-3.5 text-muted-foreground" />
 						Theme
 					</span>
 					<ThemeSwitcher />

@@ -1,3 +1,11 @@
+import type { ComponentType } from "react";
+import {
+	BitbucketIcon,
+	DockerIcon,
+	GiteaIcon,
+	GithubIcon,
+	GitlabIcon,
+} from "~/components/icons/data-tools-icons";
 import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import { cn } from "~/lib/utils";
 import type { CanvasService } from "./services";
@@ -9,11 +17,38 @@ const TINT = {
 	database: "text-sky-400 bg-sky-400/15 ring-sky-400/45",
 };
 
+const SOURCE_ICONS: Record<string, ComponentType<{ className?: string }>> = {
+	github: GithubIcon,
+	gitlab: GitlabIcon,
+	bitbucket: BitbucketIcon,
+	gitea: GiteaIcon,
+	docker: DockerIcon,
+};
+
+export const ServiceIcon = ({
+	service,
+	className,
+}: {
+	service: Pick<CanvasService, "type" | "icon" | "source">;
+	className?: string;
+}) => {
+	const SourceIcon = SOURCE_ICONS[service.source ?? ""];
+	return SourceIcon && !service.icon ? (
+		<SourceIcon className={className} />
+	) : (
+		<ServiceTypeIcon
+			type={service.type}
+			icon={service.icon}
+			className={className}
+		/>
+	);
+};
+
 export const ServiceBadge = ({
 	service,
 	className,
 }: {
-	service: Pick<CanvasService, "type" | "icon">;
+	service: Pick<CanvasService, "type" | "icon" | "source">;
 	className?: string;
 }) => (
 	<span
@@ -25,10 +60,6 @@ export const ServiceBadge = ({
 			className,
 		)}
 	>
-		<ServiceTypeIcon
-			type={service.type}
-			icon={service.icon}
-			className="size-4"
-		/>
+		<ServiceIcon service={service} className="size-4" />
 	</span>
 );

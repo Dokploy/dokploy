@@ -227,7 +227,7 @@ export const StackedLogsPanel = ({
 			<LogBody
 				logs={logs}
 				errorMessage={errorMessage}
-				className="min-h-0 flex-1 bg-background"
+				className="min-h-0 flex-1 rounded-xl bg-background"
 			/>
 		</StackedPanel>
 	);
@@ -244,6 +244,20 @@ type StackedPanelProps = {
 
 let openStackedPanels = 0;
 
+const findServicePanel = () =>
+	document.querySelector<HTMLElement>('aside[aria-label="Service details"]');
+
+const measureFrame = () => {
+	const panel = findServicePanel();
+	const drawer = panel?.parentElement;
+	if (!panel || !drawer) return null;
+	// The panel may be sliding in or pushed aside behind this one, so its own rect can't be trusted.
+	return {
+		top: drawer.getBoundingClientRect().top + 28,
+		left: window.innerWidth - panel.offsetWidth + 8,
+	};
+};
+
 export const StackedPanel = ({
 	title,
 	subtitle,
@@ -256,11 +270,9 @@ export const StackedPanel = ({
 	const close = () => {
 		setClosing(true);
 		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
-		setTimeout(onClose, 200);
+		setTimeout(onClose, 250);
 	};
-	const [frame, setFrame] = useState<{ top: number; left: number } | null>(
-		null,
-	);
+	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
 
 	useEffect(() => {
@@ -271,26 +283,17 @@ export const StackedPanel = ({
 	}, []);
 
 	useLayoutEffect(() => {
-		const panel = document.querySelector<HTMLElement>(
-			'aside[aria-label="Service details"]',
-		);
+		const panel = findServicePanel();
 		if (!panel) return;
-		const measure = () => {
-			const rect = panel.getBoundingClientRect();
-			setFrame({ top: rect.top + 14, left: rect.left + 20 });
-		};
-		measure();
+		const measure = () => setFrame(measureFrame());
 		const observer = new ResizeObserver(measure);
 		observer.observe(panel);
 		window.addEventListener("resize", measure);
-		// Opened from a link, the service panel is still sliding in when first measured.
-		panel.addEventListener("animationend", measure);
 		openStackedPanels++;
 		document.body.dataset.drawerStacked = "";
 		return () => {
 			observer.disconnect();
 			window.removeEventListener("resize", measure);
-			panel.removeEventListener("animationend", measure);
 			openStackedPanels--;
 			if (openStackedPanels === 0) delete document.body.dataset.drawerStacked;
 		};
@@ -310,10 +313,10 @@ export const StackedPanel = ({
 			}}
 			style={frame ?? undefined}
 			className={cn(
-				"fixed right-0 bottom-0 z-40 flex flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.5)] motion-reduce:animate-none",
+				"fixed right-0 bottom-0 z-40 flex transition-none flex-col rounded-tl-xl outline-none border-t border-l border-border bg-background shadow-[-24px_0_60px_rgba(0,0,0,0.1)] dark:shadow-[-24px_0_60px_rgba(0,0,0,0.3)] motion-reduce:animate-none",
 				closing
-					? "animate-out slide-out-to-right-full duration-200 ease-in fill-mode-forwards"
-					: "animate-in slide-in-from-right-full duration-300 ease-out",
+					? "animate-out slide-out-to-right-full duration-250 ease-[cubic-bezier(0.4,0,1,1)] fill-mode-forwards"
+					: "animate-in slide-in-from-right-full duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]",
 				!frame && "top-14 w-[min(1080px,calc(100vw-96px))]",
 			)}
 		>
@@ -345,7 +348,7 @@ export const StackedPanel = ({
 					<X className="size-4" />
 				</Button>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+			<div className="app-stagger flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
 				{children}
 			</div>
 		</aside>,
@@ -386,7 +389,7 @@ export const ShowDeployment = ({
 				<LogBody
 					logs={state.logs}
 					errorMessage={errorMessage}
-					className="h-[640px] bg-background"
+					className="h-[640px] bg-(--field)"
 				/>
 			</DialogContent>
 		</Dialog>

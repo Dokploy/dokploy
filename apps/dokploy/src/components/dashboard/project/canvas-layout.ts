@@ -2,11 +2,13 @@ export type Point = { x: number; y: number };
 export type Connection = { source: string; target: string };
 
 export const NODE_WIDTH = 240;
-export const NODE_HEIGHT = 132;
+export const NODE_HEIGHT = 116;
+/** The strip with volumes that sticks out under a card. Its room is always kept, so adding one moves nothing. */
+export const SHELF_HEIGHT = 36;
 const COLUMN_GAP = 96;
-const ROW_GAP = 36;
+const ROW_GAP = 32;
 const STEP_X = NODE_WIDTH + COLUMN_GAP;
-const STEP_Y = NODE_HEIGHT + ROW_GAP;
+const STEP_Y = NODE_HEIGHT + SHELF_HEIGHT + ROW_GAP;
 
 /** Puts what uses a service to the left of it, and services with no connections in a grid underneath. */
 export const layoutServices = (
@@ -81,7 +83,8 @@ export const layoutServices = (
 };
 
 const overlaps = (a: Point, b: Point) =>
-	Math.abs(a.x - b.x) < NODE_WIDTH && Math.abs(a.y - b.y) < NODE_HEIGHT;
+	Math.abs(a.x - b.x) < NODE_WIDTH &&
+	Math.abs(a.y - b.y) < NODE_HEIGHT + SHELF_HEIGHT;
 
 /** Keeps the cards someone moved where they are, and moves the rest out of their way. */
 export const placeServices = (

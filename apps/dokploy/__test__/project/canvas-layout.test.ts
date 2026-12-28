@@ -5,6 +5,7 @@ import {
 	NODE_WIDTH,
 	type Point,
 	placeServices,
+	SHELF_HEIGHT,
 } from "../../src/components/dashboard/project/canvas-layout";
 
 const hasOverlap = (points: Point[]) =>
@@ -13,7 +14,8 @@ const hasOverlap = (points: Point[]) =>
 			.slice(i + 1)
 			.some(
 				(b) =>
-					Math.abs(a.x - b.x) < NODE_WIDTH && Math.abs(a.y - b.y) < NODE_HEIGHT,
+					Math.abs(a.x - b.x) < NODE_WIDTH &&
+					Math.abs(a.y - b.y) < NODE_HEIGHT + SHELF_HEIGHT,
 			),
 	);
 

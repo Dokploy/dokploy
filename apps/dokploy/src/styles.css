@@ -242,6 +242,8 @@ html {
 	--destructive: #fb2c36;
 	--border: #303030;
 	--input: #3a3a3a;
+	/* See-through, so a field is a touch lighter than whatever it sits on. */
+	--field: rgb(255 255 255 / 0.04);
 	--ring: #666666;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
@@ -280,6 +282,7 @@ html.light {
 	--destructive: #c9101a;
 	--border: #d8d8d6;
 	--input: #cdcdcb;
+	--field: rgb(255 255 255 / 0.6);
 	--ring: #8f8f8f;
 	--overlay: rgba(0, 0, 0, 0.35);
 	--sidebar: #e8e8e7;
@@ -417,6 +420,113 @@ html.light {
 @keyframes app-pulse {
 	50% {
 		opacity: 0.3;
+	}
+}
+
+.app-state-idle {
+	--state: var(--muted-foreground);
+}
+
+.app-state-running {
+	--state: var(--color-green-600);
+
+	.dark & {
+		--state: var(--color-green-500);
+	}
+}
+
+.app-state-deploying {
+	--state: var(--color-yellow-600);
+
+	.dark & {
+		--state: var(--color-yellow-400);
+	}
+}
+
+.app-state-failed {
+	--state: var(--destructive);
+}
+
+@property --sweep {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+@keyframes app-sweep {
+	to {
+		--sweep: 360deg;
+	}
+}
+
+/* A card on the project canvas, tinted by --state. */
+@utility app-node {
+	border: 1px solid color-mix(in srgb, var(--state) 35%, var(--border));
+	background: color-mix(in srgb, var(--state) 6%, var(--card));
+	transition:
+		border-color 500ms,
+		background-color 500ms,
+		box-shadow 250ms,
+		color 150ms;
+
+	&:hover {
+		border-color: color-mix(in srgb, var(--state) 65%, var(--border));
+	}
+
+	&[aria-pressed="true"] {
+		border-color: var(--state);
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--state) 15%, transparent);
+	}
+
+	/* A light that runs around the border while it deploys. */
+	&[data-deploying]::after {
+		content: "";
+		position: absolute;
+		inset: -1px;
+		padding: 1.5px;
+		border-radius: inherit;
+		background: conic-gradient(
+			from var(--sweep),
+			transparent 65%,
+			var(--state) 95%,
+			transparent
+		);
+		mask:
+			linear-gradient(#000 0 0) content-box exclude,
+			linear-gradient(#000 0 0);
+		pointer-events: none;
+
+		@media (prefers-reduced-motion: no-preference) {
+			animation: app-sweep 2.4s linear infinite;
+		}
+	}
+}
+
+/* Cards of a grid come up one after another when they first appear. */
+@utility app-stagger {
+	@media (prefers-reduced-motion: no-preference) {
+		> * {
+			animation: app-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+		}
+
+		> :nth-child(2) {
+			animation-delay: 45ms;
+		}
+
+		> :nth-child(3) {
+			animation-delay: 90ms;
+		}
+
+		> :nth-child(n + 4) {
+			animation-delay: 135ms;
+		}
+	}
+}
+
+@keyframes app-rise {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
 	}
 }
 
@@ -581,7 +691,7 @@ html
 		.app-field
 	) {
 	border-color: var(--input);
-	background-color: var(--background);
+	background-color: var(--field);
 	border-radius: 8px;
 	font-size: 13.5px;
 	box-shadow: 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent);
@@ -644,21 +754,38 @@ html p[id$="-form-item-message"] {
 	color: color-mix(in srgb, var(--destructive) 55%, var(--muted-foreground));
 }
 
-/* The service panel recedes while a drawer (deployment logs) is stacked on top of it. */
+/* The service panel becomes a tile and slides aside while a drawer (deployment logs) is stacked on top of it. */
 html .app-stackable {
-	transition:
-		transform 300ms ease-out,
-		filter 300ms ease-out;
-	transform-origin: left center;
+	--stackable-shadow: -24px 0 60px rgb(0 0 0 / 0.1);
+	box-shadow: var(--stackable-shadow);
+	transition: 350ms cubic-bezier(0.22, 1, 0.36, 1);
+	transition-property: transform, filter, border-radius, box-shadow;
 }
 
+html.dark .app-stackable {
+	--stackable-shadow: -24px 0 60px rgb(0 0 0 / 0.3);
+}
+
+/* The solid shadows draw its top border and fill the strip it leaves at the right edge of the screen. */
 html body[data-drawer-stacked] .app-stackable {
-	transform: scale(0.985);
-	filter: brightness(0.55);
+	transform: translate(-12px, 12px);
+	border-top-left-radius: var(--radius-xl);
+	box-shadow:
+		12px 0 0 var(--background),
+		0 -1px 0 var(--border),
+		12px -1px 0 var(--border),
+		var(--stackable-shadow);
+	filter: brightness(0.9);
 }
 
 html:not(.dark) body[data-drawer-stacked] .app-stackable {
-	filter: brightness(0.94);
+	filter: brightness(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html .app-stackable {
+		transition: none;
+	}
 }
 
 /* Settings sections stack many reused cards; their long descriptions turn the page into a wall of text. */

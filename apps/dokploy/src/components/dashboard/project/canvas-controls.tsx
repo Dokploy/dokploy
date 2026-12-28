@@ -29,10 +29,11 @@ export const CanvasControls = ({
 	onToggleLock,
 }: Props) => (
 	<div className="absolute bottom-5 left-6 flex flex-col items-center gap-0.5 rounded-xl border border-border bg-card p-1 shadow-sm">
-		<ControlButton icon={PlusIcon} label="Zoom in" onClick={onZoomIn} />
-		<span className="py-0.5 text-[10px] tabular-nums text-muted-foreground">
+		<span className="flex h-7 w-8 items-center justify-center text-[10px] font-medium tabular-nums text-muted-foreground">
 			{Math.round(zoom * 100)}%
 		</span>
+		<span aria-hidden className="mb-0.5 h-px w-6 bg-border" />
+		<ControlButton icon={PlusIcon} label="Zoom in" onClick={onZoomIn} />
 		<ControlButton icon={MinusIcon} label="Zoom out" onClick={onZoomOut} />
 		<ControlButton icon={MaximizeIcon} label="Fit to view" onClick={onFit} />
 		<ControlButton

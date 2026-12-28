@@ -1,15 +1,20 @@
 import { cn } from "~/lib/utils";
 
-const STATUS: Record<string, { label: string; dot: string }> = {
+const STATUS: Record<string, { label: string; color: string; dot?: string }> = {
 	running: {
 		label: "Deploying",
-		dot: "bg-orange-600 dark:bg-orange-400 app-pulse",
+		color: "app-state-deploying",
+		dot: "app-pulse",
 	},
-	done: { label: "Running", dot: "bg-green-600 dark:bg-green-500" },
-	error: { label: "Failed", dot: "bg-destructive" },
-	cancelled: { label: "Cancelled", dot: "bg-yellow-600 dark:bg-yellow-500" },
-	idle: { label: "Idle", dot: "bg-muted-foreground/70" },
+	done: { label: "Running", color: "app-state-running" },
+	error: { label: "Failed", color: "app-state-failed" },
+	cancelled: { label: "Cancelled", color: "app-state-idle" },
+	idle: { label: "Idle", color: "app-state-idle" },
 };
+
+/** The color class sets --state, which everything inside can use. */
+export const getServiceState = (status?: string | null) =>
+	STATUS[status ?? "idle"] ?? STATUS.idle!;
 
 export const ServiceStatus = ({
 	status,
@@ -18,10 +23,13 @@ export const ServiceStatus = ({
 	status?: string | null;
 	className?: string;
 }) => {
-	const { label, dot } = STATUS[status ?? "idle"] ?? STATUS.idle!;
+	const { label, color, dot } = getServiceState(status);
 	return (
 		<span className={cn("inline-flex items-center gap-1.5", className)}>
-			<span aria-hidden className={cn("size-[7px] rounded-full", dot)} />
+			<span
+				aria-hidden
+				className={cn("size-[7px] rounded-full bg-(--state)", color, dot)}
+			/>
 			{label}
 		</span>
 	);

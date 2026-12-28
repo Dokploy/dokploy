@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
 	Check,
 	ChevronsUpDown,
@@ -14,9 +13,9 @@ import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { AddOrganization } from "~/components/dashboard/organization/handle-organization";
 import { NotificationsMenu } from "~/components/layouts/notifications-menu";
+import { SearchButton } from "~/components/layouts/search-button";
 import { ServerClock } from "~/components/layouts/server-clock";
 import { UpdateServerButton } from "~/components/layouts/update-server";
-import { Logo } from "~/components/shared/logo";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -27,19 +26,20 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "~/components/ui/alert-dialog";
-import { Button } from "~/components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Input } from "~/components/ui/input";
 import { authClient } from "~/lib/auth-client";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 
+const SEARCH_FROM = 5;
 const HEADER_SLOT_ID = "header-slot";
 
 // Pages put their own context (breadcrumb, view tabs) in the header row instead of a second bar.
@@ -48,6 +48,9 @@ export const HeaderSlot = ({ children }: { children: ReactNode }) => {
 	useEffect(() => setSlot(document.getElementById(HEADER_SLOT_ID)), []);
 	return slot ? createPortal(children, slot) : null;
 };
+
+const QUIET =
+	"[@media(hover:hover)]:opacity-0 group-hover/org:opacity-100 group-focus/org:opacity-100 focus-visible:opacity-100";
 
 const DefaultOrgStar = ({
 	isDefault,
@@ -70,7 +73,7 @@ const DefaultOrgStar = ({
 		onKeyDown={(e) => e.stopPropagation()}
 		className={cn(
 			"flex size-6 flex-none items-center justify-center rounded-md transition-colors hover:bg-foreground/10",
-			isDefault ? "text-amber-500" : "text-muted-foreground",
+			isDefault ? "text-amber-500" : cn("text-muted-foreground", QUIET),
 		)}
 	>
 		<Star
@@ -102,6 +105,7 @@ const OrgRowAction = ({
 		onKeyDown={(e) => e.stopPropagation()}
 		className={cn(
 			"flex size-6 flex-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground",
+			QUIET,
 			className,
 		)}
 	>
@@ -117,7 +121,6 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 	const { data: activeOrganization } = api.organization.active.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
-	const { config: whitelabeling } = useWhitelabeling();
 	const deleteOrganization = api.organization.delete.useMutation();
 	const [orgMenuOpen, setOrgMenuOpen] = useState(false);
 	const [orgSearch, setOrgSearch] = useState("");
@@ -138,7 +141,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 
 	return (
 		<header className="relative z-30 flex-none">
-			<div className="flex h-14 items-center gap-3 px-4 md:px-6">
+			<div className="flex h-14 items-center gap-3 px-4 md:pr-6">
 				<button
 					type="button"
 					aria-label="Open menu"
@@ -147,15 +150,6 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 				>
 					<Menu className="size-4" />
 				</button>
-				<Link to="/home" aria-label="Home" className="flex-none">
-					<Logo
-						className="size-6"
-						logoUrl={whitelabeling?.logoUrl || undefined}
-						logoLightUrl={whitelabeling?.logoLightUrl || undefined}
-					/>
-				</Link>
-				<span aria-hidden className="h-4 w-px flex-none bg-border" />
-
 				<DropdownMenu
 					open={orgMenuOpen}
 					onOpenChange={(open) => {
@@ -163,34 +157,26 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 						if (!open) setOrgSearch("");
 					}}
 				>
-					<DropdownMenuTrigger className="flex h-[34px] items-center gap-2 border border-transparent px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground rounded-lg">
+					<DropdownMenuTrigger
+						aria-label="Switch organization"
+						className="flex h-10 min-w-0 items-center gap-2.5 rounded-lg border border-input px-2 text-left text-sm font-medium outline-none transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent md:w-56 md:flex-none"
+					>
 						<OrgAvatar
 							name={activeOrganization?.name}
 							logo={activeOrganization?.logo}
-							className="size-5 rounded-full bg-foreground text-[11px] text-background"
 						/>
-						<span className="max-w-48 truncate max-md:hidden">
+						<span className="min-w-0 flex-1 truncate max-md:hidden">
 							{activeOrganization?.name}
 						</span>
-						<ChevronsUpDown className="size-3.5 text-muted-foreground" />
+						<ChevronsUpDown className="size-4 flex-none text-muted-foreground" />
 					</DropdownMenuTrigger>
-					<DropdownMenuContent align="start" className="w-80 p-0">
-						<div className="flex flex-col gap-2 border-b border-border p-2">
-							<div className="flex items-center justify-between pl-1.5">
-								<span className="app-label">Organizations</span>
-								{canCreateOrganization && (
-									<Button
-										variant="ghost"
-										size="xs"
-										onClick={() => openOrgDialog({ mode: "create" })}
-									>
-										<Plus />
-										Create new
-									</Button>
-								)}
-							</div>
-							<div className="relative">
-								<Search className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+					<DropdownMenuContent align="start" className="w-80">
+						<DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+							Organizations
+						</DropdownMenuLabel>
+						{(organizations?.length ?? 0) > SEARCH_FROM && (
+							<div className="relative px-1 pb-1">
+								<Search className="pointer-events-none absolute top-4 left-3.5 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
 								<Input
 									value={orgSearch}
 									onChange={(e) => setOrgSearch(e.target.value)}
@@ -202,8 +188,8 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 									className="h-8 pl-8"
 								/>
 							</div>
-						</div>
-						<div className="max-h-80 overflow-y-auto p-1">
+						)}
+						<div className="max-h-80 overflow-y-auto">
 							{filteredOrganizations?.length === 0 && (
 								<p className="px-2 py-6 text-center text-sm text-muted-foreground">
 									No organizations found
@@ -216,7 +202,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 								return (
 									<DropdownMenuItem
 										key={org.id}
-										className="group/org h-9 gap-2.5"
+										className="group/org h-10 gap-2.5"
 										onSelect={async () => {
 											await authClient.organization.setActive({
 												organizationId: org.id,
@@ -224,16 +210,12 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 											window.location.reload();
 										}}
 									>
-										<OrgAvatar
-											name={org.name}
-											logo={org.logo}
-											className="size-5 rounded-[5px] bg-input text-[11px]"
-										/>
+										<OrgAvatar name={org.name} logo={org.logo} />
 										<span className="flex-1 truncate font-medium">
 											{org.name}
 										</span>
 										{org.id === activeOrganization?.id && (
-											<Check className="size-3.5" />
+											<Check className="size-4" />
 										)}
 										<DefaultOrgStar
 											isDefault={org.members?.[0]?.isDefault ?? false}
@@ -278,6 +260,18 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 								);
 							})}
 						</div>
+						{canCreateOrganization && (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem
+									className="h-8"
+									onSelect={() => openOrgDialog({ mode: "create" })}
+								>
+									<Plus className="text-muted-foreground" />
+									New organization
+								</DropdownMenuItem>
+							</>
+						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
 				{orgDialog?.mode === "edit" && (
@@ -348,6 +342,7 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 				<span className="flex-1" />
 
 				{!isCloud && permissions?.organization.update && <UpdateServerButton />}
+				<SearchButton />
 				{isCloud === false && <ServerClock />}
 				<NotificationsMenu />
 			</div>
@@ -355,26 +350,17 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 	);
 };
 
-const OrgAvatar = ({
-	name,
-	logo,
-	className,
-}: {
-	name?: string;
-	logo?: string | null;
-	className?: string;
-}) => (
+const OrgAvatar = ({ name, logo }: { name?: string; logo?: string | null }) => (
 	<span
 		className={cn(
-			"flex flex-none items-center justify-center overflow-hidden font-bold",
-			className,
-			logo && "bg-transparent",
+			"flex size-6 flex-none items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-foreground",
+			!logo && "bg-border",
 		)}
 	>
 		{logo ? (
 			<img src={logo} alt="" className="size-full object-cover" />
 		) : (
-			name?.charAt(0).toUpperCase()
+			name?.slice(0, 2).toUpperCase()
 		)}
 	</span>
 );
