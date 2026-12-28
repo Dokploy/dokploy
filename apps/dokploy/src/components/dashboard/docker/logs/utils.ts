@@ -96,6 +96,35 @@ export function parseLogs(logString: string): LogLine[] {
 		.filter((log) => log !== null);
 }
 
+// Keeps the last `limit` lines of a live stream. Ids stay with their line, so rows
+// are not rebuilt when older lines drop off.
+export const createLogBuffer = (limit: number) => {
+	let unfinished = "";
+	let complete: LogLine[] = [];
+	let nextId = 0;
+
+	return (text: string) => {
+		const received = unfinished + text;
+		const end = received.lastIndexOf("\n") + 1;
+		unfinished = received.slice(end);
+		const added = parseLogs(received.slice(0, end)).map((log) => ({
+			...log,
+			id: nextId++,
+		}));
+		complete = [...complete, ...added].slice(-limit);
+		// Error messages and split messages have no newline yet. Reusing nextId keeps
+		// the row in place once the rest of the line arrives.
+		const partial = parseLogs(unfinished).map((log) => ({
+			...log,
+			id: nextId,
+		}));
+		return {
+			logs: [...complete, ...partial].slice(-limit),
+			added: added.length,
+		};
+	};
+};
+
 const LEVEL_NAME_TO_TYPE: Record<string, LogType> = {
 	trace: "debug",
 	debug: "debug",

@@ -16,7 +16,7 @@ import { AnalyzeLogs } from "./analyze-logs";
 import { LineCountFilter } from "./line-count-filter";
 import { SinceLogsFilter, type TimeFilter } from "./since-logs-filter";
 import { StatusLogsFilter } from "./status-logs-filter";
-import { getLogType, type LogLine, parseLogs } from "./utils";
+import { createLogBuffer, getLogType, type LogLine } from "./utils";
 import { VirtualLogList } from "./virtual-log-list";
 
 interface Props {
@@ -114,8 +114,7 @@ export const DockerLogsId: React.FC<Props> = ({
 
 		let isCurrentConnection = true;
 		let pending = "";
-		let completeLogs: LogLine[] = [];
-		let nextId = 0;
+		const appendLogs = createLogBuffer(lines);
 		let flushTimeout: NodeJS.Timeout | undefined;
 		let noDataTimeout: NodeJS.Timeout;
 		setIsLoading(true);
@@ -156,22 +155,14 @@ export const DockerLogsId: React.FC<Props> = ({
 
 		const flush = () => {
 			flushTimeout = undefined;
-			const end = pending.lastIndexOf("\n") + 1;
-			const added = parseLogs(pending.slice(0, end)).map((log) => ({
-				...log,
-				id: nextId++,
-			}));
-			pending = pending.slice(end);
-			completeLogs = [...completeLogs, ...added].slice(-lines);
-			// Error messages and split chunks have no newline yet. Reusing nextId keeps
-			// the row in place once the rest of the line arrives.
-			const partial = parseLogs(pending).map((log) => ({ ...log, id: nextId }));
-			latestLogsRef.current = [...completeLogs, ...partial].slice(-lines);
+			const { logs, added } = appendLogs(pending);
+			pending = "";
+			latestLogsRef.current = logs;
 
 			if (isPausedRef.current) {
-				setBufferedCount((count) => count + added.length);
+				setBufferedCount((count) => Math.min(count + added, lines));
 			} else {
-				setLogs(latestLogsRef.current);
+				setLogs(logs);
 			}
 		};
 
