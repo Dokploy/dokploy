@@ -321,11 +321,13 @@ export const HandleRegistry = ({ registryId }: Props) => {
 						</SelectContent>
 					</Select>
 					<p className="text-xs text-muted-foreground">
-						{selectedServer
-							? `docker login runs on ${selectedServer.name}.`
-							: isCloud
-								? "Where docker login runs."
-								: "Where docker login runs. Defaults to the Dokploy server."}
+						{registryId
+							? "Not saved. Only used for docker login when you save or test."
+							: selectedServer
+								? `docker login runs on ${selectedServer.name}.`
+								: isCloud
+									? "Where docker login runs."
+									: "Where docker login runs. Defaults to the Dokploy server."}
 					</p>
 					<FormMessage />
 				</FormItem>

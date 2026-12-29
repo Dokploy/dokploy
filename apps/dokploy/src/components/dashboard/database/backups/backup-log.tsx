@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { formatDuration } from "~/components/dashboard/projects/recent-deployments";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { api } from "~/utils/api";
 import { DeploymentDrawer } from "../../application/deployments/show-deployment";
 
@@ -27,7 +27,9 @@ export const BackupLog = ({ type, serverId }: Props) => {
 			deployment={run}
 			serverId={serverId}
 			duration={
-				run.finishedAt ? formatDuration(run.startedAt, run.finishedAt) : null
+				run.finishedAt
+					? formatDeploymentDuration(run.startedAt, run.finishedAt, run.status)
+					: null
 			}
 			onClose={() =>
 				navigate({

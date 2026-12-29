@@ -38,7 +38,12 @@ export const SaveDragNDrop = ({ applicationId }: Props) => {
 				dropBuildPath: data.dropBuildPath || "",
 			});
 		}
-	}, [data, form, form.reset, form.formState.isSubmitSuccessful]);
+	}, [
+		data?.applicationId,
+		form,
+		form.reset,
+		form.formState.isSubmitSuccessful,
+	]);
 	const zip = form.watch("zip");
 
 	const onSubmit = async (values: UploadFile) => {

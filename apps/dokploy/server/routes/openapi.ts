@@ -65,7 +65,11 @@ export default async function handler(
 	if (!user || !session) {
 		// Only rejected credentials; anonymous scans would flood the stream.
 		if (req.headers["x-api-key"] || req.headers.cookie) auditRejected(req, 401);
-		sendJson(res, 401, { message: "Unauthorized" });
+		const message =
+			"missingOrganization" in result && result.missingOrganization
+				? "This API key is not linked to an organization. Create a new API key."
+				: "Unauthorized";
+		sendJson(res, 401, { message });
 		return;
 	}
 

@@ -10,6 +10,7 @@ import {
 	HardDrive,
 	House,
 	type LucideIcon,
+	MessageCircle,
 	PanelLeft,
 	Plug,
 	Server,
@@ -230,6 +231,42 @@ const SettingsGroups = ({
 	});
 };
 
+const FOOTER_LINK = cn(
+	itemClass(true, false),
+	"h-8 min-w-0 justify-center gap-2 bg-sidebar-accent px-2 text-xs",
+);
+
+const SupportChatButton = ({
+	collapsed,
+	onOpen,
+}: {
+	collapsed: boolean;
+	onOpen?: () => void;
+}) => {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: hasChatSupport } = api.stripe.hasChatSupport.useQuery(
+		undefined,
+		{ enabled: isCloud === true, refetchOnWindowFocus: false },
+	);
+	if (!hasChatSupport) return null;
+
+	return (
+		<button
+			type="button"
+			aria-label="Support chat"
+			title={collapsed ? "Support chat" : undefined}
+			onClick={() => {
+				onOpen?.();
+				window.HubSpotConversations?.widget.open();
+			}}
+			className={cn(FOOTER_LINK, collapsed ? "px-0!" : "col-span-2")}
+		>
+			<MessageCircle className="size-3.5 flex-none" />
+			{!collapsed && <span className="truncate">Support chat</span>}
+		</button>
+	);
+};
+
 const FOOTER_BUTTON =
 	"flex flex-none items-center justify-center rounded-lg border border-input text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground";
 
@@ -320,6 +357,7 @@ export const SidebarContent = ({
 					collapsed ? "grid-cols-1" : "grid-cols-2",
 				)}
 			>
+				<SupportChatButton collapsed={collapsed} onOpen={onNavigate} />
 				{footerLinks.map((link) => (
 					<a
 						key={link.label}
@@ -328,10 +366,7 @@ export const SidebarContent = ({
 						rel="noreferrer"
 						aria-label={link.label}
 						title={collapsed ? link.label : undefined}
-						className={cn(
-							itemClass(true, collapsed),
-							"h-8 min-w-0 justify-center bg-sidebar-accent gap-2 px-2 text-xs",
-						)}
+						className={cn(FOOTER_LINK, collapsed && "px-0!")}
 					>
 						<link.icon className="size-3.5 flex-none" />
 						{!collapsed && <span className="truncate">{link.label}</span>}

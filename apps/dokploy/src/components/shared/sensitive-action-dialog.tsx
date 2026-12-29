@@ -22,12 +22,26 @@ import { authClient } from "~/lib/auth-client";
 import {
 	clearReauthContext,
 	isSensitiveVerificationPending,
+	type ReauthContext,
 	resolveSensitiveVerification,
 	saveReauthContext,
 	subscribeSensitiveVerification,
 	takeReauthContext,
 } from "~/lib/sensitive-action";
 import { api } from "~/utils/api";
+
+const restoreReauthContext = async (context: ReauthContext) => {
+	const { data } = await authClient.getSession();
+	if (!data) return "failed";
+	if (data.user.id !== context.userId) return "different-user";
+	if (data.session.activeOrganizationId === context.organizationId) {
+		return "unchanged";
+	}
+	const { error } = await authClient.organization.setActive({
+		organizationId: context.organizationId,
+	});
+	return error ? "failed" : "restored";
+};
 
 const useRestoreOrganizationAfterReauth = () => {
 	const utils = api.useUtils();
@@ -37,20 +51,13 @@ const useRestoreOrganizationAfterReauth = () => {
 		if (!context) return;
 
 		const restore = async () => {
-			const { data } = await authClient.getSession();
-			if (!data) return;
-			if (data.user.id !== context.userId) {
+			const result = await restoreReauthContext(context);
+			if (result === "different-user") {
 				toast.error(
 					"You signed in with a different account. The action was not verified.",
 				);
-				return;
 			}
-			if (data.session.activeOrganizationId !== context.organizationId) {
-				await authClient.organization.setActive({
-					organizationId: context.organizationId,
-				});
-				await utils.invalidate();
-			}
+			if (result === "restored") await utils.invalidate();
 		};
 		restore().catch(() => {});
 	}, [utils]);
@@ -58,12 +65,13 @@ const useRestoreOrganizationAfterReauth = () => {
 
 const prepareReauth = async () => {
 	const { data } = await authClient.getSession();
-	if (data?.session.activeOrganizationId) {
-		saveReauthContext({
-			organizationId: data.session.activeOrganizationId,
-			userId: data.user.id,
-		});
-	}
+	if (!data?.session.activeOrganizationId) return null;
+	const context = {
+		organizationId: data.session.activeOrganizationId,
+		userId: data.user.id,
+	};
+	saveReauthContext(context);
+	return context;
 };
 
 export const SensitiveActionDialog = () => {
@@ -107,7 +115,7 @@ export const SensitiveActionDialog = () => {
 	const onPasskey = async () => {
 		setIsRedirecting(true);
 		try {
-			await prepareReauth();
+			const context = await prepareReauth();
 			const { error } = await authClient.signIn.passkey();
 			if (error) {
 				const code = "code" in error ? error.code : undefined;
@@ -118,7 +126,17 @@ export const SensitiveActionDialog = () => {
 				setIsRedirecting(false);
 				return;
 			}
-			window.location.reload();
+			const result = context
+				? await restoreReauthContext(context).catch(() => "failed")
+				: "failed";
+			// Retrying now could run the action in the wrong account or organization.
+			if (result !== "restored" && result !== "unchanged") {
+				window.location.reload();
+				return;
+			}
+			clearReauthContext();
+			setIsRedirecting(false);
+			resolveSensitiveVerification(true);
 		} catch {
 			toast.error("Passkey verification failed");
 			clearReauthContext();
@@ -170,10 +188,9 @@ export const SensitiveActionDialog = () => {
 		}
 	};
 
-	const hasRelogin =
-		!!methods?.passkey ||
-		!!methods?.ssoProviderId ||
-		!!methods?.socialProviders.length;
+	const hasRedirect =
+		!!methods?.ssoProviderId || !!methods?.socialProviders.length;
+	const hasRelogin = !!methods?.passkey || hasRedirect;
 	const hasAnyMethod = !!methods?.password || hasRelogin;
 
 	return (
@@ -306,9 +323,10 @@ export const SensitiveActionDialog = () => {
 							</Button>
 						))}
 
-						{hasRelogin && (
+						{hasRedirect && (
 							<p className="text-xs text-muted-foreground">
-								Signing in again reloads the page. Retry the action afterwards.
+								Signing in with a provider reloads the page. Retry the action
+								afterwards.
 							</p>
 						)}
 					</div>

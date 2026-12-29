@@ -119,7 +119,7 @@ export const SaveAzureDevopsProvider = ({ id, type }: Props) => {
 				enableSubmodules: data.enableSubmodules ?? false,
 			});
 		}
-	}, [form, service.data]);
+	}, [form, id, !!service.data]);
 
 	const onSubmit = async (values: Schema) => {
 		const promise =
