@@ -10,6 +10,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -55,6 +56,7 @@ export const sendBuildErrorNotifications = async ({
 			telegram: true,
 			slack: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,
@@ -69,6 +71,7 @@ export const sendBuildErrorNotifications = async ({
 		const {
 			email,
 			resend,
+			mailkube,
 			discord,
 			telegram,
 			slack,
@@ -81,7 +84,7 @@ export const sendBuildErrorNotifications = async ({
 			teams,
 		} = notification;
 		try {
-			if (email || resend) {
+			if (email || resend || mailkube) {
 				const { render } = await import("@react-email/components");
 				const { default: BuildFailedEmail } = await import(
 					"@dokploy/server/emails/emails/build-failed"
@@ -108,6 +111,14 @@ export const sendBuildErrorNotifications = async ({
 				if (resend) {
 					await sendResendNotification(
 						resend,
+						"Build failed for dokploy",
+						template,
+					);
+				}
+
+				if (mailkube) {
+					await sendMailkubeNotification(
+						mailkube,
 						"Build failed for dokploy",
 						template,
 					);

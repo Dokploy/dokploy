@@ -10,6 +10,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -65,6 +66,7 @@ export const sendVolumeBackupNotifications = async ({
 			telegram: true,
 			slack: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,
@@ -79,6 +81,7 @@ export const sendVolumeBackupNotifications = async ({
 		const {
 			email,
 			resend,
+			mailkube,
 			discord,
 			telegram,
 			slack,
@@ -92,7 +95,7 @@ export const sendVolumeBackupNotifications = async ({
 		} = notification;
 
 		try {
-			if (email || resend) {
+			if (email || resend || mailkube) {
 				const subject = `Volume Backup ${type === "success" ? "Successful" : "Failed"} - ${applicationName}`;
 				const { render } = await import("@react-email/components");
 				const { VolumeBackupEmail } = await import(
@@ -115,6 +118,10 @@ export const sendVolumeBackupNotifications = async ({
 				}
 				if (resend) {
 					await sendResendNotification(resend, subject, htmlContent);
+				}
+
+				if (mailkube) {
+					await sendMailkubeNotification(mailkube, subject, htmlContent);
 				}
 			}
 

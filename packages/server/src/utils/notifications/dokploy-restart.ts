@@ -8,6 +8,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -29,6 +30,7 @@ export const sendDokployRestartNotifications = async () => {
 				telegram: true,
 				slack: true,
 				resend: true,
+				mailkube: true,
 				gotify: true,
 				ntfy: true,
 				mattermost: true,
@@ -43,6 +45,7 @@ export const sendDokployRestartNotifications = async () => {
 			const {
 				email,
 				resend,
+				mailkube,
 				discord,
 				telegram,
 				slack,
@@ -56,7 +59,7 @@ export const sendDokployRestartNotifications = async () => {
 			} = notification;
 
 			try {
-				if (email || resend) {
+				if (email || resend || mailkube) {
 					const { render } = await import("@react-email/components");
 					const { default: DokployRestartEmail } = await import(
 						"@dokploy/server/emails/emails/dokploy-restart"
@@ -76,6 +79,14 @@ export const sendDokployRestartNotifications = async () => {
 					if (resend) {
 						await sendResendNotification(
 							resend,
+							"Dokploy Server Restarted",
+							template,
+						);
+					}
+
+					if (mailkube) {
+						await sendMailkubeNotification(
+							mailkube,
 							"Dokploy Server Restarted",
 							template,
 						);

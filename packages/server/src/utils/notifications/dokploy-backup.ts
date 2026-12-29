@@ -10,6 +10,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -38,6 +39,7 @@ export const sendDokployBackupNotifications = async ({
 			telegram: true,
 			slack: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,
@@ -55,6 +57,7 @@ export const sendDokployBackupNotifications = async ({
 			telegram,
 			slack,
 			resend,
+			mailkube,
 			gotify,
 			ntfy,
 			mattermost,
@@ -65,7 +68,7 @@ export const sendDokployBackupNotifications = async ({
 		} = notification;
 
 		try {
-			if (email || resend) {
+			if (email || resend || mailkube) {
 				const { render } = await import("@react-email/components");
 				const { default: DokployBackupEmail } = await import(
 					"@dokploy/server/emails/emails/dokploy-backup"
@@ -90,6 +93,14 @@ export const sendDokployBackupNotifications = async ({
 				if (resend) {
 					await sendResendNotification(
 						resend,
+						"Dokploy instance backup",
+						template,
+					);
+				}
+
+				if (mailkube) {
+					await sendMailkubeNotification(
+						mailkube,
 						"Dokploy instance backup",
 						template,
 					);

@@ -8,6 +8,7 @@ import {
 	sendEmailNotification,
 	sendGotifyNotification,
 	sendLarkNotification,
+	sendMailkubeNotification,
 	sendMattermostNotification,
 	sendNtfyNotification,
 	sendPushoverNotification,
@@ -44,6 +45,7 @@ export const sendServerThresholdNotifications = async (
 			telegram: true,
 			slack: true,
 			resend: true,
+			mailkube: true,
 			gotify: true,
 			ntfy: true,
 			mattermost: true,
@@ -64,6 +66,7 @@ export const sendServerThresholdNotifications = async (
 			telegram,
 			slack,
 			resend,
+			mailkube,
 			gotify,
 			ntfy,
 			mattermost,
@@ -74,7 +77,7 @@ export const sendServerThresholdNotifications = async (
 		} = notification;
 
 		try {
-			if (email || resend) {
+			if (email || resend || mailkube) {
 				const { render } = await import("@react-email/components");
 				const { default: ServerThresholdEmail } = await import(
 					"../../emails/emails/server-threshold"
@@ -101,6 +104,14 @@ export const sendServerThresholdNotifications = async (
 				if (resend) {
 					await sendResendNotification(
 						resend,
+						`Server ${payload.Type} alert for ${payload.ServerName}`,
+						template,
+					);
+				}
+
+				if (mailkube) {
+					await sendMailkubeNotification(
+						mailkube,
 						`Server ${payload.Type} alert for ${payload.ServerName}`,
 						template,
 					);
