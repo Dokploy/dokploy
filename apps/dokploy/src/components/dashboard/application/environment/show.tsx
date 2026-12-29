@@ -217,28 +217,26 @@ export const EnvSaveBar = ({
 	isPending: boolean;
 	onCancel: () => void;
 }) => (
-	<div className="sticky -bottom-6 z-10 -mx-1 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background pt-3 pr-[calc(var(--chat-widget-inset,0rem)+0.25rem)] pb-6 pl-1">
+	<div className="sticky -bottom-6 z-10 -mx-1 -mb-6 flex items-center justify-end gap-2 border-t border-border bg-background px-1 pt-3 pb-6">
 		{hasChanges && (
-			<span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
-				<span className="size-1.5 rounded-full bg-yellow-600 dark:bg-yellow-500" />
-				Unsaved changes
-			</span>
-		)}
-		<div className="flex items-center gap-2">
-			{hasChanges && (
+			<>
+				<span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground">
+					<span className="size-1.5 rounded-full bg-yellow-600 dark:bg-yellow-500" />
+					Unsaved changes
+				</span>
 				<Button type="button" variant="ghost" size="sm" onClick={onCancel}>
 					<Undo2 />
 					Discard
 				</Button>
-			)}
-			<Button
-				isLoading={isPending}
-				size="sm"
-				type="submit"
-				disabled={!hasChanges}
-			>
-				Save
-			</Button>
-		</div>
+			</>
+		)}
+		<Button
+			isLoading={isPending}
+			size="sm"
+			type="submit"
+			disabled={!hasChanges}
+		>
+			Save
+		</Button>
 	</div>
 );

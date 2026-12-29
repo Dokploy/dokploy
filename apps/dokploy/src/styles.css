@@ -179,9 +179,9 @@
 	color-scheme: light !important;
 }
 
-/* The chat button floats above everything in the bottom right corner, so save bars there leave it room. */
-body:has(#hubspot-conversations-iframe) {
-	--chat-widget-inset: 5.5rem;
+/* The floating chat button covers page actions, so the chat opens from the sidebar instead. */
+#hubspot-messages-iframe-container:not(:has(> .active)) {
+	visibility: hidden !important;
 }
 
 :root {
