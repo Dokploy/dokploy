@@ -3,7 +3,6 @@ import {
 	assertRepositorySourceAllowed,
 	assertResourceLimitsWrite,
 	assertServiceCredentialAccess,
-	checkGPUStatus,
 	clearOldDeployments,
 	createApplication,
 	createDomain,
@@ -18,6 +17,7 @@ import {
 	getAccessibleServerIds,
 	getApplicationGpuAssignments,
 	getContainerLogs,
+	getEligibleSwarmGpuCapacity,
 	getForwardAuthSettings,
 	getHighAvailabilityReplicas,
 	getHighAvailabilityStatus,
@@ -861,18 +861,25 @@ export const applicationRouter = createTRPCRouter({
 			if (input.gpuCount !== undefined && input.gpuCount > 0) {
 				const current = await findApplicationById(input.applicationId);
 				if (current.gpuCount !== input.gpuCount) {
-					const gpuStatus = await checkGPUStatus(current.serverId || undefined);
-					if (!gpuStatus.swarmEnabled || !gpuStatus.runtimeConfigured) {
+					const placement =
+						input.placementSwarm !== undefined
+							? input.placementSwarm
+							: current.placementSwarm;
+					const capacity = await getEligibleSwarmGpuCapacity(
+						current.serverId || undefined,
+						placement?.Constraints ?? [],
+					);
+					if (capacity.maxGpusPerNode <= 0) {
 						throw new TRPCError({
 							code: "BAD_REQUEST",
 							message:
-								"Enable GPU support for this server before assigning GPUs to an application.",
+								"Enable GPU support on at least one eligible Swarm node before assigning GPUs to an application.",
 						});
 					}
-					if (input.gpuCount > gpuStatus.availableGPUs) {
+					if (input.gpuCount > capacity.maxGpusPerNode) {
 						throw new TRPCError({
 							code: "BAD_REQUEST",
-							message: `Requested ${input.gpuCount} GPU${input.gpuCount === 1 ? "" : "s"}, but this server has ${gpuStatus.availableGPUs} available.`,
+							message: `Requested ${input.gpuCount} GPU${input.gpuCount === 1 ? "" : "s"}, but the eligible Swarm node with the most GPUs advertises ${capacity.maxGpusPerNode}.`,
 						});
 					}
 				}

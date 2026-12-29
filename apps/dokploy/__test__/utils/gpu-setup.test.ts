@@ -14,6 +14,7 @@ vi.mock("@dokploy/server/utils/process/execAsync", () => ({
 }));
 
 import {
+	applyGpuGenericResources,
 	buildContainerHostCommand,
 	buildGpuGenericResources,
 	buildRootShellCommand,
@@ -22,6 +23,7 @@ import {
 	checkGPUContainerToolkitUpdate,
 	checkGPUStatus,
 	createDaemonConfig,
+	getEligibleSwarmGpuCapacity,
 	hasNvidiaSwarmResource,
 	installGPUContainerToolkit,
 	isValidGPUConfigBackupDirectory,
@@ -652,13 +654,15 @@ describe("GPU config validation, backups, and restore", () => {
 		const commands = execAsyncRemote.mock.calls.map(
 			([, command]) => command as string,
 		);
-		expect(
-			commands.some(
-				(command) =>
-					command.includes("/etc/docker/daemon.json.dokploy-tmp") &&
-					command.includes("nvidia-container-runtime"),
-			),
-		).toBe(true);
+		const daemonWrite = commands.find((command) =>
+			command.includes("/etc/docker/daemon.json.dokploy-tmp"),
+		);
+		expect(daemonWrite).toContain("/etc/docker/daemon.json");
+		expect(daemonWrite).toContain("nvidia-container-runtime");
+		expect(daemonWrite).toContain("umask 077");
+		expect(daemonWrite).toContain("stat -c '%u:%g'");
+		expect(daemonWrite).toContain("stat -c '%a'");
+		expect(daemonWrite).not.toContain("umask 022");
 		expect(commands.some((command) => command.includes("systemctl"))).toBe(
 			true,
 		);
@@ -730,6 +734,87 @@ describe("application GPU generic resources", () => {
 		expect(buildGpuGenericResources(0)).toBeUndefined();
 		expect(buildGpuGenericResources(null)).toBeUndefined();
 		expect(buildGpuGenericResources(-1)).toBeUndefined();
+	});
+
+	it("adds GPU reservations without dropping existing resources", () => {
+		const base = { Reservations: { MemoryBytes: 1024 } };
+		expect(applyGpuGenericResources(base, 2)).toEqual({
+			Reservations: {
+				MemoryBytes: 1024,
+				GenericResources: [{ DiscreteResourceSpec: { Kind: "GPU", Value: 2 } }],
+			},
+		});
+		expect(applyGpuGenericResources(base, 0)).toBe(base);
+	});
+});
+
+describe("eligible Swarm GPU capacity", () => {
+	beforeEach(() => {
+		execAsync.mockReset();
+		execAsyncRemote.mockReset();
+	});
+
+	it("counts GPUs on eligible worker nodes without requiring a GPU on the manager", async () => {
+		const nodes = [
+			{
+				ID: "manager-1",
+				Spec: { Role: "manager", Availability: "active", Labels: {} },
+				Description: {
+					Hostname: "manager",
+					Platform: { OS: "linux", Architecture: "x86_64" },
+				},
+				Status: { State: "ready" },
+			},
+			{
+				ID: "worker-1",
+				Spec: { Role: "worker", Availability: "active", Labels: {} },
+				Description: {
+					Hostname: "gpu-worker-1",
+					Platform: { OS: "linux", Architecture: "x86_64" },
+					Resources: {
+						GenericResources: [
+							{ NamedResourceSpec: { Kind: "GPU", Value: "GPU-aaaa1111" } },
+							{ NamedResourceSpec: { Kind: "GPU", Value: "GPU-bbbb2222" } },
+						],
+					},
+				},
+				Status: { State: "ready" },
+			},
+			{
+				ID: "worker-drained",
+				Spec: { Role: "worker", Availability: "drain", Labels: {} },
+				Description: {
+					Hostname: "gpu-worker-2",
+					Platform: { OS: "linux", Architecture: "x86_64" },
+					Resources: {
+						GenericResources: [
+							{ DiscreteResourceSpec: { Kind: "GPU", Value: 8 } },
+						],
+					},
+				},
+				Status: { State: "ready" },
+			},
+		];
+		execAsyncRemote.mockImplementation(
+			async (_serverId: string, command: string) => {
+				if (command.includes("docker node ls -q")) {
+					return {
+						stdout: `${nodes.map((node) => JSON.stringify(node)).join("\n")}\n`,
+						stderr: "",
+					};
+				}
+				throw new Error(`Unexpected remote command: ${command}`);
+			},
+		);
+
+		await expect(
+			getEligibleSwarmGpuCapacity("server-1", ["node.role==worker"]),
+		).resolves.toEqual({
+			maxGpusPerNode: 2,
+			totalGpus: 2,
+			matchingNodes: 1,
+			gpuNodes: 1,
+		});
 	});
 });
 

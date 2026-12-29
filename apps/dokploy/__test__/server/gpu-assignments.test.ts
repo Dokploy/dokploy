@@ -308,6 +308,86 @@ describe("getApplicationGpuAssignments", () => {
 		expect(workerContainer).toHaveBeenCalledWith("container-worker");
 	});
 
+	it("matches workers by Docker node identity when advertised and SSH addresses differ", async () => {
+		mocks.findApplicationById.mockResolvedValue({
+			appName: "gpu-app",
+			serverId: "server-1",
+			gpuCount: 1,
+			environment: { project: { organizationId: "org-1" } },
+		});
+		mocks.findServers.mockResolvedValue([
+			{
+				serverId: "server-1",
+				ipAddress: "10.0.0.1",
+				name: "manager",
+			},
+			{
+				serverId: "server-2",
+				ipAddress: "203.0.113.10",
+				name: "worker-display-name",
+			},
+		]);
+		const info = vi.fn(async () => ({
+			Swarm: { NodeID: "node-worker-identity" },
+		}));
+		const managerContainer = vi.fn(() => ({
+			inspect: vi.fn(async () => {
+				throw new Error("No such container");
+			}),
+		}));
+		const workerContainer = vi.fn(() => ({
+			inspect: vi.fn(async () => ({
+				Config: {
+					Env: ["DOCKER_RESOURCE_GPU=GPU-worker"],
+				},
+			})),
+		}));
+		mocks.getRemoteDocker.mockImplementation(async (serverId?: string) =>
+			serverId === "server-2"
+				? {
+						info,
+						getContainer: workerContainer,
+					}
+				: {
+						listTasks: vi.fn(async () => [
+							{
+								ID: "task-worker",
+								Slot: 1,
+								NodeID: "node-worker-identity",
+								Status: {
+									State: "running",
+									ContainerStatus: { ContainerID: "container-worker" },
+								},
+							},
+						]),
+						listNodes: vi.fn(async () => [
+							{
+								ID: "node-worker-identity",
+								Status: { Addr: "172.16.0.5" },
+								Description: { Hostname: "internal-worker" },
+							},
+						]),
+						getContainer: managerContainer,
+					},
+		);
+
+		await expect(getApplicationGpuAssignments("app-1")).resolves.toEqual({
+			gpuCount: 1,
+			tasks: [
+				{
+					taskId: "task-worker",
+					slot: 1,
+					node: "internal-worker",
+					state: "running",
+					containerId: "container-worker",
+					gpuUuids: ["GPU-worker"],
+				},
+			],
+		});
+		expect(info).toHaveBeenCalledTimes(1);
+		expect(workerContainer).toHaveBeenCalledWith("container-worker");
+	});
+
 	it("returns a task error instead of throwing when Swarm task lookup fails", async () => {
 		mocks.findApplicationById.mockResolvedValue({
 			appName: "gpu-app",

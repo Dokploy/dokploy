@@ -6,8 +6,8 @@ import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
-import { buildGpuGenericResources } from "@dokploy/server/utils/gpu-setup";
-import type { CreateServiceOptions, ResourceRequirements } from "dockerode";
+import { applyGpuGenericResources } from "@dokploy/server/utils/gpu-setup";
+import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import {
@@ -135,19 +135,10 @@ export const mechanizeDockerContainer = async (
 		application,
 		"application",
 	);
-	const gpuResources = buildGpuGenericResources(application.gpuCount);
-	const resources: ResourceRequirements = gpuResources
-		? {
-				...baseResources,
-				Reservations: {
-					...baseResources.Reservations,
-					// Docker Engine wraps generic resources; @types/dockerode predates that shape.
-					GenericResources: gpuResources as unknown as NonNullable<
-						ResourceRequirements["Reservations"]
-					>["GenericResources"],
-				},
-			}
-		: baseResources;
+	const resources = applyGpuGenericResources(
+		baseResources,
+		application.gpuCount,
+	);
 
 	const volumesMount = generateVolumeMounts(mounts);
 

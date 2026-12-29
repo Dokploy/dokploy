@@ -703,16 +703,12 @@ const checkRuntime = async (serverId?: string) => {
 	};
 };
 
-const checkSwarmResources = async (serverId?: string) => {
-	const { stdout: resources } = await runHostCommand(
-		serverId,
-		"docker node inspect self --format '{{json .Description.Resources.GenericResources}}'",
-	);
+export const parseSwarmGpuResources = (resources: unknown) => {
 	let gpuSchedulingMode: GpuSchedulingMode | "none" = "none";
 	let gpuResources = 0;
 
-	if (resources && resources.trim() !== "null") {
-		const genericResources = JSON.parse(resources) as Array<{
+	if (Array.isArray(resources)) {
+		const genericResources = resources as Array<{
 			DiscreteResourceSpec?: { Kind?: string; Value?: number };
 			NamedResourceSpec?: { Kind?: string; Value?: string };
 		}>;
@@ -747,6 +743,117 @@ const checkSwarmResources = async (serverId?: string) => {
 		gpuResources,
 		gpuSchedulingMode,
 	};
+};
+
+const checkSwarmResources = async (serverId?: string) => {
+	const { stdout: resources } = await runHostCommand(
+		serverId,
+		"docker node inspect self --format '{{json .Description.Resources.GenericResources}}'",
+	);
+	if (!resources || resources.trim() === "null") {
+		return parseSwarmGpuResources(undefined);
+	}
+	return parseSwarmGpuResources(JSON.parse(resources));
+};
+
+interface SwarmNodeInspect {
+	ID?: string;
+	Spec?: {
+		Labels?: Record<string, string>;
+		Role?: string;
+		Availability?: string;
+	};
+	Description?: {
+		Hostname?: string;
+		Platform?: { Architecture?: string; OS?: string };
+		Resources?: { GenericResources?: unknown };
+	};
+	Status?: { State?: string };
+}
+
+export interface SwarmGpuCapacity {
+	maxGpusPerNode: number;
+	totalGpus: number;
+	matchingNodes: number;
+	gpuNodes: number;
+}
+
+const swarmNodeAttribute = (node: SwarmNodeInspect, key: string) => {
+	if (key === "node.id") return node.ID;
+	if (key === "node.hostname") return node.Description?.Hostname;
+	if (key === "node.role") return node.Spec?.Role;
+	if (key === "node.platform.os") return node.Description?.Platform?.OS;
+	if (key === "node.platform.arch")
+		return node.Description?.Platform?.Architecture;
+	if (key.startsWith("node.labels."))
+		return node.Spec?.Labels?.[key.slice("node.labels.".length)] ?? "";
+	return undefined;
+};
+
+const matchesSwarmConstraint = (node: SwarmNodeInspect, constraint: string) => {
+	const match = constraint.replace(/\s/g, "").match(/^(.+?)(==|!=)(.+)$/);
+	if (!match) return true;
+	const [, key = "", operator, value] = match;
+	const actual = swarmNodeAttribute(node, key);
+	if (actual === undefined) return true;
+	return (actual === value) === (operator === "==");
+};
+
+export const getSwarmGpuCapacityFromNodes = (
+	nodes: SwarmNodeInspect[],
+	constraints: string[] = [],
+): SwarmGpuCapacity => {
+	let maxGpusPerNode = 0;
+	let totalGpus = 0;
+	let matchingNodes = 0;
+	let gpuNodes = 0;
+
+	for (const node of nodes) {
+		if (
+			node.Status?.State !== "ready" ||
+			node.Spec?.Availability !== "active" ||
+			!constraints.every((constraint) =>
+				matchesSwarmConstraint(node, constraint),
+			)
+		) {
+			continue;
+		}
+		matchingNodes++;
+		const { gpuResources } = parseSwarmGpuResources(
+			node.Description?.Resources?.GenericResources,
+		);
+		if (gpuResources > 0) {
+			gpuNodes++;
+			totalGpus += gpuResources;
+			maxGpusPerNode = Math.max(maxGpusPerNode, gpuResources);
+		}
+	}
+
+	return { maxGpusPerNode, totalGpus, matchingNodes, gpuNodes };
+};
+
+const SWARM_NODE_GPU_PROBE_COMMAND = [
+	"ids=$(docker node ls -q 2>/dev/null) || exit 0",
+	'for id in $ids; do docker node inspect "$id" --format "{{json .}}" 2>/dev/null || true; done',
+].join("\n");
+
+export const getEligibleSwarmGpuCapacity = async (
+	serverId?: string,
+	constraints: string[] = [],
+): Promise<SwarmGpuCapacity> => {
+	const { stdout } = await runHostCommand(
+		serverId,
+		SWARM_NODE_GPU_PROBE_COMMAND,
+	);
+	const nodes: SwarmNodeInspect[] = [];
+	for (const line of stdout.split(/\r?\n/)) {
+		const trimmed = line.trim();
+		if (!trimmed) continue;
+		try {
+			nodes.push(JSON.parse(trimmed) as SwarmNodeInspect);
+		} catch {}
+	}
+	return getSwarmGpuCapacityFromNodes(nodes, constraints);
 };
 
 const checkGpuInfo = async (serverId?: string) => {
@@ -903,6 +1010,21 @@ export const buildGpuGenericResources = (
 	return [{ DiscreteResourceSpec: { Kind: GPU_RESOURCE_KIND, Value: count } }];
 };
 
+export const applyGpuGenericResources = <T extends { Reservations?: object }>(
+	resources: T,
+	gpuCount: number | null | undefined,
+): T => {
+	const gpuResources = buildGpuGenericResources(gpuCount);
+	if (!gpuResources) return resources;
+	return {
+		...resources,
+		Reservations: {
+			...(resources.Reservations ?? {}),
+			GenericResources: gpuResources,
+		},
+	};
+};
+
 type DockerDaemonConfig = ReturnType<typeof createDaemonConfig>;
 type DaemonConfigRecord = Record<string, unknown>;
 
@@ -1043,11 +1165,14 @@ const writeRootFile = async (
 	content: string,
 ): Promise<void> => {
 	const tmpPath = `${path}.dokploy-tmp-${Date.now()}`;
+	const target = quote([path]);
+	const tmp = quote([tmpPath]);
 	const script = [
-		"umask 022",
+		"umask 077",
 		`mkdir -p ${quote([dirname(path)])}`,
-		`printf '%s' ${quote([content])} > ${quote([tmpPath])}`,
-		`mv ${quote([tmpPath])} ${quote([path])}`,
+		`printf '%s' ${quote([content])} > ${tmp}`,
+		`if [ -e ${target} ]; then chown "$(stat -c '%u:%g' ${target})" ${tmp} && chmod "$(stat -c '%a' ${target})" ${tmp}; fi`,
+		`mv ${tmp} ${target}`,
 	].join(" && ");
 	await runRootCommand(serverId, script);
 };
@@ -1077,7 +1202,7 @@ export const validateDaemonConfig = async (
 	content: string,
 ): Promise<void> => {
 	const script = [
-		"umask 022",
+		"umask 077",
 		"tmp=$(mktemp /tmp/dokploy-daemon-validate-XXXXXX.json) || exit 1",
 		"trap 'rm -f \"$tmp\"' EXIT",
 		`printf '%s' ${quote([content])} > "$tmp"`,
@@ -1104,7 +1229,7 @@ const backupRootFiles = async (
 	const backupDir = `${BACKUP_ROOT}/${BACKUP_PREFIX}${timestamp}`;
 	const script = [
 		"set -e",
-		"umask 022",
+		"umask 077",
 		`mkdir -p ${quote([backupDir])}`,
 		...[DAEMON_JSON_PATH, NVIDIA_CONFIG_PATH].map((path) => {
 			const backupName = basename(path);

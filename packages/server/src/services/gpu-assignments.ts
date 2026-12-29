@@ -90,6 +90,59 @@ export const getApplicationGpuAssignments = async (
 	const organizationId = application.environment?.project?.organizationId;
 	const remoteDockers = new Map<string, ReturnType<typeof getRemoteDocker>>();
 
+	const getNodeDocker = (serverId: string) => {
+		let pending = remoteDockers.get(serverId);
+		if (!pending) {
+			pending = getRemoteDocker(serverId);
+			remoteDockers.set(serverId, pending);
+		}
+		return pending;
+	};
+
+	type ServerCandidate = {
+		serverId: string;
+		ipAddress: string;
+		name: string;
+	};
+	let serversPromise: Promise<ServerCandidate[]> | null = null;
+	const getOrganizationServers = () => {
+		if (!organizationId) return Promise.resolve([] as ServerCandidate[]);
+		if (!serversPromise) {
+			serversPromise = Promise.all([
+				import("../db"),
+				import("../db/schema/server"),
+			]).then(([{ db, eq }, { server }]) =>
+				db.query.server.findMany({
+					where: eq(server.organizationId, organizationId),
+					columns: { serverId: true, ipAddress: true, name: true },
+				}),
+			);
+		}
+		return serversPromise;
+	};
+
+	const nodeServerIds = new Map<string, string>();
+	let nodeIdentityLookup: Promise<void> | null = null;
+	const lookupNodeServerIds = async (servers: ServerCandidate[]) => {
+		if (!nodeIdentityLookup) {
+			nodeIdentityLookup = Promise.all(
+				servers
+					.filter((candidate) => candidate.serverId !== application.serverId)
+					.map(async (candidate) => {
+						try {
+							const candidateDocker = await getNodeDocker(candidate.serverId);
+							const info = await candidateDocker.info?.();
+							const swarmNodeId = info?.Swarm?.NodeID;
+							if (typeof swarmNodeId === "string" && swarmNodeId.trim()) {
+								nodeServerIds.set(swarmNodeId.trim(), candidate.serverId);
+							}
+						} catch {}
+					}),
+			).then(() => undefined);
+		}
+		await nodeIdentityLookup;
+	};
+
 	const resolveNodeServerId = async (nodeId: string) => {
 		if (!organizationId) return null;
 		const node = nodeById.get(nodeId);
@@ -99,31 +152,18 @@ export const getApplicationGpuAssignments = async (
 				(value): value is string => Boolean(value),
 			),
 		);
-		if (addresses.size === 0) return null;
-		const [{ db, eq }, { server }] = await Promise.all([
-			import("../db"),
-			import("../db/schema/server"),
-		]);
-		const servers = await db.query.server.findMany({
-			where: eq(server.organizationId, organizationId),
-			columns: { serverId: true, ipAddress: true, name: true },
-		});
-		return (
-			servers.find(
-				(candidate) =>
-					candidate.serverId !== application.serverId &&
-					(addresses.has(candidate.ipAddress) || addresses.has(candidate.name)),
-			)?.serverId ?? null
+		const servers = (await getOrganizationServers()).filter(
+			(candidate) => candidate.serverId !== application.serverId,
 		);
-	};
-
-	const getNodeDocker = (serverId: string) => {
-		let pending = remoteDockers.get(serverId);
-		if (!pending) {
-			pending = getRemoteDocker(serverId);
-			remoteDockers.set(serverId, pending);
+		if (addresses.size > 0) {
+			const direct = servers.find(
+				(candidate) =>
+					addresses.has(candidate.ipAddress) || addresses.has(candidate.name),
+			);
+			if (direct) return direct.serverId;
 		}
-		return pending;
+		await lookupNodeServerIds(servers);
+		return nodeServerIds.get(nodeId) ?? null;
 	};
 
 	const sortedTasks = [...rawTasks.tasks].sort((a, b) => {

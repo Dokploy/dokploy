@@ -14,6 +14,7 @@ import {
 	generateVolumeMounts,
 	prepareEnvironmentVariables,
 } from "../utils/docker/utils";
+import { applyGpuGenericResources } from "../utils/gpu-setup";
 import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 import { withResolvedVaultRefs } from "../utils/vault";
@@ -231,7 +232,7 @@ const rollbackApplication = async (
 	const { env, mounts, command, ports } = resolvedContext;
 
 	// A locked service keeps its live limits, not the ones in the snapshot.
-	const resources = await calculateServiceResources(
+	const baseResources = await calculateServiceResources(
 		{
 			...resolvedContext,
 			...(live.resourceLimitsOverride && {
@@ -244,6 +245,10 @@ const rollbackApplication = async (
 			resourceLimitsOverride: live.resourceLimitsOverride,
 		},
 		"application",
+	);
+	const resources = applyGpuGenericResources(
+		baseResources,
+		resolvedContext.gpuCount,
 	);
 
 	const volumesMount = generateVolumeMounts(mounts);

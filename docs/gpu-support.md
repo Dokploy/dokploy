@@ -67,7 +67,8 @@ Setup performs the following steps:
    `swarm-resource = "DOCKER_RESOURCE_GPU"`, preserving existing settings.
 4. Labels the Swarm node with `gpu=true`.
 5. Backs up the previous configuration under
-   `/var/backups/dokploy/gpu-setup-<timestamp>/`.
+   `/var/backups/dokploy/gpu-setup-<timestamp>/`. Existing configuration
+   files keep their owner and permissions; newly created files are root-only.
 6. Restarts Docker and verifies that Swarm advertises the expected GPU resources.
 
 If setup fails before the Docker restart, the previous configuration files are
@@ -116,7 +117,8 @@ pruned automatically.
 
 In an application's **Advanced → Resources** section, set **GPUs** to the
 number of GPUs the service should reserve. Dokploy validates the request against
-the server's detected GPUs and sets the Swarm generic resource reservation:
+the GPUs advertised by eligible Swarm nodes (including workers, and respecting
+placement constraints) and sets the Swarm generic resource reservation:
 
 ```json
 {
@@ -129,7 +131,8 @@ the server's detected GPUs and sets the Swarm generic resource reservation:
 ```
 
 Swarm schedules the service only on nodes advertising that GPU resource and
-assigns the specific GPU UUIDs. Use an image with the NVIDIA runtime libraries
+assigns the specific GPU UUIDs. A GPU manager node is not required if worker
+nodes advertise the GPUs. Use an image with the NVIDIA runtime libraries
 required by your workload.
 
 After deployment, the same **Resources** section shows each replica's node,
