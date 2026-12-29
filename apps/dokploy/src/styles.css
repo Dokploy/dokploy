@@ -179,6 +179,11 @@
 	color-scheme: light !important;
 }
 
+/* The chat button floats above everything in the bottom right corner, so save bars there leave it room. */
+body:has(#hubspot-conversations-iframe) {
+	--chat-widget-inset: 5.5rem;
+}
+
 :root {
 	--ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--panel-open-dur: 400ms;
