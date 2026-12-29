@@ -8,10 +8,14 @@ import { api } from "~/utils/api";
 import { CanvasConnections } from "./canvas-connections";
 import { CanvasControls } from "./canvas-controls";
 import {
+	type Card,
 	type Connection,
+	cardHeight,
+	connectionLines,
 	NODE_HEIGHT,
 	NODE_WIDTH,
 	type Point,
+	type Port,
 	placeServices,
 	SHELF_HEIGHT,
 } from "./canvas-layout";
@@ -70,7 +74,7 @@ const CanvasNode = memo(
 		selected,
 		canDeploy,
 		uses,
-		hasInput,
+		ports,
 		handlers,
 	}: {
 		service: CanvasService;
@@ -79,7 +83,7 @@ const CanvasNode = memo(
 		selected: boolean;
 		canDeploy: boolean;
 		uses: string[];
-		hasInput: boolean;
+		ports: string;
 		handlers: { current: CanvasNodeHandlers };
 	}) => (
 		// Radix modal menus set pointer-events: none on body; without opting out here, a tap on a drawer menu falls through to the node below.
@@ -101,7 +105,7 @@ const CanvasNode = memo(
 				selected={selected}
 				canDeploy={canDeploy}
 				uses={uses}
-				hasInput={hasInput}
+				ports={ports}
 				onOpen={(tab) => handlers.current.open(service, tab)}
 				onAction={(action) => handlers.current.action(service, action)}
 			/>
@@ -160,14 +164,39 @@ export const Canvas = ({
 			),
 		[services, connections, saved, columns],
 	);
-	const links = useMemo(() => {
+	const cards = useMemo(() => {
+		const result: Record<string, Card> = {};
+		for (const { id, volumes } of services) {
+			const position = positions[id];
+			if (position) {
+				result[id] = { ...position, height: cardHeight(volumes.length > 0) };
+			}
+		}
+		return result;
+	}, [services, positions]);
+	const lines = useMemo(
+		() => connectionLines(connections, cards),
+		[connections, cards],
+	);
+	// Strings, so dragging one card doesn't re-render the others.
+	const ports = useMemo(() => {
+		const byCard = new Map<string, Set<string>>();
+		const add = (id: string, { side, at }: Port) =>
+			byCard.set(id, (byCard.get(id) ?? new Set()).add(`${side}:${at}`));
+		for (const { source, target, start, end } of lines) {
+			add(source, start);
+			add(target, end);
+		}
+		return new Map([...byCard].map(([id, set]) => [id, [...set].join(" ")]));
+	}, [lines]);
+	const uses = useMemo(() => {
 		const names = new Map(services.map((s) => [s.id, s.name]));
 		const uses = new Map<string, string[]>();
 		for (const { source, target } of connections) {
 			const name = names.get(target);
 			if (name) uses.set(source, [...(uses.get(source) ?? []), name]);
 		}
-		return { uses, inputs: new Set(connections.map((c) => c.target)) };
+		return uses;
 	}, [services, connections]);
 	const [panning, setPanning] = useState(false);
 	const glideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -572,9 +601,8 @@ export const Canvas = ({
 								}}
 							>
 								<CanvasConnections
-									connections={connections}
+									lines={lines}
 									services={services}
-									positions={positions}
 									activeId={hoveredId ?? selectedId}
 								/>
 								{services.map((service) => {
@@ -588,8 +616,8 @@ export const Canvas = ({
 											y={position.y}
 											selected={service.id === selectedId}
 											canDeploy={canDeploy}
-											uses={links.uses.get(service.id) ?? NO_NAMES}
-											hasInput={links.inputs.has(service.id)}
+											uses={uses.get(service.id) ?? NO_NAMES}
+											ports={ports.get(service.id) ?? ""}
 											handlers={handlers}
 										/>
 									);

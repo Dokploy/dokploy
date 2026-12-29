@@ -11,7 +11,13 @@ import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
 import { ContextMenu, ContextMenuTrigger } from "~/components/ui/context-menu";
 import { EASE_OUT } from "~/lib/motion";
 import { cn } from "~/lib/utils";
-import { NODE_HEIGHT, NODE_WIDTH, SHELF_HEIGHT } from "./canvas-layout";
+import {
+	cardHeight,
+	NODE_HEIGHT,
+	NODE_WIDTH,
+	SHELF_HEIGHT,
+	type Side,
+} from "./canvas-layout";
 import { ServiceIcon } from "./service-badge";
 import { ServiceContextMenu } from "./service-context-menu";
 import { getServiceState } from "./service-status";
@@ -29,7 +35,8 @@ interface Props {
 	canDeploy: boolean;
 	/** Names of the services this one connects to. */
 	uses: string[];
-	hasInput: boolean;
+	/** Where lines attach, as "side:position" separated by spaces. */
+	ports: string;
 	onOpen: (tab?: string) => void;
 	onAction: (action: NodeAction) => void;
 }
@@ -39,7 +46,7 @@ export const ServiceNode = ({
 	selected,
 	canDeploy,
 	uses,
-	hasInput,
+	ports,
 	onOpen,
 	onAction,
 }: Props) => {
@@ -60,7 +67,7 @@ export const ServiceNode = ({
 					transition={{ duration: 0.4, ease: EASE_OUT }}
 					style={{
 						width: NODE_WIDTH,
-						height: NODE_HEIGHT + (volume ? SHELF_HEIGHT : 0),
+						height: cardHeight(!!volume),
 					}}
 					className={cn("relative isolate", state.color)}
 				>
@@ -108,8 +115,6 @@ export const ServiceNode = ({
 								<span className="sr-only">, uses {uses.join(", ")}</span>
 							)}
 						</span>
-						{hasInput && <Handle side="left" />}
-						{uses.length > 0 && <Handle side="right" />}
 					</button>
 					<AnimatePresence initial={false}>
 						{volume && (
@@ -144,6 +149,12 @@ export const ServiceNode = ({
 							</motion.button>
 						)}
 					</AnimatePresence>
+					{ports
+						.split(" ")
+						.filter(Boolean)
+						.map((port) => (
+							<Handle key={port} port={port} />
+						))}
 				</motion.div>
 			</ContextMenuTrigger>
 			<ServiceContextMenu
@@ -175,12 +186,25 @@ const BuildTime = ({ startedAt }: { startedAt: string }) => {
 	);
 };
 
-const Handle = ({ side }: { side: "left" | "right" }) => (
-	<span
-		aria-hidden
-		className={cn(
-			"absolute top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-card bg-muted-foreground",
-			side === "left" ? "-left-[5px]" : "-right-[5px]",
-		)}
-	/>
-);
+const HANDLE_POSITION: Record<Side, string> = {
+	left: "-left-[5px] -translate-y-1/2",
+	right: "-right-[5px] -translate-y-1/2",
+	top: "-top-[5px] -translate-x-1/2",
+	bottom: "-bottom-[5px] -translate-x-1/2",
+};
+
+const Handle = ({ port }: { port: string }) => {
+	const [side, at] = port.split(":") as [Side, string];
+	return (
+		<span
+			aria-hidden
+			style={{
+				[side === "left" || side === "right" ? "top" : "left"]: Number(at),
+			}}
+			className={cn(
+				"pointer-events-none absolute size-2.5 rounded-full border-2 border-card bg-muted-foreground",
+				HANDLE_POSITION[side],
+			)}
+		/>
+	);
+};

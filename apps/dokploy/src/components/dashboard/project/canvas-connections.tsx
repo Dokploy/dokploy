@@ -1,17 +1,23 @@
 import { memo } from "react";
 import { cn } from "~/lib/utils";
-import { type Connection, connectionPath, type Point } from "./canvas-layout";
+import type { ConnectionLine } from "./canvas-layout";
 import type { CanvasService } from "./services";
 
+const ARROW = {
+	d: "M -4 -5 L 2 0 L -4 5",
+	strokeWidth: 2,
+	strokeLinecap: "round",
+	strokeLinejoin: "round",
+} as const;
+
 interface Props {
-	connections: Connection[];
+	lines: ConnectionLine[];
 	services: CanvasService[];
-	positions: Record<string, Point>;
 	activeId?: string;
 }
 
 export const CanvasConnections = memo(
-	({ connections, services, positions, activeId }: Props) => {
+	({ lines, services, activeId }: Props) => {
 		const isRunning = (id: string) =>
 			services.find((service) => service.id === id)?.status === "done";
 
@@ -20,37 +26,46 @@ export const CanvasConnections = memo(
 				aria-hidden
 				className="pointer-events-none absolute top-0 left-0 size-px overflow-visible"
 			>
-				{connections.map(({ source, target }) => {
-					const from = positions[source];
-					const to = positions[target];
-					if (!from || !to) return null;
-					const path = connectionPath(from, to);
+				{lines.map(({ source, target, path, arrow }) => {
 					const live = isRunning(source) && isRunning(target);
+					// Two services that use each other share one line, as overlapping ones would look brighter or lose their dashes.
+					const alreadyDrawn =
+						source > target &&
+						lines.some((l) => l.source === target && l.target === source);
 					const active = source === activeId || target === activeId;
 					return (
 						<g
 							key={`${source}-${target}`}
 							className={cn(
 								"transition-colors",
-								active ? "text-foreground" : "text-muted-foreground/50",
+								active
+									? "text-foreground"
+									: live
+										? "text-muted-foreground/70"
+										: "text-muted-foreground/30",
 							)}
+							fill="none"
+							stroke="currentColor"
+							strokeWidth={1.5}
 						>
-							<path
-								d={path}
-								fill="none"
-								stroke="currentColor"
-								strokeWidth={1.5}
-								strokeDasharray={live ? undefined : "5 5"}
-							/>
+							{!alreadyDrawn && (
+								<path d={path} strokeDasharray={live ? undefined : "5 5"} />
+							)}
 							{live && (
-								<circle r={3} className="fill-foreground motion-reduce:hidden">
+								<path {...ARROW} className="motion-reduce:hidden">
 									<animateMotion
 										dur="2.6s"
 										repeatCount="indefinite"
+										rotate="auto"
 										path={path}
 									/>
-								</circle>
+								</path>
 							)}
+							<path
+								{...ARROW}
+								className={live ? "hidden motion-reduce:block" : undefined}
+								transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}
+							/>
 						</g>
 					);
 				})}
