@@ -4,6 +4,7 @@ import type {
 	email,
 	gotify,
 	lark,
+	mailkube,
 	mattermost,
 	ntfy,
 	pushover,
@@ -75,6 +76,33 @@ export const sendResendNotification = async (
 		console.log(err);
 		throw new Error(
 			`Failed to send Resend notification ${err instanceof Error ? err.message : "Unknown error"}`,
+		);
+	}
+};
+
+export const sendMailkubeNotification = async (
+	connection: typeof mailkube.$inferInsert,
+	subject: string,
+	htmlContent: string,
+) => {
+	try {
+		const { Mailkube } = await import("@mailkube/mailkube-node");
+		const { getDokployImageTag } = await import("../../services/settings");
+		const client = new Mailkube({
+			apiKey: connection.apiKey,
+			userAgentSuffix: `dokploy/${getDokployImageTag()}`,
+		});
+
+		await client.emails.send({
+			from: connection.fromAddress,
+			to: connection.toAddresses,
+			subject,
+			html: htmlContent,
+		});
+	} catch (err) {
+		console.log(err);
+		throw new Error(
+			`Failed to send Mailkube notification ${err instanceof Error ? err.message : "Unknown error"}`,
 		);
 	}
 };

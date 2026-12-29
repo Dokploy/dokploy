@@ -23,6 +23,7 @@ import {
 	renderInvitationEmail,
 	sendAccountDeletionCodeEmail,
 	sendEmailNotification,
+	sendMailkubeNotification,
 	sendResendNotification,
 	transferGitProvidersToOrganizationOwner,
 	updateUser,
@@ -1041,12 +1042,13 @@ export const userRouter = createTRPCRouter({
 
 			const email = notification.email;
 			const resend = notification.resend;
+			const mailkube = notification.mailkube;
 
 			const currentInvitation = await db.query.invitation.findFirst({
 				where: eq(invitation.id, input.invitationId),
 			});
 
-			if (!email && !resend) {
+			if (!email && !resend && !mailkube) {
 				throw new TRPCError({
 					code: "NOT_FOUND",
 					message: "Email provider not found",
@@ -1082,6 +1084,12 @@ export const userRouter = createTRPCRouter({
 				} else if (resend) {
 					await sendResendNotification(
 						{ ...resend, toAddresses: [toEmail] },
+						subject,
+						html,
+					);
+				} else if (mailkube) {
+					await sendMailkubeNotification(
+						{ ...mailkube, toAddresses: [toEmail] },
 						subject,
 						html,
 					);
