@@ -534,9 +534,7 @@ export const updateUser = async (userId: string, userData: Partial<User>) => {
 
 	const userResult = await db
 		.update(user)
-		.set({
-			...userData,
-		})
+		.set({ ...userData, updatedAt: new Date() })
 		.where(eq(user.id, userId))
 		.returning()
 		.then((res) => res[0]);
