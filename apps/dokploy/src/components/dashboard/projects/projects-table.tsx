@@ -102,8 +102,7 @@ export const ProjectsTable = ({
 							deployments,
 							matchedServices,
 						} = row;
-						const canExpand = serviceCount > 0;
-						const isExpanded = canExpand && expandedIds.has(project.projectId);
+						const isExpanded = expandedIds.has(project.projectId);
 						const detailId = `project-detail-${project.projectId}`;
 						const failedServices = services.filter((s) => s.status === "error");
 						const firstFailed = failedServices[0];
@@ -124,7 +123,8 @@ export const ProjectsTable = ({
 							<Fragment key={project.projectId}>
 								<tr
 									onClick={(e) => {
-										if (!canExpand) return;
+										// Ignore clicks bubbling through React portals (e.g. dialogs inside ProjectActions).
+										if (!e.currentTarget.contains(e.target as Node)) return;
 										if (
 											(e.target as HTMLElement).closest(
 												"a, button, [role='menuitem']",
@@ -135,37 +135,34 @@ export const ProjectsTable = ({
 										onToggleExpand(project.projectId);
 									}}
 									className={cn(
-										"border-b border-border transition-colors last:border-b-0 hover:bg-card",
-										canExpand && "cursor-pointer",
+										"cursor-pointer border-b border-border transition-colors last:border-b-0 hover:bg-card",
 										isExpanded && "bg-card",
 									)}
 								>
 									<td className="w-10 py-2.5 pr-0 pl-3 align-middle">
-										{canExpand && (
-											<button
-												type="button"
-												aria-expanded={isExpanded}
-												aria-controls={detailId}
-												aria-label={
-													isExpanded
-														? `Collapse ${project.name}`
-														: `Expand ${project.name}`
-												}
-												onClick={(e) => {
-													e.stopPropagation();
-													onToggleExpand(project.projectId);
-												}}
-												className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-											>
-												<ChevronDown
-													className={cn(
-														"size-3.5 transition-transform",
-														!isExpanded && "-rotate-90",
-													)}
-													aria-hidden
-												/>
-											</button>
-										)}
+										<button
+											type="button"
+											aria-expanded={isExpanded}
+											aria-controls={detailId}
+											aria-label={
+												isExpanded
+													? `Collapse ${project.name}`
+													: `Expand ${project.name}`
+											}
+											onClick={(e) => {
+												e.stopPropagation();
+												onToggleExpand(project.projectId);
+											}}
+											className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+										>
+											<ChevronDown
+												className={cn(
+													"size-3.5 transition-transform",
+													!isExpanded && "-rotate-90",
+												)}
+												aria-hidden
+											/>
+										</button>
 									</td>
 
 									<th

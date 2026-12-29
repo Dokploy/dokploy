@@ -161,4 +161,38 @@ describe("project-utils", () => {
 		expect(deploymentStatusLabel("running")).toBe("Deploying");
 		expect(deploymentStatusLabel("error")).toBe("Failed");
 	});
+
+	it("matches projects by empty environment name", () => {
+		const project = makeProject({
+			projectId: "p-empty-env",
+			name: "payments",
+			environments: [
+				{
+					environmentId: "env-staging",
+					name: "staging",
+					isDefault: false,
+					applications: [],
+					compose: [],
+					postgres: [],
+					mysql: [],
+					mariadb: [],
+					mongo: [],
+					redis: [],
+					libsql: [],
+				},
+			],
+		});
+
+		const services = extractProjectServices(project);
+		const row = {
+			project,
+			services,
+			serviceCount: 0,
+			deployments: summarizeDeployments(services),
+		};
+
+		const match = scoreProjectMatch(row, "staging");
+		expect(match.score).toBe(300);
+		expect(match.matchedServices).toEqual([]);
+	});
 });

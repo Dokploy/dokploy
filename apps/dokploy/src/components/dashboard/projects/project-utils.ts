@@ -171,6 +171,9 @@ export const scoreProjectMatch = (
 			service.type.toLowerCase().includes(term) ||
 			service.environmentName.toLowerCase().includes(term),
 	);
+	const envMatches = row.project.environments.some((env) =>
+		env.name.toLowerCase().includes(term),
+	);
 	const tagMatches = row.project.projectTags.some((pt) =>
 		pt.tag.name.toLowerCase().includes(term),
 	);
@@ -184,6 +187,7 @@ export const scoreProjectMatch = (
 	)
 		score = 450;
 	else if (matchedServices.length > 0) score = 350;
+	else if (envMatches) score = 300;
 	else if (tagMatches) score = 250;
 	else if (description.includes(term)) score = 150;
 

@@ -75,7 +75,9 @@ const compareRows = (
 export const ProjectsHome = () => {
 	const { q = "" } = useSearch({ from: "/_app/projects" });
 	const navigate = useNavigate({ from: "/projects" });
-	const { data: projects, isPending } = api.project.all.useQuery();
+	const { data: projects, isPending } = api.project.all.useQuery(undefined, {
+		refetchInterval: 10_000,
+	});
 	const { data: auth } = api.user.get.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
 	const [view, setView] = useState<ProjectView>(readInitialView);
@@ -161,10 +163,7 @@ export const ProjectsHome = () => {
 	const pageStart = currentPage * effectivePageSize;
 	const pageRows = shown.slice(pageStart, pageStart + effectivePageSize);
 
-	const expandableOnPage = useMemo(
-		() => pageRows.filter((r) => r.serviceCount > 0),
-		[pageRows],
-	);
+	const expandableOnPage = pageRows;
 	const allExpandedOnPage =
 		expandableOnPage.length > 0 &&
 		expandableOnPage.every((r) => expandedIds.has(r.project.projectId));
