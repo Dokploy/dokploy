@@ -6,7 +6,8 @@ import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
 import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
-import type { CreateServiceOptions } from "dockerode";
+import { buildGpuGenericResources } from "@dokploy/server/utils/gpu-setup";
+import type { CreateServiceOptions, ResourceRequirements } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
 import { buildDokployLabels } from "../docker/dokploy-labels";
 import {
@@ -130,7 +131,23 @@ export const mechanizeDockerContainer = async (
 	const application = await withResolvedVaultRefs(rawApplication);
 	const { appName, env, mounts, shmSize, command, args, ports } = application;
 
-	const resources = await calculateServiceResources(application, "application");
+	const baseResources = await calculateServiceResources(
+		application,
+		"application",
+	);
+	const gpuResources = buildGpuGenericResources(application.gpuCount);
+	const resources: ResourceRequirements = gpuResources
+		? {
+				...baseResources,
+				Reservations: {
+					...baseResources.Reservations,
+					// Docker Engine wraps generic resources; @types/dockerode predates that shape.
+					GenericResources: gpuResources as unknown as NonNullable<
+						ResourceRequirements["Reservations"]
+					>["GenericResources"],
+				},
+			}
+		: baseResources;
 
 	const volumesMount = generateVolumeMounts(mounts);
 
@@ -289,7 +306,7 @@ export const mechanizeDockerContainer = async (
 		);
 		if (unscheduled) {
 			throw new Error(
-				`Swarm could not start the new version: ${unscheduled.Status.Err}. Lower the memory/CPU reservation or free resources on the server.`,
+				`Swarm could not start the new version: ${unscheduled.Status.Err}. Lower the memory/CPU/GPU reservation or free resources on the server.`,
 			);
 		}
 		const scheduled =

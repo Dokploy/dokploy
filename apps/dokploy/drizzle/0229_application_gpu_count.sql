@@ -1,0 +1,1 @@
+ALTER TABLE "application" ADD COLUMN "gpuCount" integer DEFAULT 0 NOT NULL;

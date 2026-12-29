@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -54,6 +54,11 @@ const addResourcesSchema = z.object({
 			"SHM size must be a positive integer in bytes",
 		)
 		.optional(),
+	gpuCount: z
+		.number()
+		.int("Must be a whole number")
+		.min(0, "Must be 0 or more")
+		.max(64, "Too many GPUs"),
 	ulimitsSwarm: z.array(ulimitSchema).optional(),
 });
 
@@ -121,6 +126,14 @@ export const ShowResources = ({ id, type }: Props) => {
 		: api.mongo.update.useMutation();
 
 	const { data: profile } = useResourceProfile(id, type);
+	const gpuCount = data && "gpuCount" in data ? (data.gpuCount ?? 0) : 0;
+	const gpuAssignments = api.application.gpuAssignments.useQuery(
+		{ applicationId: id },
+		{
+			enabled: type === "application" && !!id && gpuCount > 0,
+			refetchInterval: 10_000,
+		},
+	);
 	const locked = !!profile?.resourceLimitsOverride && !profile.canOverride;
 	const profilePlaceholder = (
 		field: "memoryLimit" | "memoryReservation" | "cpuLimit" | "cpuReservation",
@@ -141,6 +154,7 @@ export const ShowResources = ({ id, type }: Props) => {
 			memoryLimit: "",
 			memoryReservation: "",
 			shmSize: "",
+			gpuCount: 0,
 			ulimitsSwarm: [],
 		},
 		resolver: zodResolver(addResourcesSchema),
@@ -160,6 +174,7 @@ export const ShowResources = ({ id, type }: Props) => {
 				memoryLimit: data?.memoryLimit || undefined,
 				memoryReservation: data?.memoryReservation || undefined,
 				shmSize: "shmSize" in data ? data.shmSize || undefined : undefined,
+				gpuCount: "gpuCount" in data ? (data.gpuCount ?? 0) : 0,
 				ulimitsSwarm: (data as any)?.ulimitsSwarm || [],
 			});
 		}
@@ -179,6 +194,7 @@ export const ShowResources = ({ id, type }: Props) => {
 			memoryLimit: formData.memoryLimit || null,
 			memoryReservation: formData.memoryReservation || null,
 			shmSize: formData.shmSize || null,
+			...(type === "application" ? { gpuCount: formData.gpuCount ?? 0 } : {}),
 			ulimitsSwarm:
 				formData.ulimitsSwarm && formData.ulimitsSwarm.length > 0
 					? formData.ulimitsSwarm
@@ -302,6 +318,158 @@ export const ShowResources = ({ id, type }: Props) => {
 								)}
 							/>
 						</div>
+
+						{type === "application" ? (
+							<>
+								<FormField
+									control={form.control}
+									name="gpuCount"
+									render={({ field }) => (
+										<FormItem className="max-w-xs">
+											<FormLabel>GPUs</FormLabel>
+											<FormControl>
+												<Input
+													type="number"
+													min={0}
+													max={64}
+													step={1}
+													value={field.value ?? 0}
+													onChange={(event) =>
+														field.onChange(
+															event.target.value === ""
+																? 0
+																: Number(event.target.value),
+														)
+													}
+													disabled={locked}
+												/>
+											</FormControl>
+											<p className="text-xs text-muted-foreground">
+												Number of GPUs reserved for this service. Docker Swarm
+												assigns the GPU UUIDs automatically. Enable GPU support
+												in Server Settings first.
+											</p>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								{gpuCount > 0 ? (
+									<div className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
+										<div className="flex items-start justify-between gap-3">
+											<div className="flex flex-col gap-0.5">
+												<span className="text-sm font-medium">
+													Assigned GPUs
+												</span>
+												<span className="text-xs text-muted-foreground">
+													Read from each replica's DOCKER_RESOURCE_GPU
+													environment variable. Swarm selects GPU UUIDs at
+													scheduling time.
+												</span>
+											</div>
+											{gpuAssignments.isFetching ? (
+												<Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-muted-foreground" />
+											) : null}
+										</div>
+										{gpuAssignments.isLoading ? (
+											<div className="flex items-center gap-2 text-xs text-muted-foreground">
+												<Loader2 className="size-3.5 animate-spin" />
+												Loading replicas...
+											</div>
+										) : gpuAssignments.error ? (
+											<span className="text-xs text-destructive">
+												{gpuAssignments.error.message}
+											</span>
+										) : gpuAssignments.data ? (
+											<>
+												{gpuAssignments.data.error ? (
+													<span className="text-xs text-destructive">
+														{gpuAssignments.data.error}
+													</span>
+												) : null}
+												{gpuAssignments.data.tasks.length === 0 ? (
+													<span className="text-xs text-muted-foreground">
+														No running replicas found. Deploy the application to
+														see assigned GPUs.
+													</span>
+												) : (
+													<div className="overflow-x-auto">
+														<table className="w-full text-sm">
+															<thead>
+																<tr className="border-b border-border text-left text-xs text-muted-foreground">
+																	<th className="py-1.5 pr-3 font-medium">
+																		Replica
+																	</th>
+																	<th className="py-1.5 pr-3 font-medium">
+																		Node
+																	</th>
+																	<th className="py-1.5 pr-3 font-medium">
+																		State
+																	</th>
+																	<th className="py-1.5 font-medium">
+																		GPU UUIDs
+																	</th>
+																</tr>
+															</thead>
+															<tbody>
+																{gpuAssignments.data.tasks.map((task) => (
+																	<tr
+																		key={task.taskId}
+																		className="border-b border-border align-top last:border-0"
+																	>
+																		<td className="py-2 pr-3 font-mono text-xs">
+																			{task.slot !== null
+																				? `#${task.slot}`
+																				: task.taskId.slice(0, 12) || "unknown"}
+																		</td>
+																		<td className="py-2 pr-3 text-xs">
+																			{task.node}
+																		</td>
+																		<td className="py-2 pr-3 text-xs">
+																			{task.state}
+																		</td>
+																		<td className="py-2">
+																			{task.error ? (
+																				<span
+																					className="text-xs text-destructive"
+																					title={task.error}
+																				>
+																					Unavailable
+																				</span>
+																			) : task.gpuUuids.length > 0 ? (
+																				<div className="flex flex-wrap gap-1">
+																					{task.gpuUuids.map((uuid) => (
+																						<code
+																							key={uuid}
+																							className="break-all rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]"
+																						>
+																							{uuid}
+																						</code>
+																					))}
+																				</div>
+																			) : (
+																				<span className="text-xs text-muted-foreground">
+																					{task.state === "running"
+																						? "UUID unavailable"
+																						: "Pending"}
+																				</span>
+																			)}
+																		</td>
+																	</tr>
+																))}
+															</tbody>
+														</table>
+													</div>
+												)}
+												<span className="text-xs text-muted-foreground">
+													For strict pinning to one physical GPU, place the
+													workload on a dedicated single-GPU server.
+												</span>
+											</>
+										) : null}
+									</div>
+								) : null}
+							</>
+						) : null}
 
 						<button
 							type="button"

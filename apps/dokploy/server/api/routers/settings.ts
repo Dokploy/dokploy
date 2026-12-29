@@ -2,6 +2,7 @@ import path from "node:path";
 import {
 	assertServerAccess,
 	CLEANUP_CRON_JOB,
+	checkGPUContainerToolkitUpdate,
 	checkGPUStatus,
 	checkPortInUse,
 	checkPostgresHealth,
@@ -28,9 +29,11 @@ import {
 	type ImagePullProgress,
 	IS_CLOUD,
 	IS_DEMO,
+	installGPUContainerToolkit,
 	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
+	listGPUConfigBackups,
 	PANEL_PORT_RECOVERY_COMMAND,
 	POSTHOG_HOST,
 	parseRawConfig,
@@ -49,12 +52,14 @@ import {
 	readPorts,
 	reloadDockerResource,
 	removeShadowedLetsEncryptCertificates,
+	restoreGPUSupport,
 	sendDockerCleanupNotifications,
 	setupGPUSupport,
 	spawnAsync,
 	startLogCleanup,
 	stopLogCleanup,
 	togglePanelPort,
+	updateGPUContainerToolkit,
 	updateLetsEncryptEmail,
 	updateServerById,
 	updateServerTraefik,
@@ -1218,21 +1223,92 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input?.serverId);
-			if (IS_CLOUD && !input.serverId) {
+			if (IS_CLOUD && !input?.serverId) {
 				throw new Error("Select a server to enable the GPU Setup");
 			}
+			await assertServerAccess(ctx.session, input?.serverId);
 
 			try {
-				await setupGPUSupport(input.serverId);
+				const result = await setupGPUSupport(input.serverId);
 				await audit(ctx, {
 					action: "update",
 					resourceType: "settings",
 					resourceName: "setup-gpu",
 				});
-				return { success: true };
+				return { success: true, ...result };
 			} catch (error) {
 				console.error("GPU Setup Error:", error);
+				throw error;
+			}
+		}),
+	installGPUContainerToolkit: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			if (IS_CLOUD && !input?.serverId) {
+				throw new Error(
+					"Select a server to install the NVIDIA Container Toolkit",
+				);
+			}
+			await assertServerAccess(ctx.session, input?.serverId);
+
+			try {
+				const result = await installGPUContainerToolkit(input.serverId);
+				await audit(ctx, {
+					action: "update",
+					resourceType: "settings",
+					resourceName: "install-gpu-container-toolkit",
+				});
+				return result;
+			} catch (error) {
+				console.error("GPU Container Toolkit Install Error:", error);
+				throw error;
+			}
+		}),
+	checkGPUContainerToolkitUpdate: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			if (IS_CLOUD && !input?.serverId) {
+				return {
+					supported: false,
+					updateAvailable: false,
+					reason:
+						"Select a server to check for NVIDIA Container Toolkit updates.",
+				};
+			}
+			await assertServerAccess(ctx.session, input?.serverId);
+			return checkGPUContainerToolkitUpdate(input?.serverId);
+		}),
+	updateGPUContainerToolkit: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			if (IS_CLOUD && !input?.serverId) {
+				throw new Error(
+					"Select a server to update the NVIDIA Container Toolkit",
+				);
+			}
+			await assertServerAccess(ctx.session, input?.serverId);
+			try {
+				const result = await updateGPUContainerToolkit(input?.serverId);
+				await audit(ctx, {
+					action: "update",
+					resourceType: "settings",
+					resourceName: "update-gpu-container-toolkit",
+				});
+				return result;
+			} catch (error) {
+				console.error("GPU Container Toolkit Update Error:", error);
 				throw error;
 			}
 		}),
@@ -1243,22 +1319,29 @@ export const settingsRouter = createTRPCRouter({
 			}),
 		)
 		.query(async ({ input, ctx }) => {
-			await assertServerAccess(ctx.session, input?.serverId);
-			if (IS_CLOUD && !input.serverId) {
+			if (IS_CLOUD && !input?.serverId) {
 				return {
 					driverInstalled: false,
 					driverVersion: undefined,
 					gpuModel: undefined,
 					runtimeInstalled: false,
 					runtimeConfigured: false,
+					toolkitInstall: {
+						supported: false,
+						reason: "Select a server to install the NVIDIA Container Toolkit.",
+					},
 					cudaSupport: undefined,
 					cudaVersion: undefined,
 					memoryInfo: undefined,
 					availableGPUs: 0,
+					gpus: [],
 					swarmEnabled: false,
 					gpuResources: 0,
+					gpuSchedulingMode: "none" as const,
+					errors: [],
 				};
 			}
+			await assertServerAccess(ctx.session, input?.serverId);
 
 			try {
 				return await checkGPUStatus(input.serverId || "");
@@ -1270,6 +1353,42 @@ export const settingsRouter = createTRPCRouter({
 					message,
 				});
 			}
+		}),
+	listGPUConfigBackups: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+			}),
+		)
+		.query(async ({ input, ctx }) => {
+			if (IS_CLOUD && !input?.serverId) {
+				return [];
+			}
+			await assertServerAccess(ctx.session, input?.serverId);
+			return listGPUConfigBackups(input?.serverId);
+		}),
+	restoreGPUConfig: adminProcedure
+		.input(
+			z.object({
+				serverId: z.string().optional(),
+				backupDirectory: z.string().min(1),
+			}),
+		)
+		.mutation(async ({ input, ctx }) => {
+			if (IS_CLOUD && !input.serverId) {
+				throw new Error("Select a server to restore the GPU configuration");
+			}
+			await assertServerAccess(ctx.session, input.serverId);
+			const result = await restoreGPUSupport(
+				input.serverId,
+				input.backupDirectory,
+			);
+			await audit(ctx, {
+				action: "update",
+				resourceType: "settings",
+				resourceName: "restore-gpu-config",
+			});
+			return result;
 		}),
 	updateTraefikPorts: adminProcedure
 		.input(

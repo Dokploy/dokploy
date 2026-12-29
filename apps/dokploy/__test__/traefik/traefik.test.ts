@@ -32,6 +32,7 @@ const baseApp: ApplicationNested = {
 	deployments: [],
 	cleanCache: false,
 	applicationStatus: "done",
+	gpuCount: 0,
 	endpointSpecSwarm: null,
 	logDriverSwarm: null,
 	appName: "",

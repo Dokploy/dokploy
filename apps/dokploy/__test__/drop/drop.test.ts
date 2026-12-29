@@ -45,6 +45,7 @@ const baseApp: ApplicationNested = {
 	azureDevopsId: null,
 	previewRequireCollaboratorPermissions: false,
 	previewIsolatedVolumes: true,
+	gpuCount: 0,
 	giteaId: "",
 	giteaOwner: "",
 	giteaRepository: "",

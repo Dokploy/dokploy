@@ -3,6 +3,7 @@ import {
 	assertRepositorySourceAllowed,
 	assertResourceLimitsWrite,
 	assertServiceCredentialAccess,
+	checkGPUStatus,
 	clearOldDeployments,
 	createApplication,
 	createDomain,
@@ -15,6 +16,7 @@ import {
 	findProjectById,
 	generateTraefikMeDomain,
 	getAccessibleServerIds,
+	getApplicationGpuAssignments,
 	getContainerLogs,
 	getForwardAuthSettings,
 	getHighAvailabilityReplicas,
@@ -856,6 +858,26 @@ export const applicationRouter = createTRPCRouter({
 				input,
 			);
 
+			if (input.gpuCount !== undefined && input.gpuCount > 0) {
+				const current = await findApplicationById(input.applicationId);
+				if (current.gpuCount !== input.gpuCount) {
+					const gpuStatus = await checkGPUStatus(current.serverId || undefined);
+					if (!gpuStatus.swarmEnabled || !gpuStatus.runtimeConfigured) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message:
+								"Enable GPU support for this server before assigning GPUs to an application.",
+						});
+					}
+					if (input.gpuCount > gpuStatus.availableGPUs) {
+						throw new TRPCError({
+							code: "BAD_REQUEST",
+							message: `Requested ${input.gpuCount} GPU${input.gpuCount === 1 ? "" : "s"}, but this server has ${gpuStatus.availableGPUs} available.`,
+						});
+					}
+				}
+			}
+
 			if (
 				input.isPreviewDeploymentsActive !== undefined ||
 				input.previewWildcard !== undefined ||
@@ -1050,6 +1072,15 @@ export const applicationRouter = createTRPCRouter({
 				service: ["read"],
 			});
 			return getHighAvailabilityReplicas(input.applicationId);
+		}),
+
+	gpuAssignments: protectedProcedure
+		.input(apiFindOneApplication)
+		.query(async ({ input, ctx }) => {
+			await checkServicePermissionAndAccess(ctx, input.applicationId, {
+				service: ["read"],
+			});
+			return getApplicationGpuAssignments(input.applicationId);
 		}),
 
 	setHighAvailability: protectedProcedure
