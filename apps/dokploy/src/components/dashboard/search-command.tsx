@@ -1,28 +1,18 @@
 "use client";
 
+import type { ServiceType } from "@dokploy/server/db/schema";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
 	Boxes,
-	Database,
 	FolderIcon,
-	GlobeIcon,
 	RocketIcon,
 	ServerIcon,
 	SettingsIcon,
 } from "lucide-react";
-import React from "react";
+import React, { useMemo, useState } from "react";
+import { StatusDot } from "~/components/dashboard/projects/status-dot";
 import { SETTINGS_SECTION_META } from "~/components/dashboard/settings/section-meta";
-import {
-	extractServices,
-	type Services,
-} from "~/components/dashboard/settings/users/add-permissions";
-import {
-	MariadbIcon,
-	MongodbIcon,
-	MysqlIcon,
-	PostgresqlIcon,
-	RedisIcon,
-} from "~/components/icons/data-tools-icons";
+import { ServiceTypeIcon } from "~/components/shared/service-type-icon";
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -34,37 +24,113 @@ import {
 } from "~/components/ui/command";
 import { SIGN_IN_REQUIREMENT_PATH } from "~/lib/sign-in-requirement";
 import { cn } from "~/lib/utils";
-import { api } from "~/utils/api";
+import { api, type RouterOutputs } from "~/utils/api";
 
-// Extended Services type to include environmentId and environmentName for search navigation
-type SearchServices = Services & {
+type SearchScope = "all" | "projects" | "services" | "settings";
+type ProjectItem = RouterOutputs["project"]["all"][number];
+type EnvironmentItem = ProjectItem["environments"][number];
+
+interface FlatServiceItem {
+	id: string;
+	name: string;
+	type: ServiceType;
+	status: string | null;
 	environmentId: string;
 	environmentName: string;
+	projectId: string;
+	projectName: string;
+}
+
+const extractEnvServices = (
+	project: ProjectItem,
+	env: EnvironmentItem,
+): FlatServiceItem[] => {
+	const base = {
+		environmentId: env.environmentId,
+		environmentName: env.name,
+		projectId: project.projectId,
+		projectName: project.name,
+	};
+	return [
+		...env.applications.map((s) => ({
+			...base,
+			id: s.applicationId,
+			name: s.name,
+			type: "application" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.compose.map((s) => ({
+			...base,
+			id: s.composeId,
+			name: s.name,
+			type: "compose" as const,
+			status: s.composeStatus ?? null,
+		})),
+		...env.postgres.map((s) => ({
+			...base,
+			id: s.postgresId,
+			name: s.name,
+			type: "postgres" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.mysql.map((s) => ({
+			...base,
+			id: s.mysqlId,
+			name: s.name,
+			type: "mysql" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.mariadb.map((s) => ({
+			...base,
+			id: s.mariadbId,
+			name: s.name,
+			type: "mariadb" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.mongo.map((s) => ({
+			...base,
+			id: s.mongoId,
+			name: s.name,
+			type: "mongo" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.redis.map((s) => ({
+			...base,
+			id: s.redisId,
+			name: s.name,
+			type: "redis" as const,
+			status: s.applicationStatus ?? null,
+		})),
+		...env.libsql.map((s) => ({
+			...base,
+			id: s.libsqlId,
+			name: s.name,
+			type: "libsql" as const,
+			status: s.applicationStatus ?? null,
+		})),
+	];
 };
 
-const extractAllServicesFromProject = (project: any): SearchServices[] => {
-	const allServices: SearchServices[] = [];
+const SCOPES: { id: SearchScope; label: string }[] = [
+	{ id: "all", label: "All" },
+	{ id: "projects", label: "Projects" },
+	{ id: "services", label: "Services" },
+	{ id: "settings", label: "Settings" },
+];
 
-	// Iterate through all environments in the project
-	project.environments?.forEach((environment: any) => {
-		const environmentServices = extractServices(environment);
-		const servicesWithEnvironmentId: SearchServices[] = environmentServices.map(
-			(service) => ({
-				...service,
-				environmentId: environment.environmentId,
-				environmentName: environment.name,
-			}),
-		);
-		allServices.push(...servicesWithEnvironmentId);
-	});
-
-	return allServices;
+const statusLabel = (status?: string | null) => {
+	if (status === "done") return "Completed";
+	if (status === "running") return "Deploying";
+	if (status === "error") return "Failed";
+	if (status === "cancelled") return "Cancelled";
+	return "Idle";
 };
 
 export const SearchCommand = () => {
 	const navigate = useNavigate();
-	const [open, setOpen] = React.useState(false);
-	const [search, setSearch] = React.useState("");
+	const [open, setOpen] = useState(false);
+	const [search, setSearch] = useState("");
+	const [scope, setScope] = useState<SearchScope>("all");
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const { data: session } = api.user.session.useQuery();
 	const enabled = !!session && pathname !== SIGN_IN_REQUIREMENT_PATH;
@@ -76,17 +142,102 @@ export const SearchCommand = () => {
 	const { data: isCloud } = api.settings.isCloud.useQuery(undefined, {
 		enabled,
 	});
-	const settingsSections = SETTINGS_SECTION_META.filter(
-		(section) =>
-			!section.isEnabled ||
-			section.isEnabled({ role: auth?.role, isCloud: !!isCloud, permissions }),
+
+	const settingsSections = useMemo(
+		() =>
+			SETTINGS_SECTION_META.filter(
+				(section) =>
+					!section.isEnabled ||
+					section.isEnabled({
+						role: auth?.role,
+						isCloud: !!isCloud,
+						permissions,
+					}),
+			),
+		[auth?.role, isCloud, permissions],
 	);
+
+	const { projectItems, serviceItems, attentionServices } = useMemo(() => {
+		const projects: {
+			project: NonNullable<typeof data>[number];
+			defaultEnv: NonNullable<typeof data>[number]["environments"][number];
+			serviceCount: number;
+			failedCount: number;
+			deployingCount: number;
+			tagNames: string;
+		}[] = [];
+		const services: FlatServiceItem[] = [];
+		const attention: FlatServiceItem[] = [];
+
+		for (const project of data ?? []) {
+			const defaultEnv =
+				project.environments.find((env) => env.isDefault) ??
+				project.environments[0];
+			let serviceCount = 0;
+			let failedCount = 0;
+			let deployingCount = 0;
+
+			for (const env of project.environments) {
+				for (const service of extractEnvServices(project, env)) {
+					serviceCount++;
+					if (service.status === "error") failedCount++;
+					else if (service.status === "running") deployingCount++;
+
+					services.push(service);
+					if (service.status === "error" || service.status === "running") {
+						attention.push(service);
+					}
+				}
+			}
+
+			if (defaultEnv) {
+				projects.push({
+					project,
+					defaultEnv,
+					serviceCount,
+					failedCount,
+					deployingCount,
+					tagNames: project.projectTags.map((pt) => pt.tag.name).join(" "),
+				});
+			}
+		}
+
+		attention.sort((a, b) => {
+			if (a.status === "error" && b.status !== "error") return -1;
+			if (b.status === "error" && a.status !== "error") return 1;
+			return a.name.localeCompare(b.name);
+		});
+
+		return {
+			projectItems: projects,
+			serviceItems: services,
+			attentionServices: attention,
+		};
+	}, [data]);
+
+	const handleOpenChange = (next: boolean) => {
+		if (next) {
+			setSearch("");
+			setScope("all");
+		}
+		setOpen(next);
+	};
 
 	React.useEffect(() => {
 		const down = (e: KeyboardEvent) => {
-			if (e.code === "KeyJ" && (e.metaKey || e.ctrlKey)) {
+			if (e.isComposing) return;
+			if (
+				(e.code === "KeyJ" || e.code === "KeyK") &&
+				(e.metaKey || e.ctrlKey)
+			) {
 				e.preventDefault();
-				setOpen((open) => !open);
+				setOpen((prev) => {
+					if (!prev) {
+						setSearch("");
+						setScope("all");
+					}
+					return !prev;
+				});
 			}
 		};
 
@@ -94,199 +245,265 @@ export const SearchCommand = () => {
 		return () => document.removeEventListener("keydown", down);
 	}, []);
 
-	React.useEffect(() => {
-		if (!open) setSearch("");
-	}, [open]);
-
 	const go = (fn: () => void) => {
 		fn();
 		setOpen(false);
 	};
 
+	const hasQuery = search.trim().length > 0;
+	const showProjects = scope === "all" || scope === "projects";
+	const showServices = scope === "all" || scope === "services";
+	const showSettings = scope === "settings" || (scope === "all" && hasQuery);
+	// Avoid mounting hundreds of service items in cmdk before the user types or selects Services.
+	const renderFullServiceList =
+		showServices && (hasQuery || scope === "services");
+
+	const renderServiceItem = (service: FlatServiceItem, keyPrefix: string) => (
+		<CommandItem
+			key={`${keyPrefix}-${service.id}`}
+			value={`${service.name} ${service.type} ${service.projectName} ${service.environmentName} ${service.id}`}
+			onSelect={() =>
+				go(() =>
+					navigate({
+						to: "/project/$projectId",
+						params: { projectId: service.projectId },
+						search: {
+							environmentId: service.environmentId,
+							service: service.id,
+						},
+					}),
+				)
+			}
+		>
+			<ServiceTypeIcon
+				type={service.type}
+				className="size-4 shrink-0 text-muted-foreground"
+			/>
+			<span className="max-w-[55%] shrink-0 truncate">{service.name}</span>
+			<span className="min-w-0 truncate text-xs text-muted-foreground">
+				{service.projectName} / {service.environmentName}
+			</span>
+			{service.status === "error" ? (
+				<span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-foreground">
+					<StatusDot status="error" />
+					Failed
+				</span>
+			) : service.status === "running" ? (
+				<span className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-foreground">
+					<StatusDot status="running" />
+					Deploying
+				</span>
+			) : service.status ? (
+				<span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
+					<span className="sr-only">{statusLabel(service.status)}</span>
+				</span>
+			) : null}
+		</CommandItem>
+	);
+
 	return (
-		<CommandDialog open={open} onOpenChange={setOpen}>
+		<CommandDialog
+			open={open}
+			onOpenChange={handleOpenChange}
+			className="duration-150 ease-[var(--ease-smooth-out)] data-open:zoom-in-[0.98] data-closed:zoom-out-[0.98]"
+		>
 			<CommandInput
-				placeholder="Search services, projects or pages"
+				placeholder="Search services, projects, tags or settings"
 				value={search}
 				onValueChange={setSearch}
 			/>
+			<fieldset
+				aria-label="Filter search scope"
+				className="m-0 flex flex-wrap items-center gap-1.5 border-0 border-b border-border px-2.5 py-2"
+			>
+				{SCOPES.map((item) => (
+					<button
+						key={item.id}
+						type="button"
+						aria-pressed={scope === item.id}
+						onClick={() => setScope(item.id)}
+						className={cn(
+							"h-6 rounded-md border px-2 text-xs font-medium transition-colors",
+							scope === item.id
+								? "border-ring bg-secondary text-foreground"
+								: "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+						)}
+					>
+						{item.label}
+					</button>
+				))}
+				<span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
+					{projectItems.length} projects · {serviceItems.length} services
+				</span>
+			</fieldset>
+
 			<CommandList className="max-h-[420px]">
 				<CommandEmpty>Nothing found.</CommandEmpty>
-				{search.trim() && (
-					<CommandGroup heading="Settings">
-						{settingsSections.map((section) => (
-							<CommandItem
-								key={section.key}
-								value={`${section.label} settings ${section.group}`}
-								onSelect={() =>
-									go(() =>
-										navigate({
-											to: "/settings/$section",
-											params: { section: section.key },
-										}),
-									)
-								}
-							>
-								<section.icon className="size-4 shrink-0 text-muted-foreground" />
-								{section.label}
-								<span className="text-xs text-muted-foreground">
-									{section.group}
-								</span>
-							</CommandItem>
-						))}
-					</CommandGroup>
+
+				{!hasQuery && showServices && attentionServices.length > 0 && (
+					<>
+						<CommandGroup heading="Failed & Deploying">
+							{attentionServices
+								.slice(0, 8)
+								.map((service) => renderServiceItem(service, "attn"))}
+						</CommandGroup>
+						<CommandSeparator />
+					</>
 				)}
-				<CommandGroup heading="Services">
-					{data?.map((project) =>
-						extractAllServicesFromProject(project).map((service) => {
-							const Icon = SERVICE_ICON[service.type] ?? GlobeIcon;
-							return (
+
+				{showSettings && (
+					<>
+						<CommandGroup heading="Settings">
+							{settingsSections.map((section) => (
 								<CommandItem
-									key={service.id}
-									value={`${service.name} ${project.name} ${service.environmentName} ${service.id}`}
+									key={section.key}
+									value={`${section.label} settings ${section.group}`}
 									onSelect={() =>
 										go(() =>
 											navigate({
-												to: "/project/$projectId",
-												params: { projectId: project.projectId },
-												search: {
-													environmentId: service.environmentId,
-													service: service.id,
-												},
+												to: "/settings/$section",
+												params: { section: section.key },
 											}),
 										)
 									}
 								>
-									<Icon className="size-4 shrink-0 text-muted-foreground" />
-									<span className="max-w-[65%] shrink-0 truncate">
-										{service.name}
+									<section.icon className="size-4 shrink-0 text-muted-foreground" />
+									{section.label}
+									<span className="text-xs text-muted-foreground">
+										{section.group}
 									</span>
-									<span className="min-w-0 truncate text-xs text-muted-foreground">
-										{project.name} / {service.environmentName}
-									</span>
-									{service.status && (
-										<span
-											className={cn(
-												"ml-auto size-1.5 shrink-0 rounded-full",
-												STATUS_DOT[service.status] ?? "bg-muted-foreground/70",
-											)}
-										/>
-									)}
 								</CommandItem>
-							);
-						}),
-					)}
-				</CommandGroup>
-				<CommandSeparator />
-				<CommandGroup heading="Projects">
-					{data?.map((project) => {
-						const environment =
-							project.environments.find((env) => env.isDefault) ||
-							project.environments[0];
-						if (!environment) return null;
-						return (
+							))}
+						</CommandGroup>
+						<CommandSeparator />
+					</>
+				)}
+
+				{renderFullServiceList && (
+					<>
+						<CommandGroup heading="Services">
+							{serviceItems.map((service) => renderServiceItem(service, "svc"))}
+						</CommandGroup>
+						<CommandSeparator />
+					</>
+				)}
+
+				{showProjects && (
+					<>
+						<CommandGroup heading="Projects">
+							{projectItems.map(
+								({
+									project,
+									defaultEnv,
+									serviceCount,
+									failedCount,
+									deployingCount,
+									tagNames,
+								}) => (
+									<CommandItem
+										key={project.projectId}
+										value={`project ${project.name} ${tagNames} ${project.description ?? ""} ${project.projectId}`}
+										onSelect={() =>
+											go(() =>
+												navigate({
+													to: "/project/$projectId",
+													params: { projectId: project.projectId },
+													search: {
+														environmentId: defaultEnv.environmentId,
+													},
+												}),
+											)
+										}
+									>
+										<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+										<span className="truncate">{project.name}</span>
+										<span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+											{failedCount > 0 ? (
+												<>
+													<StatusDot status="error" />
+													<span className="text-foreground">
+														{failedCount} failed
+													</span>
+												</>
+											) : deployingCount > 0 ? (
+												<>
+													<StatusDot status="running" />
+													<span className="text-foreground">Deploying</span>
+												</>
+											) : (
+												<span>{serviceCount} srv</span>
+											)}
+										</span>
+									</CommandItem>
+								),
+							)}
+						</CommandGroup>
+						<CommandSeparator />
+					</>
+				)}
+
+				{scope === "all" && (
+					<CommandGroup heading="Go to">
+						<CommandItem
+							onSelect={() => go(() => navigate({ to: "/projects" }))}
+						>
+							<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+							Projects
+						</CommandItem>
+						{(permissions?.service.read ||
+							permissions?.domain.read ||
+							permissions?.deployment.read ||
+							permissions?.backup.read ||
+							permissions?.volumeBackup.read) && (
 							<CommandItem
-								key={project.projectId}
-								value={`project ${project.name}`}
+								onSelect={() => go(() => navigate({ to: "/services" }))}
+							>
+								<Boxes className="size-4 shrink-0 text-muted-foreground" />
+								Services
+							</CommandItem>
+						)}
+						{permissions?.deployment.read && (
+							<CommandItem
 								onSelect={() =>
 									go(() =>
 										navigate({
-											to: "/project/$projectId",
-											params: { projectId: project.projectId },
-											search: { environmentId: environment.environmentId },
+											to: "/services",
+											search: { view: "deployments" },
 										}),
 									)
 								}
 							>
-								<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-								<span className="truncate">{project.name}</span>
-								<span className="text-xs text-muted-foreground">
-									{environment.name}
-								</span>
+								<RocketIcon className="size-4 shrink-0 text-muted-foreground" />
+								Deployments
 							</CommandItem>
-						);
-					})}
-				</CommandGroup>
-				<CommandSeparator />
-				<CommandGroup heading="Go to">
-					<CommandItem onSelect={() => go(() => navigate({ to: "/projects" }))}>
-						<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-						Projects
-					</CommandItem>
-					{(permissions?.service.read ||
-						permissions?.domain.read ||
-						permissions?.deployment.read ||
-						permissions?.backup.read ||
-						permissions?.volumeBackup.read) && (
-						<CommandItem
-							onSelect={() => go(() => navigate({ to: "/services" }))}
-						>
-							<Boxes className="size-4 shrink-0 text-muted-foreground" />
-							Services
-						</CommandItem>
-					)}
-					{permissions?.deployment.read && (
+						)}
+						{(permissions?.docker.read ||
+							permissions?.traefikFiles.read ||
+							permissions?.server.read ||
+							permissions?.sandbox.read) && (
+							<CommandItem
+								onSelect={() => go(() => navigate({ to: "/infrastructure" }))}
+							>
+								<ServerIcon className="size-4 shrink-0 text-muted-foreground" />
+								Infrastructure
+							</CommandItem>
+						)}
 						<CommandItem
 							onSelect={() =>
 								go(() =>
 									navigate({
-										to: "/services",
-										search: { view: "deployments" },
+										to: "/settings/$section",
+										params: { section: "profile" },
 									}),
 								)
 							}
 						>
-							<RocketIcon className="size-4 shrink-0 text-muted-foreground" />
-							Deployments
+							<SettingsIcon className="size-4 shrink-0 text-muted-foreground" />
+							Settings
 						</CommandItem>
-					)}
-					{(permissions?.docker.read ||
-						permissions?.traefikFiles.read ||
-						permissions?.server.read ||
-						permissions?.sandbox.read) && (
-						<CommandItem
-							onSelect={() => go(() => navigate({ to: "/infrastructure" }))}
-						>
-							<ServerIcon className="size-4 shrink-0 text-muted-foreground" />
-							Infrastructure
-						</CommandItem>
-					)}
-					<CommandItem
-						onSelect={() =>
-							go(() =>
-								navigate({
-									to: "/settings/$section",
-									params: { section: "profile" },
-								}),
-							)
-						}
-					>
-						<SettingsIcon className="size-4 shrink-0 text-muted-foreground" />
-						Settings
-					</CommandItem>
-				</CommandGroup>
+					</CommandGroup>
+				)}
 			</CommandList>
 		</CommandDialog>
 	);
-};
-
-const SERVICE_ICON: Record<
-	string,
-	React.ComponentType<{ className?: string }>
-> = {
-	application: GlobeIcon,
-	compose: Boxes,
-	postgres: PostgresqlIcon,
-	redis: RedisIcon,
-	mariadb: MariadbIcon,
-	mongo: MongodbIcon,
-	mysql: MysqlIcon,
-	libsql: Database,
-};
-
-const STATUS_DOT: Record<string, string> = {
-	done: "bg-green-600 dark:bg-green-500",
-	running: "bg-yellow-600 dark:bg-yellow-500",
-	error: "bg-destructive",
-	idle: "bg-muted-foreground/70",
 };
