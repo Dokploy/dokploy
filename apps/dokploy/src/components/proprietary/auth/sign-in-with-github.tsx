@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import { authClient } from "~/lib/auth-client";
+import { getPostLoginUrl } from "~/lib/mcp-oauth";
 
 interface Props {
 	display?: "full" | "short" | "icon";
@@ -15,7 +16,7 @@ export function SignInWithGithub({ display = "full" }: Props) {
 		try {
 			const { error } = await authClient.signIn.social({
 				provider: "github",
-				callbackURL: "/projects",
+				callbackURL: getPostLoginUrl(),
 				newUserCallbackURL: "/onboarding?signup=github",
 				errorCallbackURL: "/",
 			});

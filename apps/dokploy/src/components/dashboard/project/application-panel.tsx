@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import { ShowClusterSettings } from "~/components/dashboard/application/advanced/cluster/show-cluster-settings";
 import { ShowHighAvailability } from "~/components/dashboard/application/advanced/cluster/show-high-availability";
 import { AddCommand } from "~/components/dashboard/application/advanced/general/add-command";
@@ -28,6 +29,7 @@ import type { CanvasService } from "./services";
 
 export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 	const applicationId = service.id;
+	const { deployment } = useSearch({ from: "/_app/project/$projectId" });
 	const { data } = api.application.one.useQuery(
 		{ applicationId },
 		{ refetchInterval: 5000 },
@@ -67,6 +69,7 @@ export const ApplicationPanel = ({ service }: { service: CanvasService }) => {
 							type="application"
 							serverId={serverId}
 							refreshToken={data?.refreshToken || ""}
+							initialOpenId={deployment}
 						/>
 					),
 				},

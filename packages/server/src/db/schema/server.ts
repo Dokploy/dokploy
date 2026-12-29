@@ -22,6 +22,7 @@ import { mysql } from "./mysql";
 import { network } from "./network";
 import { postgres } from "./postgres";
 import { redis } from "./redis";
+import { resourceLimitProfile } from "./resource-limit-profile";
 import { sandboxes } from "./sandbox";
 import { schedules } from "./schedule";
 import {
@@ -40,7 +41,6 @@ export const server = pgTable("server", {
 		.primaryKey()
 		.$defaultFn(() => nanoid()),
 	name: text("name").notNull(),
-	description: text("description"),
 	ipAddress: text("ipAddress").notNull(),
 	port: integer("port").notNull(),
 	username: text("username").notNull().default("root"),
@@ -67,6 +67,10 @@ export const server = pgTable("server", {
 		.$type<AgentConfig>()
 		.notNull()
 		.default(defaultAgentConfig),
+	resourceLimitProfileId: text("resourceLimitProfileId").references(
+		() => resourceLimitProfile.resourceLimitProfileId,
+		{ onDelete: "set null" },
+	),
 });
 
 export const serverRelations = relations(server, ({ one, many }) => ({
@@ -101,19 +105,21 @@ export const serverRelations = relations(server, ({ one, many }) => ({
 		references: [organization.id],
 	}),
 	schedules: many(schedules),
+	resourceLimitProfile: one(resourceLimitProfile, {
+		fields: [server.resourceLimitProfileId],
+		references: [resourceLimitProfile.resourceLimitProfileId],
+	}),
 }));
 
 const createSchema = createInsertSchema(server, {
 	serverId: z.string().min(1),
 	name: z.string().min(1),
-	description: z.string().optional(),
 	serverType: z.enum(["deploy", "build"]).optional(),
 });
 
 export const apiCreateServer = createSchema
 	.pick({
 		name: true,
-		description: true,
 		ipAddress: true,
 		port: true,
 		username: true,
@@ -128,7 +134,6 @@ export const apiCreateServer = createSchema
 
 export const apiGenerateConnectCommand = z.object({
 	name: z.string().trim().min(1).max(100),
-	description: z.string().max(200).optional(),
 	serverType: z.enum(["deploy", "build"]).default("deploy"),
 	enableDockerCleanup: z.boolean().default(true),
 	onboarding: z.boolean().default(false),
@@ -147,7 +152,6 @@ export const apiRemoveServer = createSchema
 export const apiUpdateServer = createSchema
 	.pick({
 		name: true,
-		description: true,
 		serverId: true,
 		ipAddress: true,
 		port: true,

@@ -10,7 +10,7 @@ import { api } from "~/utils/api";
 
 const SUB_LIST = "h-auto max-w-full justify-start gap-1 bg-transparent p-0";
 const SUB_TRIGGER =
-	"h-7 flex-none px-2.5 text-[13px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
+	"h-7 flex-none px-2.5 text-[14px] font-normal data-active:bg-foreground/10 data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-foreground/10";
 
 interface Props {
 	serverId?: string;

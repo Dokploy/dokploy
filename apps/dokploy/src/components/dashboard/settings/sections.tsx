@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import { ShowAuditLogs } from "~/components/proprietary/audit-logs/show-audit-logs";
+import { ResourceLimitsSection } from "~/components/proprietary/resource-limits/resource-limits-settings";
 import { AiForm } from "./ai-form";
 import { ShowBilling } from "./billing/show-billing";
 import { ShowBillingInvoices } from "./billing/show-billing-invoices";
@@ -24,14 +25,13 @@ import { ShowDestinations as ShowSshKeys } from "./ssh-keys/show-ssh-keys";
 import { TagManager } from "./tags/tag-manager";
 import { ShowVaultProviders } from "./vault/show-vault-providers";
 
-export { SETTINGS_GROUPS } from "./section-meta";
-
 const SECTION_COMPONENTS: Record<string, ComponentType> = {
 	profile: ProfileSection,
 	sessions: SessionsSection,
 	users: UsersSection,
 	sso: SsoSection,
 	"audit-logs": ShowAuditLogs,
+	"resource-limits": ResourceLimitsSection,
 	tags: TagManager,
 	whitelabeling: WhitelabelingSection,
 	"git-providers": ShowGitProviders,

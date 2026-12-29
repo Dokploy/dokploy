@@ -27,6 +27,7 @@ import {
 	getWebServerSettings,
 	type ImagePullProgress,
 	IS_CLOUD,
+	IS_DEMO,
 	isAdminPresent,
 	isPanelPortPublished,
 	isRequestFromPanelHost,
@@ -64,6 +65,7 @@ import {
 	writeTraefikSetup,
 } from "@dokploy/server";
 import { db } from "@dokploy/server/db";
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { checkPermission } from "@dokploy/server/services/permission";
 import { TRPCError } from "@trpc/server";
 import { eq, sql } from "drizzle-orm";
@@ -670,7 +672,7 @@ export const settingsRouter = createTRPCRouter({
 			return true;
 		}),
 	getUpdateData: protectedProcedure.mutation(async () => {
-		if (IS_CLOUD) {
+		if (IS_CLOUD || IS_DEMO) {
 			return DEFAULT_UPDATE_DATA;
 		}
 
@@ -1159,6 +1161,13 @@ export const settingsRouter = createTRPCRouter({
 	isCloud: publicProcedure.query(async () => {
 		return IS_CLOUD;
 	}),
+	demo: publicProcedure.query(() => {
+		if (!IS_DEMO) return null;
+		return {
+			email: process.env.DEMO_EMAIL ?? "",
+			password: process.env.DEMO_PASSWORD ?? "",
+		};
+	}),
 	isAdminPresent: publicProcedure.query(async () => {
 		return await isAdminPresent();
 	}),
@@ -1447,7 +1456,7 @@ export const settingsRouter = createTRPCRouter({
 	updateLogCleanup: adminProcedure
 		.input(
 			z.object({
-				cronExpression: z.string().nullable(),
+				cronExpression: cronExpressionSchema.or(z.literal("")).nullable(),
 			}),
 		)
 		.mutation(async ({ input, ctx }) => {

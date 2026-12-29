@@ -6,6 +6,7 @@ import {
 	ClipboardList,
 	Cloud,
 	CreditCard,
+	Gauge,
 	GitBranch,
 	Globe,
 	HardDrive,
@@ -53,8 +54,7 @@ export const SETTINGS_SECTION_META: {
 		label: "Profile",
 		group: "Account",
 		icon: User,
-		description:
-			"Your name, avatar, email, password, passkeys and two-factor authentication.",
+		description: "Your account and how you sign in.",
 	},
 	{
 		key: "sessions",
@@ -247,6 +247,15 @@ export const SETTINGS_SECTION_META: {
 		icon: ClipboardList,
 		description: "Who did what and when, across every project and setting.",
 		isEnabled: ({ permissions }) => !!permissions?.auditLog.read,
+	},
+	{
+		key: "resource-limits",
+		label: "Resource Limits",
+		group: "Enterprise",
+		icon: Gauge,
+		description:
+			"CPU and memory profiles per server that members cannot raise, with an override permission for chosen roles.",
+		isEnabled: ({ role }) => role === "owner" || role === "admin",
 	},
 	{
 		key: "whitelabeling",

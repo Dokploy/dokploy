@@ -35,6 +35,7 @@ interface Props {
 		| "volumeBackup";
 	refreshToken?: string;
 	serverId?: string;
+	initialOpenId?: string;
 }
 
 type Deployment = RouterOutputs["deployment"]["allByType"][number];
@@ -51,8 +52,9 @@ export const ShowDeployments = ({
 	type,
 	refreshToken,
 	serverId,
+	initialOpenId,
 }: Props) => {
-	const [activeLog, setActiveLog] = useState<Deployment | null>(null);
+	const [activeLogId, setActiveLogId] = useState(initialOpenId);
 	const [historyOpen, setHistoryOpen] = useState(true);
 	const [removingDeploymentIds, setRemovingDeploymentIds] = useState<
 		Set<string>
@@ -68,6 +70,8 @@ export const ShowDeployments = ({
 				refetchInterval: (query) => (query.state.error ? false : 1000),
 			},
 		);
+
+	const activeLog = deployments?.find((d) => d.deploymentId === activeLogId);
 
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -190,7 +194,7 @@ export const ShowDeployments = ({
 				<div className="flex min-w-0 flex-1 flex-col">
 					<button
 						type="button"
-						onClick={() => setActiveLog(deployment)}
+						onClick={() => setActiveLogId(deployment.deploymentId)}
 						className="truncate text-left text-sm font-medium after:absolute after:inset-0 after:rounded-lg"
 					>
 						{title}
@@ -226,7 +230,9 @@ export const ShowDeployments = ({
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end" className="w-48">
-						<DropdownMenuItem onSelect={() => setActiveLog(deployment)}>
+						<DropdownMenuItem
+							onSelect={() => setActiveLogId(deployment.deploymentId)}
+						>
 							View logs
 						</DropdownMenuItem>
 						{canRollback && (
@@ -443,7 +449,7 @@ export const ShowDeployments = ({
 					deployment={activeLog}
 					serverId={activeLog.buildServerId || serverId}
 					duration={durationOf(activeLog)}
-					onClose={() => setActiveLog(null)}
+					onClose={() => setActiveLogId(undefined)}
 				/>
 			)}
 		</div>

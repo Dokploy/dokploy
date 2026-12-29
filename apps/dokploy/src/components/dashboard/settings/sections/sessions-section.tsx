@@ -17,6 +17,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { describeAgent } from "~/lib/user-agent";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 
@@ -160,7 +161,7 @@ export function SessionsSection() {
 					>
 						<Button
 							variant="outline"
-							size="xs"
+							size="sm"
 							className="ml-auto"
 							isLoading={revoke.isPending}
 						>
@@ -194,7 +195,7 @@ export function SessionsSection() {
 							<span className="flex-1" />
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage === 0}
 								onClick={() => setPage(safePage - 1)}
 							>
@@ -203,7 +204,7 @@ export function SessionsSection() {
 							</Button>
 							<Button
 								variant="ghost"
-								size="xs"
+								size="sm"
 								disabled={safePage >= pageCount - 1}
 								onClick={() => setPage(safePage + 1)}
 							>
@@ -290,7 +291,7 @@ function SessionRow({
 					>
 						<Button
 							variant="ghost"
-							size="xs"
+							size="sm"
 							className="text-muted-foreground hover:text-destructive"
 							isLoading={isPending}
 						>
@@ -307,30 +308,3 @@ const isExpired = (s: Session) => new Date(s.expiresAt) <= new Date();
 
 const fullName = (u: { firstName: string | null; lastName: string | null }) =>
 	`${u.firstName ?? ""} ${u.lastName ?? ""}`.trim();
-
-function describeAgent(ua: string | null) {
-	if (!ua) return "Unknown";
-	if (/curl\/|wget\/|node|axios|python|go-http/i.test(ua)) return "CLI";
-	const browser = ua.includes("Edg/")
-		? "Edge"
-		: ua.includes("Firefox/")
-			? "Firefox"
-			: ua.includes("Chrome/")
-				? "Chrome"
-				: ua.includes("Safari/")
-					? "Safari"
-					: null;
-	const os = /iPhone|iPad/.test(ua)
-		? "iOS"
-		: ua.includes("Android")
-			? "Android"
-			: ua.includes("Mac OS X")
-				? "macOS"
-				: ua.includes("Windows")
-					? "Windows"
-					: ua.includes("Linux")
-						? "Linux"
-						: null;
-	if (!browser) return ua.slice(0, 40);
-	return os ? `${browser} on ${os}` : browser;
-}

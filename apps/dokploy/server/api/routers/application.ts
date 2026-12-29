@@ -1,6 +1,7 @@
 import {
 	assertPreviewMatchesAuthSettings,
 	assertRepositorySourceAllowed,
+	assertResourceLimitsWrite,
 	assertServiceCredentialAccess,
 	clearOldDeployments,
 	createApplication,
@@ -47,6 +48,7 @@ import {
 	assertNoTraefikLabels,
 	checkEnvironmentAccess,
 	checkServiceAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 	getDomainRestriction,
@@ -104,7 +106,7 @@ export const applicationRouter = createTRPCRouter({
 				const environment = await findEnvironmentById(input.environmentId);
 				const project = await findProjectById(environment.projectId);
 
-				await checkServiceAccess(ctx, project.projectId, "create");
+				await checkServiceCreationAccess(ctx, environment);
 
 				const webServerSettings = await getWebServerSettings();
 				if (
@@ -139,7 +141,7 @@ export const applicationRouter = createTRPCRouter({
 				await addNewService(ctx, newApplication.applicationId);
 				await audit(ctx, {
 					action: "create",
-					resourceType: "service",
+					resourceType: "application",
 					resourceId: newApplication.applicationId,
 					resourceName: newApplication.appName,
 				});
@@ -168,7 +170,7 @@ export const applicationRouter = createTRPCRouter({
 			const environment = await findEnvironmentById(input.environmentId);
 			const project = await findProjectById(environment.projectId);
 
-			await checkServiceAccess(ctx, project.projectId, "create");
+			await checkServiceCreationAccess(ctx, environment);
 
 			if (project.organizationId !== ctx.session.activeOrganizationId) {
 				throw new TRPCError({
@@ -233,7 +235,7 @@ export const applicationRouter = createTRPCRouter({
 
 			await audit(ctx, {
 				action: "create",
-				resourceType: "service",
+				resourceType: "application",
 				resourceId: newApplication.applicationId,
 				resourceName: newApplication.appName,
 			});
@@ -421,7 +423,7 @@ export const applicationRouter = createTRPCRouter({
 
 			await audit(ctx, {
 				action: "delete",
-				resourceType: "service",
+				resourceType: "application",
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});
@@ -582,6 +584,7 @@ export const applicationRouter = createTRPCRouter({
 				githubId: input.githubId,
 				watchPaths: input.watchPaths,
 				triggerType: input.triggerType,
+				triggerTags: input.triggerTags,
 				enableSubmodules: input.enableSubmodules,
 			});
 			const application = await findApplicationById(input.applicationId);
@@ -771,6 +774,7 @@ export const applicationRouter = createTRPCRouter({
 				buildPath: "/",
 				githubId: null,
 				triggerType: "push",
+				triggerTags: null,
 
 				gitlabRepository: null,
 				gitlabOwner: null,
@@ -844,6 +848,12 @@ export const applicationRouter = createTRPCRouter({
 			);
 			await assertNoTraefikLabels(ctx, input.labelsSwarm, () =>
 				findApplicationById(input.applicationId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"application",
+				await findApplicationById(input.applicationId),
+				input,
 			);
 
 			if (
@@ -1068,7 +1078,7 @@ export const applicationRouter = createTRPCRouter({
 			const application = await findApplicationById(input.applicationId);
 			await audit(ctx, {
 				action: "update",
-				resourceType: "service",
+				resourceType: "application",
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});
@@ -1085,7 +1095,7 @@ export const applicationRouter = createTRPCRouter({
 			const application = await findApplicationById(input.applicationId);
 			await audit(ctx, {
 				action: "update",
-				resourceType: "service",
+				resourceType: "application",
 				resourceId: application.applicationId,
 				resourceName: application.appName,
 			});

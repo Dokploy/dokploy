@@ -40,7 +40,7 @@ export function AlertBlock({
 				{icon || <Icon />}
 			</div>
 			<div className="min-w-0 flex-1">
-				<span className="whitespace-pre-wrap text-[13px] leading-[1.45] wrap-break-word text-foreground/85">
+				<span className="whitespace-pre-wrap text-[14px] leading-[1.45] wrap-break-word text-foreground/85">
 					{children}
 				</span>
 				{typeof children === "string" && <BillingLink message={children} />}

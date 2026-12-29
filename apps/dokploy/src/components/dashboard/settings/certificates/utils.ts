@@ -264,7 +264,7 @@ export const getExpirationStatus = (certData: string) => {
 		(expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
 	);
 
-	if (daysUntilExpiration < 0) {
+	if (expirationDate < now) {
 		return {
 			status: "expired" as const,
 			className: "text-red-500",
@@ -335,7 +335,7 @@ export const getCertificateChainExpirationDetails = (certData: string) => {
 		let className: string;
 		let message: string;
 
-		if (daysUntilExpiration < 0) {
+		if (expirationDate < now) {
 			status = "expired";
 			className = "text-red-500";
 			message = `Expired on ${expirationDate.toLocaleDateString([], {

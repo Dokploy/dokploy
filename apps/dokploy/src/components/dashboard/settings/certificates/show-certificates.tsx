@@ -65,13 +65,7 @@ export const ShowCertificates = () => {
 						<Fragment key={certificate.certificateId}>
 							<Row
 								title={<span className="truncate">{certificate.name}</span>}
-								meta={[
-									commonName,
-									certificate.server?.name ?? "Dokploy server",
-									expiration.status !== "valid" &&
-										certificate.autoRenew &&
-										"Auto-renewal on",
-								]
+								meta={[commonName, certificate.server?.name ?? "Dokploy server"]
 									.filter(Boolean)
 									.join(" · ")}
 								status={

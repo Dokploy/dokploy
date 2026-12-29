@@ -213,9 +213,28 @@ export const SearchCommand = () => {
 						<FolderIcon className="size-4 shrink-0 text-muted-foreground" />
 						Projects
 					</CommandItem>
+					{(permissions?.service.read ||
+						permissions?.domain.read ||
+						permissions?.deployment.read ||
+						permissions?.backup.read ||
+						permissions?.volumeBackup.read) && (
+						<CommandItem
+							onSelect={() => go(() => navigate({ to: "/services" }))}
+						>
+							<Boxes className="size-4 shrink-0 text-muted-foreground" />
+							Services
+						</CommandItem>
+					)}
 					{permissions?.deployment.read && (
 						<CommandItem
-							onSelect={() => go(() => navigate({ to: "/deployments" }))}
+							onSelect={() =>
+								go(() =>
+									navigate({
+										to: "/services",
+										search: { view: "deployments" },
+									}),
+								)
+							}
 						>
 							<RocketIcon className="size-4 shrink-0 text-muted-foreground" />
 							Deployments

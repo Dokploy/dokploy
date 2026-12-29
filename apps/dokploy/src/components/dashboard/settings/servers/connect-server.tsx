@@ -29,7 +29,6 @@ import { api } from "~/utils/api";
 
 const Schema = z.object({
 	name: z.string().trim().min(1, { message: "Name is required" }).max(100),
-	description: z.string().max(200).optional(),
 	serverType: z.enum(["deploy", "build"]).default("deploy"),
 	enableDockerCleanup: z.boolean().default(true),
 	runSetup: z.boolean().default(true),
@@ -89,7 +88,6 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 	const form = useForm({
 		defaultValues: {
 			name: "",
-			description: "",
 			serverType: "deploy",
 			enableDockerCleanup: true,
 			runSetup: true,
@@ -100,7 +98,6 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 	const onSubmit = async (data: Schema) => {
 		const result = await mutateAsync({
 			name: data.name,
-			description: data.description || undefined,
 			serverType: data.serverType,
 			enableDockerCleanup: data.enableDockerCleanup,
 		}).catch(() => null);
@@ -232,34 +229,19 @@ export const ConnectServer = ({ session, onCompleteSetup, onClose }: Props) => {
 						to create more.
 					</p>
 				)}
-				<div className="grid gap-4 sm:grid-cols-2">
-					<FormField
-						control={form.control}
-						name="name"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Name</FormLabel>
-								<FormControl>
-									<Input placeholder="Production" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<FormField
-						control={form.control}
-						name="description"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Description</FormLabel>
-								<FormControl>
-									<Input placeholder="Optional" maxLength={200} {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-				</div>
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Name</FormLabel>
+							<FormControl>
+								<Input placeholder="Production" {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
 				<ServerTypeField control={form.control} />
 				<div className="divide-y divide-border rounded-lg border border-border">
 					<FormField

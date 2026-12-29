@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ImpersonationBar } from "~/components/dashboard/impersonation/impersonation-bar";
 import { CloudOnboarding } from "~/components/dashboard/onboarding/cloud/cloud-onboarding";
 import {
 	clearOnboardingActive,
@@ -74,6 +75,7 @@ function Onboarding() {
 	const { data } = api.project.onboardingStatus.useQuery();
 	const { data: isCloud } = api.settings.isCloud.useQuery();
 	const { data: permissions } = api.user.getPermissions.useQuery();
+	const { data: haveRootAccess } = api.user.haveRootAccess.useQuery();
 	const { data: servers } = api.server.withSSHKey.useQuery(undefined, {
 		enabled: isCloud === true,
 	});
@@ -135,15 +137,19 @@ function Onboarding() {
 
 	if (!data || isCloud === undefined) return null;
 
-	if (isCloud) {
-		return (
-			<CloudOnboarding
-				key={wizardStep ?? "saved"}
-				initialStep={wizardStep ?? data.onboardingStep}
-				onClose={closeWizard}
-			/>
-		);
-	}
-
-	return <OnboardingWizard onClose={closeWizard} />;
+	return (
+		<>
+			{isCloud ? (
+				<CloudOnboarding
+					key={wizardStep ?? "saved"}
+					initialStep={wizardStep ?? data.onboardingStep}
+					onClose={closeWizard}
+				/>
+			) : (
+				<OnboardingWizard onClose={closeWizard} />
+			)}
+			{/* Support impersonating a user who has not picked a plan lands here and needs a way back. */}
+			{haveRootAccess === true && <ImpersonationBar />}
+		</>
+	);
 }

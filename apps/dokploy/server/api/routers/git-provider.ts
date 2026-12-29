@@ -117,7 +117,7 @@ export const gitProviderRouter = createTRPCRouter({
 		}));
 	}),
 
-	toggleShare: protectedProcedure
+	toggleShare: withPermission("gitProviders", "create")
 		.use(requireSensitiveVerification)
 		.input(apiToggleShareGitProvider)
 		.mutation(async ({ input, ctx }) => {

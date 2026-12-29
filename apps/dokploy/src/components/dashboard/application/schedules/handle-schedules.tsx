@@ -1,3 +1,4 @@
+import { cronExpressionSchema } from "@dokploy/server/db/validations/cron";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { CheckIcon, ChevronsUpDown, Pencil, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -54,21 +55,50 @@ import {
 } from "./schedule-fields";
 import { getTimezoneLabel, TIMEZONES } from "./timezones";
 
+const DATABASE_TYPES = [
+	"postgres",
+	"mysql",
+	"mariadb",
+	"mongo",
+	"redis",
+	"libsql",
+] as const;
+
+const SCHEDULE_TYPES = [
+	"application",
+	"compose",
+	"server",
+	"dokploy-server",
+	...DATABASE_TYPES,
+] as const;
+
+export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
+
+const isDatabase = (type?: ScheduleType) =>
+	DATABASE_TYPES.some((databaseType) => databaseType === type);
+
+const runsCommand = (type?: ScheduleType) =>
+	type === "application" || type === "compose" || isDatabase(type);
+
+const COMMAND_PLACEHOLDERS: Partial<Record<ScheduleType, string>> = {
+	postgres: 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "VACUUM ANALYZE"',
+	mysql: 'mysql -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1"',
+	mariadb: 'mariadb -u root -p"$MARIADB_ROOT_PASSWORD" -e "SELECT 1"',
+	mongo:
+		'mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --eval "db.stats()"',
+	redis: 'redis-cli -a "$REDIS_PASSWORD" DBSIZE',
+	libsql: "ls -lh /var/lib/sqld",
+};
+
 const formSchema = z
 	.object({
 		name: z.string().min(1, "Name is required"),
-		description: z.string().optional(),
-		cronExpression: z.string().min(1, "Cron expression is required"),
+		cronExpression: cronExpressionSchema,
 		shellType: z.enum(["bash", "sh"]).default("bash"),
 		command: z.string(),
 		enabled: z.boolean().default(true),
 		serviceName: z.string(),
-		scheduleType: z.enum([
-			"application",
-			"compose",
-			"server",
-			"dokploy-server",
-		]),
+		scheduleType: z.enum(SCHEDULE_TYPES),
 		script: z.string(),
 		timezone: z.string().optional(),
 	})
@@ -93,11 +123,7 @@ const formSchema = z
 			});
 		}
 
-		if (
-			(data.scheduleType === "application" ||
-				data.scheduleType === "compose") &&
-			!data.command
-		) {
+		if (runsCommand(data.scheduleType) && !data.command) {
 			ctx.addIssue({
 				code: z.ZodIssueCode.custom,
 				message: "Command is required",
@@ -109,7 +135,7 @@ const formSchema = z
 interface Props {
 	id?: string;
 	scheduleId?: string;
-	scheduleType?: "application" | "compose" | "server" | "dokploy-server";
+	scheduleType?: ScheduleType;
 }
 
 export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
@@ -120,9 +146,8 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		resolver: standardSchemaResolver(formSchema),
 		defaultValues: {
 			name: "",
-			description: "",
 			cronExpression: "",
-			shellType: "bash",
+			shellType: isDatabase(scheduleType) ? "sh" : "bash",
 			command: "",
 			enabled: true,
 			serviceName: "",
@@ -160,7 +185,6 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 		if (scheduleId && schedule) {
 			form.reset({
 				name: schedule.name,
-				description: schedule.description || "",
 				cronExpression: schedule.cronExpression,
 				shellType: schedule.shellType,
 				command: schedule.command,
@@ -189,6 +213,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 			...(scheduleType === "compose" && {
 				composeId: id || "",
 			}),
+			...(isDatabase(scheduleType) && { [`${scheduleType}Id`]: id || "" }),
 			...(scheduleType === "server" && {
 				serverId: id || "",
 			}),
@@ -226,7 +251,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 						<Pencil className="size-3.5" />
 					</Button>
 				) : (
-					<Button size="xs">
+					<Button size="sm">
 						<Plus className="size-3.5" />
 						Add schedule
 					</Button>
@@ -266,34 +291,19 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							/>
 						)}
 
-						<div className="grid gap-4 sm:grid-cols-2">
-							<FormField
-								control={form.control}
-								name="name"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Name</FormLabel>
-										<FormControl>
-											<Input placeholder="Nightly cleanup" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="description"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Description</FormLabel>
-										<FormControl>
-											<Input placeholder="Optional" {...field} />
-										</FormControl>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-						</div>
+						<FormField
+							control={form.control}
+							name="name"
+							render={({ field }) => (
+								<FormItem>
+									<FormLabel>Name</FormLabel>
+									<FormControl>
+										<Input placeholder="Nightly cleanup" {...field} />
+									</FormControl>
+									<FormMessage />
+								</FormItem>
+							)}
+						/>
 
 						<ScheduleFormField
 							name="cronExpression"
@@ -360,8 +370,7 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 							)}
 						/>
 
-						{(scheduleTypeForm === "application" ||
-							scheduleTypeForm === "compose") && (
+						{runsCommand(scheduleTypeForm) && (
 							<div className="grid gap-2">
 								<FormLabel>Command</FormLabel>
 								<div className="flex gap-2">
@@ -394,7 +403,10 @@ export const HandleSchedules = ({ id, scheduleId, scheduleType }: Props) => {
 											<FormItem className="flex-1">
 												<FormControl>
 													<Input
-														placeholder="npm run cleanup"
+														placeholder={
+															COMMAND_PLACEHOLDERS[scheduleTypeForm] ??
+															"npm run cleanup"
+														}
 														className="font-mono"
 														{...field}
 													/>

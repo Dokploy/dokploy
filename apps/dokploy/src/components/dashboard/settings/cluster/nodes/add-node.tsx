@@ -35,7 +35,7 @@ export const AddNode = ({ serverId, kind, disabled }: Props) => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs" variant="outline" disabled={disabled}>
+				<Button size="sm" variant="outline" disabled={disabled}>
 					<PlusIcon className="size-3.5" />
 					{kind === "worker" ? "Add worker" : "Add manager"}
 				</Button>

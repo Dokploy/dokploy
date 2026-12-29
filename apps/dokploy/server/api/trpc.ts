@@ -7,7 +7,7 @@
  * need to use are documented accordingly near the end.
  */
 
-import { IS_CLOUD } from "@dokploy/server/constants";
+import { IS_CLOUD, IS_DEMO } from "@dokploy/server/constants";
 // import { getServerAuthSession } from "@/server/auth";
 import { db } from "@dokploy/server/db";
 import { hasValidLicense, isInstanceOwner } from "@dokploy/server/index";
@@ -16,13 +16,20 @@ import {
 	emitAuditEvent,
 	isAuditStreamEnabled,
 	redactAuditValue,
+	redactResponseSecrets,
+	redactUnreadableEnv,
 	requestAuditFields,
 } from "@dokploy/server/lib/audit-stream";
-import { validateRequest } from "@dokploy/server/lib/auth";
+import { validateApiRequest } from "@dokploy/server/lib/auth";
+import {
+	type RestrictedApiKey,
+	runWithApiKey,
+} from "@dokploy/server/services/api-key-access";
 import {
 	checkPermission,
 	resolvePermissions,
 } from "@dokploy/server/services/permission";
+import { takeAuditSnapshot } from "@dokploy/server/services/proprietary/audit-changes";
 import {
 	isSensitiveActionAllowed,
 	SENSITIVE_VERIFICATION_REQUIRED,
@@ -39,8 +46,17 @@ import type { Session, User } from "better-auth";
 import { nanoid } from "nanoid";
 import superjson from "superjson";
 import { ZodError } from "zod";
+import { DEMO_HIDDEN_MESSAGE, DEMO_READ_ONLY_MESSAGE } from "@/lib/demo";
 import { hasPlanAccess } from "@/server/utils/billing";
 import { shouldAuditProcedure } from "./utils/audit";
+import { auditDeniedProcedure } from "./utils/audit-denied";
+import {
+	hideServerDetails,
+	isHiddenInDemo,
+	maskContainerEnv,
+	maskToken,
+} from "./utils/demo-privacy";
+import { isAllowedForOAuthClient } from "./utils/oauth-access";
 
 type Resource = keyof typeof statements;
 type ActionOf<R extends Resource> = (typeof statements)[R][number];
@@ -69,6 +85,8 @@ interface CreateContextOptions {
 				authMethod?: string | null;
 				authProviderId?: string | null;
 				signInBlock?: SignInBlock;
+				restrictedApiKey?: RestrictedApiKey;
+				oauthClientId?: string;
 		  })
 		| null;
 	req: CreateNextContextOptions["req"];
@@ -105,7 +123,7 @@ export const createTRPCContext = async (opts: CreateNextContextOptions) => {
 	const { req, res } = opts;
 
 	// Get from the request
-	const { session, user } = await validateRequest(req);
+	const { session, user } = await validateApiRequest(req);
 
 	return createInnerTRPCContext({
 		req,
@@ -169,14 +187,75 @@ const t = initTRPC
  */
 export const createTRPCRouter = t.router;
 
-const auditedProcedure = t.procedure.use(
+const DEMO_ALLOWED_MUTATIONS = new Set(["settings.getUpdateData"]);
+
+const readOnlyDemoProcedure = t.procedure.use(
+	async ({ path, type, getRawInput, next }) => {
+		if (!IS_DEMO) return next();
+		if (type !== "query" && !DEMO_ALLOWED_MUTATIONS.has(path)) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: DEMO_READ_ONLY_MESSAGE,
+			});
+		}
+		if (isHiddenInDemo(path, await getRawInput())) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: DEMO_HIDDEN_MESSAGE,
+			});
+		}
+		const result = await next();
+		if (!result.ok) {
+			result.error.message = await hideServerDetails(result.error.message);
+			return result;
+		}
+		return {
+			...result,
+			data: await hideServerDetails(
+				maskContainerEnv(path, maskToken(path, result.data)),
+			),
+		};
+	},
+);
+
+const auditedProcedure = readOnlyDemoProcedure.use(
 	async ({ ctx, path, type, getRawInput, next }) => {
-		if (!isAuditStreamEnabled()) return next();
 		const auditRequestId = nanoid();
 		const startedAt = Date.now();
-		const result = await next({ ctx: { auditRequestId } });
+		const auditSnapshot =
+			ctx.user && type === "mutation"
+				? await takeAuditSnapshot(path, getRawInput, {
+						userId: ctx.user.id,
+						organizationId: ctx.session?.activeOrganizationId ?? "",
+					})
+				: undefined;
+		const result = await next({
+			ctx: { auditRequestId, auditPath: path, auditSnapshot },
+		});
 		const errorCode = result.ok ? undefined : result.error.code;
-		if (shouldAuditProcedure(path, type, errorCode)) {
+
+		if (
+			!result.ok &&
+			type === "mutation" &&
+			(errorCode === "FORBIDDEN" || errorCode === "UNAUTHORIZED") &&
+			result.error.message !== SENSITIVE_VERIFICATION_REQUIRED &&
+			ctx.user &&
+			ctx.session?.activeOrganizationId
+		) {
+			await auditDeniedProcedure(
+				{
+					user: ctx.user,
+					session: ctx.session,
+					req: ctx.req,
+					auditRequestId,
+					auditSnapshot,
+				},
+				path,
+				result.error.message,
+			);
+		}
+
+		if (isAuditStreamEnabled() && shouldAuditProcedure(path, type, errorCode)) {
 			// The procedure already ran; a logging failure must not turn it into a 500.
 			try {
 				const input = await getRawInput().catch(() => undefined);
@@ -196,6 +275,89 @@ const auditedProcedure = t.procedure.use(
 			}
 		}
 		return result;
+	},
+);
+
+const delegatedAccessProcedure = auditedProcedure.use(({ ctx, path, next }) => {
+	if (ctx.session?.oauthClientId && !isAllowedForOAuthClient(path)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "This action is not available to connected apps",
+		});
+	}
+	return next();
+});
+
+// These act on the user or the organization itself, beyond what permissions cover.
+const ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS = [
+	"user.",
+	"organization.",
+	"ownershipTransfer.",
+	"sensitiveAction.",
+	"licenseKey.",
+	"stripe.",
+	"cloudServer.",
+	"mcp.",
+];
+
+const PATHS_OPEN_TO_RESTRICTED_API_KEYS = new Set([
+	"user.session",
+	"user.getPermissions",
+	"organization.active",
+]);
+
+// They return a file as plain text, where secrets can't be told apart.
+const PATHS_CLOSED_TO_READ_ONLY_API_KEYS = new Set([
+	"patch.readRepoFile",
+	"mounts.readFileContent",
+]);
+
+const restrictedApiKeyProcedure = delegatedAccessProcedure.use(
+	async ({ ctx, path, type, next }) => {
+		const apiKey = ctx.session?.restrictedApiKey;
+		if (!apiKey) return next();
+
+		if (
+			!PATHS_OPEN_TO_RESTRICTED_API_KEYS.has(path) &&
+			ROUTERS_CLOSED_TO_RESTRICTED_API_KEYS.some((router) =>
+				path.startsWith(router),
+			)
+		) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "This action requires an API key with full access",
+			});
+		}
+
+		const isReadOnly = apiKey.access.type === "readOnly";
+		if (
+			isReadOnly &&
+			(type !== "query" || PATHS_CLOSED_TO_READ_ONLY_API_KEYS.has(path))
+		) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "This action is not available to read-only API keys",
+			});
+		}
+
+		return runWithApiKey(apiKey, async () => {
+			const result = await next();
+			if (!result.ok) return result;
+			if (isReadOnly) {
+				return { ...result, data: redactResponseSecrets(result.data) };
+			}
+			const permissions = await resolvePermissions({
+				user: { id: apiKey.member.userId },
+				session: { activeOrganizationId: apiKey.member.organizationId },
+			});
+			return {
+				...result,
+				data: redactUnreadableEnv(
+					result.data,
+					(permission) => permissions[permission].read,
+				),
+			};
+		});
 	},
 );
 
@@ -243,7 +405,7 @@ const PATHS_ALLOWED_WHEN_SIGN_IN_BLOCKED = new Set([
 	"organization.setDefault",
 ]);
 
-const signInRequirementProcedure = auditedProcedure.use(
+const signInRequirementProcedure = restrictedApiKeyProcedure.use(
 	({ ctx, path, next }) => {
 		const block = ctx.session?.signInBlock;
 		if (
@@ -288,7 +450,7 @@ const planProcedure = signInRequirementProcedure.use(
  * guarantee that a user querying is authorized, but you can still access user session data if they
  * are logged in.
  */
-export const publicProcedure = auditedProcedure;
+export const publicProcedure = restrictedApiKeyProcedure;
 
 /**
  * Protected (authenticated) procedure
@@ -400,7 +562,7 @@ export const selfHostedProcedure = protectedProcedure.use(({ next }) => {
 
 export const instanceOwnerProcedure = selfHostedProcedure.use(
 	async ({ ctx, next }) => {
-		if (!(await isInstanceOwner(ctx.user.id))) {
+		if (ctx.session.restrictedApiKey || !(await isInstanceOwner(ctx.user.id))) {
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "Only the instance owner can do this",
@@ -445,6 +607,9 @@ export const requireSensitiveVerification = t.middleware(
 		const allowed = await isSensitiveActionAllowed({
 			sessionId: ctx.session?.id,
 			isApiKeyRequest: !!ctx.req?.headers?.["x-api-key"],
+			oauthOrganizationId: ctx.session?.oauthClientId
+				? ctx.session.activeOrganizationId
+				: undefined,
 		});
 		if (!allowed) {
 			throw new TRPCError({

@@ -16,11 +16,8 @@ import { Client } from "ssh2";
 import { IS_CLOUD } from "../constants";
 import { getDokployImageTag } from "../services/settings";
 import { pullImage, pullRemoteImage } from "../utils/docker/utils";
-import {
-	execAsync,
-	execAsyncRemote,
-	sshKeepalive,
-} from "../utils/process/execAsync";
+import { execAsync, execAsyncRemote } from "../utils/process/execAsync";
+import { sshKeepalive } from "../utils/process/sshPool";
 import { getRemoteDocker } from "../utils/servers/remote-docker";
 
 const SERVICE_NAME = "dokploy-agent";

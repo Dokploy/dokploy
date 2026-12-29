@@ -1,25 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { formatDistanceToNow } from "date-fns";
+import { DateTooltip } from "~/components/shared/date-tooltip";
+import { TagBadge } from "~/components/shared/tag-badge";
 import { ProjectActions } from "./project-actions";
-import type { ProjectRow } from "./project-services";
-import { STATUS_LABEL, StatusDot } from "./status-dot";
+import type { ProjectRow } from "./projects-home";
 
 interface Props {
 	rows: ProjectRow[];
 }
 
-const TH = "app-label border-b border-border px-[18px] py-3 font-normal";
-const TD = "border-b border-accent px-[18px] py-3.5";
+const TH =
+	"border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground";
+const TD = "border-b border-border px-4 py-3 group-last:border-b-0";
 
 export const ProjectsTable = ({ rows }: Props) => (
-	<div className="relative overflow-x-auto border border-border bg-card rounded-lg">
+	<div className="relative overflow-x-auto rounded-lg border border-border">
 		<table className="w-full min-w-[760px] border-collapse text-sm">
 			<thead>
 				<tr className="text-left">
 					<th className={TH}>Project</th>
 					<th className={TH}>Services</th>
 					<th className={TH}>Environments</th>
-					<th className={TH}>Status</th>
 					<th className={`${TH} text-right`}>Created</th>
 					<th className={TH}>
 						<span className="sr-only">Actions</span>
@@ -27,16 +27,16 @@ export const ProjectsTable = ({ rows }: Props) => (
 				</tr>
 			</thead>
 			<tbody>
-				{rows.map(({ project, services, health }) => (
+				{rows.map(({ project, serviceCount }) => (
 					<tr
 						key={project.projectId}
-						className="relative transition-colors hover:bg-muted"
+						className="group relative transition-colors hover:bg-card"
 					>
 						<td className={TD}>
 							<Link
 								to="/project/$projectId"
 								params={{ projectId: project.projectId }}
-								className="font-semibold after:absolute after:inset-0"
+								className="font-medium after:absolute after:inset-0"
 							>
 								{project.name}
 							</Link>
@@ -45,28 +45,38 @@ export const ProjectsTable = ({ rows }: Props) => (
 									{project.description}
 								</div>
 							)}
-						</td>
-						<td className={`${TD} text-foreground/85`}>{services.length}</td>
-						<td className={`${TD} font-sans text-xs text-muted-foreground`}>
-							{project.environments.map((env) => env.name).join(", ")}
-						</td>
-						<td className={TD}>
-							<span className="inline-flex items-center gap-1.5 text-[13px]">
-								<StatusDot status={health} className="size-2" />
-								{STATUS_LABEL[health]}
-							</span>
+							{project.projectTags.length > 0 && (
+								<div className="mt-1.5 flex flex-wrap gap-1.5">
+									{project.projectTags.map((pt) => (
+										<TagBadge
+											key={pt.tag.tagId}
+											name={pt.tag.name}
+											color={pt.tag.color}
+										/>
+									))}
+								</div>
+							)}
 						</td>
 						<td
-							className={`${TD} text-right font-sans text-xs text-muted-foreground`}
+							className={`${TD} text-[14px] text-muted-foreground tabular-nums`}
 						>
-							{formatDistanceToNow(new Date(project.createdAt), {
-								addSuffix: true,
-							})}
+							{serviceCount}
+						</td>
+						<td className={`${TD} text-[14px] text-muted-foreground`}>
+							{project.environments.map((env) => env.name).join(", ")}
+						</td>
+						<td
+							className={`${TD} text-right text-[14px] text-muted-foreground`}
+						>
+							<DateTooltip
+								date={project.createdAt}
+								className="relative z-10 text-[14px]"
+							/>
 						</td>
 						<td className={`${TD} w-12 text-right`}>
 							<ProjectActions
 								project={project}
-								hasServices={services.length > 0}
+								hasServices={serviceCount > 0}
 							/>
 						</td>
 					</tr>

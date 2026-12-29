@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as InvitationRouteImport } from './routes/invitation'
+import { Route as McpConsentRouteImport } from './routes/mcp-consent'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as OwnershipTransferRouteImport } from './routes/ownership-transfer'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -19,8 +20,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SendResetPasswordRouteImport } from './routes/send-reset-password'
 import { Route as SignInRequirementRouteImport } from './routes/sign-in-requirement'
 import { Route as SwaggerRouteImport } from './routes/swagger'
-import { Route as AppDeploymentsRouteImport } from './routes/_app/deployments'
 import { Route as AppProjectsRouteImport } from './routes/_app/projects'
+import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AcceptInvitationAcceptInvitationRouteImport } from './routes/accept-invitation/$acceptInvitation'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard/$'
 import { Route as DashboardHomeRouteImport } from './routes/dashboard/home'
@@ -54,6 +55,11 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const InvitationRoute = InvitationRouteImport.update({
   id: '/invitation',
   path: '/invitation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const McpConsentRoute = McpConsentRouteImport.update({
+  id: '/mcp-consent',
+  path: '/mcp-consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -91,14 +97,14 @@ const SwaggerRoute = SwaggerRouteImport.update({
   path: '/swagger',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppDeploymentsRoute = AppDeploymentsRouteImport.update({
-  id: '/deployments',
-  path: '/deployments',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppProjectsRoute = AppProjectsRouteImport.update({
   id: '/projects',
   path: '/projects',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppServicesRoute = AppServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AcceptInvitationAcceptInvitationRoute =
@@ -218,6 +224,7 @@ const AppSettingsDnsDnsProviderIdZoneIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -225,8 +232,8 @@ export interface FileRoutesByFullPath {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof AppDeploymentsRoute
   '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -251,6 +258,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -258,8 +266,8 @@ export interface FileRoutesByTo {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/deployments': typeof AppDeploymentsRoute
   '/projects': typeof AppProjectsRoute
+  '/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -285,6 +293,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_app': typeof AppRouteRouteWithChildren
   '/invitation': typeof InvitationRoute
+  '/mcp-consent': typeof McpConsentRoute
   '/onboarding': typeof OnboardingRoute
   '/ownership-transfer': typeof OwnershipTransferRoute
   '/register': typeof RegisterRoute
@@ -292,8 +301,8 @@ export interface FileRoutesById {
   '/send-reset-password': typeof SendResetPasswordRoute
   '/sign-in-requirement': typeof SignInRequirementRoute
   '/swagger': typeof SwaggerRoute
-  '/_app/deployments': typeof AppDeploymentsRoute
   '/_app/projects': typeof AppProjectsRoute
+  '/_app/services': typeof AppServicesRoute
   '/accept-invitation/$acceptInvitation': typeof AcceptInvitationAcceptInvitationRoute
   '/dashboard/$': typeof DashboardSplatRoute
   '/dashboard/home': typeof DashboardHomeRoute
@@ -320,6 +329,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -327,8 +337,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/deployments'
     | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -360,8 +371,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/deployments'
     | '/projects'
+    | '/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_app'
     | '/invitation'
+    | '/mcp-consent'
     | '/onboarding'
     | '/ownership-transfer'
     | '/register'
@@ -393,8 +405,8 @@ export interface FileRouteTypes {
     | '/send-reset-password'
     | '/sign-in-requirement'
     | '/swagger'
-    | '/_app/deployments'
     | '/_app/projects'
+    | '/_app/services'
     | '/accept-invitation/$acceptInvitation'
     | '/dashboard/$'
     | '/dashboard/home'
@@ -421,6 +433,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   InvitationRoute: typeof InvitationRoute
+  McpConsentRoute: typeof McpConsentRoute
   OnboardingRoute: typeof OnboardingRoute
   OwnershipTransferRoute: typeof OwnershipTransferRoute
   RegisterRoute: typeof RegisterRoute
@@ -454,6 +467,13 @@ declare module '@tanstack/react-router' {
       path: '/invitation'
       fullPath: '/invitation'
       preLoaderRoute: typeof InvitationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mcp-consent': {
+      id: '/mcp-consent'
+      path: '/mcp-consent'
+      fullPath: '/mcp-consent'
+      preLoaderRoute: typeof McpConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -505,18 +525,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SwaggerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/deployments': {
-      id: '/_app/deployments'
-      path: '/deployments'
-      fullPath: '/deployments'
-      preLoaderRoute: typeof AppDeploymentsRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/projects': {
       id: '/_app/projects'
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof AppProjectsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/services': {
+      id: '/_app/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof AppServicesRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/accept-invitation/$acceptInvitation': {
@@ -700,8 +720,8 @@ const AppInfrastructureServerIdRouteRouteWithChildren =
   )
 
 interface AppRouteRouteChildren {
-  AppDeploymentsRoute: typeof AppDeploymentsRoute
   AppProjectsRoute: typeof AppProjectsRoute
+  AppServicesRoute: typeof AppServicesRoute
   AppInfrastructureServerIdRouteRoute: typeof AppInfrastructureServerIdRouteRouteWithChildren
   AppProjectProjectIdRoute: typeof AppProjectProjectIdRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
@@ -713,8 +733,8 @@ interface AppRouteRouteChildren {
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
-  AppDeploymentsRoute: AppDeploymentsRoute,
   AppProjectsRoute: AppProjectsRoute,
+  AppServicesRoute: AppServicesRoute,
   AppInfrastructureServerIdRouteRoute:
     AppInfrastructureServerIdRouteRouteWithChildren,
   AppProjectProjectIdRoute: AppProjectProjectIdRoute,
@@ -735,6 +755,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   InvitationRoute: InvitationRoute,
+  McpConsentRoute: McpConsentRoute,
   OnboardingRoute: OnboardingRoute,
   OwnershipTransferRoute: OwnershipTransferRoute,
   RegisterRoute: RegisterRoute,

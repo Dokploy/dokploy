@@ -1,9 +1,17 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+	ResourceProfileNotice,
+	useResourceProfile,
+} from "~/components/proprietary/resource-limits/resource-profile-notice";
+import {
+	formatCpu,
+	formatMemory,
+} from "~/components/proprietary/resource-limits/units";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import {
@@ -22,65 +30,9 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "~/components/ui/select";
+import { MB, NANO_CPU, UnitInput } from "~/components/ui/unit-input";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
-
-const MB = 1024 * 1024;
-const NANO_CPU = 1_000_000_000;
-
-// Swarm stores bytes and nano CPUs; people think in MB and CPUs.
-const UnitInput = ({
-	value,
-	onChange,
-	unit,
-	factor,
-	step,
-	placeholder,
-}: {
-	value?: string;
-	onChange: (value: string) => void;
-	unit: string;
-	factor: number;
-	step: number;
-	placeholder: string;
-}) => {
-	const current = value ? Number(value) / factor : 0;
-	const set = (next: number) =>
-		onChange(next <= 0 ? "" : String(Math.round(next * factor)));
-	return (
-		<div className="flex h-9 items-center rounded-md border border-input bg-card pr-1 focus-within:border-muted-foreground/30">
-			<input
-				type="number"
-				min={0}
-				step={step}
-				value={value ? current : ""}
-				placeholder={placeholder}
-				onChange={(e) =>
-					e.target.value === "" ? onChange("") : set(Number(e.target.value))
-				}
-				className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground/70 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-			/>
-			<span className="pr-1.5 text-xs text-muted-foreground">{unit}</span>
-			<button
-				type="button"
-				aria-label={`Decrease by ${step} ${unit}`}
-				disabled={current <= 0}
-				onClick={() => set(current - step)}
-				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-			>
-				<Minus className="size-3.5" />
-			</button>
-			<button
-				type="button"
-				aria-label={`Increase by ${step} ${unit}`}
-				onClick={() => set(current + step)}
-				className="flex size-7 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-			>
-				<Plus className="size-3.5" />
-			</button>
-		</div>
-	);
-};
 
 const ulimitSchema = z.object({
 	Name: z.string().min(1, "Name is required"),
@@ -168,6 +120,20 @@ export const ShowResources = ({ id, type }: Props) => {
 		? mutationMap[type]()
 		: api.mongo.update.useMutation();
 
+	const { data: profile } = useResourceProfile(id, type);
+	const locked = !!profile?.resourceLimitsOverride && !profile.canOverride;
+	const profilePlaceholder = (
+		field: "memoryLimit" | "memoryReservation" | "cpuLimit" | "cpuReservation",
+		fallback: string,
+	) => {
+		const value = profile?.limits?.[field];
+		if (!value) return fallback;
+		const formatted = field.startsWith("memory")
+			? formatMemory(value)
+			: formatCpu(value);
+		return `Profile: ${formatted}`;
+	};
+
 	const form = useForm({
 		defaultValues: {
 			cpuLimit: "",
@@ -222,8 +188,8 @@ export const ShowResources = ({ id, type }: Props) => {
 				toast.success("Resources Updated");
 				await refetch();
 			})
-			.catch(() => {
-				toast.error("Error updating the resources");
+			.catch((error) => {
+				toast.error(error?.message || "Error updating the resources");
 			});
 	};
 
@@ -233,6 +199,7 @@ export const ShowResources = ({ id, type }: Props) => {
 				<CardTitle>Resources</CardTitle>
 			</CardHeader>
 			<CardContent className="flex flex-col gap-4">
+				<ResourceProfileNotice id={id} type={type} />
 				<Form {...form}>
 					<form
 						id="hook-form-resources"
@@ -256,7 +223,11 @@ export const ShowResources = ({ id, type }: Props) => {
 												unit="MB"
 												factor={MB}
 												step={256}
-												placeholder="No limit"
+												placeholder={profilePlaceholder(
+													"memoryLimit",
+													"No limit",
+												)}
+												disabled={locked}
 											/>
 										</FormControl>
 										<FormMessage />
@@ -275,7 +246,11 @@ export const ShowResources = ({ id, type }: Props) => {
 												unit="MB"
 												factor={MB}
 												step={256}
-												placeholder="None"
+												placeholder={profilePlaceholder(
+													"memoryReservation",
+													"None",
+												)}
+												disabled={locked}
 											/>
 										</FormControl>
 										<FormMessage />
@@ -295,7 +270,8 @@ export const ShowResources = ({ id, type }: Props) => {
 												unit="CPU"
 												factor={NANO_CPU}
 												step={0.25}
-												placeholder="No limit"
+												placeholder={profilePlaceholder("cpuLimit", "No limit")}
+												disabled={locked}
 											/>
 										</FormControl>
 										<FormMessage />
@@ -314,7 +290,11 @@ export const ShowResources = ({ id, type }: Props) => {
 												unit="CPU"
 												factor={NANO_CPU}
 												step={0.25}
-												placeholder="None"
+												placeholder={profilePlaceholder(
+													"cpuReservation",
+													"None",
+												)}
+												disabled={locked}
 											/>
 										</FormControl>
 										<FormMessage />

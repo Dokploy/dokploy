@@ -132,7 +132,7 @@ export const AddSandbox = ({ serverId, onCreated }: Props) => {
 	return (
 		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
-				<Button size="xs">
+				<Button size="sm">
 					<PlusIcon className="size-3.5" />
 					New sandbox
 				</Button>

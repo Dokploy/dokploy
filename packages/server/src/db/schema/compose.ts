@@ -106,7 +106,13 @@ export const compose = pgTable("compose", {
 		.default(false),
 	pullImages: boolean("pullImages").notNull().default(false),
 	triggerType: triggerType("triggerType").default("push"),
+	triggerTags: text("triggerTags").array(),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
+	overrideMemoryLimit: text("overrideMemoryLimit"),
+	overrideCpuLimit: text("overrideCpuLimit"),
 	icon: text("icon"),
 	environmentId: text("environmentId")
 		.notNull()
@@ -235,6 +241,7 @@ const createSchema = createInsertSchema(compose, {
 		])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
+	triggerTags: z.array(z.string().trim().min(1)).optional(),
 	composeStatus: z.enum(["idle", "running", "done", "error"]).optional(),
 	icon: z
 		.string()
@@ -314,7 +321,14 @@ export const apiUpdateCompose = createSchema
 		composeFile: z.string().optional(),
 		command: z.string().optional(),
 	})
-	.omit({ serverId: true, environmentId: true, assignedTo: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+		overrideMemoryLimit: true,
+		overrideCpuLimit: true,
+	});
 
 export const apiSaveEnvironmentVariablesCompose = createSchema
 	.pick({
