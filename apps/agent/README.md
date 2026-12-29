@@ -48,9 +48,11 @@ docker run -d --name dokploy-agent \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v /proc:/host/proc:ro \
   -v /sys:/host/sys:ro \
-  -v /etc/os-release:/etc/os-release:ro \
+  -v /etc:/host/etc:ro \
+  -v /usr/lib:/host/usr/lib:ro \
   -e HOST_PROC=/host/proc \
   -e HOST_SYS=/host/sys \
+  -e OS_RELEASE=/host/etc/os-release \
   -e DOKPLOY_URL=https://dokploy.example.com/api/agent/metrics \
   -e TOKEN=<server token> \
   dokploy/agent

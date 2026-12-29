@@ -52,6 +52,7 @@ const getAgentServiceSpec = (
 				`INTERVAL=${config.interval}`,
 				"HOST_PROC=/host/proc",
 				"HOST_SYS=/host/sys",
+				"OS_RELEASE=/host/etc/os-release",
 			],
 			Mounts: [
 				{
@@ -62,10 +63,14 @@ const getAgentServiceSpec = (
 				},
 				{ Type: "bind", Source: "/proc", Target: "/host/proc", ReadOnly: true },
 				{ Type: "bind", Source: "/sys", Target: "/host/sys", ReadOnly: true },
+				// Swarm rejects a bind mount whose source is missing, and some hosts
+				// (Synology DSM) have no /etc/os-release. /usr/lib is mounted too
+				// because most distros make it a relative link to ../usr/lib/os-release.
+				{ Type: "bind", Source: "/etc", Target: "/host/etc", ReadOnly: true },
 				{
 					Type: "bind",
-					Source: "/etc/os-release",
-					Target: "/etc/os-release",
+					Source: "/usr/lib",
+					Target: "/host/usr/lib",
 					ReadOnly: true,
 				},
 				...(url.startsWith("unix://")
