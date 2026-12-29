@@ -225,3 +225,23 @@ export const runVolumeBackup = async (volumeBackupId: string) => {
 		}
 	}
 };
+
+export const startServiceStoppedByBackup = async (volumeBackupId: string) => {
+	const volumeBackup = await findVolumeBackupById(volumeBackupId);
+	const { application, compose, serviceName, turnOff } = volumeBackup;
+	// On a remote server the backup script outlives Dokploy and starts the service itself
+	if (!turnOff || application?.serverId || compose?.serverId) return;
+
+	if (compose?.composeType === "docker-compose") {
+		await execAsync(
+			`docker ps -aq --filter status=exited --filter label=com.docker.compose.oneoff=False --filter ${quote([`label=com.docker.compose.project=${compose.appName}`])} --filter ${quote([`label=com.docker.compose.service=${serviceName}`])} | xargs -r docker start`,
+		);
+		return;
+	}
+
+	const swarmService = quote([getVolumeServiceAppName(volumeBackup)]);
+	// Rolling back restores the replica count the service had before the backup
+	await execAsync(
+		`if [ "$(docker service inspect ${swarmService} --format '{{.Spec.Mode.Replicated.Replicas}}')" = 0 ]; then docker service rollback -d ${swarmService}; fi`,
+	);
+};
