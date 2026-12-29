@@ -2,8 +2,6 @@ import { db } from "@dokploy/server/db";
 import {
 	type apiCreateProject,
 	applications,
-	compose,
-	environments,
 	libsql,
 	mariadb,
 	mongo,
@@ -13,9 +11,12 @@ import {
 	redis,
 } from "@dokploy/server/db/schema";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { createProductionEnvironment } from "./environment";
+import {
+	createProductionEnvironment,
+	environmentHasServices,
+} from "./environment";
 
 export type Project = typeof projects.$inferSelect;
 
@@ -210,56 +211,21 @@ export const findProjectById = async (projectId: string) => {
 	return project;
 };
 
-const serviceTables = [
-	applications,
-	compose,
-	libsql,
-	mariadb,
-	mongo,
-	mysql,
-	postgres,
-	redis,
-];
-
 export const deleteProject = async (projectId: string) => {
-	return db.transaction(async (tx) => {
-		await tx
-			.select({ projectId: projects.projectId })
-			.from(projects)
-			.where(eq(projects.projectId, projectId))
-			.for("update");
-		const projectEnvironments = await tx
-			.select({ environmentId: environments.environmentId })
-			.from(environments)
-			.where(eq(environments.projectId, projectId))
-			.for("update");
-		const environmentIds = projectEnvironments.map(
-			(environment) => environment.environmentId,
-		);
+	const { environments } = await findProjectById(projectId);
+	if (environments.some(environmentHasServices)) {
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message:
+				"Cannot delete project: it has active services. Delete all services first.",
+		});
+	}
 
-		if (environmentIds.length > 0) {
-			for (const table of serviceTables) {
-				const [service] = await tx
-					.select({ environmentId: table.environmentId })
-					.from(table)
-					.where(inArray(table.environmentId, environmentIds))
-					.limit(1);
-				if (service) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message:
-							"Cannot delete project: it has active services. Delete all services first.",
-					});
-				}
-			}
-		}
-
-		return tx
-			.delete(projects)
-			.where(eq(projects.projectId, projectId))
-			.returning()
-			.then((value) => value[0]);
-	});
+	return db
+		.delete(projects)
+		.where(eq(projects.projectId, projectId))
+		.returning()
+		.then((value) => value[0]);
 };
 
 export const updateProjectById = async (
