@@ -69,6 +69,9 @@ export const mysql = pgTable("mysql", {
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
 	externalPort: integer("externalPort"),
@@ -95,6 +98,7 @@ export const mysql = pgTable("mysql", {
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
+	assignedTo: text("assignedTo"),
 	serverId: text("serverId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
@@ -224,7 +228,12 @@ export const apiUpdateMySql = createSchema
 		mysqlId: z.string().min(1),
 		dockerImage: z.string().optional(),
 	})
-	.omit({ serverId: true, environmentId: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+	});
 
 export const apiRebuildMysql = createSchema
 	.pick({

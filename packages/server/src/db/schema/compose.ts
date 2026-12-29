@@ -11,6 +11,7 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { azureDevops } from "./azure-devops";
 import { backups } from "./backups";
 import { bitbucket } from "./bitbucket";
 import { deployments } from "./deployment";
@@ -37,6 +38,7 @@ export const sourceTypeCompose = pgEnum("sourceTypeCompose", [
 	"gitlab",
 	"bitbucket",
 	"gitea",
+	"azure-devops",
 	"raw",
 ]);
 
@@ -77,6 +79,10 @@ export const compose = pgTable("compose", {
 	giteaRepository: text("giteaRepository"),
 	giteaOwner: text("giteaOwner"),
 	giteaBranch: text("giteaBranch"),
+	// Azure DevOps
+	azureDevopsProject: text("azureDevopsProject"),
+	azureDevopsRepository: text("azureDevopsRepository"),
+	azureDevopsBranch: text("azureDevopsBranch"),
 	// Git
 	customGitUrl: text("customGitUrl"),
 	customGitBranch: text("customGitBranch"),
@@ -100,11 +106,18 @@ export const compose = pgTable("compose", {
 		.default(false),
 	pullImages: boolean("pullImages").notNull().default(false),
 	triggerType: triggerType("triggerType").default("push"),
+	triggerTags: text("triggerTags").array(),
 	composeStatus: applicationStatus("composeStatus").notNull().default("idle"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
+	overrideMemoryLimit: text("overrideMemoryLimit"),
+	overrideCpuLimit: text("overrideCpuLimit"),
 	icon: text("icon"),
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
+	assignedTo: text("assignedTo"),
 	createdAt: text("createdAt")
 		.notNull()
 		.$defaultFn(() => new Date().toISOString()),
@@ -121,6 +134,10 @@ export const compose = pgTable("compose", {
 	giteaId: text("giteaId").references(() => gitea.giteaId, {
 		onDelete: "set null",
 	}),
+	azureDevopsId: text("azureDevopsId").references(
+		() => azureDevops.azureDevopsId,
+		{ onDelete: "set null" },
+	),
 	serverId: text("serverId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
@@ -130,6 +147,7 @@ export const compose = pgTable("compose", {
 				serviceName: string;
 				networkIds: string[];
 				detachDokployNetwork: boolean;
+				attachDokployNetwork?: boolean;
 			}>
 		>()
 		.default([]),
@@ -163,6 +181,10 @@ export const composeRelations = relations(compose, ({ one, many }) => ({
 		fields: [compose.giteaId],
 		references: [gitea.giteaId],
 	}),
+	azureDevops: one(azureDevops, {
+		fields: [compose.azureDevopsId],
+		references: [azureDevops.azureDevopsId],
+	}),
 	server: one(server, {
 		fields: [compose.serverId],
 		references: [server.serverId],
@@ -185,6 +207,7 @@ const createSchema = createInsertSchema(compose, {
 	gitlabBranch: branchField,
 	bitbucketBranch: branchField,
 	giteaBranch: branchField,
+	azureDevopsBranch: branchField,
 	customGitBranch: branchField,
 	appName: z
 		.string()
@@ -207,9 +230,18 @@ const createSchema = createInsertSchema(compose, {
 	composeType: z.enum(["docker-compose", "stack"]).optional(),
 	watchPaths: z.array(z.string()).optional(),
 	sourceType: z
-		.enum(["git", "github", "gitlab", "bitbucket", "gitea", "raw"])
+		.enum([
+			"git",
+			"github",
+			"gitlab",
+			"bitbucket",
+			"gitea",
+			"azure-devops",
+			"raw",
+		])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
+	triggerTags: z.array(z.string().trim().min(1)).optional(),
 	composeStatus: z.enum(["idle", "running", "done", "error"]).optional(),
 	icon: z
 		.string()
@@ -218,11 +250,18 @@ const createSchema = createInsertSchema(compose, {
 		.optional(),
 	serviceNetworks: z
 		.array(
-			z.object({
-				serviceName: z.string(),
-				networkIds: z.array(z.string()),
-				detachDokployNetwork: z.boolean(),
-			}),
+			z
+				.object({
+					serviceName: z.string(),
+					networkIds: z.array(z.string()),
+					detachDokployNetwork: z.boolean(),
+					attachDokployNetwork: z.boolean().optional(),
+				})
+				.refine(
+					(config) =>
+						!(config.attachDokployNetwork && config.detachDokployNetwork),
+					"Choose either attach or detach for dokploy-network",
+				),
 		)
 		.optional(),
 });
@@ -282,7 +321,14 @@ export const apiUpdateCompose = createSchema
 		composeFile: z.string().optional(),
 		command: z.string().optional(),
 	})
-	.omit({ serverId: true, environmentId: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+		overrideMemoryLimit: true,
+		overrideCpuLimit: true,
+	});
 
 export const apiSaveEnvironmentVariablesCompose = createSchema
 	.pick({

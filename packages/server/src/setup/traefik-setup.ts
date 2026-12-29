@@ -27,7 +27,7 @@ export const TRAEFIK_PORT =
 	Number.parseInt(process.env.TRAEFIK_PORT!, 10) || 80;
 export const TRAEFIK_HTTP3_PORT =
 	Number.parseInt(process.env.TRAEFIK_HTTP3_PORT!, 10) || 443;
-export const TRAEFIK_VERSION = process.env.TRAEFIK_VERSION || "3.8.0";
+export const TRAEFIK_VERSION = process.env.TRAEFIK_VERSION || "3.8.3";
 
 export interface TraefikOptions {
 	env?: string[];
@@ -405,14 +405,24 @@ const removeLocalhostRouter = (configFilePath: string) => {
 	try {
 		const config = parse(readFileSync(configFilePath, "utf8")) as FileConfig;
 		const routers = config?.http?.routers;
-		if (
-			!isDeepStrictEqual(routers?.[LOCALHOST_ROUTER_NAME], LOCALHOST_ROUTER)
-		) {
-			return;
-		}
-		delete routers?.[LOCALHOST_ROUTER_NAME];
+		const hasDefault = isDeepStrictEqual(
+			routers?.[LOCALHOST_ROUTER_NAME],
+			LOCALHOST_ROUTER,
+		);
+		if (hasDefault) delete routers?.[LOCALHOST_ROUTER_NAME];
+		// Traefik rejects an empty `routers: {}` or `http: {}` and stops loading every file.
+		// Also repairs installs where a previous release already wrote it.
+		const isEmpty = !!routers && Object.keys(routers).length === 0;
+		if (!hasDefault && !isEmpty) return;
+		if (isEmpty) delete config.http?.routers;
+		if (config.http && Object.keys(config.http).length === 0)
+			delete config.http;
 		writeFileSync(configFilePath, stringify(config), "utf8");
-		console.log("Removed the default dokploy.docker.localhost router");
+		console.log(
+			hasDefault
+				? "Removed the default dokploy.docker.localhost router"
+				: "Removed an empty routers map from dokploy.yml",
+		);
 	} catch (error) {
 		console.error(
 			`Could not check ${configFilePath} for the default router`,
@@ -438,9 +448,9 @@ export const createDefaultServerTraefikConfig = () => {
 	const serviceURLDefault = `http://${appName}:${process.env.PORT || 3000}`;
 	const config: FileConfig = {
 		http: {
-			routers: isProduction
+			...(isProduction
 				? {}
-				: { [LOCALHOST_ROUTER_NAME]: { ...LOCALHOST_ROUTER } },
+				: { routers: { [LOCALHOST_ROUTER_NAME]: { ...LOCALHOST_ROUTER } } }),
 			services: {
 				[`${appName}-service-app`]: {
 					loadBalancer: {

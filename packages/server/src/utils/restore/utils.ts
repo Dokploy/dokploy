@@ -81,7 +81,7 @@ const generateRestoreCommand = (
 
 // Dumps taken with `--databases` carry `USE`/`CREATE DATABASE` statements that
 // would redirect the restore away from the database selected in the dialog.
-export const stripDatabaseSwitchCommand = `grep -viE '^[[:space:]]*(use|create[[:space:]]+database)[[:space:]]'`;
+export const stripDatabaseSwitchCommand = `grep -aviE '^[[:space:]]*(use|create[[:space:]]+database)[[:space:]]'`;
 
 const getMongoSpecificCommand = (
 	rcloneCommand: string,
@@ -130,7 +130,7 @@ export const getRestoreCommand = ({
 	let cmd = `CONTAINER_ID=$(${containerSearch})`;
 
 	if (type === "mysql" || type === "mariadb") {
-		cmd += ` && ${rcloneCommand} | ${stripDatabaseSwitchCommand} | ${restoreCommand}`;
+		cmd = `bash -c ${quote([`set -o pipefail; ${cmd} && ${rcloneCommand} | ${stripDatabaseSwitchCommand} | ${restoreCommand}`])}`;
 	} else if (type !== "mongo") {
 		cmd += ` && ${rcloneCommand} | ${restoreCommand}`;
 	} else {

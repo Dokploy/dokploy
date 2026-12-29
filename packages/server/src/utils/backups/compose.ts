@@ -11,9 +11,11 @@ import { sendDatabaseBackupNotifications } from "../notifications/database-backu
 import { execAsync, execAsyncRemote } from "../process/execAsync";
 import {
 	getBackupCommand,
-	getBackupFileName,
 	getBackupFolder,
-	getS3Credentials,
+	getDatabaseBackupFileName,
+	getRcloneFlags,
+	getS3CredentialsOptions,
+	getUploadRemote,
 } from "./utils";
 
 export const runComposeBackup = async (
@@ -28,21 +30,24 @@ export const runComposeBackup = async (
 		backup.destinationId,
 		project.organizationId,
 	);
-	const backupFileName = getBackupFileName(
-		backup.customName,
+	const backupFileName = getDatabaseBackupFileName(
+		backup,
 		databaseType === "mongo" ? "bson.gz" : "sql.gz",
-		backup.appName,
 	);
 	const bucketDestination = `${getBackupFolder(backup)}${backupFileName}`;
 	const deployment = await createDeploymentBackup({
 		backupId: backup.backupId,
 		title: "Compose Backup",
-		description: "Compose Backup",
+		description: `Backing up "${backup.database}" to ${destination.name}`,
 	});
 
 	try {
-		const rcloneFlags = getS3Credentials(destination);
-		const rcloneDestination = `:s3:${destination.bucket}/${bucketDestination}`;
+		const rcloneDestination = getUploadRemote(destination, bucketDestination);
+		const rcloneFlags = getRcloneFlags(
+			destination,
+			rcloneDestination,
+			await getS3CredentialsOptions(compose.serverId),
+		);
 		const backupCommand = getBackupCommand(
 			backup,
 			rcloneFlags,
@@ -63,6 +68,7 @@ export const runComposeBackup = async (
 			databaseType: getDatabaseType(databaseType),
 			type: "success",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 
@@ -74,9 +80,10 @@ export const runComposeBackup = async (
 			projectName: project.name,
 			databaseType: getDatabaseType(databaseType),
 			type: "error",
-			// @ts-ignore
+			// @ts-expect-error
 			errorMessage: error?.message || "Error message not provided",
 			organizationId: project.organizationId,
+			projectId: project.projectId,
 			databaseName: backup.database,
 		});
 

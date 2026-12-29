@@ -1,4 +1,4 @@
-import * as ssh2 from "ssh2";
+import ssh2 from "ssh2";
 
 export const generateSSHKey = async (type: "rsa" | "ed25519" = "rsa") => {
 	try {

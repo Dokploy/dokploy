@@ -4,6 +4,7 @@ import {
 } from "@dokploy/server/db/schema/utils";
 import { resolveServiceNetworks } from "@dokploy/server/services/network";
 import { findRegistryByIdWithCredentials } from "@dokploy/server/services/registry";
+import { calculateServiceResources } from "@dokploy/server/services/resource-limit-profile";
 import type { InferResultType } from "@dokploy/server/types/with";
 import type { CreateServiceOptions } from "dockerode";
 import { getRegistryTag, uploadImageRemoteCommand } from "../cluster/upload";
@@ -13,7 +14,6 @@ import {
 	waitForSwarmServiceUpdate,
 } from "../docker/swarm-update";
 import {
-	calculateResources,
 	generateBindMounts,
 	generateConfigContainer,
 	generateFileMounts,
@@ -55,6 +55,7 @@ const assertSafeBuildFields = (application: ApplicationNested) => {
 		buildPath: application.buildPath,
 		gitlabBuildPath: application.gitlabBuildPath,
 		giteaBuildPath: application.giteaBuildPath,
+		azureDevopsBuildPath: application.azureDevopsBuildPath,
 		bitbucketBuildPath: application.bitbucketBuildPath,
 		customGitBuildPath: application.customGitBuildPath,
 		dropBuildPath: application.dropBuildPath,
@@ -122,28 +123,14 @@ export const getBuildCommand = async (rawApplication: ApplicationNested) => {
 
 export const mechanizeDockerContainer = async (
 	rawApplication: ApplicationNested,
+	withServiceMutation?: (
+		mutate: () => Promise<true>,
+	) => Promise<true | undefined>,
 ) => {
 	const application = await withResolvedVaultRefs(rawApplication);
-	const {
-		appName,
-		env,
-		mounts,
-		cpuLimit,
-		memoryLimit,
-		memoryReservation,
-		cpuReservation,
-		shmSize,
-		command,
-		args,
-		ports,
-	} = application;
+	const { appName, env, mounts, shmSize, command, args, ports } = application;
 
-	const resources = calculateResources({
-		memoryLimit,
-		memoryReservation,
-		cpuLimit,
-		cpuReservation,
-	});
+	const resources = await calculateServiceResources(application, "application");
 
 	const volumesMount = generateVolumeMounts(mounts);
 
@@ -259,24 +246,31 @@ export const mechanizeDockerContainer = async (
 				.catch(() => true)
 		: false;
 
-	if (inspect) {
-		await service.update({
-			version: Number(inspect.Version.Index),
-			...settings,
-			// Dokploy sets no service-level labels of its own. A service update
-			// replaces the whole spec, so labels added outside Dokploy (e.g.
-			// traefik.* for the Swarm provider) are dropped unless carried over.
-			Labels: inspect.Spec?.Labels ?? {},
-			TaskTemplate: {
-				...settings.TaskTemplate,
-				ForceUpdate: forceUpdate,
-			},
-		});
-	} else if (authConfig) {
-		await docker.createService(authConfig, settings);
-	} else {
-		await docker.createService(settings);
-	}
+	const mutateService = async () => {
+		if (inspect) {
+			await service.update({
+				version: Number(inspect.Version.Index),
+				...settings,
+				// Dokploy sets no service-level labels of its own. A service update
+				// replaces the whole spec, so labels added outside Dokploy (e.g.
+				// traefik.* for the Swarm provider) are dropped unless carried over.
+				Labels: inspect.Spec?.Labels ?? {},
+				TaskTemplate: {
+					...settings.TaskTemplate,
+					ForceUpdate: forceUpdate,
+				},
+			});
+		} else if (authConfig) {
+			await docker.createService(authConfig, settings);
+		} else {
+			await docker.createService(settings);
+		}
+		return true as const;
+	};
+	const applied = withServiceMutation
+		? await withServiceMutation(mutateService)
+		: await mutateService();
+	if (!applied) return false as const;
 
 	// Swarm only reports a task it can't place (e.g. insufficient resources) on the task itself.
 	const deadline = Date.now() + 3000;

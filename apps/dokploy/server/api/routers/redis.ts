@@ -1,4 +1,5 @@
 import {
+	assertResourceLimitsWrite,
 	checkPortInUse,
 	createMount,
 	createRedis,
@@ -28,6 +29,7 @@ import {
 	assertNoTraefikLabels,
 	checkEnvironmentAccess,
 	checkServiceAccess,
+	checkServiceCreationAccess,
 	checkServicePermissionAndAccess,
 	findMemberByUserId,
 } from "@dokploy/server/services/permission";
@@ -57,6 +59,7 @@ import {
 	projects,
 	redis as redisTable,
 } from "@/server/db/schema";
+import { cancelDatabaseSchedules } from "@/server/utils/backup";
 export const redisRouter = createTRPCRouter({
 	create: protectedProcedure
 		.input(apiCreateRedis)
@@ -65,7 +68,7 @@ export const redisRouter = createTRPCRouter({
 				const environment = await findEnvironmentById(input.environmentId);
 				const project = await findProjectById(environment.projectId);
 
-				await checkServiceAccess(ctx, project.projectId, "create");
+				await checkServiceCreationAccess(ctx, environment);
 
 				const webServerSettings = await getWebServerSettings();
 				if (
@@ -347,6 +350,7 @@ export const redisRouter = createTRPCRouter({
 			});
 			const cleanupOperations = [
 				async () => await removeService(redis?.appName, redis.serverId),
+				async () => await cancelDatabaseSchedules([input.redisId]),
 				async () => await removeRedisById(input.redisId),
 			];
 
@@ -391,6 +395,12 @@ export const redisRouter = createTRPCRouter({
 			});
 			await assertNoTraefikLabels(ctx, rest.labelsSwarm, () =>
 				findRedisById(redisId),
+			);
+			await assertResourceLimitsWrite(
+				ctx,
+				"redis",
+				await findRedisById(redisId),
+				rest,
 			);
 			const redis = await updateRedisById(redisId, {
 				...rest,

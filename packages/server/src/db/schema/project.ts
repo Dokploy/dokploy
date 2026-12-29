@@ -23,6 +23,7 @@ export const projects = pgTable("project", {
 		.notNull()
 		.references(() => organization.id, { onDelete: "cascade" }),
 	env: encryptedText("env").notNull().default(""),
+	assignedTo: text("assignedTo"),
 });
 
 export const projectRelations = relations(projects, ({ many, one }) => ({
@@ -36,7 +37,7 @@ export const projectRelations = relations(projects, ({ many, one }) => ({
 
 const createSchema = createInsertSchema(projects, {
 	projectId: z.string().min(1),
-	name: z.string().min(1),
+	name: z.string().trim().min(1),
 	description: z.string().optional(),
 	env: z.string().optional(),
 });
@@ -67,7 +68,7 @@ export const apiRemoveProject = createSchema
 
 export const apiUpdateProject = z.object({
 	projectId: z.string().min(1),
-	name: z.string().min(1).optional(),
+	name: z.string().trim().min(1).optional(),
 	description: z.string().nullable().optional(),
 	env: z.string().optional(),
 });

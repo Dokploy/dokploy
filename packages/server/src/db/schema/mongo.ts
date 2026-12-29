@@ -67,6 +67,9 @@ export const mongo = pgTable("mongo", {
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
 	externalPort: integer("externalPort"),
@@ -93,6 +96,7 @@ export const mongo = pgTable("mongo", {
 	environmentId: text("environmentId")
 		.notNull()
 		.references(() => environments.environmentId, { onDelete: "cascade" }),
+	assignedTo: text("assignedTo"),
 	serverId: text("serverId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
@@ -211,7 +215,12 @@ export const apiUpdateMongo = createSchema
 		dockerImage: z.string().optional(),
 		replicaSets: z.boolean().optional(),
 	})
-	.omit({ serverId: true, environmentId: true });
+	.omit({
+		serverId: true,
+		environmentId: true,
+		assignedTo: true,
+		resourceLimitsOverride: true,
+	});
 
 export const apiResetMongo = createSchema
 	.pick({

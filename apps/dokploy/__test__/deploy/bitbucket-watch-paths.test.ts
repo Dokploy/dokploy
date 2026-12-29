@@ -1,5 +1,9 @@
-import type { NextApiRequest, NextApiResponse } from "next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createNodeRequest,
+	createNodeResponse,
+	type RequestDescriptor,
+} from "../utils/node-http";
 
 const mocks = vi.hoisted(() => ({
 	applicationsFindFirst: vi.fn(),
@@ -32,11 +36,15 @@ vi.mock("@/server/queues/queueSetup", () => ({
 	myQueue: { add: mocks.queueAdd },
 }));
 
+vi.mock("@/server/services/webhook-audit", () => ({
+	auditWebhookDeploy: vi.fn(),
+}));
+
 vi.mock("@/server/utils/deploy", () => ({
 	deploy: vi.fn(),
 }));
 
-import handler from "@/pages/api/deploy/[refreshToken]";
+import handler from "@/server/routes/deploy/refresh-token";
 
 const API = "https://api.bitbucket.org/2.0/repositories/acme/web";
 
@@ -59,7 +67,6 @@ const json = (body: unknown, status = 200) =>
 
 const pushRequest = (newHash: string, oldHash: string | null = "base0") =>
 	({
-		query: { refreshToken: "refresh-token" },
 		headers: { "x-event-key": "repo:push" },
 		body: {
 			push: {
@@ -81,20 +88,9 @@ const pushRequest = (newHash: string, oldHash: string | null = "base0") =>
 				],
 			},
 		},
-	}) as unknown as NextApiRequest;
+	}) satisfies RequestDescriptor;
 
-const createResponse = () => {
-	const res = {
-		status: vi.fn(),
-		json: vi.fn(),
-	} as unknown as NextApiResponse & {
-		status: ReturnType<typeof vi.fn>;
-		json: ReturnType<typeof vi.fn>;
-	};
-	res.status.mockImplementation(() => res);
-	res.json.mockImplementation(() => res);
-	return res;
-};
+const createResponse = () => createNodeResponse();
 
 describe("Bitbucket webhook with watch paths", () => {
 	const fetchMock = vi.fn();
@@ -127,7 +123,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("del1"), res);
+		await callHandler(pushRequest("del1"), res);
 
 		expect(fetchMock).toHaveBeenCalledWith(
 			`${API}/diffstat/del1..base0`,
@@ -143,7 +139,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("ren1"), res);
+		await callHandler(pushRequest("ren1"), res);
 
 		expect(res.status).toHaveBeenCalledWith(200);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
@@ -160,7 +156,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("c2"), res);
+		await callHandler(pushRequest("c2"), res);
 
 		expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
 			`${API}/diffstat/c2..base0`,
@@ -175,7 +171,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("n1", null), res);
+		await callHandler(pushRequest("n1", null), res);
 
 		expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
 			`${API}/diffstat/n1`,
@@ -197,7 +193,7 @@ describe("Bitbucket webhook with watch paths", () => {
 			);
 		const res = createResponse();
 
-		await handler(pushRequest("p1"), res);
+		await callHandler(pushRequest("p1"), res);
 
 		expect(fetchMock).toHaveBeenLastCalledWith(
 			`${API}/diffstat/p1..base0?page=2`,
@@ -212,7 +208,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("r1"), res);
+		await callHandler(pushRequest("r1"), res);
 
 		expect(res.status).toHaveBeenCalledWith(301);
 		expect(mocks.queueAdd).not.toHaveBeenCalled();
@@ -224,7 +220,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("err1"), res);
+		await callHandler(pushRequest("err1"), res);
 
 		expect(res.status).toHaveBeenCalledWith(200);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
@@ -239,7 +235,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("big"), res);
+		await callHandler(pushRequest("big"), res);
 
 		expect(fetchMock).toHaveBeenCalledTimes(10);
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
@@ -254,7 +250,7 @@ describe("Bitbucket webhook with watch paths", () => {
 		);
 		const res = createResponse();
 
-		await handler(pushRequest("slow1"), res);
+		await callHandler(pushRequest("slow1"), res);
 
 		expect(fetchMock).toHaveBeenCalledWith(
 			`${API}/diffstat/slow1..base0`,
@@ -263,3 +259,10 @@ describe("Bitbucket webhook with watch paths", () => {
 		expect(mocks.queueAdd).toHaveBeenCalledTimes(1);
 	});
 });
+
+function callHandler(
+	req: RequestDescriptor,
+	res: ReturnType<typeof createNodeResponse>,
+) {
+	return handler(createNodeRequest(req), res, "refresh-token");
+}

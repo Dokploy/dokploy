@@ -1,0 +1,25 @@
+import { cn } from "~/lib/utils";
+
+const DOT_COLOR: Record<string, string> = {
+	done: "bg-green-600 dark:bg-green-500",
+	running: "bg-yellow-500 app-pulse",
+	error: "bg-destructive",
+	cancelled: "bg-muted-foreground",
+	idle: "bg-muted-foreground/70",
+};
+
+interface Props {
+	status?: string | null;
+	className?: string;
+}
+
+export const StatusDot = ({ status, className }: Props) => (
+	<span
+		aria-hidden
+		className={cn(
+			"size-[7px] flex-none rounded-full",
+			DOT_COLOR[status ?? "idle"] ?? "bg-muted-foreground/70",
+			className,
+		)}
+	/>
+);
