@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
 import { DatabaseBackup, SearchX } from "lucide-react";
 import { useState } from "react";
-import { formatDuration } from "~/components/dashboard/services/deployments-table";
 import {
 	EmptyState,
 	LIST_ROW,
@@ -12,6 +11,7 @@ import {
 	StatusPill,
 } from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/utils/api";
 import { BackupSchedules } from "./backup-schedules";
@@ -35,8 +35,8 @@ const COLUMNS = [
 	{ column: "status", label: "Status", first: "asc" },
 ] as const;
 
-const durationMs = ({ startedAt, finishedAt }: Backup) =>
-	startedAt
+const durationMs = ({ startedAt, finishedAt, status }: Backup) =>
+	startedAt && (finishedAt || status === "running")
 		? (finishedAt ? Date.parse(finishedAt) : Date.now()) - Date.parse(startedAt)
 		: 0;
 
@@ -236,7 +236,11 @@ export const BackupsList = ({ search, onSearchChange }: ListProps) => {
 													"whitespace-nowrap text-muted-foreground tabular-nums",
 												)}
 											>
-												{formatDuration(backup.startedAt, backup.finishedAt)}
+												{formatDeploymentDuration(
+													backup.startedAt,
+													backup.finishedAt,
+													backup.status,
+												)}
 											</td>
 											<td className={LIST_TD}>
 												{status && (

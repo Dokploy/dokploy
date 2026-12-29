@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { formatDistanceToNow } from "date-fns";
+import { formatDeploymentDuration } from "~/lib/deployment-duration";
 import type { RouterOutputs } from "~/utils/api";
 import { StatusDot } from "../projects/status-dot";
 
@@ -13,22 +14,6 @@ const DEPLOYMENT_LABEL: Record<string, string> = {
 const TH =
 	"border-b border-border px-4 py-2.5 text-xs font-medium text-muted-foreground";
 const TD = "border-b border-border px-4 py-3 group-last:border-b-0";
-
-export const formatDuration = (start: string | null, end: string | null) => {
-	if (!start) return "—";
-	const seconds = Math.max(
-		0,
-		Math.round(
-			((end ? new Date(end) : new Date()).getTime() -
-				new Date(start).getTime()) /
-				1000,
-		),
-	);
-	const minutes = Math.floor(seconds / 60);
-	return minutes > 0
-		? `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`
-		: `${seconds}s`;
-};
 
 type Deployment = RouterOutputs["deployment"]["allCentralized"][number];
 
@@ -109,7 +94,11 @@ export const DeploymentsTable = ({
 							<td
 								className={`${TD} text-[14px] text-muted-foreground tabular-nums`}
 							>
-								{formatDuration(deployment.startedAt, deployment.finishedAt)}
+								{formatDeploymentDuration(
+									deployment.startedAt,
+									deployment.finishedAt,
+									deployment.status,
+								)}
 							</td>
 							<td
 								className={`${TD} text-right text-[14px] text-muted-foreground tabular-nums`}
