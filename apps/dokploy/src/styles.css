@@ -179,6 +179,11 @@
 	color-scheme: light !important;
 }
 
+/* The floating chat button covers page actions, so the chat opens from the sidebar instead. */
+#hubspot-messages-iframe-container:not(:has(> .active)) {
+	visibility: hidden !important;
+}
+
 :root {
 	--ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
 	--panel-open-dur: 400ms;

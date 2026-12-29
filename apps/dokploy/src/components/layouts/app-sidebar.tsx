@@ -6,6 +6,7 @@ import {
 	CreditCard,
 	FolderKanban,
 	type LucideIcon,
+	MessageCircle,
 	Plug,
 	Server,
 	ShieldCheck,
@@ -264,7 +265,47 @@ const SettingsGroups = ({ collapsed }: { collapsed: boolean }) => {
 	);
 };
 
-const SidebarContent = ({ collapsed }: { collapsed: boolean }) => {
+const SupportChatItem = ({
+	collapsed,
+	onOpen,
+}: {
+	collapsed: boolean;
+	onOpen?: () => void;
+}) => {
+	const { data: isCloud } = api.settings.isCloud.useQuery();
+	const { data: hasChatSupport } = api.stripe.hasChatSupport.useQuery(
+		undefined,
+		{ enabled: isCloud === true, refetchOnWindowFocus: false },
+	);
+	if (!hasChatSupport) return null;
+
+	return (
+		<ItemTooltip label="Support chat" collapsed={collapsed}>
+			<button
+				type="button"
+				onClick={() => {
+					onOpen?.();
+					window.HubSpotConversations?.widget.open();
+				}}
+				className={cn(itemProps(false, collapsed).className, "mb-1 w-full")}
+			>
+				<ItemLabel
+					icon={MessageCircle}
+					label="Support chat"
+					collapsed={collapsed}
+				/>
+			</button>
+		</ItemTooltip>
+	);
+};
+
+const SidebarContent = ({
+	collapsed,
+	onOpenChat,
+}: {
+	collapsed: boolean;
+	onOpenChat?: () => void;
+}) => {
 	const navRef = useRef<HTMLElement>(null);
 	const pathname = useLocation({ select: (l) => l.pathname });
 	const { data: permissions } = api.user.getPermissions.useQuery();
@@ -320,6 +361,7 @@ const SidebarContent = ({ collapsed }: { collapsed: boolean }) => {
 				<SettingsGroups collapsed={collapsed} />
 			</nav>
 			<div className="flex-none border-t border-sidebar-border p-2">
+				<SupportChatItem collapsed={collapsed} onOpen={onOpenChat} />
 				<UserMenu collapsed={collapsed} />
 			</div>
 		</>
@@ -362,7 +404,10 @@ export const AppSidebar = ({
 				className="gap-0 bg-sidebar p-0 text-sidebar-foreground md:hidden"
 			>
 				<SheetTitle className="sr-only">Navigation</SheetTitle>
-				<SidebarContent collapsed={false} />
+				<SidebarContent
+					collapsed={false}
+					onOpenChat={() => onMobileOpenChange(false)}
+				/>
 			</SheetContent>
 		</Sheet>
 	</>
