@@ -10,6 +10,8 @@ import {
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 
+export type ProjectView = "grid" | "list";
+
 interface Props {
 	query: string;
 	onQueryChange: (query: string) => void;
@@ -17,8 +19,8 @@ interface Props {
 	onTagIdsChange: (tagIds: string[]) => void;
 	sort: string;
 	onSortChange: (sort: string) => void;
-	view: "grid" | "list";
-	onViewChange: (view: "grid" | "list") => void;
+	view: ProjectView;
+	onViewChange: (view: ProjectView) => void;
 }
 
 const ON = "bg-accent text-foreground";
@@ -46,7 +48,7 @@ export const ProjectsToolbar = ({
 					type="search"
 					value={query}
 					onChange={(e) => onQueryChange(e.target.value)}
-					placeholder="Search projects"
+					placeholder="Search projects or services"
 					autoComplete="off"
 					className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
 				/>
@@ -76,6 +78,7 @@ export const ProjectsToolbar = ({
 					<SelectItem value="createdAt-asc">Oldest first</SelectItem>
 					<SelectItem value="services-desc">Most services</SelectItem>
 					<SelectItem value="services-asc">Least services</SelectItem>
+					<SelectItem value="errors-desc">Failed first</SelectItem>
 				</SelectContent>
 			</Select>
 			<div className="ml-auto flex h-9 gap-0.5 rounded-lg border border-input p-0.5">
