@@ -94,7 +94,7 @@ export const ServicesGrid = ({
 			(serverId === "all" || (s.serverId ?? LOCAL_SERVER) === serverId) &&
 			(!q ||
 				s.name.toLowerCase().includes(q) ||
-				s.domain?.toLowerCase().includes(q)),
+				s.domains?.some((domain) => domain.host.toLowerCase().includes(q))),
 	);
 
 	const lastDeployedAt = new Map(

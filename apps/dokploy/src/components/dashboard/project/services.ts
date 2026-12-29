@@ -1,6 +1,14 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import type { RouterOutputs } from "~/utils/api";
 
+interface CanvasDomain {
+	domainId: string;
+	host: string;
+	https: boolean;
+	path: string | null;
+	enabled: boolean;
+}
+
 export interface CanvasService {
 	id: string;
 	type: ServiceType;
@@ -11,7 +19,7 @@ export interface CanvasService {
 	serverId?: string | null;
 	serverName?: string | null;
 	icon?: string | null;
-	domain?: string;
+	domains?: CanvasDomain[];
 }
 
 export const getEnvironmentServices = (
@@ -61,7 +69,7 @@ export const getEnvironmentServices = (
 			serverId: s.serverId,
 			serverName: s.server?.name,
 			icon: s.icon,
-			domain: s.domains[0]?.host,
+			domains: s.domains,
 		})),
 		...environment.compose.map((s) => ({
 			id: s.composeId,
@@ -73,7 +81,7 @@ export const getEnvironmentServices = (
 			serverId: s.serverId,
 			serverName: s.server?.name,
 			icon: s.icon,
-			domain: s.domains[0]?.host,
+			domains: s.domains,
 		})),
 		...databases.map((s) => ({
 			id: s.id,

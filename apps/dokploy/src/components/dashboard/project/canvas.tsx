@@ -28,7 +28,7 @@ const INITIAL_VIEW = { x: 48, y: 80, zoom: 1 };
 
 const gridPosition = (index: number, columns: number): Point => ({
 	x: (index % columns) * 260,
-	y: Math.floor(index / columns) * 170,
+	y: Math.floor(index / columns) * 260,
 });
 
 const clampZoom = (zoom: number) => Math.min(2, Math.max(0.4, zoom));
@@ -266,7 +266,7 @@ export const Canvas = ({
 		const minX = Math.min(...points.map((p) => p.x));
 		const minY = Math.min(...points.map((p) => p.y));
 		const width = Math.max(...points.map((p) => p.x)) + 220 - minX;
-		const height = Math.max(...points.map((p) => p.y)) + 140 - minY;
+		const height = Math.max(...points.map((p) => p.y)) + 240 - minY;
 		const zoom = clampZoom(
 			Math.min(
 				1,
@@ -285,7 +285,10 @@ export const Canvas = ({
 	handlers.current = {
 		startDrag,
 		clickCapture: (e) => {
-			if (drag.current?.moved) e.stopPropagation();
+			if (drag.current?.moved) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
 			drag.current = null;
 		},
 		open: (service, tab) => onOpen(service.id, tab),

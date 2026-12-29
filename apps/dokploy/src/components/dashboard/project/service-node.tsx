@@ -50,19 +50,26 @@ export const ServiceNode = ({
 	const kind = SERVICE_TYPE_OPTIONS.find(
 		(o) => o.value === service.type,
 	)?.label;
+	const domains = service.domains ?? [];
 
 	return (
 		<ContextMenu>
 			<ContextMenuTrigger asChild>
-				<button
-					type="button"
+				<div
 					onClick={() => onOpen()}
 					className={cn(
 						"relative flex w-[220px] flex-col items-start gap-3 border border-input bg-card p-3.5 text-left transition-[border-color,box-shadow] hover:border-muted-foreground/40 rounded-lg",
 						className,
 					)}
 				>
-					<span className="flex max-w-full items-center gap-2.5">
+					<button
+						type="button"
+						onClick={(e) => {
+							e.stopPropagation();
+							onOpen();
+						}}
+						className="flex max-w-full items-center gap-2.5 text-left"
+					>
 						<ServiceBadge service={service} />
 						<span className="flex min-w-0 flex-col gap-0.5">
 							<span className="truncate text-sm font-semibold">
@@ -81,12 +88,45 @@ export const ServiceNode = ({
 								)}
 							</span>
 						</span>
-					</span>
-					{service.domain && (
-						<span className="flex max-w-full items-center gap-1.5 font-sans text-[12px] text-muted-foreground">
-							<GlobeIcon className="size-3 flex-none" />
-							<span className="truncate">{service.domain}</span>
-						</span>
+					</button>
+					{domains.length > 0 && (
+						<div className="flex w-full flex-col gap-1 font-sans text-[12px] text-muted-foreground">
+							{domains.slice(0, 5).map((domain) => {
+								const path =
+									domain.path && domain.path !== "/" ? domain.path : "";
+								const label = `${domain.host}${path}`;
+								return (
+									<a
+										key={domain.domainId}
+										href={`${domain.https ? "https" : "http"}://${domain.host}${path}`}
+										target="_blank"
+										rel="noopener noreferrer"
+										draggable={false}
+										title={label}
+										onClick={(e) => e.stopPropagation()}
+										className={cn(
+											"flex min-w-0 items-center gap-1.5 hover:text-foreground hover:underline",
+											!domain.enabled && "opacity-50",
+										)}
+									>
+										<GlobeIcon className="size-3 flex-none" />
+										<span className="truncate">{label}</span>
+									</a>
+								);
+							})}
+							{domains.length > 5 && (
+								<button
+									type="button"
+									onClick={(e) => {
+										e.stopPropagation();
+										onOpen("domains");
+									}}
+									className="self-start text-left hover:text-foreground hover:underline"
+								>
+									Show all
+								</button>
+							)}
+						</div>
 					)}
 					<TooltipProvider delayDuration={0}>
 						<ServiceStatusDot
@@ -107,7 +147,7 @@ export const ServiceNode = ({
 							</TooltipContent>
 						</Tooltip>
 					</TooltipProvider>
-				</button>
+				</div>
 			</ContextMenuTrigger>
 			<ContextMenuContent className="w-56">
 				<ContextMenuLabel className="app-label">
