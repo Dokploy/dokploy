@@ -488,8 +488,7 @@ export const userRouter = createTRPCRouter({
 			}
 
 			try {
-				const { currentPassword: _, password: __, ...profile } = input;
-				const result = await updateUser(ctx.user.id, profile);
+				const result = await updateUser(ctx.user.id, input);
 				await audit(ctx, {
 					action: "update",
 					resourceType: "user",
