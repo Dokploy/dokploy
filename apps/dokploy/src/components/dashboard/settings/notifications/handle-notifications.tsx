@@ -17,6 +17,7 @@ import {
 	DiscordIcon,
 	GotifyIcon,
 	LarkIcon,
+	MailkubeIcon,
 	MattermostIcon,
 	NtfyIcon,
 	PushoverIcon,
@@ -131,6 +132,24 @@ export const notificationSchema = z.discriminatedUnion("type", [
 		.merge(notificationBaseSchema),
 	z
 		.object({
+			type: z.literal("mailkube"),
+			apiKey: z.string().min(1, { message: "API Key is required" }),
+			fromAddress: z
+				.string()
+				.trim()
+				.min(1, { message: "From Address is required" })
+				.email({ message: "Email is invalid" }),
+			toAddresses: z
+				.array(
+					z.string().trim().min(1, { message: "Email is required" }).email({
+						message: "Email is invalid",
+					}),
+				)
+				.min(1, { message: "At least one email is required" }),
+		})
+		.merge(notificationBaseSchema),
+	z
+		.object({
 			type: z.literal("gotify"),
 			serverUrl: z.string().min(1, { message: "Server URL is required" }),
 			appToken: z.string().min(1, { message: "App Token is required" }),
@@ -204,6 +223,7 @@ export const notificationsMap: Record<
 	teams: { icon: TeamsIcon, label: "Teams" },
 	email: { icon: Mail, label: "Email" },
 	resend: { icon: ResendIcon, label: "Resend" },
+	mailkube: { icon: MailkubeIcon, label: "Mailkube" },
 	mattermost: { icon: MattermostIcon, label: "Mattermost" },
 	lark: { icon: LarkIcon, label: "Lark" },
 	gotify: { icon: GotifyIcon, label: "Gotify" },
@@ -300,6 +320,8 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		api.notification.testEmailConnection.useMutation();
 	const { mutateAsync: testResendConnection, isPending: isLoadingResend } =
 		api.notification.testResendConnection.useMutation();
+	const { mutateAsync: testMailkubeConnection, isPending: isLoadingMailkube } =
+		api.notification.testMailkubeConnection.useMutation();
 	const { mutateAsync: testGotifyConnection, isPending: isLoadingGotify } =
 		api.notification.testGotifyConnection.useMutation();
 	const { mutateAsync: testNtfyConnection, isPending: isLoadingNtfy } =
@@ -335,6 +357,9 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 	const resendMutation = notificationId
 		? api.notification.updateResend.useMutation()
 		: api.notification.createResend.useMutation();
+	const mailkubeMutation = notificationId
+		? api.notification.updateMailkube.useMutation()
+		: api.notification.createMailkube.useMutation();
 	const gotifyMutation = notificationId
 		? api.notification.updateGotify.useMutation()
 		: api.notification.createGotify.useMutation();
@@ -380,7 +405,10 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 	});
 
 	useEffect(() => {
-		if ((type === "email" || type === "resend") && fields.length === 0) {
+		if (
+			(type === "email" || type === "resend" || type === "mailkube") &&
+			fields.length === 0
+		) {
 			append("");
 		}
 	}, [type, append, fields.length]);
@@ -468,6 +496,23 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					apiKey: notification.resend?.apiKey,
 					toAddresses: notification.resend?.toAddresses,
 					fromAddress: notification.resend?.fromAddress,
+					name: notification.name,
+					dockerCleanup: notification.dockerCleanup,
+					serverThreshold: notification.serverThreshold,
+					projectIds: notification.projectIds,
+				});
+			} else if (notification.notificationType === "mailkube") {
+				form.reset({
+					appBuildError: notification.appBuildError,
+					appDeploy: notification.appDeploy,
+					dokployRestart: notification.dokployRestart,
+					databaseBackup: notification.databaseBackup,
+					dokployBackup: notification.dokployBackup,
+					volumeBackup: notification.volumeBackup,
+					type: notification.notificationType,
+					apiKey: notification.mailkube?.apiKey,
+					toAddresses: notification.mailkube?.toAddresses,
+					fromAddress: notification.mailkube?.fromAddress,
 					name: notification.name,
 					dockerCleanup: notification.dockerCleanup,
 					serverThreshold: notification.serverThreshold,
@@ -610,6 +655,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		discord: discordMutation,
 		email: emailMutation,
 		resend: resendMutation,
+		mailkube: mailkubeMutation,
 		gotify: gotifyMutation,
 		ntfy: ntfyMutation,
 		mattermost: mattermostMutation,
@@ -720,6 +766,24 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 				dockerCleanup: dockerCleanup,
 				notificationId: notificationId || "",
 				resendId: notification?.resendId || "",
+				serverThreshold: serverThreshold,
+				projectIds: projectIds ?? null,
+			});
+		} else if (data.type === "mailkube") {
+			promise = mailkubeMutation.mutateAsync({
+				appBuildError: appBuildError,
+				appDeploy: appDeploy,
+				dokployRestart: dokployRestart,
+				databaseBackup: databaseBackup,
+				dokployBackup: dokployBackup,
+				volumeBackup: volumeBackup,
+				apiKey: data.apiKey,
+				fromAddress: data.fromAddress,
+				toAddresses: data.toAddresses,
+				name: data.name,
+				dockerCleanup: dockerCleanup,
+				notificationId: notificationId || "",
+				mailkubeId: notification?.mailkubeId || "",
 				serverThreshold: serverThreshold,
 				projectIds: projectIds ?? null,
 			});
@@ -929,6 +993,12 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 					fromAddress: data.fromAddress,
 					toAddresses: data.toAddresses,
 				});
+			} else if (data.type === "mailkube") {
+				await testMailkubeConnection({
+					apiKey: data.apiKey,
+					fromAddress: data.fromAddress,
+					toAddresses: data.toAddresses,
+				});
 			} else if (data.type === "gotify") {
 				await testGotifyConnection({
 					serverUrl: data.serverUrl,
@@ -1003,6 +1073,7 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 		isLoadingDiscord ||
 		isLoadingEmail ||
 		isLoadingResend ||
+		isLoadingMailkube ||
 		isLoadingGotify ||
 		isLoadingNtfy ||
 		isLoadingMattermost ||
@@ -1210,6 +1281,26 @@ export const HandleNotifications = ({ notificationId }: Props) => {
 						label="API key"
 						type="password"
 						placeholder="re_********"
+					/>
+					<TextField
+						control={control}
+						name="fromAddress"
+						label="From address"
+						placeholder="from@example.com"
+					/>
+					{toAddressList}
+				</>
+			),
+		},
+		mailkube: {
+			main: (
+				<>
+					<TextField
+						control={control}
+						name="apiKey"
+						label="API key"
+						type="password"
+						placeholder="mk_********"
 					/>
 					<TextField
 						control={control}
