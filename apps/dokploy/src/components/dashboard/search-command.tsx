@@ -295,6 +295,7 @@ export const SearchCommand = () => {
 				</span>
 			) : service.status ? (
 				<span className="ml-auto inline-flex shrink-0 items-center gap-1.5">
+					<StatusDot status={service.status} />
 					<span className="sr-only">{statusLabel(service.status)}</span>
 				</span>
 			) : null}
@@ -340,16 +341,19 @@ export const SearchCommand = () => {
 			<CommandList className="max-h-[420px]">
 				<CommandEmpty>Nothing found.</CommandEmpty>
 
-				{!hasQuery && showServices && attentionServices.length > 0 && (
-					<>
-						<CommandGroup heading="Failed & Deploying">
-							{attentionServices
-								.slice(0, 8)
-								.map((service) => renderServiceItem(service, "attn"))}
-						</CommandGroup>
-						<CommandSeparator />
-					</>
-				)}
+				{!hasQuery &&
+					showServices &&
+					!renderFullServiceList &&
+					attentionServices.length > 0 && (
+						<>
+							<CommandGroup heading="Failed & Deploying">
+								{attentionServices
+									.slice(0, 8)
+									.map((service) => renderServiceItem(service, "attn"))}
+							</CommandGroup>
+							<CommandSeparator />
+						</>
+					)}
 
 				{showSettings && (
 					<>
