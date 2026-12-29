@@ -604,13 +604,7 @@ export const apiSaveEnvironmentVariables = createSchema
 		buildSecrets: true,
 		createEnvFile: true,
 	})
-	.required({ applicationId: true })
-	.partial({
-		env: true,
-		buildArgs: true,
-		buildSecrets: true,
-		createEnvFile: true,
-	});
+	.required();
 
 export const apiUpdateApplication = createSchema
 	.partial()

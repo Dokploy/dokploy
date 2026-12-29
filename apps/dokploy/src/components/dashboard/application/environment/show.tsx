@@ -68,45 +68,42 @@ export const ShowEnvironment = ({ applicationId }: Props) => {
 	const currentBuildArgs = form.watch("buildArgs");
 	const currentBuildSecrets = form.watch("buildSecrets");
 	const currentCreateEnvFile = form.watch("createEnvFile");
-	const { isDirty } = form.formState;
 	const hasChanges =
 		currentEnv !== (data?.env || "") ||
 		currentBuildArgs !== (data?.buildArgs || "") ||
 		currentBuildSecrets !== (data?.buildSecrets || "") ||
 		currentCreateEnvFile !== (data?.createEnvFile ?? true);
 
-	// Skip reset while editing so background refetches don't wipe edits
+	// Refetches update the untouched fields, so saving can't revert another tab
 	useEffect(() => {
-		if (data && !isDirty) {
-			form.reset({
-				env: data.env || "",
-				buildArgs: data.buildArgs || "",
-				buildSecrets: data.buildSecrets || "",
-				createEnvFile: data.createEnvFile ?? true,
-			});
+		if (data) {
+			form.reset(
+				{
+					env: data.env || "",
+					buildArgs: data.buildArgs || "",
+					buildSecrets: data.buildSecrets || "",
+					createEnvFile: data.createEnvFile ?? true,
+				},
+				{ keepDirtyValues: true },
+			);
 		}
-	}, [data, isDirty, form]);
+	}, [data, form]);
 
 	const onSubmit = async (formData: EnvironmentSchema) => {
-		// Only send fields edited in this tab, so a stale form cannot
-		// revert values saved from another tab or user (see #6392).
-		const dirtyFields = form.formState.dirtyFields;
-		const changedFields = Object.fromEntries(
-			Object.entries(dirtyFields)
-				.filter(([, isDirty]) => isDirty)
-				.map(([key]) => [key, formData[key as keyof EnvironmentSchema]]),
-		);
 		mutateAsync({
-			...changedFields,
+			env: formData.env,
+			buildArgs: formData.buildArgs,
+			buildSecrets: formData.buildSecrets,
+			createEnvFile: formData.createEnvFile,
 			applicationId,
 		})
 			.then(async () => {
 				toast.success("Variables saved");
 				// Otherwise the reset effect re-applies the pre-save cached value
 				utils.application.one.setData({ applicationId }, (prev) =>
-					prev ? { ...prev, ...changedFields } : prev,
+					prev ? { ...prev, ...formData } : prev,
 				);
-				form.reset({ ...formData, ...changedFields });
+				form.reset(formData);
 				await refetch();
 			})
 			.catch(() => {
