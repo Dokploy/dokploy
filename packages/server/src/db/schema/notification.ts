@@ -18,6 +18,7 @@ export const notificationType = pgEnum("notificationType", [
 	"discord",
 	"email",
 	"resend",
+	"mailkube",
 	"gotify",
 	"ntfy",
 	"mattermost",
@@ -61,6 +62,9 @@ export const notifications = pgTable("notification", {
 		onDelete: "cascade",
 	}),
 	resendId: text("resendId").references(() => resend.resendId, {
+		onDelete: "cascade",
+	}),
+	mailkubeId: text("mailkubeId").references(() => mailkube.mailkubeId, {
 		onDelete: "cascade",
 	}),
 	gotifyId: text("gotifyId").references(() => gotify.gotifyId, {
@@ -132,6 +136,16 @@ export const email = pgTable("email", {
 
 export const resend = pgTable("resend", {
 	resendId: text("resendId")
+		.notNull()
+		.primaryKey()
+		.$defaultFn(() => nanoid()),
+	apiKey: text("apiKey").notNull(),
+	fromAddress: text("fromAddress").notNull(),
+	toAddresses: text("toAddress").array().notNull(),
+});
+
+export const mailkube = pgTable("mailkube", {
+	mailkubeId: text("mailkubeId")
 		.notNull()
 		.primaryKey()
 		.$defaultFn(() => nanoid()),
@@ -229,6 +243,10 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
 	resend: one(resend, {
 		fields: [notifications.resendId],
 		references: [resend.resendId],
+	}),
+	mailkube: one(mailkube, {
+		fields: [notifications.mailkubeId],
+		references: [mailkube.mailkubeId],
 	}),
 	gotify: one(gotify, {
 		fields: [notifications.gotifyId],
@@ -428,6 +446,38 @@ export const apiUpdateResend = apiCreateResend.partial().extend({
 });
 
 export const apiTestResendConnection = apiCreateResend.pick({
+	apiKey: true,
+	fromAddress: true,
+	toAddresses: true,
+});
+
+export const apiCreateMailkube = notificationsSchema
+	.pick({
+		appBuildError: true,
+		databaseBackup: true,
+		dokployBackup: true,
+		volumeBackup: true,
+		dokployRestart: true,
+		name: true,
+		appDeploy: true,
+		dockerCleanup: true,
+		serverThreshold: true,
+	})
+	.extend({
+		apiKey: z.string().min(1),
+		fromAddress: z.string().min(1),
+		toAddresses: z.array(z.string()).min(1),
+	})
+	.required()
+	.extend({ projectIds: projectIdsSchema });
+
+export const apiUpdateMailkube = apiCreateMailkube.partial().extend({
+	notificationId: z.string().min(1),
+	mailkubeId: z.string().min(1),
+	organizationId: z.string().optional(),
+});
+
+export const apiTestMailkubeConnection = apiCreateMailkube.pick({
 	apiKey: true,
 	fromAddress: true,
 	toAddresses: true,
