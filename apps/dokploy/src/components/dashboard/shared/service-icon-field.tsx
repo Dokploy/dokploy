@@ -28,30 +28,34 @@ export const ServiceIconField = ({ type, value, onChange }: Props) => {
 					service={{ type, icon: serviceIconSchema.safeParse(value).data }}
 					className="size-10 [&>*]:size-5"
 				/>
-				<FormControl>
-					<Input
-						placeholder={
-							isImageData
-								? "Paste a link to replace it"
-								: "https://example.com/logo.png"
-						}
-						value={isImageData ? "" : value}
-						onChange={(event) => onChange(event.target.value)}
-					/>
-				</FormControl>
-				{value && (
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						className="size-8 flex-none text-muted-foreground"
-						aria-label="Use the default icon"
-						title="Use the default icon"
-						onClick={() => onChange("")}
-					>
-						<X className="size-3.5" />
-					</Button>
-				)}
+				<div className="relative min-w-0 flex-1">
+					<FormControl>
+						<Input
+							className={isImageData ? "pr-11" : undefined}
+							placeholder={
+								isImageData
+									? "Paste a link to replace it"
+									: "https://example.com/logo.png"
+							}
+							value={isImageData ? "" : value}
+							onChange={(event) => onChange(event.target.value)}
+						/>
+					</FormControl>
+					{/* A link can be cleared by hand, image data isn't shown as text. */}
+					{isImageData && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							className="absolute top-1 right-1 size-8 text-muted-foreground"
+							aria-label="Use the default icon"
+							title="Use the default icon"
+							onClick={() => onChange("")}
+						>
+							<X className="size-3.5" />
+						</Button>
+					)}
+				</div>
 			</div>
 			<FormMessage />
 		</FormItem>

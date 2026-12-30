@@ -65,14 +65,15 @@ export const UpdateCompose = ({ composeId }: Props) => {
 		resolver: zodResolver(updateComposeSchema),
 	});
 	useEffect(() => {
-		if (data) {
+		// Also on opening, so changes that were cancelled don't come back.
+		if (data && isOpen) {
 			form.reset({
 				description: data.description ?? "",
 				icon: data.icon ?? "",
 				name: data.name,
 			});
 		}
-	}, [data, form, form.reset]);
+	}, [data, isOpen, form, form.reset]);
 
 	const onSubmit = async (formData: UpdateCompose) => {
 		await mutateAsync({
