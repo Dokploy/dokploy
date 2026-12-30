@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { ServerIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import {
 	formatBytes,
 	formatPercent,
 } from "~/components/dashboard/monitoring/server/metric-chart";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { CONNECTION_CHECK } from "./connection-check";
 import { type InfraServer, LOCAL_SERVER, visibleSections } from "./sections";
 
 const STALE_METRICS_MS = 3 * 60 * 1000;
@@ -64,11 +66,24 @@ export const ServerCard = ({ server }: Props) => {
 						)}
 					</div>
 				</div>
-				{canSeeMetrics && <ServerUsage serverId={serverId} />}
+				{/* As tall as the usage bars, so cards without them line up with the others. */}
+				<div className="mt-auto flex min-h-[54px] flex-col justify-end">
+					{canSeeMetrics ? (
+						<ServerUsage serverId={serverId} />
+					) : (
+						server?.serverType === "build" && (
+							<CardNote>Only runs builds</CardNote>
+						)
+					)}
+				</div>
 			</div>
 		</article>
 	);
 };
+
+const CardNote = ({ children }: { children: ReactNode }) => (
+	<p className="text-xs text-muted-foreground/75">{children}</p>
+);
 
 const ServerUsage = ({ serverId }: { serverId?: string }) => {
 	// Same input as the Monitoring tab's default range, so opening the server reuses this response.
@@ -101,14 +116,14 @@ const ServerUsage = ({ serverId }: { serverId?: string }) => {
 
 	if (!isPending && !fresh) {
 		return (
-			<p className="mt-auto text-xs text-muted-foreground/75">
+			<CardNote>
 				{data && !data.enabled ? "Monitoring is off" : "No recent metrics"}
-			</p>
+			</CardNote>
 		);
 	}
 
 	return (
-		<div className="mt-auto grid grid-cols-3 gap-4">
+		<div className="grid grid-cols-3 gap-4">
 			{usage.map((item) => (
 				<div
 					key={item.label}
@@ -139,12 +154,7 @@ const ConnectionStatus = ({ serverId }: { serverId?: string }) => {
 	const canCheck = !!serverId && !!permissions?.server.read;
 	const { isSuccess, isError } = api.server.checkConnection.useQuery(
 		{ serverId: serverId ?? "" },
-		{
-			enabled: canCheck,
-			retry: false,
-			staleTime: 60_000,
-			refetchOnWindowFocus: false,
-		},
+		{ ...CONNECTION_CHECK, enabled: canCheck },
 	);
 	const ok = !serverId || isSuccess;
 	const label = ok
