@@ -2,7 +2,6 @@ import { Tags } from "lucide-react";
 import * as React from "react";
 import { HandleTag } from "~/components/dashboard/settings/tags/handle-tag";
 import { TagBadge } from "~/components/shared/tag-badge";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Checkbox } from "~/components/ui/checkbox";
 import {
@@ -49,56 +48,36 @@ export function TagFilter({
 		}
 	};
 
-	const handleClearAll = (e: React.MouseEvent) => {
-		e.stopPropagation();
-		onTagsChange([]);
-	};
-
 	return (
 		<div className={cn("flex items-center gap-2", className)}>
 			<Popover open={open} onOpenChange={setOpen}>
 				<PopoverTrigger asChild>
-					<Button
-						variant="outline"
-						size="sm"
-						className={cn("gap-2", selectedTags.length > 0 && "border-primary")}
-					>
-						<Tags className="h-4 w-4" />
-						<span>Tags</span>
-						{selectedTags.length > 0 && (
-							<Badge variant="secondary" className="ml-1 px-1 py-0">
-								{selectedTags.length}
-							</Badge>
+					<button
+						type="button"
+						className={cn(
+							"flex h-9 items-center gap-1.5 rounded-md border px-3 font-sans text-[11px] uppercase tracking-[0.08em] transition-colors",
+							selectedTags.length > 0
+								? "border-border bg-foreground/10 text-foreground"
+								: "border-input text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground",
 						)}
-					</Button>
+					>
+						<Tags className="size-3.5" />
+						Tags
+						{selectedTags.length > 0 && (
+							<span className="tabular-nums">· {selectedTags.length}</span>
+						)}
+					</button>
 				</PopoverTrigger>
 				<PopoverContent className="w-64 p-0" align="start">
 					<Command>
-						<div className="flex items-center border-b px-3">
-							<CommandInput
-								placeholder="Search tags..."
-								className="h-9 focus-visible:ring-0"
-							/>
-							{selectedTags.length > 0 && (
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={handleClearAll}
-									className="h-8 px-2 text-xs"
-								>
-									Clear
-								</Button>
-							)}
-						</div>
+						{tags.length > 0 && <CommandInput placeholder="Search tags..." />}
 						<CommandList>
 							<CommandEmpty>
-								<div className="flex flex-col items-center gap-2 py-1">
-									<span className="text-sm text-muted-foreground">
-										{tags.length === 0
-											? "No tags created yet."
-											: "No tags found."}
-									</span>
-								</div>
+								<span className="text-muted-foreground">
+									{tags.length === 0
+										? "No tags created yet."
+										: "No tags found."}
+								</span>
 							</CommandEmpty>
 							<CommandGroup>
 								{tags.map((tag) => {
@@ -119,10 +98,24 @@ export function TagFilter({
 									);
 								})}
 							</CommandGroup>
-							<div className="flex items-center justify-center p-2 border-t">
-								<HandleTag />
-							</div>
 						</CommandList>
+						<div
+							className={cn(
+								"-mx-1 mt-1 flex items-center border-t px-2 pt-2 pb-1",
+								selectedTags.length > 0 ? "justify-between" : "justify-center",
+							)}
+						>
+							{selectedTags.length > 0 && (
+								<Button
+									variant="ghost"
+									size="sm"
+									onClick={() => onTagsChange([])}
+								>
+									Clear
+								</Button>
+							)}
+							<HandleTag />
+						</div>
 					</Command>
 				</PopoverContent>
 			</Popover>

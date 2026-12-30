@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { findAzureDevopsById } from "./azure-devops";
 import { findBitbucketById } from "./bitbucket";
 import { assertGitProviderAccess } from "./git-provider";
 import { findGiteaById } from "./gitea";
@@ -12,6 +13,7 @@ type CredentialIds = {
 	gitlabId?: string | null;
 	bitbucketId?: string | null;
 	giteaId?: string | null;
+	azureDevopsId?: string | null;
 	customGitSSHKeyId?: string | null;
 	registryId?: string | null;
 	buildRegistryId?: string | null;
@@ -34,6 +36,8 @@ export const assertServiceCredentialAccess = async (
 		input.bitbucketId &&
 			(await findBitbucketById(input.bitbucketId)).gitProvider,
 		input.giteaId && (await findGiteaById(input.giteaId)).gitProvider,
+		input.azureDevopsId &&
+			(await findAzureDevopsById(input.azureDevopsId)).gitProvider,
 	];
 	for (const provider of providers) {
 		if (provider) {

@@ -91,6 +91,13 @@ export const getCurrentPlan = async (
 	return getCurrentPlanForUser(ownerId);
 };
 
+export const hasChatSupport = async (organizationId: string) => {
+	if (!IS_CLOUD) return false;
+	if (await hasCloudServers(organizationId)) return true;
+	const plan = await getCurrentPlan(organizationId);
+	return plan === "startup" || plan === "legacy";
+};
+
 // Checkout reuses the owner's customer, so any of these would keep billing
 // alongside the new subscription.
 export const LIVE_SUBSCRIPTION_STATUSES: Stripe.Subscription.Status[] = [

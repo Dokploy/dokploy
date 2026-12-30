@@ -2,6 +2,7 @@ import { createTRPCRouter } from "../api/trpc";
 import { adminRouter } from "./routers/admin";
 import { aiRouter } from "./routers/ai";
 import { applicationRouter } from "./routers/application";
+import { azureDevopsRouter } from "./routers/azure-devops";
 import { backupRouter } from "./routers/backup";
 import { bitbucketRouter } from "./routers/bitbucket";
 import { certificateRouter } from "./routers/certificate";
@@ -22,6 +23,7 @@ import { githubRouter } from "./routers/github";
 import { gitlabRouter } from "./routers/gitlab";
 import { libsqlRouter } from "./routers/libsql";
 import { mariadbRouter } from "./routers/mariadb";
+import { mcpRouter } from "./routers/mcp";
 import { mongoRouter } from "./routers/mongo";
 import { mountRouter } from "./routers/mount";
 import { mysqlRouter } from "./routers/mysql";
@@ -41,6 +43,7 @@ import { cloudServerRouter } from "./routers/proprietary/cloud-server";
 import { customRoleRouter } from "./routers/proprietary/custom-role";
 import { forwardAuthRouter } from "./routers/proprietary/forward-auth";
 import { licenseKeyRouter } from "./routers/proprietary/license-key";
+import { resourceLimitProfileRouter } from "./routers/proprietary/resource-limit-profile";
 import { scimRouter } from "./routers/proprietary/scim";
 import { ssoRouter } from "./routers/proprietary/sso";
 import { whitelabelingRouter } from "./routers/proprietary/whitelabeling";
@@ -88,12 +91,14 @@ export const appRouter = createTRPCRouter({
 	dockerVolume: dockerVolumeRouter,
 	domain: domainRouter,
 	gitea: giteaRouter,
+	azureDevops: azureDevopsRouter,
 	gitProvider: gitProviderRouter,
 	github: githubRouter,
 	gitlab: gitlabRouter,
 	libsql: libsqlRouter,
 	telemetryProvider: telemetryProviderRouter,
 	mariadb: mariadbRouter,
+	mcp: mcpRouter,
 	mongo: mongoRouter,
 	mounts: mountRouter,
 	mysql: mysqlRouter,
@@ -123,6 +128,7 @@ export const appRouter = createTRPCRouter({
 	scim: scimRouter,
 	forwardAuth: forwardAuthRouter,
 	whitelabeling: whitelabelingRouter,
+	resourceLimitProfile: resourceLimitProfileRouter,
 	customRole: customRoleRouter,
 	auditLog: auditLogRouter,
 	schedule: scheduleRouter,

@@ -26,7 +26,7 @@ const NavigationProgress = () => {
 	const loading = useRouterState({ select: (s) => s.status === "pending" });
 	if (!loading) return null;
 	return (
-		<div className="fixed inset-x-0 top-0 z-[9999] h-[3px] animate-pulse bg-[hsl(var(--sidebar-ring))]" />
+		<div className="fixed inset-x-0 top-0 z-[9999] h-[3px] animate-pulse bg-blue-600 dark:bg-blue-400" />
 	);
 };
 
@@ -35,13 +35,13 @@ const Providers = ({ children }: { children: ReactNode }) => {
 		<TooltipProvider>
 			<ThemeProvider
 				attribute="class"
-				defaultTheme="system"
+				defaultTheme="dark"
 				enableSystem
 				disableTransitionOnChange
 			>
 				<NavigationProgress />
 				<Analytics />
-				<Toaster richColors />
+				<Toaster />
 				<SearchCommand />
 				<SensitiveActionDialog />
 				{children}
@@ -125,5 +125,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 	shellComponent: RootDocument,
 	component: Outlet,
 	notFoundComponent: () => <ErrorPage statusCode={404} />,
-	errorComponent: () => <ErrorPage statusCode={500} />,
+	errorComponent: ({ error, reset }) => (
+		<ErrorPage statusCode={500} error={error} onRetry={reset} />
+	),
 });

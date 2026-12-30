@@ -30,22 +30,25 @@ export const ShowDockerModalStackLogs = ({
 		<Dialog>
 			<DialogTrigger asChild>
 				<DropdownMenuItem
-					className="w-full cursor-pointer space-x-3"
+					className="w-full cursor-pointer"
 					onSelect={(e) => e.preventDefault()}
 				>
 					{children}
 				</DropdownMenuItem>
 			</DialogTrigger>
-			<DialogContent className="sm:max-w-7xl">
+			<DialogContent className="h-[85vh] overflow-hidden sm:max-w-7xl">
 				<DialogHeader>
-					<DialogTitle>View Logs</DialogTitle>
-					<DialogDescription>View the logs for {containerId}</DialogDescription>
+					<DialogTitle>Logs</DialogTitle>
+					<DialogDescription className="font-mono text-xs">
+						{containerId}
+					</DialogDescription>
 				</DialogHeader>
-				<div className="flex flex-col gap-4 pt-2.5">
+				<div className="flex min-h-0 flex-1 flex-col">
 					<Suspense>
 						<DockerLogsId
 							containerId={containerId || ""}
 							serverId={serverId}
+							fill
 							runType="swarm"
 						/>
 					</Suspense>

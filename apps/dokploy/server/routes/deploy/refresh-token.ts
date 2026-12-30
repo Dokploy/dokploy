@@ -10,7 +10,12 @@ import { eq } from "drizzle-orm";
 import { applications } from "@/server/db/schema";
 import type { DeploymentJob } from "@/server/queues/queue-types";
 import { myQueue } from "@/server/queues/queueSetup";
+import { auditWebhookDeploy } from "@/server/services/webhook-audit";
 import { deploy } from "@/server/utils/deploy";
+import {
+	extractImageName,
+	extractImageTag,
+} from "@/server/utils/docker-image-reference";
 import { readBody, sendJson } from "../../http";
 
 /**
@@ -263,6 +268,12 @@ export default async function handler(
 				sendJson(res, 301, { message: "Branch Not Match" });
 				return;
 			}
+		} else if (sourceType === "azure-devops") {
+			const branchName = extractBranchName(req.headers, body);
+			if (!branchName || branchName !== application.azureDevopsBranch) {
+				sendJson(res, 301, { message: "Branch Not Match" });
+				return;
+			}
 		}
 
 		try {
@@ -290,6 +301,7 @@ export default async function handler(
 					},
 				);
 			}
+			await auditWebhookDeploy(req, body, jobData);
 		} catch (error) {
 			logWebhookError("Error deploying Application:", error);
 			sendJson(res, 400, { message: "Error deploying Application" });
@@ -303,66 +315,7 @@ export default async function handler(
 	}
 }
 
-/**
- * Return the image name without the tag
- * Example: "my-image" => "my-image"
- * Example: "my-image:latest" => "my-image"
- * Example: "my-image:1.0.0" => "my-image"
- * Example: "myregistryhost:5000/fedora/httpd:version1.0" => "myregistryhost:5000/fedora/httpd"
- * @link https://docs.docker.com/reference/cli/docker/image/tag/
- */
-export function extractImageName(dockerImage: string | null): string | null {
-	if (!dockerImage || typeof dockerImage !== "string") {
-		return null;
-	}
-
-	// Handle case where there's no tag (no colon or colon is part of port number)
-	const lastColonIndex = dockerImage.lastIndexOf(":");
-	if (lastColonIndex === -1) {
-		return dockerImage;
-	}
-
-	// Check if the part after the last colon looks like a tag (not a port number)
-	// Port numbers are typically 1-5 digits, tags are usually longer or contain letters
-	const afterColon = dockerImage.substring(lastColonIndex + 1);
-	const isPortNumber = /^\d{1,5}$/.test(afterColon);
-
-	// If it's a port number (like registry:5000/image), don't split
-	if (isPortNumber) {
-		return dockerImage;
-	}
-
-	// Otherwise, split at the last colon to get image name
-	return dockerImage.substring(0, lastColonIndex);
-}
-
-/**
- * Return the last part of the image name, which is the tag
- * Example: "my-image" => null
- * Example: "my-image:latest" => "latest"
- * Example: "my-image:1.0.0" => "1.0.0"
- * Example: "myregistryhost:5000/fedora/httpd:version1.0" => "version1.0"
- * @link https://docs.docker.com/reference/cli/docker/image/tag/
- */
-export function extractImageTag(dockerImage: string | null) {
-	if (!dockerImage || typeof dockerImage !== "string") {
-		return null;
-	}
-
-	const lastColonIndex = dockerImage.lastIndexOf(":");
-	if (lastColonIndex === -1) {
-		return "latest";
-	}
-
-	const afterColon = dockerImage.substring(lastColonIndex + 1);
-	const isPortWithPath = /^\d{1,5}\//.test(afterColon);
-
-	if (isPortWithPath) {
-		return "latest";
-	}
-
-	return afterColon;
-}
+export { extractImageName, extractImageTag };
 
 /**
  * Extract the image name (without tag) from webhook request
@@ -376,19 +329,7 @@ export const extractImageNameFromRequest = (
 	// GitHub Packages: registry_package events (container registry)
 	const packageVersion = getPackageVersion(headers, body);
 	if (packageVersion?.package_url) {
-		const packageUrl = packageVersion.package_url;
-		// Remove tag if present (everything after the last colon)
-		if (packageUrl.includes(":")) {
-			const lastColonIndex = packageUrl.lastIndexOf(":");
-			// Check if it's a port number (like registry:5000/image)
-			const afterColon = packageUrl.substring(lastColonIndex + 1);
-			const isPortNumber = /^\d{1,5}$/.test(afterColon);
-			if (isPortNumber) {
-				return packageUrl;
-			}
-			return packageUrl.substring(0, lastColonIndex);
-		}
-		return packageUrl;
+		return extractImageName(packageVersion.package_url);
 	}
 
 	// Docker Hub
@@ -424,15 +365,7 @@ export const extractImageTagFromRequest = (
 		}
 		// Fallback: extract tag from package_url (e.g., "ghcr.io/owner/repo:tag")
 		if (packageVersion.package_url) {
-			const packageUrl = packageVersion.package_url;
-			// Handle case where package_url ends with colon (no tag)
-			if (packageUrl.endsWith(":")) {
-				return null;
-			}
-			const tagMatch = packageUrl.match(/:([^:]+)$/);
-			if (tagMatch?.[1]?.trim()) {
-				return tagMatch[1].trim();
-			}
+			return extractImageTag(packageVersion.package_url, null)?.trim() || null;
 		}
 	}
 
@@ -491,6 +424,10 @@ export const extractCommitMessage = (headers: any, body: any) => {
 			: "NEW COMMIT";
 	}
 
+	if (body?.eventType === "git.push") {
+		return body.resource?.commits?.[0]?.comment || "NEW COMMIT";
+	}
+
 	if (headers["user-agent"]?.includes("Go-http-client")) {
 		if (body.push_data && body.repository) {
 			return `DockerHub image pushed: ${body.repository.repo_name}:${body.push_data.tag} by ${body.push_data.pusher}`;
@@ -533,6 +470,10 @@ export const extractHash = (headers: any, body: any) => {
 		return body.after || "NEW COMMIT";
 	}
 
+	if (body?.eventType === "git.push") {
+		return body.resource?.refUpdates?.[0]?.newObjectId || "NEW COMMIT";
+	}
+
 	return "";
 };
 
@@ -550,6 +491,10 @@ export const extractBranchName = (headers: any, body: any) => {
 
 	if (headers["x-event-key"]?.includes("repo:push")) {
 		return body?.push?.changes[0]?.new?.name;
+	}
+
+	if (body?.eventType === "git.push") {
+		return body.resource?.refUpdates?.[0]?.name?.replace("refs/heads/", "");
 	}
 
 	return null;

@@ -1,7 +1,7 @@
 "use client";
 
 import copy from "copy-to-clipboard";
-import { Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { Copy, Sparkles, Trash2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
@@ -9,7 +9,6 @@ import { Button } from "~/components/ui/button";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
@@ -88,31 +87,20 @@ export const ScimDialog = ({ children }: Props) => {
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>{children}</DialogTrigger>
-			<DialogContent className="sm:max-w-[560px]">
+			<DialogContent className="sm:max-w-xl">
 				<DialogHeader>
-					<DialogTitle className="flex items-center gap-2">
-						<KeyRound className="size-5" />
-						SCIM provisioning
-					</DialogTitle>
-					<DialogDescription>
-						Automatically provision, update, and deactivate users from your
-						identity provider (Okta, Entra ID, etc.). Configure the SCIM
-						endpoint below in your IdP.
-					</DialogDescription>
+					<DialogTitle>SCIM provisioning</DialogTitle>
 				</DialogHeader>
-				<div className="space-y-4 py-2">
-					<div className="grid gap-1">
-						<Label className="text-xs font-medium text-muted-foreground">
-							SCIM 2.0 endpoint URL
-						</Label>
+				<div className="grid gap-4">
+					<div className="grid gap-1.5">
+						<Label>Endpoint URL</Label>
 						<div className="flex items-center gap-2">
-							<p className="flex-1 break-all rounded-md bg-muted px-2 py-1.5 font-mono text-xs">
-								{scimUrl}
-							</p>
+							<Input readOnly value={scimUrl} className="font-mono text-xs" />
 							<Button
-								variant="outline"
+								variant="ghost"
 								size="icon"
-								className="size-8 shrink-0"
+								className="shrink-0 text-muted-foreground"
+								aria-label="Copy endpoint URL"
 								onClick={() => handleCopy(scimUrl, "Endpoint URL")}
 								disabled={!baseURL}
 							>
@@ -122,23 +110,20 @@ export const ScimDialog = ({ children }: Props) => {
 					</div>
 
 					{justCreatedToken && (
-						<div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
-							<p className="text-sm font-medium">
-								Bearer token for {justCreatedToken.providerId}
-							</p>
-							<p className="mt-1 text-xs text-muted-foreground">
-								Copy this token now — it will not be shown again. Paste it into
-								your IdP's SCIM configuration.
-							</p>
-							<div className="mt-2 flex items-center gap-2">
+						<div className="grid gap-1.5">
+							<Label>Token for {justCreatedToken.providerId}</Label>
+							<div className="flex items-center gap-2">
 								{/* ph-no-capture keeps the token out of session replay. */}
-								<p className="ph-no-capture flex-1 break-all rounded-md bg-background px-2 py-1.5 font-mono text-xs">
-									{justCreatedToken.token}
-								</p>
+								<Input
+									readOnly
+									value={justCreatedToken.token}
+									className="ph-no-capture font-mono text-xs"
+								/>
 								<Button
-									variant="outline"
+									variant="ghost"
 									size="icon"
-									className="size-8 shrink-0"
+									className="shrink-0 text-muted-foreground"
+									aria-label="Copy token"
 									onClick={() =>
 										handleCopy(justCreatedToken.token, "Bearer token")
 									}
@@ -146,18 +131,19 @@ export const ScimDialog = ({ children }: Props) => {
 									<Copy className="size-3.5" />
 								</Button>
 							</div>
+							<p className="text-xs text-yellow-600 dark:text-yellow-500">
+								Copy it now, it won't be shown again.
+							</p>
 						</div>
 					)}
 
-					<div className="space-y-2">
-						<Label className="text-sm font-medium">
-							Generate token for a new provider
-						</Label>
+					<div className="grid gap-1.5">
+						<Label>New provider</Label>
 						<div className="flex gap-2">
 							<Input
 								value={newProviderId}
 								onChange={(e) => setNewProviderId(e.target.value)}
-								placeholder="okta, entra, jumpcloud..."
+								placeholder="okta, entra, jumpcloud"
 								className="font-mono text-sm"
 								onKeyDown={(e) => {
 									if (e.key === "Enter") {
@@ -167,66 +153,56 @@ export const ScimDialog = ({ children }: Props) => {
 								}}
 							/>
 							<Button
-								size="sm"
 								onClick={handleGenerate}
-								disabled={!newProviderId.trim() || isGenerating}
+								disabled={!newProviderId.trim()}
+								isLoading={isGenerating}
 							>
-								<Plus className="mr-1 size-4" />
-								Generate
+								<Sparkles />
+								Generate token
 							</Button>
 						</div>
-						<p className="text-xs text-muted-foreground">
-							Choose a unique identifier for this IdP connection (lowercase,
-							alphanumeric, dashes).
-						</p>
 					</div>
 
-					<div className="space-y-2">
-						<Label className="text-sm font-medium">Existing providers</Label>
-						{isPending ? (
-							<div className="flex items-center gap-2 justify-center py-4">
-								<Loader2 className="size-4 animate-spin text-muted-foreground" />
-								<span className="text-sm text-muted-foreground">
-									Loading...
-								</span>
-							</div>
-						) : providers.length === 0 ? (
-							<p className="rounded-md border border-dashed bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground">
-								No SCIM providers configured yet.
-							</p>
-						) : (
-							<ul className="flex flex-col gap-2">
-								{providers.map((provider) => (
-									<li
-										key={provider.id}
-										className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2"
+					{isPending ? (
+						<p className="text-xs text-muted-foreground">Loading providers…</p>
+					) : providers.length === 0 ? (
+						<p className="text-xs text-muted-foreground">
+							No SCIM providers yet.
+						</p>
+					) : (
+						<div className="divide-y divide-border rounded-lg border border-border">
+							{providers.map((provider) => (
+								<div
+									key={provider.id}
+									className="flex items-center gap-2 px-4 py-2"
+								>
+									<span className="flex-1 font-mono text-sm">
+										{provider.providerId}
+									</span>
+									<DialogAction
+										title="Remove SCIM provider"
+										description={`Remove "${provider.providerId}"? Provisioned users stay, but the IdP can no longer sync.`}
+										type="destructive"
+										onClick={() => handleDelete(provider.providerId)}
 									>
-										<span className="flex-1 font-mono text-sm">
-											{provider.providerId}
-										</span>
-										<DialogAction
-											title="Remove SCIM provider"
-											description={`Remove "${provider.providerId}"? Existing provisioned users will stay but the IdP will no longer be able to sync.`}
-											type="destructive"
-											onClick={() => handleDelete(provider.providerId)}
+										<Button
+											variant="ghost"
+											size="icon-sm"
+											className="text-muted-foreground hover:text-destructive"
+											aria-label="Remove"
+											disabled={isDeleting}
 										>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="size-8 shrink-0 text-destructive hover:text-destructive"
-												disabled={isDeleting}
-											>
-												<Trash2 className="size-3.5" />
-											</Button>
-										</DialogAction>
-									</li>
-								))}
-							</ul>
-						)}
-					</div>
+											<Trash2 className="size-3.5" />
+										</Button>
+									</DialogAction>
+								</div>
+							))}
+						</div>
+					)}
 				</div>
 				<DialogFooter>
-					<Button variant="outline" onClick={() => handleOpenChange(false)}>
+					<Button variant="ghost" onClick={() => handleOpenChange(false)}>
+						<X />
 						Close
 					</Button>
 				</DialogFooter>

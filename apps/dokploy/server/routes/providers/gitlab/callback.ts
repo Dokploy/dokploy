@@ -100,5 +100,5 @@ export default async function handler(
 		expiresAt,
 	});
 
-	return redirect(res, 307, "/dashboard/settings/git-providers");
+	return redirect(res, 307, "/settings/git-providers");
 }

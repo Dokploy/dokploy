@@ -12,6 +12,7 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { azureDevops } from "./azure-devops";
 import { bitbucket } from "./bitbucket";
 import { deployments } from "./deployment";
 import { domains } from "./domain";
@@ -74,6 +75,7 @@ export const sourceType = pgEnum("sourceType", [
 	"gitlab",
 	"bitbucket",
 	"gitea",
+	"azure-devops",
 	"drop",
 ]);
 
@@ -125,17 +127,20 @@ export const applications = pgTable("application", {
 	previewRequireCollaboratorPermissions: boolean(
 		"previewRequireCollaboratorPermissions",
 	).default(true),
+	previewIsolatedVolumes: boolean("previewIsolatedVolumes")
+		.notNull()
+		.default(true),
 	rollbackActive: boolean("rollbackActive").default(false),
 	buildArgs: encryptedText("buildArgs"),
 	buildSecrets: encryptedText("buildSecrets"),
 	memoryReservation: text("memoryReservation"),
 	memoryLimit: text("memoryLimit"),
 	cpuReservation: text("cpuReservation"),
+	resourceLimitsOverride: boolean("resourceLimitsOverride")
+		.notNull()
+		.default(false),
 	cpuLimit: text("cpuLimit"),
 	shmSize: text("shmSize"),
-	title: text("title"),
-	enabled: boolean("enabled"),
-	subtitle: text("subtitle"),
 	command: text("command"),
 	args: text("args").array(),
 	icon: text("icon"),
@@ -148,6 +153,7 @@ export const applications = pgTable("application", {
 	branch: text("branch"),
 	buildPath: text("buildPath").default("/"),
 	triggerType: triggerType("triggerType").default("push"),
+	triggerTags: text("triggerTags").array(),
 	autoDeploy: boolean("autoDeploy").$defaultFn(() => true),
 	// Gitlab
 	gitlabProjectId: integer("gitlabProjectId"),
@@ -167,6 +173,11 @@ export const applications = pgTable("application", {
 	bitbucketOwner: text("bitbucketOwner"),
 	bitbucketBranch: text("bitbucketBranch"),
 	bitbucketBuildPath: text("bitbucketBuildPath").default("/"),
+	// Azure DevOps
+	azureDevopsProject: text("azureDevopsProject"),
+	azureDevopsRepository: text("azureDevopsRepository"),
+	azureDevopsBranch: text("azureDevopsBranch"),
+	azureDevopsBuildPath: text("azureDevopsBuildPath").default("/"),
 	// Docker
 	username: text("username"),
 	password: text("password"),
@@ -240,6 +251,10 @@ export const applications = pgTable("application", {
 	bitbucketId: text("bitbucketId").references(() => bitbucket.bitbucketId, {
 		onDelete: "set null",
 	}),
+	azureDevopsId: text("azureDevopsId").references(
+		() => azureDevops.azureDevopsId,
+		{ onDelete: "set null" },
+	),
 	serverId: text("serverId").references(() => server.serverId, {
 		onDelete: "cascade",
 	}),
@@ -296,6 +311,10 @@ export const applicationsRelations = relations(
 			fields: [applications.bitbucketId],
 			references: [bitbucket.bitbucketId],
 		}),
+		azureDevops: one(azureDevops, {
+			fields: [applications.azureDevopsId],
+			references: [azureDevops.azureDevopsId],
+		}),
 		server: one(server, {
 			fields: [applications.serverId],
 			references: [server.serverId],
@@ -341,9 +360,6 @@ const createSchema = createInsertSchema(applications, {
 	cpuReservation: z.string().optional(),
 	cpuLimit: z.string().optional(),
 	shmSize: optionalShmSizeSchema,
-	title: z.string().optional(),
-	enabled: z.boolean().optional(),
-	subtitle: z.string().optional(),
 	dockerImage: z.string().optional(),
 	username: z.string().optional(),
 	isPreviewDeploymentsActive: z.boolean().optional(),
@@ -361,14 +377,25 @@ const createSchema = createInsertSchema(applications, {
 	gitlabBuildPath: buildPath.nullable().optional(),
 	giteaBuildPath: buildPath.nullable().optional(),
 	bitbucketBuildPath: buildPath.nullable().optional(),
+	azureDevopsBuildPath: buildPath.nullable().optional(),
 	dockerContextPath: buildPath.nullable().optional(),
 	dropBuildPath: buildPath.nullable().optional(),
 	dockerBuildStage: buildToken.nullable().optional(),
 	environmentId: z.string(),
 	sourceType: z
-		.enum(["github", "docker", "git", "gitlab", "bitbucket", "gitea", "drop"])
+		.enum([
+			"github",
+			"docker",
+			"git",
+			"gitlab",
+			"bitbucket",
+			"gitea",
+			"azure-devops",
+			"drop",
+		])
 		.optional(),
 	triggerType: z.enum(["push", "tag"]).optional(),
+	triggerTags: z.array(z.string().trim().min(1)).optional(),
 	applicationStatus: z.enum(["idle", "running", "done", "error"]),
 	buildType: z.enum([
 		"dockerfile",
@@ -491,7 +518,13 @@ export const apiSaveGithubProvider = createSchema
 		triggerType: z.enum(["push", "tag"]).default("push"),
 	})
 	.required()
-	.merge(createSchema.pick({ enableSubmodules: true, watchPaths: true }));
+	.merge(
+		createSchema.pick({
+			enableSubmodules: true,
+			watchPaths: true,
+			triggerTags: true,
+		}),
+	);
 
 export const apiSaveGitlabProvider = createSchema
 	.pick({
@@ -531,6 +564,18 @@ export const apiSaveGiteaProvider = createSchema
 	.required()
 	.extend({ giteaBranch: branchField })
 	.merge(createSchema.pick({ enableSubmodules: true, watchPaths: true }));
+
+export const apiSaveAzureDevopsProvider = createSchema
+	.pick({
+		applicationId: true,
+		azureDevopsBuildPath: true,
+		azureDevopsProject: true,
+		azureDevopsRepository: true,
+		azureDevopsId: true,
+	})
+	.required()
+	.extend({ azureDevopsBranch: branchField })
+	.merge(createSchema.pick({ enableSubmodules: true }));
 
 export const apiSaveDockerProvider = createSchema
 	.pick({
@@ -578,6 +623,7 @@ export const apiUpdateApplication = createSchema
 		serverId: true,
 		environmentId: true,
 		assignedTo: true,
+		resourceLimitsOverride: true,
 		previewForwardAuthEnabled: true,
 		ssoAllowedEmails: true,
 		ssoAllowedGroups: true,

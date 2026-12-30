@@ -185,7 +185,7 @@ export const getDokployUrl = async () => {
 	return `http://${settings?.serverIp}:${process.env.PORT}`;
 };
 
-const TRUSTED_ORIGINS_CACHE_TTL_MS = 30 * 60_000;
+const TRUSTED_ORIGINS_CACHE_TTL_MS = 60_000;
 let trustedOriginsCache: { data: string[]; expiresAt: number } | null = null;
 
 export const invalidateTrustedOriginsCache = () => {

@@ -201,7 +201,7 @@ export const FilesExplorerModal = ({
 			<DialogTrigger asChild>
 				{asDropdownItem ? (
 					<DropdownMenuItem
-						className="w-full cursor-pointer space-x-3"
+						className="w-full cursor-pointer"
 						onSelect={(e) => e.preventDefault()}
 					>
 						{children}
@@ -262,8 +262,8 @@ export const FilesExplorerModal = ({
 					</Button>
 				</div>
 
-				<div className="flex gap-4 min-h-[55vh] max-h-[65vh]">
-					<div className="w-72 shrink-0 border rounded-lg overflow-y-auto">
+				<div className="flex gap-4 min-h-[55vh] max-h-[65vh] max-sm:flex-col">
+					<div className="w-72 shrink-0 border rounded-lg overflow-y-auto max-sm:max-h-[30vh] max-sm:w-full">
 						{isLoadingEntries ? (
 							<div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground p-4">
 								<span>Loading...</span>
@@ -318,6 +318,7 @@ export const FilesExplorerModal = ({
 												<span className="truncate">{entry.name}</span>
 											</button>
 											<DialogAction
+												type="destructive"
 												title={`Delete ${entry.name}?`}
 												description={`This will permanently delete ${entryPath}${entry.isDirectory ? " and all its contents" : ""}.`}
 												onClick={() => deleteEntry(entryPath)}
@@ -325,7 +326,7 @@ export const FilesExplorerModal = ({
 												<Button
 													variant="ghost"
 													size="icon"
-													className="size-7 opacity-0 group-hover:opacity-100 shrink-0"
+													className="size-7 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 shrink-0"
 													isLoading={isDeleting}
 												>
 													<Trash2 className="size-3.5 text-destructive" />

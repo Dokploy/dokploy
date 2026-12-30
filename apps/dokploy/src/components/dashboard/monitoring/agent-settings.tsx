@@ -24,13 +24,10 @@ import {
 	FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 
 const schema = z.object({
-	url: z.string().url(),
 	token: z.string().min(1),
-	headers: z.string(),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -57,18 +54,14 @@ export const AgentSettings = ({ serverId }: Props) => {
 	const form = useForm<FormValues>({
 		resolver: zodResolver(schema),
 		defaultValues: {
-			url: "",
 			token: "",
-			headers: "",
 		},
 	});
 
 	useEffect(() => {
 		if (settings) {
 			form.reset({
-				url: settings.url,
 				token: settings.token,
-				headers: settings.headers,
 			});
 		}
 	}, [settings, form]);
@@ -117,22 +110,6 @@ export const AgentSettings = ({ serverId }: Props) => {
 					>
 						<FormField
 							control={form.control}
-							name="url"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Dokploy URL</FormLabel>
-									<FormControl>
-										<Input {...field} />
-									</FormControl>
-									<FormDescription>
-										Where the agent sends its metrics.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
 							name="token"
 							render={({ field }) => (
 								<FormItem>
@@ -148,27 +125,6 @@ export const AgentSettings = ({ serverId }: Props) => {
 									<FormDescription>
 										The agent authenticates with it. Generating a new one
 										invalidates the previous token after saving.
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<FormField
-							control={form.control}
-							name="headers"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Extra headers</FormLabel>
-									<FormControl>
-										<Textarea
-											rows={3}
-											placeholder="CF-Access-Client-Id: xxx, CF-Access-Client-Secret: yyy"
-											{...field}
-										/>
-									</FormControl>
-									<FormDescription>
-										Sent with every report, e.g. Cloudflare Access service
-										tokens. Format: Name: value, Name2: value2
 									</FormDescription>
 									<FormMessage />
 								</FormItem>

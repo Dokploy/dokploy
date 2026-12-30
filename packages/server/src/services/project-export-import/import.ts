@@ -263,6 +263,7 @@ type ImportContext = {
 	usedRoutes: Set<string>;
 	serverId: string | null;
 	assignedTo: string;
+	keepResourceLimitsOverride: boolean;
 	warnings: string[];
 	fileMountIds: string[];
 	applicationIds: string[];
@@ -403,6 +404,13 @@ const insertService = async (
 	row.environmentId = environmentId;
 	row.serverId = ctx.serverId;
 	row.assignedTo = ctx.assignedTo;
+	if (!ctx.keepResourceLimitsOverride) {
+		row.resourceLimitsOverride = false;
+		if (type === "compose") {
+			row.overrideMemoryLimit = null;
+			row.overrideCpuLimit = null;
+		}
+	}
 
 	if (type === "compose") {
 		row.composeStatus = "idle";
@@ -444,6 +452,8 @@ export type ImportOptions = {
 	serverId: string | null;
 	/** User everything imported is assigned to. */
 	assignedTo: string;
+	/** Only callers allowed to override resource limits keep the bundle's override. */
+	keepResourceLimitsOverride?: boolean;
 };
 
 export type ImportResult = {
@@ -561,6 +571,7 @@ export const importBundle = async (
 			usedRoutes,
 			serverId: options.serverId,
 			assignedTo: options.assignedTo,
+			keepResourceLimitsOverride: options.keepResourceLimitsOverride ?? false,
 			warnings,
 			fileMountIds,
 			applicationIds,

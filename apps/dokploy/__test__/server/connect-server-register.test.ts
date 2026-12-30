@@ -101,7 +101,6 @@ describe("registerConnectedServer", () => {
 			organizationId: "org-1",
 			privateKey: PRIVATE_KEY,
 			name: "Web",
-			description: "Runs the web app",
 		};
 		mocks.claimed = true;
 		mocks.org = { ownerId: "owner-1" };
@@ -127,7 +126,6 @@ describe("registerConnectedServer", () => {
 		expect(mocks.createServer).toHaveBeenCalledWith(
 			{
 				name: "Web",
-				description: "Runs the web app",
 				ipAddress: "203.0.113.5",
 				port: 22,
 				username: "root",

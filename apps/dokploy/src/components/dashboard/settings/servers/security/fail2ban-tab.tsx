@@ -3,7 +3,12 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Badge } from "~/components/ui/badge";
+import {
+	LIST_ROW,
+	LIST_TD,
+	ListTable,
+	StatusPill,
+} from "~/components/shared/list-states";
 import { Button } from "~/components/ui/button";
 import {
 	Form,
@@ -24,18 +29,16 @@ import {
 	SelectValue,
 } from "~/components/ui/select";
 import { Switch } from "~/components/ui/switch";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "~/components/ui/table";
 import { Textarea } from "~/components/ui/textarea";
 import { api } from "~/utils/api";
 import { BannedIps } from "./banned-ips";
-import { ErrorState, LoadingState, SectionHeader } from "./section-header";
+import {
+	EmptyRow,
+	ErrorState,
+	LoadingState,
+	Section,
+	SectionHeader,
+} from "./section-header";
 
 const ipOrCidr = z.union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()]);
 
@@ -113,7 +116,7 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 
 	const permanentBan = form.watch("permanentBan");
 
-	if (isPending) return <LoadingState label="Checking Fail2ban status..." />;
+	if (isPending) return <LoadingState />;
 	if (isError)
 		return (
 			<ErrorState
@@ -126,26 +129,28 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 	return (
 		<div className="flex flex-col gap-4">
 			<SectionHeader
-				title="Fail2ban"
-				description="Bans IPs that repeatedly fail to authenticate over SSH."
+				description="Fail2ban bans IPs that repeatedly fail to authenticate over SSH."
 				onRefresh={() => refetch()}
 				isRefreshing={isRefetching}
 			/>
-			<div className="flex flex-wrap items-center gap-3 rounded-lg border p-4">
-				<div className="flex items-center gap-2 text-sm">
-					<span className="text-muted-foreground">Installed</span>
-					<Badge variant={data.installed ? "green" : "red"}>
+			<div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-border p-4">
+				<div className="flex flex-col gap-1">
+					<span className="text-xs text-muted-foreground">Installed</span>
+					<StatusPill tone={data.installed ? "success" : "error"}>
 						{data.installed ? "Yes" : "No"}
-					</Badge>
+					</StatusPill>
 				</div>
-				<div className="flex items-center gap-2 text-sm">
-					<span className="text-muted-foreground">Service</span>
-					<Badge variant={data.active ? "green" : "red"}>
+				<div className="flex flex-col gap-1">
+					<span className="text-xs text-muted-foreground">Service</span>
+					<StatusPill tone={data.active ? "success" : "error"}>
 						{data.active ? "Active" : "Inactive"}
-					</Badge>
+					</StatusPill>
 				</div>
 				{data.installed && !data.managedByDokploy && (
-					<Badge variant="yellow">Not configured by Dokploy</Badge>
+					<div className="flex flex-col gap-1">
+						<span className="text-xs text-muted-foreground">Config</span>
+						<StatusPill tone="warning">Not configured by Dokploy</StatusPill>
+					</div>
 				)}
 				{data.installed && (
 					<div className="ml-auto flex items-center gap-2">
@@ -169,145 +174,153 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 					</div>
 				)}
 			</div>
-			<Form {...form}>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					className="grid gap-4 rounded-lg border p-4"
-				>
-					<fieldset disabled={!canEdit} className="contents">
-						<div className="grid gap-4 md:grid-cols-3">
-							<FormField
-								control={form.control}
-								name="maxretry"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Max retries</FormLabel>
-										<FormControl>
-											<Input
-												type="number"
-												min={1}
-												{...field}
-												onChange={(e) => field.onChange(e.target.valueAsNumber)}
-											/>
-										</FormControl>
-										<FormDescription>Failures before a ban</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<FormField
-								control={form.control}
-								name="findtimeMinutes"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Find time (minutes)</FormLabel>
-										<FormControl>
-											<Input
-												type="number"
-												min={1}
-												{...field}
-												onChange={(e) => field.onChange(e.target.valueAsNumber)}
-											/>
-										</FormControl>
-										<FormDescription>Window to count failures</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-							<div className="space-y-2">
+			<Section title="Configuration">
+				<Form {...form}>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						className="grid gap-4 rounded-lg border border-border p-4"
+					>
+						<fieldset disabled={!canEdit} className="contents">
+							<div className="grid gap-4 md:grid-cols-3">
 								<FormField
 									control={form.control}
-									name="permanentBan"
+									name="maxretry"
 									render={({ field }) => (
 										<FormItem>
-											<FormLabel>Ban duration</FormLabel>
-											<Select
-												value={field.value ? "permanent" : "temporary"}
-												onValueChange={(value) =>
-													field.onChange(value === "permanent")
-												}
-											>
-												<FormControl>
-													<SelectTrigger className="w-full">
-														<SelectValue />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													<SelectItem value="temporary">Temporary</SelectItem>
-													<SelectItem value="permanent">Permanent</SelectItem>
-												</SelectContent>
-											</Select>
+											<FormLabel>Max retries</FormLabel>
+											<FormControl>
+												<Input
+													type="number"
+													min={1}
+													{...field}
+													onChange={(e) =>
+														field.onChange(e.target.valueAsNumber)
+													}
+												/>
+											</FormControl>
+											<FormDescription>Failures before a ban</FormDescription>
+											<FormMessage />
 										</FormItem>
 									)}
 								/>
-								{permanentBan ? (
-									<p className="text-sm text-muted-foreground">
-										Banned IPs stay blocked until you unban them.
-									</p>
-								) : (
+								<FormField
+									control={form.control}
+									name="findtimeMinutes"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Find time (minutes)</FormLabel>
+											<FormControl>
+												<Input
+													type="number"
+													min={1}
+													{...field}
+													onChange={(e) =>
+														field.onChange(e.target.valueAsNumber)
+													}
+												/>
+											</FormControl>
+											<FormDescription>
+												Window to count failures
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+								<div className="space-y-2">
 									<FormField
 										control={form.control}
-										name="bantimeMinutes"
+										name="permanentBan"
 										render={({ field }) => (
 											<FormItem>
-												<FormControl>
-													<div className="flex items-center gap-2">
-														<Input
-															type="number"
-															min={1}
-															{...field}
-															onChange={(e) =>
-																field.onChange(e.target.valueAsNumber)
-															}
-														/>
-														<span className="text-sm text-muted-foreground">
-															minutes
-														</span>
-													</div>
-												</FormControl>
-												<FormMessage />
+												<FormLabel>Ban duration</FormLabel>
+												<Select
+													value={field.value ? "permanent" : "temporary"}
+													onValueChange={(value) =>
+														field.onChange(value === "permanent")
+													}
+												>
+													<FormControl>
+														<SelectTrigger className="w-full">
+															<SelectValue />
+														</SelectTrigger>
+													</FormControl>
+													<SelectContent>
+														<SelectItem value="temporary">Temporary</SelectItem>
+														<SelectItem value="permanent">Permanent</SelectItem>
+													</SelectContent>
+												</Select>
 											</FormItem>
 										)}
 									/>
-								)}
-							</div>
-						</div>
-						<FormField
-							control={form.control}
-							name="ignoreip"
-							render={({ field }) => (
-								<FormItem>
-									<FormLabel>Whitelisted IPs</FormLabel>
-									<FormControl>
-										<Textarea
-											placeholder="e.g. 203.0.113.10 or 198.51.100.0/24"
-											className="font-mono text-sm"
-											rows={3}
-											{...field}
+									{permanentBan ? (
+										<p className="text-sm text-muted-foreground">
+											Banned IPs stay blocked until you unban them.
+										</p>
+									) : (
+										<FormField
+											control={form.control}
+											name="bantimeMinutes"
+											render={({ field }) => (
+												<FormItem>
+													<FormControl>
+														<div className="flex items-center gap-2">
+															<Input
+																type="number"
+																min={1}
+																{...field}
+																onChange={(e) =>
+																	field.onChange(e.target.valueAsNumber)
+																}
+															/>
+															<span className="text-sm text-muted-foreground">
+																minutes
+															</span>
+														</div>
+													</FormControl>
+													<FormMessage />
+												</FormItem>
+											)}
 										/>
-									</FormControl>
-									<FormDescription>
-										One IP or CIDR range per line. These are never banned.
-										{(data.panelIps ?? []).length > 0 && (
-											<>
-												{" "}
-												The Dokploy panel ({(data.panelIps ?? []).join(", ")})
-												is always whitelisted.
-											</>
-										)}
-									</FormDescription>
-									<FormMessage />
-								</FormItem>
-							)}
-						/>
-						<div className="flex justify-end">
-							<Button type="submit" isLoading={configure.isPending}>
-								{data.installed ? "Save configuration" : "Install & enable"}
-							</Button>
-						</div>
-					</fieldset>
-				</form>
-			</Form>
+									)}
+								</div>
+							</div>
+							<FormField
+								control={form.control}
+								name="ignoreip"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Whitelisted IPs</FormLabel>
+										<FormControl>
+											<Textarea
+												placeholder="e.g. 203.0.113.10 or 198.51.100.0/24"
+												className="font-mono text-sm"
+												rows={3}
+												{...field}
+											/>
+										</FormControl>
+										<FormDescription>
+											One IP or CIDR range per line. These are never banned.
+											{(data.panelIps ?? []).length > 0 && (
+												<>
+													{" "}
+													The Dokploy panel ({(data.panelIps ?? []).join(", ")})
+													is always whitelisted.
+												</>
+											)}
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+							<div className="flex justify-end">
+								<Button type="submit" isLoading={configure.isPending}>
+									{data.installed ? "Save configuration" : "Install & enable"}
+								</Button>
+							</div>
+						</fieldset>
+					</form>
+				</Form>
+			</Section>
 			{data.active && (
 				<>
 					<BannedIps
@@ -320,39 +333,37 @@ export const Fail2banTab = ({ serverId, canEdit }: Props) => {
 						canEdit={canEdit}
 						onChange={refetch}
 					/>
-					<div className="rounded-lg border">
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Jail</TableHead>
-									<TableHead>Currently failing</TableHead>
-									<TableHead>Currently banned</TableHead>
-									<TableHead>Total banned</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
-								{(data.jails ?? []).length === 0 ? (
-									<TableRow>
-										<TableCell
-											colSpan={4}
-											className="text-center text-muted-foreground"
-										>
-											No active jails
-										</TableCell>
-									</TableRow>
-								) : (
-									(data.jails ?? []).map((jail) => (
-										<TableRow key={jail.name}>
-											<TableCell className="font-medium">{jail.name}</TableCell>
-											<TableCell>{jail.currentlyFailed}</TableCell>
-											<TableCell>{jail.currentlyBanned}</TableCell>
-											<TableCell>{jail.totalBanned}</TableCell>
-										</TableRow>
-									))
-								)}
-							</TableBody>
-						</Table>
-					</div>
+					<Section title="Jails">
+						<ListTable
+							columns={[
+								"Jail",
+								"Currently failing",
+								"Currently banned",
+								"Total banned",
+								"",
+							]}
+						>
+							{(data.jails ?? []).length === 0 ? (
+								<EmptyRow colSpan={4}>No active jails</EmptyRow>
+							) : (
+								(data.jails ?? []).map((jail) => (
+									<tr key={jail.name} className={LIST_ROW}>
+										<td className={`${LIST_TD} font-medium`}>{jail.name}</td>
+										<td className={`${LIST_TD} tabular-nums`}>
+											{jail.currentlyFailed}
+										</td>
+										<td className={`${LIST_TD} tabular-nums`}>
+											{jail.currentlyBanned}
+										</td>
+										<td className={`${LIST_TD} tabular-nums`}>
+											{jail.totalBanned}
+										</td>
+										<td className={LIST_TD} />
+									</tr>
+								))
+							)}
+						</ListTable>
+					</Section>
 				</>
 			)}
 		</div>

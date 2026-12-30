@@ -1,5 +1,5 @@
 import { standardSchemaResolver as zodResolver } from "@hookform/resolvers/standard-schema";
-import { FileTerminal } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -94,10 +94,7 @@ export const EditScript = ({ serverId }: Props) => {
 	return (
 		<Dialog open={isOpen} onOpenChange={setIsOpen}>
 			<DialogTrigger asChild>
-				<Button variant="outline">
-					Modify Script
-					<FileTerminal className="size-4 text-muted-foreground" />
-				</Button>
+				<Button variant="outline">Edit script</Button>
 			</DialogTrigger>
 			<DialogContent className="sm:max-w-5xl overflow-x-hidden">
 				<DialogHeader>
@@ -152,6 +149,7 @@ echo "Hello world"
 							});
 						}}
 					>
+						<RotateCcw />
 						Reset
 					</Button>
 					<Button

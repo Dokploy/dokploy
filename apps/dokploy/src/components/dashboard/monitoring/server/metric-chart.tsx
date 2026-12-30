@@ -1,15 +1,7 @@
 import type { ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "~/components/ui/card";
 import { ChartContainer, ChartTooltip } from "~/components/ui/chart";
-import { formatChartTick, formatTimestamp } from "~/lib/utils";
+import { cn, formatChartTick, formatTimestamp } from "~/lib/utils";
 
 export type MetricSeries = {
 	key: string;
@@ -19,7 +11,6 @@ export type MetricSeries = {
 
 interface Props {
 	title: string;
-	description: string;
 	data: Record<string, number>[];
 	domain: [number, number];
 	series: MetricSeries[];
@@ -31,7 +22,7 @@ interface Props {
 	className?: string;
 }
 
-const PALETTE = [1, 2, 3, 4, 5].map((i) => `hsl(var(--chart-${i}))`);
+const PALETTE = [1, 2, 3, 4, 5].map((i) => `var(--chart-${i})`);
 
 export const seriesColor = (index: number) =>
 	PALETTE[index] ?? `hsl(${(index * 137.5) % 360} 65% 55%)`;
@@ -55,7 +46,6 @@ export const formatPercent = (value: number) =>
 
 export function MetricChart({
 	title,
-	description,
 	data,
 	domain,
 	series,
@@ -69,115 +59,136 @@ export function MetricChart({
 	const config = Object.fromEntries(
 		series.map((s) => [s.key, { label: s.label, color: s.color }]),
 	);
+	const gradientId = `fill-${title.replace(/\W/g, "")}`;
 
 	return (
-		<Card className={`bg-transparent ${className ?? ""}`}>
-			<CardHeader className="pb-2">
-				<CardTitle>{title}</CardTitle>
-				<CardDescription>{description}</CardDescription>
-				{action && <CardAction>{action}</CardAction>}
-			</CardHeader>
-			<CardContent className="px-2 sm:px-6">
-				<ChartContainer
-					config={config}
-					className="aspect-auto h-[220px] w-full"
-				>
-					<AreaChart data={data} margin={{ left: 0, right: 8, top: 8 }}>
-						<defs>
-							{series.map((s, i) => (
-								<linearGradient
-									key={s.key}
-									id={`fill-${title.replace(/\W/g, "")}-${i}`}
-									x1="0"
-									y1="0"
-									x2="0"
-									y2="1"
-								>
-									<stop
-										offset="5%"
-										stopColor={s.color}
-										stopOpacity={stacked ? 0.5 : 0.7}
-									/>
-									<stop
-										offset="95%"
-										stopColor={s.color}
-										stopOpacity={stacked ? 0.3 : 0.05}
-									/>
-								</linearGradient>
-							))}
-						</defs>
-						<CartesianGrid vertical={false} strokeOpacity={0.4} />
-						<XAxis
-							dataKey="timestamp"
-							type="number"
-							scale="time"
-							domain={domain}
-							tickLine={false}
-							axisLine={false}
-							tickMargin={8}
-							minTickGap={40}
-							tickFormatter={(value) => formatChartTick(value, domain)}
-						/>
-						<YAxis
-							width={84}
-							tickLine={false}
-							axisLine={false}
-							domain={yDomain}
-							tickFormatter={(value) => format(value)}
-						/>
-						<ChartTooltip
-							cursor={{ strokeOpacity: 0.3 }}
-							content={({ active, payload, label }) => {
-								if (!active || !payload?.length) return null;
-								const items = [...payload]
-									.filter((item) => Number(item.value) > 0 || !stacked)
-									.sort((a, b) => Number(b.value) - Number(a.value))
-									.slice(0, 12);
-								return (
-									<div className="min-w-[180px] rounded-lg border bg-background p-2 text-xs shadow-xs">
-										<p className="mb-1.5 font-medium">
-											{formatTimestamp(label as number)}
-										</p>
-										{items.map((item) => (
-											<div
-												key={String(item.dataKey)}
-												className="flex items-center justify-between gap-4"
-											>
-												<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-													<span
-														className="size-2 shrink-0 rounded-[2px]"
-														style={{ backgroundColor: item.color }}
-													/>
-													<span className="max-w-[200px] truncate">
-														{config[String(item.dataKey)]?.label}
-													</span>
-												</span>
-												<span className="font-mono font-medium">
-													{format(Number(item.value))}
-												</span>
-											</div>
-										))}
-									</div>
-								);
-							}}
-						/>
+		<div
+			className={cn(
+				"flex flex-col gap-3 rounded-lg border border-border p-4",
+				className,
+			)}
+		>
+			<div className="flex h-8 items-center justify-between gap-4">
+				<p className="text-sm font-medium">{title}</p>
+				{action}
+			</div>
+			<ChartContainer config={config} className="aspect-auto h-40 w-full">
+				<AreaChart data={data} margin={{ left: 0, right: 4, top: 4 }}>
+					<defs>
 						{series.map((s, i) => (
-							<Area
+							<linearGradient
 								key={s.key}
-								dataKey={s.key}
-								type="monotone"
-								stackId={stacked ? "stack" : undefined}
-								isAnimationActive={false}
-								fill={
-									lines ? "none" : `url(#fill-${title.replace(/\W/g, "")}-${i})`
-								}
-								stroke={s.color}
-								strokeWidth={stacked ? 1 : 2}
-							/>
+								id={`${gradientId}-${i}`}
+								x1="0"
+								y1="0"
+								x2="0"
+								y2="1"
+							>
+								<stop
+									offset="0%"
+									stopColor={s.color}
+									stopOpacity={stacked ? 0.55 : 0.25}
+								/>
+								<stop
+									offset="100%"
+									stopColor={s.color}
+									stopOpacity={stacked ? 0.35 : 0}
+								/>
+							</linearGradient>
 						))}
-					</AreaChart>
-				</ChartContainer>
-			</CardContent>
-		</Card>
+					</defs>
+					<CartesianGrid
+						vertical={false}
+						strokeDasharray="3 3"
+						stroke="var(--border)"
+					/>
+					<XAxis
+						dataKey="timestamp"
+						type="number"
+						scale="time"
+						domain={domain}
+						tickLine={false}
+						axisLine={false}
+						tickMargin={6}
+						minTickGap={48}
+						fontSize={10}
+						tickFormatter={(value) => formatChartTick(value, domain)}
+					/>
+					<YAxis
+						width={68}
+						tickLine={false}
+						axisLine={false}
+						fontSize={10}
+						tickCount={3}
+						domain={yDomain}
+						tickFormatter={(value) => format(value).replace(/ /g, "\u00a0")}
+					/>
+					<ChartTooltip
+						cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+						content={({ active, payload, label }) => {
+							if (!active || !payload?.length) return null;
+							const items = [...payload]
+								.filter((item) => Number(item.value) > 0 || !stacked)
+								.sort((a, b) => Number(b.value) - Number(a.value));
+							return (
+								<div className="min-w-[180px] rounded-md border border-border bg-card px-2.5 py-2 text-xs shadow-md">
+									<p className="mb-1 text-muted-foreground">
+										{formatTimestamp(label as number)}
+									</p>
+									{items.map((item) => (
+										<div
+											key={String(item.dataKey)}
+											className="flex items-center justify-between gap-4"
+										>
+											<span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+												<span
+													className="size-2 shrink-0 rounded-sm"
+													style={{ backgroundColor: item.color }}
+												/>
+												<span className="max-w-[200px] truncate">
+													{config[String(item.dataKey)]?.label}
+												</span>
+											</span>
+											<span className="font-medium tabular-nums">
+												{format(Number(item.value))}
+											</span>
+										</div>
+									))}
+								</div>
+							);
+						}}
+					/>
+					{series.map((s, i) => (
+						<Area
+							key={s.key}
+							dataKey={s.key}
+							type="monotone"
+							stackId={stacked ? "stack" : undefined}
+							isAnimationActive={false}
+							fill={lines ? "none" : `url(#${gradientId}-${i})`}
+							stroke={s.color}
+							strokeWidth={stacked ? 1 : 1.5}
+							dot={false}
+						/>
+					))}
+				</AreaChart>
+			</ChartContainer>
+			{series.length > 1 && (
+				<div className="flex flex-wrap gap-x-4 gap-y-1">
+					{series.map((s) => (
+						<span
+							key={s.key}
+							className="flex max-w-52 items-center gap-1.5 text-xs text-muted-foreground"
+						>
+							<span
+								className="size-2 shrink-0 rounded-sm"
+								style={{ background: s.color }}
+							/>
+							<span className="truncate">{s.label}</span>
+						</span>
+					))}
+				</div>
+			)}
+		</div>
 	);
 }
