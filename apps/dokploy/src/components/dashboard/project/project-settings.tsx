@@ -1,3 +1,4 @@
+import { projectIconSchema } from "@dokploy/server/utils/project-icon-validation";
 import { projectNameSchema } from "@dokploy/server/utils/project-name-validation";
 import { getRouteApi } from "@tanstack/react-router";
 import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
@@ -5,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DialogAction } from "~/components/shared/dialog-action";
 import { Row, RowList } from "~/components/shared/list-states";
+import { ProjectAvatar } from "~/components/shared/project-avatar";
 import {
 	CardFooterRow,
 	SettingRow,
@@ -56,12 +58,16 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 	}>({ open: false });
 	const [deleting, setDeleting] = useState<Environment | null>(null);
 	const [description, setDescription] = useState("");
+	const [icon, setIcon] = useState("");
+	const [iconError, setIconError] = useState<string>();
 
 	useEffect(() => {
 		setName(project?.name ?? "");
 		setNameError(undefined);
 		setDescription(project?.description ?? "");
-	}, [project?.name, project?.description]);
+		setIcon(project?.icon ?? "");
+		setIconError(undefined);
+	}, [project?.name, project?.description, project?.icon]);
 
 	const serviceCount = (environment: Environment) =>
 		environment.applications.length +
@@ -127,8 +133,19 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 							return;
 						}
 						setNameError(undefined);
+						const parsedIcon = projectIconSchema.safeParse(icon);
+						if (!parsedIcon.success) {
+							setIconError(parsedIcon.error.issues[0]?.message);
+							return;
+						}
+						setIconError(undefined);
 						await update
-							.mutateAsync({ projectId, name: parsedName?.data, description })
+							.mutateAsync({
+								projectId,
+								name: parsedName?.data,
+								description,
+								icon: parsedIcon.data,
+							})
 							.then(() => {
 								toast.success("Project updated");
 								utils.project.one.invalidate({ projectId });
@@ -168,6 +185,39 @@ export const ProjectSettings = ({ projectId }: { projectId: string }) => {
 								value={description}
 								onChange={(e) => setDescription(e.target.value)}
 							/>
+						</div>
+					</SettingRow>
+					<SettingRow title="Icon" htmlFor="project-icon">
+						<div className="w-full sm:w-[340px] sm:flex-none">
+							<div className="flex items-center gap-3">
+								<ProjectAvatar
+									name={name}
+									icon={projectIconSchema.safeParse(icon).data}
+									className="size-10 rounded-md border border-input bg-muted text-[15px] font-medium"
+								/>
+								<Input
+									id="project-icon"
+									value={icon}
+									placeholder="https://example.com/logo.png"
+									aria-invalid={!!iconError}
+									aria-describedby={
+										iconError ? "project-icon-error" : undefined
+									}
+									onChange={(e) => {
+										setIcon(e.target.value);
+										setIconError(undefined);
+									}}
+								/>
+							</div>
+							{iconError && (
+								<p
+									id="project-icon-error"
+									role="alert"
+									className="text-sm font-medium text-destructive"
+								>
+									{iconError}
+								</p>
+							)}
 						</div>
 					</SettingRow>
 					{permissions?.project.create && (
