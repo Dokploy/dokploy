@@ -16,6 +16,7 @@ import { NotificationsMenu } from "~/components/layouts/notifications-menu";
 import { SearchButton } from "~/components/layouts/search-button";
 import { ServerClock } from "~/components/layouts/server-clock";
 import { UpdateServerButton } from "~/components/layouts/update-server";
+import { Logo } from "~/components/shared/logo";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -38,6 +39,7 @@ import { Input } from "~/components/ui/input";
 import { authClient } from "~/lib/auth-client";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
+import { useWhitelabeling } from "~/utils/hooks/use-whitelabeling";
 
 const SEARCH_FROM = 5;
 const HEADER_SLOT_ID = "header-slot";
@@ -346,17 +348,24 @@ export const Header = ({ onOpenMenu }: { onOpenMenu: () => void }) => {
 	);
 };
 
-const OrgAvatar = ({ name, logo }: { name?: string; logo?: string | null }) => (
-	<span
-		className={cn(
-			"flex size-6 flex-none items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-foreground",
-			!logo && "bg-border",
-		)}
-	>
-		{logo ? (
-			<img src={logo} alt="" className="size-full object-cover" />
-		) : (
-			name?.slice(0, 2).toUpperCase()
-		)}
-	</span>
-);
+const OrgAvatar = ({ name, logo }: { name?: string; logo?: string | null }) => {
+	const { config } = useWhitelabeling();
+	return (
+		<span
+			aria-hidden
+			className="flex size-6 flex-none items-center justify-center overflow-hidden rounded-full"
+		>
+			{logo ? (
+				<img src={logo} alt="" className="size-full object-cover" />
+			) : (
+				name && (
+					<Logo
+						className="size-5"
+						logoUrl={config?.logoUrl || undefined}
+						logoLightUrl={config?.logoLightUrl || undefined}
+					/>
+				)
+			)}
+		</span>
+	);
+};
