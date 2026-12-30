@@ -12,6 +12,8 @@ describe("VALID_BRANCH_REGEX", () => {
 		"機能/ログイン",
 		"기능/테스트",
 		"feat/über-fix",
+		"feat/cafe\u0301",
+		"feature/हिन्दी",
 		"ветка/тест",
 	])("accepts valid branch %s", (branch) => {
 		expect(VALID_BRANCH_REGEX.test(branch)).toBe(true);
