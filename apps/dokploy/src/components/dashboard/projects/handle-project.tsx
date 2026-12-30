@@ -159,15 +159,7 @@ export const HandleProject = ({ projectId }: Props) => {
 					</Button>
 				)}
 			</DialogTrigger>
-			<DialogContent
-				className="sm:max-w-lg"
-				onOpenAutoFocus={(e) => {
-					if (!projectId) return;
-					// Radix would focus the name and select all of it, so one key press replaces it.
-					e.preventDefault();
-					(e.currentTarget as HTMLElement).focus();
-				}}
-			>
+			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{projectId ? "Update" : "Add a"} project</DialogTitle>
 					<DialogDescription>The home of something big!</DialogDescription>

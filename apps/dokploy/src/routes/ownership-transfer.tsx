@@ -82,7 +82,7 @@ function OwnershipTransfer() {
 							Expires on {new Date(transfer.expiresAt).toLocaleString()}.
 						</p>
 					</div>
-					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<div className="flex flex-wrap gap-2 max-sm:*:flex-1 sm:justify-end">
 						<DialogAction
 							title="Decline Ownership Transfer"
 							description="The current owner will keep ownership of the instance."

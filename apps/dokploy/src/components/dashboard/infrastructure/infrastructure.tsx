@@ -15,7 +15,10 @@ import {
 	ServerIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { StackedPanelHost } from "~/components/dashboard/application/deployments/show-deployment";
+import {
+	closeTopStackedPanel,
+	StackedPanelHost,
+} from "~/components/dashboard/application/deployments/show-deployment";
 import { HandleServers } from "~/components/dashboard/settings/servers/handle-servers";
 import { SlidingPill } from "~/components/shared/sliding-pill";
 import { TAB_BAR, TAB_PILL, tabItem } from "~/components/shared/tab-bar";
@@ -161,6 +164,9 @@ export const ServerDialog = ({ serverParam }: { serverParam: string }) => {
 				// Runs once the closing animation is over; leaving the route earlier would cut it off.
 				onCloseAutoFocus={() => {
 					if (closing) navigate({ to: "/infrastructure", resetScroll: false });
+				}}
+				onPointerDownOutside={(e) => {
+					if (closeTopStackedPanel()) e.preventDefault();
 				}}
 				onEscapeKeyDown={(e) => {
 					// Escape in a filter or the Traefik file editor should not throw away what was typed, and a stacked panel closes itself.

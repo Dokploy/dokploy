@@ -249,6 +249,15 @@ let openStackedPanels = 0;
 /** A dialog that shows stacked panels has to hold them itself: outside of it they sit behind it and can't get focus. */
 export const StackedPanelHost = createContext<HTMLElement | null>(null);
 
+const hostedPanels: (() => void)[] = [];
+
+/** For the dialog holding the panels: a press outside closes the top one first. Returns false when there was none. */
+export const closeTopStackedPanel = () => {
+	const close = hostedPanels.at(-1);
+	close?.();
+	return !!close;
+};
+
 const findServicePanel = () =>
 	document.querySelector<HTMLElement>('[aria-label="Service details"]');
 
@@ -278,6 +287,7 @@ export const StackedPanel = ({
 }: StackedPanelProps) => {
 	const [closing, setClosing] = useState(false);
 	const close = () => {
+		if (closing) return;
 		setClosing(true);
 		if (openStackedPanels === 1) delete document.body.dataset.drawerStacked;
 		setTimeout(onClose, 250);
@@ -285,6 +295,17 @@ export const StackedPanel = ({
 	const host = useContext(StackedPanelHost);
 	const [frame, setFrame] = useState(measureFrame);
 	const ref = useRef<HTMLElement>(null);
+	const closeRef = useRef(close);
+	closeRef.current = close;
+
+	useEffect(() => {
+		if (!host) return;
+		const closePanel = () => closeRef.current();
+		hostedPanels.push(closePanel);
+		return () => {
+			hostedPanels.splice(hostedPanels.indexOf(closePanel), 1);
+		};
+	}, [host]);
 
 	useEffect(() => {
 		const opener = document.activeElement as HTMLElement | null;
@@ -349,12 +370,9 @@ export const StackedPanel = ({
 					</span>
 				)}
 				<Button
-					variant="ghost"
+					variant="outline"
 					size="icon"
-					className={cn(
-						"size-8 shrink-0 bg-foreground/[0.06] text-muted-foreground hover:bg-foreground/10",
-						meta ? "max-sm:ml-auto" : "ml-auto",
-					)}
+					className={meta ? "max-sm:ml-auto" : "ml-auto"}
 					aria-label="Close"
 					onClick={close}
 				>
@@ -388,7 +406,7 @@ export const ShowDeployment = ({
 	return (
 		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
 			<DialogContent className="sm:max-w-5xl">
-				<DialogHeader className="flex-row items-center justify-between gap-2 pr-8">
+				<DialogHeader className="flex-row items-center justify-between gap-2 pr-10">
 					<DialogTitle>Deployment logs</DialogTitle>
 					<div className="flex items-center gap-1">
 						{serverId && <ExtraLogsToggle {...state} />}
