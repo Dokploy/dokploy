@@ -74,83 +74,85 @@ export const ProjectsStats = ({ rows }: Props) => {
 	const canReadServices = permissions?.service.read;
 
 	return (
-		<div className="app-stagger grid grid-cols-2 gap-4 lg:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-			<StatCard
-				label="Services"
-				icon={Boxes}
-				value={services.length}
-				hint={`Across ${countProjects(rows.length)}`}
-				link={
-					canReadServices && (
-						<Link
-							to="/services"
-							aria-label="Show all services"
-							className={CARD_LINK}
-						/>
-					)
-				}
-			/>
-			<StatCard
-				label="Deploying"
-				icon={Rocket}
-				status={deploying.length ? "running" : undefined}
-				value={deploying.length}
-				hint={describeServices(deploying) ?? "Nothing in progress"}
-				link={
-					permissions?.deployment.read && (
-						<Link
-							to="/services"
-							search={{ view: "deployments", status: "running" }}
-							aria-label="Show running deployments"
-							className={CARD_LINK}
-						/>
-					)
-				}
-			/>
-			<StatCard
-				label="Failed"
-				icon={TriangleAlert}
-				status={failed.length ? "error" : undefined}
-				value={failed.length}
-				hint={describeServices(failed) ?? "No failing services"}
-				link={
-					canReadServices && (
-						<Link
-							to="/services"
-							search={{ status: "error" }}
-							aria-label="Show failed services"
-							className={CARD_LINK}
-						/>
-					)
-				}
-			/>
-			{canReadServers && (servers || !isError) && (
+		<div className="@container">
+			<div className="app-stagger grid grid-cols-2 gap-4 @min-[848px]:grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
 				<StatCard
-					label="Remote servers"
-					icon={Server}
-					status={serverSummary.failing ? "error" : undefined}
-					value={
-						servers ? (
-							<>
-								{serverSummary.reachable}
-								<span className="text-sm text-muted-foreground/70">
-									/{servers.length}
-								</span>
-							</>
-						) : (
-							<Skeleton className="h-7 w-10" />
+					label="Services"
+					icon={Boxes}
+					value={services.length}
+					hint={`Across ${countProjects(rows.length)}`}
+					link={
+						canReadServices && (
+							<Link
+								to="/services"
+								aria-label="Show all services"
+								className={CARD_LINK}
+							/>
 						)
 					}
-					hint={servers ? serverSummary.hint : "Loading servers"}
+				/>
+				<StatCard
+					label="Deploying"
+					icon={Rocket}
+					status={deploying.length ? "running" : undefined}
+					value={deploying.length}
+					hint={describeServices(deploying) ?? "Nothing in progress"}
 					link={
-						<Link
-							to="/infrastructure"
-							aria-label="Show servers"
-							className={CARD_LINK}
-						/>
+						permissions?.deployment.read && (
+							<Link
+								to="/services"
+								search={{ view: "deployments", status: "running" }}
+								aria-label="Show running deployments"
+								className={CARD_LINK}
+							/>
+						)
 					}
 				/>
-			)}
+				<StatCard
+					label="Failed"
+					icon={TriangleAlert}
+					status={failed.length ? "error" : undefined}
+					value={failed.length}
+					hint={describeServices(failed) ?? "No failing services"}
+					link={
+						canReadServices && (
+							<Link
+								to="/services"
+								search={{ status: "error" }}
+								aria-label="Show failed services"
+								className={CARD_LINK}
+							/>
+						)
+					}
+				/>
+				{canReadServers && (servers || !isError) && (
+					<StatCard
+						label="Remote servers"
+						icon={Server}
+						status={serverSummary.failing ? "error" : undefined}
+						value={
+							servers ? (
+								<>
+									{serverSummary.reachable}
+									<span className="text-sm text-muted-foreground/70">
+										/{servers.length}
+									</span>
+								</>
+							) : (
+								<Skeleton className="h-7 w-10" />
+							)
+						}
+						hint={servers ? serverSummary.hint : "Loading servers"}
+						link={
+							<Link
+								to="/infrastructure"
+								aria-label="Show servers"
+								className={CARD_LINK}
+							/>
+						}
+					/>
+				)}
+			</div>
 		</div>
 	);
 };

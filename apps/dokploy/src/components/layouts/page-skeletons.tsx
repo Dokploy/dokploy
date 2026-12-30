@@ -45,13 +45,15 @@ export const HomeSkeleton = () => (
 			<Skeleton className="h-6 w-40" />
 			<Skeleton className="h-5 w-56" />
 		</div>
-		<div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-			{Array.from({ length: 4 }, (_, i) => (
-				<StackCard key={i}>
-					<Skeleton className="h-6 w-12" />
-					<Skeleton className="h-3 w-24" />
-				</StackCard>
-			))}
+		<div className="@container">
+			<div className="grid grid-cols-2 gap-4 @min-[848px]:grid-cols-4">
+				{Array.from({ length: 4 }, (_, i) => (
+					<StackCard key={i}>
+						<Skeleton className="h-6 w-12" />
+						<Skeleton className="h-3 w-24" />
+					</StackCard>
+				))}
+			</div>
 		</div>
 		<StackCard>
 			<Skeleton className="h-6 w-full" />
