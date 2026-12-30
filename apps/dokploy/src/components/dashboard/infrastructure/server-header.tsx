@@ -2,6 +2,7 @@ import { ShowDokployActions } from "~/components/dashboard/settings/servers/acti
 import { ShowStorageActions } from "~/components/dashboard/settings/servers/actions/show-storage-actions";
 import { ShowTraefikActions } from "~/components/dashboard/settings/servers/actions/show-traefik-actions";
 import { api } from "~/utils/api";
+import { CopyIpButton } from "./copy-ip-button";
 import { RemoteServerActions } from "./remote-server-actions";
 
 interface Props {
@@ -24,17 +25,11 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 		{ enabled: !!serverId && !!permissions?.server.read },
 	);
 
-	const spec = serverId
+	const ip = serverId ? server?.ipAddress : webServer?.serverIp;
+	const detail = serverId
 		? server &&
-			[
-				`${server.username}@${server.ipAddress}:${server.port}`,
-				server.serverType === "build" ? "Build server" : "Deploy server",
-			]
-				.filter(Boolean)
-				.join(" · ")
-		: [webServer?.serverIp, version && `Dokploy ${version}`]
-				.filter(Boolean)
-				.join(" · ");
+			(server.serverType === "build" ? "Build server" : "Deploy server")
+		: version && `Dokploy ${version}`;
 
 	return (
 		<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -42,9 +37,13 @@ export const ServerHeader = ({ serverId, name = "Dokploy Server" }: Props) => {
 				<h1 className="text-[34px] font-medium leading-[1.05] tracking-[-0.04em]">
 					{name}
 				</h1>
-				{spec && (
+				{(ip || detail) && (
 					<span className="font-sans text-xs text-muted-foreground">
-						{spec}
+						{server && `${server.username}@`}
+						{ip && <CopyIpButton key={ip} ip={ip} />}
+						{server && `:${server.port}`}
+						{ip && detail && " · "}
+						{detail}
 					</span>
 				)}
 			</div>
