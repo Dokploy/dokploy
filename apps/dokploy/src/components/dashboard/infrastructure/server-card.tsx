@@ -39,13 +39,13 @@ export const ServerCard = ({ server }: Props) => {
 	}).includes("monitoring");
 
 	return (
-		<article className="app-stack flex min-w-0 flex-col">
+		<article className="app-stack app-stack-hover flex min-w-0 flex-col has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
 			<div className="flex h-9 flex-none items-center gap-2 px-4 text-xs tracking-wide text-muted-foreground">
 				<ConnectionStatus serverId={serverId} />
 				<span className="flex-1" />
 				<span>{role}</span>
 			</div>
-			<div className="app-sheet flex flex-1 flex-col gap-5 p-4 transition-colors hover:border-muted-foreground/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+			<div className="app-sheet flex flex-1 flex-col gap-5 p-4">
 				<div className="flex items-center gap-3">
 					<span className="flex size-10 flex-none items-center justify-center rounded-md bg-muted ring-1 ring-input ring-inset">
 						<ServerIcon className="size-4 text-muted-foreground" aria-hidden />

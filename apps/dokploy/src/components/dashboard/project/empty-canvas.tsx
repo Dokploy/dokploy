@@ -126,7 +126,7 @@ const ServiceCard = forwardRef<
 		ref={ref}
 		type="button"
 		{...props}
-		className="group flex flex-col gap-6 rounded-lg border border-input bg-card p-4 text-left transition-colors hover:border-muted-foreground/30 hover:bg-accent"
+		className="group flex flex-col gap-6 rounded-lg border border-input bg-card p-4 text-left transition-colors hover:bg-accent"
 	>
 		<span className="flex size-9 items-center justify-center rounded-md border border-input bg-background text-muted-foreground transition-colors group-hover:text-foreground">
 			<Icon className="size-4" />
@@ -149,7 +149,7 @@ const ServiceRow = forwardRef<
 		ref={ref}
 		type="button"
 		{...props}
-		className="group flex h-11 items-center gap-3 rounded-lg border border-input bg-card px-4 text-left text-sm transition-colors hover:border-muted-foreground/30 hover:bg-accent"
+		className="group flex h-11 items-center gap-3 rounded-lg border border-input bg-card px-4 text-left text-sm transition-colors hover:bg-accent"
 	>
 		<Icon className="size-4 text-muted-foreground group-hover:text-foreground" />
 		<span className="flex-1 text-foreground">{title}</span>

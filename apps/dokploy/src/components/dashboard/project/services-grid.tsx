@@ -258,7 +258,7 @@ export const ServicesGrid = ({
 											service={service}
 											canDeploy={canDeploy}
 											className={cn(
-												"min-h-[140px] w-full rounded-xl border-border bg-transparent p-5 transition-colors hover:border-border hover:bg-border",
+												"min-h-[140px] w-full rounded-xl border-border bg-card p-5 transition-colors hover:border-border hover:bg-(--card-hover)",
 												isSelected && SELECTED_NODE_CLASS,
 											)}
 											onOpen={(tab) => onOpen(service.id, tab)}

@@ -9,6 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { CONNECTION_CHECK } from "~/components/dashboard/infrastructure/connection-check";
 import { StackedCard } from "~/components/shared/stacked-card";
+import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import type { ProjectRow } from "./project-services";
 import { summarizeServers } from "./server-summary";
@@ -166,7 +167,7 @@ export const StatCard = ({
 	icon,
 	link,
 }: StatProps) => (
-	<div className="relative grid min-w-0 [&:has(>a:hover)_.app-sheet]:border-muted-foreground/40">
+	<div className={cn("relative grid min-w-0", link && "app-stack-hover")}>
 		<StackedCard title={label} icon={icon}>
 			<span className="flex items-center gap-2 text-xl leading-7 font-semibold tracking-wide tabular-nums">
 				{value}

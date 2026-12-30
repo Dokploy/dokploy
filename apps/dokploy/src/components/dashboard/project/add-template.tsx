@@ -329,7 +329,7 @@ const TemplateCard = memo(
 			<button
 				type="button"
 				onClick={() => onSelect(template)}
-				className="flex h-full w-full items-start gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/30 hover:bg-accent"
+				className="flex h-full w-full items-start gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent"
 			>
 				<span className="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card">
 					<img

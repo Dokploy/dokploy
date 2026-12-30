@@ -869,7 +869,7 @@ export function HandleCustomRole({
 									<button
 										key={preset.name}
 										type="button"
-										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:border-muted-foreground/40"
+										className="cursor-pointer space-y-1 rounded-lg border border-border p-3 text-left transition-colors hover:bg-accent"
 										onClick={() => {
 											form.setValue("roleName", preset.name);
 											setPermissions({ ...preset.permissions });

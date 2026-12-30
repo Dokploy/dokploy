@@ -245,6 +245,9 @@ html {
 	--foreground: #ededed;
 	--card: #1f1f1f;
 	--card-foreground: #ededed;
+	--card-head: #1c1c1c;
+	--card-hover: #262626;
+	--card-head-hover: #232323;
 	--popover: #222222;
 	--popover-foreground: #ededed;
 	--primary: #ededed;
@@ -260,10 +263,10 @@ html {
 	--input: #3a3a3a;
 	/* See-through, so a field is a touch lighter than whatever it sits on. */
 	--field: rgb(255 255 255 / 0.04);
+	--editor: rgb(0 0 0 / 0.2);
 	--ring: #666666;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
-	--editor: rgb(0 0 0 / 0.2);
 	--sidebar: #121212;
 	--sidebar-foreground: #ededed;
 	--sidebar-border: #2a2a2a;
@@ -286,6 +289,9 @@ html.light {
 	--foreground: #262626;
 	--card: #f6f6f5;
 	--card-foreground: #262626;
+	--card-head: #f2f2f1;
+	--card-hover: #ebebea;
+	--card-head-hover: #e7e7e6;
 	--popover: #f8f8f7;
 	--popover-foreground: #262626;
 	--primary: #2b2b2b;
@@ -300,13 +306,13 @@ html.light {
 	--border: #d8d8d6;
 	--input: #cdcdcb;
 	--field: rgb(255 255 255 / 0.6);
+	--editor: var(--field);
 	--ring: #8f8f8f;
 	--overlay: rgba(0, 0, 0, 0.35);
 	--sidebar: #e8e8e7;
 	--sidebar-foreground: #262626;
 	--sidebar-border: #d8d8d6;
 	--sidebar-accent: #dadad8;
-	--editor: var(--field);
 	--sidebar-accent-foreground: #262626;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);
@@ -486,7 +492,7 @@ html.light {
 		background-color 500ms;
 
 	&:hover {
-		border-color: color-mix(in srgb, var(--state) 50%, var(--border));
+		background: color-mix(in srgb, var(--state) 14%, var(--card-hover));
 	}
 
 	&[data-selected="true"] {
@@ -546,7 +552,7 @@ html.light {
 	}
 }
 
-/* A card is a muted frame (app-stack) with a title strip and a raised sheet (app-sheet) lying on top of it. */
+/* app-sheet is a card. app-stack around it adds a heading, and then draws the border for both. */
 @utility app-stack {
 	border: 1px solid var(--border);
 	border-radius: var(--radius-xl);
@@ -557,32 +563,45 @@ html.light {
 	position: relative;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-xl);
-	background: var(--background);
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.app-stack:has(> .app-sheet) {
+	background: var(--card);
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 
-	html:not(.light) & {
-		background: radial-gradient(
-				35% 100% at 10% 0%,
-				color-mix(in srgb, var(--foreground) 5%, transparent),
-				transparent
-			)
-			var(--background);
+	&,
+	> :first-child {
+		transition: background-color 150ms;
+	}
+
+	> .app-sheet {
+		border: 0;
+		background: none;
+		box-shadow: none;
+	}
+
+	> :first-child:not(.app-sheet) {
+		border-bottom: 1px solid var(--border);
+		border-radius: calc(var(--radius-xl) - 1px) calc(var(--radius-xl) - 1px) 0 0;
+		background: var(--card-head);
 	}
 }
 
-/* Percentages follow the card width, so small and full-width cards overhang in proportion. */
-.app-stack > .app-sheet {
-	margin-inline: clamp(-10px, -1%, -3px);
-	margin-bottom: -3px;
+/* Fills the clickable app-stack it is on, or the one inside it. */
+.app-stack-hover:hover {
+	--card: var(--card-hover);
+	--card-head: var(--card-head-hover);
 }
 
-/* A list toolbar becomes the title strip of the list right below it: the negative margin eats their 0.75rem gap and tucks the strip under the sheet. */
+/* A list toolbar becomes the heading of the list right below it: the negative margin eats their 0.75rem gap. */
 .app-toolbar:has(+ .app-sheet) {
-	margin-bottom: -1.5rem;
-	padding: 0.375rem 1rem 1.125rem;
+	margin-bottom: -0.75rem;
+	padding: 0.375rem 1rem;
 	border: 1px solid var(--border);
-	border-radius: var(--radius-xl);
-	background: color-mix(in srgb, var(--muted) 70%, var(--background));
+	border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+	background: var(--card-head);
 
 	> p {
 		font-size: 12px;
@@ -590,7 +609,9 @@ html.light {
 	}
 
 	+ .app-sheet {
-		margin-inline: clamp(-10px, -1%, -3px);
+		border-top: 0;
+		border-top-left-radius: 0;
+		border-top-right-radius: 0;
 	}
 }
 
@@ -601,7 +622,7 @@ html.light {
 	box-shadow: none;
 }
 
-/* Reused dashboard components bring their own Card; inside page shells the outermost one becomes a stacked card. */
+/* Reused dashboard components bring their own Card; inside page shells the outermost one gets the same look. */
 :is(.app-flat, [aria-label="Service details"])
 [data-slot="card"]:not([data-slot="card"] *) {
 	max-width: none;
@@ -609,8 +630,8 @@ html.light {
 	padding: 0;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-xl);
-	background: color-mix(in srgb, var(--muted) 70%, var(--background));
-	box-shadow: none;
+	background: var(--card);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 
 	> div:not([data-slot]) {
 		padding: 0;
@@ -623,6 +644,12 @@ html.light {
 		padding: 0.375rem 1rem;
 		align-items: center;
 		gap: 0.125rem 0.75rem;
+		border-radius: calc(var(--radius-xl) - 1px) calc(var(--radius-xl) - 1px) 0 0;
+		background: var(--card-head);
+
+		&:not(:last-child) {
+			border-bottom: 1px solid var(--border);
+		}
 
 		> svg {
 			display: none;
@@ -648,13 +675,8 @@ html.light {
 
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
 		position: relative;
-		margin-inline: clamp(-10px, -1%, -3px);
-		margin-bottom: -3px;
 		padding: 1rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-xl);
-		background: var(--background);
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+		border: 0;
 
 		&:has(> :is(.app-sheet, .app-empty):only-child) {
 			padding: 0;
@@ -672,10 +694,11 @@ html.light {
 	}
 }
 
-/* A lone reused card repeats the heading of the tab or page it sits in (see useSoloCard), so it drops the strip and keeps only the sheet. */
+/* A lone reused card repeats the heading of the tab or page it sits in (see useSoloCard), so it drops its own and keeps only the content. */
 html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) {
 	border: 0;
 	background: none;
+	box-shadow: none;
 
 	:is([data-slot="card-title"], [data-slot="card-description"]):not(
 			[data-slot="card"] [data-slot="card"] *
@@ -687,6 +710,8 @@ html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) {
 		justify-content: flex-end;
 		min-height: 0;
 		padding: 0 0 0.75rem;
+		border: 0;
+		background: none;
 
 		&:not(:has(button, a, input, [role="combobox"])) {
 			display: none;
@@ -694,7 +719,10 @@ html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) {
 	}
 
 	[data-slot="card-content"]:not([data-slot="card"] [data-slot="card"] *) {
-		margin: 0;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-xl);
+		background: var(--card);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
 	}
 }
 
