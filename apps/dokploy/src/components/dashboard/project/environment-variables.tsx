@@ -187,12 +187,12 @@ export const EnvironmentVariables = ({ environmentId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=development
 DATABASE_URL=postgresql://localhost:5432/mydb
-API_KEY=your-api-key-here
-
-                                                    `}
+API_KEY=your-api-key-here`}
 													{...field}
 												/>
 											</FormControl>

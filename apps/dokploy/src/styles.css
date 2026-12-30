@@ -114,15 +114,6 @@
 		line-height: inherit;
 	}
 
-	.cm-editor.cm-focused {
-		@apply outline-hidden;
-	}
-
-	/* CodeMirror paints the active line behind the placeholder. */
-	.cm-editor .cm-activeLine:has(.cm-placeholder) {
-		background-color: transparent;
-	}
-
 	.compose-file-editor .cm-editor {
 		@apply min-h-100;
 	}
@@ -160,6 +151,26 @@
 .cm-content,
 .cm-lineWrapping {
 	@apply font-mono;
+}
+
+/* CodeMirror injects its styles outside any layer, so these can't live in @layer utilities. */
+html .cm-editor {
+	&.cm-focused {
+		outline: none;
+	}
+
+	.cm-content {
+		padding-block: 0.625rem;
+	}
+
+	.cm-gutters {
+		border: 0;
+	}
+
+	/* CodeMirror paints the active line behind the placeholder. */
+	&:has(.cm-placeholder) :is(.cm-activeLine, .cm-activeLineGutter) {
+		background-color: transparent;
+	}
 }
 
 /* HubSpot Widget - Force light color-scheme to prevent white background */
@@ -252,6 +263,7 @@ html {
 	--ring: #666666;
 	--radius: 0.5rem;
 	--overlay: rgba(0, 0, 0, 0.7);
+	--editor: rgb(0 0 0 / 0.2);
 	--sidebar: #121212;
 	--sidebar-foreground: #ededed;
 	--sidebar-border: #2a2a2a;
@@ -294,6 +306,7 @@ html.light {
 	--sidebar-foreground: #262626;
 	--sidebar-border: #d8d8d6;
 	--sidebar-accent: #dadad8;
+	--editor: var(--field);
 	--sidebar-accent-foreground: #262626;
 	--chart-1: hsl(173 58% 39%);
 	--chart-2: hsl(12 76% 61%);

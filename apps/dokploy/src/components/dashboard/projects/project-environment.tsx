@@ -182,11 +182,11 @@ export const ProjectEnvironment = ({ projectId, children }: Props) => {
 													lineWrapping
 													language="properties"
 													readOnly={!canWrite}
-													wrapperClassName="h-140 font-mono"
+													minHeight="18rem"
+													maxHeight="min(60vh, 35rem)"
+													wrapperClassName="font-mono"
 													placeholder={`NODE_ENV=production
-PORT=3000
-
-                                                    `}
+PORT=3000`}
 													{...field}
 												/>
 											</FormControl>
