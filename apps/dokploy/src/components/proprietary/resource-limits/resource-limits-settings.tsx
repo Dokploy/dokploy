@@ -90,7 +90,11 @@ const ResourceProfiles = () => {
 					return (
 						<Row
 							key={profile.resourceLimitProfileId}
-							title={<span className="truncate">{profile.name}</span>}
+							title={
+								<span className="truncate" title={profile.name}>
+									{profile.name}
+								</span>
+							}
 							meta={[
 								types.length > 0 ? types.join(", ") : "No limits",
 								`${profile.serverCount} ${profile.serverCount === 1 ? "server" : "servers"}`,
@@ -187,27 +191,37 @@ const ResourceProfileServers = () => {
 			{rows.map((row) => (
 				<Row
 					key={row.serverId ?? "local"}
-					title={<span className="truncate">{row.name}</span>}
+					title={
+						<span className="truncate" title={row.name}>
+							{row.name}
+						</span>
+					}
 					meta={row.ipAddress}
+					nowrap
 					status={
 						<Select
 							value={row.resourceLimitProfileId ?? NO_PROFILE}
 							onValueChange={(value) => onAssign(row.serverId, value)}
 						>
 							<SelectTrigger
-								className="w-56"
+								className="w-40 sm:w-56"
 								aria-label={`Resource profile of ${row.name}`}
 							>
-								<SelectValue />
+								<span className="truncate">
+									<SelectValue />
+								</span>
 							</SelectTrigger>
-							<SelectContent>
+							<SelectContent align="end" className="max-w-72">
 								<SelectItem value={NO_PROFILE}>No profile</SelectItem>
 								{profiles?.map((profile) => (
 									<SelectItem
 										key={profile.resourceLimitProfileId}
 										value={profile.resourceLimitProfileId}
+										className="*:[span]:last:min-w-0"
 									>
-										{profile.name}
+										<span className="truncate" title={profile.name}>
+											{profile.name}
+										</span>
 									</SelectItem>
 								))}
 							</SelectContent>

@@ -234,7 +234,7 @@ export const ShowDeployments = ({
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button
-							variant="ghost"
+							variant="outline"
 							size="icon"
 							className="relative size-8 shrink-0 text-muted-foreground"
 							aria-label="Deployment actions"

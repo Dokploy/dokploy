@@ -302,7 +302,7 @@ export const ServicesList = ({ search, onSearchChange }: ListProps) => {
 									<DropdownMenu>
 										<DropdownMenuTrigger asChild>
 											<Button
-												variant="ghost"
+												variant="outline"
 												size="icon-sm"
 												className="relative z-10 text-muted-foreground"
 												aria-label={`Actions for ${service.name}`}

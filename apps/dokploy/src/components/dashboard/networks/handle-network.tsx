@@ -237,7 +237,7 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 								)}
 							/>
 						</div>
-						<div className="grid grid-cols-1 divide-border rounded-lg border border-border sm:grid-cols-2 [&>*:nth-child(n+3)]:border-t [&>*:nth-child(even)]:sm:border-l">
+						<div className="grid grid-cols-1 divide-border rounded-lg border border-border sm:grid-cols-2 [&>*+*]:border-t [&>*:nth-child(2)]:sm:border-t-0 [&>*:nth-child(even)]:sm:border-l">
 							{toggleOptions.map((option) => (
 								<FormField
 									key={option.name}
@@ -306,7 +306,24 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 									/>
 								</div>
 								<div className="space-y-2">
-									<FormLabel>Subnets</FormLabel>
+									<div className="flex items-center justify-between gap-2">
+										<FormLabel>Subnets</FormLabel>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onClick={() =>
+												ipamConfigFieldArray.append({
+													subnet: "",
+													ipRange: "",
+													gateway: "",
+												})
+											}
+										>
+											<Plus className="size-3.5" />
+											Add subnet
+										</Button>
+									</div>
 									{ipamConfigFieldArray.fields.map((field, index) => (
 										<div key={field.id} className="flex flex-wrap gap-2">
 											<FormField
@@ -356,21 +373,6 @@ export const HandleNetwork = ({ serverId, children }: HandleNetworkProps) => {
 											</Button>
 										</div>
 									))}
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										onClick={() =>
-											ipamConfigFieldArray.append({
-												subnet: "",
-												ipRange: "",
-												gateway: "",
-											})
-										}
-									>
-										<Plus className="size-3.5" />
-										Add subnet
-									</Button>
 								</div>
 							</CollapsibleContent>
 						</Collapsible>

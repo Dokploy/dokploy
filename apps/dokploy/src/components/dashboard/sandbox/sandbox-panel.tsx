@@ -101,7 +101,7 @@ export const SandboxPanel = ({ sandboxId, onClose }: Props) => {
 								}}
 							>
 								<Button
-									variant="ghost"
+									variant="outline"
 									size="icon-sm"
 									className="text-muted-foreground hover:text-destructive"
 									aria-label="Delete sandbox"

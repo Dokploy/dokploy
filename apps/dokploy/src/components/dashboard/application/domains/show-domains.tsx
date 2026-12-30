@@ -323,7 +323,9 @@ const DomainRow = ({
 				</span>
 			</div>
 			<DnsStatus validation={validation} onValidate={onValidate} />
-			<div className="flex shrink-0 items-center gap-0.5">{actions}</div>
+			<div className="app-row-actions ml-auto flex shrink-0 items-center">
+				{actions}
+			</div>
 		</div>
 	);
 };

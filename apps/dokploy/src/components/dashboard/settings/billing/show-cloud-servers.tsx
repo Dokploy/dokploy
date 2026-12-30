@@ -1151,7 +1151,7 @@ function CloudServerRow({
 
 				<div className="flex shrink-0 items-center gap-3">
 					<StatusPill tone={status.tone}>{status.label}</StatusPill>
-					<div className="flex shrink-0 items-center gap-0.5">
+					<div className="app-row-actions flex shrink-0 items-center">
 						{hasVm && (
 							<PowerControls
 								cloudServerId={s.cloudServerId}

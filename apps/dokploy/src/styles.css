@@ -597,6 +597,19 @@ html.light {
 	--card-head: var(--card-head-hover);
 }
 
+/* The icon buttons at the end of a list row get a box, so they read as buttons without hovering. */
+.app-row-actions {
+	gap: 0.5rem;
+
+	[data-variant="ghost"][data-size^="icon"] {
+		border-color: var(--border);
+
+		&:not(:hover, [aria-expanded="true"]) {
+			background-color: color-mix(in srgb, var(--input) 30%, transparent);
+		}
+	}
+}
+
 /* A list toolbar becomes the heading of the list right below it: the negative margin eats their 0.75rem gap. */
 .app-toolbar:has(+ .app-sheet) {
 	margin-bottom: -0.75rem;
@@ -712,11 +725,21 @@ html [data-solo-card] [data-slot="card"]:not([data-slot="card"] *) {
 		justify-content: flex-end;
 		min-height: 0;
 		padding: 0 0 0.75rem;
-		border: 0;
 		background: none;
+
+		&:not(:last-child) {
+			border-bottom: 0;
+		}
 
 		&:not(:has(button, a, input, [role="combobox"])) {
 			display: none;
+		}
+
+		@media (width < 40rem) {
+			> :is(button, a, div:has(button, a)),
+			> div > :is(button, a) {
+				flex: 1;
+			}
 		}
 	}
 

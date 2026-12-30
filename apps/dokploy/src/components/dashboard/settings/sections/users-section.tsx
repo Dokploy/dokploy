@@ -236,14 +236,14 @@ function MembersTable() {
 									</span>
 								}
 								actions={
-									<span className="flex size-7 items-center justify-center">
+									<span className="flex size-9 items-center justify-center">
 										{(canChangeRole || canEditPermissions || canRemove) && (
 											<MemberMenu>
 												{(closeMenu) => (
 													<>
 														<DropdownMenuTrigger
 															aria-label={`Actions for ${member.user.email}`}
-															className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+															className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
 														>
 															<MoreHorizontal className="size-4" />
 														</DropdownMenuTrigger>
@@ -442,7 +442,7 @@ function InvitationsTable() {
 									<DropdownMenu>
 										<DropdownMenuTrigger
 											aria-label={`Actions for ${invitation.email}`}
-											className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+											className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-input/30 text-muted-foreground hover:bg-accent hover:text-foreground"
 										>
 											<MoreHorizontal className="size-4" />
 										</DropdownMenuTrigger>

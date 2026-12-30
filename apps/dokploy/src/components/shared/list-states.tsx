@@ -144,7 +144,7 @@ export function ListTable({
 }
 
 export function RowList({ children }: { children: ReactNode }) {
-	return <div className="app-sheet overflow-hidden">{children}</div>;
+	return <div className="app-sheet @container overflow-hidden">{children}</div>;
 }
 
 export function Row({
@@ -153,18 +153,29 @@ export function Row({
 	status,
 	actions,
 	dimmed,
+	nowrap,
+	stackActions,
 }: {
 	title: ReactNode;
 	meta?: ReactNode;
 	status?: ReactNode;
 	actions?: ReactNode;
 	dimmed?: boolean;
+	nowrap?: boolean;
+	/** In a narrow list, puts the actions in their own row of equal buttons. */
+	stackActions?: boolean;
 }) {
 	return (
-		<div className="relative flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted">
+		<div
+			className={cn(
+				"relative flex items-center gap-3 border-b border-border px-4 py-3 transition-colors last:border-b-0 hover:bg-muted",
+				!nowrap && "flex-wrap",
+			)}
+		>
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 basis-48 flex-col gap-0.5",
+					stackActions && "@max-[30rem]:basis-0",
 					dimmed && "opacity-50",
 				)}
 			>
@@ -176,10 +187,22 @@ export function Row({
 				)}
 			</div>
 			{(status || actions) && (
-				<div className="flex shrink-0 items-center gap-3">
+				<div
+					className={cn(
+						"ml-auto flex shrink-0 items-center gap-3",
+						stackActions &&
+							"@max-[30rem]:contents @max-[30rem]:[&>span]:h-9 @max-[30rem]:[&>span]:px-3 @max-[30rem]:[&>span]:text-[13px]",
+					)}
+				>
 					{status}
 					{actions && (
-						<div className="relative flex shrink-0 items-center gap-0.5">
+						<div
+							className={cn(
+								"app-row-actions relative flex shrink-0 items-center",
+								stackActions &&
+									"@max-[30rem]:w-full @max-[30rem]:gap-2 @max-[30rem]:*:flex-1 @max-[30rem]:*:border-border @max-[30rem]:*:bg-input/30",
+							)}
+						>
 							{actions}
 						</div>
 					)}
