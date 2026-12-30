@@ -775,12 +775,16 @@ export const serverRouter = createTRPCRouter({
 		}),
 	getAgentContainerMetrics: withPermission("monitoring", "read")
 		.input(
-			z.object({
-				serverId: z.string().optional(),
-				serviceId: z.string().optional(),
-				appName: z.string().min(1),
-				range: z.enum(["1h", "12h", "24h", "7d", "30d"]),
-			}),
+			z
+				.object({
+					serverId: z.string().optional(),
+					serviceId: z.string().optional(),
+					appName: z.string().min(1).optional(),
+					range: z.enum(["1h", "12h", "24h", "7d", "30d"]),
+				})
+				.refine(({ appName, serviceId }) => appName || serviceId, {
+					message: "appName or serviceId is required",
+				}),
 		)
 		.query(async ({ input, ctx }) => {
 			const { serverId, serviceAppName } = await checkAgentMetricsAccess(

@@ -43,7 +43,8 @@ const formatSize = (bytes: number, base: 1000 | 1024) => {
 		value /= base;
 		unit++;
 	}
-	return `${Number(value.toFixed(value < 10 ? 1 : 0))} ${units[unit]}`;
+	const decimals = unit >= units.indexOf("GB") ? 2 : value < 10 ? 1 : 0;
+	return `${Number(value.toFixed(decimals))} ${units[unit]}`;
 };
 
 const formatCpu = (percent: number) =>
