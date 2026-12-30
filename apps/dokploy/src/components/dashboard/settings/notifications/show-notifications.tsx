@@ -39,7 +39,7 @@ export const ShowNotifications = () => {
 	}
 
 	const events = NOTIFICATION_EVENTS.filter(
-		(event) => event.scope === "all" || (event.scope === "cloud") === !!isCloud,
+		(event) => event.scope === "all" || !isCloud,
 	);
 
 	return (

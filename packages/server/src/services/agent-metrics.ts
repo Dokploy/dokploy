@@ -12,6 +12,7 @@ import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { scheduleJob } from "node-schedule";
 import { z } from "zod";
 import { IS_CLOUD } from "../constants";
+import { checkAgentAlerts } from "./agent-alerts";
 import { getWebServerSettings } from "./web-server-settings";
 
 const MINUTE = 60 * 1000;
@@ -270,9 +271,11 @@ const getAgentConfig = async (serverId: string | null) =>
 			)?.agentConfig
 		: (await getWebServerSettings())?.agentConfig;
 
-const deleteExpired = async (serverId: string | null, now: Date) => {
-	const retentionDays = (await getAgentConfig(serverId))?.retentionDays;
-
+const deleteExpired = async (
+	serverId: string | null,
+	now: Date,
+	retentionDays?: number,
+) => {
 	const retention = {
 		...RETENTION,
 		"480m": (retentionDays ?? 30) * 24 * HOUR,
@@ -300,7 +303,13 @@ export const processAgentMetrics = async () => {
 	for (const { serverId } of sources) {
 		try {
 			await rollupSource(serverId, now);
-			await deleteExpired(serverId, now);
+			const config = await getAgentConfig(serverId);
+			await deleteExpired(serverId, now, config?.retentionDays);
+			if (config) {
+				void checkAgentAlerts(serverId, config, now).catch((error) =>
+					console.error(`[agent-alerts] ${serverId ?? "dokploy"}:`, error),
+				);
+			}
 		} catch (error) {
 			console.error(`[agent-metrics] ${serverId ?? "dokploy"}:`, error);
 		}

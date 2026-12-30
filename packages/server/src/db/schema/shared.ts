@@ -229,10 +229,15 @@ export const agentConfigSchema = z.object({
 	thresholds: z.object({
 		cpu: z.number().min(0).max(100),
 		memory: z.number().min(0).max(100),
+		disk: z.number().min(0).max(100).optional(),
+		windowMinutes: z.number().int().min(1).max(30).optional(),
 	}),
 });
 
-export type AgentConfig = z.infer<typeof agentConfigSchema>;
+export type AgentConfig = z.infer<typeof agentConfigSchema> & {
+	// Internal state in the existing JSONB column. Never accepted from the client.
+	thresholds: { active?: ("cpu" | "memory" | "disk")[] };
+};
 
 export const defaultAgentConfig: AgentConfig = {
 	token: "",

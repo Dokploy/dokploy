@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { createServer, type RequestListener, type Server } from "node:http";
 import { db } from "@dokploy/server/db";
-import type { AgentConfig } from "@dokploy/server/db/schema";
+import { type AgentConfig, agentConfigSchema } from "@dokploy/server/db/schema";
 import { getDokployUrl } from "@dokploy/server/services/admin";
 import {
 	findServerById,
@@ -280,10 +280,23 @@ const generateToken = () => {
 	);
 };
 
-const withDefaults = (config: AgentConfig): AgentConfig => ({
-	...config,
-	token: config.token || generateToken(),
-});
+const withDefaults = (
+	current: AgentConfig,
+	settings?: AgentConfig,
+): AgentConfig => {
+	const config = settings ?? current;
+	const active = current.thresholds.active?.filter(
+		(key) => config.thresholds[key],
+	);
+	return {
+		...config,
+		token: config.token || generateToken(),
+		thresholds: {
+			...config.thresholds,
+			...(active?.length && { active }),
+		},
+	};
+};
 
 export const findAgentSettings = async (serverId: string | null) => {
 	const config = serverId
@@ -292,7 +305,7 @@ export const findAgentSettings = async (serverId: string | null) => {
 	if (!config) {
 		throw new Error("Agent config not found");
 	}
-	return withDefaults(config);
+	return agentConfigSchema.parse(withDefaults(config));
 };
 
 export const deployAgent = async (
@@ -302,10 +315,7 @@ export const deployAgent = async (
 	if (serverId) {
 		const server = await findServerById(serverId);
 		await updateServerById(serverId, {
-			agentConfig: await withDefaults({
-				...server.agentConfig,
-				...settings,
-			}),
+			agentConfig: withDefaults(server.agentConfig, settings),
 		});
 		await setupMonitoring(serverId);
 		return;
@@ -315,10 +325,7 @@ export const deployAgent = async (
 		throw new Error("Web server settings not found");
 	}
 	await updateWebServerSettings({
-		agentConfig: await withDefaults({
-			...webSettings.agentConfig,
-			...settings,
-		}),
+		agentConfig: withDefaults(webSettings.agentConfig, settings),
 	});
 	await setupWebMonitoring();
 };

@@ -30,6 +30,23 @@ Host metrics come from `/proc` and `/sys`. Container metrics come from the Docke
 | `OS_RELEASE` | no | `/etc/os-release` | Used to read the OS name |
 | `DOCKER_SOCKET` | no | `/var/run/docker.sock` | Docker API socket |
 
+### Resource alerts
+
+In **Infrastructure → Monitoring → Monitoring settings**, set a CPU, memory
+or disk percentage for each server. Zero disables a resource (the default).
+Select an averaging window of 1–30 minutes, then save and redeploy. Enable
+**Server threshold reached** on the desired channels in **Settings → Notifications**.
+
+For example, with 80% and a five-minute window at the default interval, the
+panel checks the last five reports once per minute. It sends one alert when
+the average exceeds 80% and a recovery when it returns to 80% or below.
+Incomplete windows and missing disk or memory totals do not trigger recovery.
+Disk usage covers the filesystem at the agent's `DISK_PATH` (default `/`).
+
+Remote alerts use the server's organization. For the local server, the
+panel selects the instance owner's default owned organization, falling back
+to their oldest owner membership. No alerts are broadcast across organizations.
+
 ### Behind Cloudflare Access or another proxy
 
 If the panel sits behind Cloudflare Zero Trust, create a service token and pass it with `HEADERS`:
