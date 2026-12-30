@@ -19,7 +19,13 @@ import {
 	X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import {
 	SETTINGS_GROUPS,
 	SETTINGS_SECTION_META,
@@ -162,6 +168,7 @@ interface SettingsGroupsProps {
 	sections: ReturnType<typeof useSettingsSections>;
 	pathname: string;
 	collapsed: boolean;
+	hover: ReturnType<typeof useHoveredGroup>;
 	onNavigate?: () => void;
 }
 
@@ -288,10 +295,65 @@ const CollapsedSettingsGroups = ({
 	});
 };
 
+const HOVER_REST_MS = 80;
+const HOVER_LEAVE_MS = 200;
+const HOVER_MIN_MOVE = 6;
+
+/** Opens a settings group while the mouse rests on it. */
+const useHoveredGroup = () => {
+	const [group, setGroup] = useState<SidebarGroup>();
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const switchedAt = useRef<{ x: number; y: number } | undefined>(undefined);
+	const dismissed = useRef<SidebarGroup | undefined>(undefined);
+
+	useEffect(() => () => clearTimeout(timer.current), []);
+
+	return {
+		group,
+		onMove: (event: PointerEvent, next: SidebarGroup, isOpen: boolean) => {
+			if (event.pointerType !== "mouse") return;
+			clearTimeout(timer.current);
+			if (dismissed.current !== next) dismissed.current = undefined;
+			if (isOpen || dismissed.current) return;
+			const { clientX: x, clientY: y } = event;
+			if (switchedAt.current) return;
+			timer.current = setTimeout(() => {
+				switchedAt.current = { x, y };
+				setGroup(next);
+			}, HOVER_REST_MS);
+		},
+		onRowLeave: () => clearTimeout(timer.current),
+		// Closing the previous group slides other rows under a mouse that hasn't moved; those must not open.
+		onSidebarMove: ({ clientX, clientY }: PointerEvent) => {
+			const last = switchedAt.current;
+			if (!last) return;
+			if (Math.hypot(clientX - last.x, clientY - last.y) >= HOVER_MIN_MOVE) {
+				switchedAt.current = undefined;
+			}
+		},
+		onSidebarEnter: () => clearTimeout(timer.current),
+		onSidebarLeave: () => {
+			clearTimeout(timer.current);
+			timer.current = setTimeout(() => {
+				switchedAt.current = undefined;
+				dismissed.current = undefined;
+				setGroup(undefined);
+			}, HOVER_LEAVE_MS);
+		},
+		/** After a click, which decides on its own what stays open. */
+		reset: (closed?: SidebarGroup) => {
+			clearTimeout(timer.current);
+			dismissed.current = closed;
+			setGroup(undefined);
+		},
+	};
+};
+
 const SettingsGroups = ({
 	sections,
 	pathname,
 	collapsed,
+	hover,
 	onNavigate,
 }: SettingsGroupsProps) => {
 	const activeKey = pathname.startsWith("/settings/")
@@ -316,7 +378,7 @@ const SettingsGroups = ({
 		const items = sections.filter((section) => section.group === group);
 		if (items.length === 0) return null;
 		const Icon = GROUP_ICONS[group];
-		const open = openGroup === group;
+		const open = (hover.group ?? openGroup) === group;
 		const active = activeGroup === group;
 		return (
 			<div key={group} className="flex flex-none flex-col">
@@ -325,7 +387,14 @@ const SettingsGroups = ({
 					aria-label={group}
 					aria-expanded={open}
 					data-pill={active && !open}
-					onClick={() => setOpenGroup(open ? undefined : group)}
+					onPointerMove={(event) => hover.onMove(event, group, open)}
+					onPointerLeave={hover.onRowLeave}
+					onClick={() => {
+						// A group that is only open because of the mouse stays open once clicked.
+						const closing = open && openGroup === group;
+						hover.reset(closing ? group : undefined);
+						setOpenGroup(closing ? undefined : group);
+					}}
 					className={cn(
 						itemClass(active && !open, false),
 						"h-10 gap-2 px-2 text-left text-sm",
@@ -429,6 +498,7 @@ export const SidebarContent = ({
 	const settingsSections = sections.filter((section) =>
 		SIDEBAR_GROUPS.some((group) => group === section.group),
 	);
+	const hover = useHoveredGroup();
 	const { config: whitelabeling } = useWhitelabeling();
 	const { data: version } = api.settings.getDokployVersion.useQuery();
 	const pathname = useLocation({ select: (location) => location.pathname });
@@ -450,6 +520,9 @@ export const SidebarContent = ({
 		<div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 text-sidebar-foreground">
 			<nav
 				aria-label="Primary"
+				onPointerMoveCapture={hover.onSidebarMove}
+				onPointerEnter={hover.onSidebarEnter}
+				onPointerLeave={hover.onSidebarLeave}
 				className="relative isolate flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
 			>
 				<SlidingPill className="rounded-lg bg-sidebar-accent" />
@@ -492,6 +565,7 @@ export const SidebarContent = ({
 					sections={settingsSections}
 					pathname={pathname}
 					collapsed={collapsed}
+					hover={hover}
 					onNavigate={onNavigate}
 				/>
 			</nav>
