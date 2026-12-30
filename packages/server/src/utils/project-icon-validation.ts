@@ -15,3 +15,16 @@ export const projectIconSchema = z
 	.refine((value) => value === "" || isHttpsUrl(value), {
 		message: "Use a link that starts with https://",
 	});
+
+const isImageData = (value: string) =>
+	/^data:image\/[a-z0-9.+-]+[;,]/i.test(value);
+
+// Templates and older versions store the logo of a service as image data, which only ever ends up in an <img>.
+export const serviceIconSchema = z
+	.string()
+	.trim()
+	.max(2 * 1024 * 1024, { message: "Icon must be less than 2MB" })
+	.refine(
+		(value) => isImageData(value) || projectIconSchema.safeParse(value).success,
+		{ message: "Use a link that starts with https://" },
+	);

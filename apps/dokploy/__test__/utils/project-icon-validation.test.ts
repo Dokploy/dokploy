@@ -1,4 +1,9 @@
-import { apiCreateProject, apiUpdateProject } from "@dokploy/server/db/schema";
+import {
+	apiCreateProject,
+	apiUpdateApplication,
+	apiUpdateCompose,
+	apiUpdateProject,
+} from "@dokploy/server/db/schema";
 import { describe, expect, it } from "vitest";
 
 const create = (icon: unknown) =>
@@ -35,6 +40,35 @@ describe("project icon", () => {
 		`https://example.com/${"a".repeat(2048)}`,
 	])("refuses %s", (icon) => {
 		expect(create(icon).success).toBe(false);
+		expect(update(icon).success).toBe(false);
+	});
+});
+
+describe.each([
+	["application", apiUpdateApplication, { applicationId: "a1" }],
+	["compose", apiUpdateCompose, { composeId: "c1" }],
+])("%s icon", (_, schema, id) => {
+	const update = (icon: unknown) => schema.safeParse({ ...id, icon });
+
+	it.each([
+		"https://example.com/logo.png",
+		"data:image/svg+xml;base64,PHN2Zz4=",
+	])("accepts %s", (icon) => {
+		expect(update(icon).data?.icon).toBe(icon);
+	});
+
+	it("clears the icon with an empty value and keeps it when left out", () => {
+		expect(update("").data?.icon).toBeNull();
+		expect(schema.parse(id)).not.toHaveProperty("icon");
+	});
+
+	it.each([
+		"javascript:alert(1)",
+		"data:text/html;base64,PHN2Zz4=",
+		"http://example.com/logo.png",
+		"/api/health",
+		"https://user:pass@example.com/logo.png",
+	])("refuses %s", (icon) => {
 		expect(update(icon).success).toBe(false);
 	});
 });

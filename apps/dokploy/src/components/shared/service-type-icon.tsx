@@ -1,6 +1,6 @@
 import type { ServiceType } from "@dokploy/server/db/schema";
 import { Boxes, GlobeIcon } from "lucide-react";
-import type { ComponentType } from "react";
+import { type ComponentType, useState } from "react";
 import {
 	LibsqlIcon,
 	MariadbIcon,
@@ -39,11 +39,16 @@ export const ServiceTypeIcon = ({
 	icon,
 	className = "size-4",
 }: Props) => {
-	if (icon) {
+	const [failedIcon, setFailedIcon] = useState<string>();
+
+	if (icon && icon !== failedIcon) {
 		return (
 			<img
 				src={icon}
 				alt=""
+				// The host of the icon must not learn which Dokploy page shows it.
+				referrerPolicy="no-referrer"
+				onError={() => setFailedIcon(icon)}
 				className={cn(className, "object-contain shrink-0")}
 			/>
 		);
