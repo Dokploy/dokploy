@@ -16,7 +16,8 @@ import {
 import { ProjectsTable } from "./projects-table";
 import { ProjectsToolbar } from "./projects-toolbar";
 
-const PAGE_SIZE = 16;
+// Divisible by 2, 3 and 4, the columns of the grid, so a full page never leaves gaps.
+const PAGE_SIZE = 24;
 const VIEW_KEY = "projects-view";
 const SORT_KEY = "projectsSort";
 
