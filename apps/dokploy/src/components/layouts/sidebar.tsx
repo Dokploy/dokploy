@@ -289,21 +289,32 @@ const SettingsGroups = ({
 					<span className="flex-1 truncate">{group}</span>
 					<ChevronRight
 						aria-hidden
-						className={cn("size-3.5 flex-none", open && "rotate-90")}
+						className={cn(
+							"size-3.5 flex-none transition-transform motion-reduce:transition-none",
+							open && "rotate-90",
+						)}
 					/>
 				</button>
-				{open && (
-					<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
-						{items.map((section) => (
-							<SectionLink
-								key={section.key}
-								section={section}
-								current={section.key === activeKey}
-								onClick={onNavigate}
-							/>
-						))}
+				<div
+					inert={!open}
+					className={cn(
+						"grid transition-[grid-template-rows,opacity] duration-260 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+						open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0",
+					)}
+				>
+					<div className="min-h-0 overflow-hidden">
+						<div className="mt-1 ml-4 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
+							{items.map((section) => (
+								<SectionLink
+									key={section.key}
+									section={section}
+									current={section.key === activeKey}
+									onClick={onNavigate}
+								/>
+							))}
+						</div>
 					</div>
-				)}
+				</div>
 			</div>
 		);
 	});
@@ -405,7 +416,7 @@ export const SidebarContent = ({
 								aria-label={item.label}
 								className={cn(
 									itemClass(active, collapsed),
-									"h-10 gap-2 px-2 text-sm",
+									"h-9 gap-2 px-2 text-sm",
 								)}
 							>
 								<item.icon className="size-4 flex-none text-sidebar-foreground" />

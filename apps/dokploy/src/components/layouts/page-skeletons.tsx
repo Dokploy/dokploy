@@ -238,8 +238,13 @@ const PAGE_SKELETONS: Record<string, () => ReactNode> = {
 const NAV_WIDTHS = ["w-12", "w-16", "w-20", "w-24"];
 const GROUP_WIDTHS = ["w-24", "w-16", "w-20", "w-28", "w-20"];
 
-const NavRow = ({ width }: { width: string }) => (
-	<div className="flex h-10 flex-none items-center gap-2 px-2 in-data-sidebar-collapsed:justify-center">
+const NavRow = ({ width, className }: { width: string; className: string }) => (
+	<div
+		className={cn(
+			"flex flex-none items-center gap-2 px-2 in-data-sidebar-collapsed:justify-center",
+			className,
+		)}
+	>
 		<Skeleton className="size-4 flex-none rounded" />
 		<Skeleton className={cn("h-3.5 in-data-sidebar-collapsed:hidden", width)} />
 	</div>
@@ -274,13 +279,13 @@ export const AppSkeleton = () => {
 				<div className="flex w-64 flex-none flex-col gap-4 overflow-hidden p-4 in-data-sidebar-collapsed:w-16 max-md:hidden">
 					<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
 						{NAV_WIDTHS.map((width) => (
-							<NavRow key={width} width={width} />
+							<NavRow key={width} width={width} className="h-9" />
 						))}
 						<div className="flex-none px-2 pt-4.5 pb-1.5 in-data-sidebar-collapsed:invisible in-data-sidebar-collapsed:py-0.5">
 							<Skeleton className="h-3 w-12 in-data-sidebar-collapsed:w-full" />
 						</div>
 						{GROUP_WIDTHS.map((width, i) => (
-							<NavRow key={i} width={width} />
+							<NavRow key={i} width={width} className="h-10" />
 						))}
 					</div>
 					<div className="grid flex-none grid-cols-2 gap-1 in-data-sidebar-collapsed:grid-cols-1">
