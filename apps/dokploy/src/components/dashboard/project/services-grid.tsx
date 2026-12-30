@@ -1,6 +1,7 @@
-import { ArrowUpDown, Boxes, Loader2, PlusIcon, Search } from "lucide-react";
+import { ArrowUpDown, Boxes, PlusIcon, Search } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { ServicesGridSkeleton } from "~/components/layouts/page-skeletons";
 import { EmptyState } from "~/components/shared/list-states";
 import { SectionFrame } from "~/components/shared/section-card";
 import { SERVICE_TYPE_OPTIONS } from "~/components/shared/service-type-icon";
@@ -78,13 +79,7 @@ export const ServicesGrid = ({
 		},
 	);
 
-	if (loading) {
-		return (
-			<div className="flex flex-1 items-center justify-center">
-				<Loader2 className="size-4 animate-spin text-muted-foreground/70" />
-			</div>
-		);
-	}
+	if (loading) return <ServicesGridSkeleton />;
 
 	const q = query.trim().toLowerCase();
 	const types = SERVICE_TYPE_OPTIONS.filter((option) =>

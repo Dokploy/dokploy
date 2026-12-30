@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ProjectSkeleton } from "~/components/layouts/page-skeletons";
+import { CanvasSkeleton } from "~/components/layouts/page-skeletons";
 import { Button } from "~/components/ui/button";
 import { animate, prefersReducedMotion } from "~/lib/motion";
 import { api } from "~/utils/api";
@@ -575,7 +575,7 @@ export const Canvas = ({
 		<div className="relative min-w-0 flex-1 overflow-hidden bg-background">
 			{loading || (findingConnections && services.length > 0) ? (
 				<div className="absolute inset-0 flex">
-					<ProjectSkeleton />
+					<CanvasSkeleton />
 				</div>
 			) : services.length === 0 ? (
 				<EmptyCanvas

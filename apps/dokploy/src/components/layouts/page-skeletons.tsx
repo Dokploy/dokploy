@@ -1,7 +1,9 @@
 import { ScriptOnce, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ListLoader } from "~/components/shared/list-states";
+import { SectionFrame } from "~/components/shared/section-card";
 import { Skeleton } from "~/components/ui/skeleton";
+import { PROJECT_VIEW_KEY } from "~/lib/project-view";
 import { SIDEBAR_STORAGE_KEY } from "~/lib/sidebar";
 import { cn } from "~/lib/utils";
 
@@ -149,7 +151,42 @@ export const SettingsSkeleton = () => (
 	</Page>
 );
 
-export const ProjectSkeleton = () => (
+export const ServicesGridSkeleton = () => (
+	<div
+		aria-busy="true"
+		aria-label="Loading"
+		className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4"
+	>
+		<SectionFrame>
+			<div className="flex flex-1 flex-col p-4 sm:p-6">
+				<div className="flex flex-wrap items-center gap-2.5 pb-5">
+					<Skeleton className="h-9 w-full sm:w-auto sm:max-w-xs sm:min-w-48 sm:flex-1" />
+					<Skeleton className="h-9 w-40 max-sm:flex-1" />
+					<Skeleton className="h-9 w-48 max-sm:flex-1" />
+				</div>
+				<div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+					{Array.from({ length: 6 }, (_, i) => (
+						<div
+							key={i}
+							className="flex min-h-[140px] flex-col rounded-xl border border-border bg-card p-5"
+						>
+							<div className="flex items-center gap-2.5">
+								<Skeleton className="size-5.5 flex-none" />
+								<div className="flex flex-col gap-1.5">
+									<Skeleton className="h-3.5 w-28" />
+									<Skeleton className="h-3 w-20" />
+								</div>
+							</div>
+							<Skeleton className="mt-auto h-3 w-32" />
+						</div>
+					))}
+				</div>
+			</div>
+		</SectionFrame>
+	</div>
+);
+
+export const CanvasSkeleton = () => (
 	<div
 		aria-busy="true"
 		aria-label="Loading"
@@ -175,6 +212,18 @@ export const ProjectSkeleton = () => (
 			</div>
 		))}
 	</div>
+);
+
+// The server doesn't know which view was last used, so it sends both and CSS picks one.
+export const ProjectSkeleton = () => (
+	<>
+		<div className="flex min-h-0 min-w-0 flex-1 in-data-[project-view=grid]:hidden">
+			<CanvasSkeleton />
+		</div>
+		<div className="hidden min-h-0 min-w-0 flex-1 in-data-[project-view=grid]:flex">
+			<ServicesGridSkeleton />
+		</div>
+	</>
 );
 
 const PAGE_SKELETONS: Record<string, () => ReactNode> = {
@@ -206,9 +255,9 @@ export const AppSkeleton = () => {
 			data-app-shell
 			className="flex h-dvh flex-col overflow-hidden bg-sidebar"
 		>
-			{/* The server can't know the sidebar is collapsed, and waiting for React would make it jump. */}
+			{/* The server can't know what is saved in the browser, and waiting for React would make it jump. */}
 			<ScriptOnce>
-				{`try{if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="true")document.documentElement.dataset.sidebarCollapsed=""}catch{}`}
+				{`try{if(localStorage.getItem("${SIDEBAR_STORAGE_KEY}")==="true")document.documentElement.dataset.sidebarCollapsed="";document.documentElement.dataset.projectView=localStorage.getItem("${PROJECT_VIEW_KEY}")||"canvas"}catch{}`}
 			</ScriptOnce>
 			<div className="flex h-14 flex-none items-center gap-3 px-4 md:pr-6">
 				<Skeleton className="size-8 flex-none rounded-lg md:hidden" />

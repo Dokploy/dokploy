@@ -4,6 +4,7 @@ import { LayoutGrid, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BreadcrumbSeparator } from "~/components/layouts/breadcrumbs";
 import { HeaderSlot } from "~/components/layouts/header";
+import { markProjectView, PROJECT_VIEW_KEY } from "~/lib/project-view";
 import { cn } from "~/lib/utils";
 import { api } from "~/utils/api";
 import { Canvas } from "./canvas";
@@ -27,14 +28,12 @@ const VIEWS = [
 
 type View = (typeof VIEWS)[number]["id"];
 
-const VIEW_KEY = "project-services-view";
-
 export const ProjectPage = () => {
 	const { projectId } = route.useParams();
 	const search = route.useSearch();
 	const navigate = route.useNavigate();
 	const [view, setView] = useState<View>(() =>
-		localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "canvas",
+		localStorage.getItem(PROJECT_VIEW_KEY) === "grid" ? "grid" : "canvas",
 	);
 	const [phoneBar, setPhoneBar] = useState<HTMLElement | null>(null);
 	const { data: environments } = api.environment.byProjectId.useQuery({
@@ -95,7 +94,8 @@ export const ProjectPage = () => {
 							setView(id);
 							// Grid shows a service as a full page, which would hide the grid just asked for.
 							if (id === "grid" && selected) openService();
-							localStorage.setItem(VIEW_KEY, id);
+							localStorage.setItem(PROJECT_VIEW_KEY, id);
+							markProjectView(id);
 						}}
 						className={cn(
 							"flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground",
