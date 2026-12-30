@@ -54,11 +54,9 @@ export const ProjectCard = ({ project, services }: ProjectRow) => {
 							addSuffix: true,
 						})}
 					</span>
-					{tagCount > 0 && (
-						<span className="flex-none">
-							{tagCount} {tagCount === 1 ? "tag" : "tags"}
-						</span>
-					)}
+					<span className="flex-none uppercase">
+						{tagCount} {tagCount === 1 ? "tag" : "tags"}
+					</span>
 				</div>
 			</div>
 		</article>
