@@ -276,9 +276,10 @@ export const createPreviewDeployment = async (
 			forwardAuthEnabled: application.previewForwardAuthEnabled,
 		});
 
+		const sourceAppName = application.appName;
 		application.appName = appName;
 
-		await manageDomain(application, newDomain);
+		await manageDomain(application, newDomain, sourceAppName);
 
 		await db
 			.update(previewDeployments)
@@ -319,9 +320,10 @@ export const createPreviewDeployment = async (
 					application,
 					newDomain.domainId,
 					current.previewForwardAuthEnabled,
+					sourceAppName,
 				);
 			} else if (allowlistChanged && newDomain.forwardAuthEnabled) {
-				await manageDomain(application, newDomain);
+				await manageDomain(application, newDomain, sourceAppName);
 			}
 		}
 
@@ -392,10 +394,11 @@ export const applyPreviewForwardAuth = async (
 	previewApp: Awaited<ReturnType<typeof findApplicationById>>,
 	domainId: string,
 	enabled: boolean,
+	sourceAppName?: string,
 ) => {
 	await updateDomainById(domainId, { forwardAuthEnabled: enabled });
 	const domain = await findDomainById(domainId);
-	await manageDomain(previewApp, domain);
+	await manageDomain(previewApp, domain, sourceAppName);
 	if (!enabled) {
 		await removeForwardAuthMiddleware(previewApp, domain.uniqueConfigKey);
 	}

@@ -18,9 +18,13 @@ import {
 } from "./forward-auth";
 import { createPathMiddlewares, removePathMiddlewares } from "./middleware";
 
-export const manageDomain = (app: ApplicationNested, domain: Domain) =>
+export const manageDomain = (
+	app: ApplicationNested,
+	domain: Domain,
+	sourceAppName?: string,
+) =>
 	withTraefikConfigLock(app.appName, app.serverId, () =>
-		applyDomain(app, domain),
+		applyDomain(app, domain, sourceAppName),
 	);
 
 export const removeDomain = (
@@ -31,7 +35,55 @@ export const removeDomain = (
 		deleteDomain(application, uniqueKey),
 	);
 
-const applyDomain = async (app: ApplicationNested, domain: Domain) => {
+const resolveSourceAppName = (appName: string, sourceAppName?: string) => {
+	const candidate =
+		sourceAppName ?? appName.replace(/^preview-(.+)-[^-]+$/, "$1");
+	return candidate && candidate !== appName ? candidate : null;
+};
+
+export const extractInheritedWebsecureDefaults = (
+	sourceConfig?: FileConfig | null,
+): { fileMiddlewares: string[]; tlsOptions?: string } => {
+	const routers = sourceConfig?.http?.routers;
+	if (!routers) {
+		return { fileMiddlewares: [] };
+	}
+
+	const fileMiddlewares = new Set<string>();
+	let tlsOptions: string | undefined;
+
+	for (const router of Object.values(routers)) {
+		if (!router?.entryPoints?.includes("websecure")) {
+			continue;
+		}
+		for (const middleware of router.middlewares ?? []) {
+			if (
+				middleware.endsWith("@file") &&
+				middleware !== "redirect-to-https@file"
+			) {
+				fileMiddlewares.add(middleware);
+			}
+		}
+		if (
+			!tlsOptions &&
+			typeof router.tls?.options === "string" &&
+			router.tls.options.trim().length > 0
+		) {
+			tlsOptions = router.tls.options.trim();
+		}
+	}
+
+	return {
+		fileMiddlewares: [...fileMiddlewares],
+		tlsOptions,
+	};
+};
+
+const applyDomain = async (
+	app: ApplicationNested,
+	domain: Domain,
+	sourceAppName?: string,
+) => {
 	const { appName } = app;
 
 	// A disabled domain keeps its configuration in the database but must never
@@ -64,10 +116,20 @@ const applyDomain = async (app: ApplicationNested, domain: Domain) => {
 	);
 
 	if (!domain.customEntrypoint && domain.https) {
+		let sourceConfig: FileConfig | undefined;
+		if (domain.domainType === "preview") {
+			const parentAppName = resolveSourceAppName(appName, sourceAppName);
+			if (parentAppName) {
+				sourceConfig = app.serverId
+					? await loadOrCreateConfigRemote(app.serverId, parentAppName)
+					: loadOrCreateConfig(parentAppName);
+			}
+		}
 		config.http.routers[routerNameSecure] = await createRouterConfig(
 			app,
 			domain,
 			"websecure",
+			sourceConfig,
 		);
 	} else {
 		delete config.http.routers[routerNameSecure];
@@ -152,6 +214,7 @@ export const createRouterConfig = async (
 	app: ApplicationNested,
 	domain: Domain,
 	entryPoint: string,
+	sourceConfig?: FileConfig,
 ) => {
 	const { appName, redirects, security } = app;
 	const { certificateType } = domain;
@@ -165,6 +228,10 @@ export const createRouterConfig = async (
 		stripPath,
 		customEntrypoint,
 	} = domain;
+	const inherited =
+		domain.domainType === "preview" && entryPoint === "websecure"
+			? extractInheritedWebsecureDefaults(sourceConfig)
+			: undefined;
 	const punycodeHost = toPunycode(host);
 	const routerConfig: HttpRouter = {
 		rule: `Host(\`${punycodeHost}\`)${path !== null && path !== "/" ? ` && PathPrefix(\`${path}\`)` : ""}`,
@@ -224,6 +291,20 @@ export const createRouterConfig = async (
 			routerConfig.middlewares?.push(name);
 		}
 
+		// Inherit source app @file middlewares before domain-specific middlewares
+		// so edge constraints still run first; skip any already listed explicitly.
+		if (inherited && inherited.fileMiddlewares.length > 0) {
+			const explicit = new Set(domain.middlewares ?? []);
+			for (const middleware of inherited.fileMiddlewares) {
+				if (
+					!explicit.has(middleware) &&
+					!routerConfig.middlewares?.includes(middleware)
+				) {
+					routerConfig.middlewares?.push(middleware);
+				}
+			}
+		}
+
 		// custom middlewares from domain
 		if (domain.middlewares && domain.middlewares.length > 0) {
 			routerConfig.middlewares?.push(...domain.middlewares);
@@ -237,6 +318,13 @@ export const createRouterConfig = async (
 			routerConfig.tls = { certResolver: domain.customCertResolver };
 		} else if (certificateType === "none") {
 			routerConfig.tls = undefined;
+		}
+
+		if (inherited?.tlsOptions && !routerConfig.tls?.options) {
+			routerConfig.tls = {
+				...routerConfig.tls,
+				options: inherited.tlsOptions,
+			};
 		}
 	}
 
