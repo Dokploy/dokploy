@@ -10,8 +10,21 @@ import { api } from "~/utils/api";
 
 export const Route = createFileRoute("/_app")({
 	ssr: false,
-	beforeLoad: async ({ context, location }) => {
-		const session = await context.trpc.user.session.fetch().catch(() => null);
+	beforeLoad: async ({ context, location, cause }) => {
+		const { trpc } = context;
+		// These checks run on every navigation, even opening a service. Once inside the app, the last answer
+		// is used and refreshed in the background, so a click doesn't wait for the server.
+		const load = async <T,>(query: {
+			getData: () => T | undefined;
+			prefetch: () => Promise<void>;
+			fetch: () => Promise<T>;
+		}) => {
+			const known = cause === "stay" ? query.getData() : undefined;
+			if (!known) return query.fetch().catch(() => null);
+			void query.prefetch();
+			return known;
+		};
+		const session = await load(trpc.user.session);
 		if (!session) {
 			// An expired verification link lands here with ?error=; the login page shows it.
 			const { error } = location.search as { error?: unknown };
@@ -20,13 +33,13 @@ export const Route = createFileRoute("/_app")({
 				search: typeof error === "string" ? { error } : {},
 			});
 		}
-		const currentUser = await context.trpc.user.get.fetch().catch(() => null);
+		const [currentUser, onboarding] = await Promise.all([
+			load(trpc.user.get),
+			load(trpc.project.onboardingStatus),
+		]);
 		if (currentUser?.signInBlock) {
 			throw redirect({ to: "/sign-in-requirement" });
 		}
-		const onboarding = await context.trpc.project.onboardingStatus
-			.fetch()
-			.catch(() => null);
 		if (
 			onboarding?.shouldShowOnboarding ||
 			(onboarding?.requiresPlan && !onboarding.planSkipped)

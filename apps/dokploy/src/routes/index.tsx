@@ -75,6 +75,7 @@ export const Route = createFileRoute("/")({
 		await Promise.all([
 			context.trpc.whitelabeling.getPublic.prefetch(),
 			context.trpc.sso.showSignInWithSSO.prefetch(),
+			context.trpc.settings.demo.prefetch(),
 		]);
 		const enforceSSO = context.isCloud
 			? false
@@ -106,14 +107,14 @@ function Home() {
 	const [showForgotPassword, setShowForgotPassword] = useState(false);
 
 	const hasCustomPasswordReset = !IS_CLOUD && !!whitelabeling?.supportEmail;
+	const { data: demo } = api.settings.demo.useQuery();
 	const loginForm = useForm<LoginForm>({
 		resolver: zodResolver(LoginSchema),
 		defaultValues: {
-			email: "",
-			password: "",
+			email: demo?.email ?? "",
+			password: demo?.password ?? "",
 		},
 	});
-	const { data: demo } = api.settings.demo.useQuery();
 
 	useEffect(() => {
 		if (demo?.email) {
