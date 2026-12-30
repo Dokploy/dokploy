@@ -102,7 +102,7 @@ describe("connection lines", () => {
 	it("leaves from under the volumes row", () => {
 		const height = NODE_HEIGHT + VOLUME_HEIGHT;
 		expect(connectionLine(card(0, 0, height), card(0, 400)).path).toMatch(
-			new RegExp(`^M ${NODE_WIDTH / 2} ${height} L`),
+			new RegExp(`^M ${NODE_WIDTH / 2} ${height} C`),
 		);
 	});
 
@@ -121,16 +121,18 @@ describe("connection lines", () => {
 	);
 
 	it.each([
-		["steep, to the right", card(340, 700), "y"],
-		["steep, to the left", card(-340, 700), "y"],
-		["downwards", card(200, 400), "x"],
-		["upwards", card(200, -400), "x"],
-	] as const)("is straight where the arrow sits (%s)", (_, to, axis) => {
-		const [before, tip] = pathPoints(connectionLine(origin, to).path).slice(-2);
-		expect(before![axis]).toBe(tip![axis]);
-		expect(
-			Math.abs(before!.x - tip!.x) + Math.abs(before!.y - tip!.y),
-		).toBeGreaterThan(7.5);
+		card(NODE_WIDTH + 96, 700),
+		card(-NODE_WIDTH - 96, 700),
+		card(200, 400),
+		card(200, -400),
+	])("tilts the arrow with a line that is still turning (%o)", (to) => {
+		const { path, arrow } = connectionLine(origin, to);
+		const [, , control, tip] = pathPoints(path);
+		const atCard =
+			(Math.atan2(tip!.y - control!.y, tip!.x - control!.x) * 180) / Math.PI;
+		const tilt = Math.abs(arrow.angle - atCard);
+		expect(Math.min(tilt, 360 - tilt)).toBeGreaterThan(0);
+		expect(Math.min(tilt, 360 - tilt)).toBeLessThan(30);
 	});
 
 	it.each([
@@ -201,5 +203,29 @@ describe("connection lines", () => {
 		);
 		expect(there!.start).toEqual(back!.end);
 		expect(there!.end).toEqual(back!.start);
+	});
+
+	it.each([
+		["below", card(80, NODE_HEIGHT + 20), "x"],
+		["above", card(-80, -NODE_HEIGHT - 20), "x"],
+		["beside", card(NODE_WIDTH + 20, 30), "y"],
+	] as const)("is a straight line to a card right %s", (_, to, axis) => {
+		const line = connectionLine(origin, to);
+		const spots = pathPoints(line.path).map((point) => point[axis]);
+		expect(new Set(spots).size).toBe(1);
+		expect(line.start.at).toBeGreaterThan(0);
+		expect(line.end.at).toBeGreaterThan(0);
+	});
+
+	it.each([
+		["below right", card(225, NODE_HEIGHT + 8), ["right", "top"]],
+		["below left", card(-225, NODE_HEIGHT + 8), ["left", "top"]],
+		["above right", card(225, -NODE_HEIGHT - 8), ["top", "left"]],
+		["above left", card(-225, -NODE_HEIGHT - 8), ["top", "right"]],
+		["right, a bit lower", card(NODE_WIDTH + 8, 70), ["bottom", "left"]],
+		["right, a bit higher", card(NODE_WIDTH + 8, -70), ["top", "left"]],
+	])("goes around the corner to a close card %s", (_, to, sides) => {
+		expect(connectionSides(origin, to)).toEqual(sides);
+		expect(connectionSides(to, origin)).toEqual([...sides].reverse());
 	});
 });

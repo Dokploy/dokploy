@@ -118,15 +118,47 @@ const MIN_BEND = 48;
 export const cardHeight = (hasVolumes: boolean) =>
 	NODE_HEIGHT + (hasVolumes ? VOLUME_HEIGHT : 0);
 
-/** The sides of two cards that face each other, so a line never loops around a card. */
+/** Keeps the end of a straight line off the rounded corners. */
+const ALIGN_INSET = 14;
+
+/** The part of two cards that lies side by side or above each other, where a straight line can join them. */
+const sharedRange = (a: Card, b: Card, axis: "x" | "y") => {
+	const size = (card: Card) => (axis === "x" ? NODE_WIDTH : card.height);
+	return {
+		first: Math.max(a[axis], b[axis]) + ALIGN_INSET,
+		last: Math.min(a[axis] + size(a), b[axis] + size(b)) - ALIGN_INSET,
+	};
+};
+
+/** The sides a line runs between, so it never loops around a card and always has room for its arrow. */
 export const connectionSides = (from: Card, to: Card): [Side, Side] => {
 	const toRight = to.x - (from.x + NODE_WIDTH);
 	const toLeft = from.x - (to.x + NODE_WIDTH);
-	if (Math.max(toRight, toLeft) < MIN_BEND) {
-		if (to.y >= from.y + from.height) return ["bottom", "top"];
-		if (from.y >= to.y + to.height) return ["top", "bottom"];
+	const below = to.y - (from.y + from.height);
+	const above = from.y - (to.y + to.height);
+	const gapX = Math.max(toRight, toLeft);
+	const gapY = Math.max(below, above);
+	const xSides: [Side, Side] =
+		toRight >= toLeft ? ["right", "left"] : ["left", "right"];
+	const ySides: [Side, Side] =
+		below >= above ? ["bottom", "top"] : ["top", "bottom"];
+	const canAlign = (axis: "x" | "y") => {
+		const { first, last } = sharedRange(from, to, axis);
+		return first <= last;
+	};
+
+	// Close cards that only meet at a corner: around the corner there is more room than through the gap.
+	// The choice depends on the cards alone, as two services that use each other share one line.
+	if (gapX < MIN_BEND && gapY >= 0 && gapY < MIN_BEND && !canAlign("x")) {
+		return below >= above ? [xSides[0], ySides[1]] : [ySides[0], xSides[1]];
 	}
-	return toRight >= toLeft ? ["right", "left"] : ["left", "right"];
+	if (gapY < 0 && gapX >= 0 && gapX < MIN_BEND && !canAlign("y")) {
+		const toIsLower = to.y > from.y;
+		return toRight >= toLeft
+			? [toIsLower ? "bottom" : "top", xSides[1]]
+			: [xSides[0], toIsLower ? "top" : "bottom"];
+	}
+	return gapX < MIN_BEND && gapY >= 0 ? ySides : xSides;
 };
 
 /** Where a line meets a card: a side, and how far along it from the top or left. */
@@ -147,41 +179,105 @@ const portPoint = (card: Card, { side, at }: Port): Point => {
 	};
 };
 
-/** A line is straight for this long next to a card, so a steep curve never meets the arrow at an angle. */
-const STRAIGHT_END = 14;
-
-const curve = (start: Point, end: Point, vertical: boolean) => {
-	const distance = vertical ? end.y - start.y : end.x - start.x;
-	const direction = Math.sign(distance);
-	const straight = Math.min(STRAIGHT_END, Math.abs(distance) / 3);
-	const length = Math.abs(distance) - straight * 2;
-	const bend = Math.max(length / 2, Math.min(MIN_BEND, length));
-	const along = (from: Point, by: number): Point =>
-		vertical
-			? { x: from.x, y: from.y + by * direction }
-			: { x: from.x + by * direction, y: from.y };
-	const at = ({ x, y }: Point) => `${x} ${y}`;
-
-	return [
-		`M ${at(start)}`,
-		`L ${at(along(start, straight))}`,
-		`C ${at(along(start, straight + bend))}, ${at(along(end, -straight - bend))}, ${at(along(end, -straight))}`,
-		`L ${at(end)}`,
-	].join(" ");
+const OUTWARDS: Record<Side, Point> = {
+	left: { x: -1, y: 0 },
+	right: { x: 1, y: 0 },
+	top: { x: 0, y: -1 },
+	bottom: { x: 0, y: 1 },
 };
 
-const ARROW_ANGLE: Record<Side, number> = {
-	left: 0,
-	right: 180,
-	top: 90,
-	bottom: -90,
+type Curve = [Point, Point, Point, Point];
+
+const curveBetween = (start: Point, end: Point, sides: [Side, Side]): Curve => {
+	const turnsCorner = isVertical(sides[0]) !== isVertical(sides[1]);
+	const control = (point: Point, side: Side, other: Point): Point => {
+		const [along, across] = isVertical(side)
+			? (["y", "x"] as const)
+			: (["x", "y"] as const);
+		const distance = other[along] - point[along];
+		const length = Math.abs(distance);
+		if (turnsCorner) {
+			return {
+				x: point.x + OUTWARDS[side].x * length * 0.6,
+				y: point.y + OUTWARDS[side].y * length * 0.6,
+			};
+		}
+		// The further a line goes sideways, the longer its bend, or it would turn sharply next to the card.
+		const sideways = Math.abs(other[across] - point[across]);
+		const bend = Math.min(
+			length,
+			Math.max(length / 2, MIN_BEND, sideways * 0.4),
+		);
+		return { ...point, [along]: point[along] + Math.sign(distance) * bend };
+	};
+	return [
+		start,
+		control(start, sides[0], end),
+		control(end, sides[1], start),
+		end,
+	];
+};
+
+const toPath = (curve: Curve) => {
+	const [start, ...rest] = curve.map(({ x, y }) => `${x} ${y}`);
+	return `M ${start} C ${rest.join(", ")}`;
+};
+
+const pointOnCurve = ([a, b, c, d]: Curve, t: number): Point => {
+	const u = 1 - t;
+	const mix = (axis: "x" | "y") =>
+		u ** 3 * a[axis] +
+		3 * u ** 2 * t * b[axis] +
+		3 * u * t ** 2 * c[axis] +
+		t ** 3 * d[axis];
+	return { x: mix("x"), y: mix("y") };
+};
+
+const ARROW_LENGTH = 8;
+
+/** The direction of the piece of line under the arrow, which can still be turning towards the card. */
+const arrowAngle = (curve: Curve) => {
+	const tip = curve[3];
+	let t = 1;
+	let back = tip;
+	while (t > 0 && Math.hypot(tip.x - back.x, tip.y - back.y) < ARROW_LENGTH) {
+		t -= 0.01;
+		back = pointOnCurve(curve, Math.max(0, t));
+	}
+	return (Math.atan2(tip.y - back.y, tip.x - back.x) * 180) / Math.PI;
 };
 
 export type ConnectionLine = Connection & {
 	start: Port;
 	end: Port;
 	path: string;
+	hasDot: boolean;
 	arrow: Point & { angle: number };
+};
+
+/** Lines up both ends when the cards are too close for a curve, so the line is a short straight one. */
+const alignPorts = (
+	from: Card,
+	to: Card,
+	start: Port,
+	end: Port,
+): [Port, Port] => {
+	if (isVertical(start.side) !== isVertical(end.side)) return [start, end];
+	const [across, along] = isVertical(start.side)
+		? (["x", "y"] as const)
+		: (["y", "x"] as const);
+	const a = portPoint(from, start);
+	const b = portPoint(to, end);
+	const { first, last } = sharedRange(from, to, across);
+	if (Math.abs(a[along] - b[along]) >= MIN_BEND || first > last) {
+		return [start, end];
+	}
+	const middle = (a[across] + b[across]) / 2;
+	const shared = Math.min(last, Math.max(first, middle));
+	return [
+		{ ...start, at: shared - from[across] },
+		{ ...end, at: shared - to[across] },
+	];
 };
 
 /** How steeply a line leaves a card. A near card needs a steeper line than a far one at the same height. */
@@ -236,16 +332,24 @@ export const connectionLines = (
 	}
 
 	return visible.map(({ source, target, from, to, sides }) => {
-		const start = ports.get(`${source}:${sides[0]}:${target}`)!;
-		const end = ports.get(`${target}:${sides[1]}:${source}`)!;
+		const [start, end] = alignPorts(
+			from,
+			to,
+			ports.get(`${source}:${sides[0]}:${target}`)!,
+			ports.get(`${target}:${sides[1]}:${source}`)!,
+		);
+		const first = portPoint(from, start);
 		const tip = portPoint(to, end);
+		const curve = curveBetween(first, tip, sides);
 		return {
 			source,
 			target,
 			start,
 			end,
-			path: curve(portPoint(from, start), tip, isVertical(sides[0])),
-			arrow: { ...tip, angle: ARROW_ANGLE[end.side] },
+			path: toPath(curve),
+			// The arrow alone fills a gap this small.
+			hasDot: Math.hypot(tip.x - first.x, tip.y - first.y) > 16,
+			arrow: { ...tip, angle: arrowAngle(curve) },
 		};
 	});
 };
