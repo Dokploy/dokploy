@@ -147,45 +147,42 @@ const portPoint = (card: Card, { side, at }: Port): Point => {
 	};
 };
 
-/** Past the middle, so the arrows of two services that use each other don't land on the same spot. */
-const ARROW_AT = 0.6;
+/** A line is straight for this long next to a card, so a steep curve never meets the arrow at an angle. */
+const STRAIGHT_END = 14;
 
 const curve = (start: Point, end: Point, vertical: boolean) => {
 	const distance = vertical ? end.y - start.y : end.x - start.x;
-	const length = Math.abs(distance);
-	const bend =
-		Math.sign(distance) * Math.max(length / 2, Math.min(MIN_BEND, length));
-	const startBend = vertical
-		? { x: start.x, y: start.y + bend }
-		: { x: start.x + bend, y: start.y };
-	const endBend = vertical
-		? { x: end.x, y: end.y - bend }
-		: { x: end.x - bend, y: end.y };
+	const direction = Math.sign(distance);
+	const straight = Math.min(STRAIGHT_END, Math.abs(distance) / 3);
+	const length = Math.abs(distance) - straight * 2;
+	const bend = Math.max(length / 2, Math.min(MIN_BEND, length));
+	const along = (from: Point, by: number): Point =>
+		vertical
+			? { x: from.x, y: from.y + by * direction }
+			: { x: from.x + by * direction, y: from.y };
+	const at = ({ x, y }: Point) => `${x} ${y}`;
 
-	const t = ARROW_AT;
-	const u = 1 - t;
-	const along = (axis: "x" | "y") =>
-		u ** 3 * start[axis] +
-		3 * u ** 2 * t * startBend[axis] +
-		3 * u * t ** 2 * endBend[axis] +
-		t ** 3 * end[axis];
-	const direction = (axis: "x" | "y") =>
-		u ** 2 * (startBend[axis] - start[axis]) +
-		2 * u * t * (endBend[axis] - startBend[axis]) +
-		t ** 2 * (end[axis] - endBend[axis]);
-
-	return {
-		path: `M ${start.x} ${start.y} C ${startBend.x} ${startBend.y}, ${endBend.x} ${endBend.y}, ${end.x} ${end.y}`,
-		arrow: {
-			x: along("x"),
-			y: along("y"),
-			angle: (Math.atan2(direction("y"), direction("x")) * 180) / Math.PI,
-		},
-	};
+	return [
+		`M ${at(start)}`,
+		`L ${at(along(start, straight))}`,
+		`C ${at(along(start, straight + bend))}, ${at(along(end, -straight - bend))}, ${at(along(end, -straight))}`,
+		`L ${at(end)}`,
+	].join(" ");
 };
 
-export type ConnectionLine = Connection &
-	ReturnType<typeof curve> & { start: Port; end: Port };
+const ARROW_ANGLE: Record<Side, number> = {
+	left: 0,
+	right: 180,
+	top: 90,
+	bottom: -90,
+};
+
+export type ConnectionLine = Connection & {
+	start: Port;
+	end: Port;
+	path: string;
+	arrow: Point & { angle: number };
+};
 
 /** How steeply a line leaves a card. A near card needs a steeper line than a far one at the same height. */
 const slope = (card: Card, other: Card, side: Side) => {
@@ -241,16 +238,14 @@ export const connectionLines = (
 	return visible.map(({ source, target, from, to, sides }) => {
 		const start = ports.get(`${source}:${sides[0]}:${target}`)!;
 		const end = ports.get(`${target}:${sides[1]}:${source}`)!;
+		const tip = portPoint(to, end);
 		return {
 			source,
 			target,
 			start,
 			end,
-			...curve(
-				portPoint(from, start),
-				portPoint(to, end),
-				isVertical(sides[0]),
-			),
+			path: curve(portPoint(from, start), tip, isVertical(sides[0])),
+			arrow: { ...tip, angle: ARROW_ANGLE[end.side] },
 		};
 	});
 };

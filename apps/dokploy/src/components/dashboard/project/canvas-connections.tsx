@@ -4,7 +4,7 @@ import type { ConnectionLine } from "./canvas-layout";
 import type { CanvasService } from "./services";
 
 const ARROW = {
-	d: "M -4 -5 L 2 0 L -4 5",
+	d: "M -7.5 -5 L -1.5 0 L -7.5 5",
 	strokeWidth: 2,
 	strokeLinecap: "round",
 	strokeLinejoin: "round",
@@ -51,19 +51,8 @@ export const CanvasConnections = memo(
 							{!alreadyDrawn && (
 								<path d={path} strokeDasharray={live ? undefined : "5 5"} />
 							)}
-							{live && (
-								<path {...ARROW} className="motion-reduce:hidden">
-									<animateMotion
-										dur="2.6s"
-										repeatCount="indefinite"
-										rotate="auto"
-										path={path}
-									/>
-								</path>
-							)}
 							<path
 								{...ARROW}
-								className={live ? "hidden motion-reduce:block" : undefined}
 								transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}
 							/>
 						</g>

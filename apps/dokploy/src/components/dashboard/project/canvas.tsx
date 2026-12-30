@@ -195,9 +195,12 @@ export const Canvas = ({
 		const byCard = new Map<string, Set<string>>();
 		const add = (id: string, { side, at }: Port) =>
 			byCard.set(id, (byCard.get(id) ?? new Set()).add(`${side}:${at}`));
-		for (const { source, target, start, end } of lines) {
-			add(source, start);
-			add(target, end);
+		for (const { source, target, start } of lines) {
+			// Two services that use each other share a line with an arrow at both ends.
+			const hasArrow = lines.some(
+				(l) => l.source === target && l.target === source,
+			);
+			if (!hasArrow) add(source, start);
 		}
 		return new Map([...byCard].map(([id, set]) => [id, [...set].join(" ")]));
 	}, [lines]);
